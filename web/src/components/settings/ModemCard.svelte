@@ -4,9 +4,11 @@
   // node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF once the callsign, DMR ID and frequencies are set (see the notes below).
   import { api } from '../../lib/api';
     import { toast, toastError } from '../../lib/toast.svelte';
-  import { modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from '../../lib/mmdvm';
+  import { modemBoardText, modemFlagList, modemLastRxText, modemRXText, modemStateText, prepareText } from '../../lib/mmdvm';
+  import RxTuner from './RxTuner.svelte';
   import type { ModemInfo, RFDeviceCheck, RFPrepareResult } from '../../lib/types';
 
+  let { onsaved }: { onsaved?: () => void } = $props();
   let m = $state<ModemInfo | null>(null), chk = $state<RFDeviceCheck | null>(null), prep = $state<RFPrepareResult | null>(null);
   let noHelper = $state(false), busy = $state('');
 
@@ -30,6 +32,7 @@
     try { m = await api.modemReset(); toast('Modem reopened'); } catch (e) { toastError(e); } finally { busy = ''; }
   }
   const rx = $derived(modemRXText(m));
+  const lastRx = $derived(modemLastRxText(m));
   const flags = $derived(modemFlagList(m?.flags));
   const reboot = $derived(!!prep?.rebootNeeded || !!chk?.rebootNeeded);
   const ok = $derived(!!m?.connected);
@@ -38,9 +41,13 @@
 <section class="card mt-4 space-y-3 p-4" aria-label="MMDVM modem" data-testid="modem-card">
   <div class="flex flex-wrap items-center gap-2">
     <h2 class="text-base font-semibold">MMDVM modem</h2>
-    <span class="badge" class:text-ok={ok} class:text-danger={!!m?.running && !ok} data-testid="modem-state">{modemStateText(m)}</span>
+    <span class="badge" class:text-ok={ok} class:text-danger={!!m?.running && !ok} data-testid="modem-state">{m?.tuning ? 'Tuning' : modemStateText(m)}</span>
   </div>
   <p class="text-xs text-muted">DMR mode only: the node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF once the callsign, DMR ID and frequencies are set and the RF power is above 0.</p>
+
+  {#if m?.tuning}
+    <p class="text-sm text-warn" role="status" data-testid="modem-tuning">The node runs the receive tuner instead of the modem.</p>
+  {/if}
 
   {#if m?.running}
     <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
@@ -51,6 +58,7 @@
         <dt class="text-muted">Protocol</dt><dd>{m.protocol ?? 'Unknown'}</dd>
         {#if m.modes?.length}<dt class="text-muted">Modes</dt><dd>{m.modes.join(', ')}</dd>{/if}
         {#if rx}<dt class="text-muted">Receive</dt><dd data-testid="modem-rx" class:text-ok={m.rxState === 'receiving'}>{rx}</dd>{/if}
+        {#if lastRx}<dt class="text-muted">Last RF call</dt><dd class="tabular-nums" data-testid="modem-last-rx">{lastRx.replace(/^Last RF call: /, '')}</dd>{/if}
         <dt class="text-muted">State</dt><dd>{m.state || 'Unknown'}</dd>
         <dt class="text-muted">Flags</dt><dd>{flags.length ? flags.join(', ') : 'None'}</dd>
         <dt class="text-muted">Overflows</dt><dd class="tabular-nums">RX {m.rxOverflows}, TX {m.txOverflows}</dd>
@@ -59,9 +67,11 @@
       {#if m.lastError}<dt class="text-muted">Last error</dt><dd class="text-danger" data-testid="modem-error">{m.lastError}</dd>{/if}
     </dl>
     {#if m.notes?.length}<ul class="list-disc pl-5 text-xs text-muted" data-testid="modem-notes">{#each m.notes as n}<li>{n}</li>{/each}</ul>{/if}
-  {:else if m?.configured}
+  {:else if m?.configured && !m.tuning}
     <p class="text-sm text-muted">Save the settings below; the node restarts to open the modem.</p>
   {/if}
+
+  <RxTuner {onsaved} />
 
   {#if chk}
     <div class="rounded-md border border-line p-3 text-sm" data-testid="modem-check">

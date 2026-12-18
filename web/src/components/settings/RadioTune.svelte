@@ -97,11 +97,11 @@
     </div>
     <div>
       <label class="label" for="rt-mm-rxoff">Receive offset (Hz)</label>
-      <input id="rt-mm-rxoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.rxOffsetHz} placeholder="100" />
+      <input id="rt-mm-rxoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.rxOffsetHz} placeholder="0" />
     </div>
     <div>
       <label class="label" for="rt-mm-txoff">Transmit offset (Hz)</label>
-      <input id="rt-mm-txoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.txOffsetHz} placeholder="100" />
+      <input id="rt-mm-txoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.txOffsetHz} placeholder="0" />
     </div>
     <div>
       <label class="label" for="rt-mm-power">RF power (%)</label>
@@ -255,7 +255,7 @@
   </section>
 {/if}
 
-{#if st && mmdvm}<ModemCard /><DialPlanCard />{:else if st && info}<DialPlanCard />{/if}
+{#if st && mmdvm}<ModemCard onsaved={load} /><DialPlanCard />{:else if st && info}<DialPlanCard />{/if}
 
 <Confirm bind:open={askSplit} title={TIMESLOTS_CONFIRM_TITLE} message={TIMESLOTS_CONFIRM} confirmLabel="Switch" onconfirm={commit} />
 <RadioTimers onsaved={load} />

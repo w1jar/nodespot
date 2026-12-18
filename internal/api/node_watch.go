@@ -57,6 +57,7 @@ type Node interface {
 	RadioTuningDismiss(ctx context.Context) (node.Status, error)
 	ModemStatus(ctx context.Context) (node.ModemInfo, error)
 	ModemReset(ctx context.Context) (node.ModemInfo, error)
+	RXTune(ctx context.Context, action string, offsetHz *int) (node.RXTune, error)
 	BMCard(ctx context.Context) (node.BMState, error)
 	BMAction(ctx context.Context, action string, slot, group int) (node.BMState, error)
 	BMKey(ctx context.Context, key string, clear bool) (node.BMState, error)
@@ -527,6 +528,13 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 		s.broadcastNodeEvent(ev)
 	case node.EventLevel:
 		s.nodeChanged()
+	case node.EventRFQuality:
+		// The live BER of an RF call on the hat; "call": a call ended and
+		// its Last heard row has its BER, which the web reads again.
+		s.nodeChanged()
+		if ev.Text == "call" {
+			s.broadcastNodeEvent(ev)
+		}
 	case node.EventHeard:
 		// A network call that never reached the radio (busy, or no audio).
 		if ev.Heard != nil {

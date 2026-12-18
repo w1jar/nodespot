@@ -227,13 +227,31 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   return c;
 }
 
+/** The received quality of an RF call: "BER 0.8 % · loss 0.0 %" (ber and loss are fractions). */
+/** A BER or loss fraction as a percentage: 0.008 → "0.8 %". */
+export const rfPct = (f: number): string => `${(f * 100).toFixed(1)} %`;
+export const rfQualityText = (ber: number, loss: number): string => `BER ${rfPct(ber)} \u00b7 loss ${rfPct(loss)}`;
+
+/** The last RF call line of the modem card: "Last RF call: 1234567 → 91, 4.2 s, BER 0.8 % · loss 0.0 %"; '' when there is none. The duration and quality are left out when not known. */
+export function modemLastRxText(m: ModemInfo | null | undefined): string {
+  const c = m?.lastRxCall;
+  if (!c) return '';
+  const ms = c.end ? Date.parse(c.end) - Date.parse(c.since) : NaN;
+  const parts = [`${c.src} → ${c.private ? 'private ' : ''}${c.dst}`];
+  if (Number.isFinite(ms) && ms >= 0) parts.push(`${(ms / 1000).toFixed(1)} s`);
+  if (c.quality) parts.push(rfQualityText(c.quality.ber, c.quality.loss));
+  return `Last RF call: ${parts.join(', ')}`;
+}
+
 /** The receive line of the modem card, from the node's rxState and rxCall; '' when it has nothing to say. */
 export function modemRXText(m: ModemInfo | null | undefined): string {
   if (!m?.running) return '';
   switch (m.rxState) {
     case 'receiving': {
       const c = m.rxCall;
-      return c ? `Receiving a call on slot ${c.slot}: ${c.src} → ${c.private ? 'private ' : ''}${c.dst}` : 'Receiving a call';
+      if (!c) return 'Receiving a call';
+      const q = c.quality ? `, ${rfQualityText(c.quality.ber, c.quality.loss)}` : '';
+      return `Receiving a call on slot ${c.slot}: ${c.src} → ${c.private ? 'private ' : ''}${c.dst}${q}`;
     }
     case 'listening': return 'Listening';
     case 'configured': return 'Configured, starting to listen';

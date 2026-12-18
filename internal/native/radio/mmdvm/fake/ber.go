@@ -30,6 +30,10 @@ type RXErrorModel struct {
 	MaxErrs int
 	// Noise is the largest jitter added to or taken off a burst's errors.
 	Noise int
+	// DeafHz, when set, is how far from CenterHz the modem still decodes
+	// anything: further off it reports no DMR burst at all, as a hat that
+	// cannot find the sync.
+	DeafHz uint32
 }
 
 // MaxBurstErrors is the most corrected bit errors the fake puts in one
@@ -84,16 +88,39 @@ func (m *Modem) RXPower() (byte, bool) {
 	return m.freq[9], true
 }
 
+// distance is how far the tuned receive frequency is from the model's
+// center, and false with no model or before tuning. m.mu is held.
+func (m *Modem) distance() (int64, bool) {
+	e := m.rxErr
+	if e == nil || len(m.tuned) < 5 {
+		return 0, false
+	}
+	d := int64(binary.LittleEndian.Uint32(m.tuned[1:])) - int64(e.CenterHz)
+	if d < 0 {
+		d = -d
+	}
+	return d, true
+}
+
+// Hears reports whether the modem decodes DMR where it is tuned now: false
+// only past the model's DeafHz.
+func (m *Modem) Hears() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.hearsLocked()
+}
+
+func (m *Modem) hearsLocked() bool {
+	d, ok := m.distance()
+	return !ok || m.rxErr.DeafHz == 0 || d <= int64(m.rxErr.DeafHz)
+}
+
 // errorsFor is the number of errors for the next voice burst. m.mu is held.
 func (m *Modem) errorsFor() int {
 	e := m.rxErr
-	if e == nil || len(m.tuned) < 5 {
+	d, ok := m.distance()
+	if !ok {
 		return 0
-	}
-	rx := int64(binary.LittleEndian.Uint32(m.tuned[1:]))
-	d := rx - int64(e.CenterHz)
-	if d < 0 {
-		d = -d
 	}
 	d = max(0, d-int64(e.DeadbandHz))
 	n := int(e.ErrsPerKHz*float64(d)/1000 + 0.5)
@@ -138,14 +165,21 @@ func corrupt(b *dmr.Burst, n int) {
 	b.PutVoice72(v)
 }
 
-// applyErrors puts the model's errors in b if it is a voice burst.
-func (m *Modem) applyErrors(control byte, b *dmr.Burst) {
+// applyErrors puts the model's errors in b if it is a voice burst, and
+// reports false when the modem is too far off to decode b at all.
+func (m *Modem) applyErrors(control byte, b *dmr.Burst) bool {
+	m.mu.Lock()
+	if !m.hearsLocked() {
+		m.mu.Unlock()
+		return false
+	}
 	ft, _, err := mmdvm.ParseControl(control)
 	if err != nil || (ft != dmr.FrameVoice && ft != dmr.FrameVoiceSync) {
-		return
+		m.mu.Unlock()
+		return true
 	}
-	m.mu.Lock()
 	n := m.errorsFor()
 	m.mu.Unlock()
 	corrupt(b, n)
+	return true
 }

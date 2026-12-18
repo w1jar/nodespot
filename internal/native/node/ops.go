@@ -111,6 +111,9 @@ type RadioStatus struct {
 	// HatTrend is HatHot or HatQuiet when a DMR radio on the hat was that
 	// way for its last three transmissions (see HatLevel.Trend), else empty.
 	HatTrend string `json:"hatTrend,omitempty"`
+	// RFQuality is the received quality of the RF call on the MMDVM hat
+	// now (DMR only): BER and lost voice bursts so far.
+	RFQuality *radio.RFQuality `json:"rfQuality,omitempty"`
 	// RxActive: a local station is transmitting into the receiver and its
 	// audio is being sent to the active mode.
 	RxActive bool `json:"rxActive,omitempty"`
@@ -169,11 +172,11 @@ type rfStatuser interface{ Status() []rf.SlotStatus }
 // passed on to the active mode (rx, the Dashboard's own-transmission tile). The
 // sound-chip PTT and COS are not used with the hat. stepHat publishes the
 // same values as events when they change. Called without mu.
-func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool) {
+func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool, ms radio.ModemStatus) {
 	if e.o.Modem == nil {
 		return
 	}
-	ms := e.o.Modem.Status()
+	ms = e.o.Modem.Status()
 	switch {
 	case ms.Open:
 		state = "ready"
@@ -193,7 +196,7 @@ func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool) {
 			rx = rx || sl.State == rf.StateRF && sl.Mode != ""
 		}
 	}
-	return "mmdvm", state, ptt, cos, rx
+	return "mmdvm", state, ptt, cos, rx, ms
 }
 
 // stepHat publishes EventModem when the hat's modem state changes (it opens
@@ -209,9 +212,19 @@ func (e *Engine) stepHat(now time.Time) {
 	e.webHatSnap() // for the browser's push-to-talk, which the step checks under mu
 	e.hatMu.Lock()
 	defer e.hatMu.Unlock()
-	kind, state, ptt, cos, rx := e.hatState()
+	kind, state, ptt, cos, rx, ms := e.hatState()
 	if kind == "" {
 		return
+	}
+	// The live BER of an RF call: re-read the status once a second while
+	// it runs. A call that ended goes to Last heard and the log.
+	if c := ms.RXCall; ms.Open && c != nil && c.Quality != nil && now.Sub(e.hat.rfAt) >= time.Second {
+		e.hat.rfAt = now
+		e.hub.publish(Event{Kind: EventRFQuality, At: now})
+	}
+	if l := ms.LastRXCall; l != nil && !l.End.Equal(e.hat.rfEnd) {
+		e.hat.rfEnd = l.End
+		e.rfCallEnded(*l, now)
 	}
 	if state != e.hat.modem {
 		e.hat.modem = state
@@ -234,7 +247,7 @@ func (e *Engine) stepHat(now time.Time) {
 // Status returns a snapshot of the node.
 func (e *Engine) Status() Status {
 	hasCapture := e.hasCaptureControl()
-	kind, modemState, hatPTT, hatCOS, hatRx := e.hatState()
+	kind, modemState, hatPTT, hatCOS, hatRx, ms := e.hatState()
 	e.mu.Lock()
 	hatCW := kind != "" && e.cfg.Station.Radio.MMDVM.Resolved().CWID
 	needsTuning := hasCapture && !e.cfg.Station.Tuned(HardwareID(e.info))
@@ -266,6 +279,9 @@ func (e *Engine) Status() Status {
 	}
 	if kind != "" {
 		st.Radio.PTT, st.Radio.COS, st.Radio.RxActive = hatPTT, hatCOS, hatRx
+		if ms.Open && ms.RXCall != nil {
+			st.Radio.RFQuality = ms.RXCall.Quality
+		}
 	}
 	if e.sx.idT.owed {
 		st.ID.Due = e.sx.idT.deadline

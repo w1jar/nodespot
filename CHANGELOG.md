@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.14] - 2026-12-18
+
+### Added
+
+- MMDVM hat: a receive tuner in the web app (Settings › Radio, under the MMDVM modem card) finds the hat's **Receive offset** by itself. Press Start, key a DMR handheld on the hat's frequency and hold PTT until it says done, about 50 seconds (you don't need to talk). The node listens at every offset from -500 to +500 Hz in 50 Hz steps, measures the bit errors at each, shows them on a chart and suggests the middle of the best range. One press saves it. The node restarts into the tuner and back (a few seconds each way); while it tunes, the hat only receives (RF power 0, never transmits) and the modes do not use it. Closing without saving, or 15 minutes, leaves the offset as it was. `sudo nodespot-node calibrate` stays for the command line.
+- MMDVM hat, DMR: the bit error rate (BER) and loss of calls the hat receives, like Pi-Star. Live at the right of the tile while a station (or your own radio) transmits to the hat, per call in Last heard, one line in the node log when the call ends ("RF call from N0CALL to TG 91: 4.2 s, BER 0.8 %, loss 0.0 %") and the last RF call on the MMDVM modem card. BER counts the bits the radio's error correction had to fix; loss is the share of voice bursts that were missing or too damaged to use.
+
+### Fixed
+
+- MMDVM hat settings: an empty Receive offset or Transmit offset field showed 100 in grey, as if 100 Hz were the default. Empty means 0, and the field now shows 0.
+
 ## [1.7.13] - 2026-12-18
 
 ### Changed

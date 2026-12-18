@@ -400,6 +400,14 @@ func (c *Client) ModemReset(ctx context.Context) (ModemInfo, error) {
 	return out, err
 }
 
+// RXTune runs an action of the hat's receive tuner (status, start, save,
+// discard or again; offsetHz is for save) and returns its state.
+func (c *Client) RXTune(ctx context.Context, action string, offsetHz *int) (RXTune, error) {
+	var out RXTune
+	err := c.Call(ctx, OpRXTune, map[string]any{"action": action, "offsetHz": offsetHz}, &out)
+	return out, err
+}
+
 // BMCard returns the BrandMeister card (cached for a minute on the node).
 func (c *Client) BMCard(ctx context.Context) (BMState, error) {
 	var out BMState

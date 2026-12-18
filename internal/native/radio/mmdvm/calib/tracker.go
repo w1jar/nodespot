@@ -111,6 +111,45 @@ type Tracker struct {
 	last    *CallResult
 	history []CallResult
 	calls   chan CallResult
+	meter   Meter
+	since   time.Time
+}
+
+// Meter counts the voice bursts heard since [Tracker.ResetMeter]: the
+// automatic search reads it to score one offset.
+type Meter struct {
+	// Voice, Errs and Unusable count the voice bursts from the reset's
+	// since on, their corrected bit errors and those of them past
+	// unusableErrs.
+	Voice, Errs, Unusable int
+	// Bursts counts the bursts of any kind from since on.
+	Bursts int
+	// Last is the time of the last burst of any kind, before since too.
+	Last time.Time
+}
+
+// BER is the bit error rate of the metered bursts, false with none.
+func (m Meter) BER() (float64, bool) {
+	if m.Voice == 0 {
+		return 0, false
+	}
+	return float64(m.Errs) / float64(m.Voice*BitsPerVoiceBurst), true
+}
+
+// ResetMeter starts a new count: voice bursts from since on are counted.
+// Last is kept.
+func (t *Tracker) ResetMeter(since time.Time) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.meter = Meter{Last: t.meter.Last}
+	t.since = since
+}
+
+// Meter returns the count since the last reset.
+func (t *Tracker) Meter() Meter {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.meter
 }
 
 // NewTracker returns a tracker for the given starting offset.
@@ -151,6 +190,17 @@ func (t *Tracker) Observe(e mmdvm.RXEvent) {
 		}
 		c.last = e.Time
 		c.Bursts++
+		t.meter.Last = e.Time
+		if !e.Time.Before(t.since) {
+			t.meter.Bursts++
+		}
+		if e.Voice && !e.Time.Before(t.since) {
+			t.meter.Voice++
+			t.meter.Errs += e.FECErrors
+			if e.FECErrors >= unusableErrs {
+				t.meter.Unusable++
+			}
+		}
 		if e.Voice {
 			c.VoiceBursts++
 			c.Errs += e.FECErrors

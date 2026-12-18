@@ -9,6 +9,8 @@
 //   node scripts/manual-screenshots.mjs beacon   (only the Beacon tuner picture: mode-beacon)
 //   node scripts/manual-screenshots.mjs refused  (only the "node refused the link" Dashboard warning: dashboard-refused)
 //   node scripts/manual-screenshots.mjs parrot   (only the Parrot tile: mode-parrot)
+//   node scripts/manual-screenshots.mjs rxtune   (only the receive tuner: mmdvm-rxtune)
+//   node scripts/manual-screenshots.mjs ber      (only the live BER on the tile: mmdvm-ber)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 2000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -503,6 +505,36 @@ try {
   await save(section(page, 'MMDVM modem'), 'mmdvm-modem');
   await save(page.locator('[data-testid=dialplan-card]'), 'dialplan-card');
   await page.context().close();
+
+  // ---- The receive tuner (MOCK_HAT=1): Start, confirm, wait for the mock search to finish (about 25 s), then the tuner box
+  // with its chart and suggestion.
+  if (!process.argv[2] || process.argv[2] === 'rxtune') {
+    const sx = await mock({ MOCK_HAT: '1' }); servers.push(sx);
+    const p = await newPage(browser, sx.url);
+    await sleep(1200); await login(p);
+    await go(p, sx.url, '/settings/station/radio', 2500);
+    await p.click('[data-testid=rxtune-start]');
+    await p.click('dialog[open] button:has-text("Start")');
+    await p.waitForSelector('[data-testid=rxtune-save]', { timeout: 60000 });
+    await sleep(600);
+    await save(p.locator('[data-testid=rxtune]'), 'mmdvm-rxtune');
+    await p.context().close();
+    if (process.argv[2] === 'rxtune') throw ONLY_DONE;
+  }
+
+  // ---- Live BER on the tile (MOCK_HAT=1, MOCK_TALKER=local): your own radio keyed to the Parrot, BER and loss at the right.
+  if (!process.argv[2] || process.argv[2] === 'ber') {
+    const sb = await mock({ MOCK_HAT: '1', MOCK_TALKER: 'local' }); servers.push(sb);
+    const p = await newPage(browser, sb.url, 1280, 940);
+    await sleep(1200); await login(p);
+    await go(p, sb.url, '/', 2000);
+    await p.click('[data-testid=mode-chip][data-mode=echotest]');
+    await p.waitForSelector('[data-testid=slot-card][data-mode=echotest] [data-testid=rf-quality]', { timeout: 15000 });
+    await sleep(600);
+    await save(p.locator('[data-testid=slot-card]').first(), 'mmdvm-ber');
+    await p.context().close();
+    if (process.argv[2] === 'ber') throw ONLY_DONE;
+  }
 
   // ---- README shot: BrandMeister on a duplex MMDVM hat (MOCK_HAT=1: TG 91 static on TS1, TG 93 dynamic on TS2, favorites
   // TG 91-98, N1CALL talking), the Dashboard at the README's desktop size. Written to docs/images, not the manual's folder.

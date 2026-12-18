@@ -75,6 +75,7 @@ const (
 	OpK4H818Read    = "k4h818_read"          // -> k4h818.Result (reads the K4H818, changes nothing)
 	OpModemStatus   = "modem_status"         // -> ModemInfo (never the modem's unique ID)
 	OpModemReset    = "modem_reset"          // -> ModemInfo (closes and reopens the MMDVM modem)
+	OpRXTune        = "rx_tune"              // {action: status|start|save|discard|again, offsetHz?} -> RXTune (the hat's receive tuner)
 	OpDisplayStatus = "display_status"       // -> display.Status
 	OpDisplayTest   = "display_test"         // -> display.Status (shows the test pattern for about 10 s)
 	OpTestTone      = "test_tone"            // {seconds?, stop?} -> Status (seconds 0: 5, at most 10)
@@ -556,6 +557,35 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return e.ModemInfo(), nil
+	case OpRXTune:
+		var a struct {
+			Action   string `json:"action"`
+			OffsetHz *int   `json:"offsetHz"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		var err error
+		switch a.Action {
+		case "status", "":
+		case "start":
+			err = e.StartRXTune()
+		case "save":
+			if a.OffsetHz == nil {
+				return nil, errors.New("save needs offsetHz")
+			}
+			err = e.SaveRXTune(*a.OffsetHz)
+		case "discard":
+			err = e.EndRXTune()
+		case "again":
+			err = e.AgainRXTune()
+		default:
+			return nil, fmt.Errorf("unknown rx_tune action %q", a.Action)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return e.RXTune(), nil
 	case OpTuningDismiss:
 		if err := e.DismissTuning(); err != nil {
 			return nil, err

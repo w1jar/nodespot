@@ -57,6 +57,9 @@ type Options struct {
 	// station changes the radio wiring. The radio is opened only once, so
 	// the daemon restarts itself to reopen it.
 	RadioChanged func()
+	// RXTuner is the receive tuner when the daemon started in the tuning
+	// mode (rxtune.go); Modem is nil then.
+	RXTuner RXTuner
 	// Modem is the MMDVM modem the daemon runs for the mmdvm preset, and
 	// ModemConfig the settings it was opened with. Nil for other presets.
 	Modem       Modem
@@ -153,6 +156,11 @@ type Engine struct {
 	secrets atomic.Pointer[[]string]
 
 	opMu sync.Mutex // serializes selects, saves and reloads
+
+	// The receive tuner's end (rxtune.go).
+	rxTuneOnce  sync.Once
+	rxTuneUntil time.Time // under mu
+	rxTuneTimer *time.Timer
 	// k4h818Mu serializes K4H818 sessions; radioSetup is true while one
 	// runs, which holds PTT off (the module is in setup mode).
 	k4h818Mu   sync.Mutex
@@ -164,6 +172,9 @@ type Engine struct {
 	hat   struct {
 		ptt, cos, rx bool
 		modem        string
+		// rfAt is when EventRFQuality was last published for a call in
+		// progress; rfEnd the end of the last RF call handled.
+		rfAt, rfEnd time.Time
 	}
 
 	mu           sync.Mutex
@@ -332,6 +343,7 @@ func (e *Engine) Start(ctx context.Context) error {
 		e.logf(e.now(), "%v", err)
 	}
 	cleanOldRecordings(e.o.StateDir, e.log)
+	e.startRXTuneLimit()
 	e.migrate()
 	e.startHatMeter()
 	e.startListenCapture()
@@ -364,6 +376,9 @@ func (e *Engine) Start(ctx context.Context) error {
 // the radio, which belongs to the caller.
 func (e *Engine) Close() error {
 	e.dropPTT()
+	if e.rxTuneTimer != nil {
+		e.rxTuneTimer.Stop()
+	}
 	e.opMu.Lock()
 	e.bmDropHostsOnStop()
 	e.mu.Lock()

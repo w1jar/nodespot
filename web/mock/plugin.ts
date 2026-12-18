@@ -192,14 +192,41 @@ const k4Session = (program: boolean) => {
 };
 // The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
 let modemReopens = 0, piPrepared = false, i2cPrepared = false;
+// The receive tuner (POST /api/radio/modem/rxtune): active ~2 s after Start, listens, finds the handheld at the saved offset (0), then the rest of -500..+500 Hz in 50 Hz steps, low to high (~17 s, a V-shaped BER curve centred on +300 Hz; nothing decoded past 450 Hz from it), then suggests +300 Hz.
+const RXT_OFFSETS = [0, ...Array.from({ length: 21 }, (_, i) => -500 + i * 50).filter((o) => o !== 0)];
+let rxt: { t0: number; done?: boolean } | null = null;
+const rxtoff = () => rxt !== null && !rxt.done;
+const rxTune = () => {
+  const mmdvm = (station.radio as Record<string, any>).preset === 'mmdvm';
+  const saved = Number((station.radio.mmdvm as Record<string, any> | undefined)?.rxOffsetHz ?? 0);
+  const base = { offsetHz: saved, savedHz: saved, colorCode: 1, measured: 0, planned: RXT_OFFSETS.length, keyed: false };
+  if (!mmdvm) return { ...base, active: false, unavailable: 'The radio preset is not an MMDVM hat.' };
+  if (!rxt) return { ...base, active: false };
+  const t = (Date.now() - rxt.t0) / 1000;
+  if (t < 2) return { ...base, active: false };
+  const common = { ...base, active: true, rxFreqHz: 433500000, until: new Date(rxt.t0 + 900e3).toISOString() };
+  if (t < 3) return { ...common, state: 'opening' };
+  if (t < 5) return { ...common, state: 'listening' };
+  const n = Math.min(RXT_OFFSETS.length, Math.floor((t - 5) / 0.8));
+  const points = RXT_OFFSETS.slice(0, n).map((o, i) => { const d = Math.abs(o - 300); return d > 450 ? { offsetHz: o, ber: 1, bursts: 0, deaf: true } : { offsetHz: o, ber: Math.min(0.4, 0.006 + d / 4000 + ((i * 7) % 5) / 1000), bursts: 25 }; });
+  const last = points[points.length - 1];
+  if (n < RXT_OFFSETS.length) {
+    const at = RXT_OFFSETS[n], deaf = Math.abs(at - 300) > 450;
+    return { ...common, state: 'measuring', measured: n, points, offsetHz: deaf ? 0 : at, keyed: !deaf, ...(deaf ? { undecodedHz: at } : last && !last.deaf ? { liveBer: last.ber } : {}) };
+  }
+  return { ...common, state: 'done', measured: n, points, offsetHz: 300, result: { offsetHz: 300, loHz: 200, hiHz: 400, bestHz: 300, bestBer: 0.006 } };
+};
 const mockModem = () => {
   const on = (station.radio as Record<string, any>).preset === 'mmdvm';
-  const base = { configured: on, running: on, connected: on, device: '/dev/serial0', baud: 115200, detectOnly: true, duplexCapable: false, duplex: true,
+  const tuning = on && rxtoff() && Date.now() - rxt!.t0 > 2000;
+  const base = { ...(tuning ? { tuning: true } : {}), configured: on, running: on && !tuning, connected: on && !tuning, device: '/dev/serial0', baud: 115200, detectOnly: true, duplexCapable: false, duplex: true,
     flags: { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false },
     rxOverflows: 0, txOverflows: 0, space: [0, 0], reopens: modemReopens, naks: 0 };
   if (!on) return base;
   return { ...base, protocol: 1, description: 'MMDVM_HS-v1.6.1 20231115 14.7456MHz dual ADF7021 FW by AUTHORS. GitID #7e16099', board: 'MMDVM_HS', firmware: '1.6.1',
-    buildDate: '2023-11-15', duplexCapable: true, modes: ['dstar', 'dmr', 'ysf', 'p25', 'nxdn', 'pocsag', 'm17'], state: 'idle', space: [10, 25], lastStatus: new Date().toISOString() };
+    buildDate: '2023-11-15', duplexCapable: true, modes: ['dstar', 'dmr', 'ysf', 'p25', 'nxdn', 'pocsag', 'm17'], state: 'idle', space: [10, 25], lastStatus: new Date().toISOString(),
+    ...(talker && (mockRF() || !active) ? { rxState: 'receiving', rxCall: { slot: 2, src: talker.id ?? 3100001, dst: 91, since: talker.since, quality: rfQualityNow() } } : {}),
+    lastRxCall: { slot: 2, src: 3100001, dst: 91, since: iso(now() - 300e3), end: iso(now() - 295.8e3), quality: { bursts: 71, ber: 0.008, loss: 0 } } };
 };
 const started = new Date(Date.now() - 5 * 3600e3).toISOString();
 let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
@@ -239,6 +266,9 @@ const enrich = <T extends { callsign: string; name: string; place: string; id?: 
 // MOCK_TALKER=remote keeps a talker on the active mode (the ID-only one on BrandMeister); MOCK_TALKER=local keys the
 // local station (radio.rxActive). Unset: a talker for 8 s of every 30 s.
 const mockTalker = process.env.MOCK_TALKER ?? '';
+// MOCK_TALKER=rf (with MOCK_HAT=1): the talker is an RF call heard on the hat (via 'rf'), with a received quality that moves.
+const mockRF = () => hat && mockTalker === 'rf';
+const rfQualityNow = () => { const s = Math.max(1, Math.round((now() - Date.parse(talker?.since ?? since)) / 1000)); return { bursts: s * 17, ber: 0.004 + (s % 4) * 0.002, loss: s > 4 ? 0.01 : 0 }; };
 /** MOCK_RX=1: the radio is receiving all the time (the live level bars move and cos is set). */
 const mockRx = process.env.MOCK_RX === '1';
 
@@ -266,8 +296,10 @@ let modeOrder: string[] = [];
 // The mode row (an app setting): null is a node from before 1.5.0 (every mode that is not hidden shows). MOCK_EMPTY=1 is a new node with no modes added.
 let addedModes: string[] | null = process.env.MOCK_EMPTY === '1' ? [] : null;
 const settingsJSON = () => ({ hiddenModes, modeOrder, addedModes });
-interface HeardRow { mode: string; callsign: string; name: string; place: string; id?: number; target: string; start: number; end?: number }
+interface HeardRow { mode: string; callsign: string; name: string; place: string; id?: number; target: string; start: number; end?: number; via?: string; ber?: number; loss?: number }
 const heard: HeardRow[] = CALLERS.slice(0, 6).map((c, i) => ({ mode: c.mode, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target: c.target, start: Date.now() - (i + 1) * 420e3, end: Date.now() - (i + 1) * 420e3 + (4 + i) * 1000 }));
+// One finished RF call on the hat, with its received quality (made-up ID).
+if (hat) heard.push({ mode: 'rf', callsign: '', name: '', place: '', id: 3100001, target: '91', start: Date.now() - 300e3, end: Date.now() - 295.8e3, via: 'rf', ber: 0.008, loss: 0 });
 const now = () => Date.now();
 const iso = (t: number) => new Date(t).toISOString();
 
@@ -452,7 +484,7 @@ const tuneStatus = () => {
 const nodeJSON = () => ({
   callsign: station.callsign || undefined, started,
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
-  radio: { ...(process.env.MOCK_NOVOC ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', duplex: true, kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
+  radio: { ...(process.env.MOCK_NOVOC ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', duplex: true, kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}), ...((talker && (mockRF() || !active)) || (hat && mockTalker === 'local' && active) ? { rfQuality: rfQualityNow() } : {}) },
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
   ...(split ? { split: true, slots: [1, 2].map((n) => ({ slot: n, ...(sp[n].mode ? { active: sp[n].mode, since, mode: slotStatus(n) } : {}) })) } : {}),
@@ -475,8 +507,8 @@ function modeStatus(name: string) {
   return {
     mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state,
     ...(on && target ? { target: { id: target, ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
-    ...(on && hat && !split && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, ...(dup[h.slot] ? { target: { id: dup[h.slot], slot: h.slot } } : {}), state: state === 'idle' || !dup[h.slot] ? 'ready' : state, ...(talker && h.slot === 2 && dup[2] ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), target: dup[2] } } : {}) })) } : {}),
-    ...(on && talker ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), ...(target ? { target } : {}) } } : {}),
+    ...(on && hat && !split && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, ...(dup[h.slot] ? { target: { id: dup[h.slot], slot: h.slot } } : {}), state: state === 'idle' || !dup[h.slot] ? 'ready' : state, ...(talker && h.slot === 2 && dup[2] ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), target: dup[2], ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}) })) } : {}),
+    ...(on && talker ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), ...(target ? { target } : {}), ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}),
     ...(on && name === 'allstar' && target ? { link: { rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
     ...(name === 'allstar' || name === 'echolink' ? { registration: { registered: isConfigured(d), ready: isConfigured(d), dnsOk: true, publicIp: '203.0.113.7', lastSuccess: iso(now() - 600e3) } } : {}),
   };
@@ -534,7 +566,7 @@ const nowCalling0 = () => ({
     : { ...callOf({ callsign: '', name: '', place: '', id: talker.id, mode: 'rf', target: '91' }, true, Date.parse(talker.since)), via: 'rf', slot: 2, noMode: true }) : null,
   recent: heard.filter((h) => h.end).sort((a, b) => b.start - a.start).slice(0, 10).map((h) => ({ ...callOf(callFor(h), false, h.start, h.end), ...(split ? { slot: h.mode === sp[1].mode ? 1 : 2 } : {}) })),
 });
-const heardJSON = () => [...heard].sort((a, b) => b.start - a.start).map((h) => enrich(h, h.mode)).map((h) => ({ mode: h.mode, callsign: h.callsign, name: h.name, place: h.place, ...(h.id ? { id: h.id } : {}), target: h.target, start: iso(h.start), ...(h.end ? { end: iso(h.end), durationNs: (h.end - h.start) * 1e6 } : {}) }));
+const heardJSON = () => [...heard].sort((a, b) => b.start - a.start).map((h) => enrich(h, h.mode)).map((h) => ({ mode: h.mode, callsign: h.callsign, name: h.name, place: h.place, ...(h.id ? { id: h.id } : {}), target: h.target, start: iso(h.start), ...(h.via ? { via: h.via } : {}), ...(h.ber !== undefined ? { ber: h.ber, loss: h.loss ?? 0 } : {}), ...(h.end ? { end: iso(h.end), durationNs: (h.end - h.start) * 1e6 } : {}) }));
 
 // ---- Radio levels (the sound chip) and the caller lookup lists.
 const level = (on: boolean) => ({ RMSDb: on ? -24 + Math.random() * 6 : -60, PeakDb: on ? -12 + Math.random() * 4 : -55, Active: on, Clipped: 0, Frames: 480 });
@@ -622,18 +654,18 @@ export function mockApi(): Plugin {
         tick++;
         // A talker on the active mode for 8 s of every 30 s, once it is connected.
         const rfOnly = !active && nodeRunning && (station.radio as Record<string, any>).preset === 'mmdvm' && tick % 30 < 8;
-        const want = rfOnly || (active && state === 'connected' && nodeRunning && mockTalker !== 'local' && (mockTalker === 'remote' || (hat && active === 'bm') || tick % 30 < 8));
+        const want = rfOnly || (active && state === 'connected' && nodeRunning && mockTalker !== 'local' && (mockTalker === 'remote' || mockRF() || (hat && active === 'bm') || tick % 30 < 8));
         if (rfOnly && !talker) {
           talker = { callsign: '', name: '', place: '', id: 1234567, since: iso(now()) };
-          heard.push({ mode: 'rf', callsign: '', name: '', place: '', id: 1234567, target: '91', start: now() });
+          heard.push({ mode: 'rf', callsign: '', name: '', place: '', id: 1234567, target: '91', start: now(), via: 'rf' });
           event('talk_start', { talker });
         } else if (want && !talker) {
           const pool = CALLERS.filter((c) => c.mode === active); const c = hat && active === 'bm' ? CALLERS.find((x) => x.mode === 'bm' && x.callsign === 'N1CALL')! : (mockTalker === 'remote' ? pool[pool.length - 1] : pool[Math.floor(tick / 30) % Math.max(1, pool.length)]) ?? CALLERS[0];
           talker = { callsign: c.callsign, name: c.name, place: c.place, id: c.id, since: iso(now()) }; cos = true;
-          heard.push({ mode: active, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target, start: now() });
+          heard.push({ mode: active, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target, start: now(), ...(mockRF() ? { via: 'rf' } : {}) });
           event('talk_start', { talker });
         } else if (!want && talker) {
-          const h = [...heard].reverse().find((x) => !x.end); if (h) h.end = now();
+          const h = [...heard].reverse().find((x) => !x.end); if (h) { h.end = now(); if (h.via === 'rf') { Object.assign(h, { ber: 0.008, loss: 0 }); event('rfquality', { text: 'call' }); } }
           const was = talker; talker = null; cos = false;
           event('talk_end', { talker: was });
           heard.splice(0, Math.max(0, heard.length - 100));
@@ -930,6 +962,21 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           if ((station.radio as Record<string, any>).preset !== 'mmdvm') return err(res, 409, 'node: no MMDVM modem is in use (the radio preset is not mmdvm)', 'node_refused');
           modemReopens++;
           return json(res, 200, mockModem());
+        }
+        if (p === '/radio/modem/rxtune' && (m === 'GET' || m === 'POST')) {
+          if (m === 'POST') {
+            const a = body?.action;
+            if ((station.radio as Record<string, any>).preset !== 'mmdvm') return err(res, 409, 'node: no MMDVM modem is in use (the radio preset is not mmdvm)', 'node_refused');
+            if (a === 'start') { if (!rxtoff()) rxt = { t0: Date.now() }; }
+            else if (a === 'again') { if (!rxtoff()) return err(res, 409, 'node: the receive tuner is not running', 'node_refused'); rxt = { t0: Date.now() - 3000 }; }
+            else if (a === 'discard') rxt = null;
+            else if (a === 'save') {
+              if (typeof body?.offsetHz !== 'number') return err(res, 400, 'offsetHz is required', 'bad_request');
+              station.radio.mmdvm = { ...((station.radio.mmdvm as Record<string, any> | undefined) ?? {}), rxOffsetHz: Math.round(body.offsetHz) } as any;
+              rxt = null;
+            } else return err(res, 400, 'unknown action', 'bad_request');
+          }
+          return json(res, 200, rxTune());
         }
         if (p === '/radio/device-check' && m === 'GET') {
           return json(res, 200, { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/serial0', linkTarget: piPrepared ? 'ttyAMA0' : 'ttyS0', exists: true, owner: 'root', group: piPrepared ? 'nodespot-node' : 'dialout', mode: 'Dcrw-rw----', nodeAccess: piPrepared, uartEnabled: piPrepared, btDisabled: piPrepared, consoleOnUart: !piPrepared, consoleRunning: !piPrepared, rebootNeeded: false, problems: piPrepared ? [] : ['The Pi is not prepared for the hat yet (Prepare the Pi)'], i2c: { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/i2c-1', exists: i2cPrepared, owner: 'root', group: 'i2c', mode: 'Dcrw-rw----', nodeAccess: i2cPrepared, configEnabled: i2cPrepared, address: '0x3c', found: i2cPrepared, rebootNeeded: false, problems: i2cPrepared ? [] : ['I2C is not turned on yet (Prepare I2C)'] }, nextion: { port: 'modem', modem: true, exists: true, hatPresent: true } });

@@ -42,6 +42,7 @@
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
   import { loadHttps, mic, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
   import { MIC_HREF } from '../lib/tuning';
+  import { rfPct } from '../lib/mmdvm';
   import { tiles } from '../lib/tiles.svelte';
   import type { Model } from '../lib/tiles';
   import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
@@ -57,7 +58,7 @@
   import SettingsIcon from '@lucide/svelte/icons/settings';
   import { openModeSettings } from '../lib/modesettings.svelte';
   import { added } from '../lib/modeset.svelte';
-  import type { Favorite, ModeInfo, ModeState, NowCall, Talker, Target } from '../lib/types';
+  import type { Favorite, ModeInfo, ModeState, NowCall, RFQuality, Talker, Target } from '../lib/types';
 
   const node = $derived(app.node);
   const split = $derived(isSplit(node));
@@ -227,6 +228,9 @@
 {#snippet pastBadge(call: string | undefined)}
   {#if app.user && call?.trim() && (pastCount(call) ?? 0) > 0}{@const n = pastCount(call)!}<button type="button" class="relative ml-1.5 inline-block rounded px-1 font-mono text-[0.7em] font-semibold leading-none text-muted after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-[''] hover:bg-surface-2 hover:text-fg" style={PAST_ALIGN} aria-label={pastAria(n, call)} data-testid="slot-past-badge" onclick={() => { pastCall = call.trim(); pastOpen = true; }}><History size="0.8em" class="mr-0.5 inline-block" style={PAST_ICON_ALIGN} aria-hidden="true" />{n}</button>{/if}
 {/snippet}
+{#snippet rfQuality(q: RFQuality)}
+  <p class="shrink-0 text-right text-sm leading-tight text-muted tabular-nums" data-testid="rf-quality" title="Received quality of the call on the radio">BER {rfPct(q.ber)}<br />loss {rfPct(q.loss)}</p>
+{/snippet}
 {#snippet logQso(caller: Caller)}
   {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log<span class="max-sm:hidden"> QSO</span></button>{/if}
 {/snippet}
@@ -359,6 +363,7 @@
         {:else}
           <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:-my-2 sm:truncate sm:py-2"><span data-testid="slot-nothing-heard">Nothing heard yet</span></p>
         {/if}
+        <!-- The received quality of a call on the radio (the hat, DMR) sits at the right, where Log QSO goes, so the tile keeps its height. -->{#if (c.localTx || (c.talker && c.local)) && app.node?.radio.rfQuality}{@render rfQuality(app.node.radio.rfQuality)}{/if}
         <!-- Phones: no Log QSO / Past QSOs buttons here; tapping the callsign opens the caller sheet, which has both. --><span class="contents max-sm:hidden">{#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}</span>
       </div>
       {#if app.pttOn && !c.idle}

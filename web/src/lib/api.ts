@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
+  AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, RXTune, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -188,6 +188,9 @@ export const api = {
   /** The MMDVM modem (mmdvm preset); reset closes its serial port and opens it again. Admin. */
   modem: () => req<ModemInfo>('GET', '/radio/modem'),
   modemReset: () => req<ModemInfo>('POST', '/radio/modem/reset'),
+  /** The receive tuner: the node restarts into a tuning mode, retunes the hat's receive offset while a handheld transmits. Admin. */
+  rxTune: () => req<RXTune>('GET', '/radio/modem/rxtune'),
+  rxTuneAction: (action: 'start' | 'save' | 'discard' | 'again', offsetHz?: number) => req<RXTune>('POST', '/radio/modem/rxtune', { action, ...(offsetHz !== undefined && { offsetHz }) }),
   /** The BrandMeister card (Homebrew connection). Admin. The mutations answer with the fresh state. */
   bm: () => req<BMState>('GET', '/bm'),
   bmAddStatic: (slot: number, group: number) => req<BMState>('POST', '/bm/static', { slot, group }),

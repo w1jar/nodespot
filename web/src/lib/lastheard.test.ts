@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callItems, collapseHeard, heardItems, mergeHeard, targetCell } from './lastheard.ts';
+import { callItems, collapseHeard, dedupeHeard, heardItems, mergeHeard, targetCell } from './lastheard.ts';
 import type { Heard, NowCall } from './types';
 
 const h = (o: Partial<Heard> = {}): Heard => ({ mode: 'bm', callsign: 'N0CALL', target: '91', start: '2026-11-20T10:00:00Z', end: '2026-11-20T10:00:05Z', ...o });
@@ -147,4 +147,13 @@ test('mergeHeard: an unbounded limit returns every row, so a caller can slice an
 test('items carry the raw mode name', () => {
   assert.equal(heardItems([h()])[0].modeName, 'bm');
   assert.equal(callItems([c()])[0].modeName, 'allstar');
+});
+
+test('an RF row carries its quality, also when the same call is merged with a strip row', () => {
+  const rows = heardItems([h({ via: 'rf', ber: 0.008, loss: 0 }), h({ callsign: 'N1CALL' })]);
+  assert.equal(rows[0].quality, 'BER 0.8 % \u00b7 loss 0.0 %');
+  assert.equal(rows[1].quality, undefined);
+  const dup = dedupeHeard([{ ...rows[1], key: 'a', start: 1000, at: 1000 }, { ...rows[0], key: 'b', start: 1500, at: 1500, person: 'x' }]);
+  assert.equal(dup.length, 1);
+  assert.equal(dup[0].quality, 'BER 0.8 % \u00b7 loss 0.0 %');
 });

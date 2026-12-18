@@ -156,6 +156,28 @@ func TestRXOnlyCallStatusAndLost(t *testing.T) {
 	}
 }
 
+// The ended call stays in the status with its quality: a clean call from
+// the fake has no bit errors and no lost bursts.
+func TestRXLastCallQuality(t *testing.T) {
+	h := rxStart(t, fake.Options{})
+	h.waitOpen()
+	call := fake.RXCall{Src: testSrc, Dst: 91, CC: 1, AMBE: testAMBE(12), Interval: time.Millisecond}
+	if err := h.m.PlayCall(h.ctx, call); err != nil {
+		t.Fatal(err)
+	}
+	h.s.expect(t, h.ctx, "header")
+	for h.s.next(t, h.ctx).kind != "end" {
+	}
+	st := h.d.Status()
+	l := st.LastRXCall
+	if st.RXCall != nil || l == nil || l.Src != testSrc || l.Dst != 91 || l.Slot != 2 || l.End.Before(l.Since) || l.Since.IsZero() {
+		t.Fatalf("last call %+v, current %+v", l, st.RXCall)
+	}
+	if q := l.Quality; q == nil || q.Bursts < 4 || q.BER != 0 || q.Loss != 0 {
+		t.Errorf("quality %+v", q)
+	}
+}
+
 func TestRXOnlyCallShownWhileReceiving(t *testing.T) {
 	h := rxStart(t, fake.Options{})
 	h.waitOpen()

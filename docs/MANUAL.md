@@ -607,19 +607,47 @@ No screenshots were added for this section yet.
 - **Color code:** 0 to 15, default 1. The radio's channel must use the same color code as the hat, or the hat ignores the radio.
 - **Timeslot:** on a simplex hat, calls go out on **TS2** unless the mode's **Timeslot** setting says TS1. This is the convention for hotspots, so set your radio's hotspot channel to slot 2. On a duplex hat a mode on one slot (its **Timeslot** setting, a DMR network set to **TS1 only** or **TS2 only** with **Timeslots**, or Beacon, which is TS2 only) hears your radio on either slot, and answers on the slot you last used, so the radio channel can be on TS1 or TS2. One call is heard at a time: a second radio call on the other slot is ignored. The Timeslot setting is in each mode's settings under **Advanced**.
 - **RF power (%):** default 100. For the first test, set a low value such as 5.
-- **Receive offset** and **Transmit offset (Hz):** these trim the frequency error of the hat's crystal. Normally leave them at their defaults.
+- **Receive offset** and **Transmit offset (Hz):** these trim the frequency error of the hat's crystal. Empty is 0. Set the receive offset with the receive tuner (see **Calibration** below).
 
 In the codeplug of your DMR radio, create a hotspot channel with the hat's frequency, the same color code and the slot above. Add a receive group list with the talkgroups you use, and talkgroup 9990 (BrandMeister's echo test) for a first test on the network. To test the node alone, use the node's own Parrot mode (code 9999): it plays you back on any talkgroup.
 
 #### Calibration
 
-Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the **Receive offset**. Run this on the Pi with your handheld at hand, on a quiet frequency:
+Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the **Receive offset** with the **receive tuner** on **Settings, Station, Radio**, under the **MMDVM modem** card. You need your handheld on the hat's channel: the hat's receive frequency and color code, as the tuner shows them.
+
+1. Press **Start receive tuner** and confirm. The node restarts into the tuner, which takes a few seconds. While it tunes, the hat only listens (it never transmits) and the modes do not use it.
+2. When the tuner says so, key up the handheld near the hat and hold PTT until it says **Done, release PTT**, about 50 seconds. You don't need to talk. The tuner tries every offset from -500 to +500 Hz in 50 Hz steps, 21 in all, and plots the bit errors at each one; the progress bar shows how far it is. An offset that is too far off decodes nothing and shows as **×** on the chart. If your radio's timeout timer stops the transmission, or you let go, the tuner waits: key up again and it carries on where it was.
+3. At the end it suggests an offset, the middle of the range where the errors were lowest. Press **Save** to keep it; the node restarts and uses it. **Search again** runs the same search again; **Close without saving** leaves the offset as it was. The tuner closes by itself after 15 minutes without saving.
+
+![The receive tuner with its result](images/manual/mmdvm-rxtune.png)
+
+If the tuner says every offset was equally good, the offset you have is fine. If it says the good range reaches the end of the search, the hat is more than 500 Hz off: use the command line below to look further.
+
+The same measurement is on the command line, for a Pi without the web app or for manual tuning with keys:
 
 ```sh
-sudo nodespot-node calibrate -sweep
+sudo nodespot-node calibrate
 ```
 
-It asks to stop the node while it runs, tries a range of offsets, asks you to key up for about three seconds at each one and shows how many bit errors the hat had to correct. At the end it suggests the best offset and asks whether to save it as the **Receive offset (Hz)**. It only listens; it never transmits. When it finishes it starts the node again, and the node uses the saved offset.
+It asks to stop the node while it runs and shows the live bit errors while you change the offset with the keys (`-sweep` steps through offsets, one key-up each). It only listens; it never transmits.
+
+#### Signal quality (BER and loss)
+
+With a DMR hat the node measures how well the hat hears each radio, like Pi-Star does:
+
+- **BER** (bit error rate) is the share of bits the radio's error correction had to fix. Under 1 % is good; a few percent is audible; above that the audio breaks up.
+- **Loss** is the share of voice bursts that were missing or too damaged to use.
+
+You see them in four places:
+
+- **On the tile**, at the right of the call (where **Log QSO** is for network calls), while you or another station transmits to the hat. They update about once a second.
+- **In Last heard**, under each call the hat heard.
+- **In the node log**, one line at the end of each call, such as "RF call from N0CALL to TG 91: 4.2 s, BER 0.8 %, loss 0.0 %".
+- **On the MMDVM modem card**, as **Last RF call**.
+
+![The live BER of your own transmission on the tile](images/manual/mmdvm-ber.png)
+
+A high BER from a handheld near the hat usually means the **Receive offset** is off: run the receive tuner. Network calls have no BER: the hat only measures what it receives on the air.
 
 #### The software AMBE vocoder on a hat
 

@@ -330,8 +330,10 @@ type Driver struct {
 	rx   [2]rxSlot
 	sink network.Sink
 	ids  uint64
-	// rxCall is the call being received, for the status.
+	// rxCall is the call being received, for the status; lastRX the last
+	// one that ended.
 	rxCall *radio.RXCall
+	lastRX *radio.RXCall
 
 	blocked atomic.Uint64 // transmit frames the RXOnly write filter dropped
 
@@ -466,6 +468,9 @@ type rxSlot struct {
 	lc     dmr.LC
 	seq    uint32
 	last   time.Time
+	// since is when the call began; q counts its DMR voice bursts.
+	since time.Time
+	q     rfCount
 }
 
 var _ radio.DigitalRadio = (*Driver)(nil)
@@ -482,6 +487,7 @@ func New(s Settings) *Driver {
 	d.st.TXAllowed = s.AllowTX
 	for i := range d.rx {
 		d.rx[i].rx = dmr.NewRX()
+		d.rx[i].q = newRFCount()
 	}
 	d.hat = newHat(&d.s, d.log, &d.hatDropped)
 	return d
@@ -542,7 +548,16 @@ func (d *Driver) Status() radio.ModemStatus {
 	d.rxMu.Lock()
 	if d.rxCall != nil {
 		c := *d.rxCall
+		for i := range d.rx {
+			if d.rx[i].active && d.slotNumber(i) == c.Slot {
+				c.Quality = d.rx[i].q.quality()
+			}
+		}
 		st.RXCall = &c
+	}
+	if d.lastRX != nil {
+		c := *d.lastRX
+		st.LastRXCall = &c
 	}
 	d.rxMu.Unlock()
 	return st
@@ -2022,6 +2037,10 @@ func (d *Driver) onRX(f Frame) {
 	defer d.rxMu.Unlock()
 	r := &d.rx[i]
 	res := r.rx.Push(ft, v, &df.Burst)
+	if !r.active && now.Sub(r.last) > time.Second {
+		r.q = newRFCount() // stray bursts of long ago are not this call's
+	}
+	r.q.burst(ft, v, res.FECErrors, now)
 	r.last = now
 	d.monitor(RXEvent{Kind: RXBurst, Slot: d.slotNumber(i), Time: now, Voice: res.HasVoice, FECErrors: res.FECErrors})
 	if res.LCValid {
@@ -2030,7 +2049,7 @@ func (d *Driver) onRX(f Frame) {
 		}
 		if !r.active {
 			d.ids++
-			r.active, r.call, r.lc, r.seq = true, d.ids, res.LC, 0
+			r.active, r.call, r.lc, r.seq, r.since = true, d.ids, res.LC, 0, now
 			d.rxCall = &radio.RXCall{Slot: d.slotNumber(i), Src: res.LC.Src, Dst: res.LC.Dst,
 				Private: res.LC.Private(), Since: now}
 			d.monitor(RXEvent{Kind: RXCallStart, Slot: d.slotNumber(i), Time: now,
@@ -2067,6 +2086,8 @@ func (d *Driver) sinkVoice(f network.VoiceFrame) {
 func (d *Driver) endRXLocked(i int) {
 	r := &d.rx[i]
 	r.rx.Reset()
+	q := r.q.quality()
+	r.q = newRFCount()
 	if d.hat != nil {
 		d.hat.rxReset()
 	}
@@ -2075,6 +2096,8 @@ func (d *Driver) endRXLocked(i int) {
 	}
 	r.active = false
 	d.rxCall = nil
+	d.lastRX = &radio.RXCall{Slot: d.slotNumber(i), Src: r.lc.Src, Dst: r.lc.Dst, Private: r.lc.Private(),
+		Since: r.since, End: time.Now(), Quality: q}
 	d.monitor(RXEvent{Kind: RXCallEnd, Slot: d.slotNumber(i), Time: time.Now(), Src: r.lc.Src, Dst: r.lc.Dst})
 	if d.sink != nil {
 		d.sink.End(r.call)

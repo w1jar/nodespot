@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CWID_LEVEL_HELP, CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
+import { CWID_LEVEL_HELP, CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemLastRxText, rfQualityText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -292,4 +292,25 @@ test('leveler target loudness', () => {
   const st = { callsign: 'N0CALL', radio: { kind: 'mmdvm', mmdvm: { device: '/dev/ttyAMA0' } } } as unknown as Station;
   assert.deepEqual(levelerTargetBody(st, -32).radio.mmdvm, { device: '/dev/ttyAMA0', levelerTargetDb: -32 });
   assert.equal((levelerTargetBody(st, -32) as unknown as { callsign: string }).callsign, 'N0CALL');
+});
+
+test('RF quality text', () => {
+  assert.equal(rfQualityText(0.008, 0), 'BER 0.8 % \u00b7 loss 0.0 %');
+  assert.equal(rfQualityText(0.0421, 0.125), 'BER 4.2 % \u00b7 loss 12.5 %');
+  assert.equal(rfQualityText(0, 0), 'BER 0.0 % \u00b7 loss 0.0 %');
+});
+
+test('the receive line carries the quality while it is known', () => {
+  const call = { slot: 2, src: 3100001, dst: 91, since: '2026-11-20T10:00:00Z' };
+  assert.equal(modemRXText(modem({ rxState: 'receiving', rxCall: call })), 'Receiving a call on slot 2: 3100001 \u2192 91');
+  assert.equal(modemRXText(modem({ rxState: 'receiving', rxCall: { ...call, quality: { bursts: 20, ber: 0.008, loss: 0 } } })),
+    'Receiving a call on slot 2: 3100001 \u2192 91, BER 0.8 % \u00b7 loss 0.0 %');
+});
+
+test('the last RF call line', () => {
+  const call = { slot: 2, src: 3100001, dst: 91, since: '2026-11-20T10:00:00Z', end: '2026-11-20T10:00:04.200Z' };
+  assert.equal(modemLastRxText(modem({})), '');
+  assert.equal(modemLastRxText(modem({ lastRxCall: { ...call, quality: { bursts: 70, ber: 0.008, loss: 0 } } })), 'Last RF call: 3100001 \u2192 91, 4.2 s, BER 0.8 % \u00b7 loss 0.0 %');
+  assert.equal(modemLastRxText(modem({ lastRxCall: call })), 'Last RF call: 3100001 \u2192 91, 4.2 s');
+  assert.equal(modemLastRxText(modem({ lastRxCall: { ...call, end: undefined, private: true } })), 'Last RF call: 3100001 \u2192 private 91');
 });
