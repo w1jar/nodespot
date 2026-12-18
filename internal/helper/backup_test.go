@@ -276,10 +276,10 @@ func TestMergeSecrets(t *testing.T) {
 			conf("", map[string]map[string]string{"echolink": {"callsign": "N0CALL-L", "password": "example-pass-new"}}),
 			conf("", map[string]map[string]string{"echolink": {"password": "example-pass-echo"}}),
 			nil, "example-pass-new", "-", ""},
-		{"required password missing everywhere",
-			conf("echolink", map[string]map[string]string{"echolink": {"callsign": "N0CALL-L"}, "allstar": {"node": "1999"}}),
+		{"required password missing everywhere keeps the rest",
+			conf("echolink", map[string]map[string]string{"echolink": {"callsign": "N0CALL-L", "password": "  "}, "allstar": {"node": "1999"}}),
 			nil,
-			[]string{"EchoLink"}, "-", "", ""},
+			[]string{"EchoLink"}, "", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			missing := mergeSecrets(tc.restored, tc.cur)
@@ -295,6 +295,9 @@ func TestMergeSecrets(t *testing.T) {
 			}
 			if got("echolink") != tc.wantEcho || got("allstar") != tc.wantAS {
 				t.Errorf("echolink %q allstar %q", got("echolink"), got("allstar"))
+			}
+			if s, ok := tc.restored.Modes["echolink"]; ok && s.Values["callsign"] != "N0CALL-L" {
+				t.Errorf("echolink settings lost: %+v", s)
 			}
 			active := ""
 			if a := tc.restored.Station.Active; a != nil {
@@ -328,7 +331,7 @@ func TestBackupRestore(t *testing.T) {
 		{"without passwords keeps this node's", archive(t, hdrNoSec, filesNoSec, conf, 0),
 			strings.ReplaceAll(bkNodeJSON, "example-pass-echo", "example-pass-here"), false, "", nil, "example-pass-here", 1},
 		{"without passwords on a fresh node", archive(t, hdrNoSec, filesNoSec, conf, 0), "", false, "",
-			[]string{"EchoLink"}, "-", 1},
+			[]string{"EchoLink"}, "", 1},
 		{"dry run changes nothing", archive(t, hdrSec, filesSec, conf, 0), "", true, "", nil, "", 0},
 		{"format 1 refused", archive(t, hdrSec, filesSec, conf, 1), "", false, "Asterisk", nil, "", 0},
 		{"newer format refused", archive(t, hdrSec, filesSec, conf, 3), "", false, "update nodespot first", nil, "", 0},
@@ -541,24 +544,46 @@ func TestBackupRestoreMMDVMTransmitOff(t *testing.T) {
 	}
 }
 
-// The QSO One hotspot key is in no backup, not even one made with the passwords included.
-func TestBackupNeverHoldsBeaconKey(t *testing.T) {
+// The QSO One hotspot key is a password like the others: a backup holds it
+// only with the passwords included. Restored on a node with no key, Beacon
+// keeps its other settings and only the key is asked for again.
+func TestBackupBeaconKey(t *testing.T) {
 	const key = "QB1-XXXX-XXXX"
-	nodeJSON := `{"version":1,"station":{"callsign":"K1ABC"},"modes":{` +
+	nodeJSON := `{"version":1,"station":{"callsign":"K1ABC","active":{"mode":"beacon"}},"modes":{` +
 		`"allstar":{"values":{"node":"1999","password":"example-pass-iax"}},` +
-		`"beacon":{"values":{"dmr_id":"3100001","address":"beacon.example.net","password":"` + key + `"}}}}` + "\n"
+		`"beacon":{"values":{"dmr_id":"3100001","address":"beacon.example.net","password":"` + key + `","show_tg":"room"}}}}` + "\n"
 	for _, secrets := range []bool{false, true} {
 		n := newBkNode(t, nodeJSON)
-		_, files := n.create(BackupRequest{Secrets: secrets})
+		hdr, files := n.create(BackupRequest{Secrets: secrets})
 		nj := string(files[backup.PathNodeConfig])
-		if strings.Contains(nj, key) || strings.Contains(nj, "XXXX-XXXX") {
-			t.Errorf("secrets=%v: the hotspot key is in the backup:\n%s", secrets, nj)
+		if got := strings.Contains(nj, key); got != secrets {
+			t.Errorf("secrets=%v: hotspot key present=%v:\n%s", secrets, got, nj)
 		}
 		if !strings.Contains(nj, "beacon.example.net") || !strings.Contains(nj, "3100001") {
 			t.Errorf("secrets=%v: the QSO One settings were lost:\n%s", secrets, nj)
 		}
-		if got := strings.Contains(nj, "example-pass-iax"); got != secrets {
-			t.Errorf("secrets=%v: other passwords present=%v", secrets, got)
+		dst := newBkNode(t, "")
+		res, err := dst.o.BackupRestore(context.Background(), &RestoreRequest{}, bytes.NewReader(archive(t, hdr, files, "", 0)))
+		if err != nil || !res.OK {
+			t.Fatalf("secrets=%v: %+v %v", secrets, res, err)
+		}
+		c, err := node.LoadConfig(filepath.Join(dst.dir, "node.json"))
+		if err != nil {
+			t.Fatalf("secrets=%v: restored node.json does not load: %v", secrets, err)
+		}
+		b := c.Modes[mode.Beacon]
+		if b.Values["address"] != "beacon.example.net" || b.Values["dmr_id"] != "3100001" || b.Values["show_tg"] != "room" {
+			t.Errorf("secrets=%v: Beacon settings not restored: %+v", secrets, b)
+		}
+		wantKey, wantMissing := key, ""
+		if !secrets {
+			wantKey, wantMissing = "", "Beacon"
+		}
+		if b.Values["password"] != wantKey || strings.Join(res.MissingSecrets, ",") != wantMissing {
+			t.Errorf("secrets=%v: key %q, missing %v", secrets, b.Values["password"], res.MissingSecrets)
+		}
+		if active := c.Station.Active != nil; active != secrets {
+			t.Errorf("secrets=%v: Beacon still selected=%v", secrets, active)
 		}
 	}
 }

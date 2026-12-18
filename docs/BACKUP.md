@@ -74,14 +74,14 @@ Settings, Maintenance, Backup and restore. The request body is `{"secrets": true
 
 1. **Upload and check.** An encrypted backup (it starts with `NSBKENC`) is decrypted first with the password it was made with (multipart field `backupPassword`): without one the server answers `400 backup_password_required` and the page asks for it ("Password the backup was made with"), a wrong one is `403 bad_backup_password`, a damaged or cut file `400 bad_backup`. The decrypted archive then goes through the same steps as an unencrypted one. The server checks the manifest, every sha256, the paths (only the fixed archive paths above), the sizes and the versions. A different architecture or Debian release is a warning only.
 2. **Preview** (the helper runs the restore as a dry run first). The page shows the backup (hostname, date, **nodespot** version, callsign), this node, the account after the restore, the number of favorites and schedules, the modes that will be set up, the SA818 channel (bandwidth, RX and TX frequency, tones, squelch), which parts are present, warnings and the "set up separately" checklist.
-   - Warning codes: `os_release`, `arch`, `skipped_files`, `no_secrets` (the backup has no passwords), `missing_secrets` (modes that will be left out, see below), `no_node` (the backup has no node config).
+   - Warning codes: `os_release`, `arch`, `skipped_files`, `no_secrets` (the backup has no passwords), `missing_secrets` (modes restored without their password, see below), `no_node` (the backup has no node config).
 3. **Apply** (helper `backup-restore`; the request body is `{"code": "..."}`, the setup code on a fresh install):
-   1. **Restore node settings.** A blank password in the backup is filled from this node's current config. A mode that still lacks a required password is left out and named in `missingSecrets`; if it was the active mode, the node starts with no active mode. The result is validated before it is written (0600, owned by `nodespot-node`).
+   1. **Restore node settings.** A blank password in the backup is filled from this node's current config. A mode that still lacks a required password keeps its other settings, is named in `missingSecrets` and reports the password missing (it does not start until it is entered); if it was the active mode, the node starts with no active mode. The result is validated before it is written (0600, owned by `nodespot-node`).
    2. **Restore SA818 settings** (0600, owned by `nodespot-node`).
    3. **Restore nodespot.conf**, keeping this node's `listen` port.
    4. **Restart the node** (`systemctl restart nodespot-node`).
    5. The server stages `nodespot.db.restore` (and `qso.db.restore`, when the backup has a QSO log) and restarts itself; on start it swaps the database in (the previous one is kept as `nodespot.db.pre-restore`) and runs migrations forward, then merges the QSO log (below).
-4. **Result.** After the restart the page reconnects and shows the health check and the checklist. Log in with the old **nodespot** account. Set up again the modes listed in `missingSecrets`.
+4. **Result.** After the restart the page reconnects and shows the health check and the checklist. Log in with the old **nodespot** account. Enter the passwords of the modes listed in `missingSecrets` again.
 
 ### The QSO log is merged, never replaced
 

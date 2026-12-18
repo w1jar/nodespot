@@ -15,15 +15,15 @@ func TestBeaconSettings(t *testing.T) {
 	if !ok {
 		t.Fatal("no Beacon def")
 	}
-	// The hotspot key is a write-only secret that no backup holds.
+	// The hotspot key is a required, write-only secret.
 	found := false
 	for _, f := range d.fields {
 		if f.Key == KeyPassword {
-			found = f.Secret && f.NeverBackup && f.Required && f.Kind == mode.FieldPassword
+			found = f.Secret && f.WriteOnly && f.Required && f.Kind == mode.FieldPassword
 		}
 	}
 	if !found {
-		t.Error("the hotspot key must be a required, secret, never-backed-up password field")
+		t.Error("the hotspot key must be a required, secret, write-only password field")
 	}
 	// With no server address (there is no built-in server) the mode refuses to start.
 	s := mode.Settings{Values: map[string]string{KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX"}}
