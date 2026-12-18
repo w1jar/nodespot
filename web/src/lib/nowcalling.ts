@@ -27,13 +27,6 @@ export function placeText(c: Pick<NowCall, 'city' | 'state' | 'country' | 'locat
   return out || (c.location ?? '').trim();
 }
 
-/** The place for the dashboard tile: the talker's place without the trailing ", Country" (the flag next to the callsign stands for it). A place that is only the country, or does not end in it, stays as it is. */
-export function tilePlace(place?: string, country?: string): string {
-  const p = (place ?? '').trim(), c = (country ?? '').trim();
-  if (!c || p.length <= c.length + 2) return p;
-  return p.slice(p.length - c.length - 2).toLowerCase() === `, ${c}`.toLowerCase() ? p.slice(0, p.length - c.length - 2).trimEnd() : p;
-}
-
 /** The full place for the details sheet: city, state, country. */
 export function placeFull(c: Pick<NowCall, 'city' | 'state' | 'country'>): string {
   return [c.city, c.state, c.country].map((x) => (x ?? '').trim()).filter(Boolean).join(', ');
