@@ -10,6 +10,7 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/tgifapi"
 )
 
 // arbNet is chanNet with a call hang and ReleaseSlot, as the Homebrew
@@ -22,7 +23,22 @@ type arbNet struct {
 	left     time.Duration
 	released chan int
 	aired    []airedCall
-	sink     network.Sink // set by startArb
+	speech   func(slot int, tg uint32) // network.SpeechTeller
+	sink     network.Sink              // set by startArb
+}
+
+func (n *arbNet) OnSpeechCall(f func(slot int, tg uint32)) {
+	n.mu.Lock()
+	n.speech = f
+	n.mu.Unlock()
+}
+
+// heard tells the mode a call with speech to tg on slot ended.
+func (n *arbNet) heard(slot int, tg uint32) {
+	n.mu.Lock()
+	f := n.speech
+	n.mu.Unlock()
+	f(slot, tg)
 }
 
 type airedCall struct {
@@ -69,12 +85,39 @@ func (c *fakeClock) add(d time.Duration) {
 // startArb starts mode name on an arbNet, logged in and tuned to target
 // (none when target.ID is "").
 func startArb(t *testing.T, name string, target mode.Target) (*Mode, *arbNet, *fakeClock) {
+	return startArbWith(t, name, target, arbSetup{})
+}
+
+// arbSetup changes startArb's mode: values added to its settings, its
+// environment, and the network built (wrap: from the arbNet).
+type arbSetup struct {
+	values map[string]string
+	env    func(*mode.Env)
+	wrap   func(*arbNet) network.Network
+}
+
+func startArbWith(t *testing.T, name string, target mode.Target, a arbSetup) (*Mode, *arbNet, *fakeClock) {
 	t.Helper()
 	n := &arbNet{chanNet: newChanNet(network.CodecAMBE), released: make(chan int, 4)}
+	var nn network.Network = n
+	if a.wrap != nil {
+		nn = a.wrap(n)
+	}
 	clk := &fakeClock{now: time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)}
-	s := mode.Settings{Values: base[name], Reflectors: reflectors}
-	m, err := New(name, mode.Env{Callsign: "N0CALL", Now: clk.Now}, s, Options{
-		NewNetwork: func(ctl.NetConfig, ctl.Identity) (network.Network, error) { return n, nil },
+	vals := map[string]string{}
+	for k, v := range base[name] {
+		vals[k] = v
+	}
+	for k, v := range a.values {
+		vals[k] = v
+	}
+	s := mode.Settings{Values: vals, Reflectors: reflectors}
+	env := mode.Env{Callsign: "N0CALL", Now: clk.Now}
+	if a.env != nil {
+		a.env(&env)
+	}
+	m, err := New(name, env, s, Options{
+		NewNetwork: func(ctl.NetConfig, ctl.Identity) (network.Network, error) { return nn, nil },
 		AMBE:       fakeAMBE{}, TxTimeout: time.Hour, RxSilence: time.Hour,
 	})
 	if err != nil {
@@ -139,21 +182,229 @@ func TestTuneLapses(t *testing.T) {
 	}
 }
 
-// TGIF's tune is auto-static: it never lapses and shows no countdown, and
-// the mode reconnects it on activation (it does not start Open).
-func TestTGIFTuneDoesNotLapse(t *testing.T) {
+// TGIF keeps a link until it is unlinked, so any TGIF tune is held by voice:
+// a call with speech on it restarts its 15 minutes, a call on another
+// talkgroup does not, and when it lapses the mode unlinks it (TG 4000) and
+// every static plays again. It still comes back on activation (it does not
+// start Open).
+func TestTGIFTuneLapsesWithoutVoice(t *testing.T) {
 	m, n, clk := startArb(t, mode.TGIF, mode.Target{ID: "3100"})
 	if m.StartsOpen() {
 		t.Error("TGIF starts Open")
 	}
+	var mu sync.Mutex
+	var told []*mode.Target
+	m.OnRetune(func(tg *mode.Target) { mu.Lock(); told = append(told, tg); mu.Unlock() })
+	if d := m.Status().Detail; d != "TG 3100 · hang 15 min" {
+		t.Errorf("detail %q", d)
+	}
+	clk.add(14 * time.Minute)
+	n.heard(2, 3100)
+	n.heard(2, 91) // another talkgroup: no hold
+	clk.add(14 * time.Minute)
+	quiet(t, n.unl, "unlink after voice")
+	if d := m.Status().Detail; d != "TG 3100 · hang 1 min" {
+		t.Errorf("detail %q", d)
+	}
+	clk.add(time.Minute + time.Second)
+	recvT(t, n.unl, "unlink")
+	waitFor(t, "ready", func() bool { return m.Status().State == mode.StateReady && m.Status().Target == nil })
+	waitFor(t, "told", func() bool { mu.Lock(); defer mu.Unlock(); return len(told) == 1 && told[0] == nil })
+	quiet(t, n.released, "release (TGIF is unlinked, not released)")
+	quiet(t, n.unl, "a second unlink")
+}
+
+// A tune hold of 0 keeps a TGIF tune until it is changed.
+func TestTuneHoldZeroKeeps(t *testing.T) {
+	m, n, clk := startArbWith(t, mode.TGIF, mode.Target{ID: "3100"}, arbSetup{values: map[string]string{KeyTuneHold: "0"}})
 	if d := m.Status().Detail; d != "TG 3100" {
 		t.Errorf("detail %q", d)
 	}
-	clk.add(time.Hour)
-	quiet(t, n.released, "release")
+	clk.add(48 * time.Hour)
+	quiet(t, n.unl, "unlink")
 	if m.Status().Target == nil {
 		t.Fatal("tune ended")
 	}
+}
+
+// The tune hold setting: minutes, 15 when unset or not a number, forever
+// at 0, a day at most.
+func TestTuneHoldOf(t *testing.T) {
+	for v, want := range map[string]time.Duration{
+		"": 15 * time.Minute, "x": 15 * time.Minute, "-3": 15 * time.Minute,
+		"0": -1, "45": 45 * time.Minute, "99999": 24 * time.Hour,
+	} {
+		if got := TuneHoldOf(mode.Settings{Values: map[string]string{KeyTuneHold: v}}); got != want {
+			t.Errorf("%q: %v, want %v", v, got, want)
+		}
+	}
+	for _, name := range []string{mode.BM, mode.TGIF, mode.DMR} {
+		d, _ := lookupDef(name)
+		found := false
+		for _, f := range d.fields {
+			if f.Key == KeyTuneHold {
+				found = f.Advanced && f.Default == "15" && f.HatOnly == (name == mode.BM)
+			}
+		}
+		if !found {
+			t.Errorf("%s: no tune hold field as expected", name)
+		}
+	}
+}
+
+// On DMR+ a tuned static is held by voice (the tune hold), a tuned dynamic
+// by keyups only: a call with speech keeps the static and not the dynamic.
+// Neither is unlinked when it lapses: the master keeps the static and drops
+// the dynamic itself.
+func TestStaticTuneHeldByVoice(t *testing.T) {
+	statics := map[string]string{KeyStatics: FormatStatics([]Static{{Slot: 2, TG: 3100}})}
+	t.Run("static", func(t *testing.T) {
+		m, n, clk := startArbWith(t, mode.DMR, mode.Target{ID: "3100"}, arbSetup{values: statics})
+		for i := 0; i < 4; i++ {
+			clk.add(14 * time.Minute)
+			n.heard(2, 3100)
+		}
+		clk.add(14 * time.Minute)
+		quiet(t, n.released, "release with voice")
+		if d := m.Status().Detail; d != "TG 3100 · hang 1 min" {
+			t.Errorf("detail %q", d)
+		}
+		n.heard(2, 91) // another talkgroup
+		clk.add(time.Minute + time.Second)
+		if s := recvT(t, n.released, "release"); s != 0 {
+			t.Errorf("released slot %d", s)
+		}
+		waitFor(t, "ready", func() bool { return m.Status().Target == nil })
+		quiet(t, n.unl, "unlink")
+	})
+	t.Run("dynamic", func(t *testing.T) {
+		m, n, clk := startArbWith(t, mode.DMR, mode.Target{ID: "3101"}, arbSetup{values: statics})
+		clk.add(14 * time.Minute)
+		n.heard(2, 3101)
+		clk.add(time.Minute + time.Second)
+		recvT(t, n.released, "release of the dynamic")
+		waitFor(t, "ready", func() bool { return m.Status().Target == nil })
+		quiet(t, n.unl, "unlink")
+	})
+	t.Run("setting", func(t *testing.T) {
+		vals := map[string]string{KeyTuneHold: "60"}
+		for k, v := range statics {
+			vals[k] = v
+		}
+		m, n, clk := startArbWith(t, mode.DMR, mode.Target{ID: "3100"}, arbSetup{values: vals})
+		if d := m.Status().Detail; d != "TG 3100 · hang 60 min" {
+			t.Errorf("detail %q", d)
+		}
+		clk.add(59 * time.Minute)
+		quiet(t, n.released, "release before the hour")
+		clk.add(time.Minute + time.Second)
+		recvT(t, n.released, "release after the hour")
+	})
+}
+
+// slotArbNet is an arbNet that keeps a target per slot (network.SlotUnlinker).
+type slotArbNet struct {
+	*arbNet
+	unlinked chan int
+}
+
+func (n *slotArbNet) UnlinkSlot(_ context.Context, slot int) error { n.unlinked <- slot; return nil }
+func (n *slotArbNet) ForgetSlot(context.Context, int) error        { return nil }
+
+// With a tune per slot, a lapsed TGIF tune is unlinked on its slot alone and
+// the other slot's tune stays.
+func TestTGIFSlotTuneLapses(t *testing.T) {
+	var sn *slotArbNet
+	m, n, clk := startArbWith(t, mode.TGIF, mode.Target{ID: "3100", Slot: 1}, arbSetup{
+		env: func(e *mode.Env) { e.RFBothSlots = true },
+		wrap: func(a *arbNet) network.Network {
+			sn = &slotArbNet{arbNet: a, unlinked: make(chan int, 4)}
+			return sn
+		},
+	})
+	clk.add(10 * time.Minute)
+	if err := m.Connect(context.Background(), mode.Target{ID: "91", Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	recvT(t, n.tunes, "tune TS2")
+	clk.add(5*time.Minute + time.Second)
+	if s := recvT(t, sn.unlinked, "unlink TS1"); s != 1 {
+		t.Errorf("unlinked TS%d", s)
+	}
+	waitFor(t, "TS2 left", func() bool {
+		tg := m.Status().Target
+		return tg != nil && tg.ID == "91"
+	})
+	quiet(t, n.unl, "unlink of every slot")
+	n.heard(2, 91)
+	clk.add(14 * time.Minute)
+	quiet(t, sn.unlinked, "unlink TS2 after voice")
+}
+
+// With exactly one static and no call hang, a keyup with nothing tuned goes
+// to that static and tunes it; with two it is refused as before.
+func TestKeyUpGoesToOnlyStatic(t *testing.T) {
+	one := map[string]string{KeyStatics: FormatStatics([]Static{{Slot: 2, TG: 3100}})}
+	t.Run("DMR+ RF", func(t *testing.T) {
+		m, n, _ := startArbWith(t, mode.DMR, mode.Target{}, arbSetup{values: one})
+		if err := m.SendHeader(network.CallHeader{SrcID: 1234567, Slot: 2}); err != nil {
+			t.Fatal(err)
+		}
+		if tu := recvT(t, n.tunes, "retune"); tu.TG != 3100 {
+			t.Errorf("tune %+v", tu)
+		}
+		if h := recvT(t, n.starts, "StartTX"); h.TG != 3100 {
+			t.Errorf("StartTX %+v", h)
+		}
+	})
+	t.Run("DMR+ two statics", func(t *testing.T) {
+		two := map[string]string{KeyStatics: FormatStatics([]Static{{Slot: 2, TG: 3100}, {Slot: 1, TG: 91}})}
+		m, n, _ := startArbWith(t, mode.DMR, mode.Target{}, arbSetup{values: two})
+		if ht := m.HangTarget(0); ht != nil {
+			t.Errorf("HangTarget %+v", ht)
+		}
+		m.Send(audio.Frame{})
+		if note := m.Status().Note; note != NoTuneNote {
+			t.Errorf("note %q", note)
+		}
+		quiet(t, n.tunes, "tune")
+	})
+	t.Run("call hang first", func(t *testing.T) {
+		m, n, _ := startArbWith(t, mode.DMR, mode.Target{}, arbSetup{values: one})
+		n.setHang(91, 2, 7*time.Second)
+		if ht := m.HangTarget(0); ht == nil || ht.ID != "91" {
+			t.Errorf("HangTarget %+v", ht)
+		}
+	})
+	t.Run("TGIF", func(t *testing.T) {
+		m, n, _ := startArb(t, mode.TGIF, mode.Target{})
+		if ht := m.HangTarget(0); ht != nil {
+			t.Fatalf("statics unknown: %+v", ht)
+		}
+		m.TGIFStatics([]tgifapi.Membership{{Slot: 2, Talkgroup: 31665}})
+		if ht := m.HangTarget(0); ht == nil || ht.ID != "31665" {
+			t.Fatalf("HangTarget %+v", ht)
+		}
+		m.Send(audio.Frame{})
+		if tu := recvT(t, n.tunes, "tune the static"); tu.TG != 31665 || tu.Private {
+			t.Errorf("tune %+v", tu)
+		}
+		waitFor(t, "tuned", func() bool { return targetID(m) == "31665" })
+	})
+	t.Run("per slot", func(t *testing.T) {
+		both := map[string]string{KeyStatics: FormatStatics([]Static{{Slot: 1, TG: 91}, {Slot: 2, TG: 3100}})}
+		m, _, _ := startArbWith(t, mode.DMR, mode.Target{}, arbSetup{values: both,
+			env: func(e *mode.Env) { e.RFBothSlots = true }})
+		if ht := m.HangTarget(1); ht == nil || ht.ID != "91" || ht.Slot != 1 {
+			t.Errorf("TS1: %+v", ht)
+		}
+		if ht := m.HangTarget(2); ht == nil || ht.ID != "3100" || ht.Slot != 2 {
+			t.Errorf("TS2: %+v", ht)
+		}
+		if ht := m.HangTarget(0); ht != nil {
+			t.Errorf("no slot, two statics: %+v", ht)
+		}
+	})
 }
 
 // BrandMeister over Rewind does not arbitrate: its tune never lapses.

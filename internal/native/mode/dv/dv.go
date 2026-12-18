@@ -55,9 +55,13 @@ type Options struct {
 	LoginWait time.Duration
 	// Tick is the housekeeping interval (20 ms).
 	Tick time.Duration
-	// TuneHold is how long a tune of a mode with timeslot arbitration
-	// lasts without a keyup or a new tune (DefaultTuneHold; < 0: forever).
+	// TuneHold is how long a dynamic tune of a mode with timeslot
+	// arbitration lasts without a keyup or a new tune (DefaultTuneHold;
+	// < 0: forever).
 	TuneHold time.Duration
+	// VoiceHold, when not 0, replaces the Tune hold setting (KeyTuneHold)
+	// for a tune held by voice (< 0: forever); tests set it.
+	VoiceHold time.Duration
 }
 
 // netEvent is what the network's Sink reports, queued for the mode's loop.
@@ -178,13 +182,18 @@ type Mode struct {
 	rx [3]rxState
 
 	// The timeslot arbitration (timeslot.go), guarded by mu. held is, per
-	// rx index, when its tune was made or last keyed up; hangTuning is set
-	// while a keyup tunes the call hang's talkgroup (hangTune, with its
-	// slot); noTuneNoted, once a transmission with nothing to go to was told
-	// so (NoTuneNote).
-	held       [3]time.Time
-	hangTuning bool
-	hangTune   mode.Target
+	// rx index, when its tune was made, last keyed up, or (a tune held by
+	// voice, voiceHoldLocked) last carried a call with speech; hangTuning is
+	// set while a keyup tunes the call hang's (or the only static's)
+	// talkgroup (hangTune, with its slot); noTuneNoted, once a transmission
+	// with nothing to go to was told so (NoTuneNote). tgifStatics are the
+	// TGIF statics the node read through the TGIF API (TGIFStatics; not
+	// Known without a token).
+	held        [3]time.Time
+	hangTuning  bool
+	hangTune    mode.Target
+	tgifStatics network.Statics
+	lapseAt     time.Time // lapsedLocked's last check
 	// netCalls maps our recent call ids to the network's (a ring), for
 	// CallAired: the radio plays a call out after the network ended it.
 	netCalls    [8]idPair
@@ -336,6 +345,10 @@ func (m *Mode) Start(context.Context) error {
 	if ss, ok := n.(network.StaticsSetter); ok {
 		ss.OnUnwanted(m.unwanted)
 		ss.SetStatics(m.staticsLocked())
+	}
+	// A call with speech on a tuned static (any TGIF tune) restarts its hold.
+	if st, ok := n.(network.SpeechTeller); ok {
+		st.OnSpeechCall(func(slot int, tg uint32) { m.heardSpeech(n, slot, tg) })
 	}
 	m.gen++
 	gen := m.gen
@@ -1389,12 +1402,17 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	}
 	if h.TG == 0 && m.d.login && m.arbitrates() {
 		// A keyup with no talkgroup and nothing tuned goes to the call
-		// hang's talkgroup, which it tunes (rfRetune).
+		// hang's talkgroup, else the only static, which it tunes (rfRetune).
 		m.mu.Lock()
 		n, untuned := m.n, !m.tunedKeyLocked(m.rxKey(h.Slot))
+		var tg uint32
+		var ts int
+		if untuned {
+			tg, ts, _ = m.keyupTGLocked(n, h.Slot)
+		}
 		m.mu.Unlock()
 		if untuned {
-			if tg, ts := m.hangOf(n, h.Slot); tg != 0 {
+			if tg != 0 {
 				h.TG, h.Private = tg, false
 				if m.perSlot {
 					h.Slot = ts

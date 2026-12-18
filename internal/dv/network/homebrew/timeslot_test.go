@@ -300,3 +300,47 @@ func TestHangAired(t *testing.T) {
 		t.Fatal("HangAired revived a hang while another talkgroup plays")
 	}
 }
+
+// OnSpeechCall is told of a group call with speech when it ends (by its
+// terminator or the rx timeout), with its slot and talkgroup, also with no
+// call hang; a kerchunk, a silent call and a private call are not told.
+func TestOnSpeechCall(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"call_hang": "0"})
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	type heard struct {
+		slot int
+		tg   uint32
+	}
+	got := make(chan heard, 8)
+	n.OnSpeechCall(func(slot int, tg uint32) { got <- heard{slot, tg} })
+	sendFrames(m, 2, 1, 92, speechAMBE(), hangMinSpeech/2, true) // a kerchunk
+	sendFrames(m, 2, 2, 91, dmr.SilenceAMBE, 30, true)
+	sendCallTo(m, 2, 3, 1234, true, 3)
+	waitFor(t, "three calls", func() bool { return s.nEnd() == 3 })
+	sendSpeech(m, 2, 4, 3100, true)
+	waitFor(t, "speech", func() bool { return s.nEnd() == 4 })
+	select {
+	case h := <-got:
+		if h != (heard{2, 3100}) {
+			t.Fatalf("told %+v, want TS2 TG 3100", h)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("not told of the call with speech")
+	}
+	sendSpeech(m, 2, 5, 91, false) // its end is lost
+	waitFor(t, "rx timeout", func() bool { return s.nEnd() == 5 })
+	select {
+	case h := <-got:
+		if h != (heard{2, 91}) {
+			t.Fatalf("told %+v, want TS2 TG 91", h)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("not told after the rx timeout")
+	}
+	select {
+	case h := <-got:
+		t.Fatalf("told %+v as well", h)
+	default:
+	}
+}

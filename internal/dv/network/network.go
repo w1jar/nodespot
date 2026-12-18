@@ -162,6 +162,16 @@ type StaticsSetter interface {
 	OnUnwanted(f func(slot int, tg uint32))
 }
 
+// SpeechTeller is implemented by a network that tells when a received group
+// call with speech ends (the Homebrew client). OnSpeechCall sets f, called
+// outside the network's locks with the call's slot and talkgroup once the call
+// has ended (by its terminator or the receive timeout). A kerchunk, or a call
+// of silence or noise only, is not told: the test is the call hang's (enough
+// voice frames above the speech floor of the gain index).
+type SpeechTeller interface {
+	OnSpeechCall(f func(slot int, tg uint32))
+}
+
 // SlotUnlinker is implemented by a network that keeps one target per slot
 // (the Homebrew client on both slots of a duplex hat): a Tune with a slot
 // replaces only that slot's target, and these drop one slot's target and

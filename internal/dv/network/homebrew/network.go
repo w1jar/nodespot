@@ -164,6 +164,8 @@ type Net struct {
 	unwanted       [3]map[uint32]bool
 	unwantedStream [3]uint32
 	onUnwanted     func(slot int, tg uint32)
+	// onSpeech is told when a group call with speech ends (OnSpeechCall).
+	onSpeech func(slot int, tg uint32)
 	// dropLogged is the last dropped stream logged per slot (Beacon trace: one line per dropped stream).
 	dropLogged [4]struct {
 		stream uint32

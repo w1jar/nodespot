@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
@@ -179,6 +180,46 @@ func callHangField(bm bool) mode.Field {
 	return f
 }
 
+// KeyTuneHold is the tune hold of the Homebrew modes with statics, in
+// minutes (docs/DMR_STATICS.md): a tuned static talkgroup (on TGIF, any
+// tuned talkgroup) stays tuned until this long passes with no keyup and no
+// call with speech on it. 0 keeps it until it is changed.
+const KeyTuneHold = "tune_hold"
+
+// DefaultTuneHoldMin is KeyTuneHold's default; maxTuneHoldMin caps it (a
+// day).
+const (
+	DefaultTuneHoldMin = 15
+	maxTuneHoldMin     = 24 * 60
+)
+
+// TuneHoldOf is the tune hold of s (KeyTuneHold): the default when unset or
+// not a number, < 0 (forever) when 0, capped at a day.
+func TuneHoldOf(s mode.Settings) time.Duration {
+	v, err := strconv.Atoi(s.Get(KeyTuneHold, ""))
+	switch {
+	case err != nil || v < 0:
+		v = DefaultTuneHoldMin
+	case v == 0:
+		return -1
+	case v > maxTuneHoldMin:
+		v = maxTuneHoldMin
+	}
+	return time.Duration(v) * time.Minute
+}
+
+// tuneHoldField is KeyTuneHold's field; HatOnly on BrandMeister, as the call
+// hang.
+func tuneHoldField(bm bool) mode.Field {
+	f := mode.Field{Key: KeyTuneHold, Label: "Tune hold (min)", Kind: mode.FieldNumber, Default: strconv.Itoa(DefaultTuneHoldMin), Advanced: true,
+		Help: "A static talkgroup you tune or key up on (on TGIF, any talkgroup) stays tuned until this many minutes pass with no voice on it; a kerchunk does not count. Then every static plays again, and on TGIF the node unlinks it. 0 keeps it until you change it. A dynamic talkgroup on BrandMeister or DMR+ still ends 15 minutes after your last keyup, as the master drops it."}
+	if bm {
+		f.HatOnly = true
+		f.Help += " Homebrew connection only."
+	}
+	return f
+}
+
 var defs = []def{
 	{
 		ambe: true, name: mode.BM, title: "BrandMeister", ctlMode: ctl.ModeBM, login: true, target: targetTG,
@@ -196,6 +237,7 @@ var defs = []def{
 			timeslotsField,
 			callHangField(true),
 			callsignField(false),
+			tuneHoldField(true),
 			bmAPIKeyField,
 			advanced("keepalive_ms", "Keepalive (ms)", mode.FieldNumber, "", ""),
 			advanced("timeout_ms", "Master timeout (ms)", mode.FieldNumber, "", ""),
@@ -216,6 +258,7 @@ var defs = []def{
 			callHangField(false),
 			callsignField(false),
 			slotField,
+			tuneHoldField(false),
 			tgifTokenField,
 		},
 	},
@@ -259,6 +302,7 @@ var defs = []def{
 			callHangField(false),
 			callsignField(false),
 			dmrSlotField,
+			tuneHoldField(false),
 			optionsFormatField,
 			staticsField,
 			advanced("colour_code", "Color code", mode.FieldNumber, "1", ""),
@@ -741,7 +785,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			continue // the radio's slot, not a network option
 		}
 		switch f.Key {
-		case KeyEchoRooms, KeyAppCaller, KeyShowTG:
+		case KeyEchoRooms, KeyAppCaller, KeyShowTG, KeyTuneHold:
 			continue // the node's own settings, not network options
 		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyPort, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots, KeyOptionsFormat:
 			continue

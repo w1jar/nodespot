@@ -3,6 +3,18 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.15] - 2026-12-18
+
+### Added
+
+- BrandMeister (Homebrew), TGIF and DMR+: a **Tune hold (min)** setting in each mode's Advanced settings, default 15. It sets how long a tuned static talkgroup (on TGIF, any tuned talkgroup) stays tuned with no voice on it. 0 keeps it until you change it.
+- BrandMeister (Homebrew), TGIF and DMR+: with exactly one static talkgroup, a keyup with nothing tuned and no call hang goes to that static and tunes it, instead of "Tune a talkgroup to talk". With two or more statics it is still refused. On TGIF the node knows the statics only with a TGIF API token.
+
+### Changed
+
+- BrandMeister (Homebrew) and DMR+: a tuned static talkgroup now stays tuned as long as people talk on it. Any call with speech on it starts its 15 minutes (the Tune hold) again; a kerchunk does not. Before, it ended 15 minutes after your own last keyup, so a net you were only listening to could end your tune mid-net. When the time runs out every static plays again. A dynamic talkgroup still ends 15 minutes after your last keyup, as the master drops it then.
+- TGIF: a tuned talkgroup no longer stays tuned forever. It is held by voice the same way (15 minutes with no voice by default), then the node unlinks it on that timeslot (TG 4000, like the X) and the statics play again. TGIF kept the link until you sent TG 4000, so other statics stayed muted.
+
 ## [1.7.14] - 2026-12-18
 
 ### Added

@@ -135,11 +135,12 @@ func (n *Net) handleDMRD(p []byte) {
 			}
 		}
 	}
+	var told func()
 	if end || res.End {
 		end = true
 		n.traceRXEnd(rc, "terminator")
 		n.rx[k] = nil
-		n.hangLocked(k, rc)
+		told = n.hangLocked(k, rc)
 		if n.rxTimer[k] != nil {
 			n.rxTimer[k].Stop()
 		}
@@ -155,6 +156,9 @@ func (n *Net) handleDMRD(p []byte) {
 	}
 	if end {
 		sink.End(rc.id)
+	}
+	if told != nil {
+		told()
 	}
 }
 
@@ -363,23 +367,44 @@ const hangMinSpeech = 10
 // hangLocked starts the call hang of index k after rc, a call that ended
 // by its terminator or the rx timeout: a group call with speech holds its
 // talkgroup on the slot for hangFor (HangAired restarts it when the radio
-// has played the call out).
-func (n *Net) hangLocked(k int, rc *rxState) {
-	if !n.arb || n.hangFor <= 0 || rc.private || rc.dst == 0 || rc.speech < hangMinSpeech {
-		return
+// has played the call out). It returns the OnSpeechCall callback to call,
+// after n.mu is released, when rc was a group call with speech (nil
+// otherwise), whether or not a call hang started.
+func (n *Net) hangLocked(k int, rc *rxState) func() {
+	if rc.private || rc.dst == 0 || rc.speech < hangMinSpeech {
+		return nil
 	}
-	n.hang[k] = hangTG{tg: rc.dst, slot: rc.slot, until: time.Now().Add(n.hangFor), call: rc.id}
+	if n.arb && n.hangFor > 0 {
+		n.hang[k] = hangTG{tg: rc.dst, slot: rc.slot, until: time.Now().Add(n.hangFor), call: rc.id}
+	}
+	if f := n.onSpeech; f != nil {
+		slot, tg := rc.slot, rc.dst
+		return func() { f(slot, tg) }
+	}
+	return nil
+}
+
+// OnSpeechCall sets f, told when a received group call with speech ends
+// (network.SpeechTeller).
+func (n *Net) OnSpeechCall(f func(slot int, tg uint32)) {
+	n.mu.Lock()
+	n.onSpeech = f
+	n.mu.Unlock()
 }
 
 // endRXHang is endRX for a call whose end was lost (the rx timeout): it
 // ends naturally, so the call hang starts.
 func (n *Net) endRXHang(k int, stream uint32) {
+	var told func()
 	n.mu.Lock()
 	if rc := n.rx[k]; rc != nil && rc.stream == stream {
-		n.hangLocked(k, rc)
+		told = n.hangLocked(k, rc)
 	}
 	n.mu.Unlock()
 	n.endRX(k, stream)
+	if told != nil {
+		told()
+	}
 }
 
 // endRX ends the received call at index k (every one if k < 0; any stream
