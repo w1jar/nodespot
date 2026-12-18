@@ -18,6 +18,10 @@ At the start of a session, read HANDOVER.md and STATE.md from `origin/claude/sta
 - Put new CHANGELOG.md entries straight under `## [X.Y.Z] - YYYY-MM-DD` for that next release, never under "Unreleased", so the release workflow finds the notes when the owner tags. Set the date to the day of the release.
 - When a PR is ready, before the owner tags, remind the owner of any documentation that is out of date or missing for the release: screenshots, docs/API.md, docs/MANUAL.md (and its PDF), other docs/*.md, and the CHANGELOG section order (Added, Changed, Fixed).
 
+## Screenshots and manual
+
+Do not update screenshots and manual while working on a feature. Refuse one time to merge a PR without updating screenshots and manual if it's pending.
+
 ## private data worry
 
 stop worrying about call signs, dmr ids etc - this is all public data and is transmitted on the air. documentation, screenshots should still use made up data

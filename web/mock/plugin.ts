@@ -192,8 +192,8 @@ const k4Session = (program: boolean) => {
 };
 // The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
 let modemReopens = 0, piPrepared = false, i2cPrepared = false;
-// The receive tuner (POST /api/radio/modem/rxtune): active ~2 s after Start, listens, finds the handheld at the saved offset (0), then measures -500..+500 Hz in 100 Hz steps (~10 s, a V-shaped BER curve centred on +300 Hz; nothing decoded past 450 Hz from it), then suggests +300 Hz.
-const RXT_OFFSETS = Array.from({ length: 21 }, (_, i) => -500 + i * 50).sort((a, b) => Math.abs(a) - Math.abs(b));
+// The receive tuner (POST /api/radio/modem/rxtune): active ~2 s after Start, listens, finds the handheld at the saved offset (0), then the rest of -500..+500 Hz in 50 Hz steps, low to high (~17 s, a V-shaped BER curve centred on +300 Hz; nothing decoded past 450 Hz from it), then suggests +300 Hz.
+const RXT_OFFSETS = [0, ...Array.from({ length: 21 }, (_, i) => -500 + i * 50).filter((o) => o !== 0)];
 let rxt: { t0: number; done?: boolean } | null = null;
 const rxtoff = () => rxt !== null && !rxt.done;
 const rxTune = () => {
