@@ -358,6 +358,8 @@ An opt-in setting lets other ASL nodes link to ours for an ad-hoc QSO, and a sec
 4. HTTPS GET of `https://api.allstarlink.org/v1/appauth/validate?t=<token>&u=<CALLSIGN>` (5 s timeout, at most 1 KiB of answer read). The name is split at slashes as the dialplan's `CUT` does: the token is the text before the first slash, the callsign (upper case) the text up to the next one, empty for a legacy token (`u=`). Only `OHYES` followed by a callsign (3 to 12 letters, digits or slashes) confirms the caller, and it must equal the callsign the app gave (an app that gave none takes the confirmed one); anything else is refused (`AllStarLink did not confirm the app caller`), and a network error or non-200 status is refused with `app check failed: ...` (the URL, which holds the token, is never part of the message).
 5. The callsign is checked against the lists (case-insensitive), the busy check runs again, then ACCEPT (ulaw) → ANSWER and the same link session as a node link.
 
+How phone apps such as DVSwitch Mobile use a stock ASL3 node (IAXRpt logins, `rpt()` modes, DTMF commands), and which of that our node supports: [IAX2.md](IAX2.md).
+
 The password is the public default, so it proves nothing on its own; the real check is AllStarLink's confirmation. **Privacy:** each app connection sends the app's token and callsign to AllStarLink's server, exactly as a stock ASL3 node does; nothing else about our node goes with it.
 
 **Security review.** The listener is a public UDP port, so it is built to cost little and say nothing to anyone who has not proven its address:
