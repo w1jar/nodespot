@@ -13,6 +13,7 @@ Updated 2026-12-18.
 - Docs gap (owner, 2026-12-18: leave for the next docs pass, i.e. 1.8.0): API.md's SSE event table has no `nodeevent` row and no list of its kinds (log, mode error/text, ID, config, tgif, rfquality "call"; see internal/api/node_watch.go nodeEvent); rfquality is described only in the via: rf paragraph. The `dv` event is also missing from that table.
 ## In progress
 
+- AMBE hardware vocoders (owner, 2026-12-18): USB stick (DVSI AMBE-3000/3003) and AMBEserver, plus a "never install a vocoder, stop suggesting it" setting. Owner has no stick or server. Design proposed (channel pool per call with priorities instead of pinning a timeslot; software overflow optional; DVSI emulator for tests; experimental until someone tests real hardware); waiting for the owner's answers. Branch to be try/ambe-hardware.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`. New finding (2026-12-17): off a Pi the GPIO 19 reset falls back to gpiochip0 and could pulse an unrelated pin; written up in section 10 "Found since 1.5.2" (docs/K4H818.md, PR #92, merged 2026-12-17), code not fixed.
 
