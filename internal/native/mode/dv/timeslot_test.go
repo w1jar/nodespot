@@ -182,43 +182,31 @@ func TestTuneLapses(t *testing.T) {
 	}
 }
 
-// TGIF keeps a link until it is unlinked, so any TGIF tune is held by voice:
-// a call with speech on it restarts its 15 minutes, a call on another
-// talkgroup does not, and when it lapses it is released (nothing sent, no
-// unlink) and every talkgroup plays again. It still comes back on
-// activation (it does not start Open).
-func TestTGIFTuneLapsesWithoutVoice(t *testing.T) {
+// A TGIF tune is not timed: TGIF keeps the link, so the tune stays until it
+// is changed, released or unlinked, whatever is heard. It still comes back
+// on activation (it does not start Open).
+func TestTGIFTuneKept(t *testing.T) {
 	m, n, clk := startArb(t, mode.TGIF, mode.Target{ID: "3100"})
 	if m.StartsOpen() {
 		t.Error("TGIF starts Open")
 	}
-	var mu sync.Mutex
-	var told []*mode.Target
-	m.OnRetune(func(tg *mode.Target) { mu.Lock(); told = append(told, tg); mu.Unlock() })
-	if d := m.Status().Detail; d != "TG 3100 · hang 15 min" {
+	if d := m.Status().Detail; d != "TG 3100" {
 		t.Errorf("detail %q", d)
 	}
-	clk.add(14 * time.Minute)
-	n.heard(2, 3100)
-	n.heard(2, 91) // another talkgroup: no hold
-	clk.add(14 * time.Minute)
-	quiet(t, n.released, "release after voice")
-	if d := m.Status().Detail; d != "TG 3100 · hang 1 min" {
-		t.Errorf("detail %q", d)
-	}
-	clk.add(time.Minute + time.Second)
-	if s := recvT(t, n.released, "release"); s != 0 {
-		t.Errorf("released slot %d", s)
-	}
-	waitFor(t, "ready", func() bool { return m.Status().State == mode.StateReady && m.Status().Target == nil })
-	waitFor(t, "told", func() bool { mu.Lock(); defer mu.Unlock(); return len(told) == 1 && told[0] == nil })
+	n.heard(2, 91)
+	clk.add(48 * time.Hour)
+	quiet(t, n.released, "release")
 	quiet(t, n.unl, "unlink")
-	quiet(t, n.released, "a second release")
+	if tg := m.Status().Target; tg == nil || tg.ID != "3100" {
+		t.Fatalf("tune %v", tg)
+	}
 }
 
-// A tune hold of 0 keeps a TGIF tune until it is changed.
+// A tune hold of 0 keeps a tuned static until it is changed.
 func TestTuneHoldZeroKeeps(t *testing.T) {
-	m, n, clk := startArbWith(t, mode.TGIF, mode.Target{ID: "3100"}, arbSetup{values: map[string]string{KeyTuneHold: "0"}})
+	m, n, clk := startArbWith(t, mode.DMR, mode.Target{ID: "3100"}, arbSetup{values: map[string]string{
+		KeyTuneHold: "0", KeyStatics: FormatStatics([]Static{{Slot: 2, TG: 3100}}),
+	}})
 	if d := m.Status().Detail; d != "TG 3100" {
 		t.Errorf("detail %q", d)
 	}
@@ -242,13 +230,18 @@ func TestTuneHoldOf(t *testing.T) {
 	}
 	for _, name := range []string{mode.BM, mode.TGIF, mode.DMR} {
 		d, _ := lookupDef(name)
-		found := false
+		found, has := false, false
 		for _, f := range d.fields {
 			if f.Key == KeyTuneHold {
+				has = true
 				found = f.Advanced && f.Default == "15" && f.HatOnly == (name == mode.BM)
 			}
 		}
-		if !found {
+		if name == mode.TGIF {
+			if has {
+				t.Error("TGIF has a tune hold field")
+			}
+		} else if !found {
 			t.Errorf("%s: no tune hold field as expected", name)
 		}
 	}
@@ -313,38 +306,26 @@ type slotArbNet struct {
 func (n *slotArbNet) UnlinkSlot(_ context.Context, slot int) error { n.unlinked <- slot; return nil }
 func (n *slotArbNet) ForgetSlot(context.Context, int) error        { return nil }
 
-// With a tune per slot, a lapsed TGIF tune is released on its slot alone
-// (nothing sent) and the other slot's tune stays.
-func TestTGIFSlotTuneLapses(t *testing.T) {
-	var sn *slotArbNet
+// With a tune per slot, neither TGIF tune lapses.
+func TestTGIFSlotTunesKept(t *testing.T) {
 	m, n, clk := startArbWith(t, mode.TGIF, mode.Target{ID: "3100", Slot: 1}, arbSetup{
 		env: func(e *mode.Env) { e.RFBothSlots = true },
 		wrap: func(a *arbNet) network.Network {
-			sn = &slotArbNet{arbNet: a, unlinked: make(chan int, 4)}
-			return sn
+			return &slotArbNet{arbNet: a, unlinked: make(chan int, 4)}
 		},
 	})
-	clk.add(10 * time.Minute)
 	if err := m.Connect(context.Background(), mode.Target{ID: "91", Slot: 2}); err != nil {
 		t.Fatal(err)
 	}
 	recvT(t, n.tunes, "tune TS2")
-	clk.add(5*time.Minute + time.Second)
-	if s := recvT(t, n.released, "release TS1"); s != 1 {
-		t.Errorf("released TS%d", s)
+	clk.add(48 * time.Hour)
+	quiet(t, n.released, "release")
+	quiet(t, n.unl, "unlink")
+	if tg := m.Status().Target; tg == nil || tg.ID != "91" {
+		t.Fatalf("tune %v", tg)
 	}
-	waitFor(t, "TS2 left", func() bool {
-		tg := m.Status().Target
-		return tg != nil && tg.ID == "91"
-	})
-	quiet(t, n.unl, "unlink of every slot")
-	quiet(t, sn.unlinked, "unlink TS1")
-	n.heard(2, 91)
-	clk.add(14 * time.Minute)
-	quiet(t, n.released, "release TS2 after voice")
 }
 
-// With exactly one static and no call hang, a keyup with nothing tuned goes
 // to that static and tunes it; with two it is refused as before.
 func TestKeyUpGoesToOnlyStatic(t *testing.T) {
 	one := map[string]string{KeyStatics: FormatStatics([]Static{{Slot: 2, TG: 3100}})}

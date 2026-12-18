@@ -180,9 +180,8 @@ func callHangField(bm bool) mode.Field {
 	return f
 }
 
-// KeyTuneHold is the tune hold of the Homebrew modes with statics, in
-// minutes (docs/DMR_STATICS.md): a tuned static talkgroup (on TGIF, any
-// tuned talkgroup) stays tuned until this long passes with no keyup and no
+// KeyTuneHold is the tune hold of BrandMeister over Homebrew and DMR+, in
+// minutes (docs/DMR_STATICS.md): a tuned static talkgroup stays tuned until this long passes with no keyup and no
 // call with speech on it. 0 keeps it until it is changed.
 const KeyTuneHold = "tune_hold"
 
@@ -212,7 +211,7 @@ func TuneHoldOf(s mode.Settings) time.Duration {
 // hang.
 func tuneHoldField(bm bool) mode.Field {
 	f := mode.Field{Key: KeyTuneHold, Label: "Tune hold (min)", Kind: mode.FieldNumber, Default: strconv.Itoa(DefaultTuneHoldMin), Advanced: true,
-		Help: "A static talkgroup you tune or key up on (on TGIF, any talkgroup) stays tuned until this many minutes pass with no voice on it; a kerchunk does not count. Then every static plays again (on TGIF the link stays and plays like a static). 0 keeps it until you change it. A dynamic talkgroup on BrandMeister or DMR+ still ends 15 minutes after your last keyup, as the master drops it."}
+		Help: "A static talkgroup you tune or key up on stays tuned until this many minutes pass with no voice on it; a kerchunk does not count. Then every static plays again. 0 keeps it until you change it. A dynamic talkgroup on BrandMeister or DMR+ still ends 15 minutes after your last keyup, as the master drops it."}
 	if bm {
 		f.HatOnly = true
 		f.Help += " Homebrew connection only."
@@ -258,7 +257,6 @@ var defs = []def{
 			callHangField(false),
 			callsignField(false),
 			slotField,
-			tuneHoldField(false),
 			tgifTokenField,
 		},
 	},

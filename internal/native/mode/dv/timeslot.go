@@ -19,15 +19,16 @@ import (
 // tuned. The mode adds the end of a tune (holdForLocked):
 //
 //   - A tune held by voice (voiceHoldLocked: a static talkgroup on
-//     BrandMeister over Homebrew or DMR+, any TGIF group tune) lasts the
-//     mode's Tune hold (KeyTuneHold, minutes) after the tune, the last keyup
-//     or the last call with speech on it (a kerchunk does not count), so a
-//     net you only listen to keeps it. When it lapses the slot plays every
-//     talkgroup again. Nothing is sent: on TGIF, which keeps a link until it
-//     is unlinked, the link then plays like one more static.
+//     BrandMeister over Homebrew or DMR+) lasts the mode's Tune hold
+//     (KeyTuneHold, minutes) after the tune, the last keyup or the last call
+//     with speech on it (a kerchunk does not count), so a net you only listen
+//     to keeps it. When it lapses the slot plays every talkgroup again.
+//     Nothing is sent.
 //   - A dynamic talkgroup on BrandMeister over Homebrew or DMR+ lasts
 //     TuneHold after the tune or the last keyup only: the master drops it
 //     then, whatever is heard.
+//   - A TGIF tune never lapses: it lasts until it is changed, released (the
+//     X) or unlinked (TG 4000), as TGIF keeps the link.
 //
 // A keyup with no talkgroup and nothing tuned goes to the call hang's
 // talkgroup, else to the slot's only static (onlyStaticLocked).
@@ -81,18 +82,12 @@ func (m *Mode) tuneKeyLocked(k int) (ctl.Target, bool) {
 
 // voiceHoldLocked reports whether the tune nt is held by voice: a group call
 // to a talkgroup that is a known static on its slot (BrandMeister over
-// Homebrew, with its profile read, and DMR+), or any group tune on TGIF.
+// Homebrew, with its profile read, and DMR+). A TGIF tune is not timed.
 func (m *Mode) voiceHoldLocked(nt ctl.Target) bool {
-	if nt.Private || nt.TG == 0 {
+	if nt.Private || nt.TG == 0 || m.cfg.Mode != ctl.ModeDMR {
 		return false
 	}
-	switch m.cfg.Mode {
-	case ctl.ModeTGIF:
-		return true
-	case ctl.ModeDMR:
-		return m.staticsLocked().Has(nt.Slot, nt.TG)
-	}
-	return false
+	return m.staticsLocked().Has(nt.Slot, nt.TG)
 }
 
 // voiceHold is how long a tune held by voice lasts with no keyup and no call
@@ -120,6 +115,9 @@ func (m *Mode) holdForLocked(nt ctl.Target) time.Duration {
 // minHold is the shortest hold any tune of the mode can have (0: none
 // lapses), so housekeeping skips the statics check while no tune can be due.
 func (m *Mode) minHold() time.Duration {
+	if m.cfg.Mode != ctl.ModeDMR {
+		return 0
+	}
 	h := m.voiceHold()
 	if d := m.opt.TuneHold; m.dynamicTunes() && d > 0 && (h <= 0 || d < h) {
 		h = d
@@ -186,10 +184,9 @@ func (m *Mode) lapsedLocked(now time.Time) []int {
 // tune, 1 and 2 a slot's) and the slot plays every talkgroup again. Nothing
 // is sent to the master and the talkgroup is not treated as unlinked
 // (network.Releaser): a static stays static, a dynamic is dropped by the
-// master itself, and a TGIF link, which TGIF keeps until it is unlinked,
-// plays like one more static. The node is told as for an unlink from RF,
-// quietly. A tune, keyup or call with
-// speech since lapsedLocked keeps it.
+// master itself (a TGIF tune never lapses). The node is told as for an
+// unlink from RF, quietly. A tune, keyup or call with speech since
+// lapsedLocked keeps it.
 func (m *Mode) releaseTune(k int) {
 	m.mu.Lock()
 	nt, ok := m.tuneKeyLocked(k)
