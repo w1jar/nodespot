@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.12] - 2026-12-18
+
+### Changed
+- Dashboard: the tile shows the caller's country again, after the city and region ("Sampleburg, Bavaria, Germany"), both during a call and for the last station heard. The flag stays next to the callsign.
+
 ## [1.7.11] - 2026-12-18
 
 ### Fixed

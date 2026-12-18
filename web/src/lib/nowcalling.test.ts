@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, agoShort, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, tilePlace, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateName, stripState, halfLink, halvesLabel, slotHalves, slotLastText, forModes } from './nowcalling.ts';
+import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, agoShort, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateName, stripState, halfLink, halvesLabel, slotHalves, slotLastText, forModes } from './nowcalling.ts';
 import { setModeTitles } from './modes.ts';
 import type { ModeInfo, NowCall } from './types';
 
@@ -17,16 +17,6 @@ test('state names', () => {
   assert.equal(stateName('Ontario'), 'Ontario');
   assert.equal(stateName('XX'), 'XX');
   assert.equal(stateName(undefined), '');
-});
-
-test('tilePlace: drops the trailing country, keeps anything else', () => {
-  assert.equal(tilePlace('Springfield, MA, United States', 'United States'), 'Springfield, MA');
-  assert.equal(tilePlace('Anytown, Germany', 'germany'), 'Anytown');
-  assert.equal(tilePlace(' Springfield, MA ', 'United States'), 'Springfield, MA');
-  assert.equal(tilePlace('Springfield, MA', 'United States'), 'Springfield, MA');
-  assert.equal(tilePlace('Germany', 'Germany'), 'Germany');
-  assert.equal(tilePlace('Springfield, MA, United States', ''), 'Springfield, MA, United States');
-  assert.equal(tilePlace(undefined, 'Germany'), '');
 });
 
 test('place: city, region, country (US state spelled out)', () => {
