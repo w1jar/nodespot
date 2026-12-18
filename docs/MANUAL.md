@@ -613,13 +613,21 @@ In the codeplug of your DMR radio, create a hotspot channel with the hat's frequ
 
 #### Calibration
 
-Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the **Receive offset**. Run this on the Pi with your handheld at hand, on a quiet frequency:
+Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the **Receive offset** with the **receive tuner** on **Settings, Station, Radio**, under the **MMDVM modem** card. You need your handheld on the hat's channel: the hat's receive frequency and color code, as the tuner shows them.
+
+1. Press **Start receive tuner** and confirm. The node restarts into the tuner, which takes a few seconds. While it tunes, the hat only listens (it never transmits) and the modes do not use it.
+2. When the tuner says so, key up the handheld near the hat and hold PTT. Talk or stay quiet, either works. The tuner moves the hat through about 25 offsets by itself, 2 kHz either side of the saved one and then in 100 Hz steps around the best, and plots the bit errors at each one. It takes about a minute. If your radio's timer stops the transmission, or you let go, the tuner waits: key up again and it carries on.
+3. At the end it suggests an offset, the middle of the range where the errors were lowest. Press **Save** to keep it; the node restarts and uses it. **Search again** runs the search again; **Close without saving** leaves the offset as it was. The tuner closes by itself after 15 minutes without saving.
+
+If the tuner says every offset was as good, the offset you have is fine. If it says the good range reaches the end of the search, save and search again: the next search starts from the new offset.
+
+The same measurement is on the command line, for a Pi without the web app or for manual tuning with keys:
 
 ```sh
-sudo nodespot-node calibrate -sweep
+sudo nodespot-node calibrate
 ```
 
-It asks to stop the node while it runs, tries a range of offsets, asks you to key up for about three seconds at each one and shows how many bit errors the hat had to correct. At the end it suggests the best offset and asks whether to save it as the **Receive offset (Hz)**. It only listens; it never transmits. When it finishes it starts the node again, and the node uses the saved offset.
+It asks to stop the node while it runs and shows the live bit errors while you change the offset with the keys (`-sweep` steps through offsets, one key-up each). It only listens; it never transmits.
 
 #### The software AMBE vocoder on a hat
 

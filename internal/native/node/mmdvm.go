@@ -557,6 +557,9 @@ type ModemInfo struct {
 	// daemon runs the modem (false until it restarts on a new preset).
 	Configured bool `json:"configured"`
 	Running    bool `json:"running"`
+	// Tuning is true while the node runs the receive tuner (rxtune.go)
+	// instead of the modem.
+	Tuning bool `json:"tuning,omitempty"`
 	// Connected is true while the modem is open and answering.
 	Connected bool   `json:"connected"`
 	Device    string `json:"device"`
@@ -636,6 +639,10 @@ func (e *Engine) ModemInfo() ModemInfo {
 	rxHz, _, receive := cur.ModemFreq()
 	mi := ModemInfo{Configured: radio.Preset(r.Preset) == radio.PresetMMDVM, Running: e.o.Modem != nil,
 		Device: cur.Device, Baud: cur.Baud, DetectOnly: !receive, Receive: receive, Transmit: receive && cur.Transmits(), TXOff: cur.TXOff, TXHold: cur.TXHold}
+	if e.o.RXTuner != nil {
+		mi.Tuning = true
+		mi.Notes = append(mi.Notes, "The receive tuner has the hat. Save or close it to go back to normal.")
+	}
 	if e.o.Modem == nil {
 		return mi
 	}

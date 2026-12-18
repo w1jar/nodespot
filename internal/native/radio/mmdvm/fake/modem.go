@@ -452,7 +452,9 @@ func (m *Modem) Inject(b []byte) error { return m.send(b) }
 // InjectDMR sends one received burst on slot 1 or 2 with the given control
 // byte (see mmdvm.ParseControl).
 func (m *Modem) InjectDMR(slot int, control byte, b dmr.Burst) error {
-	m.applyErrors(control, &b)
+	if !m.applyErrors(control, &b) {
+		return nil // too far off tune to decode: the hat says nothing
+	}
 	return m.send(mmdvm.DMRData(slot, control, &b))
 }
 

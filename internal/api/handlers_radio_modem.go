@@ -26,6 +26,8 @@ func (s *Server) modemRoutes() {
 	m := s.mux
 	m.HandleFunc("GET /api/radio/modem", s.authed(s.handleModemGet))
 	m.HandleFunc("POST /api/radio/modem/reset", s.authed(s.handleModemReset))
+	m.HandleFunc("GET /api/radio/modem/rxtune", s.authed(s.handleRXTuneGet))
+	m.HandleFunc("POST /api/radio/modem/rxtune", s.authed(s.handleRXTunePost))
 	m.HandleFunc("GET /api/radio/device-check", s.authed(s.handleRFDeviceCheck))
 	m.HandleFunc("POST /api/radio/prepare", s.authed(s.handleRFPrepare))
 }
@@ -59,6 +61,62 @@ func (s *Server) handleModemReset(w http.ResponseWriter, r *http.Request, u stor
 	}
 	s.audit(u, "radio.modem.reset", nil)
 	writeJSON(w, 200, mi)
+}
+
+// handleRXTuneGet reports the hat's receive tuner.
+func (s *Server) handleRXTuneGet(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	t, err := s.d.Node.RXTune(ctx, "status", nil)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	writeJSON(w, 200, t)
+}
+
+// handleRXTunePost starts the receive tuner (the node restarts into it),
+// saves its offset, discards it or searches again.
+func (s *Server) handleRXTunePost(w http.ResponseWriter, r *http.Request, u store.User) {
+	var in struct {
+		Action   string `json:"action"`
+		OffsetHz *int   `json:"offsetHz"`
+	}
+	if !decode(w, r, &in, false) {
+		return
+	}
+	switch in.Action {
+	case "start", "save", "discard", "again":
+	default:
+		writeErr(w, http.StatusBadRequest, "bad_request", "action must be start, save, discard or again")
+		return
+	}
+	if in.Action == "save" && in.OffsetHz == nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "save needs offsetHz")
+		return
+	}
+	if in.Action != "save" {
+		in.OffsetHz = nil
+	}
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	t, err := s.d.Node.RXTune(ctx, in.Action, in.OffsetHz)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	detail := map[string]any{"action": in.Action}
+	if in.OffsetHz != nil {
+		detail["offsetHz"] = *in.OffsetHz
+	}
+	s.audit(u, "radio.modem.rxtune", detail)
+	writeJSON(w, 200, t)
 }
 
 func (s *Server) rfHost(w http.ResponseWriter) RFHost {

@@ -192,9 +192,31 @@ const k4Session = (program: boolean) => {
 };
 // The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
 let modemReopens = 0, piPrepared = false, i2cPrepared = false;
+// The receive tuner (POST /api/radio/modem/rxtune): active ~2 s after Start, listens, measures 25 offsets over ~20 s (a V-shaped BER curve centred on +300 Hz), then suggests +300 Hz.
+const RXT_OFFSETS = [-2000, -1500, -1000, -500, 0, 500, 1000, 1500, 2000, ...Array.from({ length: 16 }, (_, i) => i * 50)];
+let rxt: { t0: number; done?: boolean } | null = null;
+const rxtoff = () => rxt !== null && !rxt.done;
+const rxTune = () => {
+  const mmdvm = (station.radio as Record<string, any>).preset === 'mmdvm';
+  const saved = Number((station.radio.mmdvm as Record<string, any> | undefined)?.rxOffsetHz ?? 0);
+  const base = { offsetHz: saved, savedHz: saved, colorCode: 1, measured: 0, planned: RXT_OFFSETS.length, keyed: false };
+  if (!mmdvm) return { ...base, active: false, unavailable: 'The radio preset is not an MMDVM hat.' };
+  if (!rxt) return { ...base, active: false };
+  const t = (Date.now() - rxt.t0) / 1000;
+  if (t < 2) return { ...base, active: false };
+  const common = { ...base, active: true, rxFreqHz: 433500000, until: new Date(rxt.t0 + 900e3).toISOString() };
+  if (t < 3) return { ...common, state: 'opening' };
+  if (t < 5) return { ...common, state: 'listening' };
+  const n = Math.min(RXT_OFFSETS.length, Math.floor((t - 5) / 0.8));
+  const points = RXT_OFFSETS.slice(0, n).map((o, i) => { const d = Math.abs(o - 300); return d > 1700 ? { offsetHz: o, ber: 0, bursts: 0, deaf: true } : { offsetHz: o, ber: Math.min(0.4, 0.006 + d / 6000 + ((i * 7) % 5) / 1000), bursts: 18 }; });
+  const last = points[points.length - 1];
+  if (n < RXT_OFFSETS.length) return { ...common, state: 'measuring', phase: n < 9 ? 'coarse' : 'fine', measured: n, points, offsetHz: last?.offsetHz ?? saved, keyed: true, ...(last && !last.deaf ? { liveBer: last.ber } : {}) };
+  return { ...common, state: 'done', measured: n, points, offsetHz: 300, result: { offsetHz: 300, loHz: 200, hiHz: 400, bestHz: 300, bestBer: 0.006 } };
+};
 const mockModem = () => {
   const on = (station.radio as Record<string, any>).preset === 'mmdvm';
-  const base = { configured: on, running: on, connected: on, device: '/dev/serial0', baud: 115200, detectOnly: true, duplexCapable: false, duplex: true,
+  const tuning = on && rxtoff() && Date.now() - rxt!.t0 > 2000;
+  const base = { ...(tuning ? { tuning: true } : {}), configured: on, running: on && !tuning, connected: on && !tuning, device: '/dev/serial0', baud: 115200, detectOnly: true, duplexCapable: false, duplex: true,
     flags: { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false },
     rxOverflows: 0, txOverflows: 0, space: [0, 0], reopens: modemReopens, naks: 0 };
   if (!on) return base;
@@ -930,6 +952,21 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           if ((station.radio as Record<string, any>).preset !== 'mmdvm') return err(res, 409, 'node: no MMDVM modem is in use (the radio preset is not mmdvm)', 'node_refused');
           modemReopens++;
           return json(res, 200, mockModem());
+        }
+        if (p === '/radio/modem/rxtune' && (m === 'GET' || m === 'POST')) {
+          if (m === 'POST') {
+            const a = body?.action;
+            if ((station.radio as Record<string, any>).preset !== 'mmdvm') return err(res, 409, 'node: no MMDVM modem is in use (the radio preset is not mmdvm)', 'node_refused');
+            if (a === 'start') { if (!rxtoff()) rxt = { t0: Date.now() }; }
+            else if (a === 'again') { if (!rxtoff()) return err(res, 409, 'node: the receive tuner is not running', 'node_refused'); rxt = { t0: Date.now() - 3000 }; }
+            else if (a === 'discard') rxt = null;
+            else if (a === 'save') {
+              if (typeof body?.offsetHz !== 'number') return err(res, 400, 'offsetHz is required', 'bad_request');
+              station.radio.mmdvm = { ...((station.radio.mmdvm as Record<string, any> | undefined) ?? {}), rxOffsetHz: Math.round(body.offsetHz) } as any;
+              rxt = null;
+            } else return err(res, 400, 'unknown action', 'bad_request');
+          }
+          return json(res, 200, rxTune());
         }
         if (p === '/radio/device-check' && m === 'GET') {
           return json(res, 200, { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/serial0', linkTarget: piPrepared ? 'ttyAMA0' : 'ttyS0', exists: true, owner: 'root', group: piPrepared ? 'nodespot-node' : 'dialout', mode: 'Dcrw-rw----', nodeAccess: piPrepared, uartEnabled: piPrepared, btDisabled: piPrepared, consoleOnUart: !piPrepared, consoleRunning: !piPrepared, rebootNeeded: false, problems: piPrepared ? [] : ['The Pi is not prepared for the hat yet (Prepare the Pi)'], i2c: { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/i2c-1', exists: i2cPrepared, owner: 'root', group: 'i2c', mode: 'Dcrw-rw----', nodeAccess: i2cPrepared, configEnabled: i2cPrepared, address: '0x3c', found: i2cPrepared, rebootNeeded: false, problems: i2cPrepared ? [] : ['I2C is not turned on yet (Prepare I2C)'] }, nextion: { port: 'modem', modem: true, exists: true, hatPresent: true } });

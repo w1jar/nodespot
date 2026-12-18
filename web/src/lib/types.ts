@@ -422,8 +422,22 @@ export interface MMDVMConfig {
   cwIdLevel?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
+export interface RXTunePoint { offsetHz: number; ber: number; bursts: number; deaf?: boolean }
+export interface RXTuneResult { offsetHz: number; loHz: number; hiHz: number; bestHz: number; bestBer: number; edge?: boolean; flat?: boolean }
+/** GET/POST /api/radio/modem/rxtune: the receive tuner. ber is a fraction (0.012 = 1.2 %). */
+export interface RXTune {
+  active: boolean; unavailable?: string;
+  state?: 'opening' | 'listening' | 'measuring' | 'waiting' | 'done' | 'failed';
+  phase?: 'coarse' | 'fine';
+  offsetHz: number; savedHz: number; rxFreqHz?: number; colorCode: number; measured: number; planned: number;
+  points?: RXTunePoint[]; liveBer?: number; keyed: boolean; result?: RXTuneResult; error?: string;
+  /** RFC3339: the tuning mode ends by itself (discarded) at this time. */
+  until?: string;
+}
 /** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */
 export interface ModemInfo {
+  /** True while the node runs the receive tuner instead of the modem (running is false then). */
+  tuning?: boolean;
   configured: boolean; running: boolean; connected: boolean; device: string; baud: number; detectOnly: boolean;
   protocol?: number; description?: string; board?: string; firmware?: string; buildDate?: string;
   duplexCapable: boolean; duplex: boolean; modes?: string[]; state?: string;

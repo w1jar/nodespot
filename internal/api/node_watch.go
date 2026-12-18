@@ -57,6 +57,7 @@ type Node interface {
 	RadioTuningDismiss(ctx context.Context) (node.Status, error)
 	ModemStatus(ctx context.Context) (node.ModemInfo, error)
 	ModemReset(ctx context.Context) (node.ModemInfo, error)
+	RXTune(ctx context.Context, action string, offsetHz *int) (node.RXTune, error)
 	BMCard(ctx context.Context) (node.BMState, error)
 	BMAction(ctx context.Context, action string, slot, group int) (node.BMState, error)
 	BMKey(ctx context.Context, key string, clear bool) (node.BMState, error)

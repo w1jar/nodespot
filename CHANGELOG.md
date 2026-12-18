@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.0] - 2026-12-18
+
+### Added
+
+- MMDVM hat: a receive tuner in the web app (Settings › Radio, under the MMDVM modem card) finds the hat's **Receive offset** by itself. Press Start, key a DMR handheld on the hat's frequency and hold PTT for about a minute: the node steps the hat through about 25 offsets (2 kHz each side of the saved one, then 100 Hz steps around the best), scores each on the bit errors it corrects, tells a frequency where the hat hears nothing from you letting go of PTT, and suggests the middle of the good range. One press saves it. The node restarts into the tuner and back (a few seconds each way); while it tunes, the hat only receives (RF power 0, never transmits) and the modes do not use it. Closing without saving, or 15 minutes, leaves the offset as it was. `sudo nodespot-node calibrate` stays for the command line.
+
 ## [1.7.12] - 2026-12-18
 
 ### Changed

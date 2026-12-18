@@ -170,7 +170,17 @@ func run(args []string, stderr io.Writer) (code int) {
 	// The display reaches the hat's own serial port through the modem driver
 	// (a Nextion screen on the hat's header); nil without an MMDVM radio.
 	var hatSerial display.ModemSerial
-	if rinfo.Interface.Preset == radio.PresetMMDVM {
+	// A marker from the web app's receive tuner starts the tuning mode: the
+	// hat is opened receive-only for the tuner instead of the driver, and
+	// saving or closing the tuner restarts the node back to normal.
+	tuning := node.TakeRXTuneMarker(*stateDir, time.Now())
+	if rinfo.Interface.Preset == radio.PresetMMDVM && tuning {
+		ms := cfg.Station.Radio.MMDVM.ResolvedFor(cfg.Station)
+		log.Info("receive tuner: the hat is opened for tuning, receive only")
+		tn := startRXTuner(ms, log)
+		defer tn.Close()
+		opts.RXTuner = tn
+	} else if rinfo.Interface.Preset == radio.PresetMMDVM {
 		ms := cfg.Station.Radio.MMDVM.ResolvedFor(cfg.Station)
 		mctx, cancelModem := context.WithCancel(ctx)
 		mr := startModem(mctx, cfg, ms, log)

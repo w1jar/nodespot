@@ -255,7 +255,7 @@
   </section>
 {/if}
 
-{#if st && mmdvm}<ModemCard /><DialPlanCard />{:else if st && info}<DialPlanCard />{/if}
+{#if st && mmdvm}<ModemCard onsaved={load} /><DialPlanCard />{:else if st && info}<DialPlanCard />{/if}
 
 <Confirm bind:open={askSplit} title={TIMESLOTS_CONFIRM_TITLE} message={TIMESLOTS_CONFIRM} confirmLabel="Switch" onconfirm={commit} />
 <RadioTimers onsaved={load} />

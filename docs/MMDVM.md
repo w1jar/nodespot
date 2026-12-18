@@ -682,7 +682,20 @@ The hat cannot hear a handheld in duplex until it transmits (see "Receive: duple
 
 ## Calibrate (receive offset)
 
-Hotspot crystals drift, so a handheld on the exact channel can sound clean on one hat and break up on another. `nodespot-node calibrate` measures how many bit errors the modem corrects while a handheld talks, and helps pick the `rxOffsetHz` that gives the fewest. It only receives: RF power stays 0, simplex is forced, and nothing is sent to the network.
+Hotspot crystals drift, so a handheld on the exact channel can sound clean on one hat and break up on another.
+
+### The receive tuner (web app)
+
+Since 1.8.0 the web app finds `rxOffsetHz` without any step-by-step work (Settings › Radio, under the modem card; `GET`/`POST /api/radio/modem/rxtune`, control op `rx_tune`).
+
+- **Tuning mode.** The modem belongs to the driver opened at start, and the RF endpoint cannot be stopped under a running engine, so the tuner restarts the node. Start writes `<StateDir>/rxtune` (an RFC 3339 time) and restarts (exit 75, as after a wiring change). At start the node takes the marker (it is deleted at once, so a crash comes back normal; one older than 2 minutes is ignored) and, on the `mmdvm` preset, opens a `calib.Session` instead of the driver: the station's modem settings with `TXOff` hold and the hat mode forced to DMR, so receive only, RF power 0, AllowTX off. The engine runs with no modem (`ModemInfo.tuning`), as just after switching to the preset. Save writes `rxOffsetHz` into the config and restarts; Close (discard) and the 15-minute limit restart without saving.
+- **Search** (`calib.Auto`). The operator keys once and holds PTT. Coarse: the saved offset ±2000 Hz in 250 Hz steps, nearest first; fine: the coarse suggestion ±400 Hz in 100 Hz steps, skipping offsets already scored. At each offset: `Retune`, ignore bursts for 300 ms (the hat finds the sync, and a burst read just after the retune may be from before it), then score 20 voice bursts (BER as below). Offsets the frequency check refuses are skipped.
+- **Deaf or let go.** An offset with no burst within 1.5 s is either too far off to decode or the operator let go. The tuner goes back to an offset that did hear and listens 1.2 s: a burst there means the handheld is still keyed, so the offset is recorded as deaf (BER 1); none means the handheld stopped, and the tuner waits there (state `waiting`) for the next key-up and then measures the offset again. Before anything has been heard it rotates through the offsets (`listening`). A pause in the middle of an offset's 20 bursts is `waiting` too; the count carries on.
+- **Result.** `Analyze` over every scored offset, as for the sweep: the middle of the good run, `edge` and `flat`. The hat is left on the suggestion until Save or Close.
+
+### The command line
+
+`nodespot-node calibrate` measures how many bit errors the modem corrects while a handheld talks, and helps pick the `rxOffsetHz` that gives the fewest. It only receives: RF power stays 0, simplex is forced, and nothing is sent to the network.
 
 ```
 sudo nodespot-node calibrate [-sweep] [-from -2000 -to 2000 -step 250] [-config path] [-dev path] [-yes]
