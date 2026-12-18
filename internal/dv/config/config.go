@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/m17"
 )
 
@@ -28,7 +29,7 @@ const (
 var knownModes = map[string]bool{
 	ctl.ModeLoop: true, ctl.ModeBM: true, ctl.ModeTGIF: true, ctl.ModeBeacon: true, ctl.ModeDMR: true,
 	ctl.ModeYSF: true, ctl.ModeP25: true, ctl.ModeNXDN: true,
-	ctl.ModeM17: true,
+	ctl.ModeM17: true, ctl.ModeDStar: true,
 }
 
 // Default is the config used when no file exists: the standard USRP ports,
@@ -144,6 +145,11 @@ func Validate(c *ctl.Config) error {
 				return fmt.Errorf("config: networks[%d]: %w", i, err)
 			}
 		}
+		if n.Mode == ctl.ModeDStar {
+			if err := validateDStar(n, c.Identity.Callsign); err != nil {
+				return fmt.Errorf("config: networks[%d]: %w", i, err)
+			}
+		}
 	}
 	ensureEchoTest(c)
 	for i, n := range c.Networks {
@@ -184,6 +190,25 @@ func hostPort(s string) error {
 	n, err := strconv.Atoi(p)
 	if err != nil || n < 1 || n > 65535 {
 		return fmt.Errorf("bad port %q", p)
+	}
+	return nil
+}
+
+// validateDStar checks the D-Star network: "node_module" is A-Z (default
+// B) and, when the network is on, the node callsign fits a D-Star
+// repeater callsign (at most 7 letters and digits).
+func validateDStar(n ctl.NetConfig, callsign string) error {
+	mod := byte('B')
+	if v := n.Options["node_module"]; v != "" {
+		if len(v) != 1 || !dstar.ValidModule(v[0]) {
+			return fmt.Errorf("dstar node_module %q must be A-Z", v)
+		}
+		mod = v[0]
+	}
+	if n.Enabled {
+		if _, err := dstar.RepeaterCallsign(callsign, mod); err != nil {
+			return fmt.Errorf("dstar callsign: %w", err)
+		}
 	}
 	return nil
 }

@@ -35,6 +35,12 @@ type hatCodec interface {
 	space(s Status) int
 }
 
+// hatControl is a hat translator with receive commands besides data and
+// lost (D-Star's header and end of transmission).
+type hatControl interface {
+	rxControl(cmd byte, data []byte, o hatOut)
+}
+
 // newHat returns the translator of a hat mode, nil for DMR.
 func newHat(s *Settings, log *slog.Logger, dropped *atomic.Uint64) hatCodec {
 	switch s.Hat {
@@ -44,6 +50,8 @@ func newHat(s *Settings, log *slog.Logger, dropped *atomic.Uint64) hatCodec {
 		return &nxdnHat{ran: s.NXDNRAN, log: log}
 	case ModeP25:
 		return &p25Hat{nac: s.P25NAC, log: log}
+	case ModeDStar:
+		return newDStarHat(s.Callsign, log)
 	}
 	return nil
 }

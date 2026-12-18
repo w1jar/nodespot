@@ -7,7 +7,7 @@ Design notes, 2026-11-27. Nothing here is built yet. The MMDVM serial protocol s
 This document supersedes the aslcp plan on branch `try/mmdvm-hybrid` (`docs/PLAN-mmdvm-hybrid.md`). Most of the research there still holds: the hotspot software gap list, the modem protocol notes, routing and contention, regulatory and safety rules, the test plan and the research list. The architecture does not, because **nodespot** is no longer an Asterisk add-on. The differences:
 
 - **No Asterisk, USRP or bridge node.** The old plan put the hat behind an Asterisk node and a DV bridge. **nodespot** has a native node (`nodespot-node`), so the hat becomes the node's radio.
-- **No split between an ASL mode and a hotspot mode.** **nodespot** already has modes (ASL, EchoLink, BrandMeister, DMR+, TGIF, Beacon, YSF, P25, NXDN, M17, Parrot). The hat is a new kind of radio, not a new product mode.
+- **No split between an ASL mode and a hotspot mode.** **nodespot** already has modes (ASL, EchoLink, BrandMeister, DMR+, TGIF, Beacon, YSF, P25, NXDN, M17, D-Star, Parrot). The hat is a new kind of radio, not a new product mode.
 - **No second product.** The old plan sold a separate hotspot product under its own name. Here it is one **nodespot** install with a different radio preset.
 - **No separate DV engine.** The old aslcp-dv engine is now `nodespot-node` plus `internal/native/mode/dv` and `internal/dv/...`, which already speak the networks.
 - **Milestones restarted.** The old M0 to M19 list is replaced by the phases below, ordered so the owner's gear can test each one.
@@ -95,7 +95,7 @@ All of the first milestones (M1 to M6) can be tested with that set and a dummy l
 ### What can't be tested yet
 
 - YSF, NXDN, P25 and M17 on RF: the AT-D868UV is DMR and analog only. YSF, NXDN and P25 hat modes are implemented and software-tested but disabled and untested on the air; see [MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and [MMDVM-P25.md](MMDVM-P25.md).
-- D-Star on RF: no D-Star radio, and the hat's D-Star support is unknown.
+- D-Star on RF: no D-Star radio. The D-Star hat mode is implemented and software-tested but disabled and untested on the air; see [MMDVM-DSTAR.md](MMDVM-DSTAR.md).
 - A second simultaneous DMR station on the other slot: there is one handheld. M5 tests the second slot from the network side and by switching the radio between slots.
 - Other hat models, the full-size MMDVM board and other Pi models.
 

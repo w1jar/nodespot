@@ -15,8 +15,16 @@ func codecLen(c network.Codec) int {
 		return vocoder.IMBEBytes
 	case network.CodecC2:
 		return vocoder.C2Bytes
+	case network.CodecDStar:
+		return network.DStarFrameLen
 	}
 	return 0
+}
+
+// hasVocoder is true for a codec the node can decode to audio and encode
+// from it. D-Star frames are only passed between radio and network.
+func hasVocoder(c network.Codec) bool {
+	return c == network.CodecAMBE || c == network.CodecIMBE || c == network.CodecC2
 }
 
 // imbeState is the IMBE codec of one direction, replaced at every new call

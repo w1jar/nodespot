@@ -21,6 +21,11 @@ const (
 	CmdRSSIData   = 0x09
 	CmdSendCWID   = 0x0A
 
+	CmdDStarHeader = 0x10
+	CmdDStarData   = 0x11
+	CmdDStarLost   = 0x12
+	CmdDStarEOT    = 0x13
+
 	CmdDMRData1   = 0x18
 	CmdDMRLost1   = 0x19
 	CmdDMRData2   = 0x1A
@@ -29,11 +34,11 @@ const (
 	CmdDMRStart   = 0x1D
 	CmdDMRAbort   = 0x1E
 
-	CmdYSFData = 0x10
-	CmdYSFLost = 0x11
+	CmdYSFData = 0x20
+	CmdYSFLost = 0x21
 
-	CmdNXDNData = 0x20
-	CmdNXDNLost = 0x21
+	CmdNXDNData = 0x40
+	CmdNXDNLost = 0x41
 
 	CmdP25Hdr  = 0x30
 	CmdP25LDU  = 0x31
@@ -61,6 +66,7 @@ var cmdNames = map[byte]string{
 	CmdDMRData2: "DMR_DATA2", CmdDMRLost2: "DMR_LOST2", CmdDMRShortLC: "DMR_SHORTLC",
 	CmdDMRStart: "DMR_START", CmdDMRAbort: "DMR_ABORT", CmdACK: "ACK", CmdNAK: "NAK",
 	CmdYSFData: "YSF_DATA", CmdYSFLost: "YSF_LOST", CmdNXDNData: "NXDN_DATA", CmdNXDNLost: "NXDN_LOST",
+	CmdDStarHeader: "DSTAR_HEADER", CmdDStarData: "DSTAR_DATA", CmdDStarLost: "DSTAR_LOST", CmdDStarEOT: "DSTAR_EOT",
 	CmdP25Hdr: "P25_HDR", CmdP25LDU: "P25_LDU", CmdP25Lost: "P25_LOST",
 	CmdSerialData: "SERIAL_DATA", CmdTransparent: "TRANSPARENT", CmdQSOInfo: "QSO_INFO",
 	CmdDebug1: "DEBUG1", CmdDebug2: "DEBUG2", CmdDebug3: "DEBUG3", CmdDebug4: "DEBUG4",

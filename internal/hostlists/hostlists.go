@@ -1,5 +1,6 @@
 // Package hostlists keeps the reflector and master lists the Modes page
-// offers (DMR masters, YSF and M17 reflectors, P25 and NXDN talkgroups): it
+// offers (DMR masters, YSF, M17 and D-Star reflectors, P25 and NXDN
+// talkgroups): it
 // downloads them once a day (sooner after a failure), serves them to the
 // pickers and resolves a picked entry to a tune target.
 package hostlists
@@ -25,6 +26,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	proto "github.com/w1jar/nodespot/internal/dv/m17"
 )
 
@@ -59,7 +61,42 @@ const (
 )
 
 // Modes are the host lists (the host list files), in display order.
-var Modes = []string{"dmr", "ysf", "p25", "nxdn", "m17"}
+// The D-Star mode uses two of them: "dextra" (XRF reflectors) and "dcs"
+// (DCS reflectors, and XLX reflectors, which also take DExtra).
+var Modes = []string{"dmr", "ysf", "p25", "nxdn", "m17", ModeDExtra, ModeDCS}
+
+// The D-Star host lists, and the mode name that resolves through both.
+const (
+	ModeDExtra = "dextra"
+	ModeDCS    = "dcs"
+	ModeDStar  = "dstar"
+)
+
+// ListOf is the host list a tune to value in mode m resolves through: the
+// D-Star mode's two lists by the reflector's prefix, else m itself. It is ""
+// when m has no list.
+func ListOf(m, value string) string {
+	if strings.ToLower(m) == ModeDStar {
+		name := strings.ToUpper(strings.TrimSpace(value))
+		if t, err := dstar.ParseTarget(name); err == nil {
+			name = t.Reflector
+		}
+		return dstarList(name)
+	}
+	if ValidMode(m) {
+		return m
+	}
+	return ""
+}
+
+// dstarList is the host list a D-Star reflector is in: XRF in the DExtra
+// list, DCS and XLX in the DCS list.
+func dstarList(reflector string) string {
+	if strings.HasPrefix(strings.ToUpper(reflector), "XRF") {
+		return ModeDExtra
+	}
+	return ModeDCS
+}
 
 // Talkgroup lists: the descriptive names of the BrandMeister and TGIF
 // talkgroups ("91 World-wide"). They come from the networks' own JSON APIs,
@@ -93,6 +130,9 @@ var files = map[string]string{
 	"p25":  "P25_Hosts.txt",
 	"nxdn": "NXDN_Hosts.txt",
 	"m17":  "M17_Hosts.txt",
+	// Pi-Star's D-Star lists: reflector and address, no port.
+	ModeDExtra: "DExtra_Hosts.txt",
+	ModeDCS:    "DCS_Hosts.txt",
 	// The talkgroup lists are kept as served (JSON).
 	ModeBMTG:   "BM_Talkgroups.json",
 	ModeTGIFTG: "TGIF_Talkgroups.json",
@@ -100,7 +140,8 @@ var files = map[string]string{
 	ModeBeaconTG: "Beacon_Rooms.html",
 }
 
-// ValidMode reports whether m is one of dmr, ysf, p25, nxdn, m17, bmtg, tgiftg, beacontg.
+// ValidMode reports whether m is one of dmr, ysf, p25, nxdn, m17, dextra,
+// dcs, bmtg, tgiftg, beacontg.
 func ValidMode(m string) bool { _, ok := files[m]; return ok }
 
 var (
@@ -389,13 +430,32 @@ func (m *Manager) Get(mode string) (List, error) {
 	return List{Mode: mode, Items: append([]Item(nil), l.items...), ETag: l.etag, Truncated: false}, nil
 }
 
-// Resolve turns a picked value into a tune target. mode is YSF, P25, NXDN or
-// M17 (any case). For YSF the value is a reflector id, a name or host:port; for
-// P25 and NXDN a talkgroup; for M17 "M17-XXX C" (reflector and module), whose
-// Room is that same text. ok is false for a value that is not in the list
-// (a literal YSF host:port needs no list).
+// Resolve turns a picked value into a tune target. mode is YSF, P25, NXDN,
+// M17 or DSTAR (any case). For YSF the value is a reflector id, a name or
+// host:port; for P25 and NXDN a talkgroup; for M17 "M17-XXX C" and for D-Star
+// "XRF757 C" (reflector and module), whose Room is that same text (a D-Star
+// target gets its protocol's port: the lists carry none). ok is false for a
+// value that is not in the list (a literal YSF host:port needs no list).
 func (m *Manager) Resolve(mode, value string) (ctl.Target, bool) {
 	mode = strings.ToLower(mode)
+	if mode == ModeDStar {
+		t, err := dstar.ParseTarget(value)
+		if err != nil {
+			return ctl.Target{}, false
+		}
+		m.mu.Lock()
+		l := m.lists[dstarList(t.Reflector)]
+		m.mu.Unlock()
+		if l == nil {
+			return ctl.Target{}, false
+		}
+		for _, it := range l.items {
+			if it.Value == t.Reflector {
+				return ctl.Target{Room: t.String(), Name: it.Name, Host: it.Address, Port: t.Proto.Port()}, true
+			}
+		}
+		return ctl.Target{}, false
+	}
 	if mode == "ysf" {
 		if host, port, ok := splitHostPort(value); ok {
 			return ctl.Target{Host: host, Port: port}, true

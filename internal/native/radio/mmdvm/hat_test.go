@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/network/p25"
 	air "github.com/w1jar/nodespot/internal/dv/nxdn"
@@ -121,7 +122,7 @@ func TestHatFrames(t *testing.T) {
 
 // A hat mode enables only its own mode, in simplex, and sets it.
 func TestHatSetup(t *testing.T) {
-	for _, mode := range []byte{mmdvm.ModeYSF, mmdvm.ModeNXDN, mmdvm.ModeP25} {
+	for _, mode := range []byte{mmdvm.ModeDStar, mmdvm.ModeYSF, mmdvm.ModeNXDN, mmdvm.ModeP25} {
 		h, _ := hatStart(t, mode, true)
 		st := h.m.State()
 		if st.Duplex {
@@ -135,7 +136,7 @@ func TestHatSetup(t *testing.T) {
 		if i < 0 {
 			t.Fatalf("mode %d: no SET_CONFIG", mode)
 		}
-		bit := map[byte]byte{mmdvm.ModeYSF: 0x04, mmdvm.ModeP25: 0x08, mmdvm.ModeNXDN: 0x10}[mode]
+		bit := map[byte]byte{mmdvm.ModeDStar: 0x01, mmdvm.ModeYSF: 0x04, mmdvm.ModeP25: 0x08, mmdvm.ModeNXDN: 0x10}[mode]
 		if got := cfg[i].Payload[1]; got != bit {
 			t.Errorf("mode %d: enabled modes %#x, want %#x", mode, got, bit)
 		}
@@ -629,5 +630,180 @@ func TestHatGainDbIgnoredOnP25(t *testing.T) {
 		if !bytes.Equal(v[:], imbeN(j)) {
 			t.Errorf("voice %d was changed", j)
 		}
+	}
+}
+
+// ---- D-Star ----
+
+func dstarStart(t *testing.T, rxOnly bool) (*harness, *logBuf) {
+	t.Helper()
+	lb := &logBuf{}
+	h := start(t, fake.Options{AnyFrequency: true, AutoDrain: true}, func(s *mmdvm.Settings) {
+		s.Hat = mmdvm.ModeDStar
+		s.Callsign = "n0call"
+		s.Freq = rxFreq
+		s.RXOnly = rxOnly
+		s.AllowTX = !rxOnly
+		s.Logger = slog.New(slog.NewTextHandler(io.Writer(lb), &slog.HandlerOptions{Level: slog.LevelDebug}))
+	})
+	h.waitOpen()
+	h.waitModem(func(s fake.State) bool { return s.Mode == mmdvm.ModeDStar })
+	return h, lb
+}
+
+func dstarHdr(rpt1, rpt2, ur, my, sfx string, flag byte) []byte {
+	b := dstar.Header{Flags: [3]byte{flag}, RPT1: rpt1, RPT2: rpt2, UR: ur, MY: my, Suffix: sfx}.Marshal()
+	return b[:]
+}
+
+func dstarFrame(i int) []byte {
+	f := make([]byte, dstar.FrameLen)
+	for j := range f {
+		f[j] = byte(i*7 + j + 1)
+	}
+	dstar.SetSync(f, i)
+	return f
+}
+
+func TestDStarFrames(t *testing.T) {
+	if _, err := mmdvm.DStarHeader(make([]byte, 39)); err == nil {
+		t.Error("a short D-Star header was accepted")
+	}
+	b, err := mmdvm.DStarData(make([]byte, 12))
+	if err != nil || b[2] != 0x11 || len(b) != 15 {
+		t.Errorf("DSTAR_DATA % X %v", b, err)
+	}
+	if b := mmdvm.DStarEOT(); len(b) != 3 || b[2] != 0x13 {
+		t.Errorf("DSTAR_EOT % X", b)
+	}
+	if !mmdvm.IsHatMode(mmdvm.ModeDStar) || mmdvm.CommandName(mmdvm.CmdDStarHeader) != "DSTAR_HEADER" {
+		t.Error("D-Star hat mode")
+	}
+	// MMDVMHost's command bytes for the other hat modes.
+	for c, want := range map[byte]byte{mmdvm.CmdYSFData: 0x20, mmdvm.CmdYSFLost: 0x21,
+		mmdvm.CmdNXDNData: 0x40, mmdvm.CmdNXDNLost: 0x41, mmdvm.CmdDStarLost: 0x12} {
+		if c != want {
+			t.Errorf("command %#x, want %#x", c, want)
+		}
+	}
+}
+
+func TestDStarRX(t *testing.T) {
+	h, lb := dstarStart(t, true)
+	inject := func(b []byte, hdr bool) {
+		t.Helper()
+		var err error
+		if hdr {
+			err = h.m.InjectDStarHeader(b)
+		} else {
+			err = h.m.InjectDStar(b)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Calls that are not passed on: through another repeater, with a link
+	// command, and a data call.
+	inject(dstarHdr("W1AW   B", "W1AW   G", dstar.CQ, "N0CALL", "", dstar.FlagRepeater), true)
+	inject(dstarFrame(0), false)
+	_ = h.m.InjectDStarEOT()
+	inject(dstarHdr("N0CALL B", "N0CALL G", "XRF757AL", "N0CALL", "", dstar.FlagRepeater), true)
+	inject(dstarFrame(0), false)
+	_ = h.m.InjectHatLost(mmdvm.ModeDStar)
+	inject(dstarHdr("N0CALL C", "N0CALL G", dstar.CQ, "N0CALL", "", dstar.FlagRepeater|dstar.FlagData), true)
+	_ = h.m.InjectDStarEOT()
+
+	inject(dstarHdr("N0CALL C", "N0CALL G", dstar.CQ, "N0CALL", "ID51", dstar.FlagRepeater), true)
+	for i := 0; i < 25; i++ {
+		inject(dstarFrame(i), false)
+	}
+	_ = h.m.InjectDStarEOT()
+
+	hd := h.s.expect(t, h.ctx, "header")
+	if hd.h.Src != "N0CALL" || hd.h.Suffix != "ID51" {
+		t.Errorf("header %+v", hd.h)
+	}
+	for i := 0; i < 25; i++ {
+		e := h.s.expect(t, h.ctx, "voice")
+		if e.f.Codec != network.CodecDStar || !bytes.Equal(e.f.Data, dstarFrame(i)) || e.f.Call != hd.call {
+			t.Fatalf("voice %d: %+v", i, e.f)
+		}
+	}
+	h.s.expect(t, h.ctx, "end")
+	log := lb.String()
+	for _, w := range []string{"another repeater", "UR other than CQCQCQ", "data call"} {
+		if !strings.Contains(log, w) {
+			t.Errorf("no %q in the log:\n%s", w, log)
+		}
+	}
+}
+
+func TestDStarRXLost(t *testing.T) {
+	h, _ := dstarStart(t, true)
+	_ = h.m.InjectDStarHeader(dstarHdr("N0CALL B", "N0CALL G", dstar.CQ, "N0CALL", "", dstar.FlagRepeater))
+	_ = h.m.InjectDStar(dstarFrame(0))
+	_ = h.m.InjectHatLost(mmdvm.ModeDStar)
+	h.s.expect(t, h.ctx, "header")
+	h.s.expect(t, h.ctx, "voice")
+	h.s.expect(t, h.ctx, "end")
+}
+
+func TestDStarTX(t *testing.T) {
+	h, _ := dstarStart(t, false)
+	// The module comes from the last call heard for this node.
+	_ = h.m.InjectDStarHeader(dstarHdr("N0CALL C", "N0CALL G", dstar.CQ, "N0CALL", "", dstar.FlagRepeater))
+	_ = h.m.InjectDStarEOT()
+	h.s.expect(t, h.ctx, "header")
+	h.s.expect(t, h.ctx, "end")
+
+	if err := h.d.StartTX(network.CallHeader{Call: 1, Src: "w1aw", Suffix: "ID51"}); err != nil {
+		t.Fatal(err)
+	}
+	// The network's frames start mid-superframe: the hat counts from the
+	// first sync frame it sees.
+	for i := 3; i < 30; i++ {
+		f := make([]byte, dstar.FrameLen)
+		copy(f, dstarFrame(i))
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Codec: network.CodecDStar, Data: f}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Codec: network.CodecAMBE, Data: ambeN(0)}); !errors.Is(err, mmdvm.ErrBadFrame) {
+		t.Errorf("AMBE voice: %v", err)
+	}
+	if err := h.d.EndTX(2); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(fake.State) bool { return len(h.m.HatSent(mmdvm.CmdDStarEOT)) == 1 })
+	hs := h.m.HatSent(mmdvm.CmdDStarHeader)
+	if len(hs) != 1 {
+		t.Fatalf("%d headers", len(hs))
+	}
+	hdr, err := dstar.UnmarshalHeader(hs[0])
+	if err != nil || hdr.RPT1 != "N0CALL C" || hdr.RPT2 != "N0CALL C" || hdr.UR != dstar.CQ ||
+		dstar.Trim(hdr.MY) != "W1AW" || hdr.Suffix != "ID51" || !hdr.Repeater() {
+		t.Errorf("header %+v %v", hdr, err)
+	}
+	ds := h.m.HatSent(mmdvm.CmdDStarData)
+	if len(ds) != 27 {
+		t.Fatalf("%d frames", len(ds))
+	}
+	for k, f := range ds {
+		i := k + 3
+		if !bytes.Equal(f[:dstar.AMBELen], dstarFrame(i)[:dstar.AMBELen]) {
+			t.Errorf("frame %d AMBE % X", k, f)
+		}
+		// The first frame after the header carries sync; then the count
+		// follows the network's sync (frame 21).
+		if want := k == 0 || k == 18; dstar.IsSync(f) != want {
+			t.Errorf("frame %d sync %v", k, !want)
+		}
+	}
+}
+
+func TestDStarTXInhibited(t *testing.T) {
+	h, _ := dstarStart(t, true)
+	if err := h.d.StartTX(network.CallHeader{Call: 1}); !errors.Is(err, mmdvm.ErrTXInhibited) {
+		t.Errorf("StartTX on a receive-only hat: %v", err)
 	}
 }

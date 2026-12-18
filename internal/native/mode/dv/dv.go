@@ -719,6 +719,11 @@ func (m *Mode) VocoderDown() bool {
 func (m *Mode) send(want int, f audio.Frame, web bool) {
 	m.mu.Lock()
 	n := m.n
+	if n != nil && !hasVocoder(n.Codec()) {
+		// D-Star: no vocoder, so the node's own audio cannot go out.
+		m.mu.Unlock()
+		return
+	}
 	if n == nil || m.target == nil || m.pending || web && m.rfTalk {
 		untuned := n != nil && m.target == nil && !m.pending && m.tx == 0
 		m.mu.Unlock()
@@ -857,6 +862,8 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 			switch {
 			case j.raw:
 				f.Data = j.data
+			case !hasVocoder(j.codec):
+				continue // nothing encodes D-Star
 			case j.codec == network.CodecIMBE:
 				b := im.encode(j.call, &pcm)
 				f.Data = b[:]
@@ -899,6 +906,8 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 				var b [vocoder.C2Bytes]byte
 				copy(b[:], j.data)
 				pcm = c2.decode(j.call, &b)
+			case network.CodecDStar:
+				continue
 			default:
 				var b [vocoder.AMBEBytes]byte
 				copy(b[:], j.data)
@@ -1020,6 +1029,9 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			m.pushFrame(mode.FrameEvent{Kind: mode.FrameVoice, Call: id,
 				Frame: network.VoiceFrame{Call: id, Seq: f.Seq, Codec: f.Codec, Data: f.Data}})
 			return
+		}
+		if !hasVocoder(f.Codec) {
+			return // D-Star: only a radio can play it
 		}
 		select {
 		case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data}:
@@ -1442,6 +1454,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	if h.SrcID != 0 {
 		hdr.SrcID = h.SrcID
 	}
+	hdr.Suffix = h.Suffix
 	if h.TG != 0 && m.d.login {
 		hdr.TG, hdr.Private = h.TG, h.Private
 	}

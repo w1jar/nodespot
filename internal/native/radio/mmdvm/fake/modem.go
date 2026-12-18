@@ -84,7 +84,7 @@ type Modem struct {
 	prevMode   byte   // m_modemState_prev: the mode ifConf last ran for
 	vseq       [2]uint8
 	rxErr      *RXErrorModel
-	hatFIFO    int               // frames queued for the hat mode (YSF, NXDN or P25)
+	hatFIFO    int               // space taken in the hat mode (D-Star, YSF, NXDN or P25)
 	hatSent    map[byte][][]byte // accepted hat data frames by command
 	rxBursts   uint64
 	cwids      []string // accepted CW IDs
@@ -211,7 +211,7 @@ func (m *Modem) handle(w io.Writer, f mmdvm.Frame) {
 		s := mmdvm.Status{Protocol: m.o.Protocol, EnabledModes: modes, Mode: m.mode,
 			DMRSpace1: m.o.Space - m.fifo[0], DMRSpace2: m.o.Space - m.fifo[1]}
 		hs := m.o.Space - m.hatFIFO
-		s.YSFSpace, s.P25Space, s.NXDNSpace = hs, hs, hs
+		s.DStarSpace, s.YSFSpace, s.P25Space, s.NXDNSpace = hs, hs, hs, hs
 		if m.tx || m.fifo[0]+m.fifo[1]+m.hatFIFO > 0 {
 			s.Flags |= mmdvm.FlagTX
 		}
@@ -296,18 +296,23 @@ func (m *Modem) handle(w io.Writer, f mmdvm.Frame) {
 			m.fifo[p[0]-1] = 0
 			m.aborts[p[0]-1]++
 		}
-	case mmdvm.CmdYSFData, mmdvm.CmdNXDNData, mmdvm.CmdP25Hdr, mmdvm.CmdP25LDU:
+	case mmdvm.CmdDStarHeader, mmdvm.CmdDStarData, mmdvm.CmdDStarEOT,
+		mmdvm.CmdYSFData, mmdvm.CmdNXDNData, mmdvm.CmdP25Hdr, mmdvm.CmdP25LDU:
 		want, bit, size := hatOf(f.Cmd)
+		cost := 1
+		if f.Cmd == mmdvm.CmdDStarHeader {
+			cost = 4 // CSerialPort: a header needs room for 4 frames
+		}
 		switch {
 		case !m.configured || m.modes&bit == 0 || (m.mode != mmdvm.ModeIdle && m.mode != want):
 			nak(mmdvm.ReasonWrongState)
 		case !size(len(p)):
 			nak(mmdvm.ReasonBadData)
-		case m.hatFIFO >= m.o.Space:
+		case m.hatFIFO+cost > m.o.Space:
 			nak(mmdvm.ReasonNoSpace)
 		default:
 			m.mode = want
-			m.hatFIFO++
+			m.hatFIFO += cost
 			if m.hatSent == nil {
 				m.hatSent = map[byte][][]byte{}
 			}
@@ -341,6 +346,8 @@ func (m *Modem) modeEnabled(mode byte) bool {
 	switch mode {
 	case mmdvm.ModeIdle:
 		return true
+	case mmdvm.ModeDStar:
+		return m.modes&0x01 != 0
 	case mmdvm.ModeDMR:
 		return m.modes&0x02 != 0
 	case mmdvm.ModeYSF:
@@ -357,6 +364,12 @@ func (m *Modem) modeEnabled(mode byte) bool {
 // a hat data command.
 func hatOf(cmd byte) (mode, bit byte, size func(int) bool) {
 	switch cmd {
+	case mmdvm.CmdDStarHeader:
+		return mmdvm.ModeDStar, 0x01, func(n int) bool { return n == mmdvm.DStarHeaderLen }
+	case mmdvm.CmdDStarData:
+		return mmdvm.ModeDStar, 0x01, func(n int) bool { return n == mmdvm.DStarDataLen }
+	case mmdvm.CmdDStarEOT:
+		return mmdvm.ModeDStar, 0x01, func(n int) bool { return n == 0 }
 	case mmdvm.CmdYSFData:
 		return mmdvm.ModeYSF, 0x04, func(n int) bool { return n == mmdvm.YSFFrameLen }
 	case mmdvm.CmdNXDNData:
@@ -396,7 +409,7 @@ func (m *Modem) setConfig(p []byte) mmdvm.Reason {
 	m.configured, m.duplex, m.cc, m.mode = true, duplex, cc, initial
 	// CSerialPort::setConfig always runs ifConf for the first enabled mode
 	// (DMR first, then the hat modes).
-	for _, c := range []struct{ bit, mode byte }{{0x02, mmdvm.ModeDMR}, {0x04, mmdvm.ModeYSF},
+	for _, c := range []struct{ bit, mode byte }{{0x01, mmdvm.ModeDStar}, {0x02, mmdvm.ModeDMR}, {0x04, mmdvm.ModeYSF},
 		{0x08, mmdvm.ModeP25}, {0x10, mmdvm.ModeNXDN}} {
 		if m.modes&c.bit != 0 {
 			m.ifConf(c.mode)
@@ -487,9 +500,20 @@ func (m *Modem) InjectHatLost(mode byte) error {
 		return m.send(mmdvm.NXDNLost())
 	case mmdvm.ModeP25:
 		return m.send(mmdvm.P25Lost())
+	case mmdvm.ModeDStar:
+		return m.send(mmdvm.DStarLost())
 	}
 	return errors.New("fake: not a hat mode")
 }
+
+// InjectDStarHeader sends a received 41-byte D-Star radio header.
+func (m *Modem) InjectDStarHeader(hdr []byte) error { return m.injectHat(mmdvm.DStarHeader, hdr) }
+
+// InjectDStar sends one received 12-byte D-Star voice frame.
+func (m *Modem) InjectDStar(frame []byte) error { return m.injectHat(mmdvm.DStarData, frame) }
+
+// InjectDStarEOT sends DSTAR_EOT: the end of a received transmission.
+func (m *Modem) InjectDStarEOT() error { return m.send(mmdvm.DStarEOT()) }
 
 func (m *Modem) injectHat(build func([]byte) ([]byte, error), frame []byte) error {
 	b, err := build(frame)
@@ -500,7 +524,8 @@ func (m *Modem) injectHat(build func([]byte) ([]byte, error), frame []byte) erro
 }
 
 // HatSent returns a copy of the frames accepted for a hat data command
-// (CmdYSFData, CmdNXDNData, CmdP25Hdr or CmdP25LDU), without the command.
+// (CmdDStarHeader, CmdDStarData, CmdDStarEOT, CmdYSFData, CmdNXDNData,
+// CmdP25Hdr or CmdP25LDU), without the command.
 func (m *Modem) HatSent(cmd byte) [][]byte {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -31,6 +31,7 @@ const (
 	P25      = "p25"
 	NXDN     = "nxdn"
 	M17      = "m17"
+	DStar    = "dstar"    // D-Star reflectors (DExtra, DCS); needs a D-Star hat
 	EchoTest = "echotest" // local echo test, no network
 	// RFOnly is the pseudo mode name of an RF call heard while no mode is
 	// selected: it is shown (Via "rf", Talker.NoMode) and nothing is passed
@@ -40,10 +41,10 @@ const (
 
 // Target is where a mode connects: a node number (AllStar), a callsign,
 // conference or node number (EchoLink), a talkgroup (BM, DMR, P25, NXDN), a
-// reflector (YSF) or a reflector and module (M17, "M17-XXX B"). Each mode's
-// Spec says what ID means for it. Host and Port name a reflector directly
-// when the mode needs an address and its reflector list does not have the
-// ID.
+// reflector (YSF) or a reflector and module (M17, "M17-XXX B"; D-Star,
+// "XRF757 B"). Each mode's Spec says what ID means for it. Host and Port
+// name a reflector directly when the mode needs an address and its reflector
+// list does not have the ID.
 type Target struct {
 	ID      string `json:"id"`
 	Name    string `json:"name,omitempty"`

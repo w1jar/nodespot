@@ -39,6 +39,25 @@ func P25LDU(frame []byte) ([]byte, error) {
 // P25Lost is the modem's P25_LOST frame.
 func P25Lost() []byte { return encode(CmdP25Lost) }
 
+// D-Star frame sizes: the 41-byte radio header (with its CRC) and a 12-byte
+// voice frame (9 bytes AMBE, 3 bytes slow data).
+const (
+	DStarHeaderLen = 41
+	DStarDataLen   = 12
+)
+
+// DStarHeader is a DSTAR_HEADER frame carrying the radio header.
+func DStarHeader(hdr []byte) ([]byte, error) { return hatData(CmdDStarHeader, hdr, DStarHeaderLen) }
+
+// DStarData is a DSTAR_DATA frame carrying one voice frame.
+func DStarData(frame []byte) ([]byte, error) { return hatData(CmdDStarData, frame, DStarDataLen) }
+
+// DStarLost is the modem's DSTAR_LOST frame.
+func DStarLost() []byte { return encode(CmdDStarLost) }
+
+// DStarEOT is a DSTAR_EOT frame: the end of a transmission.
+func DStarEOT() []byte { return encode(CmdDStarEOT) }
+
 func hatData(cmd byte, frame []byte, n int) ([]byte, error) {
 	if len(frame) != n {
 		return nil, fmt.Errorf("mmdvm: %s frame of %d bytes, want %d", CommandName(cmd), len(frame), n)
@@ -55,9 +74,23 @@ func hatCommands(mode byte) (data, lost byte) {
 		return CmdNXDNData, CmdNXDNLost
 	case ModeP25:
 		return CmdP25LDU, CmdP25Lost
+	case ModeDStar:
+		return CmdDStarData, CmdDStarLost
 	}
 	return 0, 0
 }
 
-// IsHatMode is true for the modes a hat can run besides DMR: YSF, NXDN and P25.
-func IsHatMode(mode byte) bool { return mode == ModeYSF || mode == ModeNXDN || mode == ModeP25 }
+// IsHatMode is true for the modes a hat can run besides DMR: D-Star, YSF,
+// NXDN and P25.
+func IsHatMode(mode byte) bool {
+	return mode == ModeDStar || mode == ModeYSF || mode == ModeNXDN || mode == ModeP25
+}
+
+// hatCost is how much of the modem's free space a frame takes: a D-Star
+// header 4 (as MMDVMHost counts it), anything else 1.
+func hatCost(frame []byte) int {
+	if len(frame) > 2 && frame[2] == CmdDStarHeader {
+		return 4
+	}
+	return 1
+}

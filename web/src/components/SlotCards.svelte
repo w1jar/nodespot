@@ -12,7 +12,7 @@
   import { toastError } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
-  import { pinnedFavorites, rowModes, modeTitle, stateText } from '../lib/modes';
+  import { hasModule, pinnedFavorites, rowModes, modeTitle, stateText } from '../lib/modes';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import { tgName } from '../lib/hostlists';
     import { hangText, rowIsTarget, staticsHead, tileState } from '../lib/tglist';
@@ -391,7 +391,7 @@
     <div class="mt-2 flex items-start gap-2">
       <div class="hidden min-w-0 flex-1 flex-wrap gap-2 sm:flex" role="group" aria-label="Channels{where}" data-testid="slot-favorites">
         {#each own as f (f.id)}
-          {@const on = !!c.cur && rowIsTarget(f.target, c.cur, c.mode === 'm17')}
+          {@const on = !!c.cur && rowIsTarget(f.target, c.cur, hasModule(c.mode))}
           {@const fd = favDot(f, { cur: c.cur, tx: c.live === 'remote', statics: c.statics, liveTg: c.liveTg, hang: c.hang, nowMs })}
           {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav', false, on && c.live === 'remote', fd.linked, fd.tx, fd.hang ? hangText(c.hang, nowMs) : '')}
         {/each}

@@ -259,6 +259,9 @@ type targetInput struct {
 
 // listEmptyMsg is the text of the hostlist_empty refusal (409).
 func listEmptyMsg(m string) string {
+	if m == hostlists.ModeDStar {
+		m = "D-Star"
+	}
 	return fmt.Sprintf("The %s list hasn't downloaded yet; trying now. Try again in a moment.", strings.ToUpper(m))
 }
 
@@ -266,13 +269,14 @@ func listEmptyMsg(m string) string {
 // that has no entries. It then starts a background download (not a manual
 // refresh; a no-op while one runs). A literal YSF host:port needs no list.
 func (s *Server) listMissing(m, value string) bool {
-	if s.d.HostLists == nil || !hostlists.ValidMode(m) || m == "dmr" {
+	l := hostlists.ListOf(m, value)
+	if s.d.HostLists == nil || l == "" || m == "dmr" {
 		return false
 	}
 	if _, ok := s.d.HostLists.Resolve(m, value); ok {
 		return false
 	}
-	return s.d.HostLists.RefreshIfMissing(m)
+	return s.d.HostLists.RefreshIfMissing(l)
 }
 
 // writeTargetErr answers a target() failure: 409 hostlist_empty when the
@@ -319,7 +323,7 @@ func (s *Server) target(m string, in targetInput) (mode.Target, string) {
 // address and name from the host lists when they know it.
 func (s *Server) resolveTarget(m, value string) mode.Target {
 	t := mode.Target{ID: value}
-	if s.d.HostLists == nil || !hostlists.ValidMode(m) {
+	if s.d.HostLists == nil || hostlists.ListOf(m, value) == "" {
 		return t
 	}
 	if r, ok := s.d.HostLists.Resolve(m, value); ok {
