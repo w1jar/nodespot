@@ -268,7 +268,7 @@ const enrich = <T extends { callsign: string; name: string; place: string; id?: 
 const mockTalker = process.env.MOCK_TALKER ?? '';
 // MOCK_TALKER=rf (with MOCK_HAT=1): the talker is an RF call heard on the hat (via 'rf'), with a received quality that moves.
 const mockRF = () => hat && mockTalker === 'rf';
-const rfQualityNow = () => { const s = Math.max(1, Math.round((now() - Date.parse(talker!.since)) / 1000)); return { bursts: s * 17, ber: 0.004 + (s % 4) * 0.002, loss: s > 4 ? 0.01 : 0 }; };
+const rfQualityNow = () => { const s = Math.max(1, Math.round((now() - Date.parse(talker?.since ?? since)) / 1000)); return { bursts: s * 17, ber: 0.004 + (s % 4) * 0.002, loss: s > 4 ? 0.01 : 0 }; };
 /** MOCK_RX=1: the radio is receiving all the time (the live level bars move and cos is set). */
 const mockRx = process.env.MOCK_RX === '1';
 
@@ -484,7 +484,7 @@ const tuneStatus = () => {
 const nodeJSON = () => ({
   callsign: station.callsign || undefined, started,
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
-  radio: { ...(process.env.MOCK_NOVOC ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', duplex: true, kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}), ...(talker && (mockRF() || !active) ? { rfQuality: rfQualityNow() } : {}) },
+  radio: { ...(process.env.MOCK_NOVOC ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', duplex: true, kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}), ...((talker && (mockRF() || !active)) || (hat && mockTalker === 'local' && active) ? { rfQuality: rfQualityNow() } : {}) },
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
   ...(split ? { split: true, slots: [1, 2].map((n) => ({ slot: n, ...(sp[n].mode ? { active: sp[n].mode, since, mode: slotStatus(n) } : {}) })) } : {}),

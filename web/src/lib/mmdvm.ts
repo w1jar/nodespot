@@ -228,7 +228,9 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
 }
 
 /** The received quality of an RF call: "BER 0.8 % · loss 0.0 %" (ber and loss are fractions). */
-export const rfQualityText = (ber: number, loss: number): string => `BER ${(ber * 100).toFixed(1)} % \u00b7 loss ${(loss * 100).toFixed(1)} %`;
+/** A BER or loss fraction as a percentage: 0.008 → "0.8 %". */
+export const rfPct = (f: number): string => `${(f * 100).toFixed(1)} %`;
+export const rfQualityText = (ber: number, loss: number): string => `BER ${rfPct(ber)} \u00b7 loss ${rfPct(loss)}`;
 
 /** The last RF call line of the modem card: "Last RF call: 1234567 → 91, 4.2 s, BER 0.8 % · loss 0.0 %"; '' when there is none. The duration and quality are left out when not known. */
 export function modemLastRxText(m: ModemInfo | null | undefined): string {
