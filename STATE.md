@@ -7,7 +7,7 @@ Updated 2026-12-18.
 
 ## Releases
 
-- Latest release: v1.7.10 (tagged and promoted to stable 2026-12-17). Next release: 1.7.11 unless the owner says otherwise. Nothing merged for it yet. Ready on branch `claude/dreamy-lovelace-exp8oz` (4e94b489, not merged, no PR): a background mode's call in progress lights the tile after switching to it on a sound-chip radio (CHANGELOG 1.7.11 Fixed). CI builds no debs for that branch; owner to say whether to push it to a try/ branch.
+- Latest release: v1.7.10 (tagged and promoted to stable 2026-12-17). Next release: 1.7.11 unless the owner says otherwise. Nothing merged for it yet. Ready on `try/background-call-tile` (4e94b489, CI run https://github.com/w1jar/nodespot/actions/runs/50212229791; not merged, no PR): a background mode's call in progress lights the tile after switching to it on a sound-chip radio (CHANGELOG 1.7.11 Fixed).
 
 ## In progress
 
