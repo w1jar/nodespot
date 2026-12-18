@@ -45,6 +45,7 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - The repository is public. Bug reports go to its issues; security reports via GitHub private vulnerability reporting.
 - Never commit real secrets or IPs. Docs, screenshots and the mock use placeholders (N0CALL, node numbers 1997 to 2002, 192.0.2.x).
 - Before starting a task, ask "Is that it, or do you have more for this commit?" and put everything listed into one commit (CLAUDE.md).
+- Screenshots and manual (CLAUDE.md): don't update them while a feature is being worked on or tested; when a PR is ready and they are pending, refuse once to merge it without them.
 - Release numbers: latest tag patch + 1 unless the owner says otherwise; CHANGELOG entries go straight under `## [X.Y.Z] - date` for that release (never Unreleased), sections Added, Changed, Fixed. Before the owner tags, remind them of stale docs (screenshots, docs/API.md, docs/MANUAL.md and its PDF via `make manual`).
 
 ## Decisions (owner)
