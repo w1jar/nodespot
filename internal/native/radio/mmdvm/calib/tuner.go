@@ -50,7 +50,9 @@ func NewTuner(s *Session, o AutoOptions, wait time.Duration) *Tuner {
 	return t
 }
 
-// Again starts the search over, from the saved offset.
+// Again starts the search over, around the saved offset; or around the
+// last suggestion when its good range reached the end of the range, as the
+// best offset may lie beyond it.
 func (t *Tuner) Again() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -60,8 +62,14 @@ func (t *Tuner) Again() {
 	if t.stopRun != nil {
 		t.stopRun()
 	}
+	o := t.o
+	if t.auto != nil {
+		if r := t.auto.Status().Result; r != nil && r.Edge {
+			o.Saved = r.Center
+		}
+	}
 	ctx, stop := context.WithCancel(t.ctx)
-	a := NewAuto(t.s, t.o)
+	a := NewAuto(t.s, o)
 	t.auto, t.stopRun = a, stop
 	t.wg.Add(1)
 	go func() {
@@ -84,8 +92,12 @@ func (t *Tuner) Status() node.RXTune {
 		return node.RXTune{State: string(AutoFailed), OffsetHz: t.o.Saved, Error: "stopped"}
 	}
 	st := a.Status()
-	out := node.RXTune{State: string(st.State), Phase: st.Phase, OffsetHz: st.Offset,
+	out := node.RXTune{State: string(st.State), OffsetHz: st.Offset,
 		Measured: st.Measured, Planned: st.Planned, Keyed: st.Keyed, Error: st.Err}
+	if st.Checking && st.State == AutoMeasuring {
+		v := st.Undecoded
+		out.UndecodedHz = &v
+	}
 	if st.LiveOK && st.Keyed {
 		v := st.Live
 		out.LiveBER = &v

@@ -10,20 +10,19 @@ import (
 
 // The automatic search. The operator keys a handheld once and holds the
 // key; the search retunes the modem itself and scores each offset on the
-// bursts it hears there. A hat decodes only a few hundred Hz either side of
-// the right offset, so the search does not sweep a fixed range: it starts
-// where the handheld is heard (the saved offset, as a rule) and steps
-// outward, up and then down, stopping each way at the first offset that is
-// deaf or clearly worse than the best. Then it measures half a step past
-// each end of the good range, and suggests its middle with [Analyze]. That
-// takes about 20 seconds of one transmission. It only ever calls
-// [Session.SetOffset]: the modem stays receive-only, RF power 0.
+// bursts it hears there. It measures a fixed range, the saved offset
+// +-Span in Step steps (11 offsets by default), so every run covers the
+// same ground and gives the same answer, and the operator sees how far it
+// is. It first finds an offset that hears the handheld (the saved one, as
+// a rule), scores it, then the rest from low to high. [Analyze] suggests
+// the middle of the good range. It only ever calls [Session.SetOffset]:
+// the modem stays receive-only, RF power 0.
 //
-// An offset where nothing is heard is either too far off to decode, or the
-// operator let go of the key. The search tells them apart by going back to
-// an offset that did hear (the probe): if the handheld is heard there, the
-// offset was deaf and counts as the worst; if not, the search waits on that
-// offset for the next key-up and measures the deaf one again.
+// An offset that decodes nothing, or drops out for longer than Deaf, is
+// either too far off or the operator let go. The search tells them apart
+// by going back to the best offset that heard (the probe): if the handheld
+// is heard there, the offset counts as deaf (the worst); if not, the
+// search waits there for the next key-up and measures the offset again.
 
 // AutoState is where an automatic search is.
 type AutoState string
@@ -42,30 +41,22 @@ const (
 	AutoFailed AutoState = "failed"
 )
 
-// Phases of an automatic search.
-const (
-	// PhaseWalk: stepping outward from where the handheld was heard.
-	PhaseWalk = "walk"
-	// PhaseEdges: measuring half a step past each end of the good range.
-	PhaseEdges = "edges"
-)
-
 // AutoOptions tune an automatic search. Zero values take the defaults.
 type AutoOptions struct {
-	// Saved is the offset in the config: the search starts there.
+	// Saved is the offset in the config: the range is around it.
 	Saved int
-	// Span is how far from Saved the search may go (default 2000 Hz), Step
-	// the step outward (default 200 Hz; the ends of the good range are
-	// then measured at half a step).
+	// Span and Step: the search measures Saved +-Span in Step steps
+	// (defaults 500 and 100 Hz).
 	Span, Step int
 	// Settle is how long after a retune bursts are not counted (default
 	// 200 ms): one read from the serial port may be from before it.
 	Settle time.Duration
-	// Bursts is the voice bursts that score an offset (default 15, 0.9 s
-	// of speech).
+	// Bursts is the voice bursts that score an offset (default 25, 1.5 s
+	// of transmission).
 	Bursts int
-	// Deaf is how long an offset may hear nothing after a retune before the
-	// probe (default 1.2 s: a voice superframe has a sync every 360 ms).
+	// Deaf is how long an offset may hear nothing, after a retune or
+	// between two bursts, before the probe (default 1.2 s: a voice
+	// superframe has a sync every 360 ms).
 	Deaf time.Duration
 	// Probe is how long the probe listens on an offset that heard (default
 	// 1.2 s).
@@ -95,9 +86,9 @@ func (o *AutoOptions) defaults() {
 			*v = d
 		}
 	}
-	def(&o.Span, 2000)
-	def(&o.Step, 200)
-	def(&o.Bursts, 15)
+	def(&o.Span, 500)
+	def(&o.Step, 100)
+	def(&o.Bursts, 25)
 	defD(&o.Settle, 200*time.Millisecond)
 	defD(&o.Deaf, 1200*time.Millisecond)
 	defD(&o.Probe, 1200*time.Millisecond)
@@ -126,13 +117,16 @@ type AutoPoint struct {
 // AutoStatus is what the search shows.
 type AutoStatus struct {
 	State AutoState
-	Phase string
 	// Offset is the offset the modem is on now.
 	Offset int
 	Saved  int
-	// Measured counts the offsets scored; Planned is Measured plus the one
-	// being measured (the search does not know in advance how many).
+	// Measured of Planned offsets are scored.
 	Measured, Planned int
+	// Undecoded is the offset that decoded nothing while the search checks,
+	// back on an offset that heard, that the handheld is still keyed
+	// (Checking).
+	Undecoded int
+	Checking  bool
 	// Points are the scored offsets, in the order they were measured.
 	Points []AutoPoint
 	// Live is the BER of the last second, when LiveOK.
@@ -150,15 +144,16 @@ type Auto struct {
 	s *Session
 	o AutoOptions
 
-	mu  sync.Mutex
-	st  AutoStatus
-	ref int // an offset that heard the handheld
+	mu     sync.Mutex
+	st     AutoStatus
+	ref    int     // the offset with the lowest BER that heard the handheld
+	refBER float64 // its BER; 1 before it is scored
 }
 
 // NewAuto prepares a search on s; nothing happens until Run.
 func NewAuto(s *Session, o AutoOptions) *Auto {
 	o.defaults()
-	return &Auto{s: s, o: o, st: AutoStatus{State: AutoListening, Phase: PhaseWalk, Offset: s.Offset(), Saved: o.Saved}}
+	return &Auto{s: s, o: o, st: AutoStatus{State: AutoListening, Offset: s.Offset(), Saved: o.Saved}}
 }
 
 // Status returns the search's state now.
@@ -203,94 +198,51 @@ func (a *Auto) Run(ctx context.Context) AutoStatus {
 
 func (a *Auto) run(ctx context.Context) error {
 	o := a.o
-	order := a.plan(o.Saved, o.Span, o.Step)
-	if len(order) == 0 {
+	var grid []int
+	for off := o.Saved - o.Span; off <= o.Saved+o.Span; off += o.Step {
+		if a.s.Check(off) == nil {
+			grid = append(grid, off)
+		}
+	}
+	if len(grid) == 0 {
 		return errors.New("no offset around the saved one is allowed")
 	}
-	ref, err := a.find(ctx, order)
+	a.set(func(s *AutoStatus) { s.Planned = len(grid) })
+	// Nearest the saved offset first, to find the handheld quickly.
+	near := slices.Clone(grid)
+	slices.SortStableFunc(near, func(x, y int) int { return abs(x-o.Saved) - abs(y-o.Saved) })
+	ref, err := a.find(ctx, near)
 	if err != nil {
 		return err
 	}
-	if _, err := a.measureOne(ctx, ref); err != nil {
+	if err := a.measureOne(ctx, ref); err != nil {
 		return err
 	}
-	for _, dir := range []int{1, -1} {
-		for off := ref + dir*o.Step; a.inSpan(off); off += dir * o.Step {
-			if a.scored(off) {
-				continue
-			}
-			p, err := a.measureOne(ctx, off)
-			if err != nil {
-				return err
-			}
-			if p.Deaf || p.BER > a.threshold() {
-				break
-			}
-		}
-	}
-	// Half a step past each end of the good range sharpens its middle.
-	sg, err := Analyze(asPoints(a.points()))
-	if err != nil {
-		return err
-	}
-	a.set(func(s *AutoStatus) { s.Phase = PhaseEdges })
-	for _, off := range []int{sg.Lo - o.Step/2, sg.Hi + o.Step/2} {
-		if o.Step/2 == 0 || !a.inSpan(off) || a.scored(off) {
+	for _, off := range grid {
+		if off == ref {
 			continue
 		}
-		if _, err := a.measureOne(ctx, off); err != nil {
+		if err := a.measureOne(ctx, off); err != nil {
 			return err
 		}
 	}
-	sg, err = Analyze(asPoints(a.points()))
+	sg, err := Analyze(asPoints(a.points()))
 	if err != nil {
 		return err
 	}
 	if err := a.s.SetOffset(ctx, sg.Center); err != nil {
 		o.Log("receive tuner: retune to the suggestion failed", "offset", sg.Center, "err", err)
 	}
-	o.Log("receive tuner: done", "suggested", sg.Center, "lo", sg.Lo, "hi", sg.Hi, "best", sg.Best.Offset, "bestBer", sg.Best.BER)
-	a.set(func(s *AutoStatus) { s.State, s.Result, s.Offset, s.Planned = AutoDone, &sg, a.s.Offset(), s.Measured })
+	o.Log("receive tuner: done", "suggested", sg.Center, "lo", sg.Lo, "hi", sg.Hi, "best", sg.Best.Offset, "bestBer", sg.Best.BER, "edge", sg.Edge)
+	a.set(func(s *AutoStatus) { s.State, s.Result, s.Offset = AutoDone, &sg, a.s.Offset() })
 	return nil
 }
 
-// plan lists center +-span in step steps, nearest first (center, +step,
-// -step, ...), without offsets the session refuses.
-func (a *Auto) plan(center, span, step int) []int {
-	var out []int
-	for d := 0; d <= span; d += step {
-		for _, off := range []int{center + d, center - d} {
-			if slices.Contains(out, off) || a.s.Check(off) != nil {
-				continue
-			}
-			out = append(out, off)
-		}
+func abs(v int) int {
+	if v < 0 {
+		return -v
 	}
-	return out
-}
-
-// inSpan reports whether the search may measure off.
-func (a *Auto) inSpan(off int) bool {
-	d := off - a.o.Saved
-	return d >= -a.o.Span && d <= a.o.Span && a.s.Check(off) == nil
-}
-
-func (a *Auto) scored(off int) bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return slices.ContainsFunc(a.st.Points, func(p AutoPoint) bool { return p.Offset == off })
-}
-
-// threshold is the BER above which an offset is clearly worse than the
-// best so far (the limit of [Analyze]'s good range).
-func (a *Auto) threshold() float64 {
-	best := 1.0
-	for _, p := range a.points() {
-		if !p.Deaf && p.BER < best {
-			best = p.BER
-		}
-	}
-	return best + Margin(best)
+	return v
 }
 
 // find dwells on each offset of order in turn until the handheld is heard,
@@ -310,7 +262,7 @@ func (a *Auto) find(ctx context.Context, order []int) (int, error) {
 				}
 				if a.s.T.Meter().Bursts > 0 {
 					a.mu.Lock()
-					a.ref = off
+					a.ref, a.refBER = off, 1
 					a.st.State = AutoMeasuring
 					a.mu.Unlock()
 					o.Log("receive tuner: handheld heard", "offset", off)
@@ -322,65 +274,62 @@ func (a *Auto) find(ctx context.Context, order []int) (int, error) {
 }
 
 // measureOne scores off, waiting for the next key-up as often as the
-// handheld stops, and returns the point.
-func (a *Auto) measureOne(ctx context.Context, off int) (AutoPoint, error) {
+// handheld stops.
+func (a *Auto) measureOne(ctx context.Context, off int) error {
 	o := a.o
-	a.set(func(s *AutoStatus) { s.Planned = s.Measured + 1 })
 	for {
 		t0, err := a.retune(ctx, off)
 		if err != nil {
-			return AutoPoint{}, err
+			return err
 		}
+		a.mu.Lock()
+		ref := a.ref
+		a.mu.Unlock()
 		for {
 			if err := a.sleep(ctx); err != nil {
-				return AutoPoint{}, err
+				return err
 			}
 			now := o.Now()
 			m := a.s.T.Meter()
 			if m.Voice >= o.Bursts {
 				ber, _ := m.BER()
-				p := AutoPoint{Offset: off, BER: ber, Bursts: m.Voice, Unusable: m.Unusable}
-				a.score(p)
-				return p, nil
+				a.score(AutoPoint{Offset: off, BER: ber, Bursts: m.Voice, Unusable: m.Unusable})
+				return nil
 			}
 			// Only bursts past the settle time count: one read from the
 			// serial port just after the retune may be from before it.
-			if m.Bursts > 0 {
-				a.mu.Lock()
+			since := t0
+			if !m.Last.IsZero() {
+				since = m.Last
+			}
+			if off == ref {
+				// The offset that heard best: silence here means the
+				// handheld stopped. Wait, retuning now and then.
 				st := AutoMeasuring
-				if now.Sub(m.Last) > o.Quiet {
+				if (m.Bursts > 0 && now.Sub(m.Last) > o.Quiet) || (m.Bursts == 0 && now.Sub(t0) > o.Settle+o.Deaf) {
 					st = AutoWaiting
 				}
-				a.st.State = st
-				a.mu.Unlock()
-				if st == AutoWaiting && now.Sub(m.Last) > o.Rewake {
-					break // retune again, in case the modem stopped listening
+				a.set(func(s *AutoStatus) { s.State = st })
+				if now.Sub(since) > o.Settle+o.Rewake {
+					break
 				}
 				continue
 			}
-			if now.Sub(t0) < o.Settle+o.Deaf {
+			a.set(func(s *AutoStatus) { s.State = AutoMeasuring })
+			if now.Sub(since) < o.Settle+o.Deaf {
 				continue
 			}
-			a.mu.Lock()
-			ref := a.ref
-			a.mu.Unlock()
-			if ref == off {
-				// Nothing on the offset that heard before: the handheld
-				// stopped. Wait here, retuning now and then.
-				a.set(func(s *AutoStatus) { s.State = AutoWaiting })
-				if now.Sub(t0) < o.Settle+o.Rewake {
-					continue
-				}
-				break
-			}
+			// Nothing decoded here, or it dropped out: too far off, or the
+			// handheld stopped. Ask the offset that heard best.
+			a.set(func(s *AutoStatus) { s.Undecoded, s.Checking = off, true })
 			keyed, err := a.probe(ctx, ref)
+			a.set(func(s *AutoStatus) { s.Checking = false })
 			if err != nil {
-				return AutoPoint{}, err
+				return err
 			}
 			if keyed {
-				p := AutoPoint{Offset: off, BER: 1, Deaf: true}
-				a.score(p)
-				return p, nil
+				a.score(AutoPoint{Offset: off, BER: 1, Bursts: m.Voice, Deaf: true})
+				return nil
 			}
 			break // the handheld is back: measure off again
 		}
@@ -467,6 +416,9 @@ func (a *Auto) score(p AutoPoint) {
 	a.o.Log("receive tuner: offset scored", "offset", p.Offset, "ber", p.BER, "bursts", p.Bursts, "unusable", p.Unusable, "deaf", p.Deaf)
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if !p.Deaf && (p.Offset == a.ref || p.BER < a.refBER) {
+		a.ref, a.refBER = p.Offset, p.BER
+	}
 	a.st.Points = append(a.st.Points, p)
 	a.st.Measured = len(a.st.Points)
 	if !p.Deaf {

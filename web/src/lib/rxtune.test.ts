@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { berText, chartOf, mhzText, offsetText, phaseText, progressText, remainingText, resultLine, stateText } from './rxtune.ts';
+import { berText, chartOf, mhzText, offsetText, closeText, progressPct, progressText, resultLine, stateText } from './rxtune.ts';
 
 test('frequency and offset text', () => {
   assert.equal(mhzText(438012500), '438.0125 MHz');
@@ -18,18 +18,19 @@ test('state words', () => {
   assert.equal(stateText({ state: 'measuring' }), 'Measuring… keep holding PTT.');
   assert.equal(stateText({ state: 'waiting' }), 'The handheld stopped. Key up again and hold PTT to carry on.');
   assert.equal(stateText(null), '');
-  assert.equal(phaseText('walk'), 'stepping outward');
-  assert.equal(phaseText('edges'), 'checking the edges');
-  assert.equal(phaseText(undefined), '');
+  assert.equal(stateText({ state: 'measuring', undecodedHz: 500 }), 'Nothing decoded at +500 Hz: too far off. Checking the handheld… keep holding PTT.');
+  assert.equal(stateText({ state: 'done' }), 'Done, release PTT.');
 });
 test('progress and time left', () => {
-  assert.equal(progressText({ measured: 3, phase: 'walk', offsetHz: 200 }), '3 offsets measured, stepping outward, now at +200 Hz');
-  assert.equal(progressText({ measured: 1, offsetHz: -100 }), '1 offset measured, now at -100 Hz');
+  assert.equal(progressPct({ measured: 5, planned: 20 }), 25);
+  assert.equal(progressPct({ measured: 5, planned: 0 }), 0);
+  assert.equal(progressPct({ measured: 30, planned: 20 }), 100);
+  assert.equal(progressText({ measured: 3, planned: 11, offsetHz: 200 }), '3 of 11 offsets, now at +200 Hz');
   const now = Date.parse('2026-01-01T00:00:00Z');
-  assert.equal(remainingText('2026-01-01T00:03:05Z', now), '3 min 5 s left');
-  assert.equal(remainingText('2026-01-01T00:00:40Z', now), '40 s left');
-  assert.equal(remainingText('2025-12-31T23:59:00Z', now), '');
-  assert.equal(remainingText(undefined, now), '');
+  assert.equal(closeText('2026-01-01T00:03:05Z', now), "Closes by itself in 4 min if you don't save");
+  assert.equal(closeText('2026-01-01T00:00:40Z', now), "Closes by itself in 40 s if you don't save");
+  assert.equal(closeText('2025-12-31T23:59:00Z', now), '');
+  assert.equal(closeText(undefined, now), '');
 });
 test('result line', () => {
   assert.equal(resultLine({ offsetHz: 300, loHz: 200, hiHz: 400, bestHz: 300, bestBer: 0.01 }, -100), 'Suggested offset: +300 Hz (good range +200 Hz to +400 Hz; was -100 Hz)');

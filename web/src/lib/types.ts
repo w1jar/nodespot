@@ -428,7 +428,8 @@ export interface RXTuneResult { offsetHz: number; loHz: number; hiHz: number; be
 export interface RXTune {
   active: boolean; unavailable?: string;
   state?: 'opening' | 'listening' | 'measuring' | 'waiting' | 'done' | 'failed';
-  phase?: 'walk' | 'edges';
+  /** Set while the tuner checks the handheld after nothing was decoded at this offset (too far off). */
+  undecodedHz?: number;
   offsetHz: number; savedHz: number; rxFreqHz?: number; colorCode: number; measured: number; planned: number;
   points?: RXTunePoint[]; liveBer?: number; keyed: boolean; result?: RXTuneResult; error?: string;
   /** RFC3339: the tuning mode ends by itself (discarded) at this time. */

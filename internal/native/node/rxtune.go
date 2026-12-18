@@ -51,9 +51,6 @@ type RXTune struct {
 	// State is "opening", "listening" (key up the handheld), "measuring",
 	// "waiting" (key up again), "done" or "failed".
 	State string `json:"state,omitempty"`
-	// Phase is "walk" (stepping outward from where the handheld was heard)
-	// or "edges" (half a step past each end of the good range).
-	Phase string `json:"phase,omitempty"`
 	// OffsetHz is the offset the hat is tuned to now; SavedHz the one in
 	// the config.
 	OffsetHz int `json:"offsetHz"`
@@ -62,13 +59,16 @@ type RXTune struct {
 	// receive frequency, without the offset), ColorCode its color code.
 	RXFreqHz  uint32 `json:"rxFreqHz,omitempty"`
 	ColorCode int    `json:"colorCode"`
-	// Measured offsets are scored; Planned is Measured plus the one being
-	// measured (the search stops by itself, so the total is not known).
+	// Measured of Planned offsets are scored.
 	Measured int           `json:"measured"`
 	Planned  int           `json:"planned"`
 	Points   []RXTunePoint `json:"points,omitempty"`
 	// LiveBER is the bit error rate of the last second, while heard.
 	LiveBER *float64 `json:"liveBer,omitempty"`
+	// UndecodedHz is set while the tuner checks, back on an offset that
+	// heard, whether the handheld is still keyed, after nothing was
+	// decoded at this offset (too far off, as a rule).
+	UndecodedHz *int `json:"undecodedHz,omitempty"`
 	// Keyed is true while the handheld is heard.
 	Keyed bool `json:"keyed"`
 	// Result is the suggestion once State is "done".

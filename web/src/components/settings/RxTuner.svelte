@@ -3,7 +3,7 @@
   // while a handheld transmits, and suggests the offset with the lowest BER. In this mode the hat only receives.
   import { api, lostConnection } from '../../lib/api';
   import { toast, toastError } from '../../lib/toast.svelte';
-  import { RXTUNE_CONFIRM, RXTUNE_INTRO, berText, chartOf, mhzText, offsetText, progressText, remainingText, resultLine, stateText } from '../../lib/rxtune';
+  import { RXTUNE_CONFIRM, RXTUNE_INTRO, berText, chartOf, mhzText, offsetText, closeText, progressPct, progressText, resultLine, stateText } from '../../lib/rxtune';
   import type { RXTune } from '../../lib/types';
   import Confirm from '../Confirm.svelte';
 
@@ -45,7 +45,7 @@
 
   const text = $derived(stateText(t));
   const chart = $derived(t?.points?.length ? chartOf(t.points, t.savedHz, t.result?.offsetHz) : null);
-  const left = $derived(remainingText(t?.until, nowMs));
+  const closes = $derived(closeText(t?.until, nowMs));
   const r = $derived(t?.result);
 </script>
 
@@ -64,20 +64,21 @@
       <button type="button" class="btn btn-sm btn-accent-outline mt-2" disabled={!!busy} onclick={() => (askStart = true)} data-testid="rxtune-start">{busy === 'start' ? 'Starting…' : 'Start receive tuner'}</button>
     {/if}
   {:else}
-    <p class="mt-1 text-xs text-muted">The hat only receives now, and the node's modes do not use it.{left ? ` ${left}.` : ''}</p>
+    <p class="mt-1 text-xs text-muted">The hat only receives now, and the node's modes do not use it.{closes && (t.state === 'done' || t.state === 'failed') ? ` ${closes}.` : ''}</p>
     {#if t.rxFreqHz && t.state !== 'done' && t.state !== 'failed'}
       <p class="mt-2" data-testid="rxtune-setup">Key a DMR handheld once on a simplex channel on <b class="font-mono">{mhzText(t.rxFreqHz)}</b> with color code <b>{t.colorCode}</b>, near the hat.</p>
     {/if}
     {#if text && t.state !== 'done'}
       <p class="mt-2 flex flex-wrap items-center gap-2" role="status" data-testid="rxtune-state" class:text-danger={t.state === 'failed'}>
         <span>{text}</span>
-        <span class="badge" class:text-ok={t.keyed} data-testid="rxtune-heard">{t.keyed ? 'Heard' : 'Not heard'}</span>
+        {#if t.undecodedHz === undefined}<span class="badge" class:text-ok={t.keyed} data-testid="rxtune-heard">{t.keyed ? 'Heard' : t.state === 'measuring' ? 'No decode here yet' : 'Not heard'}</span>{/if}
         {#if t.keyed && t.liveBer !== undefined}<span class="tabular-nums text-muted" data-testid="rxtune-live">BER {berText(t.liveBer)}</span>{/if}
       </p>
     {/if}
     {#if t.state === 'failed' && t.error}<p class="mt-1 text-danger" data-testid="rxtune-error">{t.error}</p>{/if}
     {#if t.state === 'measuring' || t.state === 'waiting'}
       <div class="mt-2" data-testid="rxtune-progress">
+        <div class="h-2 w-full overflow-hidden rounded bg-surface-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={progressPct(t)}><div class="h-full bg-accent" style="width:{progressPct(t)}%"></div></div>
         <p class="mt-1 text-xs text-muted tabular-nums">{progressText(t)}</p>
       </div>
     {/if}
@@ -110,10 +111,13 @@
       <p class="text-xs text-muted">Offset in Hz, BER in percent. The dashed line is the saved offset{r ? ', the green line the suggested one' : ''}. A cross means nothing was decoded.</p>
     {/if}
 
+    {#if t.state === 'done'}
+      <p class="mt-2 text-lg font-semibold text-ok" role="status" data-testid="rxtune-done">{text}</p>
+    {/if}
     {#if t.state === 'done' && r}
       <p class="mt-2 font-medium" data-testid="rxtune-result">{resultLine(r, t.savedHz)}</p>
       {#if r.flat}<p class="mt-1 text-xs text-muted" data-testid="rxtune-flat">Every offset was equally good, so the saved one is fine.</p>{/if}
-      {#if r.edge}<p class="mt-1 text-xs text-warn" data-testid="rxtune-edge">The good range reaches the end of the search. Search again after saving.</p>{/if}
+      {#if r.edge}<p class="mt-1 text-xs text-warn" data-testid="rxtune-edge">The good range reaches the end of the search, so the best offset may lie beyond it. Search again to search around {offsetText(r.offsetHz)}.</p>{/if}
       <div class="mt-2 flex flex-wrap gap-2">
         <button type="button" class="btn btn-sm btn-accent-outline" disabled={!!busy} onclick={() => act('save', r.offsetHz)} data-testid="rxtune-save">Save {offsetText(r.offsetHz)}</button>
         <button type="button" class="btn btn-sm" disabled={!!busy} onclick={() => act('again')} data-testid="rxtune-again">Search again</button>

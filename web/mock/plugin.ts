@@ -192,15 +192,14 @@ const k4Session = (program: boolean) => {
 };
 // The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
 let modemReopens = 0, piPrepared = false, i2cPrepared = false;
-// The receive tuner (POST /api/radio/modem/rxtune): active ~2 s after Start, listens, steps outward from the saved offset (0) until deaf each way, checks the edges at half a step (~7 s, a V-shaped BER curve centred on +300 Hz), then suggests +300 Hz.
-const RXT_OFFSETS = [0, 200, 400, 600, 800, -200, 100, 500];
-const RXT_WALK = 6;
+// The receive tuner (POST /api/radio/modem/rxtune): active ~2 s after Start, listens, finds the handheld at the saved offset (0), then measures -500..+500 Hz in 100 Hz steps (~10 s, a V-shaped BER curve centred on +300 Hz; nothing decoded past 450 Hz from it), then suggests +300 Hz.
+const RXT_OFFSETS = [0, -500, -400, -300, -200, -100, 100, 200, 300, 400, 500];
 let rxt: { t0: number; done?: boolean } | null = null;
 const rxtoff = () => rxt !== null && !rxt.done;
 const rxTune = () => {
   const mmdvm = (station.radio as Record<string, any>).preset === 'mmdvm';
   const saved = Number((station.radio.mmdvm as Record<string, any> | undefined)?.rxOffsetHz ?? 0);
-  const base = { offsetHz: saved, savedHz: saved, colorCode: 1, measured: 0, planned: 0, keyed: false };
+  const base = { offsetHz: saved, savedHz: saved, colorCode: 1, measured: 0, planned: RXT_OFFSETS.length, keyed: false };
   if (!mmdvm) return { ...base, active: false, unavailable: 'The radio preset is not an MMDVM hat.' };
   if (!rxt) return { ...base, active: false };
   const t = (Date.now() - rxt.t0) / 1000;
@@ -209,10 +208,13 @@ const rxTune = () => {
   if (t < 3) return { ...common, state: 'opening' };
   if (t < 5) return { ...common, state: 'listening' };
   const n = Math.min(RXT_OFFSETS.length, Math.floor((t - 5) / 0.8));
-  const points = RXT_OFFSETS.slice(0, n).map((o, i) => { const d = Math.abs(o - 300); return d > 450 ? { offsetHz: o, ber: 1, bursts: 0, deaf: true } : { offsetHz: o, ber: Math.min(0.4, 0.006 + d / 4000 + ((i * 7) % 5) / 1000), bursts: 15 }; });
+  const points = RXT_OFFSETS.slice(0, n).map((o, i) => { const d = Math.abs(o - 300); return d > 450 ? { offsetHz: o, ber: 1, bursts: 0, deaf: true } : { offsetHz: o, ber: Math.min(0.4, 0.006 + d / 4000 + ((i * 7) % 5) / 1000), bursts: 25 }; });
   const last = points[points.length - 1];
-  if (n < RXT_OFFSETS.length) return { ...common, state: 'measuring', phase: n < RXT_WALK ? 'walk' : 'edges', measured: n, planned: n + 1, points, offsetHz: last?.offsetHz ?? saved, keyed: true, ...(last && !last.deaf ? { liveBer: last.ber } : {}) };
-  return { ...common, state: 'done', measured: n, planned: n, points, offsetHz: 300, result: { offsetHz: 300, loHz: 200, hiHz: 400, bestHz: 300, bestBer: 0.006 } };
+  if (n < RXT_OFFSETS.length) {
+    const at = RXT_OFFSETS[n], deaf = Math.abs(at - 300) > 450;
+    return { ...common, state: 'measuring', measured: n, points, offsetHz: deaf ? 0 : at, keyed: !deaf, ...(deaf ? { undecodedHz: at } : last && !last.deaf ? { liveBer: last.ber } : {}) };
+  }
+  return { ...common, state: 'done', measured: n, points, offsetHz: 300, result: { offsetHz: 300, loHz: 200, hiHz: 400, bestHz: 300, bestBer: 0.006 } };
 };
 const mockModem = () => {
   const on = (station.radio as Record<string, any>).preset === 'mmdvm';
