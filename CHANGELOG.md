@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.11] - 2026-12-18
+
+### Fixed
+
+- Sound-chip radios (such as the Shari): switching to a mode while one of its calls is in progress (a mode running in the background) now shows the caller on the dashboard tile as the call plays; the tile stayed dark until the next call. The call is listed once in Last heard.
+
 ## [1.7.10] - 2026-12-17
 
 ### Changed

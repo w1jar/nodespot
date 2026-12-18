@@ -51,8 +51,49 @@ func (e *Engine) toBackground(in *instance) {
 // the radio as a whole call (dv.Mode.SetMuted).
 func (e *Engine) fromBackground(in *instance) {
 	in.bg.Store(false)
+	e.adoptCalls(in) // before its audio plays: the radio keys for it
 	if m, ok := in.m.(mode.Muter); ok {
 		m.SetMuted(false)
+	}
+}
+
+// adoptCalls hands the air view the network calls in progress of in, just
+// out of the background: their talk events came while in was in the
+// background, so the view never saw them, and on a radio that decides the
+// air the call would play without ever showing as talking. Each call's
+// open Last heard entry is dropped; the view lists the call again, from
+// when it goes on the air (or, if it never does, as heard). Called with
+// opMu, once in is the active mode.
+func (e *Engine) adoptCalls(in *instance) {
+	st := in.m.Status()
+	talkers := st.Talkers
+	if len(talkers) == 0 && st.Talker != nil {
+		talkers = []mode.Talker{*st.Talker}
+	}
+	if len(talkers) == 0 {
+		return
+	}
+	e.mu.Lock()
+	gov, keyed := e.airGovLocked(), e.sx.ptt
+	e.mu.Unlock()
+	if gov == airNone {
+		return // the mode's own talkers show as they are
+	}
+	_, per := perSlot(in)
+	now := e.now()
+	for _, t := range talkers {
+		if t.Via != "" {
+			continue // an RF or local talker is not the network's
+		}
+		if s := in.slot.Load(); s != 0 {
+			t.Slot = int(s) // Split: the mode's radio slot (as pump)
+		}
+		slot := -1
+		if per && (t.Slot == 1 || t.Slot == 2) {
+			slot = t.Slot
+		}
+		e.heard.dropOpen(in.name, slot, t)
+		e.air.take(in.name, slot, mode.Event{Kind: mode.EventTalkStart, Mode: in.name, At: now, Talker: &t}, gov, keyed, now)
 	}
 }
 
