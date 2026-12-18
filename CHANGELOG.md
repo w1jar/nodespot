@@ -3,6 +3,15 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.13] - 2026-12-18
+
+### Changed
+- Backup: the Beacon (QSO One) hotspot key is now in a backup made with "include passwords", like the other passwords. A backup made without passwords still leaves it out.
+
+### Fixed
+- Restore: a mode with no password in the backup and none on the node (such as Beacon after a backup made without passwords) keeps its other settings (server, port, DMR ID, echo rooms and so on) and only asks for the password again. All of its settings were dropped.
+- Clearing a required password in a mode's settings (EchoLink, BrandMeister, TGIF, the Beacon hotspot key) no longer leaves a node config that fails to load, which stopped the node from starting at its next restart. The mode keeps its other settings and shows the password missing.
+
 ## [1.7.12] - 2026-12-18
 
 ### Changed

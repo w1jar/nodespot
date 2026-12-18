@@ -169,7 +169,7 @@
     <section aria-label="Node data">
       <h3 class="font-semibold">Node</h3>
       {#if preview.modes.length}<p class="mt-1">Modes set up: <span class="font-mono">{preview.modes.join(', ')}</span>.</p>{:else}<p class="mt-1 text-muted">No modes are set up in this backup.</p>{/if}
-      {#if preview.missingSecrets.length}<p class="mt-1 text-warn">No password in the backup for: <span class="font-mono">{preview.missingSecrets.join(', ')}</span>. Set them up again after the restore.</p>{/if}
+      {#if preview.missingSecrets.length}<p class="mt-1 text-warn">No password in the backup for: <span class="font-mono">{preview.missingSecrets.join(', ')}</span>. Their other settings are restored; enter the password again after the restore.</p>{/if}
     </section>
 
     <section aria-label="nodespot data">

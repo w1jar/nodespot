@@ -44,7 +44,7 @@
   // The saved password the Clear button would delete, after the confirm dialog.
   let clearKey = $state<string | null>(null), clearOpen = $state(false);
   const clearLabel = $derived(fields.find((x) => x.key === clearKey)?.label ?? 'password');
-  // A write-only key (neverBackup, the Beacon hotspot key) shows "Key set" with Replace and Clear; its input only appears for Replace.
+  // A write-only key (writeOnly, the Beacon hotspot key) shows "Key set" with Replace and Clear; its input only appears for Replace.
   // The DMR ID the node logs in with: the field if typed, else the station's.
   const beaconId = $derived((draft.dmr_id ?? '').trim() || (st?.dmrId ? String(st.dmrId) : ''));
   let replacing = $state<Record<string, boolean>>({});
@@ -63,7 +63,7 @@
         <select id={id(f.key)} class="input" bind:value={draft[f.key]}>{#if !f.default}<option value="">Automatic</option>{/if}{#each f.options ?? [] as o}<option value={o}>{optionText(f, o)}</option>{/each}</select>
       {:else if f.kind === 'list'}
         <textarea id={id(f.key)} class="input min-h-16 font-mono" rows="3" autocomplete="off" spellcheck="false" bind:value={draft[f.key]} placeholder="2000, N0CALL"></textarea>
-      {:else if f.neverBackup && mode.secretsSet?.[f.key] && !replacing[f.key]}
+      {:else if f.writeOnly && mode.secretsSet?.[f.key] && !replacing[f.key]}
         <p class="flex flex-wrap items-center gap-2 text-sm" data-testid="key-set-{f.key}"><span class="rounded bg-ok/15 px-2 py-0.5 text-xs font-medium">Key set</span>
           <button type="button" class="btn btn-sm" disabled={busy} data-testid="replace-secret-{f.key}" onclick={() => (replacing[f.key] = true)}>Replace</button>
           {#if onclear}<button type="button" class="btn btn-sm btn-bad-outline" disabled={busy} data-testid="clear-secret-{f.key}" onclick={() => { clearKey = f.key; clearOpen = true; }}>Clear</button>{/if}
@@ -85,7 +85,7 @@
       {#if f.hostList && lists[f.hostList] && !lists[f.hostList]?.length}<p class="mt-1 text-xs text-warn" data-testid="master-note">{masterListNote(f.hostList)}</p>{/if}
       {#if f.stationDefault}<p class="mt-1 text-xs text-muted">Leave empty to use the station value ({stationHint(f, st, draft)}).</p>{/if}
       {#if callsignWarning(f, draft[f.key] ?? '')}<p class="mt-1 text-xs text-warn" data-testid="callsign-warning">{callsignWarning(f, draft[f.key] ?? '')}</p>{/if}
-      {#if (f.kind === 'password' || f.secret) && mode.secretsSet?.[f.key] && !f.neverBackup}
+      {#if (f.kind === 'password' || f.secret) && mode.secretsSet?.[f.key] && !f.writeOnly}
         <p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">Saved. Leave empty to keep it.
           {#if onclear}<button type="button" class="btn btn-sm btn-bad-outline" disabled={busy} data-testid="clear-secret-{f.key}" onclick={() => { clearKey = f.key; clearOpen = true; }}>Clear</button>{/if}
         </p>
