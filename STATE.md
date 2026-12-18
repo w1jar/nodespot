@@ -7,7 +7,7 @@ Updated 2026-12-18.
 
 ## Releases
 
-- Latest release: v1.7.10 (tagged and promoted to stable 2026-12-17). Next release: 1.7.11 unless the owner says otherwise. Nothing merged for it yet. Ready on `try/background-call-tile` (8970200b, CI run https://github.com/w1jar/nodespot/actions/runs/50213318975; not merged, no PR): a background mode's call in progress lights the tile after switching to it on a sound-chip radio; a call carried across a relink to a linked reflector takes the new reflector (its button goes red). CHANGELOG 1.7.11 Fixed.
+- Latest release: v1.7.10 (tagged and promoted to stable 2026-12-17). Next release: 1.7.11 unless the owner says otherwise. Nothing merged for it yet. Ready on `try/background-call-tile` (8970200b, CI run https://github.com/w1jar/nodespot/actions/runs/50213318975; not merged, no PR): a background mode's call in progress lights the tile after switching to it on a sound-chip radio; a call carried across a relink to a linked reflector takes the new reflector (its button goes red). CHANGELOG 1.7.11 Fixed. Both tested OK on the Shari (owner, 2026-12-18).
 
 ## In progress
 
