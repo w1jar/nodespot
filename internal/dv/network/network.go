@@ -4,6 +4,7 @@ package network
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"sync"
@@ -119,6 +120,22 @@ type Network interface {
 type Settler interface {
 	WaitTuned(ctx context.Context) error
 }
+
+// SessionTX is implemented by a network whose link is a session that ends
+// with every Tune and Unlink (D-Star). A transmission belongs to the
+// session it was keyed in: Session names the current one when the call is
+// keyed, and StartTXIn starts h only while that session is still the
+// current one. Otherwise it sends nothing and returns ErrSessionEnded, so
+// audio coded after a retune (by a slow vocoder) never reaches the next
+// link.
+type SessionTX interface {
+	Session() uint64
+	StartTXIn(session uint64, h CallHeader) error
+}
+
+// ErrSessionEnded is StartTXIn's error for a transmission keyed in a link
+// session that has ended (SessionTX).
+var ErrSessionEnded = errors.New("network: the link the transmission was keyed on was retuned or unlinked")
 
 // Forgetter is implemented by a network that can drop its target without
 // telling the master (the Homebrew client sends no kerchunk to the unlink

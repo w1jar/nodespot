@@ -45,12 +45,24 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   transmission's header waits for its first coded frame. If the other
   timeslot takes the chip between the key-up and that frame, or later, PTT
   ends with `pinned`; the reflector gets nothing, or the end of what it had,
-  never a header with no voice or silence passed off as speech. A chip that
+  never a header with no voice or silence passed off as speech. A frame the
+  chip fails to code before then (no answer in time) is dropped, not sent as
+  silence: the header still waits. Once the call has started, a frame that
+  fails goes out as D-Star's silent frame, which keeps the stream's timing.
+  Once the chip is down (it stopped answering and its reset was not
+  answered either) the call ends: the reflector gets its end, if it had the
+  header, and PTT ends with `vocoder`. A chip that
   refuses the D-Star rate (it answers the rate change with an error status)
   does not code D-Star on that link: PTT ends with `vocoder`, nothing goes to
   the reflector, the chip is asked once per link (not once per frame), and
   the refusal neither resets the chip nor puts it down, so DMR on the same
   chip goes on working.
+- **A call goes to the link it was keyed on.** A retune or an unlink ends
+  that link's session: the call's frames still waiting for the chip are not
+  coded, and nothing of the call reaches the new module, not even its held
+  header when the chip codes its first frame only after the retune. With
+  PTT still held, PTT ends with `mode`; the next key-up goes to the new
+  module. Nothing starts while the node waits for the answer to its unlink.
 - **Receive only for now, like the other non-DMR hat modes.** Calls from the
   radio go to the reflector; reflector calls are not sent to the radio (the
   modem card says why: transmit is off for this hat mode). The transmit path
@@ -145,7 +157,11 @@ tuned: the node has no address for it and says so.
    the reflector's head with the node's callsign at byte 11. One for another
    client, or from another reflector, is ignored. While linked it ends the
    link ("disconnected by" the reflector), and right after the node's own
-   unlink it is that unlink's answer.
+   unlink it is that unlink's answer. An 11-byte unlink (DExtra's; xlxd
+   sends it on DCS too) counts only when it names this node (its callsign
+   and module: its own unlink echoed), the reflector (with its module or a
+   blank), or no one: xlxd's ten spaces and a zero, which it sends only to
+   the client it drops. One that names another client is ignored.
 
 ## What the tests prove and what they do not
 
@@ -161,8 +177,10 @@ unlink echo for the old module before or after the new module's ACK leaving
 it linked while the reflector's own disconnect still ends it, a DCS voice
 stream for the old module neither linking the new one nor playing, a
 blank-module NAK ending the unlink's wait, the DCS disconnect layouts ending
-a link while one for another client or reflector is ignored, D-Star audio
-never reaching the
+a link while one for another client or reflector is ignored, an 11-byte
+unlink for another client ignored on DExtra and DCS while xlxd's anonymous
+one and the node's own still end the link, nothing started in an ended
+session or during the unlink's wait, D-Star audio never reaching the
 analog radio in either direction (nor keying it), nothing decoded with no
 listener, Listen tagged with the mode's slot, and PTT refused with `vocoder`
 without a chip and `pinned` while the chip is pinned elsewhere, then accepted
@@ -170,13 +188,23 @@ once the chip is back. With the AMBE-3000 emulator: a chip that refuses the
 D-Star rate asked once and never reset for it while DMR frames work in
 between, and with the mode and node stand-ins, PTT ending (`pinned`,
 `vocoder`) with nothing sent to the reflector when the chip is taken after
-the key-up or refuses D-Star, and ending once when it is taken mid-call.
+the key-up or refuses D-Star, and ending once when it is taken mid-call; a
+failed frame before the first coded one sending nothing, and mid-call
+sending silence and going on; a chip down ending the call (`vocoder`).
+With the real D-Star client, a fake DExtra reflector and the emulator:
+a retune from A to B while the first frame is being coded (PTT let go)
+sending nothing to B, the next call going to B; a retune mid-call (PTT
+held) leaving the queued frames uncoded, nothing reaching B and PTT ending
+with `mode`; and a chip that stops answering sending nothing before the
+first coded frame, or ending the call once it is down mid-call.
 
 Not proved: that a real MMDVM hat (MMDVM_HS and others) accepts and decodes
 these frames, in which of the two layouts, that real XRF, XLX and DCS
 reflectors accept the link and the callsign form and reply in the forms
 expected (the DCS NAK to an unlink, the 19-byte disconnect, the DExtra
-echo), how a real radio's header looks, audio over the air, and transmit.
+echo, the 11-byte unlinks), how a real radio's header looks, how a real
+chip fails and comes back in the middle of a D-Star call (only the
+emulator's silence was tried), audio over the air, and transmit.
 
 ## How to test it
 

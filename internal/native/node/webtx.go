@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -35,9 +36,9 @@ const (
 const (
 	WebWhyRF      = "rf"      // the radio is receiving a local station
 	WebWhyNet     = "net"     // a network caller is talking
-	WebWhyVocoder = "vocoder" // the software AMBE vocoder is missing, or the mode's chip (D-Star), or the chip does not code it
+	WebWhyVocoder = "vocoder" // the software AMBE vocoder is missing, or the mode's chip (D-Star), the chip does not code it or went down
 	WebWhyPinned  = "pinned"  // the AMBE-3000 chip is pinned to the other timeslot
-	WebWhyMode    = "mode"    // no mode (or no link) on that slot, or it changed
+	WebWhyMode    = "mode"    // no mode (or no link) on that slot, or it changed (or was retuned under a D-Star call)
 	WebWhyTarget  = "target"  // the slot has no selected talkgroup or target (statics only)
 	WebWhyTone    = "tone"    // a test tone, guided test, auto-set or sample runs
 	WebWhyOther   = "other"   // another browser talks, no audio arrived, a bad slot
@@ -487,8 +488,11 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 	if r, ok := w.in.m.(txRefuser); ok && w.sent {
 		if err := r.TxRefused(); err != nil {
 			why := WebWhyVocoder
-			if errors.Is(err, vocoder.ErrPinned) {
+			switch {
+			case errors.Is(err, vocoder.ErrPinned):
 				why = WebWhyPinned
+			case errors.Is(err, network.ErrSessionEnded):
+				why = WebWhyMode // retuned or unlinked under it
 			}
 			e.logf(now, "web push-to-talk: ended: %v", err)
 			e.webEndLocked(now, WebEnded, why)

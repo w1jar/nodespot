@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"sync"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -109,11 +111,13 @@ func TestWebTxToTheNetworkOnly(t *testing.T) {
 	}
 }
 
-// The mode's vocoder refused the browser's transmission after it was let
-// through (dv.Mode.TxRefused): the AMBE chip taken by the other timeslot, or
-// a rate the chip does not code. The push-to-talk ends at once, the browser
-// is told why, and nothing of it is left: its frames go nowhere, the talker
-// ends, and the next key-up works once the vocoder does.
+// The mode ended the browser's transmission after it was let through
+// (dv.Mode.TxRefused): the AMBE chip taken by the other timeslot, a rate the
+// chip does not code, the chip down, or the D-Star link the call was keyed
+// on retuned or unlinked (network.ErrSessionEnded, Codex finding on
+// fd4a8924: "mode", not "vocoder"). The push-to-talk ends at once, the
+// browser is told why, and nothing of it is left: its frames go nowhere,
+// the talker ends, and the next key-up works once the vocoder does.
 func TestWebTxEndsWhenTheVocoderRefuses(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -122,6 +126,8 @@ func TestWebTxEndsWhenTheVocoderRefuses(t *testing.T) {
 	}{
 		{"pinned", vocoder.ErrPinned, WebWhyPinned},
 		{"unsupported", fmt.Errorf("%w (the D-Star rate)", vocoder.ErrUnsupported), WebWhyVocoder},
+		{"chip down", errors.New("dv: the AMBE vocoder is down"), WebWhyVocoder},
+		{"retuned", fmt.Errorf("dstar: %w", network.ErrSessionEnded), WebWhyMode},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g, bm := webRig(t)

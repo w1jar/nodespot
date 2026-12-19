@@ -41,6 +41,10 @@
 //
 // # TX
 //
+// A transmission belongs to the link session it was keyed in
+// (network.SessionTX): once a Tune or an Unlink ends that session, its
+// frames go nowhere, and StartTXIn refuses to start it on the next link.
+//
 // The header is the caller's MY and suffix (the node callsign when the
 // call has none), UR "CQCQCQ", RPT1 the node ("N0CALL B") and RPT2 the
 // reflector module ("XRF757 A"). Frames go out as they come, numbered 0 to
@@ -578,9 +582,11 @@ func (n *Net) onPacket(c *net.UDPConn, from *net.UDPAddr, p []byte, now time.Tim
 	case proto.LinkReply(p) != proto.NoReply:
 		n.onLinkReply(p, now)
 		return
-	case proto.IsUnlink(p), dcs && proto.DCSDisconnectFor(p, n.self, n.tgt.tgt):
+	case proto.UnlinkFor(p, n.self, n.tgt.tgt), dcs && proto.DCSDisconnectFor(p, n.self, n.tgt.tgt):
 		n.onUnlink()
 		return
+	case len(p) == 11 && p[9] == ' ':
+		return // an unlink that names another client: not for this one
 	case len(p) == 11 && p[9] == n.tgt.tgt.Module && proto.For(p, n.self):
 		// an older DExtra reflector answers a link with the request itself
 		if n.st == stConnecting {
@@ -755,12 +761,38 @@ func newStreamID() uint16 {
 	}
 }
 
+// Session is the link session (network.SessionTX): it changes with every
+// Tune and Unlink, and when Run ends.
+func (n *Net) Session() uint64 {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.gen
+}
+
+// StartTXIn is StartTX for a transmission keyed in session
+// (network.SessionTX): once that session has ended it sends nothing and
+// returns network.ErrSessionEnded.
+func (n *Net) StartTXIn(session uint64, h network.CallHeader) error {
+	n.mu.Lock()
+	defer n.unlock()
+	if session != n.gen {
+		return network.ErrSessionEnded
+	}
+	return n.startTX(h)
+}
+
 // StartTX opens a transmission; the header packet goes out now (DExtra) or
 // with every frame (DCS).
 func (n *Net) StartTX(h network.CallHeader) error {
 	n.mu.Lock()
 	defer n.unlock()
-	if n.st != stLinked || n.addr == nil || n.conn == nil {
+	return n.startTX(h)
+}
+
+// startTX (mu held) is StartTX. Nothing starts while the node waits for
+// the answer to its unlink: the link is going.
+func (n *Net) startTX(h network.CallHeader) error {
+	if n.st != stLinked || n.addr == nil || n.conn == nil || n.discAck != nil {
 		return errors.New("dstar: not linked")
 	}
 	my := strings.ToUpper(strings.TrimSpace(h.Src))

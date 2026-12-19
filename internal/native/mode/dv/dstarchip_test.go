@@ -19,18 +19,25 @@ import (
 
 // fakeChip is an AMBE-3000 stand-in that codes D-Star too: an encode's frame
 // is the first samples' low bytes, a decode's samples are 2000 plus the
-// frame's first byte. failEnc makes every D-Star encode fail; pinned makes
-// every D-Star frame fail as when the chip is pinned to the other timeslot,
-// and pin, while it is true; unsupported makes every D-Star encode fail as
-// on a chip that refused the D-Star rate; decodes, if set, counts the D-Star
-// decodes.
+// frame's first byte. failEnc makes every D-Star encode fail (a timeout),
+// and fail while it is true; down, while it is true, says the chip is down
+// (Stats); pinned makes every D-Star frame fail as when the chip is pinned
+// to the other timeslot, and pin, while it is true; unsupported makes every
+// D-Star encode fail as on a chip that refused the D-Star rate; decodes, if
+// set, counts the D-Star decodes.
 type fakeChip struct {
 	fakeAMBE
 	failEnc     bool
+	fail        *atomic.Bool
+	down        *atomic.Bool
 	pinned      bool
 	pin         *atomic.Bool
 	unsupported bool
 	decodes     *atomic.Int32
+}
+
+func (c fakeChip) Stats() vocoder.Stats {
+	return vocoder.Stats{Down: c.down != nil && c.down.Load()}
 }
 
 func (c fakeChip) EncodeDStar(_ context.Context, p *[vocoder.PCMSamples]int16) ([vocoder.DStarBytes]byte, error) {
@@ -40,7 +47,7 @@ func (c fakeChip) EncodeDStar(_ context.Context, p *[vocoder.PCMSamples]int16) (
 	if c.unsupported {
 		return [vocoder.DStarBytes]byte{}, fmt.Errorf("%w (the D-Star rate)", vocoder.ErrUnsupported)
 	}
-	if c.failEnc {
+	if c.failEnc || c.fail != nil && c.fail.Load() {
 		return [vocoder.DStarBytes]byte{}, vocoder.ErrTimeout
 	}
 	var f [vocoder.DStarBytes]byte
@@ -326,20 +333,121 @@ func TestDStarChipUnsupported(t *testing.T) {
 	}
 }
 
-// A D-Star encode that fails sends D-Star's silent frame, keeping the
-// stream's timing.
+// Codex finding (fd4a8924): a D-Star encode that failed went out as
+// D-Star's silent frame, the first one too, so a chip that never coded a
+// frame sent a header and silence, the browser still transmitting. Nothing
+// reaches the network until the chip has coded a frame: one that fails
+// before is dropped, and the header waits for the first coded one.
 func TestDStarChipEncodeFails(t *testing.T) {
 	m, fn := startDStar(t, fakeChip{failEnc: true})
 	var f audio.Frame
 	f[0] = 5
+	for i := 0; i < 3; i++ {
+		m.SendSlot(0, f)
+	}
+	m.EndSlotTx()
+	time.Sleep(50 * time.Millisecond)
+	if _, starts, voice, ends := fn.snapshot(); len(starts)+len(voice)+len(ends) != 0 {
+		t.Fatalf("nothing coded: %d starts, %d frames, %d ends", len(starts), len(voice), len(ends))
+	}
+
+	var fail atomic.Bool
+	m, fn = startDStar(t, fakeChip{fail: &fail})
+	fail.Store(true)
+	m.SendSlot(0, f)
+	m.SendSlot(0, f)
+	waitFor(t, "failed frames", func() bool { return len(m.enc) == 0 })
+	time.Sleep(20 * time.Millisecond)
+	if _, starts, voice, _ := fn.snapshot(); len(starts)+len(voice) != 0 {
+		t.Fatalf("started before a coded frame: %d starts, %d frames", len(starts), len(voice))
+	}
+	fail.Store(false)
+	f[0] = 7
 	m.SendSlot(0, f)
 	m.EndSlotTx()
 	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
-	_, _, voice, _ := fn.snapshot()
-	want := append(append([]byte(nil), dstar.NullAMBE[:]...), dstar.NullSlow[:]...)
-	if len(voice) != 1 || !bytes.Equal(voice[0].Data, want) {
-		t.Fatalf("voice %+v", voice)
+	_, starts, voice, _ := fn.snapshot()
+	if len(starts) != 1 || len(voice) != 1 || voice[0].Data[0] != 7 {
+		t.Fatalf("%d starts, frames %+v", len(starts), voice)
 	}
+}
+
+// Once a D-Star call has started, a frame the chip fails to code (a
+// timeout) goes out as D-Star's silent frame, keeping the stream's timing,
+// and the call goes on.
+func TestDStarChipTransientFailure(t *testing.T) {
+	var fail atomic.Bool
+	m, fn := startDStar(t, fakeChip{fail: &fail})
+	var f audio.Frame
+	f[0] = 5
+	m.SendSlot(0, f)
+	waitFor(t, "voice", func() bool { _, _, v, _ := fn.snapshot(); return len(v) == 1 })
+	fail.Store(true)
+	m.SendSlot(0, f)
+	waitFor(t, "silence", func() bool { _, _, v, _ := fn.snapshot(); return len(v) == 2 })
+	fail.Store(false)
+	m.SendSlot(0, f)
+	m.EndSlotTx()
+	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
+	_, starts, voice, _ := fn.snapshot()
+	silence := append(append([]byte(nil), dstar.NullAMBE[:]...), dstar.NullSlow[:]...)
+	if len(starts) != 1 || len(voice) != 3 || voice[0].Data[0] != 5 || !bytes.Equal(voice[1].Data, silence) || voice[2].Data[0] != 5 {
+		t.Fatalf("%d starts, frames %+v", len(starts), voice)
+	}
+	if err := m.TxRefused(); err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+}
+
+// Codex finding (fd4a8924): a chip that went down kept the browser
+// transmitting silence, before its first coded frame and in the middle of
+// a call. Once the chip is down the transmission ends: on the network when
+// it started there, with no silence after its voice, and for the browser
+// (TxRefused, which webtx reports as "vocoder").
+func TestDStarChipDown(t *testing.T) {
+	t.Run("before the first frame", func(t *testing.T) {
+		var down atomic.Bool
+		m, fn := startDStar(t, fakeChip{fail: &down, down: &down})
+		down.Store(true)
+		var f audio.Frame
+		f[0] = 5
+		for i := 0; i < 3; i++ {
+			m.SendSlot(0, f)
+		}
+		waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), errVocoderDown) })
+		m.SendSlot(0, f)
+		m.EndSlotTx()
+		time.Sleep(50 * time.Millisecond)
+		if _, starts, voice, ends := fn.snapshot(); len(starts)+len(voice)+len(ends) != 0 {
+			t.Fatalf("chip down: %d starts, %d frames, %d ends", len(starts), len(voice), len(ends))
+		}
+	})
+	t.Run("mid-call", func(t *testing.T) {
+		var down atomic.Bool
+		m, fn := startDStar(t, fakeChip{fail: &down, down: &down})
+		var f audio.Frame
+		f[0] = 5
+		m.SendSlot(0, f)
+		m.SendSlot(0, f)
+		waitFor(t, "voice", func() bool { _, _, v, _ := fn.snapshot(); return len(v) == 2 })
+		down.Store(true)
+		for i := 0; i < 3; i++ {
+			m.SendSlot(0, f)
+		}
+		waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
+		waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), errVocoderDown) })
+		m.SendSlot(0, f)
+		m.EndSlotTx()
+		time.Sleep(50 * time.Millisecond)
+		if _, starts, voice, ends := fn.snapshot(); len(starts) != 1 || len(voice) != 2 || len(ends) != 1 {
+			t.Fatalf("chip down mid-call: %d starts, %d frames, %d ends", len(starts), len(voice), len(ends))
+		}
+		// The chip back up: the next transmission goes out.
+		down.Store(false)
+		m.SendSlot(0, f)
+		m.EndSlotTx()
+		waitFor(t, "second end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 2 })
+	})
 }
 
 // The software vocoder codes no D-Star: with it the mode stays frames only.

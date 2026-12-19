@@ -88,6 +88,10 @@ type job struct {
 	tap   bool                // a received frame decoded for the listen tap only (frames on)
 	only  bool                // start only, no voice frame (SendHeader)
 	wait  bool                // the call follows an RF retune: let the network finish tuning before StartTX
+	// session is the link session the coded call was keyed in, when the
+	// network has sessions (bound; network.SessionTX): set on its start.
+	session uint64
+	bound   bool
 }
 
 type sink struct {
@@ -780,11 +784,7 @@ func (m *Mode) VocoderDown() bool {
 	if n == nil || n.Codec() != network.CodecAMBE && (n.Codec() != network.CodecDStar || ambe == nil) {
 		return false
 	}
-	if ambe == nil {
-		return true
-	}
-	s, ok := ambe.(interface{ Stats() vocoder.Stats })
-	return ok && s.Stats().Down
+	return ambe == nil || vocoderDown(ambe)
 }
 
 func (m *Mode) send(want int, f audio.Frame, web bool) {
@@ -835,6 +835,10 @@ func (m *Mode) send(want int, f audio.Frame, web bool) {
 		m.txSlot = slot
 		j.start = &network.CallHeader{Call: id, Src: m.id.Callsign, SrcID: m.id.DMRID,
 			TG: base.TG, Room: base.Room, Slot: base.Slot, Private: base.Private}
+		if sn, ok := n.(network.SessionTX); ok {
+			// The call goes to the link it is keyed on, or nowhere.
+			j.session, j.bound = sn.Session(), true
+		}
 	}
 	m.mu.Unlock()
 	if start {
@@ -890,13 +894,23 @@ func (m *Mode) endCall(n network.Network, id uint64) {
 // network with its first coded frame: its header is held until then, so a
 // vocoder that refuses the call's first frame (pinned to the other timeslot,
 // a rate the chip does not code) sends nothing at all, rather than a header
-// and an end with no voice between them.
+// and an end with no voice between them. On D-Star that first frame is the
+// first one the chip coded: a frame that failed is not sent ahead of the
+// header as silence. Once started, a D-Star call rides out a frame that
+// failed (silence in its place), and ends when the chip is down.
+//
+// On a network with link sessions (network.SessionTX: D-Star) a coded call
+// goes only to the link it was keyed on: when a retune or an unlink ends
+// that session, its frames still queued here or being coded go nowhere,
+// and its held header never starts it on the next link.
 func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE) {
 	defer m.wg.Done()
 	im := &imbeState{newf: m.opt.NewIMBE}
 	c2 := &c2State{newf: m.opt.NewCodec2}
 	var failed uint64            // a call that failed to start, or was refused: its frames are dropped
 	var held *network.CallHeader // the header of a call that has no frame coded yet
+	var keyed keyedOn            // the coded call's link session
+	sn, _ := n.(network.SessionTX)
 	for {
 		select {
 		case <-ctx.Done():
@@ -929,13 +943,20 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 					}
 				}
 				if j.only || j.raw {
-					if !m.startTX(n, j.start) {
+					if !m.startTX(n, j.start, keyedOn{}) {
 						failed = j.call
 						continue
 					}
 				} else {
 					held = j.start // started with its first coded frame
+					keyed = keyedOn{call: j.call, session: j.session, bound: j.bound}
 				}
+			}
+			if keyed.bound && keyed.call == j.call && sn != nil && sn.Session() != keyed.session {
+				// Retuned or unlinked since the key-up: not worth coding.
+				m.refusedOut(n, j.call, held == nil, network.ErrSessionEnded)
+				failed, held = j.call, nil
+				continue
 			}
 			if j.only {
 				continue
@@ -955,6 +976,14 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 					m.refusedOut(n, j.call, held == nil, err)
 					failed, held = j.call, nil
 					continue
+				}
+				if err != nil && vocoderDown(ambe) {
+					m.refusedOut(n, j.call, held == nil, errVocoderDown)
+					failed, held = j.call, nil
+					continue
+				}
+				if err != nil && held != nil {
+					continue // nothing coded yet: the call starts with a coded frame, not silence
 				}
 				f.Data = dstarFrame(b, err)
 			case !hasVocoder(j.codec):
@@ -983,7 +1012,7 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 			if held != nil {
 				h := held
 				held = nil
-				if !m.startTX(n, h) {
+				if !m.startTX(n, h, keyed) {
 					failed = j.call
 					continue
 				}
@@ -995,11 +1024,39 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 	}
 }
 
-// startTX starts transmission h on the network. When it fails the caller
-// drops the call's frames, and the mode's next frame starts a new one.
-// Called from the encoder.
-func (m *Mode) startTX(n network.Network, h *network.CallHeader) bool {
-	if err := n.StartTX(*h); err != nil {
+// keyedOn is the link session a coded call was keyed in (job.session).
+type keyedOn struct {
+	call, session uint64
+	bound         bool
+}
+
+// errVocoderDown ends a D-Star transmission when the chip is down
+// (vocoderDown): its frames would all go out as silence.
+var errVocoderDown = errors.New("dv: the AMBE vocoder is down")
+
+// vocoderDown reports whether ambe says it is down (its Stats).
+func vocoderDown(ambe vocoder.AMBE) bool {
+	s, ok := ambe.(interface{ Stats() vocoder.Stats })
+	return ok && s.Stats().Down
+}
+
+// startTX starts transmission h on the network: in the link session it
+// was keyed in (k, network.SessionTX) when it was keyed in one. When it
+// fails the caller drops the call's frames, and the mode's next frame
+// starts a new one; when that session has ended the transmission ends
+// (refusedOut), and its frames go nowhere. Called from the encoder.
+func (m *Mode) startTX(n network.Network, h *network.CallHeader, k keyedOn) bool {
+	var err error
+	if sn, ok := n.(network.SessionTX); ok && k.bound && k.call == h.Call {
+		err = sn.StartTXIn(k.session, *h)
+	} else {
+		err = n.StartTX(*h)
+	}
+	switch {
+	case errors.Is(err, network.ErrSessionEnded):
+		m.refusedOut(n, h.Call, false, err)
+		return false
+	case err != nil:
 		m.env.Logger().Warn(m.d.name+": start transmit", "err", err)
 		m.mu.Lock()
 		if m.tx == h.Call {
@@ -1019,15 +1076,17 @@ func refusal(err error) bool {
 	return errors.Is(err, vocoder.ErrPinned) || errors.Is(err, vocoder.ErrUnsupported)
 }
 
-// refusedOut ends transmission call, whose frame the vocoder refused
-// (refusal): on the network when it started there (started), and for the
-// browser, which TxRefused tells to stop. The caller drops the rest of its
-// frames; the next transmission tries again. The browser's push-to-talk is
-// refused while the pin is elsewhere, so a pinned refusal is the rare case
-// of the other timeslot taking the chip between the key-up and a frame.
-// Called from the encoder.
+// refusedOut ends transmission call, which cannot go on (why): the vocoder
+// refused its frame (refusal), the chip is down (errVocoderDown), or the
+// link it was keyed on is gone (network.ErrSessionEnded). It ends on the
+// network when it started there (started), and for the browser, which
+// TxRefused tells to stop. The caller drops the rest of its frames; the
+// next transmission tries again. The browser's push-to-talk is refused
+// while the pin is elsewhere, so a pinned refusal is the rare case of the
+// other timeslot taking the chip between the key-up and a frame. Called
+// from the encoder.
 func (m *Mode) refusedOut(n network.Network, call uint64, started bool, why error) {
-	m.env.Logger().Warn(m.d.name+": the AMBE vocoder refused the transmission; it ended", "err", why)
+	m.env.Logger().Warn(m.d.name+": transmission ended", "err", why)
 	m.mu.Lock()
 	m.refused, m.refusedWhy = call, why
 	m.mu.Unlock()
@@ -1039,10 +1098,11 @@ func (m *Mode) refusedOut(n network.Network, call uint64, started bool, why erro
 	}
 }
 
-// TxRefused reports why the vocoder refused the transmission in progress
-// (vocoder.ErrPinned, vocoder.ErrUnsupported): it ended, and its frames go
-// nowhere. Nil while there is none, or while it codes. The browser's
-// push-to-talk ends on it (docs/NATIVE_NODE.md "webtx").
+// TxRefused reports why the transmission in progress ended under it
+// (refusedOut: vocoder.ErrPinned, vocoder.ErrUnsupported, the chip down,
+// network.ErrSessionEnded): its frames go nowhere. Nil while there is
+// none, or while it goes out. The browser's push-to-talk ends on it
+// (docs/NATIVE_NODE.md "webtx").
 func (m *Mode) TxRefused() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -91,9 +91,26 @@ func LinkReply(p []byte) Reply {
 	return NoReply
 }
 
-// IsUnlink is true for an 11-byte DExtra unlink (module a space), which a
-// reflector sends to drop a client.
-func IsUnlink(p []byte) bool { return len(p) == 11 && p[9] == ' ' }
+// UnlinkFor is true when p is an 11-byte unlink (DExtra's, the reflector
+// module a space; xlxd takes and sends it on DCS too) that drops client
+// ("N0CALL B") from reflector t. It names the client with its module (the
+// client's own unlink echoed), or the reflector with its module or a space,
+// or no one: xlxd's ten spaces and a zero, which it sends only to the
+// client it drops. One that names another client is not for this one.
+func UnlinkFor(p []byte, client string, t Target) bool {
+	if len(p) != 11 || p[9] != ' ' || len(client) != CallsignLen {
+		return false
+	}
+	switch {
+	case string(p[:10]) == "          ":
+		return true
+	case For(p, client):
+		return true
+	case Trim(string(p[:CallsignLen])) == t.Reflector:
+		return p[CallsignLen] == t.Module || p[CallsignLen] == ' '
+	}
+	return false
+}
 
 // DCSDisconnectFor is true when p is a 19-byte DCS disconnect that drops
 // client ("N0CALL B") from reflector t. Both its ends are checked: the

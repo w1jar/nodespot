@@ -22,7 +22,8 @@ type AMBE interface {
 // software vocoder cannot): 9-byte frames with their FEC, the voice part of a
 // D-Star frame as it goes on the air. A frame that failed comes with an error
 // (ErrTimeout when the chip did not answer in time) and silence PCM, or for an
-// encode a zero frame the caller replaces with D-Star's silent frame.
+// encode a zero frame, which the caller drops or replaces with D-Star's silent
+// frame.
 type DStar interface {
 	EncodeDStar(ctx context.Context, pcm *[PCMSamples]int16) ([DStarBytes]byte, error)
 	DecodeDStar(ctx context.Context, f [DStarBytes]byte) ([PCMSamples]int16, error)

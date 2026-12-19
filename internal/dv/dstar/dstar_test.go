@@ -81,7 +81,7 @@ func TestLinkPackets(t *testing.T) {
 	if !bytes.Equal(b, []byte("N0CALL  BA\x00")) {
 		t.Fatalf("link %q", b)
 	}
-	if b := DExtraUnlink("N0CALL B"); !bytes.Equal(b, []byte("N0CALL  B \x00")) || !IsUnlink(b) {
+	if b := DExtraUnlink("N0CALL B"); !bytes.Equal(b, []byte("N0CALL  B \x00")) || !UnlinkFor(b, "N0CALL B", tg) {
 		t.Fatalf("unlink %q", b)
 	}
 	if b := DExtraPoll("N0CALL B"); !bytes.Equal(b, []byte("N0CALL B\x00")) {
@@ -161,6 +161,34 @@ func TestDCSDisconnectFor(t *testing.T) {
 		}
 		if got := DCSDisconnectFor(c.p, "N0CALL B", refl); got != c.want {
 			t.Errorf("%s: DCSDisconnectFor(%q) = %v", c.name, c.p, got)
+		}
+	}
+}
+
+// Codex finding: any 11-byte unlink dropped the link, one that named
+// another client too. xlxd's anonymous one (cdextraprotocol.cpp,
+// EncodeDisconnectPacket: ten spaces and a zero) still does.
+func TestUnlinkFor(t *testing.T) {
+	refl := Target{DExtra, "XRF757", 'A'}
+	for _, c := range []struct {
+		name string
+		p    []byte
+		want bool
+	}{
+		{"xlxd, anonymous", []byte("          \x00"), true},
+		{"the node's own, echoed", DExtraUnlink("N0CALL B"), true},
+		{"the reflector and its module", DExtraUnlink("XRF757 A"), true},
+		{"the reflector, no module", []byte("XRF757    \x00"), true},
+		{"another client", DExtraUnlink("N0XYZ  B"), false},
+		{"another module of the node", DExtraUnlink("N0CALL C"), false},
+		{"a longer callsign", DExtraUnlink("N0CALLXB"), false},
+		{"the reflector, another module", DExtraUnlink("XRF757 B"), false},
+		{"another reflector", DExtraUnlink("XRF001 A"), false},
+		{"a link request", DExtraLink("N0CALL B", refl), false},
+		{"short", []byte("          "), false},
+	} {
+		if got := UnlinkFor(c.p, "N0CALL B", refl); got != c.want {
+			t.Errorf("%s: UnlinkFor(%q) = %v", c.name, c.p, got)
 		}
 	}
 }

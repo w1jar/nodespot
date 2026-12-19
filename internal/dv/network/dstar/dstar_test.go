@@ -5,6 +5,7 @@ package dstar
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net"
 	"sync"
 	"testing"
@@ -601,5 +602,147 @@ func TestDCSDisconnect(t *testing.T) {
 				t.Fatalf("detail %q", e.det)
 			}
 		})
+	}
+}
+
+// Codex finding: an 11-byte unlink that named another client (N0XYZ)
+// dropped the node, on DExtra and on DCS. xlxd's anonymous one (ten spaces
+// and a zero) and the node's own name still drop it.
+func TestUnlinkForAnotherClient(t *testing.T) {
+	for _, c := range []struct{ name, room string }{
+		{"DExtra", "XRF757 A"},
+		{"DCS", "DCS001 A"},
+	} {
+		for _, k := range []struct {
+			name string
+			p    []byte
+		}{
+			{"anonymous", []byte("          \x00")},
+			{"named", proto.DExtraUnlink("N0CALL B")},
+		} {
+			kick := k.p
+			t.Run(c.name+" "+k.name, func(t *testing.T) {
+				f := newFakeRef(t)
+				n, s := start(t, nil)
+				tune(t, n, f, c.room)
+				s.waitLogin(t, ctl.LoginOK)
+				f.send(proto.DExtraUnlink("N0XYZ  B"))
+				f.send(proto.DExtraUnlink("N0CALL C"))
+				time.Sleep(150 * time.Millisecond)
+				if st := linkState(n); st != stLinked {
+					t.Fatalf("another client's unlink: state %d, want linked", st)
+				}
+				f.send(kick)
+				if e := s.waitLogin(t, ctl.LoginFailed); e.det != "disconnected by "+c.room {
+					t.Fatalf("unlink %q: %q", kick, e.det)
+				}
+			})
+		}
+	}
+}
+
+// isVoice is a transmission's packet: DExtra's DSVT header, frame or end,
+// or DCS's voice packet.
+func isVoice(p []byte) bool {
+	return bytes.HasPrefix(p, []byte("DSVT")) || bytes.HasPrefix(p, []byte("0001"))
+}
+
+// noVoice fails if f gets a transmission's packet within d.
+func noVoice(t *testing.T, f *fakeRef, d time.Duration, what string) {
+	t.Helper()
+	tm := time.After(d)
+	for {
+		select {
+		case p := <-f.got:
+			if isVoice(p) {
+				t.Fatalf("%s: % X reached the reflector", what, p)
+			}
+		case <-tm:
+			return
+		}
+	}
+}
+
+// Codex finding (fd4a8924): a transmission keyed on module A whose header
+// was held for its first coded frame started on module B after a retune.
+// StartTXIn starts it only in the link session it was keyed in: after a
+// Tune or an Unlink it sends nothing and says network.ErrSessionEnded, and
+// its frames and end go nowhere. A transmission keyed on the new link
+// starts there. Nothing starts while the node waits for the answer to its
+// unlink.
+func TestStartTXInSession(t *testing.T) {
+	for _, room := range []string{"XRF757", "DCS001"} {
+		t.Run(room, func(t *testing.T) {
+			f := newFakeRef(t)
+			n, s := start(t, map[string]string{OptDiscWaitMS: "50"})
+			tune(t, n, f, room+" A")
+			s.waitLogin(t, ctl.LoginOK)
+			a := n.Session()
+			tune(t, n, f, room+" B")
+			s.waitLogin(t, ctl.LoginOK)
+			b := n.Session()
+			if a == b {
+				t.Fatalf("session %d did not change with the retune", a)
+			}
+			if err := n.StartTXIn(a, network.CallHeader{Call: 9, Src: "n0call"}); !errors.Is(err, network.ErrSessionEnded) {
+				t.Fatalf("keyed on A, started on B: %v", err)
+			}
+			fr := proto.NullFrame(0)
+			fr[0] = 0x55
+			n.WriteVoice(network.VoiceFrame{Call: 9, Codec: network.CodecDStar, Data: fr[:]})
+			n.EndTX(9)
+			noVoice(t, f, 100*time.Millisecond, "A's transmission")
+
+			if err := n.StartTXIn(b, network.CallHeader{Call: 10, Src: "n0call"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := n.WriteVoice(network.VoiceFrame{Call: 10, Codec: network.CodecDStar, Data: fr[:]}); err != nil {
+				t.Fatal(err)
+			}
+			p := f.next(isVoice, time.Second)
+			if v, ok := proto.ParseDSVT(p); ok && v.Header.RPT2 != room+" B" {
+				t.Fatalf("B's transmission went to %q", v.Header.RPT2)
+			} else if !ok && !bytes.Contains(p, []byte(room+" B")) {
+				t.Fatalf("B's transmission: % X", p)
+			}
+			n.EndTX(10)
+			time.Sleep(50 * time.Millisecond)
+			for len(f.got) > 0 {
+				<-f.got // the rest of B's transmission
+			}
+
+			// Nothing starts during the unlink's wait, nor after it.
+			f.setMode("silent")
+			n.discTO = 300 * time.Millisecond
+			done := make(chan struct{})
+			go func() { n.Unlink(context.Background()); close(done) }()
+			waitUnlinking(t, n)
+			if err := n.StartTX(network.CallHeader{Call: 11, Src: "n0call"}); err == nil {
+				t.Fatal("started while the link was going")
+			}
+			<-done
+			if err := n.StartTXIn(b, network.CallHeader{Call: 12, Src: "n0call"}); !errors.Is(err, network.ErrSessionEnded) {
+				t.Fatalf("keyed on B, started after its unlink: %v", err)
+			}
+			noVoice(t, f, 100*time.Millisecond, "during and after the unlink")
+		})
+	}
+}
+
+// waitUnlinking waits until n has sent its unlink and waits for the answer.
+func waitUnlinking(t *testing.T, n *Net) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		n.mu.Lock()
+		w := n.discAck != nil
+		n.mu.Unlock()
+		if w {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no unlink wait")
+		}
+		time.Sleep(2 * time.Millisecond)
 	}
 }
