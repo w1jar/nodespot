@@ -4,6 +4,7 @@ package ambe3000
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"strconv"
@@ -145,6 +146,12 @@ func TestSerialHangUp(t *testing.T) {
 	}
 	if !c.Stats().Down || downs.Load() != 1 {
 		t.Fatalf("after the hang-up: down %v, %d down events", c.Stats().Down, downs.Load())
+	}
+	c.mu.Lock()
+	why := c.lastErr
+	c.mu.Unlock()
+	if !errors.Is(why, errHungUp) {
+		t.Errorf("down because %v, want the hang-up", why)
 	}
 	// The tty opens again: the next frames reopen and reset the chip.
 	deadline = time.Now().Add(5 * time.Second)

@@ -307,13 +307,14 @@ func (c *Client) watch(s *session) {
 	if lost {
 		c.cur = nil
 		c.lastTry = time.Now()
+		c.lastErr = fmt.Errorf("link lost: %w", s.err)
 	}
 	c.mu.Unlock()
 	if !lost {
 		return
 	}
 	s.close()
-	c.logf("AMBE vocoder link lost", "at", s.where)
+	c.logf("AMBE vocoder link lost", "at", s.where, "err", s.err)
 	if c.down.CompareAndSwap(false, true) && c.OnChange != nil {
 		c.OnChange(true)
 	}
@@ -465,6 +466,7 @@ type session struct {
 	spc   waiter // answers to decodes (speech packets)
 	fails atomic.Int32
 	done  chan struct{} // closed when the reader stops
+	err   error         // why the reader stopped; read after done
 	once  sync.Once
 }
 
@@ -571,6 +573,7 @@ func (s *session) read() {
 	for {
 		n, err := s.l.read(buf)
 		if err != nil {
+			s.err = err
 			return
 		}
 		if n == 0 {

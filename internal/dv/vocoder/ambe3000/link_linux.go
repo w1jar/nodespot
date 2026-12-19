@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -26,6 +27,7 @@ type serialLink struct {
 	path   string
 	closed atomic.Bool
 	once   sync.Once
+	hups   int // instant empty reads in a row on a hung-up tty; reader only
 }
 
 func openSerial(path string, baud int) (link, error) {
@@ -78,14 +80,21 @@ func (s *serialLink) read(buf []byte) (int, error) {
 		s.release()
 		return 0, errClosed
 	}
+	start := time.Now()
 	n, err := unix.Read(s.fd, buf)
 	if err == unix.EINTR || err == unix.EAGAIN {
 		return 0, nil
 	}
-	if err == nil && n == 0 && s.hungUp() {
-		// A stick pulled out hangs the tty up: every read then returns 0
-		// at once, which must not be taken for the 0.1 s poll's end.
-		err = errHungUp
+	// A stick pulled out hangs the tty up: every read then returns 0 at
+	// once, which must not be taken for the end of the 0.1 s poll (an empty
+	// read of a live port waits that long). Many in a row, with the tty
+	// reported hung up, end the link.
+	if err == nil && n == 0 && time.Since(start) < 20*time.Millisecond && s.hungUp() {
+		if s.hups++; s.hups >= hupReads {
+			err = errHungUp
+		}
+	} else {
+		s.hups = 0
 	}
 	if err != nil {
 		s.closed.Store(true)
@@ -96,6 +105,9 @@ func (s *serialLink) read(buf []byte) (int, error) {
 }
 
 var errHungUp = errors.New("hung up (unplugged?)")
+
+// hupReads is how many instant empty reads of a hung-up tty end the link.
+const hupReads = 20
 
 // hungUp reports whether the tty was hung up (the device went away).
 func (s *serialLink) hungUp() bool {
