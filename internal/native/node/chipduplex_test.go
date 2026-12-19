@@ -120,3 +120,42 @@ func TestAMBEChipDuplexCallTakesItsSlotsPin(t *testing.T) {
 		t.Fatalf("TS1 radio call while the browser's TS2 call holds the chip: %v", err)
 	}
 }
+
+// The pin's wrappers tell a frame the chip coded from silence in its place
+// (vocoder.EncodeChecked): a frame pinned out is not coded and never reaches
+// the chip, and nor is one the chip did not answer in time, which Encode
+// returns as silence with no error.
+func TestAMBEChipEncodeChecked(t *testing.T) {
+	e, chip, in := chipDuplexRig(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var pcm [vocoder.PCMSamples]int16
+	if err := chipDecode(e, 1); err != nil { // a radio call on TS1 holds the chip
+		t.Fatal(err)
+	}
+	before := chip.Encodes.Load()
+	for name, a := range map[string]vocoder.AMBE{"the mode's": in.env.AMBE, "TS2's": e.vocoderFor(2)} {
+		if _, ok := a.(vocoder.CheckedAMBE); !ok {
+			t.Fatalf("%s vocoder %T is not checked", name, a)
+		}
+		f, coded, err := vocoder.EncodeChecked(vocoder.WithSlot(ctx, 2), a, &pcm)
+		if coded || !errors.Is(err, vocoder.ErrPinned) || f != vocoder.SilenceAMBE {
+			t.Fatalf("%s TS2 frame while pinned to TS1: %v %v", name, coded, err)
+		}
+	}
+	if chip.Encodes.Load() != before {
+		t.Fatal("a pinned-out frame reached the chip")
+	}
+	ts1 := e.vocoderFor(1)
+	if _, coded, err := vocoder.EncodeChecked(ctx, ts1, &pcm); !coded || err != nil {
+		t.Fatalf("TS1 frame: %v %v", coded, err)
+	}
+	chip.Silent.Store(true)
+	f, coded, err := vocoder.EncodeChecked(ctx, ts1, &pcm)
+	if coded || !errors.Is(err, vocoder.ErrTimeout) || f != vocoder.SilenceAMBE {
+		t.Fatalf("TS1 frame the chip did not answer: %v %v", coded, err)
+	}
+	if f, err := ts1.Encode(ctx, &pcm); err != nil || f != vocoder.SilenceAMBE {
+		t.Fatalf("Encode of a frame the chip did not answer: %x %v", f, err)
+	}
+}

@@ -328,6 +328,15 @@ func (p pinnedAMBE) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) 
 	return p.c.Encode(ctx, pcm)
 }
 
+// EncodeChecked is Encode that tells a frame the chip coded from the silence
+// put in place of one it did not (vocoder.CheckedAMBE).
+func (p pinnedAMBE) EncodeChecked(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, bool, error) {
+	if !p.e.pinTake(p.slot, true) {
+		return vocoder.SilenceAMBE, false, vocoder.ErrPinned
+	}
+	return p.c.EncodeChecked(ctx, pcm)
+}
+
 func (p pinnedAMBE) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
 	if !p.e.pinTake(p.slot, true) {
 		return [vocoder.PCMSamples]int16{}, vocoder.ErrPinned
@@ -336,6 +345,10 @@ func (p pinnedAMBE) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([voc
 }
 
 func (p pinnedAMBE) Stats() vocoder.Stats { return p.c.Stats() }
+
+// RecoversItself implements vocoder.SelfRecovering, as the chip's client
+// does: nothing needs to try it with frames (which would take the pin).
+func (p pinnedAMBE) RecoversItself() {}
 
 // modeAMBE is the chip for a mode's own coding (the browser's transmit,
 // Listen, the echo test): in Split it takes the pin for the timeslot the mode
@@ -368,6 +381,15 @@ func (m modeAMBE) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([
 		return vocoder.SilenceAMBE, vocoder.ErrPinned
 	}
 	return m.c.Encode(ctx, pcm)
+}
+
+// EncodeChecked is Encode that tells a frame the chip coded from the silence
+// put in place of one it did not (vocoder.CheckedAMBE).
+func (m modeAMBE) EncodeChecked(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, bool, error) {
+	if !m.take(ctx) {
+		return vocoder.SilenceAMBE, false, vocoder.ErrPinned
+	}
+	return m.c.EncodeChecked(ctx, pcm)
 }
 
 func (m modeAMBE) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
@@ -419,3 +441,14 @@ func (m modeAMBE) DecodeDStar(ctx context.Context, f [vocoder.DStarBytes]byte) (
 }
 
 func (m modeAMBE) Stats() vocoder.Stats { return m.c.Stats() }
+
+// RecoversItself implements vocoder.SelfRecovering, as the chip's client
+// does: nothing needs to try it with frames (which would take the pin).
+func (m modeAMBE) RecoversItself() {}
+
+var (
+	_ vocoder.CheckedAMBE    = pinnedAMBE{}
+	_ vocoder.CheckedAMBE    = modeAMBE{}
+	_ vocoder.SelfRecovering = pinnedAMBE{}
+	_ vocoder.SelfRecovering = modeAMBE{}
+)

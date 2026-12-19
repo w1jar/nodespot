@@ -236,24 +236,49 @@ func (c *Client) Stats() vocoder.Stats {
 
 // Encode converts PCM to an AMBE+2 frame. On a timeout it returns
 // vocoder.SilenceAMBE and a nil error (the timeout is counted in Stats), as
-// the software vocoder's client does.
+// the software vocoder's client does; EncodeChecked tells that silence from
+// a coded frame.
 func (c *Client) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
+	f, _, err := c.EncodeChecked(ctx, pcm)
+	if errors.Is(err, vocoder.ErrTimeout) {
+		err = nil
+	}
+	return f, err
+}
+
+// EncodeChecked is Encode that also reports whether the chip coded the frame
+// (vocoder.CheckedAMBE): coded is false, with vocoder.SilenceAMBE, for a
+// frame it did not code, and the error is vocoder.ErrTimeout when it did not
+// answer in time.
+func (c *Client) EncodeChecked(ctx context.Context, pcm *[vocoder.PCMSamples]int16) (f [vocoder.AMBEBytes]byte, coded bool, err error) {
 	c.enc.Lock()
 	defer c.enc.Unlock()
 	var f72 [9]byte
-	err := c.roundTrip(ctx, rateIsDMR, typeChannel, speechPacket(pcm), func(p []byte) (err error) {
+	err = c.roundTrip(ctx, rateIsDMR, typeChannel, speechPacket(pcm), func(p []byte) (err error) {
 		f72, err = parseChannel(p)
 		return err
 	})
 	if err != nil {
 		if errors.Is(err, errTimeout) {
-			err = nil
+			err = vocoder.ErrTimeout
 		}
-		return vocoder.SilenceAMBE, err
+		return vocoder.SilenceAMBE, false, err
 	}
-	f, _ := dmr.DecodeAMBE(f72)
-	return f, nil
+	f, _ = dmr.DecodeAMBE(f72)
+	return f, true, nil
 }
+
+// RecoversItself implements vocoder.SelfRecovering: while down the client
+// reopens its link in the background (recover), and a frame that works
+// clears Down.
+func (c *Client) RecoversItself() {}
+
+var (
+	_ vocoder.AMBE           = (*Client)(nil)
+	_ vocoder.DStar          = (*Client)(nil)
+	_ vocoder.CheckedAMBE    = (*Client)(nil)
+	_ vocoder.SelfRecovering = (*Client)(nil)
+)
 
 // Decode converts an AMBE+2 frame to PCM. On a timeout it returns silence
 // and vocoder.ErrTimeout (counted in Stats).

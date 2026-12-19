@@ -662,3 +662,35 @@ func TestDamagedAnswers(t *testing.T) {
 	}
 	checkFrames(t, c, 5)
 }
+
+// EncodeChecked tells a frame the chip coded from the silence Encode puts,
+// with no error, in place of one it did not answer in time: a caller does
+// not key a transmission on a chip that has stopped answering.
+func TestEncodeChecked(t *testing.T) {
+	chip, addr := startUDP(t)
+	c := New(Config{Server: addr, Timeout: 40 * time.Millisecond})
+	defer c.Close()
+	checkFrames(t, c, 1)
+	ctx := context.Background()
+	if f, coded, err := c.EncodeChecked(ctx, pcmOf(2)); !coded || err != nil || f != frameOf(2) {
+		t.Fatalf("answered: %x %v %v", f, coded, err)
+	}
+	var quiet [vocoder.PCMSamples]int16
+	if _, coded, err := c.EncodeChecked(ctx, &quiet); !coded || err != nil {
+		t.Fatalf("silent speech the chip coded: %v %v", coded, err)
+	}
+	chip.Delay.Store(int64(80 * time.Millisecond))
+	f, coded, err := c.EncodeChecked(ctx, pcmOf(3))
+	if coded || !errors.Is(err, vocoder.ErrTimeout) || f != vocoder.SilenceAMBE {
+		t.Fatalf("late: %x %v %v", f, coded, err)
+	}
+	// Encode keeps its answer: silence and no error.
+	if f, err := c.Encode(ctx, pcmOf(4)); err != nil || f != vocoder.SilenceAMBE {
+		t.Fatalf("late encode: %x %v", f, err)
+	}
+	chip.Delay.Store(0)
+	time.Sleep(120 * time.Millisecond) // the late answers arrive
+	if f, coded, err := c.EncodeChecked(ctx, pcmOf(5)); !coded || err != nil || f != frameOf(5) {
+		t.Fatalf("answering again: %x %v %v", f, coded, err)
+	}
+}

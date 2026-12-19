@@ -26,7 +26,8 @@ var ErrDown = errors.New("vocoder: the software AMBE vocoder is down")
 // ErrTimeout is returned by Decode when the vocoder did not answer in time
 // (the PCM returned is silence). A caller that can do without the frame
 // treats it as a failure; one that must keep the stream's timing plays the
-// silence. Encode still returns SilenceAMBE and a nil error on a timeout.
+// silence. Encode still returns SilenceAMBE and a nil error on a timeout;
+// EncodeChecked tells that silence from a coded frame.
 var ErrTimeout = errors.New("vocoder: the software AMBE vocoder did not answer in time")
 
 // ErrPinned is returned (with silence) for a frame of one timeslot while the
@@ -114,18 +115,25 @@ func (m *MD380) Stats() Stats {
 // Encode converts PCM to an AMBE+2 frame. On a timeout it returns
 // SilenceAMBE and a nil error (the timeout is counted in Stats).
 func (m *MD380) Encode(ctx context.Context, pcm *[PCMSamples]int16) ([AMBEBytes]byte, error) {
+	f, _, err := m.EncodeChecked(ctx, pcm)
+	return f, err
+}
+
+// EncodeChecked is Encode that also reports whether the vocoder coded the
+// frame (CheckedAMBE): coded is false when f is the SilenceAMBE put in place
+// of a frame it did not answer.
+func (m *MD380) EncodeChecked(ctx context.Context, pcm *[PCMSamples]int16) (f [AMBEBytes]byte, coded bool, err error) {
 	var req [PCMSamples * 2]byte
 	for i, s := range pcm {
 		req[2*i] = byte(s)
 		req[2*i+1] = byte(s >> 8)
 	}
-	var out [AMBEBytes]byte
 	reply, err := m.roundTrip(ctx, &m.enc, req[:], AMBEBytes)
 	if reply == nil {
-		return SilenceAMBE, err
+		return SilenceAMBE, false, err
 	}
-	copy(out[:], reply)
-	return out, nil
+	copy(f[:], reply)
+	return f, true, nil
 }
 
 // Decode converts an AMBE+2 frame to PCM. On a timeout it returns zero PCM

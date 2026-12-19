@@ -19,7 +19,10 @@ import (
 // StartFailLimit is how many encodes in a row must fail at the start of a call
 // from the mode before the Bridge gives up on the call (the software AMBE
 // vocoder is not answering): no DMR call is keyed, rather than keying the
-// radio on silence. A failure later in a call is filled with silence.
+// radio on silence. A frame counts as encoded only when the vocoder coded it
+// (vocoder.EncodeChecked): the silence it puts in place of a frame it did not
+// answer in time is a failure. The DMR call starts with the first frame
+// coded. A failure later in a call is filled with silence.
 const StartFailLimit = 5
 
 // Pacing of the audio and the end of a call from the mode. A call from the
@@ -415,15 +418,20 @@ func (b *Bridge) rxPump(ctx context.Context) {
 			}
 			audio.ApplyGain(&f, -offset)
 			pcm := [vocoder.PCMSamples]int16(f)
-			ambe, err := b.c.AMBE.Encode(ctx, &pcm)
-			if err != nil {
-				if ctx.Err() != nil {
-					end()
-					return
-				}
+			// A frame the vocoder did not code comes back as silence with
+			// no error (a timeout): coded tells it from silent speech.
+			ambe, coded, err := vocoder.EncodeChecked(ctx, b.c.AMBE, &pcm)
+			if err != nil && ctx.Err() != nil {
+				end()
+				return
+			}
+			if !coded {
 				if call == 0 {
 					// Not keyed yet: wait to see whether the vocoder answers
 					// at all before keying the radio on silence.
+					if err == nil {
+						err = vocoder.ErrTimeout
+					}
 					if failed == 0 {
 						firstErr = err
 					}
@@ -439,7 +447,10 @@ func (b *Bridge) rxPump(ctx context.Context) {
 					pending = append(pending, vocoder.SilenceAMBE[:])
 					continue
 				}
-				b.vocoderFailed("encode", err)
+				// In a call: silence in its place, and the call goes on.
+				if err != nil {
+					b.vocoderFailed("encode", err)
+				}
 				ambe = vocoder.SilenceAMBE
 			}
 			if call == 0 {
