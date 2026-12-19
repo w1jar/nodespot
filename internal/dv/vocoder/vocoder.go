@@ -45,6 +45,23 @@ type Codec2 interface {
 	Decode(f *[C2Bytes]byte) [PCMSamples]int16
 }
 
+// slotKey is the context key of WithSlot.
+type slotKey struct{}
+
+// WithSlot is ctx carrying the DMR timeslot (1 or 2) of the call a frame
+// belongs to, for a vocoder that one timeslot holds at a time (the AMBE-3000
+// chip's pin): a mode with a call on each slot of a duplex hat codes each
+// call on its own slot. SlotOf reads it.
+func WithSlot(ctx context.Context, slot int) context.Context {
+	return context.WithValue(ctx, slotKey{}, slot)
+}
+
+// SlotOf is the timeslot WithSlot put on ctx, 0 when there is none.
+func SlotOf(ctx context.Context) int {
+	s, _ := ctx.Value(slotKey{}).(int)
+	return s
+}
+
 // SilenceAMBE is the AMBE+2 frame that decodes to silence; it replaces a
 // frame whose encode timed out.
 var SilenceAMBE = [AMBEBytes]byte{0xf8, 0x01, 0xa9, 0x9f, 0x8c, 0xe0, 0x80}

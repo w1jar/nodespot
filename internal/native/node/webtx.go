@@ -289,6 +289,24 @@ func webSlots(in *instance, slot int) (talker, heard int) {
 	return int(in.slot.Load()), -1
 }
 
+// webChipSlot is the timeslot a browser transmission of in from slot codes
+// on, for the AMBE chip's pin (chipPinnedAwayLocked): on a mode with a call
+// per slot (Duplex on a duplex hat), the tile's slot, or keyed from no tile
+// the slot of the mode's target; 0 on any other mode, whose pin is the slot
+// it is selected on in Split.
+func webChipSlot(in *instance, slot int, st mode.Status) int {
+	if _, per := perSlot(in); !per {
+		return 0
+	}
+	if slot == 1 || slot == 2 {
+		return slot
+	}
+	if st.Target != nil {
+		return st.Target.Slot
+	}
+	return 0
+}
+
 // webTestBusyLocked reports whether something the operator started plays or
 // measures now: the test tone, the guided test, the receive auto-set or the
 // hat's sample. Called with mu.
@@ -383,7 +401,7 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	if c, ok := in.m.(interface{ CanCode() bool }); ok && !c.CanCode() {
 		return refuse(WebDenied, WebWhyVocoder, "")
 	}
-	if e.chipPinnedAwayLocked(in) {
+	if e.chipPinnedAwayLocked(in, webChipSlot(in, slot, st)) {
 		return refuse(WebDenied, WebWhyPinned, "")
 	}
 	tgt := st.Target

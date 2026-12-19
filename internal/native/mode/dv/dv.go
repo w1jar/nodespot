@@ -972,7 +972,7 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 						cancel()
 					}
 				}
-				keyed = keyedOn{call: j.call, session: j.session, bound: j.bound}
+				keyed = keyedOn{call: j.call, session: j.session, bound: j.bound, slot: j.start.Slot}
 				if j.only || j.raw {
 					// The radio's coded call (SendHeader) starts now, in
 					// the session it keyed up in.
@@ -1030,7 +1030,13 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 				if ambe == nil {
 					continue
 				}
-				b, err := ambe.Encode(ctx, &pcm)
+				ectx := ctx
+				if m.perSlot && keyed.call == j.call && (keyed.slot == 1 || keyed.slot == 2) {
+					// The chip is pinned per timeslot: this call codes
+					// on its own slot (vocoder.WithSlot).
+					ectx = vocoder.WithSlot(ctx, keyed.slot)
+				}
+				b, err := ambe.Encode(ectx, &pcm)
 				if refusal(err) {
 					m.refusedOut(n, j.call, held == nil, err)
 					failed, held = j.call, nil
@@ -1056,10 +1062,12 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 	}
 }
 
-// keyedOn is the link session a coded call was keyed in (job.session).
+// keyedOn is the link session a coded call was keyed in (job.session), and
+// the timeslot its header is on.
 type keyedOn struct {
 	call, session uint64
 	bound         bool
+	slot          int
 }
 
 // errVocoderDown ends a D-Star transmission when the chip is down

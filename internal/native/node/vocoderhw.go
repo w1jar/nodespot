@@ -340,47 +340,59 @@ func (p pinnedAMBE) Stats() vocoder.Stats { return p.c.Stats() }
 // modeAMBE is the chip for a mode's own coding (the browser's transmit,
 // Listen, the echo test): in Split it takes the pin for the timeslot the mode
 // is selected on, like the calls of that timeslot, and gets
-// vocoder.ErrPinned while the other timeslot holds it. Out of Split (one
-// timeslot, or a duplex hat with one mode) it codes on the chip as it is, as
-// the software vocoder's main copy does.
+// vocoder.ErrPinned while the other timeslot holds it. A mode with a call on
+// each slot of a duplex hat (dv.Mode.PerSlot) says which slot a transmission
+// is on (vocoder.WithSlot), and it takes the pin for that slot the same way.
+// Otherwise (one timeslot, or a duplex hat with one mode) it codes on the
+// chip as it is, as the software vocoder's main copy does.
 type modeAMBE struct {
 	e    *Engine
 	c    *ambe3000.Client
 	name string
 }
 
-// take reports whether the mode may code on the chip now.
-func (m modeAMBE) take() bool {
+// take reports whether the mode may code on the chip now, for a frame
+// coded under ctx.
+func (m modeAMBE) take(ctx context.Context) bool {
 	m.e.mu.Lock()
 	slot := m.e.hostSlotLocked(m.name)
 	m.e.mu.Unlock()
+	if slot == 0 {
+		slot = vocoder.SlotOf(ctx) // a per-slot mode in Duplex: the call's own slot
+	}
 	return slot == 0 || m.e.pinTake(slot, true)
 }
 
 func (m modeAMBE) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
-	if !m.take() {
+	if !m.take(ctx) {
 		return vocoder.SilenceAMBE, vocoder.ErrPinned
 	}
 	return m.c.Encode(ctx, pcm)
 }
 
 func (m modeAMBE) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
-	if !m.take() {
+	if !m.take(ctx) {
 		return [vocoder.PCMSamples]int16{}, vocoder.ErrPinned
 	}
 	return m.c.Decode(ctx, f)
 }
 
 // chipPinnedAwayLocked reports whether mode in's own coding on the chip
-// (modeAMBE) would get vocoder.ErrPinned now: in Split, while the chip is
-// pinned to the other timeslot. The browser's push-to-talk is refused then,
-// rather than sending silence. It only looks: it takes no pin. Called with mu.
-func (e *Engine) chipPinnedAwayLocked(in *instance) bool {
+// (modeAMBE) would get vocoder.ErrPinned now for a transmission on timeslot
+// on: in Split, while the chip is pinned to the other timeslot than the one
+// in is selected on; on a mode with a call per slot in Duplex (on, 1 or 2,
+// the browser's timeslot), while it is pinned to the other one than on. The
+// browser's push-to-talk is refused then, rather than sending silence. It
+// only looks: it takes no pin. Called with mu.
+func (e *Engine) chipPinnedAwayLocked(in *instance, on int) bool {
 	if _, ok := in.env.AMBE.(modeAMBE); !ok || !(ambeMode(in.name) || in.name == mode.DStar) {
 		return false
 	}
 	slot := e.hostSlotLocked(in.name)
 	if slot == 0 {
+		slot = on
+	}
+	if slot != 1 && slot != 2 {
 		return false
 	}
 	now := e.now()
@@ -393,14 +405,14 @@ func (e *Engine) chipPinnedAwayLocked(in *instance) bool {
 // EncodeDStar and DecodeDStar are the D-Star mode's coding (vocoder.DStar),
 // under the same pin as the DMR modes' coding.
 func (m modeAMBE) EncodeDStar(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.DStarBytes]byte, error) {
-	if !m.take() {
+	if !m.take(ctx) {
 		return [vocoder.DStarBytes]byte{}, vocoder.ErrPinned
 	}
 	return m.c.EncodeDStar(ctx, pcm)
 }
 
 func (m modeAMBE) DecodeDStar(ctx context.Context, f [vocoder.DStarBytes]byte) ([vocoder.PCMSamples]int16, error) {
-	if !m.take() {
+	if !m.take(ctx) {
 		return [vocoder.PCMSamples]int16{}, vocoder.ErrPinned
 	}
 	return m.c.DecodeDStar(ctx, f)

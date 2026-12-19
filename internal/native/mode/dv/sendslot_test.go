@@ -2,6 +2,7 @@ package dv
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -103,5 +104,52 @@ func TestVocoderDown(t *testing.T) {
 	m, _ := startSlotsAMBE(t, downAMBE{})
 	if !m.VocoderDown() {
 		t.Error("vocoder not down")
+	}
+}
+
+// slotAMBE is fakeAMBE recording the timeslot each frame was coded for
+// (vocoder.SlotOf).
+type slotAMBE struct {
+	fakeAMBE
+	mu    sync.Mutex
+	slots []int
+}
+
+func (a *slotAMBE) Encode(ctx context.Context, p *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
+	a.mu.Lock()
+	a.slots = append(a.slots, vocoder.SlotOf(ctx))
+	a.mu.Unlock()
+	return a.fakeAMBE.Encode(ctx, p)
+}
+
+func (a *slotAMBE) take() []int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := a.slots
+	a.slots = nil
+	return s
+}
+
+// On a mode with a talkgroup per slot, the browser's audio is coded for the
+// slot its call goes out on (vocoder.WithSlot), so a chip pinned per
+// timeslot holds it to that slot's pin.
+func TestSendSlotCodesForItsSlot(t *testing.T) {
+	a := &slotAMBE{}
+	m, n := startSlotsAMBE(t, a)
+	var f audio.Frame
+	f[0] = 9
+	for _, slot := range []int{1, 2, 1} {
+		m.SendSlot(slot, f)
+		m.SendSlot(slot, f)
+		m.EndSlotTx()
+		h := recvT(t, n.starts, "start")
+		recvT(t, n.voice, "voice")
+		recvT(t, n.voice, "voice")
+		if c := recvT(t, n.ends, "end"); c != h.Call {
+			t.Fatalf("ended %d, want %d", c, h.Call)
+		}
+		if got := a.take(); len(got) != 2 || got[0] != slot || got[1] != slot || h.Slot != slot {
+			t.Fatalf("TS%d call (header on TS%d) coded for slots %v", slot, h.Slot, got)
+		}
 	}
 }

@@ -16,6 +16,12 @@ import (
 // chipEngine is a Split hat engine whose vocoder is an emulated AMBEserver.
 func chipEngine(t *testing.T) (*Engine, *emu.Chip) {
 	t.Helper()
+	return chipEngineOn(t, true)
+}
+
+// chipEngineOn is chipEngine in Split (split) or in Duplex on a duplex hat.
+func chipEngineOn(t *testing.T, split bool) (*Engine, *emu.Chip) {
+	t.Helper()
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -23,7 +29,7 @@ func chipEngine(t *testing.T) (*Engine, *emu.Chip) {
 	t.Cleanup(func() { pc.Close() })
 	chip := &emu.Chip{}
 	go chip.ServeUDP(pc)
-	e, _ := vocEngine(t, true, "127.0.0.1:1", filepath.Join(t.TempDir(), "vocoder2"))
+	e, _ := vocEngine(t, split, "127.0.0.1:1", filepath.Join(t.TempDir(), "vocoder2"))
 	e.mu.Lock()
 	e.cfg.Station.Advanced.Vocoder = VocoderServer
 	e.cfg.Station.Advanced.AMBEServer = pc.LocalAddr().String()
