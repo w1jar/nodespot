@@ -2,6 +2,7 @@ package mode
 
 import (
 	"errors"
+	"github.com/w1jar/nodespot/internal/native/audio"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
 )
@@ -93,3 +94,16 @@ type OpenStarter interface{ StartsOpen() bool }
 type SlotBlockedError struct{ Msg string }
 
 func (e *SlotBlockedError) Error() string { return e.Msg }
+
+// ListenTapper is a FrameMode that can also decode the calls it hands to a
+// radio as coded frames, for the browser's Listen only: D-Star on an
+// AMBE-3000 chip, whose radio side has no decoded copy to tap (the hat's
+// leveler decodes only DMR, YSF and NXDN). The decoded audio never goes to
+// Recv, which is what an analog radio would transmit.
+type ListenTapper interface {
+	// SetListenTap sets where the decoded audio of a call (the FrameEvent.Call
+	// id) goes while SetFrames(true), and want, which says whether anybody
+	// listens: with nobody, nothing is decoded and the vocoder is left alone.
+	// tap must not block. Nil tap: no decoding.
+	SetListenTap(tap func(call uint64, f *audio.Frame), want func() bool)
+}

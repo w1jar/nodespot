@@ -85,6 +85,7 @@ type job struct {
 	end   bool
 	start *network.CallHeader // the first frame of a transmission: StartTX first
 	raw   bool                // data is already coded (frame passthrough)
+	tap   bool                // a received frame decoded for the listen tap only (frames on)
 	only  bool                // start only, no voice frame (SendHeader)
 	wait  bool                // the call follows an RF retune: let the network finish tuning before StartTX
 }
@@ -175,7 +176,11 @@ type Mode struct {
 	// frames: received calls go to frameC as coded frames, not to the
 	// decoder (guarded by mu).
 	frames bool
-	muted  bool // in the background (SetMuted): received voice is dropped undecoded
+	// listenTap and listenWant are the browser's Listen while frames is on
+	// (SetListenTap): a chip-coded call is decoded for it too.
+	listenTap  func(call uint64, f *audio.Frame)
+	listenWant func() bool
+	muted      bool // in the background (SetMuted): received voice is dropped undecoded
 
 	// RX (network calls), guarded by mu: one per slot with perSlot (index
 	// 1 and 2, see rxKey), else at index 0.
@@ -977,9 +982,20 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 				}
 				pcm = p
 			}
-			if m.rxCurrent(j.call) {
-				m.Deliver(audio.Frame(pcm))
+			if !m.rxCurrent(j.call) {
+				continue
 			}
+			if j.tap {
+				m.mu.Lock()
+				tap, on := m.listenTap, m.frames
+				m.mu.Unlock()
+				if tap != nil && on {
+					f := audio.Frame(pcm)
+					tap(j.call, &f)
+				}
+				continue
+			}
+			m.Deliver(audio.Frame(pcm))
 		}
 	}
 }
@@ -1078,6 +1094,8 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			id = m.rx[k].id
 		}
 		frames, muted := m.frames, m.muted
+		codes := m.codesLocked(f.Codec)
+		tap, want := m.listenTap, m.listenWant
 		m.mu.Unlock()
 		if !ok || muted || codecLen(f.Codec) == 0 || len(f.Data) != codecLen(f.Codec) {
 			return // in the background the voice is dropped before any vocoder sees it
@@ -1085,11 +1103,20 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		if frames {
 			m.pushFrame(mode.FrameEvent{Kind: mode.FrameVoice, Call: id,
 				Frame: network.VoiceFrame{Call: id, Seq: f.Seq, Codec: f.Codec, Data: f.Data}})
+			// The radio plays the frame as it is. D-Star on a chip is also
+			// decoded for the browser's Listen, which has no other copy of
+			// it (docs/MMDVM-DSTAR.md); the other codecs are heard through
+			// the hat's leveler. Only while somebody listens: a decode pins
+			// the chip.
+			if f.Codec != network.CodecDStar || !codes || tap == nil || want == nil || !want() {
+				return
+			}
+			select {
+			case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data, tap: true}:
+			default:
+			}
 			return
 		}
-		m.mu.Lock()
-		codes := m.codesLocked(f.Codec)
-		m.mu.Unlock()
 		if !codes {
 			return // D-Star without a chip: only a radio can play it
 		}
@@ -1390,6 +1417,15 @@ func (m *Mode) FrameCodec() (network.Codec, bool) {
 		return 0, false
 	}
 	return m.n.Codec(), true
+}
+
+// SetListenTap implements mode.ListenTapper: while frames is on, a call
+// the chip codes (D-Star) is also decoded for the browser's Listen, as long
+// as want says somebody listens. The radio's raw frames are not changed.
+func (m *Mode) SetListenTap(tap func(call uint64, f *audio.Frame), want func() bool) {
+	m.mu.Lock()
+	m.listenTap, m.listenWant = tap, want
+	m.mu.Unlock()
 }
 
 // SetFrames switches received calls to RecvFrames (on) or to decoded audio.

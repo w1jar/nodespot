@@ -304,6 +304,9 @@ func (c *Client) DecodeDStar(ctx context.Context, f [vocoder.DStarBytes]byte) ([
 
 var errTimeout = errors.New("ambe3000: no answer in time")
 
+// errRefused is a rate change the chip answered with an error status.
+var errRefused = errors.New("the chip refused it")
+
 // sessionAt is the open link with the chip at rate r, switching the rate
 // first when it is another; unlock ends the frame's hold on the rate.
 func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
@@ -320,9 +323,24 @@ func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
 		c.rmu.RUnlock()
 		c.rmu.Lock()
 		err = s.setRate(r)
+		if err != nil && !errors.Is(err, errRefused) {
+			// No answer (or no link): the chip may have taken the rate or
+			// not, and its answer may still come. Every rate change is
+			// answered the same way (field 0x0A, status 0), so a late
+			// answer would confirm the next change, whatever the chip did
+			// with it. The link is dropped while no frame uses it (rmu is
+			// held): the next frame opens a new one, whose reset puts the
+			// chip at a known rate, and the late answer goes to the old
+			// link (or, on a serial port, comes before the reset's own).
+			c.drop(s, err)
+		}
 		c.rmu.Unlock()
+		if errors.Is(err, errRefused) {
+			c.failedOn(s) // the chip answered: the link is fine
+			return nil, nil, err
+		}
 		if err != nil {
-			c.failedOn(s)
+			c.failed()
 			return nil, nil, err
 		}
 		// Look again: the link may have been reopened (at the DMR rate)
@@ -421,6 +439,17 @@ func (c *Client) failedOn(s *session) {
 	c.mu.Unlock()
 	s.close()
 	c.logf("AMBE vocoder not answering, reopening", "at", s.where)
+}
+
+// drop closes s at once, so the next frame opens the link again.
+func (c *Client) drop(s *session, why error) {
+	c.mu.Lock()
+	if c.cur == s {
+		c.cur = nil
+	}
+	c.mu.Unlock()
+	s.close()
+	c.logf("AMBE vocoder rate change not answered, reopening", "at", s.where, "err", why)
 }
 
 func (c *Client) logf(msg string, args ...any) {
@@ -614,7 +643,9 @@ func (s *session) setup() (Info, error) {
 
 // setRate sets the chip's rate to r, unless it is r already. A chip that
 // fails to change it keeps no rate it could be trusted with, so the session
-// keeps none either: the next frame tries again.
+// keeps none either: after a refusal (errRefused) the next frame tries
+// again; after no answer the caller drops the session (sessionAt), since
+// a late answer cannot be told from the next one.
 func (s *session) setRate(r rate) error {
 	if rate(s.rate.Load()) == r {
 		return nil
@@ -625,7 +656,7 @@ func (s *session) setRate(r rate) error {
 		return fmt.Errorf("set the %s rate: %w", r, err)
 	}
 	if len(b) < 1 || b[0] != 0 {
-		return fmt.Errorf("set the %s rate: the chip refused it (%x)", r, b)
+		return fmt.Errorf("set the %s rate: %w (%x)", r, errRefused, b)
 	}
 	s.rate.Store(int32(r))
 	return nil

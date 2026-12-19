@@ -3,6 +3,7 @@ package dv
 import (
 	"bytes"
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -143,5 +144,100 @@ func TestDStarSoftwareVocoderNotUsed(t *testing.T) {
 	}
 	if m.VocoderDown() {
 		t.Fatal("vocoder down without a D-Star vocoder")
+	}
+}
+
+// With a D-Star radio on the hat (SetFrames(true)) and a chip, a reflector
+// call reaches both: the radio gets the raw frames, and the chip decodes them
+// for the browser's Listen through the listen tap, never through Recv (that
+// is the audio an analog radio would transmit). Nobody listening: no decode,
+// so the chip is not pinned for nothing.
+func TestDStarChipFramesAndListen(t *testing.T) {
+	m, fn := startDStar(t, fakeChip{})
+	type heard struct {
+		call uint64
+		pcm  audio.Frame
+	}
+	got := make(chan heard, 8)
+	var listening atomic.Bool
+	m.SetListenTap(func(call uint64, f *audio.Frame) { got <- heard{call, *f} }, listening.Load)
+	m.SetFrames(true)
+
+	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Room: "XRF757 A"})
+	waitFor(t, "talking", m.Talking)
+	var id uint64
+	select {
+	case ev := <-m.RecvFrames():
+		if ev.Kind != mode.FrameHeader {
+			t.Fatalf("first frame event %+v", ev)
+		}
+		id = ev.Call
+	case <-time.After(2 * time.Second):
+		t.Fatal("no call start for the radio")
+	}
+	voice := func(b byte) []byte {
+		fr := make([]byte, network.DStarFrameLen)
+		fr[0] = b
+		copy(fr[9:], dstar.Sync[:])
+		fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: fr})
+		return fr
+	}
+	raw := func(want []byte) {
+		t.Helper()
+		select {
+		case ev := <-m.RecvFrames():
+			if ev.Kind != mode.FrameVoice || ev.Call != id || ev.Frame.Codec != network.CodecDStar || !bytes.Equal(ev.Frame.Data, want) {
+				t.Fatalf("radio got %+v, want frame %x", ev, want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("the radio got no frame")
+		}
+	}
+
+	// Nobody listening: the radio still gets the frame, the chip is not used.
+	raw(voice(3))
+	time.Sleep(30 * time.Millisecond)
+	if len(got) != 0 {
+		t.Fatal("decoded with nobody listening")
+	}
+
+	listening.Store(true)
+	raw(voice(7))
+	select {
+	case h := <-got:
+		if h.call != id || h.pcm[0] != 2007 || h.pcm[159] != 2007 {
+			t.Fatalf("listen got call %d audio %d..%d", h.call, h.pcm[0], h.pcm[159])
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the browser's Listen got no audio while the radio got the frames")
+	}
+	if len(m.Recv()) != 0 {
+		t.Fatal("decoded audio went to Recv: an analog radio would transmit it")
+	}
+}
+
+// Without a chip the radio still gets every frame and nothing is decoded.
+func TestDStarFramesNoChipNoListen(t *testing.T) {
+	m, fn := startDStar(t, fakeAMBE{})
+	got := make(chan struct{}, 1)
+	m.SetListenTap(func(uint64, *audio.Frame) { got <- struct{}{} }, func() bool { return true })
+	m.SetFrames(true)
+	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Room: "XRF757 A"})
+	waitFor(t, "talking", m.Talking)
+	<-m.RecvFrames()
+	fr := make([]byte, network.DStarFrameLen)
+	fr[0] = 9
+	fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: fr})
+	select {
+	case ev := <-m.RecvFrames():
+		if ev.Kind != mode.FrameVoice || !bytes.Equal(ev.Frame.Data, fr) {
+			t.Fatalf("radio got %+v", ev)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the radio got no frame")
+	}
+	time.Sleep(30 * time.Millisecond)
+	if len(got) != 0 || len(m.Recv()) != 0 {
+		t.Fatal("decoded without a chip")
 	}
 }

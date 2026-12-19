@@ -223,6 +223,7 @@ type Engine struct {
 	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
 	sx          simplex
 	listen      ListenHub     // the tap of what the node hears (listen.go); its own lock, safe under mu
+	tap         modeTap       // a mode's own decode for the listeners (listentap.go)
 	hatID       hatCWID       // the hat's CW ID timer (hatcwid.go)
 	web         webTx         // the browser's push-to-talk (webtx.go)
 	webHat      atomic.Uint32 // the hat's slot calls for webtx, as stepHat last read them (webHatSnap)
@@ -311,6 +312,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		t.SetTalkHandler(e.rfOnlyEvent)
 	}
 	e.syncListenEmph()
+	e.tap.pace = newListenPacer(&e.listen, e.log)
 	e.initHatMeter()
 	e.initAir()
 	e.publishDial(cfg)
@@ -349,6 +351,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	e.startRXTuneLimit()
 	e.migrate()
 	e.startHatMeter()
+	e.startTap()
 	e.startListenCapture()
 	e.startAir()
 	e.startHatCWID()
@@ -573,6 +576,7 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	ctx, cancel := context.WithCancel(e.ctx)
 	in := &instance{name: n, m: m, settings: s, env: env, cancel: cancel, done: make(chan struct{})}
 	e.modes[n] = in
+	e.setListenTap(m)
 	if r, ok := m.(mode.SlotRetuner); ok {
 		r.OnSlotRetune(func(slot int, t *mode.Target) { go e.retunedSlot(in, slot, t) })
 	} else if r, ok := m.(mode.Retuner); ok {

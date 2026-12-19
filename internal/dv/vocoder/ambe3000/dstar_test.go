@@ -183,3 +183,142 @@ func TestDStarAfterReopen(t *testing.T) {
 		t.Fatalf("%d D-Star rate changes", chip.RateDStar.Load())
 	}
 }
+
+// lateRateAck makes the next rate change's answer come after the client gave
+// up on it, and loses the rate change after it on the way to the chip: the
+// late answer then comes while the client waits for the lost one's, and both
+// answers read the same (field 0x0A, status 0).
+func lateRateAck(chip *emu.Chip) (restore func()) {
+	chip.RateDelay.Store(int64(controlWait + 200*time.Millisecond))
+	chip.RateLost.Store(0)
+	return func() { chip.RateDelay.Store(0) }
+}
+
+// A rate change answered too late leaves the chip's rate unknown, and its
+// answer must not confirm the next change: the link is opened again (a reset
+// puts the chip back to a rate the client knows). Before the fix the late
+// D-Star answer confirmed the lost DMR change and DMR frames went to a chip
+// at the D-Star rate.
+func TestLateRateAckReopens(t *testing.T) {
+	chip, addr := startUDP(t)
+	c := New(Config{Server: addr, Timeout: time.Second})
+	defer c.Close()
+	ctx := context.Background()
+	if err := c.WaitReady(ctx); err != nil {
+		t.Fatal(err)
+	}
+	checkDMR(t, c, 1)
+
+	restore := lateRateAck(chip)
+	if _, err := c.DecodeDStar(ctx, dstarFrameOf(2)); err == nil {
+		t.Fatal("a D-Star frame passed with its rate change unanswered")
+	}
+	restore()
+	if chip.Rate() != "dstar" {
+		t.Fatalf("chip rate %q: the delayed change was not taken", chip.Rate())
+	}
+	chip.RateLost.Store(1) // the next rate change never reaches the chip
+
+	// The next DMR frame must not be coded at the D-Star rate.
+	ok := 0
+	for i := 0; i < 50 && ok < 3; i++ {
+		f, err := c.Encode(ctx, pcmOf(10+i))
+		if err == nil && f != vocoder.SilenceAMBE {
+			if f != frameOf(10+i) {
+				t.Fatalf("frame %d coded at the wrong rate: %x, want %x (chip at %q)", i, f, frameOf(10+i), chip.Rate())
+			}
+			ok++
+			continue
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if ok < 3 {
+		t.Fatalf("DMR did not recover: %d good frames", ok)
+	}
+	if chip.Resets.Load() < 2 {
+		t.Fatalf("%d resets: the link was not opened again", chip.Resets.Load())
+	}
+	// Recovered: both rates work again.
+	checkDMR(t, c, 30)
+	checkDStar(t, c, 31)
+	checkDMR(t, c, 32)
+	if chip.Rate() != "dmr" {
+		t.Fatalf("chip rate %q", chip.Rate())
+	}
+}
+
+// DMR and D-Star frames at once, through a late rate answer and a lost rate
+// change: a frame either fails or is right for its own rate, never coded at
+// the other one, and both rates work again afterwards.
+func TestLateRateAckConcurrent(t *testing.T) {
+	chip, addr := startUDP(t)
+	c := New(Config{Server: addr, Timeout: time.Second})
+	defer c.Close()
+	ctx := context.Background()
+	if err := c.WaitReady(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var bad []string
+	report := func(s string) { mu.Lock(); bad = append(bad, s); mu.Unlock() }
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	run := func(f func(i int)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; ; i++ {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				f(i)
+				time.Sleep(2 * time.Millisecond)
+			}
+		}()
+	}
+	run(func(i int) { // DMR encode
+		if f, err := c.Encode(ctx, pcmOf(i)); err == nil && f != vocoder.SilenceAMBE && f != frameOf(i) {
+			report("DMR encode at the wrong rate")
+		}
+	})
+	run(func(i int) { // D-Star decode
+		f := dstarFrameOf(i + 100)
+		if p, err := c.DecodeDStar(ctx, f); err == nil && p != emu.PCMForDStar(f) {
+			report("D-Star decode at the wrong rate")
+		}
+	})
+	run(func(i int) { // DMR decode
+		f := frameOf(i + 200)
+		if p, err := c.Decode(ctx, f); err == nil && p != emu.PCMFor(dmr.AMBE(f)) {
+			report("DMR decode at the wrong rate")
+		}
+	})
+	run(func(i int) { // D-Star encode
+		if f, err := c.EncodeDStar(ctx, pcmOf(i+300)); err == nil && f != dstarFrameOf(i+300) {
+			report("D-Star encode at the wrong rate")
+		}
+	})
+	time.Sleep(100 * time.Millisecond)
+	for k := 0; k < 3; k++ {
+		restore := lateRateAck(chip)
+		time.Sleep(controlWait + 50*time.Millisecond) // a rate change times out
+		restore()
+		chip.RateLost.Store(1)
+		time.Sleep(controlWait + 300*time.Millisecond)
+	}
+	close(stop)
+	wg.Wait()
+	if len(bad) > 0 {
+		t.Fatalf("%d frames at the wrong rate, first: %s", len(bad), bad[0])
+	}
+	chip.RateLost.Store(0)
+	if err := c.WaitReady(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		checkDMR(t, c, 400+i)
+		checkDStar(t, c, 500+i)
+	}
+}

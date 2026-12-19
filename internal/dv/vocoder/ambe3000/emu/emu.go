@@ -35,6 +35,14 @@ type Chip struct {
 
 	// RefuseDStar, when set, makes the chip refuse the D-Star rate.
 	RefuseDStar atomic.Bool
+	// RateDelay, when set, holds the answers to rate changes (RATEP) this
+	// long (ServeUDP only): the chip takes the new rate at once, its answer
+	// comes late.
+	RateDelay atomic.Int64
+	// RateLost, when set, is how many rate changes (RATEP) are lost on the
+	// way to the chip (ServeUDP only): the chip keeps its rate and answers
+	// nothing.
+	RateLost atomic.Int64
 
 	mu   sync.Mutex
 	rate string // "", "dmr" or "dstar"
@@ -202,6 +210,10 @@ func (c *Chip) ServeUDP(pc net.PacketConn) {
 		if err != nil {
 			return
 		}
+		rateP := n > 4 && buf[3] == 0x00 && buf[4] == 0x0A
+		if rateP && c.RateLost.Load() > 0 && c.RateLost.Add(-1) >= 0 {
+			continue
+		}
 		r := c.Handle(buf[:n])
 		if r == nil {
 			continue
@@ -209,7 +221,13 @@ func (c *Chip) ServeUDP(pc net.PacketConn) {
 		if r[3] != 0x00 && c.Drop.Load() > 0 && c.Drop.Add(-1) >= 0 {
 			continue
 		}
-		if d := time.Duration(c.Delay.Load()); d > 0 && r[3] != 0x00 {
+		d := time.Duration(c.Delay.Load())
+		if rateP {
+			d = time.Duration(c.RateDelay.Load())
+		} else if r[3] == 0x00 {
+			d = 0
+		}
+		if d > 0 {
 			go func() { time.Sleep(d); _, _ = pc.WriteTo(r, from) }()
 			continue
 		}

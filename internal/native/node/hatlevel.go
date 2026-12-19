@@ -1417,9 +1417,10 @@ func (e *Engine) leveledHat() bool {
 }
 
 // flushListen drops the hat's decoding backlog and Listen queue after a mode
-// or target change (hatMeter.flushListen); nothing without a hat level
-// check. Never blocks.
+// or target change (hatMeter.flushListen; nothing of it without a hat level
+// check), and the listen tap's queue (listentap.go). Never blocks.
 func (e *Engine) flushListen() {
+	e.flushTap()
 	if e.hatLvl != nil {
 		e.hatLvl.flushListen()
 	}
