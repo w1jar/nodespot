@@ -1063,6 +1063,57 @@ func TestRxFNGapAfterRestart(t *testing.T) {
 	}
 }
 
+// TestRxFNCopyAndFreshSameFN: after a restart and lost packets, a late copy
+// of an old packet and a fresh packet can have the same frame number. The
+// fresh one plays and its last frame ends the call; the copy never plays,
+// also when the fresh one is lost. A packet held for a jump forward that is
+// a byte-for-byte copy of one played lately is the late copy (the review of
+// 7900e49f: the copy played, or the fresh end was dropped as its duplicate).
+func TestRxFNCopyAndFreshSameFN(t *testing.T) {
+	type pkt struct {
+		fn   uint16
+		mark byte
+	}
+	const L uint16 = proto.LastFrame
+	for _, c := range []struct {
+		name  string
+		first []pkt // in the slot of lost 3: the copy of old 5, or fresh 5 first
+		next  []pkt // from the slot of 5, after lost 4
+		want  []string
+	}{
+		{"copy, then 5 6 7", []pkt{{5, 5}}, []pkt{{5, 105}, {6, 106}, {7, 107}}, marks(105, 107)},
+		{"copy, then 5-last", []pkt{{5, 5}}, []pkt{{5 | L, 105}}, []string{"105", "e", "h", "200"}},
+		{"copy, 5 lost, then 6 7 8", []pkt{{5, 5}}, []pkt{{6, 106}, {7, 107}, {8, 108}}, marks(106, 108)},
+		{"5 early, then its copy, 6 7", []pkt{{5, 105}, {5, 5}}, []pkt{{6, 106}, {7, 107}}, marks(105, 107)},
+		{"copy, then 5-last sounding like 2", []pkt{{5, 5}}, []pkt{{5 | L, 102}}, []string{"e", "h", "200"}},
+	} {
+		f := newFNRig()
+		for i := 0; i <= 5; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		for i := 0; i <= 2; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		f.events(t)
+		start := f.now
+		for _, p := range c.first {
+			f.send(0x1111, p.fn, p.mark)
+		}
+		f.now = start.Add(80 * time.Millisecond) // the slots of lost 3 and 4
+		ended := false
+		for _, p := range c.next {
+			f.send(0x1111, p.fn, p.mark)
+			ended = p.fn&L != 0
+		}
+		if ended {
+			f.send(0x2222, 0, 200) // the next caller, 40 ms later
+		}
+		if got := f.events(t); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 // TestRxFNRejectedEndsCall: packets that are never played do not keep the
 // call alive, and do not hold off another stream.
 func TestRxFNRejectedEndsCall(t *testing.T) {
