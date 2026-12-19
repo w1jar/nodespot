@@ -127,7 +127,9 @@ type Settler interface {
 // keyed, and StartTXIn starts h only while that session is still the
 // current one. Otherwise it sends nothing and returns ErrSessionEnded, so
 // audio coded after a retune (by a slow vocoder) never reaches the next
-// link.
+// link. A session that is ending (its unlink sent) has ended for
+// StartTXIn. Session numbers are unique in the process: a network built
+// again never reuses one.
 type SessionTX interface {
 	Session() uint64
 	StartTXIn(session uint64, h CallHeader) error

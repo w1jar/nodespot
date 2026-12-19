@@ -44,6 +44,9 @@
 // A transmission belongs to the link session it was keyed in
 // (network.SessionTX): once a Tune or an Unlink ends that session, its
 // frames go nowhere, and StartTXIn refuses to start it on the next link.
+// A session is over from the moment its unlink is sent: StartTXIn refuses
+// while the node waits for the reflector's reply too. Session numbers are
+// unique in the process, so a Net built again never reuses one.
 //
 // The header is the caller's MY and suffix (the node callsign when the
 // call has none), UR "CQCQCQ", RPT1 the node ("N0CALL B") and RPT2 the
@@ -74,6 +77,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
@@ -216,8 +220,14 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 		discTO:  optMS(cfg, OptDiscWaitMS, DefaultDiscWait),
 		tick:    optMS(cfg, OptTickMS, DefaultTick),
 		login:   ctl.LoginOff,
+		gen:     sessions.Add(1),
 	}, nil
 }
+
+// sessions numbers the link sessions of every Net in the process
+// (Net.gen): a session of one Net never has the number of another's, so a
+// transmission keyed on a Net that was replaced never matches the new one.
+var sessions atomic.Uint64
 
 func (n *Net) Mode() string         { return ctl.ModeDStar }
 func (n *Net) Codec() network.Codec { return network.CodecDStar }
@@ -391,7 +401,7 @@ func (n *Net) dropLink() {
 	n.tx = nil
 	n.tgt, n.addr, n.st = nil, nil, stIdle
 	n.discAck = nil
-	n.gen++
+	n.gen = sessions.Add(1)
 }
 
 func (n *Net) linkPacket() []byte {
@@ -770,12 +780,13 @@ func (n *Net) Session() uint64 {
 }
 
 // StartTXIn is StartTX for a transmission keyed in session
-// (network.SessionTX): once that session has ended it sends nothing and
-// returns network.ErrSessionEnded.
+// (network.SessionTX): once that session has ended, or while it ends (its
+// unlink is sent and the reply awaited), it sends nothing and returns
+// network.ErrSessionEnded.
 func (n *Net) StartTXIn(session uint64, h network.CallHeader) error {
 	n.mu.Lock()
 	defer n.unlock()
-	if session != n.gen {
+	if session != n.gen || n.discAck != nil {
 		return network.ErrSessionEnded
 	}
 	return n.startTX(h)

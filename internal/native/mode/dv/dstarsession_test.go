@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -28,10 +29,11 @@ import (
 // and keeps the D-Star packets (DSVT) each module's client sent, by the
 // socket that linked the module (a Tune opens a socket of its own).
 type fakeXRF struct {
-	conn *net.UDPConn
-	mu   sync.Mutex
-	link map[byte]string     // module: the address that linked it
-	dsvt map[string][][]byte // address: the DSVT packets it sent
+	conn    *net.UDPConn
+	mu      sync.Mutex
+	link    map[byte]string     // module: the address that linked it
+	dsvt    map[string][][]byte // address: the DSVT packets it sent
+	unlinks int                 // unlinks received (never answered)
 }
 
 func newFakeXRF(t *testing.T) *fakeXRF {
@@ -56,6 +58,10 @@ func newFakeXRF(t *testing.T) *fakeXRF {
 				r.link[p[9]] = from.String()
 				r.mu.Unlock()
 				c.WriteToUDP(append(append([]byte(nil), p[:10]...), "ACK\x00"...), from)
+			case l == 11:
+				r.mu.Lock()
+				r.unlinks++
+				r.mu.Unlock()
 			case bytes.HasPrefix(p, []byte("DSVT")):
 				r.mu.Lock()
 				r.dsvt[from.String()] = append(r.dsvt[from.String()], p)
@@ -67,6 +73,13 @@ func newFakeXRF(t *testing.T) *fakeXRF {
 }
 
 func (r *fakeXRF) port() int { return r.conn.LocalAddr().(*net.UDPAddr).Port }
+
+// unlinked is how many unlinks the reflector got.
+func (r *fakeXRF) unlinked() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.unlinks
+}
 
 // linked reports whether module m has been linked.
 func (r *fakeXRF) linked(m byte) bool {
@@ -124,6 +137,13 @@ func startChip(t *testing.T, timeout time.Duration) (*emu.Chip, *ambe3000.Client
 // its chip, linked to module A of a fake XRF757 (node module C).
 func startDStarXRF(t *testing.T, ambe *ambe3000.Client) (*Mode, *fakeXRF) {
 	t.Helper()
+	return startDStarXRFWait(t, ambe, 50*time.Millisecond)
+}
+
+// startDStarXRFWait is startDStarXRF waiting discWait for the answer to an
+// unlink (the fake never answers one).
+func startDStarXRFWait(t *testing.T, ambe *ambe3000.Client, discWait time.Duration) (*Mode, *fakeXRF) {
+	t.Helper()
 	r := newFakeXRF(t)
 	d, _ := lookupDef(mode.DStar)
 	refl := []mode.Target{{ID: "XRF757", Name: "XRF757", Host: "127.0.0.1", Port: r.port()}}
@@ -133,7 +153,7 @@ func startDStarXRF(t *testing.T, ambe *ambe3000.Client) (*Mode, *fakeXRF) {
 			if cfg.Options == nil {
 				cfg.Options = map[string]string{}
 			}
-			cfg.Options[dstarnet.OptDiscWaitMS] = "50" // the fake does not answer unlinks
+			cfg.Options[dstarnet.OptDiscWaitMS] = strconv.Itoa(int(discWait / time.Millisecond)) // the fake does not answer unlinks
 			cfg.Options[dstarnet.OptTickMS] = "10"
 			return dstarnet.New(cfg, id)
 		},
@@ -317,4 +337,156 @@ func TestDStarChipGoesSilent(t *testing.T) {
 			t.Fatal("chip not down")
 		}
 	})
+}
+
+// Codex finding 1 on 241d745d: the chip finished the first frame of a
+// call keyed on A while the retune's unlink waited for its answer. The
+// start failed as "not linked", the mode started the call again with the
+// browser's next frame, and once B was linked the browser's push-to-talk
+// went on there. A start on a link that is going ends the call
+// (network.ErrSessionEnded, "mode" for the browser): nothing of it reaches
+// A or B however long the browser keeps talking, and the next call goes to
+// B.
+func TestDStarFirstFrameCodedDuringUnlink(t *testing.T) {
+	chip, c := startChip(t, 0)
+	m, r := startDStarXRFWait(t, c, 600*time.Millisecond)
+	chip.RateDelay.Store(int64(300 * time.Millisecond)) // the first frame waits for the D-Star rate
+	stop := make(chan struct{})
+	done := talk(m, stop)
+	waitFor(t, "the rate change", func() bool { return chip.RateDStar.Load() == 1 })
+	tuned := make(chan error, 1)
+	go func() { tuned <- m.Connect(context.Background(), mode.Target{ID: "xrf757 b"}) }()
+	waitFor(t, "the first frame coded", func() bool { return chip.Encodes.Load() >= 1 })
+	if r.unlinked() == 0 || r.linked('B') {
+		t.Fatalf("precondition: the first frame was not coded during the unlink's wait (unlinks %d, B linked %v)", r.unlinked(), r.linked('B'))
+	}
+	if err := <-tuned; err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "linked to B", func() bool { return r.linked('B') && m.Status().State == mode.StateConnected })
+	time.Sleep(400 * time.Millisecond) // the browser still talks, now with B linked
+	close(stop)
+	<-done
+	if h, fr, e := r.sent('B'); len(h)+len(fr)+e != 0 {
+		t.Fatalf("A's call reached B: %d headers, %d frames, %d ends", len(h), len(fr), e)
+	}
+	if h, fr, e := r.sent('A'); len(h)+len(fr)+e != 0 {
+		t.Fatalf("A's call went out during its unlink: %d headers, %d frames, %d ends", len(h), len(fr), e)
+	}
+	if err := m.TxRefused(); !errors.Is(err, network.ErrSessionEnded) {
+		t.Fatalf("refused: %v, want the session ended", err)
+	}
+
+	// The next call is keyed on B, and goes there.
+	m.EndSlotTx()
+	chip.RateDelay.Store(0)
+	f := speech()
+	for i := 0; i < 3; i++ {
+		m.SendSlot(0, f)
+	}
+	m.EndSlotTx()
+	waitFor(t, "B's call", func() bool { _, _, e := r.sent('B'); return e == 1 })
+	if h, fr, _ := r.sent('B'); len(h) == 0 || h[0].RPT2 != "XRF757 B" || len(fr) != 3 {
+		t.Fatalf("B's call: headers %+v, %d frames", h, len(fr))
+	}
+}
+
+// Codex finding 2 on 241d745d, in the mode: the browser's frames carry the
+// link session of its key-up (SendSlotIn). Frames keyed on A that reach
+// the mode after the retune to B, its first among them, are not coded and
+// go nowhere (TxRefused: network.ErrSessionEnded); frames keyed on B go to
+// B.
+func TestDStarSendSlotInOldSession(t *testing.T) {
+	chip, c := startChip(t, 0)
+	m, r := startDStarXRF(t, c)
+	a, ok := m.LinkSession()
+	if !ok {
+		t.Fatal("D-Star has no link sessions")
+	}
+	retuneB(t, m, r)
+	b, _ := m.LinkSession()
+	if a == b {
+		t.Fatalf("session %d did not change with the retune", a)
+	}
+	f := speech()
+	for i := 0; i < 3; i++ {
+		m.SendSlotIn(0, a, f)
+	}
+	waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), network.ErrSessionEnded) })
+	time.Sleep(200 * time.Millisecond)
+	if n := chip.Encodes.Load(); n != 0 {
+		t.Fatalf("%d frames of A's call coded", n)
+	}
+	if h, fr, e := r.sent('B'); len(h)+len(fr)+e != 0 {
+		t.Fatalf("A's call reached B: %d headers, %d frames, %d ends", len(h), len(fr), e)
+	}
+	m.EndSlotTx()
+	for i := 0; i < 3; i++ {
+		m.SendSlotIn(0, b, f)
+	}
+	m.EndSlotTx()
+	waitFor(t, "B's call", func() bool { _, _, e := r.sent('B'); return e == 1 })
+	if h, fr, _ := r.sent('B'); len(h) == 0 || h[0].RPT2 != "XRF757 B" || len(fr) != 3 {
+		t.Fatalf("B's call: headers %+v, %d frames", h, len(fr))
+	}
+}
+
+// hatFrame is a D-Star frame from a radio, marked m in its first byte.
+func hatFrame(m byte) network.VoiceFrame {
+	fr := dstar.NullFrame(0)
+	fr[0] = m
+	return network.VoiceFrame{Codec: network.CodecDStar, Data: fr[:]}
+}
+
+// Codex finding 3 on 241d745d: a radio's whole call (SendHeader, a frame,
+// the end) queued behind the first frame of a browser call the chip was
+// slow to code, and the mode was retuned from A to B before the encoder
+// got to it. The radio's call started on B (its callsign, its frame, its
+// end). It belongs to A's link, which it keyed up on: it goes nowhere, and
+// the radio's next call goes to B.
+func TestDStarQueuedHatCallAfterRetune(t *testing.T) {
+	chip, c := startChip(t, 0)
+	m, r := startDStarXRF(t, c)
+	chip.RateDelay.Store(int64(300 * time.Millisecond)) // the browser's first frame holds the encoder
+	m.SendSlot(0, speech())
+	waitFor(t, "the rate change", func() bool { return chip.RateDStar.Load() == 1 })
+	if err := m.SendHeader(network.CallHeader{Src: "n0hat"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SendFrame(hatFrame(0xA5)); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.EndFrames(); err != nil {
+		t.Fatal(err)
+	}
+	retuneB(t, m, r)
+	if n := chip.Encodes.Load(); n != 0 {
+		t.Fatalf("precondition: the encoder was free before B was linked (%d frames coded)", n)
+	}
+	waitFor(t, "the browser's frame coded", func() bool { return chip.Encodes.Load() == 1 })
+	time.Sleep(200 * time.Millisecond)
+	if h, fr, e := r.sent('B'); len(h)+len(fr)+e != 0 {
+		t.Fatalf("the radio's call keyed on A reached B: headers %+v, %d frames, %d ends", h, len(fr), e)
+	}
+	if h, fr, e := r.sent('A'); len(h)+len(fr)+e != 0 {
+		t.Fatalf("went out on A after its link: %d headers, %d frames, %d ends", len(h), len(fr), e)
+	}
+
+	// The radio's next call is keyed on B, and goes there.
+	if err := m.SendHeader(network.CallHeader{Src: "n0hat"}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if err := m.SendFrame(hatFrame(0x5A)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := m.EndFrames(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the radio's call on B", func() bool { _, _, e := r.sent('B'); return e == 1 })
+	h, fr, _ := r.sent('B')
+	if len(h) == 0 || h[0].RPT2 != "XRF757 B" || dstar.Trim(h[0].MY) != "N0HAT" || len(fr) != 3 || fr[0][0] != 0x5A {
+		t.Fatalf("the radio's call on B: headers %+v, %d frames", h, len(fr))
+	}
 }

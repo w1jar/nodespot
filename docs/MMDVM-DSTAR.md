@@ -60,9 +60,17 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
 - **A call goes to the link it was keyed on.** A retune or an unlink ends
   that link's session: the call's frames still waiting for the chip are not
   coded, and nothing of the call reaches the new module, not even its held
-  header when the chip codes its first frame only after the retune. With
-  PTT still held, PTT ends with `mode`; the next key-up goes to the new
-  module. Nothing starts while the node waits for the answer to its unlink.
+  header when the chip codes its first frame only after the retune. The
+  session is over from the moment the unlink is sent: a call whose first
+  frame is coded while the node waits for the unlink's answer ends there,
+  and is not started again on the next link. Browser PTT belongs to the
+  link it keyed up on, from the key-up, not from its first frame: a retune
+  before its first frame went out ends it too, and the audio it had
+  buffered goes nowhere. A radio's call (from the hat) belongs to the link
+  it keyed up on as well: queued behind a slow encode until after the
+  retune, its header, frames and end go nowhere. With PTT still held, PTT
+  ends with `mode`; the next key-up goes to the new module. Nothing starts
+  while the node waits for the answer to its unlink.
 - **Receive only for now, like the other non-DMR hat modes.** Calls from the
   radio go to the reflector; reflector calls are not sent to the radio (the
   modem card says why: transmit is off for this hat mode). The transmit path
@@ -180,7 +188,9 @@ blank-module NAK ending the unlink's wait, the DCS disconnect layouts ending
 a link while one for another client or reflector is ignored, an 11-byte
 unlink for another client ignored on DExtra and DCS while xlxd's anonymous
 one and the node's own still end the link, nothing started in an ended
-session or during the unlink's wait, D-Star audio never reaching the
+session or during the unlink's wait (a call keyed on the link that is
+going told its session ended), session numbers never shared by two
+networks, D-Star audio never reaching the
 analog radio in either direction (nor keying it), nothing decoded with no
 listener, Listen tagged with the mode's slot, and PTT refused with `vocoder`
 without a chip and `pinned` while the chip is pinned elsewhere, then accepted
@@ -195,8 +205,16 @@ With the real D-Star client, a fake DExtra reflector and the emulator:
 a retune from A to B while the first frame is being coded (PTT let go)
 sending nothing to B, the next call going to B; a retune mid-call (PTT
 held) leaving the queued frames uncoded, nothing reaching B and PTT ending
-with `mode`; and a chip that stops answering sending nothing before the
-first coded frame, or ending the call once it is down mid-call.
+with `mode`; a first frame coded while the retune's unlink waits for its
+answer ending the call with nothing reaching A or B however long PTT is
+held, the next call going to B; frames keyed on A that reach the mode
+after the retune not coded and sending nothing; a radio's whole call
+queued behind a slow encode and the retune sending nothing to B, the
+radio's next call going to B; and a chip that stops answering sending
+nothing before the first coded frame, or ending the call once it is down
+mid-call. With the engine as well: browser PTT keyed on A with its
+prebuffer full and retuned to B before its first frame ending with `mode`,
+nothing coded or sent, the next key-up going to B.
 
 Not proved: that a real MMDVM hat (MMDVM_HS and others) accepts and decodes
 these frames, in which of the two layouts, that real XRF, XLX and DCS

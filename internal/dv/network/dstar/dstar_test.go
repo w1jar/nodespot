@@ -711,7 +711,10 @@ func TestStartTXInSession(t *testing.T) {
 				<-f.got // the rest of B's transmission
 			}
 
-			// Nothing starts during the unlink's wait, nor after it.
+			// Nothing starts during the unlink's wait, nor after it. A
+			// transmission keyed on the link that is going has ended
+			// (Codex finding on 241d745d: a generic "not linked" let the
+			// mode start it again, on the next link).
 			f.setMode("silent")
 			n.discTO = 300 * time.Millisecond
 			done := make(chan struct{})
@@ -720,12 +723,28 @@ func TestStartTXInSession(t *testing.T) {
 			if err := n.StartTX(network.CallHeader{Call: 11, Src: "n0call"}); err == nil {
 				t.Fatal("started while the link was going")
 			}
+			if err := n.StartTXIn(b, network.CallHeader{Call: 13, Src: "n0call"}); !errors.Is(err, network.ErrSessionEnded) {
+				t.Fatalf("keyed on B, started during its unlink: %v, want the session ended", err)
+			}
+			if n.Session() != b {
+				t.Fatal("precondition: the session changed before the unlink was answered")
+			}
 			<-done
 			if err := n.StartTXIn(b, network.CallHeader{Call: 12, Src: "n0call"}); !errors.Is(err, network.ErrSessionEnded) {
 				t.Fatalf("keyed on B, started after its unlink: %v", err)
 			}
 			noVoice(t, f, 100*time.Millisecond, "during and after the unlink")
 		})
+	}
+}
+
+// A session number is never another Net's: a mode that builds its network
+// again (Stop, Start) never matches a transmission keyed on the old one.
+func TestSessionsUniqueAcrossNets(t *testing.T) {
+	a, _ := start(t, nil)
+	b, _ := start(t, nil)
+	if a.Session() == b.Session() {
+		t.Fatalf("two Nets share session %d", a.Session())
 	}
 }
 

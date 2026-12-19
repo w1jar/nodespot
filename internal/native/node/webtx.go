@@ -92,6 +92,11 @@ type webTx struct {
 	left               int       // the Left last told
 	talk               string    // the mode the talker is shown on ("" none)
 	talkSlot, heardKey int       // the talker's slot and its last-heard slot key
+	// session is the mode's link session at the key-up, when its network
+	// has them (bound; linkSessioner: D-Star): the transmission goes to
+	// that link or nowhere.
+	session uint64
+	bound   bool
 	// agc levels the browser's audio to the mode's network target, as the
 	// radio's audio is (radioAGC); fresh for every transmission.
 	agc audio.AGC
@@ -114,13 +119,27 @@ type txRefuser interface {
 
 var _ txRefuser = (*dv.Mode)(nil)
 
+// linkSessioner is a mode whose network has link sessions (dv.Mode on
+// D-Star, network.SessionTX). The browser's transmission belongs to the
+// session current at its key-up: it ends (mode) when a retune or an unlink
+// ends that session, with the audio still buffered here, and its frames are
+// sent for that session (SendSlotIn), so none reaches the next link.
+type linkSessioner interface {
+	LinkSession() (uint64, bool)
+	SendSlotIn(slot int, session uint64, f audio.Frame)
+}
+
+var _ linkSessioner = (*dv.Mode)(nil)
+
 // hangTargeter is a mode with a call hang (dv.Mode): the talkgroup a keyup on
 // slot with nothing tuned goes to, or nil.
 type hangTargeter interface {
 	HangTarget(slot int) *mode.Target
 }
 
-func (e *Engine) webSend(in *instance, slot int, f audio.Frame) {
+// webSend gives frame f of transmission w to its mode.
+func (e *Engine) webSend(w *webTx, f audio.Frame) {
+	in, slot := w.in, w.slot
 	if e.parrotRadio(in.name) {
 		// The Parrot on a DMR hat: its playback is a DMR call (rf.Parrot),
 		// and the mode's own audio path goes nowhere.
@@ -129,11 +148,29 @@ func (e *Engine) webSend(in *instance, slot int, f audio.Frame) {
 		}
 		return
 	}
+	if s, ok := in.m.(linkSessioner); ok && w.bound {
+		s.SendSlotIn(slot, w.session, f)
+		return
+	}
 	if s, ok := in.m.(webSender); ok {
 		s.SendSlot(slot, f)
 		return
 	}
 	in.m.Send(f)
+}
+
+// webSessionLocked reports whether the link session w was keyed in is
+// still its mode's (true without sessions). Called with mu.
+func webSessionLocked(w *webTx) bool {
+	if !w.bound {
+		return true
+	}
+	ls, ok := w.in.m.(linkSessioner)
+	if !ok {
+		return false
+	}
+	s, ok := ls.LinkSession()
+	return ok && s == w.session
 }
 
 func (e *Engine) webEndTx(in *instance) {
@@ -369,6 +406,9 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	}
 	left := int(e.params.txTimeout / time.Second)
 	*w = webTx{owner: o, slot: slot, in: in, q: make([]audio.Frame, 0, webQueueCap), left: left, agc: *audio.NewAGC()}
+	if ls, ok := in.m.(linkSessioner); ok {
+		w.session, w.bound = ls.LinkSession() // D-Star: the link it is keyed on
+	}
 	e.webTalkerLocked(true, tgt, now)
 	e.logf(now, "web push-to-talk: transmitting on %s", in.name)
 	return WebState{PTT: WebTX, Slot: slot, Talker: e.webCallsignLocked(), Left: left}
@@ -449,7 +489,8 @@ func (e *Engine) webEndLocked(now time.Time, state, why string) {
 }
 
 // stepWeb runs one 20 ms frame of the browser transmission: it ends it on a
-// mode change, a local station (rfActive, or an RF call on the hat), the
+// mode change, a retune or an unlink of the D-Star link it was keyed on
+// (linkSessioner), a local station (rfActive, or an RF call on the hat), the
 // transmit timeout or webDeadMan without audio, and otherwise sends one frame
 // (silence when none is queued) to the mode, after the radio to network AGC
 // (p.rxAGC of the mode's path, when the radio AGC is on). Nothing goes to the radio. It
@@ -469,6 +510,12 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 	rfm, _ := e.webHatSlotsLocked(w.in, w.slot)
 	switch {
 	case e.webTargetLocked(w.slot) != w.in:
+		e.webEndLocked(now, WebEnded, WebWhyMode)
+		return false
+	case !webSessionLocked(w):
+		// Retuned or unlinked since the key-up (D-Star), even before its
+		// first frame went out: its buffered audio is for the old link.
+		e.logf(now, "web push-to-talk: ended: %s was retuned or unlinked", w.in.name)
 		e.webEndLocked(now, WebEnded, WebWhyMode)
 		return false
 	case rfActive || e.webHat.Load()&rfm != 0:
@@ -540,7 +587,7 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 		rx, _ := p.agcFor(e.levelPathOf(w.in.name), e.levelCodecOf(w.in.name))
 		w.agc.Process(&f, rx)
 	}
-	e.webSend(w.in, w.slot, f)
+	e.webSend(w, f)
 	w.sent = true
 	return true
 }

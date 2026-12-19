@@ -734,7 +734,7 @@ func (m *Mode) Send(f audio.Frame) {
 	if m.OffAir() {
 		return
 	}
-	m.send(0, f, false)
+	m.send(0, f, false, nil)
 }
 
 // OffAir implements mode.OffAir: D-Star never reaches the node's analog
@@ -755,7 +755,31 @@ func (m *Mode) CanCode() bool {
 // talkgroup, and any other slot (or a mode with one tune) is Send. A frame
 // never joins an RF call's transmission (SendHeader): it is dropped while one
 // is in progress.
-func (m *Mode) SendSlot(slot int, f audio.Frame) { m.send(slot, f, true) }
+func (m *Mode) SendSlot(slot int, f audio.Frame) { m.send(slot, f, true, nil) }
+
+// LinkSession is the network's link session (network.SessionTX), and
+// whether it has them: only D-Star does. The browser's push-to-talk takes
+// it at the key-up and sends with SendSlotIn, so its audio goes to the
+// link it was keyed on or nowhere.
+func (m *Mode) LinkSession() (uint64, bool) {
+	m.mu.Lock()
+	n := m.n
+	m.mu.Unlock()
+	sn, ok := n.(network.SessionTX)
+	if !ok {
+		return 0, false
+	}
+	return sn.Session(), true
+}
+
+// SendSlotIn is SendSlot for a transmission keyed in link session session
+// (LinkSession): a call it starts belongs to that session, not to the one
+// current when its first frame arrives, so once a retune or an unlink ends
+// it the call goes nowhere (TxRefused: network.ErrSessionEnded). On a
+// network without sessions it is SendSlot.
+func (m *Mode) SendSlotIn(slot int, session uint64, f audio.Frame) {
+	m.send(slot, f, true, &session)
+}
 
 // EndSlotTx ends a transmission of SendSlot frames, like EndTx, but leaves an
 // RF call's transmission (SendHeader) alone: an RF call that took over the
@@ -787,7 +811,9 @@ func (m *Mode) VocoderDown() bool {
 	return ambe == nil || vocoderDown(ambe)
 }
 
-func (m *Mode) send(want int, f audio.Frame, web bool) {
+// send queues frame f; keyed, when set, is the link session the
+// transmission was keyed in (SendSlotIn).
+func (m *Mode) send(want int, f audio.Frame, web bool, keyed *uint64) {
 	m.mu.Lock()
 	n := m.n
 	if n != nil && !m.codesLocked(n.Codec()) {
@@ -838,6 +864,9 @@ func (m *Mode) send(want int, f audio.Frame, web bool) {
 		if sn, ok := n.(network.SessionTX); ok {
 			// The call goes to the link it is keyed on, or nowhere.
 			j.session, j.bound = sn.Session(), true
+			if keyed != nil {
+				j.session = *keyed
+			}
 		}
 	}
 	m.mu.Unlock()
@@ -899,17 +928,18 @@ func (m *Mode) endCall(n network.Network, id uint64) {
 // header as silence. Once started, a D-Star call rides out a frame that
 // failed (silence in its place), and ends when the chip is down.
 //
-// On a network with link sessions (network.SessionTX: D-Star) a coded call
-// goes only to the link it was keyed on: when a retune or an unlink ends
-// that session, its frames still queued here or being coded go nowhere,
-// and its held header never starts it on the next link.
+// On a network with link sessions (network.SessionTX: D-Star) every call,
+// coded here or the radio's own coded frames (SendHeader), goes only to the
+// link it was keyed on: when a retune or an unlink ends that session (or
+// while its unlink waits for the reply), its frames still queued here or
+// being coded go nowhere, and its header never starts it on the next link.
 func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE) {
 	defer m.wg.Done()
 	im := &imbeState{newf: m.opt.NewIMBE}
 	c2 := &c2State{newf: m.opt.NewCodec2}
 	var failed uint64            // a call that failed to start, or was refused: its frames are dropped
 	var held *network.CallHeader // the header of a call that has no frame coded yet
-	var keyed keyedOn            // the coded call's link session
+	var keyed keyedOn            // the call's link session
 	sn, _ := n.(network.SessionTX)
 	for {
 		select {
@@ -942,14 +972,16 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 						cancel()
 					}
 				}
+				keyed = keyedOn{call: j.call, session: j.session, bound: j.bound}
 				if j.only || j.raw {
-					if !m.startTX(n, j.start, keyedOn{}) {
+					// The radio's coded call (SendHeader) starts now, in
+					// the session it keyed up in.
+					if !m.startTX(n, j.start, keyed) {
 						failed = j.call
 						continue
 					}
 				} else {
 					held = j.start // started with its first coded frame
-					keyed = keyedOn{call: j.call, session: j.session, bound: j.bound}
 				}
 			}
 			if keyed.bound && keyed.call == j.call && sn != nil && sn.Session() != keyed.session {
@@ -1043,8 +1075,10 @@ func vocoderDown(ambe vocoder.AMBE) bool {
 // startTX starts transmission h on the network: in the link session it
 // was keyed in (k, network.SessionTX) when it was keyed in one. When it
 // fails the caller drops the call's frames, and the mode's next frame
-// starts a new one; when that session has ended the transmission ends
-// (refusedOut), and its frames go nowhere. Called from the encoder.
+// starts a new one (in the same session, for the browser: SendSlotIn);
+// when that session has ended or is ending the transmission ends
+// (refusedOut, network.ErrSessionEnded), for good, and its frames go
+// nowhere. Called from the encoder.
 func (m *Mode) startTX(n network.Network, h *network.CallHeader, k keyedOn) bool {
 	var err error
 	if sn, ok := n.(network.SessionTX); ok && k.bound && k.call == h.Call {
@@ -1656,6 +1690,10 @@ func (m *Mode) pushFrame(ev mode.FrameEvent) {
 // On a DMR network (BrandMeister, TGIF, DMR) a group call from RF to a
 // talkgroup other than the target's retunes the mode first, through
 // Connect as a tune from the UI does; see rfRetune.
+//
+// On D-Star (network.SessionTX) the call belongs to the link session it
+// keyed up in: queued behind a slow encode until after a retune or an
+// unlink, it goes nowhere (the encoder).
 func (m *Mode) SendHeader(h network.CallHeader) error {
 	if m.d.name == mode.BM && h.TG == parrotTG {
 		h.Private = true // BrandMeister's Parrot is always a private call
@@ -1737,6 +1775,13 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	}
 	m.txSlot = hdr.Slot
 	m.holdLocked(hdr.Slot)
+	start := job{call: id, start: &hdr, only: true, wait: retuned}
+	if sn, ok := n.(network.SessionTX); ok {
+		// The radio's call goes to the link it keyed up on, or nowhere:
+		// queued behind a slow encode, it may reach the encoder after a
+		// retune.
+		start.session, start.bound = sn.Session(), true
+	}
 	m.mu.Unlock()
 	m.noteKeyUp(hdr.TG, hdr.Slot, hdr.Private)
 	m.cutRXFor(hdr.Slot)
@@ -1749,7 +1794,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 		}
 	}
 	select {
-	case m.enc <- job{call: id, start: &hdr, only: true, wait: retuned}:
+	case m.enc <- start:
 		m.SetNote("")
 		return nil
 	default:
