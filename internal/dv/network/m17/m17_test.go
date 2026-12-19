@@ -921,6 +921,110 @@ func TestRxFNRestartWithLoss(t *testing.T) {
 	}
 }
 
+// TestRxFNLoneOldEnd: one packet from behind with the last frame (an old
+// end arriving late, or an earlier call's end on a reused stream ID) does
+// not end the call that plays now.
+func TestRxFNLoneOldEnd(t *testing.T) {
+	f := newFNRig()
+	for i := 100; i <= 132; i++ {
+		f.send(0x1111, uint16(i), byte(i))
+	}
+	f.events(t)
+	f.send(0x1111, 125|proto.LastFrame, 0xEE)
+	f.send(0x1111, 133, 133)
+	if got := f.events(t); !slices.Equal(got, []string{"133"}) {
+		t.Errorf("late end: %v, want only 133", got)
+	}
+
+	f = newFNRig() // an earlier call's end, the stream ID used again
+	for i := 0; i <= 10; i++ {
+		fn := uint16(i)
+		if i == 10 {
+			fn |= proto.LastFrame
+		}
+		f.send(0x1111, fn, byte(i))
+	}
+	for i := 0; i <= 20; i++ {
+		f.send(0x1111, uint16(i), byte(100+i))
+	}
+	f.events(t)
+	f.send(0x1111, 10|proto.LastFrame, 10)
+	f.send(0x1111, 21, 121)
+	if got := f.events(t); !slices.Equal(got, []string{"121"}) {
+		t.Errorf("old call's end: %v, want only 121", got)
+	}
+}
+
+// TestRxFNOldCopyAfterRestart: after the count started again, a late copy
+// of the old count (a forward jump to where it stopped, or before it) is not
+// played between the new packets; a packet past where the old count stopped
+// plays; a real gap of lost packets plays once the packets after it
+// confirm it; and after oldWindow packets a jump plays at once again.
+func TestRxFNOldCopyAfterRestart(t *testing.T) {
+	restart := func() *fnRig { // 0 to 24, then the count starts again: 0, 1, 2
+		f := newFNRig()
+		for i := 0; i <= 24; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		for i := 0; i <= 2; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		if got := f.events(t); !slices.Equal(got[len(got)-3:], marks(100, 102)) {
+			t.Fatalf("restart: %v", got)
+		}
+		return f
+	}
+	for _, old := range []uint16{24, 20, 5} {
+		f := restart()
+		f.send(0x1111, old, 0xEE)
+		for i := 3; i <= 6; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		if got, want := f.events(t), marks(103, 106); !slices.Equal(got, want) {
+			t.Errorf("old copy of %d: %v, want %v", old, got, want)
+		}
+	}
+
+	f := restart() // past where the old count stopped: not a copy
+	f.send(0x1111, 25, 125)
+	if got := f.events(t); !slices.Equal(got, []string{"125"}) {
+		t.Errorf("25 after the restart: %v", got)
+	}
+
+	f = restart() // one lost packet (a step of restartGap) plays at once
+	f.send(0x1111, 4, 104)
+	if got := f.events(t); !slices.Equal(got, []string{"104"}) {
+		t.Errorf("one lost: %v", got)
+	}
+
+	f = restart() // 7 lost: held until the packets after it confirm it
+	var lw lockedWriter
+	f.n.SetLogger(slog.New(slog.NewTextHandler(&lw, nil)))
+	f.send(0x1111, 10, 110)
+	f.send(0x1111, 11, 111)
+	if got := f.events(t); len(got) != 0 {
+		t.Fatalf("gap played before confirmed: %v", got)
+	}
+	f.send(0x1111, 12, 112)
+	f.send(0x1111, 13, 113)
+	if got, want := f.events(t), marks(110, 113); !slices.Equal(got, want) {
+		t.Errorf("gap of 7: %v, want %v", got, want)
+	}
+	if strings.Contains(lw.String(), "went back") {
+		t.Errorf("a gap logged as the count going back:\n%s", lw.String())
+	}
+
+	f = restart() // oldWindow packets later a jump plays at once
+	for i := 3; i < oldWindow; i++ {
+		f.send(0x1111, uint16(i), byte(i))
+	}
+	f.events(t)
+	f.send(0x1111, oldWindow+5, 0xAA)
+	if got := f.events(t); !slices.Equal(got, []string{fmt.Sprintf("%d", 0xAA)}) {
+		t.Errorf("jump after the window: %v", got)
+	}
+}
+
 // TestRxFNRejectedEndsCall: packets that are never played do not keep the
 // call alive, and do not hold off another stream.
 func TestRxFNRejectedEndsCall(t *testing.T) {

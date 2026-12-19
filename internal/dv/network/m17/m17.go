@@ -159,6 +159,11 @@ type rxCall struct {
 	haveFN   bool
 	endedFor bool
 	held     []heldPkt // packets behind lastFN that may be the count starting again
+	// After the count started again: where the old count stopped, and for
+	// how many more packets a jump forward to it or before it is taken for
+	// a late copy of the old count (see oldCopy).
+	oldFN   uint16
+	oldLeft int
 }
 
 // heldPkt is a packet held back while it is not known whether the count
@@ -689,7 +694,7 @@ func (n *Net) onStream(p []byte, now time.Time) {
 	}
 	r := n.rx
 	fn := s.Counter()
-	if !r.haveFN || newerFN(fn, r.lastFN) {
+	if !r.haveFN || (newerFN(fn, r.lastFN) && !r.oldCopy(fn)) {
 		r.held = r.held[:0] // the count goes on: what was held was stale
 		n.play(r, fn, &s.Payload, now)
 		if s.Last() {
@@ -700,8 +705,11 @@ func (n *Net) onStream(p []byte, now time.Time) {
 	if !holdRestart(r, fn, &s) {
 		return
 	}
-	n.logger().Info("m17: frame number went back, playing on", "from", r.src,
-		"stream", fmt.Sprintf("%04X", r.stream), "fn", r.lastFN, "to", r.held[0].fn)
+	if back := !newerFN(r.held[0].fn, r.lastFN); back {
+		n.logger().Info("m17: frame number went back, playing on", "from", r.src,
+			"stream", fmt.Sprintf("%04X", r.stream), "fn", r.lastFN, "to", r.held[0].fn)
+		r.oldFN, r.oldLeft = r.lastFN, oldWindow
+	} // else a jump forward after a restart that the packets after it confirmed: a gap
 	held := r.held
 	r.held = nil
 	for i := range held {
@@ -715,6 +723,9 @@ func (n *Net) onStream(p []byte, now time.Time) {
 // play hands the two Codec2 frames of a packet to the sink.
 func (n *Net) play(r *rxCall, fn uint16, payload *[proto.PayloadLen]byte, now time.Time) {
 	r.last = now
+	if r.oldLeft > 0 {
+		r.oldLeft--
+	}
 	r.lastFN, r.haveFN = fn, true
 	if sk := n.sink; sk != nil {
 		for i := 0; i < 2; i++ {
@@ -739,18 +750,37 @@ func newerFN(fn, last uint16) bool {
 
 // restartRun is how many packets counting up from a frame number behind the
 // last one played make it a new start of the count: one or two such
-// packets are duplicates or late arrivals, and are dropped as soon as the old
-// count goes on. Holding them costs 80 ms at the start.
+// packets are taken for duplicates or late arrivals, and are dropped as soon
+// as the old count goes on. Holding them costs 80 ms at the start. This is a
+// guess from the counts alone: restartRun late copies in a row play as a
+// restart, as they look the same.
 const restartRun = 3
 
 // restartGap is the largest step between two held packets that still counts
 // as counting up (a packet lost between them).
 const restartGap = 2
 
-// holdRestart holds a packet whose frame number is not newer than the last
-// one played. It reports whether the held packets now are the count starting
-// again: restartRun of them counting up, or a run ending with the last frame
-// (a short call's end is not lost).
+// oldWindow is for how many packets after the count started again a jump
+// forward to where the old count stopped (or before it) is held as a
+// possible late copy of the old count (see oldCopy).
+const oldWindow = 32
+
+// oldCopy reports whether fn, newer than the last packet played, may be a
+// late copy of the count before it started again: soon after the restart, a
+// jump of more than restartGap that does not pass where the old count
+// stopped. It is held: the next packet of the new count drops it, and a gap
+// of lost packets is confirmed by the packets after it, as a restart.
+func (r *rxCall) oldCopy(fn uint16) bool {
+	return r.oldLeft > 0 && (fn-r.lastFN)&proto.FNMask > restartGap && !newerFN(fn, r.oldFN)
+}
+
+// holdRestart holds a packet that is not to play at once: its frame number
+// is not newer than the last one played, or it may be a late copy of the old
+// count (oldCopy). It reports whether the held packets now are the count
+// starting again: restartRun of them counting up, or a run of 2 ending with
+// the last frame (a short call's end is not lost). A lone packet with the
+// last frame does not end the call: it may be an old call's end arriving
+// late, or the end of an earlier call on a reused stream ID.
 func holdRestart(r *rxCall, fn uint16, s *proto.Stream) bool {
 	if k := len(r.held); k > 0 {
 		step := (fn - r.held[k-1].fn) & proto.FNMask
@@ -762,7 +792,7 @@ func holdRestart(r *rxCall, fn uint16, s *proto.Stream) bool {
 		}
 	}
 	r.held = append(r.held, heldPkt{fn: fn, last: s.Last(), payload: s.Payload})
-	return len(r.held) >= restartRun || s.Last()
+	return len(r.held) >= restartRun || (s.Last() && len(r.held) >= 2)
 }
 
 // ---- TX ----
