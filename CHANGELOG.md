@@ -11,7 +11,7 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 
-- M17: the audio of a received call could stop mid-transmission, on the radio and in the browser, until the next call. Two causes: a reflector that starts the frame number again mid-stream (urfd does when a header is repeated) had every later packet dropped as late, and a pause of about 1.5 s in the packets ended the call in the node while the network still played it, so the rest was dropped (this one could happen on every DV network, DMR, YSF, P25 and NXDN too). Both now keep playing. A frame number that wraps from 32767 to 0 (after about 22 minutes of one transmission) no longer cuts the audio either.
+- M17: the audio of a received call could stop mid-transmission, on the radio and in the browser, until the next call. Two causes: a reflector that starts the frame number again mid-stream (urfd does when a header is repeated) had every later packet dropped as late, and a pause of about 1.5 s in the packets ended the call in the node while the network still played it, so the rest was dropped (this one could happen on every DV network, DMR, YSF, P25 and NXDN too). Both now keep playing: a frame number that goes back is taken as a new start once 3 packets count up from it (their audio is held for that moment, then played), so a single late copy of an old packet is never played again, and packets that are not played no longer keep a silent call open. A frame number that wraps from 32767 to 0 (after about 22 minutes of one transmission) no longer cuts the audio either.
 
 ## [1.7.15] - 2026-12-19
 

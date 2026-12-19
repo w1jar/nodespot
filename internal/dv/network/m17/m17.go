@@ -154,10 +154,19 @@ type rxCall struct {
 	stream   uint16
 	src      string
 	seq      uint32
-	last     time.Time
+	last     time.Time // the last packet played: a call that plays nothing ends
 	lastFN   uint16
 	haveFN   bool
 	endedFor bool
+	held     []heldPkt // packets behind lastFN that may be the count starting again
+}
+
+// heldPkt is a packet held back while it is not known whether the count
+// started again (see holdRestart).
+type heldPkt struct {
+	fn      uint16
+	last    bool
+	payload [proto.PayloadLen]byte
 }
 
 type txCall struct {
@@ -679,44 +688,81 @@ func (n *Net) onStream(p []byte, now time.Time) {
 		n.startRX(&s, now)
 	}
 	r := n.rx
-	r.last = now
 	fn := s.Counter()
-	if r.haveFN {
-		if lateFN(fn, r.lastFN) {
-			return
+	if !r.haveFN || newerFN(fn, r.lastFN) {
+		r.held = r.held[:0] // the count goes on: what was held was stale
+		n.play(r, fn, &s.Payload, now)
+		if s.Last() {
+			n.endRX()
 		}
-		if (fn-r.lastFN)&proto.FNMask >= 0x4000 {
-			n.logger().Info("m17: frame number went back, playing on", "from", r.src,
-				"stream", fmt.Sprintf("%04X", r.stream), "fn", r.lastFN, "to", fn)
-		}
+		return
 	}
+	if !holdRestart(r, fn, &s) {
+		return
+	}
+	n.logger().Info("m17: frame number went back, playing on", "from", r.src,
+		"stream", fmt.Sprintf("%04X", r.stream), "fn", r.lastFN, "to", r.held[0].fn)
+	held := r.held
+	r.held = nil
+	for i := range held {
+		n.play(r, held[i].fn, &held[i].payload, now)
+	}
+	if held[len(held)-1].last {
+		n.endRX()
+	}
+}
+
+// play hands the two Codec2 frames of a packet to the sink.
+func (n *Net) play(r *rxCall, fn uint16, payload *[proto.PayloadLen]byte, now time.Time) {
+	r.last = now
 	r.lastFN, r.haveFN = fn, true
 	if sk := n.sink; sk != nil {
 		for i := 0; i < 2; i++ {
 			d := make([]byte, proto.CodecFrame)
-			copy(d, s.Payload[i*proto.CodecFrame:])
+			copy(d, payload[i*proto.CodecFrame:])
 			f := network.VoiceFrame{Call: r.id, Seq: r.seq, Codec: network.CodecC2, Data: d}
 			n.pend = append(n.pend, func() { sk.Voice(f) })
 			r.seq++
 		}
 	}
-	if s.Last() {
-		n.endRX()
-	}
 }
 
-// lateWindow is how many packets (40 ms each) behind the newest one a
-// packet may be and still count as a duplicate or a late arrival. A frame
-// number further back is the sender starting its count again on the same
-// stream (urfd restarts it at 0 when a header is repeated mid-stream).
-const lateWindow = 32
+// newerFN reports whether frame number fn (15 bits) comes after last: up to
+// half the counter ahead, as the counter wraps from 0x7FFF to 0. A packet
+// that is not newer is a duplicate, a late arrival or the sender counting
+// from a new start on the same stream (urfd starts again at 0 when a header
+// is repeated mid-stream).
+func newerFN(fn, last uint16) bool {
+	ahead := (fn - last) & proto.FNMask
+	return ahead != 0 && ahead < 0x4000
+}
 
-// lateFN reports whether frame number fn (15 bits) is a duplicate of last or
-// a packet that arrived late and is to be dropped. The counter wraps from
-// 0x7FFF to 0, so the distance is taken modulo 0x8000.
-func lateFN(fn, last uint16) bool {
-	back := (last - fn) & proto.FNMask
-	return back < lateWindow
+// restartRun is how many packets counting up from a frame number behind the
+// last one played make it a new start of the count: one or two such
+// packets are duplicates or late arrivals, and are dropped as soon as the old
+// count goes on. Holding them costs 80 ms at the start.
+const restartRun = 3
+
+// restartGap is the largest step between two held packets that still counts
+// as counting up (a packet lost between them).
+const restartGap = 2
+
+// holdRestart holds a packet whose frame number is not newer than the last
+// one played. It reports whether the held packets now are the count starting
+// again: restartRun of them counting up, or a run ending with the last frame
+// (a short call's end is not lost).
+func holdRestart(r *rxCall, fn uint16, s *proto.Stream) bool {
+	if k := len(r.held); k > 0 {
+		step := (fn - r.held[k-1].fn) & proto.FNMask
+		if step == 0 {
+			return false // a duplicate of a held packet
+		}
+		if step > restartGap {
+			r.held = r.held[:0] // not counting up from the held ones: start over from this one
+		}
+	}
+	r.held = append(r.held, heldPkt{fn: fn, last: s.Last(), payload: s.Payload})
+	return len(r.held) >= restartRun || s.Last()
 }
 
 // ---- TX ----
