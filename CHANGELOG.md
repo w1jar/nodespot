@@ -3,6 +3,15 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.16] - 2026-12-19
+
+### Fixed
+
+- DMR, YSF and NXDN with the software AMBE vocoder: a transmission (browser push-to-talk, or an analog radio's audio) no longer starts until the vocoder has answered. Before, a vocoder that did not answer (stopped, or never started) still put a call on the network carrying only silence. The audio from before the first answer is dropped; a frame that misses in the middle of a call is still sent as silence, as before.
+- DMR, YSF and NXDN: a transmission now ends when the software AMBE vocoder stops answering (25 frames in a row), instead of sending silence until you unkey. The node checks the vocoder about once a second and lets you talk again as soon as it answers. Browser push-to-talk shows "ended" with the reason `vocoder`.
+- MMDVM hat with AllStar, EchoLink, P25 or M17: a call from the network is no longer keyed to the radio when the software AMBE vocoder does not answer its first 5 frames. Before, a frame the vocoder did not answer in time counted as coded, so the radio could key up on silence.
+- Browser push-to-talk on DMR, YSF, NXDN, P25 and M17: the audio now only goes to the talkgroup (and slot, and group or private call) that was selected when you pressed the button. Changing the talkgroup while you talk ends the transmission ("ended", reason `mode`) and drops the audio still waiting to go, instead of sending it to the new talkgroup.
+
 ## [1.7.15] - 2026-12-19
 
 ### Added

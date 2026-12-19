@@ -394,6 +394,9 @@ type hatRig struct {
 	now time.Time
 	dvs map[string]*webDV
 	fks map[string]*modetest.Fake
+	// dest: the DMR modes send the browser's audio only to the target
+	// keyed up on (destDV)
+	dest bool
 }
 
 func (h *hatRig) clock() time.Time { h.mu.Lock(); defer h.mu.Unlock(); return h.now }
@@ -419,9 +422,13 @@ func (h *hatRig) talk(o *WebOwner, slot, n int) {
 func (h *hatRig) dv(n string) *webDV { h.mu.Lock(); defer h.mu.Unlock(); return h.dvs[n] }
 
 // newHatRig is a node on a duplex DMR hat (Split when split).
-func newHatRig(t *testing.T, split bool) *hatRig {
+func newHatRig(t *testing.T, split bool) *hatRig { return newHatRigDest(t, split, false) }
+
+// newHatRigDest is newHatRig whose DMR modes, with dest, send the browser's
+// audio only to the target keyed up on (destDV).
+func newHatRigDest(t *testing.T, split, dest bool) *hatRig {
 	t.Helper()
-	h := &hatRig{now: t0, rf: &webRF{slotRF: slotRF{slots: []int{1, 2}}}, dvs: map[string]*webDV{}, fks: map[string]*modetest.Fake{}}
+	h := &hatRig{now: t0, rf: &webRF{slotRF: slotRF{slots: []int{1, 2}}}, dvs: map[string]*webDV{}, fks: map[string]*modetest.Fake{}, dest: dest}
 	mc := &MMDVMConfig{RXFreqHz: 441000000}
 	if split {
 		mc.Split, mc.TXFreqHz = true, 446000000
@@ -441,6 +448,9 @@ func newHatRig(t *testing.T, split bool) *hatRig {
 			if n == mode.BM || n == mode.TGIF {
 				d := &webDV{frameFake: &frameFake{Fake: f, ch: make(chan mode.FrameEvent, 4)}, slots: map[int]mode.Target{}}
 				h.dvs[n] = d
+				if h.dest {
+					return &destDV{webDV: d}, nil
+				}
 				return d, nil
 			}
 			return f, nil

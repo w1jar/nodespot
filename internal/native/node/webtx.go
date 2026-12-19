@@ -5,6 +5,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
@@ -16,7 +17,8 @@ import (
 // time, and every way the browser can go away ends the transmission: the
 // audio socket closing (WebRelease), no frame for webDeadMan, the transmit
 // timeout, a mode switch, a local station on the radio, and the engine
-// stopping.
+// stopping. A DMR, YSF, NXDN, P25 or M17 transmission also ends when its slot
+// is retuned since the keyup, or its AMBE vocoder stops answering.
 
 // Browser transmission states (WebState.PTT).
 const (
@@ -90,6 +92,9 @@ type webTx struct {
 	// agc levels the browser's audio to the mode's network target, as the
 	// radio's audio is (radioAGC); fresh for every transmission.
 	agc audio.AGC
+	// dest is the target the transmission keyed up on, for a mode that
+	// sends only there (webDestSender); nil for another mode.
+	dest *mode.Target
 }
 
 // webSender is a mode that sends the browser's audio on a slot's own
@@ -99,26 +104,54 @@ type webSender interface {
 	EndSlotTx()
 }
 
+// webDestSender is a webSender that sends a slot's audio only while the slot
+// is still on the target the transmission keyed up on, and reports false,
+// sending nothing, once it is not (dv.Mode.SendSlotTo): a retune or an
+// unlink ends the transmission, and its queued audio never reaches the new
+// target.
+type webDestSender interface {
+	SendSlotTo(slot int, dest mode.Target, f audio.Frame) bool
+}
+
+// vocoderDowner is a mode whose AMBE vocoder can stop answering (dv.Mode): a
+// transmission would carry no speech.
+type vocoderDowner interface {
+	VocoderDown() bool
+}
+
+var (
+	_ webDestSender = (*dv.Mode)(nil)
+	_ vocoderDowner = (*dv.Mode)(nil)
+)
+
 // hangTargeter is a mode with a call hang (dv.Mode): the talkgroup a keyup on
 // slot with nothing tuned goes to, or nil.
 type hangTargeter interface {
 	HangTarget(slot int) *mode.Target
 }
 
-func (e *Engine) webSend(in *instance, slot int, f audio.Frame) {
+// webSend sends frame f of transmission w to its mode, and reports false,
+// sending nothing, when the mode's slot is no longer on the target w keyed up
+// on (webDestSender).
+func (e *Engine) webSend(w *webTx, f audio.Frame) bool {
+	in, slot := w.in, w.slot
 	if e.parrotRadio(in.name) {
 		// The Parrot on a DMR hat: its playback is a DMR call (rf.Parrot),
 		// and the mode's own audio path goes nowhere.
 		if p := in.parrotRF.Load(); p != nil {
 			p.SendAudio(e.webParrotSlot(in, slot), f)
 		}
-		return
+		return true
+	}
+	if s, ok := in.m.(webDestSender); ok && w.dest != nil {
+		return s.SendSlotTo(slot, *w.dest, f)
 	}
 	if s, ok := in.m.(webSender); ok {
 		s.SendSlot(slot, f)
-		return
+		return true
 	}
 	in.m.Send(f)
+	return true
 }
 
 func (e *Engine) webEndTx(in *instance) {
@@ -321,7 +354,7 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		}
 		return refuse(WebBusy, WebWhyNet, who)
 	}
-	if v, ok := in.m.(interface{ VocoderDown() bool }); ok && v.VocoderDown() ||
+	if v, ok := in.m.(vocoderDowner); ok && v.VocoderDown() ||
 		e.hatLvl != nil && e.hatLvl.vocMissing.Load() && (ambeMode(in.name) || e.parrotRadio(in.name)) {
 		return refuse(WebDenied, WebWhyVocoder, "")
 	}
@@ -345,6 +378,12 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	}
 	left := int(e.params.txTimeout / time.Second)
 	*w = webTx{owner: o, slot: slot, in: in, q: make([]audio.Frame, 0, webQueueCap), left: left, agc: *audio.NewAGC()}
+	if _, ok := in.m.(webDestSender); ok && !e.parrotRadio(in.name) {
+		// The audio goes only to the target keyed up on: a retune before
+		// it has all gone ends the transmission (stepWeb).
+		d := *tgt
+		w.dest = &d
+	}
 	e.webTalkerLocked(true, tgt, now)
 	e.logf(now, "web push-to-talk: transmitting on %s", in.name)
 	return WebState{PTT: WebTX, Slot: slot, Talker: e.webCallsignLocked(), Left: left}
@@ -460,6 +499,13 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 		e.logf(now, "web push-to-talk: ended: no audio from the browser for %s", webDeadMan)
 		e.webEndLocked(now, WebEnded, WebWhyOther)
 		return false
+	case webVocoderDown(w.in):
+		// The mode ended the call itself (dv.Mode's encoder) rather than
+		// send silence; the browser is told, and may key up again once the
+		// vocoder answers.
+		e.logf(now, "web push-to-talk: ended: the AMBE vocoder stopped answering")
+		e.webEndLocked(now, WebEnded, WebWhyVocoder)
+		return false
 	}
 	if left := int((timeout - now.Sub(w.keyAt) + time.Second - 1) / time.Second); left != w.left {
 		// Once a second: the countdown, and whether the mode is still linked.
@@ -502,9 +548,22 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 		rx, _ := p.agcFor(e.levelPathOf(w.in.name), e.levelCodecOf(w.in.name))
 		w.agc.Process(&f, rx)
 	}
-	e.webSend(w.in, w.slot, f)
+	if !e.webSend(w, f) {
+		// Retuned or unlinked since the keyup: the rest of the audio is
+		// dropped with the transmission.
+		e.logf(now, "web push-to-talk: ended: %s was retuned since the keyup", w.in.name)
+		e.webEndLocked(now, WebEnded, WebWhyMode)
+		return false
+	}
 	w.sent = true
 	return true
+}
+
+// webVocoderDown reports whether in's AMBE vocoder stopped answering
+// (vocoderDowner).
+func webVocoderDown(in *instance) bool {
+	v, ok := in.m.(vocoderDowner)
+	return ok && v.VocoderDown()
 }
 
 // webCallsignLocked is who a browser transmission is shown as: the station.
