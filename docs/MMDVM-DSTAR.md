@@ -41,6 +41,16 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   background (at least every 10 seconds) and at once when PTT is refused for
   it, so a stick plugged back in works again with no restart and no call
   needed to wake it.
+- **Nothing reaches the reflector until the chip has coded a frame.** The
+  transmission's header waits for its first coded frame. If the other
+  timeslot takes the chip between the key-up and that frame, or later, PTT
+  ends with `pinned`; the reflector gets nothing, or the end of what it had,
+  never a header with no voice or silence passed off as speech. A chip that
+  refuses the D-Star rate (it answers the rate change with an error status)
+  does not code D-Star on that link: PTT ends with `vocoder`, nothing goes to
+  the reflector, the chip is asked once per link (not once per frame), and
+  the refusal neither resets the chip nor puts it down, so DMR on the same
+  chip goes on working.
 - **Receive only for now, like the other non-DMR hat modes.** Calls from the
   radio go to the reflector; reflector calls are not sent to the radio (the
   modem card says why: transmit is off for this hat mode). The transmit path
@@ -119,16 +129,23 @@ tuned: the node has no address for it and says so.
    frame 12, or 43 and 14 on firmware built to send RSSI (two RSSI bytes
    after the frame). The driver strips the RSSI where the frame comes in
    (`hatRXFrame` in `hatrx.go`) and drops a frame of any other length.
-8. **A reflector's reply is checked against what the node asked.** An ACK or
-   NAK echoes the node's callsign and module and the reflector module it was
-   asked for: a reply for another callsign or for a module the node no longer
-   wants (a late ACK or NAK after a retune) is ignored, so it can neither link
-   nor refuse the new module. A reply with a blank module answers the unlink
-   (xlxd answers a DCS unlink with such a NAK) and ends the unlink's wait. A
-   DCS disconnect is the 19-byte packet, with either the node's head (xlxd) or
-   the reflector's: while linked it ends the link ("disconnected by" the
-   reflector), and right after the node's own unlink it is that unlink's
-   answer, so a late one cannot drop the next module.
+8. **A reflector's reply is checked against what the node asked.** Each tune
+   is a session with its own UDP socket (the new one opened before the old
+   one closes, so it gets another port): whatever the reflector still sends
+   for the old module after a retune (a late ACK or NAK, a voice stream, the
+   unlink's echo) goes to the old, closed socket, and can neither link,
+   refuse, play as, nor drop the new module, whatever order it comes in. On
+   the session's own socket an ACK or NAK echoes the node's callsign and
+   module and the reflector module it was asked for: a reply for another
+   callsign or module is ignored. A reply with a blank module answers the
+   unlink (xlxd answers a DCS unlink with such a NAK) and ends the unlink's
+   wait. A DCS disconnect is the 19-byte packet in one of three layouts, and
+   it must name this node and this reflector: the node's head with the
+   reflector at byte 10 (xlxd) or byte 11 (the node's own unlink echoed), or
+   the reflector's head with the node's callsign at byte 11. One for another
+   client, or from another reflector, is ignored. While linked it ends the
+   link ("disconnected by" the reflector), and right after the node's own
+   unlink it is that unlink's answer.
 
 ## What the tests prove and what they do not
 
@@ -139,13 +156,21 @@ target, a lost signal ending the call, the transmit header and superframe
 numbering, DExtra and DCS link, keepalive, relink and unlink, and the host
 list parsing and lookup. Also: both receive layouts (with and without RSSI),
 a late ACK, NAK or unlink echo for the old module after a retune (DExtra and
-DCS) leaving the new module connecting and then linking on its own ACK, a
-blank-module NAK ending the unlink's wait, both DCS disconnect layouts ending
-a link while another client's is ignored, D-Star audio never reaching the
+DCS) leaving the new module connecting and then linking on its own ACK, an
+unlink echo for the old module before or after the new module's ACK leaving
+it linked while the reflector's own disconnect still ends it, a DCS voice
+stream for the old module neither linking the new one nor playing, a
+blank-module NAK ending the unlink's wait, the DCS disconnect layouts ending
+a link while one for another client or reflector is ignored, D-Star audio
+never reaching the
 analog radio in either direction (nor keying it), nothing decoded with no
 listener, Listen tagged with the mode's slot, and PTT refused with `vocoder`
 without a chip and `pinned` while the chip is pinned elsewhere, then accepted
-once the chip is back.
+once the chip is back. With the AMBE-3000 emulator: a chip that refuses the
+D-Star rate asked once and never reset for it while DMR frames work in
+between, and with the mode and node stand-ins, PTT ending (`pinned`,
+`vocoder`) with nothing sent to the reflector when the chip is taken after
+the key-up or refuses D-Star, and ending once when it is taken mid-call.
 
 Not proved: that a real MMDVM hat (MMDVM_HS and others) accepts and decodes
 these frames, in which of the two layouts, that real XRF, XLX and DCS

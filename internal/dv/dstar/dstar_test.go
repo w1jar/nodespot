@@ -128,8 +128,40 @@ func TestFor(t *testing.T) {
 			t.Errorf("For(%q, %q) = %v", c.p, c.call, got)
 		}
 	}
-	if !IsDCSDisconnect(DCSUnlink("N0CALL B", Target{DCS, "DCS001", 'C'})) || IsDCSDisconnect(DExtraUnlink("N0CALL B")) {
-		t.Fatal("IsDCSDisconnect")
+}
+
+// Codex finding: a DCS disconnect with the reflector's head but another
+// client's callsign at 11 dropped the node. Both ends of each layout count.
+func TestDCSDisconnectFor(t *testing.T) {
+	refl := Target{DCS, "DCS001", 'C'}
+	revHead := func(client string) []byte { // the reflector's head, the client at 11
+		return DCSUnlink("DCS001 C", Target{DCS, client, 'B'})
+	}
+	for _, c := range []struct {
+		name string
+		p    []byte
+		want bool
+	}{
+		{"xlxd", []byte("N0CALL  B\x00DCS001  \x00"), true},
+		{"xlxd, another client", []byte("N0XYZ   B\x00DCS001  \x00"), false},
+		{"xlxd, another module of the node", []byte("N0CALL  C\x00DCS001  \x00"), false},
+		{"xlxd, another reflector", []byte("N0CALL  B\x00DCS002  \x00"), false},
+		{"unlink echoed", DCSUnlink("N0CALL B", refl), true},
+		{"unlink echoed, another reflector", DCSUnlink("N0CALL B", Target{DCS, "DCS002", 'C'}), false},
+		{"reflector head", revHead("N0CALL"), true},
+		{"reflector head, another client", revHead("N0XYZ"), false},
+		{"reflector head, a longer callsign", revHead("N0CALLX"), false},
+		{"another reflector's head", DCSUnlink("DCS002 C", Target{DCS, "N0CALL", 'B'}), false},
+		{"another module's head", DCSUnlink("DCS001 D", Target{DCS, "N0CALL", 'B'}), false},
+		{"DExtra unlink", DExtraUnlink("N0CALL B"), false},
+		{"short", []byte("N0CALL  B\x00DCS001  "), false},
+	} {
+		if len(c.p) != 19 && c.name != "DExtra unlink" && c.name != "short" {
+			t.Fatalf("%s: test packet is %d bytes", c.name, len(c.p))
+		}
+		if got := DCSDisconnectFor(c.p, "N0CALL B", refl); got != c.want {
+			t.Errorf("%s: DCSDisconnectFor(%q) = %v", c.name, c.p, got)
+		}
 	}
 }
 

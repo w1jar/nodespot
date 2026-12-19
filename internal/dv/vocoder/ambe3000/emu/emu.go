@@ -23,6 +23,10 @@ type Chip struct {
 	// NoParity, when set, makes the chip's answers carry no parity field
 	// (parity mode off).
 	NoParity atomic.Bool
+	// BadParity, when set, damages the parity of the answers to frames (a
+	// noisy line); BadParityNext damages that many and then stops.
+	BadParity     atomic.Bool
+	BadParityNext atomic.Int64
 	// Delay, when set, holds the answers to frames this long (ServeUDP
 	// only): a slow chip.
 	Delay atomic.Int64
@@ -51,8 +55,9 @@ type Chip struct {
 	mu   sync.Mutex
 	rate string // "", "dmr" or "dstar"
 	// Resets, Encodes and Decodes count what the chip was asked; RateDMR
-	// and RateDStar the rates it was set to.
-	Resets, Encodes, Decodes, RateDMR, RateDStar atomic.Int64
+	// and RateDStar the rates it was set to; Refused the rate changes it
+	// refused.
+	Resets, Encodes, Decodes, RateDMR, RateDStar, Refused atomic.Int64
 }
 
 const (
@@ -146,6 +151,7 @@ func (c *Chip) Handle(p []byte) []byte {
 			st := byte(0)
 			if !ok {
 				st = 1
+				c.Refused.Add(1)
 			}
 			return c.packet(0x00, 0x0A, st)
 		}
@@ -200,6 +206,9 @@ func (c *Chip) packet(typ byte, body ...byte) []byte {
 		var x byte
 		for _, b := range p[1:] {
 			x ^= b
+		}
+		if (typ == 0x01 || typ == 0x02) && (c.BadParity.Load() || c.BadParityNext.Load() > 0 && c.BadParityNext.Add(-1) >= 0) {
+			x ^= 0x5A
 		}
 		p = append(p, x)
 	}

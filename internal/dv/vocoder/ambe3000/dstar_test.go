@@ -148,12 +148,50 @@ func TestDStarRateRefused(t *testing.T) {
 	if err := c.WaitReady(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.DecodeDStar(context.Background(), dstarFrameOf(1)); err == nil {
-		t.Fatal("a D-Star frame worked on a chip without the D-Star rate")
+	if _, err := c.DecodeDStar(context.Background(), dstarFrameOf(1)); !errors.Is(err, vocoder.ErrUnsupported) {
+		t.Fatalf("a D-Star frame on a chip without the D-Star rate: %v", err)
 	}
 	checkDMR(t, c, 3)
 	if chip.Rate() != "dmr" {
 		t.Fatalf("rate %q", chip.Rate())
+	}
+	// A D-Star call on it: every frame fails at once, the chip is asked for
+	// the rate no more, and the refusals are no failure of the link (no
+	// reset, no down), while DMR frames go on working in between.
+	var pcm [vocoder.PCMSamples]int16
+	for i := range 60 {
+		start := time.Now()
+		_, err := c.EncodeDStar(context.Background(), &pcm)
+		if !errors.Is(err, vocoder.ErrUnsupported) {
+			t.Fatalf("D-Star frame %d: %v", i, err)
+		}
+		if d := time.Since(start); d > 50*time.Millisecond {
+			t.Fatalf("D-Star frame %d took %s", i, d)
+		}
+		if _, err := c.DecodeDStar(context.Background(), dstarFrameOf(i)); !errors.Is(err, vocoder.ErrUnsupported) {
+			t.Fatalf("D-Star decode %d: %v", i, err)
+		}
+		if i%10 == 0 {
+			checkDMR(t, c, 4+i/10)
+		}
+	}
+	st := c.Stats()
+	if st.Down || st.Timeouts != 0 || chip.Resets.Load() != 1 || chip.Refused.Load() != 1 {
+		t.Fatalf("after a D-Star call: %+v, %d resets, %d refused rate changes", st, chip.Resets.Load(), chip.Refused.Load())
+	}
+	// A new link (a reset) asks once more.
+	c.mu.Lock()
+	s := c.cur
+	c.cur = nil
+	c.mu.Unlock()
+	s.close()
+	if err := c.WaitReady(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	chip.RefuseDStar.Store(false)
+	checkDStar(t, c, 1)
+	if chip.Refused.Load() != 1 {
+		t.Fatalf("%d refused rate changes", chip.Refused.Load())
 	}
 }
 

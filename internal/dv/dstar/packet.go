@@ -95,10 +95,29 @@ func LinkReply(p []byte) Reply {
 // reflector sends to drop a client.
 func IsUnlink(p []byte) bool { return len(p) == 11 && p[9] == ' ' }
 
-// IsDCSDisconnect is true for a 19-byte DCS packet: the DCS unlink's
-// length, which a DCS reflector (xlxd among them) sends to drop a client.
-// Check whose it is with For.
-func IsDCSDisconnect(p []byte) bool { return len(p) == 19 }
+// DCSDisconnectFor is true when p is a 19-byte DCS disconnect that drops
+// client ("N0CALL B") from reflector t. Both its ends are checked: the
+// client the packet is for and the reflector it comes from. Three layouts
+// are known:
+//
+//	xlxd           the client and its module, a zero, the reflector
+//	               (7 places), a space and a zero
+//	DCS unlink     the client head of DCSUnlink, the reflector at 11 (an
+//	               unlink echoed back)
+//	reflector head the reflector with its module ("DCS001 C"), a space, a
+//	               zero, the client's callsign at 11 (7 places, no module)
+func DCSDisconnectFor(p []byte, client string, t Target) bool {
+	if len(p) != 19 || len(client) != CallsignLen {
+		return false
+	}
+	switch {
+	case For(p, client):
+		return Trim(string(p[10:17])) == t.Reflector || Trim(string(p[11:18])) == t.Reflector
+	case For(p, t.Callsign()):
+		return Trim(string(p[11:18])) == Trim(client[:CallsignLen-1])
+	}
+	return false
+}
 
 // For is true when p starts with the link head of call ("N0CALL B" or a
 // reflector's "DCS001 C"): the callsign, padded with spaces or zeros, then

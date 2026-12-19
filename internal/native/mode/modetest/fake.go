@@ -28,6 +28,7 @@ type Fake struct {
 	dir       []mode.DirEntry         // the station directory (SetDirectory)
 	dirLoaded bool
 	onRetune  func(*mode.Target)
+	refused   error // TxRefused, until EndTx
 }
 
 var (
@@ -142,7 +143,23 @@ func (f *Fake) Send(fr audio.Frame) {
 func (f *Fake) EndTx() {
 	f.mu.Lock()
 	f.txEnds++
+	f.refused = nil
 	f.mu.Unlock()
+}
+
+// RefuseTx plays the mode's vocoder refusing the transmission in progress
+// (dv.Mode.TxRefused): TxRefused reports err until EndTx.
+func (f *Fake) RefuseTx(err error) {
+	f.mu.Lock()
+	f.refused = err
+	f.mu.Unlock()
+}
+
+// TxRefused is dv.Mode.TxRefused: what RefuseTx set, until EndTx.
+func (f *Fake) TxRefused() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.refused
 }
 
 // Talking implements mode.Mode.

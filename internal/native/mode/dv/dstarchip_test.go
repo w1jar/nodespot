@@ -3,6 +3,8 @@ package dv
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,18 +20,25 @@ import (
 // fakeChip is an AMBE-3000 stand-in that codes D-Star too: an encode's frame
 // is the first samples' low bytes, a decode's samples are 2000 plus the
 // frame's first byte. failEnc makes every D-Star encode fail; pinned makes
-// every D-Star frame fail as when the chip is pinned to the other timeslot;
-// decodes, if set, counts the D-Star decodes.
+// every D-Star frame fail as when the chip is pinned to the other timeslot,
+// and pin, while it is true; unsupported makes every D-Star encode fail as
+// on a chip that refused the D-Star rate; decodes, if set, counts the D-Star
+// decodes.
 type fakeChip struct {
 	fakeAMBE
-	failEnc bool
-	pinned  bool
-	decodes *atomic.Int32
+	failEnc     bool
+	pinned      bool
+	pin         *atomic.Bool
+	unsupported bool
+	decodes     *atomic.Int32
 }
 
 func (c fakeChip) EncodeDStar(_ context.Context, p *[vocoder.PCMSamples]int16) ([vocoder.DStarBytes]byte, error) {
-	if c.pinned {
+	if c.pinned || c.pin != nil && c.pin.Load() {
 		return [vocoder.DStarBytes]byte{}, vocoder.ErrPinned
+	}
+	if c.unsupported {
+		return [vocoder.DStarBytes]byte{}, fmt.Errorf("%w (the D-Star rate)", vocoder.ErrUnsupported)
 	}
 	if c.failEnc {
 		return [vocoder.DStarBytes]byte{}, vocoder.ErrTimeout
@@ -212,40 +221,108 @@ func TestDStarCanCode(t *testing.T) {
 	}
 }
 
-// A chip pinned to the other timeslot (vocoder.ErrPinned) ends the
-// transmission: no silent frames go out as if it were speech, and the rest of
-// the browser's frames are dropped. The next transmission tries again.
+// A chip pinned to the other timeslot (vocoder.ErrPinned) before the
+// transmission's first frame is coded (the other timeslot took it after the
+// key-up was let through): nothing reaches the network, no header and end
+// with no voice between them, the rest of the browser's frames are dropped,
+// and TxRefused tells the browser's push-to-talk to end. The next
+// transmission tries again. D-Star and DMR.
 func TestChipPinnedEndsTransmission(t *testing.T) {
-	m, fn := startDStar(t, fakeChip{pinned: true})
+	var pin atomic.Bool
+	pin.Store(true)
+	m, fn := startDStar(t, fakeChip{pin: &pin})
 	var f audio.Frame
 	f[0] = 5
 	for i := 0; i < 4; i++ {
 		m.SendSlot(0, f)
 	}
-	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
+	waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), vocoder.ErrPinned) })
 	m.SendSlot(0, f)
 	m.EndSlotTx()
 	time.Sleep(50 * time.Millisecond)
-	if _, starts, voice, ends := fn.snapshot(); len(starts) != 1 || len(voice) != 0 || len(ends) != 1 {
+	if _, starts, voice, ends := fn.snapshot(); len(starts)+len(voice)+len(ends) != 0 {
 		t.Fatalf("pinned D-Star: %d starts, %d frames, %d ends", len(starts), len(voice), len(ends))
+	}
+	if err := m.TxRefused(); err != nil {
+		t.Fatalf("refused after the end: %v", err)
+	}
+	pin.Store(false)
+	m.SendSlot(0, f)
+	m.SendSlot(0, f)
+	m.EndSlotTx()
+	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
+	if _, starts, voice, _ := fn.snapshot(); len(starts) != 1 || len(voice) != 2 {
+		t.Fatalf("D-Star after the pin went: %d starts, %d frames", len(starts), len(voice))
+	}
+	if err := m.TxRefused(); err != nil {
+		t.Fatalf("refused: %v", err)
 	}
 
 	d, n := startSlotsAMBE(t, pinnedAMBE{})
 	for i := 0; i < 4; i++ {
 		d.SendSlot(2, f)
 	}
-	h := recvT(t, n.starts, "start")
-	if c := recvT(t, n.ends, "end"); c != h.Call {
-		t.Fatalf("ended %d, want %d", c, h.Call)
-	}
+	waitFor(t, "refused", func() bool { return errors.Is(d.TxRefused(), vocoder.ErrPinned) })
 	d.EndSlotTx()
 	time.Sleep(50 * time.Millisecond)
 	select {
+	case h := <-n.starts:
+		t.Fatalf("pinned DMR started: %+v", h)
 	case v := <-n.voice:
 		t.Fatalf("pinned DMR sent a frame: %+v", v)
 	case c := <-n.ends:
-		t.Fatalf("ended again: %d", c)
+		t.Fatalf("pinned DMR ended %d", c)
 	default:
+	}
+}
+
+// The chip taken by the other timeslot in the middle of a transmission: it
+// ends on the network once, with no silence after its voice, and TxRefused
+// tells the browser.
+func TestChipPinnedMidTransmission(t *testing.T) {
+	var pin atomic.Bool
+	m, fn := startDStar(t, fakeChip{pin: &pin})
+	var f audio.Frame
+	f[0] = 5
+	m.SendSlot(0, f)
+	m.SendSlot(0, f)
+	waitFor(t, "voice", func() bool { _, _, v, _ := fn.snapshot(); return len(v) == 2 })
+	if err := m.TxRefused(); err != nil {
+		t.Fatalf("refused while coding: %v", err)
+	}
+	pin.Store(true)
+	for i := 0; i < 3; i++ {
+		m.SendSlot(0, f)
+	}
+	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
+	waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), vocoder.ErrPinned) })
+	m.EndSlotTx()
+	time.Sleep(50 * time.Millisecond)
+	if _, starts, voice, ends := fn.snapshot(); len(starts) != 1 || len(voice) != 2 || len(ends) != 1 {
+		t.Fatalf("D-Star pinned away mid-call: %d starts, %d frames, %d ends", len(starts), len(voice), len(ends))
+	}
+}
+
+// A chip that does not code D-Star (vocoder.ErrUnsupported: it refused the
+// D-Star rate): no silent frames go out as if they were speech, nothing
+// reaches the reflector, and TxRefused tells the browser's push-to-talk to
+// end.
+func TestDStarChipUnsupported(t *testing.T) {
+	m, fn := startDStar(t, fakeChip{unsupported: true})
+	var f audio.Frame
+	f[0] = 5
+	for i := 0; i < 5; i++ {
+		m.SendSlot(0, f)
+	}
+	waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), vocoder.ErrUnsupported) })
+	m.SendSlot(0, f)
+	m.EndSlotTx()
+	time.Sleep(50 * time.Millisecond)
+	if _, starts, voice, ends := fn.snapshot(); len(starts)+len(voice)+len(ends) != 0 {
+		t.Fatalf("D-Star on a chip without it: %d starts, %d frames, %d ends", len(starts), len(voice), len(ends))
+	}
+	if err := m.TxRefused(); err != nil {
+		t.Fatalf("refused after the end: %v", err)
 	}
 }
 

@@ -593,3 +593,72 @@ func TestRecoverStopsOnClose(t *testing.T) {
 		t.Fatalf("reset after Close: %d -> %d", resets, chip.Resets.Load())
 	}
 }
+
+// Codex follow-up finding: an answer with a damaged parity cleared the
+// failure counts before it was read, so damage that went on never put the
+// vocoder down (30 damaged answers: Frames 30, Down false, one reset). A
+// damaged answer now fails as a lost one does: a few cost only their
+// frames; more reopen the link every reopenAfter frames, put the vocoder
+// down after DownAfter, and then reset it no faster than the backoff.
+func TestDamagedAnswers(t *testing.T) {
+	chip, addr := startUDP(t)
+	c := New(Config{Server: addr})
+	var downs atomic.Int32
+	c.OnChange = func(d bool) {
+		if d {
+			downs.Add(1)
+		}
+	}
+	defer c.Close()
+	ctx := context.Background()
+	checkFrames(t, c, 1)
+
+	chip.BadParityNext.Store(2)
+	for i := 0; i < 2; i++ {
+		if _, err := c.Decode(ctx, frameOf(i)); !errors.Is(err, errParity) {
+			t.Fatalf("damaged answer %d: %v", i, err)
+		}
+	}
+	checkFrames(t, c, 2)
+	if st := c.Stats(); st.Frames != 4 || st.Timeouts != 2 || st.Down || chip.Resets.Load() != 1 {
+		t.Fatalf("after 2 damaged answers: %+v, %d resets", st, chip.Resets.Load())
+	}
+
+	// Damage that goes on, with a frame every 20 ms.
+	chip.BadParity.Store(true)
+	tk := time.NewTicker(20 * time.Millisecond)
+	defer tk.Stop()
+	for start := time.Now(); time.Since(start) < 3*time.Second; {
+		<-tk.C
+		if _, err := c.Decode(ctx, frameOf(3)); err == nil {
+			t.Fatal("a damaged answer was taken")
+		}
+	}
+	st := c.Stats()
+	if !st.Down || downs.Load() == 0 || st.Frames != 4 {
+		t.Fatalf("damage that goes on: %+v, %d downs", st, downs.Load())
+	}
+	// reopenAfter frames a link until DownAfter (4 resets), then one more
+	// a second after (the next gap is 2 s); a little slack for slow runs.
+	quick := int64(vocoder.DownAfter/reopenAfter - 1)
+	if r := chip.Resets.Load() - 1; r < quick || r > quick+2 {
+		t.Fatalf("%d resets in 3 s of damaged answers, want %d to %d", r, quick, quick+2)
+	}
+
+	// The line clean again: frames work after the next reset.
+	chip.BadParity.Store(false)
+	deadline := time.Now().Add(recoverMax / 2)
+	for {
+		<-tk.C
+		if _, err := c.Decode(ctx, frameOf(4)); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no frame %v after the damage stopped: %+v", recoverMax/2, c.Stats())
+		}
+	}
+	if st := c.Stats(); st.Down {
+		t.Fatalf("down after a frame worked: %+v", st)
+	}
+	checkFrames(t, c, 5)
+}

@@ -1,10 +1,13 @@
 package node
 
 import (
+	"errors"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
@@ -32,7 +35,7 @@ const (
 const (
 	WebWhyRF      = "rf"      // the radio is receiving a local station
 	WebWhyNet     = "net"     // a network caller is talking
-	WebWhyVocoder = "vocoder" // the software AMBE vocoder is missing, or the mode's chip (D-Star)
+	WebWhyVocoder = "vocoder" // the software AMBE vocoder is missing, or the mode's chip (D-Star), or the chip does not code it
 	WebWhyPinned  = "pinned"  // the AMBE-3000 chip is pinned to the other timeslot
 	WebWhyMode    = "mode"    // no mode (or no link) on that slot, or it changed
 	WebWhyTarget  = "target"  // the slot has no selected talkgroup or target (statics only)
@@ -99,6 +102,16 @@ type webSender interface {
 	SendSlot(slot int, f audio.Frame)
 	EndSlotTx()
 }
+
+// txRefuser is a mode whose vocoder can refuse its transmission in progress
+// (dv.Mode): the AMBE-3000 chip taken by the other timeslot after the key-up
+// was let through, or a rate the chip does not code. The transmission ended
+// there, and the browser's ends with it.
+type txRefuser interface {
+	TxRefused() error
+}
+
+var _ txRefuser = (*dv.Mode)(nil)
 
 // hangTargeter is a mode with a call hang (dv.Mode): the talkgroup a keyup on
 // slot with nothing tuned goes to, or nil.
@@ -470,6 +483,17 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 		e.logf(now, "web push-to-talk: ended: no audio from the browser for %s", webDeadMan)
 		e.webEndLocked(now, WebEnded, WebWhyOther)
 		return false
+	}
+	if r, ok := w.in.m.(txRefuser); ok && w.sent {
+		if err := r.TxRefused(); err != nil {
+			why := WebWhyVocoder
+			if errors.Is(err, vocoder.ErrPinned) {
+				why = WebWhyPinned
+			}
+			e.logf(now, "web push-to-talk: ended: %v", err)
+			e.webEndLocked(now, WebEnded, why)
+			return false
+		}
 	}
 	if left := int((timeout - now.Sub(w.keyAt) + time.Second - 1) / time.Second); left != w.left {
 		// Once a second: the countdown, and whether the mode is still linked.

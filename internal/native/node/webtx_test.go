@@ -2,12 +2,14 @@ package node
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
@@ -104,6 +106,51 @@ func TestWebTxToTheNetworkOnly(t *testing.T) {
 	}
 	if len(l.C) != 0 {
 		t.Fatal("the web audio reached Listen")
+	}
+}
+
+// The mode's vocoder refused the browser's transmission after it was let
+// through (dv.Mode.TxRefused): the AMBE chip taken by the other timeslot, or
+// a rate the chip does not code. The push-to-talk ends at once, the browser
+// is told why, and nothing of it is left: its frames go nowhere, the talker
+// ends, and the next key-up works once the vocoder does.
+func TestWebTxEndsWhenTheVocoderRefuses(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		why  string
+	}{
+		{"pinned", vocoder.ErrPinned, WebWhyPinned},
+		{"unsupported", fmt.Errorf("%w (the D-Star rate)", vocoder.ErrUnsupported), WebWhyVocoder},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, bm := webRig(t)
+			o := NewWebOwner()
+			wantWeb(t, g.e.WebKey(o, 0), WebTX, "")
+			g.webTalk(o, 0, 20)
+			lastWeb(o)
+			bm.RefuseTx(tc.err)
+			g.webTalk(o, 0, 1)
+			wantWeb(t, lastWeb(o), WebEnded, tc.why)
+			sent := len(bm.Sent())
+			g.webTalk(o, 0, 5)
+			if n := len(bm.Sent()) - sent; n != 0 {
+				t.Fatalf("%d frames after the end", n)
+			}
+			if _, _, _, ends := bm.Counts(); ends != 1 {
+				t.Fatalf("EndTx %d times", ends)
+			}
+			if h := g.e.Heard(1); len(h) != 1 || h[0].End.IsZero() {
+				t.Fatalf("talker %+v", h)
+			}
+			g.e.WebUnkey(o)
+			wantWeb(t, g.e.WebKey(o, 0), WebTX, "")
+			g.webTalk(o, 0, 10)
+			if st := lastWeb(o); st.PTT == WebEnded {
+				t.Fatalf("the next transmission ended: %+v", st)
+			}
+			g.e.WebUnkey(o)
+		})
 	}
 }
 

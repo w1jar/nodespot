@@ -33,12 +33,12 @@ const (
 	// reopenAfter consecutive failed frames close the link; the next frame
 	// opens it again and resets the chip.
 	reopenAfter = 5
-	// downBackoff is the minimum gap between attempts to open the link while
-	// the vocoder is down.
+	// downBackoff is the first gap between attempts to open the link while
+	// the vocoder is down; it doubles with each attempt, up to recoverMax,
+	// until a frame works again.
 	downBackoff = time.Second
-	// recoverMax is the longest gap between the attempts the client makes on
-	// its own while the vocoder is down (they start at downBackoff and
-	// double).
+	// recoverMax is the longest gap between attempts while the vocoder is
+	// down.
 	recoverMax = 10 * time.Second
 	// recoverPoll is how often recover looks whether an attempt has ended.
 	recoverPoll = 250 * time.Millisecond
@@ -134,7 +134,12 @@ type Client struct {
 	frames   atomic.Uint64
 	timeouts atomic.Uint64
 	down     atomic.Bool
-	consec   atomic.Int64
+	// consec counts the frames failed since the last one that worked; a
+	// reset does not clear it, only a frame does.
+	consec atomic.Int64
+	// gap is the gap between attempts to open the link while down (0 is
+	// downBackoff); a frame that works clears it.
+	gap atomic.Int64
 }
 
 // New returns a client for the chip cfg names. Nothing is opened yet.
@@ -171,6 +176,7 @@ func (c *Client) Reconfigure(cfg Config) {
 		c.info = Info{}
 		c.gen++
 		c.lastTry = time.Time{}
+		c.gap.Store(0)
 	}
 	c.mu.Unlock()
 	if moved && s != nil {
@@ -234,16 +240,15 @@ func (c *Client) Stats() vocoder.Stats {
 func (c *Client) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
 	c.enc.Lock()
 	defer c.enc.Unlock()
-	reply, err := c.roundTrip(ctx, rateIsDMR, typeChannel, speechPacket(pcm))
-	if reply == nil {
+	var f72 [9]byte
+	err := c.roundTrip(ctx, rateIsDMR, typeChannel, speechPacket(pcm), func(p []byte) (err error) {
+		f72, err = parseChannel(p)
+		return err
+	})
+	if err != nil {
 		if errors.Is(err, errTimeout) {
 			err = nil
 		}
-		return vocoder.SilenceAMBE, err
-	}
-	f72, err := parseChannel(reply)
-	if err != nil {
-		c.failed()
 		return vocoder.SilenceAMBE, err
 	}
 	f, _ := dmr.DecodeAMBE(f72)
@@ -256,17 +261,21 @@ func (c *Client) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocode
 	c.dec.Lock()
 	defer c.dec.Unlock()
 	f72 := [9]byte(dmr.EncodeAMBE(dmr.AMBE(f)))
-	reply, err := c.roundTrip(ctx, rateIsDMR, typeSpeech, channelPacket(&f72))
-	if reply == nil {
+	return c.decode(ctx, rateIsDMR, &f72)
+}
+
+// decode converts f72 at rate r to PCM (Decode, DecodeDStar).
+func (c *Client) decode(ctx context.Context, r rate, f72 *[9]byte) ([vocoder.PCMSamples]int16, error) {
+	var pcm [vocoder.PCMSamples]int16
+	err := c.roundTrip(ctx, r, typeSpeech, channelPacket(f72), func(p []byte) (err error) {
+		pcm, err = parseSpeech(p)
+		return err
+	})
+	if err != nil {
 		if errors.Is(err, errTimeout) {
 			err = vocoder.ErrTimeout
 		}
 		return [vocoder.PCMSamples]int16{}, err
-	}
-	pcm, err := parseSpeech(reply)
-	if err != nil {
-		c.failed()
-		return pcm, err
 	}
 	return pcm, nil
 }
@@ -277,16 +286,15 @@ func (c *Client) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocode
 func (c *Client) EncodeDStar(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.DStarBytes]byte, error) {
 	c.enc.Lock()
 	defer c.enc.Unlock()
-	reply, err := c.roundTrip(ctx, rateIsDStar, typeChannel, speechPacket(pcm))
-	if reply == nil {
+	var f [vocoder.DStarBytes]byte
+	err := c.roundTrip(ctx, rateIsDStar, typeChannel, speechPacket(pcm), func(p []byte) (err error) {
+		f, err = parseChannel(p)
+		return err
+	})
+	if err != nil {
 		if errors.Is(err, errTimeout) {
 			err = vocoder.ErrTimeout
 		}
-		return [vocoder.DStarBytes]byte{}, err
-	}
-	f, err := parseChannel(reply)
-	if err != nil {
-		c.failed()
 		return [vocoder.DStarBytes]byte{}, err
 	}
 	return f, nil
@@ -298,25 +306,18 @@ func (c *Client) EncodeDStar(ctx context.Context, pcm *[vocoder.PCMSamples]int16
 func (c *Client) DecodeDStar(ctx context.Context, f [vocoder.DStarBytes]byte) ([vocoder.PCMSamples]int16, error) {
 	c.dec.Lock()
 	defer c.dec.Unlock()
-	reply, err := c.roundTrip(ctx, rateIsDStar, typeSpeech, channelPacket(&f))
-	if reply == nil {
-		if errors.Is(err, errTimeout) {
-			err = vocoder.ErrTimeout
-		}
-		return [vocoder.PCMSamples]int16{}, err
-	}
-	pcm, err := parseSpeech(reply)
-	if err != nil {
-		c.failed()
-		return pcm, err
-	}
-	return pcm, nil
+	return c.decode(ctx, rateIsDStar, &f)
 }
 
 var errTimeout = errors.New("ambe3000: no answer in time")
 
 // errRefused is a rate change the chip answered with an error status.
 var errRefused = errors.New("the chip refused it")
+
+// unsupported is the error of a frame at rate r, which the chip refused.
+func unsupported(r rate) error {
+	return fmt.Errorf("%w (the %s rate)", vocoder.ErrUnsupported, r)
+}
 
 // sessionAt is the open link with the chip at rate r, switching the rate
 // first when it is another; unlock ends the frame's hold on the rate.
@@ -332,6 +333,9 @@ func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
 			return s, c.rmu.RUnlock, nil
 		}
 		c.rmu.RUnlock()
+		if s.refuses(r) {
+			return nil, nil, unsupported(r)
+		}
 		c.rmu.Lock()
 		err = s.setRate(r)
 		if err != nil && !errors.Is(err, errRefused) {
@@ -346,8 +350,22 @@ func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
 			c.drop(s, err)
 		}
 		c.rmu.Unlock()
+		if errors.Is(err, errRefused) && r != rateIsDMR {
+			// A chip that refuses the D-Star rate does not code D-Star:
+			// not a failure of the link (no reset, no down), and not asked
+			// again on this link, so every frame of a D-Star call fails at
+			// once (vocoder.ErrUnsupported) while DMR frames go on. A new
+			// link (a reset) asks once more.
+			if s.refused(r) {
+				c.logf("AMBE vocoder refuses the rate; it is not used for it", "rate", r.String(), "at", s.where)
+			}
+			return nil, nil, fmt.Errorf("%w: %w", unsupported(r), err)
+		}
 		if errors.Is(err, errRefused) {
-			c.failedOn(s) // the chip answered: the link is fine
+			// The DMR rate, which the chip took when the link opened: a
+			// chip that refuses it now is not working, and a reset puts it
+			// right.
+			c.failedOn(s)
 			return nil, nil, err
 		}
 		if err != nil {
@@ -359,15 +377,18 @@ func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
 	}
 }
 
-// roundTrip sends req with the chip at rate r and waits for the packet of
-// type want that answers it. A nil reply is a failure, counted.
-func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte) ([]byte, error) {
+// roundTrip sends req with the chip at rate r, waits for the packet of type
+// want that answers it and hands it to take, which reads it. Only an answer
+// take reads is a frame that worked: one it cannot read (damaged: the
+// parity, the length) fails like one that never came, so damage that goes
+// on reopens the link and puts the vocoder down. A failure is counted.
+func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte, take func([]byte) error) error {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	s, unlock, err := c.sessionAt(r)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer unlock()
 	if c.testGap != nil {
@@ -379,17 +400,17 @@ func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte) (
 		// An earlier request's answer may still come: this one is not sent,
 		// lest that answer be taken for its own. Not a failure of the link.
 		c.timeouts.Add(1)
-		return nil, errTimeout
+		return errTimeout
 	case answerOverdue:
 		// Lost, or later still: the link is reopened, with a reset, and the
 		// answer can come only on the old one.
 		c.timeouts.Add(1)
 		c.reopen(s, "AMBE vocoder answer lost, reopening")
-		return nil, errTimeout
+		return errTimeout
 	}
 	if err := s.l.write(req); err != nil {
 		c.failedOn(s)
-		return nil, err
+		return err
 	}
 	c.mu.Lock()
 	timeout := c.cfg.Timeout
@@ -397,25 +418,44 @@ func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte) (
 	t := time.NewTimer(timeout)
 	defer t.Stop()
 	select {
-	case r := <-w.ch:
+	case p := <-w.ch:
+		if err := take(p); err != nil {
+			c.failedOn(s)
+			return err
+		}
 		s.fails.Store(0)
 		c.frames.Add(1)
 		c.consec.Store(0)
+		c.gap.Store(0)
 		if c.down.CompareAndSwap(true, false) && c.OnChange != nil {
 			c.OnChange(false)
 		}
-		return r, nil
+		return nil
 	case <-t.C:
 		w.giveUp()
 		c.failedOn(s)
-		return nil, errTimeout
+		return errTimeout
 	case <-ctx.Done():
 		w.giveUp()
-		return nil, ctx.Err()
+		return ctx.Err()
 	case <-s.done:
 		c.failedOn(s)
-		return nil, errClosed
+		return errClosed
 	}
+}
+
+// nextGap is the gap before the next attempt to open the link while down.
+func (c *Client) nextGap() time.Duration {
+	g := time.Duration(c.gap.Load())
+	if g <= 0 {
+		g = downBackoff
+	}
+	return g
+}
+
+// tried (mu held, down) doubles the gap after an attempt starts.
+func (c *Client) tried() {
+	c.gap.Store(int64(min(2*c.nextGap(), recoverMax)))
 }
 
 // watch waits for s's reader to stop. A link that ends on its own (a stick
@@ -466,15 +506,13 @@ func (c *Client) setDown() {
 
 // recover tries to open the link and reset the chip while the vocoder is
 // down, until it is up again or the client is closed: an attempt starts a
-// gap after the last one ended, the gap doubling from downBackoff to
-// recoverMax. Without it only a frame would try (session), and a node whose
+// gap (nextGap) after the last one ended. Without it only a frame would try (session), and a node whose
 // only use of the chip is a browser's PTT, refused while the vocoder is
 // down, would not see the chip come back. An open link whose frames keep
 // failing (down, and still current) is closed first: the reset of a new one
 // is the test.
 func (c *Client) recover(quit chan struct{}) {
-	gap := downBackoff
-	t := time.NewTimer(gap)
+	t := time.NewTimer(c.nextGap())
 	defer t.Stop()
 	for {
 		select {
@@ -488,7 +526,7 @@ func (c *Client) recover(quit chan struct{}) {
 			c.mu.Unlock()
 			return
 		}
-		next := time.Until(c.lastTry.Add(gap))
+		next := time.Until(c.lastTry.Add(c.nextGap()))
 		var stale *session
 		switch {
 		case c.opening:
@@ -498,7 +536,7 @@ func (c *Client) recover(quit chan struct{}) {
 			c.opening = true
 			c.lastTry = time.Now()
 			go c.openBackground(c.cfg, c.gen)
-			gap = min(2*gap, recoverMax)
+			c.tried()
 			next = recoverPoll
 		}
 		c.mu.Unlock()
@@ -560,8 +598,8 @@ func (c *Client) logf(msg string, args ...any) {
 }
 
 // session is the open link. With none it starts opening one in the
-// background (not more often than downBackoff while down) and answers
-// ErrStarting, or ErrDown while down: a frame never waits for a reset.
+// background (while down, not before nextGap) and answers ErrStarting, or
+// ErrDown while down: a frame never waits for a reset.
 func (c *Client) session() (*session, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -572,9 +610,12 @@ func (c *Client) session() (*session, error) {
 		return nil, errClosed
 	}
 	down := c.down.Load()
-	if !c.opening && (!down || time.Since(c.lastTry) >= downBackoff) {
+	if !c.opening && (!down || time.Since(c.lastTry) >= c.nextGap()) {
 		c.opening = true
 		c.lastTry = time.Now()
+		if down {
+			c.tried()
+		}
 		go c.openBackground(c.cfg, c.gen)
 	}
 	if down {
@@ -615,7 +656,11 @@ func (c *Client) openBackground(cfg Config, gen int) {
 	default:
 		go c.watch(s)
 		c.logf("AMBE vocoder ready", "at", cfg.Where(), "chip", info.ProdID, "version", info.Version)
-		c.consec.Store(0)
+		// Up, so that a frame (a PTT refused while down among them) tries
+		// the chip; the failed frames are not forgotten until one works,
+		// so a chip that answers its reset but keeps failing frames goes
+		// down again at the next failure, and is reset no faster than
+		// nextGap allows.
 		if c.down.CompareAndSwap(true, false) && c.OnChange != nil {
 			c.OnChange(false)
 		}
@@ -712,9 +757,20 @@ type session struct {
 	spc   waiter // answers to decodes (speech packets)
 	fails atomic.Int32
 	rate  atomic.Int32  // the chip's rate (a rate); changed under Client.rmu
+	nope  atomic.Uint32 // the rates the chip refused on this link (a bit per rate)
 	done  chan struct{} // closed when the reader stops
 	err   error         // why the reader stopped; read after done
 	once  sync.Once
+}
+
+// refuses reports whether the chip refused rate r on this link.
+func (s *session) refuses(r rate) bool { return s.nope.Load()&(1<<uint(r)) != 0 }
+
+// refused notes that the chip refused rate r on this link; it reports
+// whether that is news.
+func (s *session) refused(r rate) bool {
+	bit := uint32(1) << uint(r)
+	return s.nope.Or(bit)&bit == 0
 }
 
 func (s *session) waiter(typ byte) *waiter {

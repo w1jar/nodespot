@@ -24,6 +24,11 @@
 // linked falls back to connecting when nothing has come from the reflector
 // for timeout_ms (30 s). Tune and Unlink send the unlink packet first.
 //
+// Each Tune is a session with a UDP socket of its own, opened before the
+// last one is closed: a packet from the reflector for an earlier session
+// (a late ACK, NAK, unlink echo or voice for the module tuned away from)
+// goes to that session's closed port and never reaches the new one.
+//
 // # RX
 //
 // A stream (one stream ID) is a call: CallHeader.Src is the MY callsign,
@@ -167,7 +172,9 @@ type Net struct {
 
 	mu         sync.Mutex
 	sink       network.Sink
-	conn       *net.UDPConn
+	running    bool         // Run is up: a session may open a socket
+	conn       *net.UDPConn // the session's socket
+	readers    sync.WaitGroup
 	tgt        *link
 	addr       *net.UDPAddr
 	gen        uint64
@@ -182,8 +189,7 @@ type Net struct {
 	rx         *rxCall
 	tx         *txCall
 	nextID     uint64
-	discAck    chan struct{}
-	discOwed   bool // an unlink was sent and its answer has not come
+	discAck    chan struct{} // set from the unlink to the session's end
 	pend       []func()
 	delivering bool
 }
@@ -256,35 +262,16 @@ func (n *Net) send(b []byte) {
 	}
 }
 
-// Run opens the socket and keeps the link until ctx ends.
+// Run keeps the link until ctx ends. The session's socket opens with the
+// first link request.
 func (n *Net) Run(ctx context.Context, s network.Sink) error {
-	conn, err := net.ListenUDP("udp", &net.UDPAddr{})
-	if err != nil {
-		return fmt.Errorf("dstar: %w", err)
-	}
 	n.mu.Lock()
-	n.sink, n.conn = s, conn
+	n.sink, n.running = s, true
 	if n.tgt == nil {
 		n.setLogin(ctl.LoginOff, "")
 	}
 	n.next = time.Time{}
 	n.unlock()
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		buf := make([]byte, 2048)
-		for {
-			l, from, err := conn.ReadFromUDP(buf)
-			if err != nil {
-				if ctx.Err() != nil || errors.Is(err, net.ErrClosed) {
-					return
-				}
-				continue
-			}
-			n.onPacket(from, buf[:l], time.Now())
-		}
-	}()
 
 	t := time.NewTicker(n.tick)
 	defer t.Stop()
@@ -294,15 +281,51 @@ func (n *Net) Run(ctx context.Context, s network.Sink) error {
 			n.discAndWait(context.Background())
 			n.mu.Lock()
 			n.dropLink()
-			n.conn = nil
+			n.closeConn()
+			n.running = false
 			n.setLogin(ctl.LoginOff, "")
 			n.unlock()
-			conn.Close()
-			<-done
+			n.readers.Wait()
 			return nil
 		case now := <-t.C:
 			n.housekeeping(ctx, now)
 		}
+	}
+}
+
+// openConn (mu held) opens the session's socket and its reader.
+func (n *Net) openConn() error {
+	c, err := net.ListenUDP("udp", &net.UDPAddr{})
+	if err != nil {
+		return err
+	}
+	n.conn = c
+	n.readers.Add(1)
+	go n.read(c)
+	return nil
+}
+
+// closeConn (mu held) closes the session's socket; its reader ends.
+func (n *Net) closeConn() {
+	if n.conn != nil {
+		n.conn.Close()
+		n.conn = nil
+	}
+}
+
+// read passes what comes on c to onPacket until c is closed.
+func (n *Net) read(c *net.UDPConn) {
+	defer n.readers.Done()
+	buf := make([]byte, 2048)
+	for {
+		l, from, err := c.ReadFromUDP(buf)
+		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			continue
+		}
+		n.onPacket(c, from, buf[:l], time.Now())
 	}
 }
 
@@ -357,11 +380,13 @@ func resolve(ctx context.Context, host string, port int) (*net.UDPAddr, error) {
 	return &net.UDPAddr{IP: ips[0].IP, Port: port}, nil
 }
 
-// dropLink (mu held) forgets the link without telling the reflector.
+// dropLink (mu held) forgets the link without telling the reflector. The
+// caller closes the session's socket.
 func (n *Net) dropLink() {
 	n.endRX()
 	n.tx = nil
 	n.tgt, n.addr, n.st = nil, nil, stIdle
+	n.discAck = nil
 	n.gen++
 }
 
@@ -380,7 +405,9 @@ func (n *Net) pollPacket() []byte {
 }
 
 // discAndWait sends the unlink when a link is up or being set up and waits
-// up to disc_wait_ms for the reflector's reply. It does not change the state.
+// up to disc_wait_ms for the reflector's reply. It does not change the state;
+// the caller drops the link next, and until then anything the reflector
+// sends to drop it answers the unlink.
 func (n *Net) discAndWait(ctx context.Context) {
 	n.mu.Lock()
 	if n.addr == nil || n.conn == nil || n.tgt == nil || (n.st != stLinked && n.st != stConnecting) {
@@ -389,7 +416,6 @@ func (n *Net) discAndWait(ctx context.Context) {
 	}
 	ch := make(chan struct{}, 1)
 	n.discAck = ch
-	n.discOwed = true
 	if n.tgt.tgt.Proto == proto.DCS {
 		n.send(proto.DCSUnlink(n.self, n.tgt.tgt))
 	}
@@ -402,12 +428,10 @@ func (n *Net) discAndWait(ctx context.Context) {
 	case <-t.C:
 	case <-ctx.Done():
 	}
-	n.mu.Lock()
-	n.discAck = nil
-	n.mu.Unlock()
 }
 
-// Tune links to t, unlinking first.
+// Tune links to t, unlinking first. The new session's socket opens before
+// the old one closes, so it cannot get the old one's port.
 func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	l, err := n.resolveTarget(t)
 	if err != nil {
@@ -416,7 +440,15 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	n.discAndWait(ctx)
 	now := time.Now()
 	n.mu.Lock()
+	old := n.conn
+	n.conn = nil
 	n.dropLink()
+	if n.running {
+		n.openConn() //nolint:errcheck // housekeeping tries again and reports it
+	}
+	if old != nil {
+		old.Close()
+	}
 	n.tgt = &l
 	n.st = stConnecting
 	n.backoff, n.tries, n.next = n.ackTO, 0, now
@@ -432,6 +464,7 @@ func (n *Net) Unlink(ctx context.Context) error {
 	n.discAndWait(ctx)
 	n.mu.Lock()
 	n.dropLink()
+	n.closeConn()
 	n.setLogin(ctl.LoginOff, "")
 	n.unlock()
 	return nil
@@ -442,7 +475,7 @@ func (n *Net) housekeeping(ctx context.Context, now time.Time) {
 	if n.rx != nil && now.Sub(n.rx.last) > n.rxTO {
 		n.endRX()
 	}
-	if n.tgt == nil || (n.st != stConnecting && n.st != stLinked) {
+	if n.tgt == nil || (n.st != stConnecting && n.st != stLinked) || n.discAck != nil {
 		n.unlock()
 		return
 	}
@@ -483,6 +516,14 @@ func (n *Net) housekeeping(ctx context.Context, now time.Time) {
 		}
 		n.addr = a
 	}
+	if n.conn == nil && n.running {
+		if err := n.openConn(); err != nil {
+			n.setLogin(ctl.LoginFailed, "cannot open a socket: "+err.Error())
+			n.retryLater(now)
+			n.unlock()
+			return
+		}
+	}
 	n.send(n.linkPacket())
 	if n.tries > 0 {
 		n.setLogin(ctl.LoginPending, ctl.DetailNoReply+n.tgt.name+", retrying")
@@ -506,10 +547,13 @@ func sameAddr(a, b *net.UDPAddr) bool {
 	return a != nil && b != nil && a.Port == b.Port && a.IP.Equal(b.IP)
 }
 
-func (n *Net) onPacket(from *net.UDPAddr, p []byte, now time.Time) {
+// onPacket takes a packet that came on socket c. Only the current
+// session's socket counts: what comes on an earlier one is for a link
+// tuned away from.
+func (n *Net) onPacket(c *net.UDPConn, from *net.UDPAddr, p []byte, now time.Time) {
 	n.mu.Lock()
 	defer n.unlock()
-	if !sameAddr(from, n.addr) || n.tgt == nil {
+	if c != n.conn || !sameAddr(from, n.addr) || n.tgt == nil {
 		return
 	}
 	dcs := n.tgt.tgt.Proto == proto.DCS
@@ -534,9 +578,8 @@ func (n *Net) onPacket(from *net.UDPAddr, p []byte, now time.Time) {
 	case proto.LinkReply(p) != proto.NoReply:
 		n.onLinkReply(p, now)
 		return
-	case proto.IsUnlink(p),
-		dcs && proto.IsDCSDisconnect(p) && (proto.For(p, n.self) || proto.For(p, n.tgt.tgt.Callsign())):
-		n.onUnlink(p)
+	case proto.IsUnlink(p), dcs && proto.DCSDisconnectFor(p, n.self, n.tgt.tgt):
+		n.onUnlink()
 		return
 	case len(p) == 11 && p[9] == n.tgt.tgt.Module && proto.For(p, n.self):
 		// an older DExtra reflector answers a link with the request itself
@@ -570,9 +613,6 @@ func (n *Net) onLinkReply(p []byte, now time.Time) {
 	if p[9] != n.tgt.tgt.Module {
 		return
 	}
-	// a reflector answers in order: an unlink answer not come before the
-	// answer to the link sent after it is lost
-	n.discOwed = false
 	switch r := proto.LinkReply(p); {
 	case r == proto.ACK && n.st == stConnecting:
 		n.setLinked(now)
@@ -585,11 +625,11 @@ func (n *Net) onLinkReply(p []byte, now time.Time) {
 }
 
 // onUnlink (mu held) takes an unlink from the reflector: the answer to
-// this node's own unlink, or the reflector dropping it. Its own unlink
-// echoed back (this node's callsign in it) answers that unlink, even late,
-// after a retune: it does not drop the new link.
-func (n *Net) onUnlink(p []byte) {
-	if n.discAck != nil || (n.discOwed && proto.For(p, n.self)) {
+// this node's own unlink while it waits for one, else the reflector
+// dropping it. A late answer, after a retune, comes on the closed socket
+// of the session it answers.
+func (n *Net) onUnlink() {
+	if n.discAck != nil {
 		n.unlinkAnswered()
 		return
 	}
@@ -601,10 +641,9 @@ func (n *Net) onUnlink(p []byte) {
 	}
 }
 
-// unlinkAnswered (mu held) ends discAndWait's wait; a late answer has
-// nothing to end.
+// unlinkAnswered (mu held) ends discAndWait's wait; an answer that comes
+// with no unlink sent has nothing to end.
 func (n *Net) unlinkAnswered() {
-	n.discOwed = false
 	if n.discAck != nil {
 		select {
 		case n.discAck <- struct{}{}:
