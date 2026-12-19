@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"log/slog"
 	"slices"
 	"sort"
@@ -207,6 +208,9 @@ type Env struct {
 	MD380 string
 	// MD380Timeout bounds one vocoder request (0 = the vocoder default).
 	MD380Timeout time.Duration
+	// AMBE, when set, is the AMBE vocoder every mode shares (an AMBE-3000
+	// chip); MD380 is then not used.
+	AMBE vocoder.AMBE
 	// RFBothSlots is set when the node's duplex MMDVM hat sends both of its
 	// slots to this mode (a DMR network): the login says so, calls of both
 	// slots are delivered, and a call from RF goes out on the slot it came

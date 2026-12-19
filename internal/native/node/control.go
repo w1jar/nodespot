@@ -68,6 +68,7 @@ const (
 	OpRadioLevels   = "radio_levels" // -> radio.Levels
 	OpInputLevel    = "input_level"  // -> InputLevel
 	OpHatForget     = "hat_forget"   // -> HatLevel (empties the DMR leveler's station memory)
+	OpVocoderFree   = "vocoder_free" // -> Status (frees the AMBE chip's pin to a timeslot)
 	OpHatSample     = "hat_sample"   // {action: play|stop} -> HatLevel (the hat leveler's Play sample)
 	OpRadioTune     = "radio_tune"   // {rxVolume?, txVolume?, rxBoost?} -> radio.Levels
 	OpRadioProg     = "radio_program"
@@ -410,6 +411,9 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return e.Levels(), nil
 	case OpInputLevel:
 		return e.InputLevel(), nil
+	case OpVocoderFree:
+		e.ReleaseVocoder()
+		return e.Status(), nil
 	case OpHatForget:
 		h := e.HatForget()
 		if h == nil {

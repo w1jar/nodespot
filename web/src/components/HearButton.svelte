@@ -4,7 +4,7 @@
   import { app } from '../lib/store.svelte';
   import { listen, toggleListen } from '../lib/listen.svelte';
   import { releaseAfterPointer } from '../lib/focusmode';
-  import { hearText, NOVOC_TEXT } from '../lib/listen';
+  import { hearText, novocPopover } from '../lib/listen';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
   import { toastError } from '../lib/toast.svelte';
   import VolumeX from '@lucide/svelte/icons/volume-x';
@@ -14,6 +14,7 @@
   const noVoc = $derived(!!app.node?.radio.vocoderMissing);
   const hear = $derived(listen.slot === slot);
   const text = $derived(hearText({ noVoc, hear }));
+  const pop = $derived(novocPopover(app.node?.vocoder, vocoder.status?.supported !== false));
   let warnOpen = $state(false);
   $effect(() => { if (!noVoc) warnOpen = false; });
   async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
@@ -34,8 +35,8 @@
   </button>
   {#if noVoc && warnOpen}
     <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-left text-sm text-fg shadow-lg" role="group" aria-label="Digital voice needs the vocoder" data-testid="bar-hear-novoc">
-      <p>{NOVOC_TEXT}</p>
-      {#if vocoder.status?.supported !== false}
+      <p>{pop.text}</p>
+      {#if pop.install}
         <button type="button" class="btn btn-primary mt-2 min-h-11" disabled={vocoder.status?.job === 'running'} data-testid="bar-hear-install" onclick={installVoc}>{vocoder.status?.job === 'running' ? 'Installing…' : 'Install the vocoder'}</button>
       {/if}
     </div>

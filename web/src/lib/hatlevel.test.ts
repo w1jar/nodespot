@@ -74,7 +74,7 @@ test('leveler help is short and plain', () => {
   assert.match(HAT_LEVELER_HELP, /BrandMeister, TGIF, Beacon, DMR\+, YSF and NXDN/);
   assert.match(HAT_LEVELER_HELP, /limits sudden loud words/);
   assert.match(HAT_LEVELER_HELP, /Your own calls, parrots and the echo talkgroup are skipped/);
-  assert.equal(HAT_LEVELER_NO_VOCODER, 'Needs the software vocoder.');
+  assert.equal(HAT_LEVELER_NO_VOCODER, 'Needs a vocoder.');
 });
 test('the leveler error names the last call it did not level', () => {
   assert.equal(HAT_LEVELER_FAILED, 'Leveler: the vocoder failed, the last call was not leveled');

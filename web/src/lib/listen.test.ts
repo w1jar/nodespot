@@ -194,3 +194,17 @@ test('oneListener: own message is ignored, not listening does nothing, announce 
   assert.deepEqual(sent, [{ id: 'me' }]);
   assert.doesNotThrow(() => oneListener(null, 'me', () => true, () => {})());
 });
+
+test('novocPopover: install only for the software vocoder the owner has not declined', async () => {
+  const { novocPopover, NOVOC_TEXT } = await import('./listen.ts');
+  assert.deepEqual(novocPopover(undefined), { text: NOVOC_TEXT, install: true });
+  assert.deepEqual(novocPopover({ kind: '' }, false), { text: NOVOC_TEXT, install: false });
+  for (const kind of ['usb', 'server']) {
+    const p = novocPopover({ kind });
+    assert.equal(p.install, false);
+    assert.match(p.text, /AMBE vocoder \(USB stick or AMBEserver\) is not answering/);
+  }
+  const n = novocPopover({ kind: '', noVocoder: true });
+  assert.equal(n.install, false);
+  assert.match(n.text, /Listen needs a vocoder/);
+});

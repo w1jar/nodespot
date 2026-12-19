@@ -13,7 +13,7 @@
   let busy = $state(false);
   const codec = $derived(echoCodec(info));
   const options = $derived(echoCodecOptions(app.node?.radio.preset, app.node?.radio.hatMode));
-  const ambeNote = $derived(codec !== 'plain' && needsVocoder(info, vocoder.status, app.node?.radio.preset));
+  const ambeNote = $derived(codec !== 'plain' && needsVocoder(info, vocoder.status, app.node?.radio.preset, app.node?.vocoder));
   async function setCodec(ev: Event) {
     const el = ev.currentTarget as HTMLSelectElement, v = el.value;
     if (busy || v === codec) return;

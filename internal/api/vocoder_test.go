@@ -168,3 +168,23 @@ func TestVocoderJobStarted(t *testing.T) {
 		t.Fatalf("jobStarted present without a job: %v", raw)
 	}
 }
+
+// Release goes through to the node and answers its status; with the
+// software vocoder there is nothing pinned and no vocoder in the status.
+func TestVocoderRelease(t *testing.T) {
+	t.Parallel()
+	e, _ := newVocoderEnv(t, helper.VocoderStatus{Supported: true})
+	var got map[string]any
+	if c := e.do("admin", "POST", "/api/vocoder/release", nil, &got); c != 200 {
+		t.Fatalf("status %d", c)
+	}
+	if _, ok := got["started"]; !ok {
+		t.Fatalf("not a node status: %v", got)
+	}
+	if _, ok := got["vocoder"]; ok {
+		t.Fatalf("vocoder in the status with the software vocoder: %v", got["vocoder"])
+	}
+	if c := e.do("", "POST", "/api/vocoder/release", nil, nil); c != 401 {
+		t.Fatalf("anonymous: %d", c)
+	}
+}

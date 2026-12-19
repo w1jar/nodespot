@@ -38,7 +38,7 @@
   import { onDestroy, untrack } from 'svelte';
   import StaticsTitle from './StaticsTitle.svelte';
   import { listen, pttArmed, toggleListen } from '../lib/listen.svelte';
-  import { hearText, NOVOC_TEXT } from '../lib/listen';
+  import { hearText, novocPopover } from '../lib/listen';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
   import { loadHttps, mic, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
   import { MIC_HREF } from '../lib/tuning';
@@ -66,6 +66,7 @@
   // Hear in browser: the control in the talker row. One tile at a time.
   // On a DMR, YSF or NXDN hat without the software vocoder digital voice cannot be played; the control stays and explains it (same install action as the vocoder banner).
   const noVoc = $derived(!!node?.radio.vocoderMissing);
+  const pop = $derived(novocPopover(node?.vocoder, vocoder.status?.supported !== false));
   let warnOpen = $state(false);
   let pastCall = $state(''), pastOpen = $state(false); // the call whose past QSOs the dialog lists
   async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
@@ -322,8 +323,8 @@
           </button>
           {#if noVoc && warnOpen}
             <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-sm shadow-lg" role="group" aria-label="Digital voice needs the vocoder" data-testid="slot-hear-novoc">
-              <p>{NOVOC_TEXT}</p>
-              {#if vocoder.status?.supported !== false}
+              <p>{pop.text}</p>
+              {#if pop.install}
                 <button type="button" class="btn btn-primary mt-2 min-h-11" disabled={vocoder.status?.job === 'running'} data-testid="slot-hear-install" onclick={installVoc}>{vocoder.status?.job === 'running' ? 'Installing…' : 'Install the vocoder'}</button>
               {/if}
             </div>

@@ -449,7 +449,7 @@ func TestAnnounceVocoderTimeoutFallsBack(t *testing.T) {
 	if len(rfl.played()) != 0 {
 		t.Errorf("sent %v", rfl.played())
 	}
-	if !strings.Contains(buf.String(), "the software AMBE vocoder did not answer in time") {
+	if !strings.Contains(buf.String(), "the AMBE vocoder did not answer in time") {
 		t.Errorf("log:\n%s", buf.String())
 	}
 	_ = e

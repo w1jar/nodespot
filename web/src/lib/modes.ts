@@ -277,9 +277,11 @@ export function dirty(m: ModeInfo, draft: Record<string, string>): boolean {
 
 /**
  * True when the mode needs the AMBE vocoder and it is not installed and running. v is null until GET /api/vocoder answered.
+ * Never when a chip is configured or the owner chose noVocoder (nv is app.node.vocoder).
  * With the MMDVM hat, DMR frames pass as they are: only the modes a DMR radio reaches through the vocoder (hatVocoder) need it.
  */
-export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?: string): boolean {
+export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?: string, nv?: { kind?: string; noVocoder?: boolean }): boolean {
+  if (nv?.kind || nv?.noVocoder) return false; // an AMBE chip is configured (its trouble is shown elsewhere), or the owner declined a vocoder
   if (isMMDVM(preset) && !m?.hatVocoder) return false;
   return !!m?.needsAmbe && !!v && !(v.installed && v.active);
 }

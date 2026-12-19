@@ -214,3 +214,14 @@ export function hearText(f: { noVoc: boolean; hear: boolean }): string {
 
 /** Digital voice cannot be played on a DMR, YSF or NXDN hat without the software vocoder; the Listen button stays and says so. */
 export const NOVOC_TEXT = "Digital voice can't be played without the vocoder";
+
+/**
+ * The popover of the Listen button when the vocoder is missing or not answering: what it says and whether it offers the install.
+ * With an AMBE chip (USB stick or AMBEserver) the chip is what does not answer, so there is nothing to install; with noVocoder the
+ * owner declined one, so no Install button either. `supported` is the install's own flag (false: this system cannot install it).
+ */
+export function novocPopover(v: { kind?: string; noVocoder?: boolean } | undefined, supported = true): { text: string; install: boolean } {
+  if (v?.kind) return { text: 'The AMBE vocoder (USB stick or AMBEserver) is not answering, so digital voice cannot be played.', install: false };
+  if (v?.noVocoder) return { text: 'Listen needs a vocoder to play digital voice. You chose not to install one.', install: false };
+  return { text: NOVOC_TEXT, install: supported };
+}

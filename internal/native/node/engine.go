@@ -16,6 +16,7 @@ import (
 	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
@@ -213,8 +214,10 @@ type Engine struct {
 	annTokens   func(tokens []string) // tests: sees the words of every announcement
 	annSkipOnce sync.Once             // the "no way to speak on this hat" log line
 	ambeMu      sync.Mutex
-	ambeOwn     *vocoder.MD380 // the vocoder client the engine made (see ambeVocoder)
-	voc2        voc2State      // the second copy's client in Split or on a duplex hat (vocoder2.go), under ambeMu
+	ambeOwn     *vocoder.MD380   // the vocoder client the engine made (see ambeVocoder)
+	ambeHW      *ambe3000.Client // the AMBE chip's client (vocoderhw.go), under ambeMu
+	pin         vocPin           // the timeslot the chip is pinned to, under ambeMu
+	voc2        voc2State        // the second copy's client in Split or on a duplex hat (vocoder2.go), under ambeMu
 	since       time.Time
 	info        radio.Info
 	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
@@ -424,11 +427,24 @@ func (e *Engine) env(c *Config) mode.Env {
 		Now:            e.o.Now,
 		MD380:          md,
 		MD380Timeout:   time.Duration(a.MD380TimeoutMS) * time.Millisecond,
+		AMBE:           e.envAMBE(a),
 	}
 }
 
+// envAMBE is the AMBE chip's client for the modes, nil with the software
+// vocoder (each mode then makes its own client of md380-emu).
+func (e *Engine) envAMBE(a Advanced) vocoder.AMBE {
+	if e.o.AMBE != nil {
+		return nil
+	}
+	if hw := e.hwVocoder(a); hw != nil {
+		return hw
+	}
+	return nil
+}
+
 func sameEnv(a, b mode.Env) bool {
-	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 &&
+	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 && a.AMBE == b.AMBE &&
 		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots && a.RFSlot == b.RFSlot && a.RFSplit == b.RFSplit && a.ESSID == b.ESSID && a.Hat == b.Hat
 }
 

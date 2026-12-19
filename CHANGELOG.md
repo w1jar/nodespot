@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.16] - 2026-12-19
+
+### Added
+
+- Experimental: an AMBE-3000 chip can replace the software vocoder: a USB stick (ThumbDV, DV3000U) or an AMBEserver on the network (UDP port 2460 by default), set in the AMBE vocoder card of Settings › Station › Radio. A stick runs at 460800 baud by default (230400 and 921600 can be chosen). Everything that used the software vocoder uses the chip instead. The chip has one channel, so in Split or on a duplex hat it follows the conversation, like the call hang: the timeslot that uses it first keeps it until 15 minutes after its last use, and the Dashboard shows "Vocoder is pinned to TS2" with a Release button. It was tested against an emulator only, not a real chip yet.
+- A "Never suggest installing a vocoder" setting: the install prompts go away for good. What needs a vocoder still does not work without one.
+
 ## [1.7.15] - 2026-12-19
 
 ### Added

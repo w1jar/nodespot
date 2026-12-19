@@ -277,6 +277,13 @@ func (m *Mode) ambeVocoder() ambeCoder {
 	if m.opt.AMBE != nil {
 		return ambeCoder{v: m.opt.AMBE}
 	}
+	if v := m.env.AMBE; v != nil {
+		c := ambeCoder{v: v}
+		if s, ok := v.(interface{ Stats() vocoder.Stats }); ok {
+			c.stats = s.Stats
+		}
+		return c
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.own == nil {

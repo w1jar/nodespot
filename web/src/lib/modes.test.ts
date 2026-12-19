@@ -627,3 +627,13 @@ test('orderModes: listed modes first in the listed order, the rest in the built-
   assert.deepEqual(names(pickerModes([{ name: 'bm', configured: true }, { name: 'nxdn', configured: true }], ['bm', 'nxdn'], [], ['nxdn'])), ['nxdn', 'bm'], 'the pickers use the order');
   assert.equal(l.length, 4, 'the input is not changed');
 });
+
+test('needsVocoder: never with an AMBE chip configured or noVocoder', () => {
+  const ambe: ModeInfo = { name: 'ysf', title: 'YSF', configured: true, active: false, needsAmbe: true };
+  const off = { installed: false, active: false, needed: ['ysf'], supported: true };
+  assert.equal(needsVocoder(ambe, off, undefined, { kind: 'usb' }), false);
+  assert.equal(needsVocoder(ambe, off, undefined, { kind: 'server' }), false);
+  assert.equal(needsVocoder(ambe, off, undefined, { kind: '', noVocoder: true }), false);
+  assert.equal(needsVocoder(ambe, off, undefined, { kind: '' }), true);
+  assert.equal(needsVocoder(ambe, off, undefined, undefined), true);
+});

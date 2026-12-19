@@ -300,7 +300,7 @@ func (e *Engine) hatSampleSend(ctx context.Context, a rf.Announcement, levelDb f
 			if errors.Is(err, errVocoderSilent) {
 				return err
 			}
-			return fmt.Errorf("the software AMBE vocoder failed: %w", err)
+			return fmt.Errorf("the AMBE vocoder failed: %w", err)
 		}
 		c = &hatSampleClip{levelDb: levelDb, frames: frames}
 		e.mu.Lock()

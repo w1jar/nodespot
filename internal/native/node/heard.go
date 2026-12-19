@@ -203,6 +203,9 @@ const (
 	// Text "call", a call ended and its row in the last-heard list has its
 	// BER and loss.
 	EventRFQuality EventKind = "rfquality"
+	// EventVocoder: the AMBE chip went down or up, or its pin moved or was
+	// released (Status.Vocoder); the status is worth re-reading.
+	EventVocoder EventKind = "vocoder"
 )
 
 // Event is what a control subscriber receives.

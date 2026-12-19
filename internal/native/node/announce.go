@@ -226,9 +226,9 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 	if a.Frames, silent, err = e.hatEncode(e.ctx, a.Slot, frames); err != nil {
 		if e.ctx.Err() == nil {
 			if errors.Is(err, errVocoderSilent) {
-				e.log.Info("announce: not played: the software AMBE vocoder did not answer in time", "mode", name)
+				e.log.Info("announce: not played: the AMBE vocoder did not answer in time", "mode", name)
 			} else {
-				e.log.Info("announce: not played: the software AMBE vocoder failed: " + err.Error())
+				e.log.Info("announce: not played: the AMBE vocoder failed: " + err.Error())
 			}
 		}
 		fallback()
@@ -265,7 +265,7 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 // errVocoderSilent is hatEncode's error when the vocoder answered most of the
 // clip's voiced frames with SilenceAMBE: the vocoder client's answer to a
 // timeout, with no error.
-var errVocoderSilent = errors.New("the software AMBE vocoder did not answer in time")
+var errVocoderSilent = errors.New("the AMBE vocoder did not answer in time")
 
 // hatEncode encodes frames with the software AMBE vocoder for a call on the
 // hat on slot, after announceLeadIn frames of silence. silent is how many voiced

@@ -39,7 +39,7 @@ export async function doTap(f: Favorite, radioSlot?: SlotNumber) {
   try {
     await api.select(f.mode, targetBody(f.target, { ...(f.label && f.label !== f.target ? { name: f.label } : {}), ...(sl ? { slot: sl } : {}) }));
     toast(`${modeTitle(f.mode, app.modes)}: connecting to ${f.label || f.target}${radioSlot ? ` on ${tsName(radioSlot)}` : ''}`);
-    if (needsVocoder(app.modes.find((m) => m.name === f.mode), vocoder.status, app.node?.radio.preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000);
+    if (needsVocoder(app.modes.find((m) => m.name === f.mode), vocoder.status, app.node?.radio.preset, app.node?.vocoder)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000);
   } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
 }
 
@@ -52,7 +52,7 @@ export async function switchMode(slot: 0 | SlotNumber, name: string): Promise<bo
   try {
     const next = !name && !slot ? await stopActive() : (await api.select(name, slot ? { slot } : undefined), '');
     toast(name ? (slot ? `${modeTitle(name, app.modes)} on ${tsName(slot)}` : `${modeTitle(name, app.modes)} is active`) : slot ? `${tsName(slot)} stopped` : next ? `${stopped || 'Mode'} stopped, ${modeTitle(next, app.modes)} is active` : stopped ? `${stopped} stopped` : 'No mode is active');
-    if (name && needsVocoder(app.modes.find((m) => m.name === name), vocoder.status, app.node?.radio.preset)) toast('No voice until the AMBE vocoder is installed.', 'info', 7000);
+    if (name && needsVocoder(app.modes.find((m) => m.name === name), vocoder.status, app.node?.radio.preset, app.node?.vocoder)) toast('No voice until the AMBE vocoder is installed.', 'info', 7000);
     return true;
   } catch (e) { toastError(e); return false; } finally { slotUi.busy = ''; }
 }

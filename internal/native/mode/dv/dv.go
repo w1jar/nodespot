@@ -307,6 +307,9 @@ func (m *Mode) vocoder() vocoder.AMBE {
 	if m.opt.AMBE != nil {
 		return m.opt.AMBE
 	}
+	if m.env.AMBE != nil {
+		return m.env.AMBE
+	}
 	if m.ambe == nil {
 		addr := m.env.MD380
 		if addr == "" {

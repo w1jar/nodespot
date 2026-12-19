@@ -29,6 +29,10 @@ var ErrDown = errors.New("vocoder: the software AMBE vocoder is down")
 // silence. Encode still returns SilenceAMBE and a nil error on a timeout.
 var ErrTimeout = errors.New("vocoder: the software AMBE vocoder did not answer in time")
 
+// ErrPinned is returned (with silence) for a frame of one timeslot while the
+// one-channel AMBE chip is pinned to the other timeslot's conversation.
+var ErrPinned = errors.New("vocoder: the AMBE vocoder is in use on the other timeslot")
+
 // MD380 is a client of md380-emu's headerless UDP protocol: encode is 320
 // bytes (160 s16 LE samples) out and 7 bytes in; decode is 7 out and 320 in.
 //

@@ -1,0 +1,602 @@
+package ambe3000
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
+)
+
+const (
+	// DefaultTimeout is how long a frame may take: the chip answers in a few
+	// milliseconds, the serial line takes about 7 ms for a speech packet at
+	// 460800 baud (14 at 230400).
+	DefaultTimeout = 100 * time.Millisecond
+	// DefaultBaud is the ThumbDV's speed; some sticks run at 230400. 115200
+	// is too slow: a speech packet would take 28 ms of a 20 ms frame.
+	DefaultBaud = 460800
+	// DefaultPort is AMBEserver's UDP port.
+	DefaultPort = "2460"
+
+	// resetWait is how long the chip may take to answer a reset with ready;
+	// controlWait any other control packet.
+	resetWait   = 1500 * time.Millisecond
+	controlWait = 500 * time.Millisecond
+	// reopenAfter consecutive failed frames close the link; the next frame
+	// opens it again and resets the chip.
+	reopenAfter = 5
+	// downBackoff is the minimum gap between attempts to open the link while
+	// the vocoder is down.
+	downBackoff = time.Second
+	// syncZeros, sent to a stick before its reset, is longer than the
+	// longest packet.
+	syncZeros = 350
+)
+
+// ErrDown is returned (with silence) while the vocoder is down: the chip
+// could not be opened or set up, or stopped answering.
+var ErrDown = errors.New("ambe3000: the AMBE vocoder is down")
+
+// ErrStarting is returned (with silence) while the link is being opened and
+// the chip set up, in the background.
+var ErrStarting = errors.New("ambe3000: the AMBE vocoder is starting")
+
+var errClosed = errors.New("ambe3000: link closed")
+
+// Config says where the chip is: Device (a serial port, such as
+// /dev/ttyUSB0) at Baud, or Server, an AMBEserver's host:port (the port
+// defaults to 2460). Exactly one of Device and Server is set.
+type Config struct {
+	Device  string
+	Baud    int
+	Server  string
+	Timeout time.Duration
+}
+
+// Where is the chip's place for logs and the UI: the device or the server.
+func (c Config) Where() string {
+	if c.Device != "" {
+		return c.Device
+	}
+	return c.Server
+}
+
+// Normalized is c with the defaults filled in (the timeout, the baud, the
+// server's port).
+func (c Config) Normalized() Config {
+	if c.Timeout <= 0 {
+		c.Timeout = DefaultTimeout
+	}
+	if c.Device != "" && c.Baud == 0 {
+		c.Baud = DefaultBaud
+	}
+	if c.Server != "" {
+		if _, _, err := net.SplitHostPort(c.Server); err != nil {
+			c.Server = net.JoinHostPort(strings.Trim(c.Server, "[]"), DefaultPort)
+		}
+	}
+	return c
+}
+
+// Info is what the chip says about itself after a reset.
+type Info struct {
+	ProdID  string
+	Version string
+}
+
+// Client is a vocoder.AMBE on an AMBE-3000. It opens the link and sets the
+// chip up on first use, and again after it failed.
+type Client struct {
+	// OnChange, if set before first use, is called when the down state
+	// flips (from a request's goroutine or the one opening the link).
+	OnChange func(down bool)
+	// Log, if set before first use, gets one line per link change (opened
+	// with the chip's product ID, failed, closed).
+	Log func(msg string, args ...any)
+
+	mu      sync.Mutex // guards cfg, cur, opening, gen, lastTry, info, tries, lastErr
+	cfg     Config
+	cur     *session
+	opening bool
+	gen     int // changed by Reconfigure and Close: an open under an older one is dropped
+	lastTry time.Time
+	info    Info
+	tries   int   // open attempts finished
+	lastErr error // why the last one failed
+	closed  bool  // Close was called: nothing is opened again
+
+	enc sync.Mutex // one encode in flight
+	dec sync.Mutex // one decode in flight
+
+	frames   atomic.Uint64
+	timeouts atomic.Uint64
+	down     atomic.Bool
+	consec   atomic.Int64
+}
+
+// New returns a client for the chip cfg names. Nothing is opened yet.
+func New(cfg Config) *Client { return &Client{cfg: cfg.Normalized()} }
+
+// Start opens the link and sets the chip up in the background, if it is not
+// open or opening, so the first call does not wait for the reset.
+func (c *Client) Start() { _, _ = c.session() }
+
+// Config is the client's configuration.
+func (c *Client) Config() Config {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cfg
+}
+
+// Info is what the chip said at the last reset (empty before one).
+func (c *Client) Info() Info {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.info
+}
+
+// Reconfigure changes the chip's place and the timeout (a settings change).
+// A changed place closes the link; the next frame opens the new one.
+func (c *Client) Reconfigure(cfg Config) {
+	cfg = cfg.Normalized()
+	c.mu.Lock()
+	moved := cfg.Device != c.cfg.Device || cfg.Baud != c.cfg.Baud || cfg.Server != c.cfg.Server
+	c.cfg = cfg
+	s := c.cur
+	if moved {
+		c.cur = nil
+		c.info = Info{}
+		c.gen++
+		c.lastTry = time.Time{}
+	}
+	c.mu.Unlock()
+	if moved && s != nil {
+		s.close()
+	}
+}
+
+// Close closes the link for good: every request after it fails.
+func (c *Client) Close() error {
+	c.mu.Lock()
+	s := c.cur
+	c.cur = nil
+	c.gen++
+	c.closed = true
+	c.mu.Unlock()
+	if s != nil {
+		s.close()
+	}
+	return nil
+}
+
+// WaitReady opens the link and sets the chip up if needed, and waits until
+// it is ready, an attempt to open it failed (the error) or ctx ends.
+func (c *Client) WaitReady(ctx context.Context) error {
+	c.mu.Lock()
+	start := c.tries
+	c.mu.Unlock()
+	for {
+		_, err := c.session()
+		if err == nil {
+			return nil
+		}
+		if errors.Is(err, errClosed) {
+			return err
+		}
+		c.mu.Lock()
+		tries, opening, lastErr := c.tries, c.opening, c.lastErr
+		c.mu.Unlock()
+		if tries > start && !opening {
+			return fmt.Errorf("%w: %v", ErrDown, lastErr)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
+
+// Stats returns the counters.
+func (c *Client) Stats() vocoder.Stats {
+	return vocoder.Stats{Frames: c.frames.Load(), Timeouts: c.timeouts.Load(), Down: c.down.Load()}
+}
+
+// Encode converts PCM to an AMBE+2 frame. On a timeout it returns
+// vocoder.SilenceAMBE and a nil error (the timeout is counted in Stats), as
+// the software vocoder's client does.
+func (c *Client) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
+	c.enc.Lock()
+	defer c.enc.Unlock()
+	reply, err := c.roundTrip(ctx, typeChannel, speechPacket(pcm))
+	if reply == nil {
+		if errors.Is(err, errTimeout) {
+			err = nil
+		}
+		return vocoder.SilenceAMBE, err
+	}
+	f72, err := parseChannel(reply)
+	if err != nil {
+		c.failed()
+		return vocoder.SilenceAMBE, err
+	}
+	f, _ := dmr.DecodeAMBE(f72)
+	return f, nil
+}
+
+// Decode converts an AMBE+2 frame to PCM. On a timeout it returns silence
+// and vocoder.ErrTimeout (counted in Stats).
+func (c *Client) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	c.dec.Lock()
+	defer c.dec.Unlock()
+	f72 := [9]byte(dmr.EncodeAMBE(dmr.AMBE(f)))
+	reply, err := c.roundTrip(ctx, typeSpeech, channelPacket(&f72))
+	if reply == nil {
+		if errors.Is(err, errTimeout) {
+			err = vocoder.ErrTimeout
+		}
+		return [vocoder.PCMSamples]int16{}, err
+	}
+	pcm, err := parseSpeech(reply)
+	if err != nil {
+		c.failed()
+		return pcm, err
+	}
+	return pcm, nil
+}
+
+var errTimeout = errors.New("ambe3000: no answer in time")
+
+// roundTrip sends req and waits for the packet of type want that answers
+// it. A nil reply is a failure, counted.
+func (c *Client) roundTrip(ctx context.Context, want byte, req []byte) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s, err := c.session()
+	if err != nil {
+		return nil, err
+	}
+	w := s.waiter(want)
+	if err := s.l.write(req); err != nil {
+		c.failedOn(s)
+		return nil, err
+	}
+	c.mu.Lock()
+	timeout := c.cfg.Timeout
+	c.mu.Unlock()
+	t := time.NewTimer(timeout)
+	defer t.Stop()
+	select {
+	case r := <-w.ch:
+		s.fails.Store(0)
+		c.frames.Add(1)
+		c.consec.Store(0)
+		if c.down.CompareAndSwap(true, false) && c.OnChange != nil {
+			c.OnChange(false)
+		}
+		return r, nil
+	case <-t.C:
+		w.giveUp()
+		c.failedOn(s)
+		return nil, errTimeout
+	case <-ctx.Done():
+		w.giveUp()
+		return nil, ctx.Err()
+	case <-s.done:
+		c.failedOn(s)
+		return nil, errClosed
+	}
+}
+
+// watch waits for s's reader to stop. A link that ends on its own (a stick
+// pulled out) puts the vocoder down at once, idle or not; the next frame
+// opens it again. A link the client closed is no longer current: nothing to do.
+func (c *Client) watch(s *session) {
+	<-s.done
+	c.mu.Lock()
+	lost := c.cur == s
+	if lost {
+		c.cur = nil
+		c.lastTry = time.Now()
+	}
+	c.mu.Unlock()
+	if !lost {
+		return
+	}
+	s.close()
+	c.logf("AMBE vocoder link lost", "at", s.where)
+	if c.down.CompareAndSwap(false, true) && c.OnChange != nil {
+		c.OnChange(true)
+	}
+}
+
+// failed counts a failed frame.
+func (c *Client) failed() {
+	c.timeouts.Add(1)
+	if c.consec.Add(1) >= vocoder.DownAfter && c.down.CompareAndSwap(false, true) && c.OnChange != nil {
+		c.OnChange(true)
+	}
+}
+
+// failedOn counts a failed frame on s and closes s after reopenAfter in a
+// row, so the next frame starts again from a reset.
+func (c *Client) failedOn(s *session) {
+	c.failed()
+	if s.fails.Add(1) < reopenAfter {
+		return
+	}
+	c.mu.Lock()
+	if c.cur == s {
+		c.cur = nil
+	}
+	c.mu.Unlock()
+	s.close()
+	c.logf("AMBE vocoder not answering, reopening", "at", s.where)
+}
+
+func (c *Client) logf(msg string, args ...any) {
+	if c.Log != nil {
+		c.Log(msg, args...)
+	}
+}
+
+// session is the open link. With none it starts opening one in the
+// background (not more often than downBackoff while down) and answers
+// ErrStarting, or ErrDown while down: a frame never waits for a reset.
+func (c *Client) session() (*session, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.cur != nil {
+		return c.cur, nil
+	}
+	if c.closed {
+		return nil, errClosed
+	}
+	down := c.down.Load()
+	if !c.opening && (!down || time.Since(c.lastTry) >= downBackoff) {
+		c.opening = true
+		c.lastTry = time.Now()
+		go c.openBackground(c.cfg, c.gen)
+	}
+	if down {
+		return nil, ErrDown
+	}
+	return nil, ErrStarting
+}
+
+// openBackground opens the link of cfg and sets the chip up; a failure puts
+// the vocoder down.
+func (c *Client) openBackground(cfg Config, gen int) {
+	s, info, err := open(cfg)
+	c.mu.Lock()
+	stale := gen != c.gen
+	c.opening = false
+	c.lastTry = time.Now() // the backoff runs from the end of an attempt
+	if !stale {
+		c.tries++
+		c.lastErr = err
+		if err == nil {
+			c.cur, c.info = s, info
+		}
+	}
+	c.mu.Unlock()
+	switch {
+	case stale:
+		if s != nil {
+			s.close()
+		}
+	case err != nil:
+		c.logf("AMBE vocoder failed to start", "at", cfg.Where(), "err", err)
+		if c.down.CompareAndSwap(false, true) && c.OnChange != nil {
+			c.OnChange(true)
+		}
+	default:
+		go c.watch(s)
+		c.logf("AMBE vocoder ready", "at", cfg.Where(), "chip", info.ProdID, "version", info.Version)
+		c.consec.Store(0)
+		if c.down.CompareAndSwap(true, false) && c.OnChange != nil {
+			c.OnChange(false)
+		}
+	}
+}
+
+// waiter is where the reader puts the answers of one kind: late counts the
+// requests that gave up waiting, whose answers are thrown away when they
+// come, so a late answer is never taken for a later request's. A late mark
+// lapses lateFor after the last give-up: by then the answer was lost (a
+// dropped UDP datagram), and keeping the mark would throw away the answer of
+// every request after it.
+type waiter struct {
+	ch        chan []byte
+	mu        sync.Mutex
+	late      int
+	lateUntil time.Time
+}
+
+// lateFor is how long an abandoned request's answer is waited for.
+const lateFor = 250 * time.Millisecond
+
+// put is the reader's: the answer goes to the request waiting for it, or is
+// thrown away when its request gave up.
+func (w *waiter) put(p []byte) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.late > 0 && time.Now().After(w.lateUntil) {
+		w.late = 0
+	}
+	if w.late > 0 {
+		w.late--
+		return
+	}
+	select {
+	case w.ch <- p:
+	default: // nobody waits (an answer to nothing): drop it
+	}
+}
+
+// giveUp is a request's that stops waiting: an answer already there is
+// dropped, else the next one to come is (if it comes within lateFor).
+func (w *waiter) giveUp() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	select {
+	case <-w.ch:
+	default:
+		w.late++
+		w.lateUntil = time.Now().Add(lateFor)
+	}
+}
+
+// session is one open link with its reader.
+type session struct {
+	l     link
+	where string
+	ctl   waiter
+	chn   waiter // answers to encodes (channel packets)
+	spc   waiter // answers to decodes (speech packets)
+	fails atomic.Int32
+	done  chan struct{} // closed when the reader stops
+	once  sync.Once
+}
+
+func (s *session) waiter(typ byte) *waiter {
+	switch typ {
+	case typeChannel:
+		return &s.chn
+	case typeSpeech:
+		return &s.spc
+	}
+	return &s.ctl
+}
+
+// open opens the link of cfg, starts its reader and sets the chip up:
+// reset, product ID, version, the DMR rate.
+func open(cfg Config) (*session, Info, error) {
+	var l link
+	var err error
+	if cfg.Device != "" {
+		l, err = openSerial(cfg.Device, cfg.Baud)
+	} else if cfg.Server != "" {
+		l, err = dialUDP(cfg.Server)
+	} else {
+		err = errors.New("no AMBE device or server set")
+	}
+	if err != nil {
+		return nil, Info{}, err
+	}
+	s := &session{l: l, where: cfg.Where(), done: make(chan struct{})}
+	for _, w := range []*waiter{&s.ctl, &s.chn, &s.spc} {
+		w.ch = make(chan []byte, 4)
+	}
+	go s.read()
+	if cfg.Device != "" {
+		// A stick left mid-packet by an earlier run reads the reset as the
+		// rest of that packet: zeros finish it first (the chip skips zeros
+		// between packets).
+		if err := l.write(make([]byte, syncZeros)); err != nil {
+			s.close()
+			return nil, Info{}, err
+		}
+	}
+	info, err := s.setup()
+	if err != nil {
+		s.close()
+		return nil, Info{}, err
+	}
+	return s, info, nil
+}
+
+func (s *session) setup() (Info, error) {
+	var info Info
+	if _, err := s.control(resetWait, fieldReady, fieldReset); err != nil {
+		return info, fmt.Errorf("reset: %w", err)
+	}
+	if b, err := s.control(controlWait, fieldProdID, fieldProdID); err == nil {
+		info.ProdID = cstring(b)
+	}
+	if b, err := s.control(controlWait, fieldVersion, fieldVersion); err == nil {
+		info.Version = cstring(b)
+	}
+	b, err := s.control(controlWait, fieldRateP, append([]byte{fieldRateP}, rateDMR...)...)
+	if err != nil {
+		return info, fmt.Errorf("set the DMR rate: %w", err)
+	}
+	if len(b) < 1 || b[0] != 0 {
+		return info, fmt.Errorf("set the DMR rate: the chip refused it (%x)", b)
+	}
+	return info, nil
+}
+
+// control sends a control packet and waits for the control packet that
+// starts with field want; it returns that field's data.
+func (s *session) control(wait time.Duration, want byte, body ...byte) ([]byte, error) {
+	for len(s.ctl.ch) > 0 {
+		<-s.ctl.ch
+	}
+	if err := s.l.write(controlPacket(body...)); err != nil {
+		return nil, err
+	}
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	for {
+		select {
+		case p := <-s.ctl.ch:
+			b, err := payload(p)
+			if err != nil || len(b) == 0 || b[0] != want {
+				continue // another control packet (a ready after a reset): not ours
+			}
+			return b[1:], nil
+		case <-t.C:
+			return nil, errTimeout
+		case <-s.done:
+			return nil, errClosed
+		}
+	}
+}
+
+// read hands the link's packets to their waiters until the link closes.
+func (s *session) read() {
+	defer close(s.done)
+	var sp splitter
+	buf := make([]byte, 2048)
+	for {
+		n, err := s.l.read(buf)
+		if err != nil {
+			return
+		}
+		if n == 0 {
+			continue
+		}
+		for _, p := range sp.feed(buf[:n]) {
+			s.waiter(p[3]).put(p)
+		}
+	}
+}
+
+// close closes the link and waits a little for the reader to stop, so a
+// link opened next on the same port does not lose bytes to it.
+func (s *session) close() {
+	s.once.Do(func() {
+		_ = s.l.close()
+		select {
+		case <-s.done:
+		case <-time.After(500 * time.Millisecond):
+		}
+	})
+}
+
+func cstring(b []byte) string {
+	if i := bytes.IndexByte(b, 0); i >= 0 {
+		b = b[:i]
+	}
+	return strings.TrimSpace(string(b))
+}
