@@ -52,6 +52,8 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 
 - K4H818 (on main for 1.5.2, experimental, untested on hardware): research and next steps in docs/K4H818.md section 10 "Next round"; full history on branch `try/k4h818` (keep it). COS default is GPIO2 not inverted (as SHARI), CSS off by default, a frequency read-back mismatch is an error. Radio-behavior code (presets, programming, PTT) is main-session work; review line by line.
 
+- DMR Homebrew tunes (1.7.15, owner 2026-12-19): a tuned static on BrandMeister Homebrew and DMR+ is held by voice (Tune hold, default 15 min, restarts on calls with speech, not kerchunks; then the statics play again, nothing sent); dynamics end 15 min after the last keyup; TGIF tunes are not timed (until another tune, TG 4000 or the X); with exactly one static an untuned keyup goes to it.
+
 ## Layout cheat sheet
 
 - `cmd/nodespot` (server, `nodespot admin ...` CLI), `cmd/nodespot-helper` (root helper, fixed ops over a unix socket).
