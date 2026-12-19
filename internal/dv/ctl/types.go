@@ -64,6 +64,7 @@ const (
 	ModeP25    = "P25"
 	ModeNXDN   = "NXDN"
 	ModeM17    = "M17"
+	ModeDStar  = "DSTAR"
 )
 
 // TGIFAddress and TGIFPort are the built-in TGIF master, used when the DMR

@@ -8,23 +8,25 @@ and [MMDVM-P25.md](MMDVM-P25.md).
 
 ## How to turn it on
 
-YSF is refused unless the experimental setting is on. It is named
-`experimentalModes` in `station.radio.mmdvm` of `node.json`, defaults to off,
-and has no switch in the web UI on purpose: the UI shows "YSF (Not tested yet)"
-as a disabled choice. To try it, stop the node, edit `node.json`:
+In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
+**Experimental modes** under **Hat mode**, choose **YSF** and press **Save**.
+The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
+(default off); without it the hat mode shows "YSF (Not tested yet)" as a
+disabled choice. Unticking it switches the hat back to DMR. The same in
+`node.json`:
 
 ```json
 "mmdvm": { "hatMode": "ysf", "experimentalModes": true, "rxFreqHz": 441000000 }
 ```
 
-then start the node. The backend refuses `hatMode: "ysf"` on save without
+The backend refuses `hatMode: "ysf"` on save without
 `experimentalModes`, and a node that loads such a file anyway runs DMR.
 
 ## What was built
 
 | Piece | Where |
 |---|---|
-| Commands `YSF_DATA` 0x10, `YSF_LOST` 0x11, SET_CONFIG mode bit 0x04, SET_MODE 3, free-space field of GET_STATUS, low-deviation flag | `internal/native/radio/mmdvm/command.go`, `hatframes.go` |
+| Commands `YSF_DATA` 0x20, `YSF_LOST` 0x21, SET_CONFIG mode bit 0x04, SET_MODE 3, free-space field of GET_STATUS, low-deviation flag | `internal/native/radio/mmdvm/command.go`, `hatframes.go` |
 | Air frame to network voice and back | `internal/native/radio/mmdvm/hat_ysf.go`, using `internal/dv/ysf` |
 | Hat frames to the RF endpoint and the YSF client | `hatrx.go`, `internal/native/rf` (`Config.Codec`), `Engine.syncRF` |
 | Fake modem with YSF | `internal/native/radio/mmdvm/fake` |
@@ -95,9 +97,9 @@ only prove the encoder and decoder agree with each other.
 
 ## Not verified (assumptions that need the air)
 
-- The command bytes 0x10 and 0x11, the mode bit 0x04, SET_MODE 3 and the space
-  field position were written from memory of the protocol, not checked against a
-  modem. The first test is whether the modem ACKs SET_MODE 3 and reports YSF.
+- The command bytes 0x20 and 0x21 (before 1.8.0 they were wrongly 0x10 and
+  0x11, D-Star's), the mode bit 0x04, SET_MODE 3 and the space field position
+  follow MMDVMHost's command table but are not checked against a modem. The first test is whether the modem ACKs SET_MODE 3 and reports YSF.
 - That the modem wants the sync bytes in `YSF_DATA` (it is assumed to take the
   frame as built, 120 bytes).
 - That a real radio's FICH, CSD and DN frames decode the way the generated ones

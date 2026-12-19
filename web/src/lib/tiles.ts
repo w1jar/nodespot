@@ -1,6 +1,6 @@
 // The Dashboard's radio tiles as plain data, shared by the tiles (SlotCards), the Now Calling bar's Listen buttons and the keeper that stops Listen
 // when its tile goes away (ListenKeeper): one computation, so they always agree. Actions (disconnect, reconnect, follow a caller) are passed in.
-import { effectiveSlot, favoritesInOrder, modeTitle, perSlotActive, slotLocal, slotViews, targetTag, targetText } from './modes.ts';
+import { effectiveSlot, hasModule, favoritesInOrder, modeTitle, perSlotActive, slotLocal, slotViews, targetTag, targetText } from './modes.ts';
 import { canReconnect, modeStatics, orderFavorites, orderTgs, rowIsTarget, slotLine, staticsFit, staticsKnown, targetParts, type SlotLine, type StaticsFit } from './tglist.ts';
 import { duplexFavorites, duplexSlotTiles, isSplit, singleModeSlot, slotCards, splitFavorites, usesSlotText } from './hatsplit.ts';
 import type { BMState, Hang, Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, Talker, Target } from './types';
@@ -68,7 +68,7 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
   /** The label of the favorite that names this target on the mode (the one of this slot first). */
   const favLabel = (mode: string, t: Target | undefined, slot: number): string => {
     if (!t) return '';
-    const fs = favorites.filter((f) => f.mode === mode && rowIsTarget(f.target, t.id, mode === 'm17'));
+    const fs = favorites.filter((f) => f.mode === mode && rowIsTarget(f.target, t.id, hasModule(mode)));
     return (fs.find((f) => effectiveSlot(f.slot) === slot) ?? fs[0])?.label ?? '';
   };
   const parts = (mode: string, slot: number, t: Target | undefined, line: SlotLine | undefined, detail: string | undefined) => ({ ...targetParts(t, { line, detail, bm: mode === 'bm', label: favLabel(mode, t, slot) }), fit: undefined as StaticsFit | undefined });

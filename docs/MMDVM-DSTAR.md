@@ -1,0 +1,121 @@
+# MMDVM hat: D-Star
+
+Status: implemented in software, **not tested on the air and not tried
+against a real reflector**, disabled by default. It was written without a
+D-Star radio, from the MMDVM serial protocol and the reflector protocols.
+This page says what was built, what the tests prove, what they do not, and
+how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
+[MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and
+[MMDVM-P25.md](MMDVM-P25.md).
+
+## What it does
+
+- A D-Star radio talks through the hat to a D-Star reflector: XRF and XLX
+  reflectors over DExtra (UDP 30001), DCS reflectors over DCS (UDP 30051).
+- The voice is not decoded. The radio's D-Star frames (AMBE voice and slow
+  data, 12 bytes every 20 ms) go to the reflector as they are, and the other
+  way. **nodespot** has no D-Star vocoder, so the D-Star mode needs no
+  vocoder and cannot reach anything but a D-Star radio: no AllStar, EchoLink,
+  browser audio, parrot or other mode reaches D-Star, and D-Star reaches no
+  other radio.
+- **Receive only for now, like the other non-DMR hat modes.** Calls from the
+  radio go to the reflector; reflector calls are not sent to the radio (the
+  modem card says why: transmit is off for this hat mode). The transmit path
+  exists and is tested against the fake modem only.
+
+## How to turn it on
+
+1. **Settings, Station, Radio**, MMDVM hat card: tick **Experimental
+   modes** under **Hat mode**, choose **D-Star**, set the receive frequency
+   and press **Save**. Without the checkbox the hat mode is refused. The
+   setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`:
+
+   ```json
+   "mmdvm": { "hatMode": "dstar", "experimentalModes": true, "rxFreqHz": 441000000 }
+   ```
+2. Add the **D-Star** mode in the Dashboard's mode row, check the callsign
+   (required, at most 7 characters) and, under advanced, the **Node module**
+   (default B: the module letter of the node's own "repeater" callsign).
+3. Tune a reflector and module, for example `XRF757 A`, picked from the list
+   or typed. The address comes from the D-Star host lists (below).
+4. Program the radio for a hotspot: RPT1 is your callsign padded to 7 and the
+   node module (`N0CALL  B`), RPT2 the same with G (`N0CALL  G`), UR `CQCQCQ`.
+   The node accepts any module letter in RPT1 and uses it for its replies.
+
+## Host lists
+
+Two Pi-Star lists, downloaded like the others while digital modes are on:
+
+| List | File | Holds |
+|---|---|---|
+| `dextra` | `DExtra_Hosts.txt` | XRF reflectors |
+| `dcs` | `DCS_Hosts.txt` | DCS and XLX reflectors (some marked with a trailing `L`, ignored) |
+
+Each line is the reflector name and its address, tab separated; neither has a
+port. The node uses DExtra port 30001 for XRF and XLX (XLX reflectors are in
+the DCS list but are reached over DExtra) and 30051 for DCS. The D-Star
+picker shows both lists. A reflector that is in neither list cannot be
+tuned: the node has no address for it and says so.
+
+## What was built
+
+| Piece | Where |
+|---|---|
+| Commands `DSTAR_HEADER` 0x10, `DSTAR_DATA` 0x11, `DSTAR_LOST` 0x12, `DSTAR_EOT` 0x13, SET_CONFIG mode bit 0x01, the D-Star free space of GET_STATUS (a header costs 4, a frame 1) | `internal/native/radio/mmdvm/command.go`, `hatframes.go`, `driver.go` |
+| The hat mode: header in, frames in, the transmit header and frame numbering | `internal/native/radio/mmdvm/hat_dstar.go` |
+| Header layout, CRC (CRC-CCITT, X.25), callsigns, sync, targets | `internal/dv/dstar` |
+| The reflector client (DExtra, DCS) | `internal/dv/network/dstar` |
+| The D-Star mode and its targets | `internal/native/mode/dv/spec.go` |
+| Host lists | `internal/hostlists` |
+| Fake modem with D-Star | `internal/native/radio/mmdvm/fake` |
+
+## Implementation choices and the reason for each
+
+1. **Digital to digital only.** A D-Star vocoder (AMBE 2020) is not part of
+   **nodespot**, and the open implementations sound poor. Passing frames
+   through keeps the radio's own audio.
+2. **The radio header decides what is passed on.** A call is passed only when
+   RPT1 is the station callsign (any module), UR is `CQCQCQ` and the header is
+   not a data header. Each refusal is logged with its reason. A header with a
+   bad CRC is still taken (logged at debug), because some radios get it wrong
+   and the callsigns are what matters.
+3. **No routing or link commands from the radio.** UR values such as
+   `XRF757AL` or `       U` are refused and logged: link from the web app.
+4. **No late entry.** A call whose header was missed is not passed on; the
+   next key-up is.
+5. **Transmit (tested on the fake modem only).** The header sent to the radio
+   has the repeater flag, RPT1 and RPT2 the node callsign and module, UR
+   `CQCQCQ` and MY the caller. Frames are renumbered in 21-frame superframes,
+   with the sync pattern at the start of each.
+6. **Hat gain is not applied to D-Star** (it only changes DMR, YSF and NXDN
+   AMBE frames).
+
+## What the tests prove and what they do not
+
+Proved, with the fake modem and an in-process fake reflector: the command
+bytes, the modem's free-space accounting, header parsing and CRC, the
+refusals, a radio call reaching the network with its callsign, suffix and
+target, a lost signal ending the call, the transmit header and superframe
+numbering, DExtra and DCS link, keepalive, relink and unlink, and the host
+list parsing and lookup.
+
+Not proved: that a real MMDVM hat (MMDVM_HS and others) accepts and decodes
+these frames, that real XRF, XLX and DCS reflectors accept the link and the
+callsign form, how a real radio's header looks, audio over the air, and
+transmit.
+
+## How to test it
+
+1. With a D-Star radio near the hat, enable the mode as above and link a
+   quiet reflector module, or an echo module if it has one.
+2. Key up. The log should show the call; the reflector's dashboard should show
+   your callsign. If not, the log says why the call was refused.
+3. Report what the log shows. Transmit to the radio stays off until receive is
+   confirmed.
+
+## Not done yet
+
+- DPlus (REF reflectors).
+- Link and unlink from the radio (UR commands), late entry, slow data
+  (messages, GPS) checks.
+- Transmit to the radio.

@@ -270,7 +270,7 @@ export function callerAria(c: Caller): string {
   return `${callerTitle(c)}${s ? ` on ${s}` : ''}: details`;
 }
 
-const TARGET_LABEL: Record<string, string> = { bm: 'Talkgroup', dmr: 'Talkgroup', tgif: 'Talkgroup', beacon: 'Room', rf: 'Talkgroup', ysf: 'Reflector', p25: 'Reflector', nxdn: 'Reflector', m17: 'Reflector', allstar: 'Node' };
+const TARGET_LABEL: Record<string, string> = { bm: 'Talkgroup', dmr: 'Talkgroup', tgif: 'Talkgroup', beacon: 'Room', rf: 'Talkgroup', ysf: 'Reflector', p25: 'Reflector', nxdn: 'Reflector', m17: 'Reflector', dstar: 'Reflector', allstar: 'Node' };
 
 /** "May 3, 2026, 10:00:05 AM" in the viewer's locale. */
 export function whenText(iso: string | undefined): string {

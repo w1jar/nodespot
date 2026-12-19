@@ -1,7 +1,7 @@
 // Pure helpers of the Dashboard (the radio's front panel): the status bar glyphs and when they ask for a look, the radio tiles' tone, timer and
 // channel strip, the tuner (its mode chips) and the activity list.
 import { evLabel, nodeParts } from './schedules.ts';
-import { rowModes, hasSlots, hasTarget, effectiveSlot, modeChip, modeTitle, slotSuffix, type Chip } from './modes.ts';
+import { rowModes, hasModule, hasSlots, hasTarget, effectiveSlot, modeChip, modeTitle, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { hangText, hasStatics, modeStatics, rowIsTarget, staticsKnown, type TGIFLike } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
@@ -310,7 +310,7 @@ export function backgroundPinTiles(node: Pick<NodeJSON, 'background'> | null | u
  */
 const pinTiles = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): PinTile[] => {
   const same = tiles.filter((c) => c.mode === f.mode);
-  return same.filter((c) => !!c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')
+  return same.filter((c) => !!c.cur && rowIsTarget(f.target, c.cur, hasModule(f.mode))
     && (same.length < 2 || (hasSlots(c.info) ? effectiveSlot(f.slot) : singleModeSlot(c.info)) === c.slot));
 };
 
@@ -321,7 +321,7 @@ export const pinLinked = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: 
 const tunedTalking = (f: Pick<Favorite, 'target'>, c: Pick<PinTile, 'tx' | 'liveTg'>, m17 = false): boolean => !!c.tx && (!c.liveTg || rowIsTarget(f.target, c.liveTg, m17));
 
 /** A pinned favorite transmits when a tile linked to it plays a call to it. */
-export const pinTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinTiles(f, tiles).some((c) => tunedTalking(f, c, f.mode === 'm17'));
+export const pinTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinTiles(f, tiles).some((c) => tunedTalking(f, c, hasModule(f.mode)));
 
 /** The tiles where the favorite's talkgroup is a static of the tile's slot (same slot rule as pinTiles). */
 const staticTiles = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): PinTile[] => {
@@ -338,12 +338,12 @@ export const pinDotLinked = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tile
 
 /** The pin's dot pulses red like pinTx, and for a static while its tile plays a network call to that talkgroup. */
 export const pinDotTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean =>
-  pinTx(f, tiles) || staticTiles(f, tiles).some((c) => staticTalking(f, c, f.mode === 'm17'));
+  pinTx(f, tiles) || staticTiles(f, tiles).some((c) => staticTalking(f, c, hasModule(f.mode)));
 
 /** The dot of a favorite under one tile (hang: the tile's call hang is on this favorite's talkgroup, so its dot pulses): linked when tuned or a static of the tile; red when tuned and the tile plays a network call (tx), or a static and the call is its talkgroup. */
 export function favDot(f: Pick<Favorite, 'mode' | 'target'>, c: Pick<PinTile, 'cur' | 'tx' | 'statics' | 'liveTg'> & { hang?: Hang; nowMs?: number }): { linked: boolean; tx: boolean; hang: boolean } {
   const dot = (linked: boolean, tx: boolean) => ({ linked, tx, hang: !tx && !!c.hang && String(c.hang.tg) === f.target && hangText(c.hang, c.nowMs ?? Date.now()) !== '' });
-  if (c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')) return dot(true, tunedTalking(f, c, f.mode === 'm17'));
+  if (c.cur && rowIsTarget(f.target, c.cur, hasModule(f.mode))) return dot(true, tunedTalking(f, c, hasModule(f.mode)));
   if (c.statics?.some((t) => String(t) === f.target)) return dot(true, staticTalking(f, c));
   return dot(false, false);
 }

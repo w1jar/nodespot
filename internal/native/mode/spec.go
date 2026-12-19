@@ -697,7 +697,7 @@ func LookupNamed(name, title string) (Spec, bool) {
 }
 
 // order is the display order; unknown names sort after it by name.
-var order = []string{AllStar, EchoLink, BM, TGIF, DMR, YSF, P25, NXDN, M17, Beacon, EchoTest}
+var order = []string{AllStar, EchoLink, BM, TGIF, DMR, YSF, P25, NXDN, M17, DStar, Beacon, EchoTest}
 
 // Specs returns every registered mode in display order. The members of a
 // family (the DMR+ connections) are not part of it: see SpecsFor.

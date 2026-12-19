@@ -1,0 +1,5 @@
+# DCS_Hosts.txt (test fixture)
+DCS001	192.0.2.50
+DCS005	192.0.2.51	L
+XLX307	xlx307.example.net
+DCS9	192.0.2.52

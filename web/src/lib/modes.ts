@@ -4,7 +4,7 @@ import type { Favorite, Heard, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCal
 
 /** The kinds of mode in the order the UI lists them. The DMR+ connections ("dmr", "dmr:k3x9a2", ...) all take the place of "dmr",
  * after TGIF, in the order the node lists them (see sortModes). */
-export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'beacon', 'echotest'] as const;
+export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'dstar', 'beacon', 'echotest'] as const;
 
 /** True for a DMR+ connection: the first one is "dmr", the others "dmr:" and a short ID. */
 export const isDMRPlus = (name: string | undefined): boolean => name === 'dmr' || /^dmr:[a-z0-9-]+$/.test(name ?? '');
@@ -13,7 +13,7 @@ export const isDMRPlus = (name: string | undefined): boolean => name === 'dmr' |
 export const baseMode = (name: string | undefined): string => (isDMRPlus(name) ? 'dmr' : (name ?? ''));
 
 const TITLES: Record<string, string> = {
-  allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR+', tgif: 'TGIF', beacon: 'Beacon', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', echotest: 'Parrot', rf: 'No mode',
+  allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR+', tgif: 'TGIF', beacon: 'Beacon', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', dstar: 'D-Star', echotest: 'Parrot', rf: 'No mode',
 };
 
 /** The titles of the modes the node listed (GET /api/modes), by mode name: a DMR+ connection's own name ("dmr:k3x9a2" -> "FreeSTAR").
@@ -286,9 +286,9 @@ export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?
   return !!m?.needsAmbe && !!v && !(v.installed && v.active);
 }
 
-/** The mode the MMDVM hat runs: "dmr" (also when unset), "ysf", "nxdn" or "p25". */
-export type HatMode = 'dmr' | 'ysf' | 'nxdn' | 'p25';
-const hatOf = (hat?: string): HatMode => (hat === 'ysf' || hat === 'nxdn' || hat === 'p25' ? hat : 'dmr');
+/** The mode the MMDVM hat runs: "dmr" (also when unset), "dstar", "ysf", "nxdn" or "p25". */
+export type HatMode = 'dmr' | 'dstar' | 'ysf' | 'nxdn' | 'p25';
+const hatOf = (hat?: string): HatMode => (hat === 'dstar' || hat === 'ysf' || hat === 'nxdn' || hat === 'p25' ? hat : 'dmr');
 
 /** The text of the vocoder install banner. With an MMDVM hat the hat's own mode needs no vocoder, so the text says what still waits. */
 export function vocoderInstallText(preset?: string, hat?: string): string {
@@ -299,18 +299,22 @@ export function vocoderInstallText(preset?: string, hat?: string): string {
 
 /**
  * The modes whose frames match the hat's voice codec, so RF calls pass as they are with no vocoder. A DMR, YSF or NXDN hat
- * carries AMBE+2: the DMR networks, YSF and NXDN take it. A P25 hat carries IMBE: only P25 takes it.
+ * carries AMBE+2: the DMR networks, YSF and NXDN take it. A P25 hat carries IMBE: only P25 takes it. A D-Star hat carries
+ * D-Star's own AMBE frames: only the D-Star mode (radio to reflector) takes them.
  */
 export function mmdvmDirectModes(hat?: string): readonly string[] {
+  if (hatOf(hat) === 'dstar') return ['dstar'];
   return hatOf(hat) === 'p25' ? ['p25'] : ['bm', 'dmr', 'tgif', 'beacon', 'ysf', 'nxdn'];
 }
 
 /**
  * The modes that need the software AMBE vocoder to reach the hat's RF calls, by hat mode. DMR hat: ASL, EchoLink, P25 and M17
  * (RF calls reach them now, see ModeInfo.hatVocoder). YSF or NXDN hat: the same, not passed yet. P25 hat: the DMR networks, YSF
- * and NXDN, not passed yet. D-Star is not covered.
+ * and NXDN, not passed yet. D-Star hat: none (the D-Star mode needs no vocoder, the other modes get no RF calls). On any other hat
+ * the D-Star mode gets no RF calls.
  */
 export function mmdvmVocoderModes(hat?: string): readonly string[] {
+  if (hatOf(hat) === 'dstar') return [];
   return hatOf(hat) === 'p25' ? ['bm', 'dmr', 'tgif', 'beacon', 'ysf', 'nxdn'] : ['allstar', 'echolink', 'p25', 'm17'];
 }
 
@@ -367,8 +371,12 @@ export function pickerKind(m: ModeInfo | undefined): PickerKind {
   return m.needsHost || m.name === 'm17' ? 'hosts' : 'plain';
 }
 
-/** The modules of an M17 reflector: A to Z. */
+/** The modules of a reflector (M17, D-Star): A to Z. */
 export const M17_MODULES: readonly string[] = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
+export const DSTAR_MODULES: readonly string[] = M17_MODULES;
+/** True for a mode whose target is a reflector plus a module ("M17-XXX C", "XRF757 A"). */
+export const hasModule = (mode: string | undefined): boolean => mode === 'm17' || mode === 'dstar';
+
 const M17_REFLECTOR = /^M17-[A-Z0-9]{3}$/;
 const M17_TARGET = /^M17-[A-Z0-9]{3} [A-Z]$/;
 /** The M17 target ("M17-XXX C") from the picked or typed reflector and the module. A text that already ends in a module is taken as it is; '' when it is not an M17 designator. */
@@ -390,15 +398,45 @@ export function m17Pick(value: string, module: string): { reflector: string; mod
   return /^M17-[A-Z0-9]{3}$/.test(v) ? { reflector: v, module } : null;
 }
 
-/** The target to connect to from what is typed: M17 adds the module, the others use the text as it is. */
+// D-Star: a reflector (XRF, XLX or DCS, three letters or digits; REF is not supported) and a module, "XRF757 A".
+const DSTAR_REFLECTOR = /^(?:XRF|XLX|DCS)[A-Z0-9]{3}$/;
+const DSTAR_TARGET = /^((?:XRF|XLX|DCS)[A-Z0-9]{3}) ?([A-Z])$/;
+const dstarNorm = (s: string): string => asText(s).trim().replace(/\s+/g, ' ').toUpperCase();
+/** The D-Star target ("XRF757 A") from the picked or typed reflector and the module. A text that already ends in a module ("XRF757 A" or "XRF757A") is taken as it is; '' for anything else, REF reflectors included. */
+export function dstarTune(text: string, module: string): string {
+  const t = dstarNorm(text);
+  const s = DSTAR_TARGET.exec(t);
+  if (s) return `${s[1]} ${s[2]}`;
+  return DSTAR_REFLECTOR.test(t) ? `${t} ${module.toUpperCase()}` : '';
+}
+/** A D-Star target split into reflector and module; null when it is not one. */
+export function dstarSplit(value: string): { reflector: string; module: string } | null {
+  const s = DSTAR_TARGET.exec(dstarNorm(value));
+  return s ? { reflector: s[1]!, module: s[2]! } : null;
+}
+/** What picking a reflector list item sets: "XRF757 B" gives reflector and module; a bare "XRF757" keeps the current module; null for anything else. */
+export function dstarPick(value: string, module: string): { reflector: string; module: string } | null {
+  const s = dstarSplit(value);
+  if (s) return s;
+  const v = dstarNorm(value);
+  return DSTAR_REFLECTOR.test(v) ? { reflector: v, module } : null;
+}
+
+/** What picking a reflector list item sets for a mode with modules (M17, D-Star); null for any other mode or an item that is no reflector. */
+export function reflectorPick(mode: string, value: string, module: string): { reflector: string; module: string } | null {
+  return mode === 'm17' ? m17Pick(value, module) : mode === 'dstar' ? dstarPick(value, module) : null;
+}
+
+/** The target to connect to from what is typed: M17 and D-Star add the module, the others use the text as it is. */
 export function targetValue(mode: string, text: string, module = 'A'): string {
-  return mode === 'm17' ? m17Tune(text, module) : text.trim();
+  return mode === 'm17' ? m17Tune(text, module) : mode === 'dstar' ? dstarTune(text, module) : text.trim();
 }
 
 /** The placeholder of the target input. */
 export function targetPlaceholder(m: ModeInfo | undefined): string {
   if (!m) return '';
   if (m.name === 'm17') return 'Reflector (M17-XXX)';
+  if (m.name === 'dstar') return 'Reflector (XRF757)';
   if (m.name === 'allstar') return 'Node number, callsign or name';
   return m.targetHelp?.replace(/\.$/, '') ?? '';
 }
@@ -476,7 +514,7 @@ export function favoriteActive(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, ac
   if (!target || f.mode !== active) return false;
   if (target.slot && effectiveSlot(f.slot) !== effectiveSlot(target.slot)) return false; // a slot only counts when the connection has one
   const a = target.id.trim().toUpperCase(), b = f.target.trim().toUpperCase();
-  return a === b || (f.mode === 'm17' && b.startsWith(a + ' '));
+  return a === b || (hasModule(f.mode) && b.startsWith(a + ' '));
 }
 
 /** The targets a mode is connected to now: the linked slots of a mode with a talkgroup per slot, else its one target (none when unset). */

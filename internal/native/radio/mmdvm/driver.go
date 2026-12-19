@@ -136,8 +136,8 @@ type Settings struct {
 	// back into the driver. It changes nothing about how calls are handled.
 	RXMonitor func(RXEvent)
 
-	// Hat is the mode the hat runs: ModeDMR (the default), or ModeYSF,
-	// ModeNXDN or ModeP25. A hat mode is simplex only, enables just that
+	// Hat is the mode the hat runs: ModeDMR (the default), or ModeDStar,
+	// ModeYSF, ModeNXDN or ModeP25. A hat mode is simplex only, enables just that
 	// mode in SET_CONFIG and switches the modem to it at start-up. The
 	// node's software refuses these modes unless experimental modes are
 	// switched on (they have never been on the air).
@@ -146,6 +146,10 @@ type Settings struct {
 	// any). NXDNRAN is the NXDN radio access number, 0 to 63.
 	P25NAC  uint16
 	NXDNRAN int
+	// Callsign is the station callsign. The D-Star hat takes only calls
+	// whose RPT1 is this callsign, and puts it in RPT1 and RPT2 of what it
+	// transmits.
+	Callsign string
 
 	StatusInterval  time.Duration
 	Inactivity      time.Duration // no status reply this long: close and reopen
@@ -231,8 +235,8 @@ func (s *Settings) defaults() {
 	if !IsHatMode(s.Hat) {
 		s.Hat = ModeDMR
 	}
-	s.Modem.Modes = Modes{DMR: s.Hat == ModeDMR, YSF: s.Hat == ModeYSF, P25: s.Hat == ModeP25,
-		NXDN: s.Hat == ModeNXDN}
+	s.Modem.Modes = Modes{DMR: s.Hat == ModeDMR, DStar: s.Hat == ModeDStar, YSF: s.Hat == ModeYSF,
+		P25: s.Hat == ModeP25, NXDN: s.Hat == ModeNXDN}
 	if s.Hat != ModeDMR {
 		s.Modem.Duplex = false
 		s.Modem.Modes.DMR = false
@@ -1460,6 +1464,7 @@ type writer struct {
 func txCommand(cmd byte) bool {
 	switch cmd {
 	case CmdDMRData1, CmdDMRData2, CmdDMRStart, CmdDMRShortLC,
+		CmdDStarHeader, CmdDStarData, CmdDStarEOT,
 		CmdYSFData, CmdNXDNData, CmdP25Hdr, CmdP25LDU:
 		return true
 	}
@@ -1492,7 +1497,8 @@ func (d *Driver) reader(port io.Reader, frames chan<- Frame, rdErr chan<- error,
 				switch f.Cmd {
 				case CmdDMRData1, CmdDMRData2, CmdDMRLost1, CmdDMRLost2:
 					d.onRX(f)
-				case CmdYSFData, CmdYSFLost, CmdNXDNData, CmdNXDNLost, CmdP25Hdr, CmdP25LDU, CmdP25Lost:
+				case CmdDStarHeader, CmdDStarData, CmdDStarLost, CmdDStarEOT,
+					CmdYSFData, CmdYSFLost, CmdNXDNData, CmdNXDNLost, CmdP25Hdr, CmdP25LDU, CmdP25Lost:
 					d.onHatRX(f)
 				case CmdDebug1, CmdDebug2, CmdDebug3, CmdDebug4, CmdDebug5, CmdDebugDump:
 					d.log.Debug("mmdvm: modem debug", "text", cleanText(f.Payload))
@@ -1779,11 +1785,12 @@ func (d *Driver) playout(w *writer) error {
 		d.cutStuckLocked(now)
 	}
 	if d.hat != nil && d.s.AllowTX && !cwBusy {
-		for len(d.hq) > 0 && d.space[1] > 1 {
+		for len(d.hq) > 0 && d.space[1] > hatCost(d.hq[0]) {
+			c := hatCost(d.hq[0])
 			out = append(out, d.hq[0])
 			d.hq = d.hq[1:]
-			d.space[1]--
-			d.written[1]++
+			d.space[1] -= c
+			d.written[1] += uint64(c)
 			d.lastAct = now
 		}
 	}

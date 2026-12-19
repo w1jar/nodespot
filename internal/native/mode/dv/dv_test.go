@@ -1,6 +1,7 @@
 package dv
 
 import (
+	"bytes"
 	"context"
 	"strings"
 	"sync"
@@ -130,10 +131,14 @@ var reflectors = []mode.Target{
 	{ID: "10200", Host: "p25.example.net", Port: 41000},
 	{ID: "65000", Host: "203.0.113.9", Port: 41400},
 	{ID: "M17-XXX", Host: "192.0.2.17", Port: 17000},
+	{ID: "XRF757", Name: "XRF757", Host: "192.0.2.57", Port: 30001},
 }
 
 func TestEveryModeWithFakeNetwork(t *testing.T) {
 	for _, d := range defs {
+		if d.name == mode.DStar {
+			continue // no audio path: TestDStarFramesOnly
+		}
 		t.Run(d.name, func(t *testing.T) {
 			tc := targets[d.name]
 			s := mode.Settings{Values: base[d.name], Reflectors: reflectors}
@@ -299,6 +304,10 @@ func TestTargets(t *testing.T) {
 		{mode.M17, "M17-XXX", "module"},
 		{mode.M17, "M17-YYY 1", "module"},
 		{mode.M17, "M17-YYY A", ""}, // the default address is the network's job
+		{mode.DStar, "XRF757", "reflector and module"},
+		{mode.DStar, "REF001 A", "not supported yet"},
+		{mode.DStar, "XRF001 A", "has no address"},
+		{mode.DStar, "xrf757a", ""},
 	}
 	for _, tt := range tests {
 		d, _ := lookupDef(tt.mode)
@@ -542,5 +551,95 @@ func TestOptionsIgnoredWithoutField(t *testing.T) {
 				t.Errorf("%s sends options: %+v", name, cfg.Options)
 			}
 		}
+	}
+}
+
+// D-Star carries the radio's frames only: no vocoder, no audio either way.
+func TestDStarFramesOnly(t *testing.T) {
+	d, _ := lookupDef(mode.DStar)
+	s := mode.Settings{Values: map[string]string{"node_module": "c"}, Reflectors: reflectors}
+	if err := d.spec().CheckEnv(mode.Env{Callsign: "n0call"}, s); err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if d.spec().NeedsAMBE {
+		t.Fatal("D-Star asks for the AMBE vocoder")
+	}
+	if err := d.spec().CheckEnv(mode.Env{}, s); err == nil || !strings.Contains(err.Error(), "Callsign") {
+		t.Fatalf("Check without a callsign: %v", err)
+	}
+	fn := &fakeNet{codec: network.CodecDStar, ran: make(chan struct{})}
+	var gotCfg ctl.NetConfig
+	m, err := New(d.name, mode.Env{Callsign: "n0call"}, s, Options{
+		NewNetwork: func(cfg ctl.NetConfig, _ ctl.Identity) (network.Network, error) {
+			gotCfg = cfg
+			return fn, nil
+		},
+		AMBE: fakeAMBE{}, RxSilence: 80 * time.Millisecond, TxTimeout: time.Hour, Tick: 5 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Stop()
+	<-fn.ran
+	if gotCfg.Options["node_module"] != "c" {
+		t.Fatalf("cfg %+v", gotCfg)
+	}
+	if err := m.Connect(context.Background(), mode.Target{ID: "xrf757 a"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "tune", func() bool { tunes, _, _, _ := fn.snapshot(); return len(tunes) == 1 })
+	tunes, _, _, _ := fn.snapshot()
+	if want := (ctl.Target{Room: "XRF757 A", Name: "XRF757", Host: "192.0.2.57", Port: 30001}); tunes[0] != want {
+		t.Fatalf("tune %+v", tunes[0])
+	}
+	fn.sink.Login(ctl.LoginOK, "linked")
+	waitFor(t, "connected", func() bool { return m.Status().State == mode.StateConnected })
+
+	// A network call: shown, never decoded to audio.
+	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Suffix: "ID51", Room: "XRF757 A"})
+	waitFor(t, "talking", m.Talking)
+	fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: make([]byte, network.DStarFrameLen)})
+	time.Sleep(50 * time.Millisecond)
+	if len(m.Recv()) != 0 {
+		t.Fatal("D-Star frames were decoded to audio")
+	}
+	if tk := m.Status().Talker; tk == nil || tk.Callsign != "N1CALL" {
+		t.Fatalf("talker %+v", tk)
+	}
+	waitFor(t, "rx silence", func() bool { return !m.Talking() })
+
+	// Local audio (AllStar, the browser) is not sent to D-Star.
+	var f audio.Frame
+	f[0] = 9
+	m.Send(f)
+	m.Send(f)
+	m.EndTx()
+	time.Sleep(50 * time.Millisecond)
+	if _, starts, voice, _ := fn.snapshot(); len(starts) != 0 || len(voice) != 0 {
+		t.Fatalf("audio reached D-Star: %d starts, %d frames", len(starts), len(voice))
+	}
+
+	// The radio's frames pass through as they are.
+	if err := m.SendHeader(network.CallHeader{Src: "N1CALL", Suffix: "ID51"}); err != nil {
+		t.Fatal(err)
+	}
+	fr := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
+	if err := m.SendFrame(network.VoiceFrame{Codec: network.CodecDStar, Data: fr}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SendFrame(network.VoiceFrame{Codec: network.CodecAMBE, Data: fr[:9]}); err == nil {
+		t.Fatal("an AMBE frame was taken")
+	}
+	_ = m.EndFrames()
+	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
+	_, starts, voice, _ := fn.snapshot()
+	if len(starts) != 1 || starts[0].Src != "N1CALL" || starts[0].Suffix != "ID51" || starts[0].Room != "XRF757 A" {
+		t.Fatalf("starts %+v", starts)
+	}
+	if len(voice) != 1 || !bytes.Equal(voice[0].Data, fr) || voice[0].Codec != network.CodecDStar {
+		t.Fatalf("voice %+v", voice)
 	}
 }

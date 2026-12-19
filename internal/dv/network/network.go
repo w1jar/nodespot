@@ -19,7 +19,15 @@ const (
 	CodecAMBE Codec = iota
 	CodecIMBE
 	CodecC2 // Codec2 3200, 8 bytes per frame (M17)
+	// CodecDStar is a D-Star voice frame, 12 bytes: 9 bytes of AMBE (the
+	// older AMBE 2020 codec, which no vocoder of the node speaks) and 3 bytes
+	// of slow data, as on the air. It is only passed between a D-Star radio
+	// and a D-Star network, never decoded.
+	CodecDStar
 )
+
+// DStarFrameLen is the size of a CodecDStar frame.
+const DStarFrameLen = 12
 
 // VoiceFrame is one 20 ms codec frame.
 type VoiceFrame struct {
@@ -30,7 +38,7 @@ type VoiceFrame struct {
 	// frame to frame (YSF carries DN as AMBE and Voice FR as IMBE); on TX
 	// the bridge sets it to the network's Codec().
 	Codec Codec
-	Data  []byte // 7 (AMBE), 11 (IMBE) or 8 (Codec2) bytes, as Codec says
+	Data  []byte // 7 (AMBE), 11 (IMBE), 8 (Codec2) or 12 (D-Star) bytes, as Codec says
 	// GainDb asks a radio that can (the MMDVM driver, AMBE+2 only) to change
 	// the frame's level by this many dB on top of its own receive level:
 	// positive raises, negative lowers, 0 leaves it. Others ignore it.
@@ -65,6 +73,8 @@ type CallHeader struct {
 	// the node's own when the caller has none. 0 when there is none (YSF has
 	// no IDs) or for any other call.
 	OrigID uint32
+	// Suffix is the D-Star caller's 4-character MY suffix ("" when none).
+	Suffix string
 }
 
 // Callsign is the callsign of the caller to show: h.Src, or "" when Src is

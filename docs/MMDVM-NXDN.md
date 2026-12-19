@@ -6,9 +6,12 @@ Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
 
 ## How to turn it on
 
-NXDN is refused unless `experimentalModes` is on in `station.radio.mmdvm` of
-`node.json` (default off, no switch in the web UI, which shows "NXDN (Not tested
-yet)" as a disabled choice):
+In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
+**Experimental modes** under **Hat mode**, choose **NXDN** and press **Save**.
+The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
+(default off); without it the hat mode shows "NXDN (Not tested yet)" as a
+disabled choice. Unticking it switches the hat back to DMR. The same in
+`node.json`:
 
 ```json
 "mmdvm": { "hatMode": "nxdn", "experimentalModes": true, "nxdnRan": 1, "rxFreqHz": 441000000 }
@@ -21,7 +24,7 @@ node that loads such a file anyway runs DMR.
 
 | Piece | Where |
 |---|---|
-| `NXDN_DATA` 0x20, `NXDN_LOST` 0x21, SET_CONFIG bit 0x10, SET_MODE 5, NXDN space field and TX level | `mmdvm/command.go`, `hatframes.go` |
+| `NXDN_DATA` 0x40, `NXDN_LOST` 0x41, SET_CONFIG bit 0x10, SET_MODE 5, NXDN space field and TX level | `mmdvm/command.go`, `hatframes.go` |
 | 48-byte air frame to and from the 33-byte network payload | `mmdvm/hat_nxdn.go`, using `internal/dv/nxdn` |
 | Call logic | `hat_nxdn.go` (mirrors the NXDN network client) |
 | Frames to the NXDN client | `hatrx.go`, `internal/native/rf`, `Engine.syncRF` |
@@ -72,8 +75,9 @@ with each other.
 
 ## Not verified
 
-- Command bytes 0x20 and 0x21, mode bit 0x10, SET_MODE 5 and the status space
-  position (from memory of the protocol).
+- Command bytes 0x40 and 0x41 (before 1.8.0 they were wrongly 0x20 and 0x21,
+  YSF's), mode bit 0x10, SET_MODE 5 and the status space position follow
+  MMDVMHost's command table but are not checked against a modem.
 - The AMBE+2 FEC and interleave inside NXDN (choice 3).
 - The LICH values, FACCH1 and SACCH layouts as real radios send them.
 - RAN and the call-start behavior of real radios (does a radio repeat the voice

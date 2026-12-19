@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package dstar
+
+import (
+	"bytes"
+	"context"
+	"net"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/ctl"
+	proto "github.com/w1jar/nodespot/internal/dv/dstar"
+	"github.com/w1jar/nodespot/internal/dv/network"
+)
+
+// ---- fake reflector ----
+
+type fakeRef struct {
+	t    *testing.T
+	conn *net.UDPConn
+	mu   sync.Mutex
+	mode string // "ack", "nak", "silent"
+	peer *net.UDPAddr
+	got  chan []byte
+}
+
+func newFakeRef(t *testing.T) *fakeRef {
+	t.Helper()
+	c, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeRef{t: t, conn: c, mode: "ack", got: make(chan []byte, 4096)}
+	t.Cleanup(func() { c.Close() })
+	go func() {
+		buf := make([]byte, 2048)
+		for {
+			l, from, err := c.ReadFromUDP(buf)
+			if err != nil {
+				return
+			}
+			p := append([]byte(nil), buf[:l]...)
+			f.mu.Lock()
+			f.peer = from
+			mode := f.mode
+			f.mu.Unlock()
+			select {
+			case f.got <- p:
+			default:
+			}
+			if (l == 11 || l == 519) && p[9] != ' ' {
+				r := append(append([]byte(nil), p[:10]...), "ACK\x00"...)
+				switch mode {
+				case "ack":
+					c.WriteToUDP(r, from)
+				case "nak":
+					copy(r[10:], "NAK")
+					c.WriteToUDP(r, from)
+				}
+			}
+		}
+	}()
+	return f
+}
+
+func (f *fakeRef) setMode(m string) {
+	f.mu.Lock()
+	f.mode = m
+	f.mu.Unlock()
+}
+
+func (f *fakeRef) port() int { return f.conn.LocalAddr().(*net.UDPAddr).Port }
+
+func (f *fakeRef) send(p []byte) {
+	f.mu.Lock()
+	peer := f.peer
+	f.mu.Unlock()
+	if peer == nil {
+		f.t.Fatal("no peer yet")
+	}
+	f.conn.WriteToUDP(p, peer)
+}
+
+func (f *fakeRef) next(match func([]byte) bool, d time.Duration) []byte {
+	f.t.Helper()
+	tm := time.After(d)
+	for {
+		select {
+		case p := <-f.got:
+			if match(p) {
+				return p
+			}
+		case <-tm:
+			f.t.Fatal("expected packet not received")
+			return nil
+		}
+	}
+}
+
+// ---- recording sink ----
+
+type event struct {
+	kind  string
+	h     network.CallHeader
+	f     network.VoiceFrame
+	call  uint64
+	login ctl.LoginState
+	det   string
+}
+
+type sink struct{ ch chan event }
+
+func newSink() *sink                              { return &sink{ch: make(chan event, 4096)} }
+func (s *sink) Header(h network.CallHeader)       { s.ch <- event{kind: "header", h: h} }
+func (s *sink) Voice(f network.VoiceFrame)        { s.ch <- event{kind: "voice", f: f} }
+func (s *sink) End(c uint64)                      { s.ch <- event{kind: "end", call: c} }
+func (s *sink) Login(st ctl.LoginState, d string) { s.ch <- event{kind: "login", login: st, det: d} }
+func (s *sink) wait(t *testing.T, kind string) event {
+	t.Helper()
+	tm := time.After(3 * time.Second)
+	for {
+		select {
+		case e := <-s.ch:
+			if e.kind == kind {
+				return e
+			}
+		case <-tm:
+			t.Fatalf("no %s event", kind)
+			return event{}
+		}
+	}
+}
+
+func (s *sink) waitLogin(t *testing.T, st ctl.LoginState) event {
+	t.Helper()
+	tm := time.After(3 * time.Second)
+	for {
+		select {
+		case e := <-s.ch:
+			if e.kind == "login" && e.login == st {
+				return e
+			}
+		case <-tm:
+			t.Fatalf("no login %v", st)
+			return event{}
+		}
+	}
+}
+
+func start(t *testing.T, opts map[string]string) (*Net, *sink) {
+	t.Helper()
+	o := map[string]string{OptTickMS: "10", OptAckTimeoutMS: "100", OptKeepaliveMS: "50", OptRxTimeoutMS: "300"}
+	for k, v := range opts {
+		o[k] = v
+	}
+	n, err := New(ctl.NetConfig{Mode: ctl.ModeDStar, Enabled: true, Options: o}, ctl.Identity{Callsign: "n0call"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := newSink()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { n.Run(ctx, s); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	return n, s
+}
+
+func tune(t *testing.T, n *Net, f *fakeRef, room string) {
+	t.Helper()
+	if err := n.Tune(context.Background(), ctl.Target{Host: "127.0.0.1", Port: f.port(), Room: room}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNodeCallsign(t *testing.T) {
+	if s, err := NodeCallsign("n0call", nil); err != nil || s != "N0CALL B" {
+		t.Fatalf("%q %v", s, err)
+	}
+	if s, err := NodeCallsign("n0call", map[string]string{OptNodeModule: "c"}); err != nil || s != "N0CALL C" {
+		t.Fatalf("%q %v", s, err)
+	}
+	if _, err := NodeCallsign("n0call", map[string]string{OptNodeModule: "1"}); err == nil {
+		t.Fatal("module 1 accepted")
+	}
+	if _, err := New(ctl.NetConfig{}, ctl.Identity{Callsign: "TOOLONG1"}); err == nil {
+		t.Fatal("8-character callsign accepted")
+	}
+}
+
+func TestTuneRefusesREF(t *testing.T) {
+	n, _ := start(t, nil)
+	if err := n.Tune(context.Background(), ctl.Target{Host: "127.0.0.1", Room: "REF001 C"}); err == nil {
+		t.Fatal("REF accepted")
+	}
+}
+
+func TestDExtraLinkRXTX(t *testing.T) {
+	f := newFakeRef(t)
+	n, s := start(t, nil)
+	tune(t, n, f, "XRF757 A")
+	link := f.next(func(p []byte) bool { return len(p) == 11 }, time.Second)
+	if !bytes.Equal(link, []byte("N0CALL  BA\x00")) {
+		t.Fatalf("link %q", link)
+	}
+	if e := s.waitLogin(t, ctl.LoginOK); e.det != "linked to XRF757 A" {
+		t.Fatalf("detail %q", e.det)
+	}
+	// keepalives
+	f.next(func(p []byte) bool { return bytes.Equal(p, []byte("N0CALL B\x00")) }, time.Second)
+
+	// RX: header, frames 0..2, frame 4 (3 lost), last
+	hdr := proto.Header{RPT2: "XRF757 A", RPT1: "XRF757 G", UR: proto.CQ, MY: "N0ABC", Suffix: "ID51"}
+	f.send(proto.DSVTHeader(7, hdr))
+	h := s.wait(t, "header").h
+	if h.Src != "N0ABC" || h.Suffix != "ID51" || h.Room != "XRF757 A" {
+		t.Fatalf("header %+v", h)
+	}
+	var want [][proto.FrameLen]byte
+	for i := 0; i < 5; i++ {
+		fr := proto.NullFrame(i)
+		fr[0] = byte(i + 1)
+		if i != 3 {
+			f.send(proto.DSVTData(7, byte(i), fr[:]))
+			want = append(want, fr)
+		} else {
+			want = append(want, proto.NullFrame(3))
+		}
+	}
+	for i, w := range want {
+		v := s.wait(t, "voice").f
+		if v.Codec != network.CodecDStar || v.Seq != uint32(i) || !bytes.Equal(v.Data, w[:]) {
+			t.Fatalf("frame %d: % X (seq %d)", i, v.Data, v.Seq)
+		}
+	}
+	f.send(proto.DSVTLast(7, 5))
+	s.wait(t, "end")
+
+	// TX
+	if err := n.StartTX(network.CallHeader{Call: 9, Src: "n0xyz", Suffix: "ABCD"}); err != nil {
+		t.Fatal(err)
+	}
+	hp := f.next(func(p []byte) bool { return len(p) == 56 }, time.Second)
+	v, ok := proto.ParseDSVT(hp)
+	if !ok || proto.Trim(v.Header.MY) != "N0XYZ" || v.Header.Suffix != "ABCD" ||
+		v.Header.RPT1 != "N0CALL B" || v.Header.RPT2 != "XRF757 A" || v.Header.UR != proto.CQ {
+		t.Fatalf("tx header %+v", v.Header)
+	}
+	for i := 0; i < 22; i++ {
+		fr := proto.NullFrame(i)
+		if err := n.WriteVoice(network.VoiceFrame{Call: 9, Codec: network.CodecDStar, Data: fr[:]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n.EndTX(9)
+	for i := 0; i < 22; i++ {
+		p := f.next(func(p []byte) bool { return len(p) == 27 }, time.Second)
+		v, _ := proto.ParseDSVT(p)
+		if v.Stream != hp2stream(hp) || int(v.Seq) != i%21 || v.Last {
+			t.Fatalf("packet %d: seq %d last %v", i, v.Seq, v.Last)
+		}
+	}
+	p := f.next(func(p []byte) bool { return len(p) == 27 }, time.Second)
+	if v, _ := proto.ParseDSVT(p); !v.Last || v.Seq != 1 {
+		t.Fatalf("end packet seq %d last %v", v.Seq, v.Last)
+	}
+	if err := n.WriteVoice(network.VoiceFrame{Call: 9, Data: make([]byte, 7)}); err == nil {
+		t.Fatal("AMBE+2 frame accepted")
+	}
+
+	// a reflector unlink kicks
+	f.send(proto.DExtraUnlink("XRF757 A"))
+	if e := s.waitLogin(t, ctl.LoginFailed); e.det != "disconnected by XRF757 A" {
+		t.Fatalf("kick %q", e.det)
+	}
+}
+
+func hp2stream(p []byte) uint16 { v, _ := proto.ParseDSVT(p); return v.Stream }
+
+func TestDCS(t *testing.T) {
+	f := newFakeRef(t)
+	n, s := start(t, map[string]string{OptNodeModule: "C"})
+	tune(t, n, f, "dcs001 c")
+	link := f.next(func(p []byte) bool { return len(p) == 519 }, time.Second)
+	if string(link[:19]) != "N0CALL  CC\x00DCS001  " {
+		t.Fatalf("link %q", link[:19])
+	}
+	s.waitLogin(t, ctl.LoginOK)
+	f.next(func(p []byte) bool { return string(p) == "N0CALL C\x00DCS001 C" }, time.Second)
+
+	hdr := proto.Header{RPT2: "DCS001 C", RPT1: "DCS001 G", UR: proto.CQ, MY: "N0ABC", Suffix: "    "}
+	for i := 0; i < 3; i++ {
+		fr := proto.NullFrame(i)
+		f.send(proto.DCSVoice(hdr, 5, byte(i), fr[:], uint32(i)))
+	}
+	if h := s.wait(t, "header").h; h.Src != "N0ABC" || h.Suffix != "" || h.Room != "DCS001 C" {
+		t.Fatalf("header %+v", h)
+	}
+	for i := 0; i < 3; i++ {
+		s.wait(t, "voice")
+	}
+	f.send(proto.DCSLast(hdr, 5, 3, 3))
+	s.wait(t, "end")
+
+	if err := n.StartTX(network.CallHeader{Call: 1}); err != nil {
+		t.Fatal(err)
+	}
+	fr := proto.NullFrame(0)
+	n.WriteVoice(network.VoiceFrame{Call: 1, Codec: network.CodecDStar, Data: fr[:]})
+	n.EndTX(1)
+	p := f.next(func(p []byte) bool { return len(p) == 100 }, time.Second)
+	v, ok := proto.ParseDCS(p)
+	if !ok || proto.Trim(v.Header.MY) != "N0CALL" || v.Header.RPT2 != "DCS001 C" || v.Seq != 0 || v.Last {
+		t.Fatalf("tx %+v", v)
+	}
+	p = f.next(func(p []byte) bool { return len(p) == 100 }, time.Second)
+	if v, _ := proto.ParseDCS(p); !v.Last || v.Seq != 1 || p[58] != 1 {
+		t.Fatalf("end %+v", v)
+	}
+
+	// unlink sends both unlink forms
+	go n.Unlink(context.Background())
+	f.next(func(p []byte) bool { return len(p) == 19 && p[9] == ' ' }, time.Second)
+	s.waitLogin(t, ctl.LoginOff)
+}
+
+func TestNAK(t *testing.T) {
+	f := newFakeRef(t)
+	f.setMode("nak")
+	n, s := start(t, nil)
+	tune(t, n, f, "XRF001 B")
+	if e := s.waitLogin(t, ctl.LoginFailed); e.det != "refused by XRF001 B (NAK)" {
+		t.Fatalf("detail %q", e.det)
+	}
+}
+
+func TestRetryAndWatchdog(t *testing.T) {
+	f := newFakeRef(t)
+	f.setMode("silent")
+	n, s := start(t, map[string]string{OptTimeoutMS: "200"})
+	tune(t, n, f, "XRF001 B")
+	e := s.waitLogin(t, ctl.LoginPending)
+	for e.det == "linking to XRF001 B" {
+		e = s.waitLogin(t, ctl.LoginPending)
+	}
+	if e.det != ctl.DetailNoReply+"XRF001 B, retrying" {
+		t.Fatalf("detail %q", e.det)
+	}
+	// a keepalive from the reflector links
+	f.next(func(p []byte) bool { return len(p) == 11 }, time.Second)
+	f.send(proto.DExtraPoll("XRF001 B"))
+	s.waitLogin(t, ctl.LoginOK)
+	// then silence: the watchdog relinks
+	e = s.waitLogin(t, ctl.LoginPending)
+	if e.det == "" {
+		t.Fatal("no detail")
+	}
+}

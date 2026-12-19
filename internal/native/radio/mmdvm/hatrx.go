@@ -15,7 +15,7 @@ type hatRX struct {
 	now time.Time
 }
 
-// onHatRX handles a YSF, NXDN or P25 frame from the modem.
+// onHatRX handles a D-Star, YSF, NXDN or P25 frame from the modem.
 func (d *Driver) onHatRX(f Frame) {
 	if d.hat == nil {
 		return
@@ -34,6 +34,11 @@ func (d *Driver) onHatRX(f Frame) {
 	case CmdP25Hdr:
 		if d.s.Hat == ModeP25 {
 			d.rx[1].last = now // activity only: no header data unit is decoded
+		}
+	case CmdDStarHeader, CmdDStarEOT:
+		if c, ok := d.hat.(hatControl); ok && d.s.Hat == ModeDStar {
+			d.rx[1].last = now
+			c.rxControl(f.Cmd, f.Payload, o)
 		}
 	}
 }
