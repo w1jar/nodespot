@@ -1025,6 +1025,44 @@ func TestRxFNOldCopyAfterRestart(t *testing.T) {
 	}
 }
 
+// TestRxFNGapAfterRestart: soon after the count started again (0 to 24, then
+// 0 again), two lost packets make the next ones jump to where the old count
+// stopped: they were held as possible late copies and then dropped, or the
+// call's end was held and the next caller refused.
+func TestRxFNGapAfterRestart(t *testing.T) {
+	for _, c := range []struct {
+		fresh int      // the last new packet before the loss
+		next  []uint16 // after 2 lost packets
+		want  []string
+	}{
+		{18, []uint16{21, 22, 23}, marks(121, 123)},
+		{20, []uint16{23, 24, 25}, marks(123, 125)},
+		{20, []uint16{23, 24 | proto.LastFrame}, append(marks(123, 124), "e", "h", "200")},
+		{21, []uint16{24 | proto.LastFrame}, []string{"124", "e", "h", "200"}},
+	} {
+		f := newFNRig()
+		for i := 0; i <= 24; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		for i := 0; i <= c.fresh; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		f.events(t)
+		f.now = f.now.Add(80 * time.Millisecond) // 2 lost
+		ended := false
+		for _, fn := range c.next {
+			f.send(0x1111, fn, byte(100+fn&proto.FNMask))
+			ended = fn&proto.LastFrame != 0
+		}
+		if ended {
+			f.send(0x2222, 0, 200) // the next caller, 40 ms later
+		}
+		if got := f.events(t); !slices.Equal(got, c.want) {
+			t.Errorf("after %d, 2 lost, %v: %v, want %v", c.fresh, c.next, got, c.want)
+		}
+	}
+}
+
 // TestRxFNRejectedEndsCall: packets that are never played do not keep the
 // call alive, and do not hold off another stream.
 func TestRxFNRejectedEndsCall(t *testing.T) {

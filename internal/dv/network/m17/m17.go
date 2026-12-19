@@ -695,7 +695,14 @@ func (n *Net) onStream(p []byte, now time.Time) {
 	r := n.rx
 	fn := s.Counter()
 	if !r.haveFN || (newerFN(fn, r.lastFN) && !r.oldCopy(fn)) {
-		r.held = r.held[:0] // the count goes on: what was held was stale
+		if r.leadsInto(fn) {
+			// Held as possible late copies of the old count, but they
+			// count up into this packet: they came after lost packets.
+			for i := range r.held {
+				n.play(r, r.held[i].fn, &r.held[i].payload, now)
+			}
+		}
+		r.held = r.held[:0] // the count goes on: anything else held was stale
 		n.play(r, fn, &s.Payload, now)
 		if s.Last() {
 			n.endRX()
@@ -774,13 +781,28 @@ func (r *rxCall) oldCopy(fn uint16) bool {
 	return r.oldLeft > 0 && (fn-r.lastFN)&proto.FNMask > restartGap && !newerFN(fn, r.oldFN)
 }
 
+// leadsInto reports whether the held packets are ahead of the last one
+// played and count up into fn (each step at most restartGap): packets held
+// as possible late copies of the old count (oldCopy) that are the new count
+// going on after lost packets.
+func (r *rxCall) leadsInto(fn uint16) bool {
+	k := len(r.held)
+	if k == 0 || !newerFN(r.held[0].fn, r.lastFN) {
+		return false
+	}
+	step := (fn - r.held[k-1].fn) & proto.FNMask
+	return step != 0 && step <= restartGap
+}
+
 // holdRestart holds a packet that is not to play at once: its frame number
 // is not newer than the last one played, or it may be a late copy of the old
 // count (oldCopy). It reports whether the held packets now are the count
 // starting again: restartRun of them counting up, or a run of 2 ending with
 // the last frame (a short call's end is not lost). A lone packet with the
-// last frame does not end the call: it may be an old call's end arriving
-// late, or the end of an earlier call on a reused stream ID.
+// last frame ends the call only when it is ahead of the last one played (the
+// call's end after lost packets, held by oldCopy): one from behind may be an
+// old call's end arriving late, or the end of an earlier call on a reused
+// stream ID.
 func holdRestart(r *rxCall, fn uint16, s *proto.Stream) bool {
 	if k := len(r.held); k > 0 {
 		step := (fn - r.held[k-1].fn) & proto.FNMask
@@ -792,7 +814,7 @@ func holdRestart(r *rxCall, fn uint16, s *proto.Stream) bool {
 		}
 	}
 	r.held = append(r.held, heldPkt{fn: fn, last: s.Last(), payload: s.Payload})
-	return len(r.held) >= restartRun || (s.Last() && len(r.held) >= 2)
+	return len(r.held) >= restartRun || (s.Last() && (len(r.held) >= 2 || newerFN(fn, r.lastFN)))
 }
 
 // ---- TX ----
