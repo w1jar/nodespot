@@ -17,13 +17,20 @@ import (
 
 // fakeChip is an AMBE-3000 stand-in that codes D-Star too: an encode's frame
 // is the first samples' low bytes, a decode's samples are 2000 plus the
-// frame's first byte. failEnc makes every D-Star encode fail.
+// frame's first byte. failEnc makes every D-Star encode fail; pinned makes
+// every D-Star frame fail as when the chip is pinned to the other timeslot;
+// decodes, if set, counts the D-Star decodes.
 type fakeChip struct {
 	fakeAMBE
 	failEnc bool
+	pinned  bool
+	decodes *atomic.Int32
 }
 
 func (c fakeChip) EncodeDStar(_ context.Context, p *[vocoder.PCMSamples]int16) ([vocoder.DStarBytes]byte, error) {
+	if c.pinned {
+		return [vocoder.DStarBytes]byte{}, vocoder.ErrPinned
+	}
 	if c.failEnc {
 		return [vocoder.DStarBytes]byte{}, vocoder.ErrTimeout
 	}
@@ -34,12 +41,25 @@ func (c fakeChip) EncodeDStar(_ context.Context, p *[vocoder.PCMSamples]int16) (
 	return f, nil
 }
 
-func (fakeChip) DecodeDStar(_ context.Context, f [vocoder.DStarBytes]byte) ([vocoder.PCMSamples]int16, error) {
+func (c fakeChip) DecodeDStar(_ context.Context, f [vocoder.DStarBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	if c.decodes != nil {
+		c.decodes.Add(1)
+	}
 	var p [vocoder.PCMSamples]int16
+	if c.pinned {
+		return p, vocoder.ErrPinned
+	}
 	for i := range p {
 		p[i] = 2000 + int16(f[0])
 	}
 	return p, nil
+}
+
+// pinnedAMBE is a DMR vocoder pinned to the other timeslot.
+type pinnedAMBE struct{ fakeAMBE }
+
+func (pinnedAMBE) Encode(context.Context, *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
+	return vocoder.SilenceAMBE, vocoder.ErrPinned
 }
 
 func startDStar(t *testing.T, ambe vocoder.AMBE) (*Mode, *fakeNet) {
@@ -68,10 +88,13 @@ func startDStar(t *testing.T, ambe vocoder.AMBE) (*Mode, *fakeNet) {
 	return m, fn
 }
 
-// With an AMBE-3000 chip, D-Star plays the reflector's calls (Listen) and
-// sends the node's own audio (the browser's PTT) as D-Star frames.
+// With an AMBE-3000 chip, D-Star plays the reflector's calls in the browser's
+// Listen (the listen tap, never Recv) and sends the browser's audio (SendSlot)
+// as D-Star frames.
 func TestDStarChipListenAndPTT(t *testing.T) {
 	m, fn := startDStar(t, fakeChip{})
+	got := make(chan audio.Frame, 8)
+	m.SetListenTap(func(_ uint64, f *audio.Frame) { got <- *f }, func() bool { return true })
 
 	// Listen: the voice part of each frame is decoded, the slow data left out.
 	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Room: "XRF757 A"})
@@ -81,12 +104,15 @@ func TestDStarChipListenAndPTT(t *testing.T) {
 	copy(fr[9:], dstar.Sync[:])
 	fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: fr})
 	select {
-	case a := <-m.Recv():
+	case a := <-got:
 		if a[0] != 2007 || a[159] != 2007 {
 			t.Fatalf("audio %d..%d", a[0], a[159])
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("a D-Star call was not decoded")
+	}
+	if len(m.Recv()) != 0 {
+		t.Fatal("D-Star audio went to Recv: an analog radio would transmit it")
 	}
 	waitFor(t, "rx silence", func() bool { return !m.Talking() })
 
@@ -96,9 +122,9 @@ func TestDStarChipListenAndPTT(t *testing.T) {
 		for i := range f {
 			f[i] = int16(10*k + i)
 		}
-		m.Send(f)
+		m.SendSlot(0, f)
 	}
-	m.EndTx()
+	m.EndSlotTx()
 	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
 	_, starts, voice, _ := fn.snapshot()
 	if len(starts) != 1 || starts[0].Src != "N0CALL" || starts[0].Room != "XRF757 A" {
@@ -116,14 +142,121 @@ func TestDStarChipListenAndPTT(t *testing.T) {
 	}
 }
 
+// D-Star is off the analog radio's path both ways (mode.OffAir): the radio's
+// audio (Send) opens no reflector transmission, even with a chip, and a
+// reflector call gives the radio nothing to play (Recv). The DMR modes are on
+// it.
+func TestDStarOffAir(t *testing.T) {
+	m, fn := startDStar(t, fakeChip{})
+	if !m.OffAir() {
+		t.Fatal("D-Star is on the analog radio's path")
+	}
+	var f audio.Frame
+	f[0] = 5
+	m.Send(f)
+	m.Send(f)
+	m.EndTx()
+	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Room: "XRF757 A"})
+	waitFor(t, "talking", m.Talking)
+	fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: make([]byte, network.DStarFrameLen)})
+	time.Sleep(50 * time.Millisecond)
+	if _, starts, voice, ends := fn.snapshot(); len(starts)+len(voice)+len(ends) != 0 {
+		t.Fatalf("the radio's audio reached the reflector: %d starts, %d frames, %d ends", len(starts), len(voice), len(ends))
+	}
+	if len(m.Recv()) != 0 {
+		t.Fatal("a reflector call reached Recv")
+	}
+	d, _ := startSlotsAMBE(t, fakeAMBE{})
+	if d.OffAir() {
+		t.Fatal("a DMR mode is off the analog radio's path")
+	}
+}
+
+// With nobody listening a reflector call is not decoded: the chip is left
+// alone (a decode would pin it to this mode's timeslot in Split).
+func TestDStarNoListenersNoDecode(t *testing.T) {
+	var decodes atomic.Int32
+	m, fn := startDStar(t, fakeChip{decodes: &decodes})
+	got := make(chan struct{}, 8)
+	var listening atomic.Bool
+	m.SetListenTap(func(uint64, *audio.Frame) { got <- struct{}{} }, listening.Load)
+	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Room: "XRF757 A"})
+	waitFor(t, "talking", m.Talking)
+	for i := 0; i < 5; i++ {
+		fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: make([]byte, network.DStarFrameLen)})
+	}
+	time.Sleep(50 * time.Millisecond)
+	if n := decodes.Load(); n != 0 || len(got) != 0 || len(m.Recv()) != 0 {
+		t.Fatalf("%d decodes, %d to Listen, %d to Recv with nobody listening", n, len(got), len(m.Recv()))
+	}
+	listening.Store(true)
+	fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: make([]byte, network.DStarFrameLen)})
+	select {
+	case <-got:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no audio once somebody listens")
+	}
+}
+
+// CanCode: D-Star codes the browser's audio only with a chip; the DMR modes
+// always.
+func TestDStarCanCode(t *testing.T) {
+	if m, _ := startDStar(t, fakeAMBE{}); m.CanCode() {
+		t.Error("D-Star codes without a chip")
+	}
+	if m, _ := startDStar(t, fakeChip{}); !m.CanCode() {
+		t.Error("D-Star does not code with a chip")
+	}
+	if m, _ := startSlotsAMBE(t, fakeAMBE{}); !m.CanCode() {
+		t.Error("a DMR mode does not code")
+	}
+}
+
+// A chip pinned to the other timeslot (vocoder.ErrPinned) ends the
+// transmission: no silent frames go out as if it were speech, and the rest of
+// the browser's frames are dropped. The next transmission tries again.
+func TestChipPinnedEndsTransmission(t *testing.T) {
+	m, fn := startDStar(t, fakeChip{pinned: true})
+	var f audio.Frame
+	f[0] = 5
+	for i := 0; i < 4; i++ {
+		m.SendSlot(0, f)
+	}
+	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
+	m.SendSlot(0, f)
+	m.EndSlotTx()
+	time.Sleep(50 * time.Millisecond)
+	if _, starts, voice, ends := fn.snapshot(); len(starts) != 1 || len(voice) != 0 || len(ends) != 1 {
+		t.Fatalf("pinned D-Star: %d starts, %d frames, %d ends", len(starts), len(voice), len(ends))
+	}
+
+	d, n := startSlotsAMBE(t, pinnedAMBE{})
+	for i := 0; i < 4; i++ {
+		d.SendSlot(2, f)
+	}
+	h := recvT(t, n.starts, "start")
+	if c := recvT(t, n.ends, "end"); c != h.Call {
+		t.Fatalf("ended %d, want %d", c, h.Call)
+	}
+	d.EndSlotTx()
+	time.Sleep(50 * time.Millisecond)
+	select {
+	case v := <-n.voice:
+		t.Fatalf("pinned DMR sent a frame: %+v", v)
+	case c := <-n.ends:
+		t.Fatalf("ended again: %d", c)
+	default:
+	}
+}
+
 // A D-Star encode that fails sends D-Star's silent frame, keeping the
 // stream's timing.
 func TestDStarChipEncodeFails(t *testing.T) {
 	m, fn := startDStar(t, fakeChip{failEnc: true})
 	var f audio.Frame
 	f[0] = 5
-	m.Send(f)
-	m.EndTx()
+	m.SendSlot(0, f)
+	m.EndSlotTx()
 	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
 	_, _, voice, _ := fn.snapshot()
 	want := append(append([]byte(nil), dstar.NullAMBE[:]...), dstar.NullSlow[:]...)

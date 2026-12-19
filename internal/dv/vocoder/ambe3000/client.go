@@ -36,6 +36,12 @@ const (
 	// downBackoff is the minimum gap between attempts to open the link while
 	// the vocoder is down.
 	downBackoff = time.Second
+	// recoverMax is the longest gap between the attempts the client makes on
+	// its own while the vocoder is down (they start at downBackoff and
+	// double).
+	recoverMax = 10 * time.Second
+	// recoverPoll is how often recover looks whether an attempt has ended.
+	recoverPoll = 250 * time.Millisecond
 	// syncZeros, sent to a stick before its reset, is longer than the
 	// longest packet.
 	syncZeros = 350
@@ -102,16 +108,18 @@ type Client struct {
 	// with the chip's product ID, failed, closed).
 	Log func(msg string, args ...any)
 
-	mu      sync.Mutex // guards cfg, cur, opening, gen, lastTry, info, tries, lastErr
-	cfg     Config
-	cur     *session
-	opening bool
-	gen     int // changed by Reconfigure and Close: an open under an older one is dropped
-	lastTry time.Time
-	info    Info
-	tries   int   // open attempts finished
-	lastErr error // why the last one failed
-	closed  bool  // Close was called: nothing is opened again
+	mu         sync.Mutex // guards cfg, cur, opening, gen, lastTry, info, tries, lastErr, closed, recovering, quit
+	cfg        Config
+	cur        *session
+	opening    bool
+	gen        int // changed by Reconfigure and Close: an open under an older one is dropped
+	lastTry    time.Time
+	info       Info
+	tries      int           // open attempts finished
+	lastErr    error         // why the last one failed
+	closed     bool          // Close was called: nothing is opened again
+	recovering bool          // recover runs
+	quit       chan struct{} // closed by Close: recover stops
 
 	enc sync.Mutex // one encode in flight
 	dec sync.Mutex // one decode in flight
@@ -176,6 +184,9 @@ func (c *Client) Close() error {
 	s := c.cur
 	c.cur = nil
 	c.gen++
+	if !c.closed && c.quit != nil {
+		close(c.quit)
+	}
 	c.closed = true
 	c.mu.Unlock()
 	if s != nil {
@@ -363,6 +374,19 @@ func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte) (
 		c.testGap()
 	}
 	w := s.waiter(want)
+	switch w.ready() {
+	case answerDue:
+		// An earlier request's answer may still come: this one is not sent,
+		// lest that answer be taken for its own. Not a failure of the link.
+		c.timeouts.Add(1)
+		return nil, errTimeout
+	case answerOverdue:
+		// Lost, or later still: the link is reopened, with a reset, and the
+		// answer can come only on the old one.
+		c.timeouts.Add(1)
+		c.reopen(s, "AMBE vocoder answer lost, reopening")
+		return nil, errTimeout
+	}
 	if err := s.l.write(req); err != nil {
 		c.failedOn(s)
 		return nil, err
@@ -412,16 +436,76 @@ func (c *Client) watch(s *session) {
 	}
 	s.close()
 	c.logf("AMBE vocoder link lost", "at", s.where, "err", s.err)
-	if c.down.CompareAndSwap(false, true) && c.OnChange != nil {
-		c.OnChange(true)
-	}
+	c.setDown()
 }
 
 // failed counts a failed frame.
 func (c *Client) failed() {
 	c.timeouts.Add(1)
-	if c.consec.Add(1) >= vocoder.DownAfter && c.down.CompareAndSwap(false, true) && c.OnChange != nil {
+	if c.consec.Add(1) >= vocoder.DownAfter {
+		c.setDown()
+	}
+}
+
+// setDown puts the vocoder down, and starts recover.
+func (c *Client) setDown() {
+	if c.down.CompareAndSwap(false, true) && c.OnChange != nil {
 		c.OnChange(true)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.recovering || c.closed {
+		return
+	}
+	if c.quit == nil {
+		c.quit = make(chan struct{})
+	}
+	c.recovering = true
+	go c.recover(c.quit)
+}
+
+// recover tries to open the link and reset the chip while the vocoder is
+// down, until it is up again or the client is closed: an attempt starts a
+// gap after the last one ended, the gap doubling from downBackoff to
+// recoverMax. Without it only a frame would try (session), and a node whose
+// only use of the chip is a browser's PTT, refused while the vocoder is
+// down, would not see the chip come back. An open link whose frames keep
+// failing (down, and still current) is closed first: the reset of a new one
+// is the test.
+func (c *Client) recover(quit chan struct{}) {
+	gap := downBackoff
+	t := time.NewTimer(gap)
+	defer t.Stop()
+	for {
+		select {
+		case <-quit:
+			return
+		case <-t.C:
+		}
+		c.mu.Lock()
+		if c.closed || !c.down.Load() {
+			c.recovering = false
+			c.mu.Unlock()
+			return
+		}
+		next := time.Until(c.lastTry.Add(gap))
+		var stale *session
+		switch {
+		case c.opening:
+			next = recoverPoll // look again once it may have ended
+		case next <= 0:
+			stale, c.cur = c.cur, nil
+			c.opening = true
+			c.lastTry = time.Now()
+			go c.openBackground(c.cfg, c.gen)
+			gap = min(2*gap, recoverMax)
+			next = recoverPoll
+		}
+		c.mu.Unlock()
+		if stale != nil {
+			stale.close()
+		}
+		t.Reset(next)
 	}
 }
 
@@ -450,6 +534,23 @@ func (c *Client) drop(s *session, why error) {
 	c.mu.Unlock()
 	s.close()
 	c.logf("AMBE vocoder rate change not answered, reopening", "at", s.where, "err", why)
+}
+
+// reopen closes s, if it is still the link, and starts opening a new one at
+// once, so the frames after it wait only for the reset.
+func (c *Client) reopen(s *session, msg string) {
+	c.mu.Lock()
+	cur := c.cur == s
+	if cur {
+		c.cur = nil
+	}
+	c.mu.Unlock()
+	if !cur {
+		return
+	}
+	s.close()
+	c.logf(msg, "at", s.where)
+	c.Start()
 }
 
 func (c *Client) logf(msg string, args ...any) {
@@ -490,6 +591,7 @@ func (c *Client) openBackground(cfg Config, gen int) {
 	stale := gen != c.gen
 	c.opening = false
 	c.lastTry = time.Now() // the backoff runs from the end of an attempt
+	prev := c.lastErr
 	if !stale {
 		c.tries++
 		c.lastErr = err
@@ -504,10 +606,12 @@ func (c *Client) openBackground(cfg Config, gen int) {
 			s.close()
 		}
 	case err != nil:
-		c.logf("AMBE vocoder failed to start", "at", cfg.Where(), "err", err)
-		if c.down.CompareAndSwap(false, true) && c.OnChange != nil {
-			c.OnChange(true)
+		// recover tries again every few seconds while the chip is missing:
+		// one line until something changes.
+		if prev == nil || prev.Error() != err.Error() {
+			c.logf("AMBE vocoder failed to start", "at", cfg.Where(), "err", err)
 		}
+		c.setDown()
 	default:
 		go c.watch(s)
 		c.logf("AMBE vocoder ready", "at", cfg.Where(), "chip", info.ProdID, "version", info.Version)
@@ -518,32 +622,37 @@ func (c *Client) openBackground(cfg Config, gen int) {
 	}
 }
 
-// waiter is where the reader puts the answers of one kind: late counts the
-// requests that gave up waiting, whose answers are thrown away when they
-// come, so a late answer is never taken for a later request's. A late mark
-// lapses lateFor after the last give-up: by then the answer was lost (a
-// dropped UDP datagram), and keeping the mark would throw away the answer of
-// every request after it.
+// waiter is where the reader puts the answers of one kind. The chip's
+// packets carry no request number, so an answer is known only by its kind,
+// and a DMR and a D-Star encode (or decode) are answered alike. When a
+// request gives up waiting (its timeout, or its caller's context), its
+// answer is owed: no other request of that kind goes out until it comes,
+// and is thrown away. Meanwhile the requests of that kind fail at once
+// (ready), so nothing that comes can be taken for theirs. An answer still
+// owed lateFor after the request gave up may be lost (a dropped datagram)
+// or only later still, which cannot be told apart: the link is no longer
+// used (ready answers lost, and roundTrip reopens it), so that the answer,
+// if it ever comes, comes on the closed link (UDP: the old socket) or, on
+// a serial port, before the new link's reset is answered (the chip answers
+// in order), and is thrown away. Either way it is never taken for another
+// request's.
 type waiter struct {
-	ch        chan []byte
-	mu        sync.Mutex
-	late      int
-	lateUntil time.Time
+	ch    chan []byte
+	mu    sync.Mutex
+	owed  bool      // a request gave up: its answer may still come
+	until time.Time // when the owed answer is taken as lost
 }
 
 // lateFor is how long an abandoned request's answer is waited for.
 const lateFor = 250 * time.Millisecond
 
 // put is the reader's: the answer goes to the request waiting for it, or is
-// thrown away when its request gave up.
+// thrown away when it is the one a request gave up on.
 func (w *waiter) put(p []byte) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.late > 0 && time.Now().After(w.lateUntil) {
-		w.late = 0
-	}
-	if w.late > 0 {
-		w.late--
+	if w.owed {
+		w.owed = false
 		return
 	}
 	select {
@@ -553,15 +662,44 @@ func (w *waiter) put(p []byte) {
 }
 
 // giveUp is a request's that stops waiting: an answer already there is
-// dropped, else the next one to come is (if it comes within lateFor).
+// dropped, else the next one to come is owed (until lateFor).
 func (w *waiter) giveUp() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	select {
 	case <-w.ch:
 	default:
-		w.late++
-		w.lateUntil = time.Now().Add(lateFor)
+		w.owed, w.until = true, time.Now().Add(lateFor)
+	}
+}
+
+// readiness is whether a request may go out on a link (waiter.ready).
+type readiness int
+
+const (
+	goAhead       readiness = iota
+	answerDue               // an answer is owed: wait
+	answerOverdue           // owed for lateFor: the link must not be used again
+)
+
+// ready reports whether a request of w's kind may go out now: not while an
+// answer is owed, and never again on this link once it is overdue. It drops
+// an answer nobody asked for.
+func (w *waiter) ready() readiness {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.owed {
+		if time.Now().Before(w.until) {
+			return answerDue
+		}
+		return answerOverdue
+	}
+	for {
+		select {
+		case <-w.ch:
+		default:
+			return goAhead
+		}
 	}
 }
 

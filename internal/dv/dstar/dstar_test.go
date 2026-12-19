@@ -108,6 +108,31 @@ func TestLinkPackets(t *testing.T) {
 	}
 }
 
+func TestFor(t *testing.T) {
+	for _, c := range []struct {
+		p    string
+		call string
+		want bool
+	}{
+		{"N0CALL  BAACK\x00", "N0CALL B", true},
+		{"N0CALL\x00\x00BAACK\x00", "N0CALL B", true}, // padded with zeros
+		{"N0CALL  CAACK\x00", "N0CALL B", false},      // another module of the node
+		{"N0XYZ   BAACK\x00", "N0CALL B", false},
+		{"AB1CDEF B \x00", "AB1CDEFB", true},
+		{"AB1CDEF B \x00", "AB1CDE B", false},
+		{"DCS001  C \x00N0CALL  ", "DCS001 C", true},
+		{"N0CALL  ", "N0CALL B", false}, // too short
+		{"N0CALL  B", "N0CALL", false},
+	} {
+		if got := For([]byte(c.p), c.call); got != c.want {
+			t.Errorf("For(%q, %q) = %v", c.p, c.call, got)
+		}
+	}
+	if !IsDCSDisconnect(DCSUnlink("N0CALL B", Target{DCS, "DCS001", 'C'})) || IsDCSDisconnect(DExtraUnlink("N0CALL B")) {
+		t.Fatal("IsDCSDisconnect")
+	}
+}
+
 func TestDSVT(t *testing.T) {
 	h := Header{RPT2: "XRF757 A", RPT1: "N0CALL B", UR: CQ, MY: "N0CALL", Suffix: "    "}
 	p := DSVTHeader(0x1234, h)

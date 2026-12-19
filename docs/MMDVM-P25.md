@@ -34,7 +34,12 @@ node that loads such a file anyway runs DMR.
 
 1. **The host builds the air frame.** An LDU1 or LDU2 is 216 bytes (1728 bits:
    1680 data bits plus a 2-bit status symbol after every 70 data bits). The modem
-   only modulates. Reason: same as for YSF and NXDN.
+   only modulates. Reason: same as for YSF and NXDN. Received LDUs and TDUs
+   come with one byte in front (1 when the modem found the sync, 0 when not),
+   and an LDU on firmware built to send RSSI with two RSSI bytes after; the
+   driver strips them where the frame comes in (`hatRXFrame`). Transmit sends
+   the frame with no byte in front: whether the firmware wants one is not
+   known, and the mode does not transmit.
 2. **The new `p25air` package is written from the standard as remembered, with
    no other project as a source.** It holds the sync word, the NID (12-bit NAC and
    4-bit DUID protected by BCH(63,16) plus a parity bit), the nine IMBE frames in
@@ -87,6 +92,9 @@ This only proves the encoder and decoder agree with each other.
 
 - The command bytes 0x30, 0x31 and 0x32, the mode bit 0x08, SET_MODE 4, and the
   space field position (from memory of the protocol).
+- The received frame layout (a leading byte, RSSI after an LDU; choice 1) and
+  whether transmit needs the leading byte too. Settle the latter before the
+  mode ever transmits.
 - The **BCH generator** of the NID (octal 6331141367235453), the **bit positions
   of the status symbols and their values** (the idle value used is 0x2), the
   **layout of the link control words**, and the **low speed data code** (a

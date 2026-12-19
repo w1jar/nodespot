@@ -2,9 +2,12 @@ package mmdvm
 
 import "fmt"
 
-// Frame sizes of the YSF, NXDN and P25 modes. The modem carries the whole
-// air frame (sync, channel information, FEC, whitening) as the host built
-// it, with no control byte in front, and only modulates it.
+// Frame sizes of the YSF, NXDN and P25 modes. The host builds the whole
+// air frame (sync, channel information, FEC, whitening) and these builders
+// put it in a frame as it is. What the modem receives comes in the
+// firmware's own layout, with a byte in front and RSSI bytes after
+// (hatRXFrame). Whether the firmware wants that byte in front of a
+// transmitted frame too is unverified: these modes do not transmit.
 const (
 	YSFFrameLen  = 120 // sync, FICH and payload
 	NXDNFrameLen = 48  // FSW, LICH, SACCH and two 144-bit halves

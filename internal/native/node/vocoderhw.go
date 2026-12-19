@@ -14,6 +14,7 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
 	"github.com/w1jar/nodespot/internal/native/display"
+	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
@@ -196,6 +197,8 @@ func (e *Engine) hwVocoder(a Advanced) *ambe3000.Client {
 		c.OnChange = func(down bool) {
 			if down {
 				e.log.Warn("AMBE vocoder down", "at", c.Config().Where())
+			} else if e.hatLvl != nil {
+				e.hatLvl.reprobe() // the leveler, and a hat's PTT, wait for its probe
 			}
 			e.hub.publish(Event{Kind: EventVocoder, At: e.now()})
 		}
@@ -207,6 +210,18 @@ func (e *Engine) hwVocoder(a Advanced) *ambe3000.Client {
 		e.ambeHW.Start()
 	}
 	return e.ambeHW
+}
+
+// kickChip has the AMBE-3000 client try the chip now if it is down (a PTT
+// refused for it: the chip may have been plugged back in). It does not wait;
+// the client tries at most once per second.
+func (e *Engine) kickChip() {
+	e.ambeMu.Lock()
+	hw := e.ambeHW
+	e.ambeMu.Unlock()
+	if hw != nil {
+		hw.Start()
+	}
 }
 
 // hwOf is hwVocoder of the engine's config.
@@ -354,6 +369,25 @@ func (m modeAMBE) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocod
 		return [vocoder.PCMSamples]int16{}, vocoder.ErrPinned
 	}
 	return m.c.Decode(ctx, f)
+}
+
+// chipPinnedAwayLocked reports whether mode in's own coding on the chip
+// (modeAMBE) would get vocoder.ErrPinned now: in Split, while the chip is
+// pinned to the other timeslot. The browser's push-to-talk is refused then,
+// rather than sending silence. It only looks: it takes no pin. Called with mu.
+func (e *Engine) chipPinnedAwayLocked(in *instance) bool {
+	if _, ok := in.env.AMBE.(modeAMBE); !ok || !(ambeMode(in.name) || in.name == mode.DStar) {
+		return false
+	}
+	slot := e.hostSlotLocked(in.name)
+	if slot == 0 {
+		return false
+	}
+	now := e.now()
+	e.ambeMu.Lock()
+	defer e.ambeMu.Unlock()
+	p := e.pin
+	return p.slot != 0 && p.slot != slot && now.Sub(p.last) < vocoderPinHold
 }
 
 // EncodeDStar and DecodeDStar are the D-Star mode's coding (vocoder.DStar),

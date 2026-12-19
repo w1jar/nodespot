@@ -67,6 +67,7 @@ type Modem struct {
 	opens    int
 	silent   bool
 	loopback bool
+	rssi     bool // received hat frames carry RSSI (SetRSSI)
 	cmds     []mmdvm.Frame
 
 	configured bool
@@ -484,14 +485,19 @@ func (m *Modem) InjectFrames(slot int, fs []dmr.TXFrame) error {
 // InjectLost sends DMR_LOST for slot.
 func (m *Modem) InjectLost(slot int) error { return m.send(mmdvm.DMRLost(slot)) }
 
+// The Inject functions of the hat modes send a received frame laid out as
+// the MMDVM_HS firmware sends it: YSF, NXDN and P25 with a byte in front
+// (1: the modem found the frame's sync), and, with SetRSSI, two RSSI bytes
+// after a D-Star header or voice frame, a YSF or NXDN frame or a P25 LDU.
+
 // InjectYSF sends one received 120-byte YSF frame.
-func (m *Modem) InjectYSF(frame []byte) error { return m.injectHat(mmdvm.YSFData, frame) }
+func (m *Modem) InjectYSF(frame []byte) error { return m.injectHat(mmdvm.YSFData, frame, true) }
 
 // InjectNXDN sends one received 48-byte NXDN frame.
-func (m *Modem) InjectNXDN(frame []byte) error { return m.injectHat(mmdvm.NXDNData, frame) }
+func (m *Modem) InjectNXDN(frame []byte) error { return m.injectHat(mmdvm.NXDNData, frame, true) }
 
 // InjectP25 sends one received P25 LDU or terminator frame.
-func (m *Modem) InjectP25(frame []byte) error { return m.injectHat(mmdvm.P25LDU, frame) }
+func (m *Modem) InjectP25(frame []byte) error { return m.injectHat(mmdvm.P25LDU, frame, true) }
 
 // InjectHatLost sends YSF_LOST, NXDN_LOST or P25_LOST for the mode.
 func (m *Modem) InjectHatLost(mode byte) error {
@@ -509,20 +515,49 @@ func (m *Modem) InjectHatLost(mode byte) error {
 }
 
 // InjectDStarHeader sends a received 41-byte D-Star radio header.
-func (m *Modem) InjectDStarHeader(hdr []byte) error { return m.injectHat(mmdvm.DStarHeader, hdr) }
+func (m *Modem) InjectDStarHeader(hdr []byte) error {
+	return m.injectHat(mmdvm.DStarHeader, hdr, false)
+}
 
 // InjectDStar sends one received 12-byte D-Star voice frame.
-func (m *Modem) InjectDStar(frame []byte) error { return m.injectHat(mmdvm.DStarData, frame) }
+func (m *Modem) InjectDStar(frame []byte) error { return m.injectHat(mmdvm.DStarData, frame, false) }
 
 // InjectDStarEOT sends DSTAR_EOT: the end of a received transmission.
 func (m *Modem) InjectDStarEOT() error { return m.send(mmdvm.DStarEOT()) }
 
-func (m *Modem) injectHat(build func([]byte) ([]byte, error), frame []byte) error {
+// injectHat checks frame with build (the host's builder for the command)
+// and sends it in the firmware's receive layout: lead puts the sync byte in
+// front.
+func (m *Modem) injectHat(build func([]byte) ([]byte, error), frame []byte, lead bool) error {
 	b, err := build(frame)
 	if err != nil {
 		return err
 	}
+	cmd := b[2]
+	m.mu.Lock()
+	rssi := m.rssi
+	m.mu.Unlock()
+	var p []byte
+	if lead {
+		p = append(p, 0x01)
+	}
+	p = append(p, frame...)
+	// the firmware adds no RSSI to a P25 terminator
+	if rssi && (cmd != mmdvm.CmdP25LDU || len(frame) == mmdvm.P25LDULen) {
+		p = append(p, 0x01, 0x5E)
+	}
+	if b, err = mmdvm.Encode(cmd, p); err != nil {
+		return err
+	}
 	return m.send(b)
+}
+
+// SetRSSI makes the received hat frames carry two RSSI bytes, as firmware
+// built with SEND_RSSI_DATA sends them.
+func (m *Modem) SetRSSI(on bool) {
+	m.mu.Lock()
+	m.rssi = on
+	m.mu.Unlock()
 }
 
 // HatSent returns a copy of the frames accepted for a hat data command

@@ -357,3 +357,128 @@ func TestRetryAndWatchdog(t *testing.T) {
 		t.Fatal("no detail")
 	}
 }
+
+func linkState(n *Net) state {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.st
+}
+
+// retuned links n to room on f, then retunes to the same reflector's module
+// B with f silent, so the test answers for it.
+func retuned(t *testing.T, n *Net, s *sink, f *fakeRef, room string) {
+	t.Helper()
+	tune(t, n, f, room+" A")
+	s.waitLogin(t, ctl.LoginOK)
+	f.setMode("silent")
+	tune(t, n, f, room+" B")
+	f.next(func(p []byte) bool { return (len(p) == 11 || len(p) == 519) && p[9] == 'B' }, time.Second)
+}
+
+// stillConnecting fails unless n is still linking after what f sent.
+func stillConnecting(t *testing.T, n *Net, what string) {
+	t.Helper()
+	time.Sleep(150 * time.Millisecond)
+	if st := linkState(n); st != stConnecting {
+		t.Fatalf("%s: state %d, want still linking", what, st)
+	}
+}
+
+func reply(head, r string) []byte { return []byte(head + r + "\x00") }
+
+// Codex finding: after a retune from module A to B of one reflector, late
+// answers for A, or answers for another client, changed B's link.
+func TestLateRepliesAfterRetune(t *testing.T) {
+	t.Run("DExtra", func(t *testing.T) {
+		f := newFakeRef(t)
+		n, s := start(t, map[string]string{OptDiscWaitMS: "50"})
+		retuned(t, n, s, f, "XRF001")
+		f.send(reply("N0CALL  BA", "ACK"))
+		stillConnecting(t, n, "ACK for module A")
+		f.send(reply("N0CALL  BA", "NAK"))
+		stillConnecting(t, n, "NAK for module A")
+		f.send(reply("N0XYZ   BB", "ACK"))
+		stillConnecting(t, n, "ACK for another client")
+		f.send(reply("N0CALL  BB", "NAK")[:13])
+		stillConnecting(t, n, "short NAK")
+		f.send(proto.DExtraUnlink("N0CALL B")) // its own unlink of A echoed late
+		stillConnecting(t, n, "unlink echo")
+		f.send(reply("N0CALL  BB", "ACK"))
+		if e := s.waitLogin(t, ctl.LoginOK); e.det != "linked to XRF001 B" {
+			t.Fatalf("detail %q", e.det)
+		}
+		// the reflector's own unlink still drops the link
+		f.send(proto.DExtraUnlink("XRF001 B"))
+		if e := s.waitLogin(t, ctl.LoginFailed); e.det != "disconnected by XRF001 B" {
+			t.Fatalf("kick %q", e.det)
+		}
+	})
+	t.Run("DCS", func(t *testing.T) {
+		f := newFakeRef(t)
+		n, s := start(t, map[string]string{OptDiscWaitMS: "50"})
+		retuned(t, n, s, f, "DCS001")
+		f.send(reply("N0CALL  B ", "NAK")) // xlxd's answer to the unlink of A, late
+		stillConnecting(t, n, "unlink NAK")
+		f.send(reply("N0CALL  BA", "ACK"))
+		stillConnecting(t, n, "ACK for module A")
+		f.send(reply("N0CALL  BB", "ACK"))
+		if e := s.waitLogin(t, ctl.LoginOK); e.det != "linked to DCS001 B" {
+			t.Fatalf("detail %q", e.det)
+		}
+	})
+}
+
+// An answer to a DCS unlink, xlxd's NAK with no module, ends the wait for it.
+func TestDCSUnlinkAnswered(t *testing.T) {
+	f := newFakeRef(t)
+	n, s := start(t, map[string]string{OptDiscWaitMS: "3000"})
+	tune(t, n, f, "DCS001 A")
+	s.waitLogin(t, ctl.LoginOK)
+	done := make(chan struct{})
+	t0 := time.Now()
+	go func() { n.Unlink(context.Background()); close(done) }()
+	f.next(func(p []byte) bool { return len(p) == 19 }, time.Second)
+	f.send(reply("N0CALL  B ", "NAK"))
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("unlink waited out its answer")
+	}
+	if d := time.Since(t0); d > time.Second {
+		t.Fatalf("unlink took %v", d)
+	}
+}
+
+// Codex finding: a DCS reflector's 19-byte disconnect left the node linked.
+func TestDCSDisconnect(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		p    []byte
+	}{
+		// xlxd: the client and its module, a zero, the reflector
+		{"xlxd", []byte("N0CALL  B\x00DCS001  \x00")},
+		// the DCS unlink's layout from the reflector's side
+		{"unlink layout", proto.DCSUnlink("DCS001 C", proto.Target{Proto: proto.DCS, Reflector: "N0CALL", Module: 'B'})},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if len(c.p) != 19 {
+				t.Fatalf("test packet is %d bytes", len(c.p))
+			}
+			f := newFakeRef(t)
+			n, s := start(t, nil)
+			tune(t, n, f, "DCS001 C")
+			s.waitLogin(t, ctl.LoginOK)
+			other := append([]byte(nil), c.p...)
+			copy(other, "N0XYZ ") // someone else's
+			f.send(other)
+			time.Sleep(150 * time.Millisecond)
+			if st := linkState(n); st != stLinked {
+				t.Fatalf("another client's disconnect: state %d", st)
+			}
+			f.send(c.p)
+			if e := s.waitLogin(t, ctl.LoginFailed); e.det != "disconnected by DCS001 C" {
+				t.Fatalf("detail %q", e.det)
+			}
+		})
+	}
+}

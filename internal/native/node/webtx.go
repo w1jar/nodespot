@@ -32,7 +32,8 @@ const (
 const (
 	WebWhyRF      = "rf"      // the radio is receiving a local station
 	WebWhyNet     = "net"     // a network caller is talking
-	WebWhyVocoder = "vocoder" // the software AMBE vocoder is missing
+	WebWhyVocoder = "vocoder" // the software AMBE vocoder is missing, or the mode's chip (D-Star)
+	WebWhyPinned  = "pinned"  // the AMBE-3000 chip is pinned to the other timeslot
 	WebWhyMode    = "mode"    // no mode (or no link) on that slot, or it changed
 	WebWhyTarget  = "target"  // the slot has no selected talkgroup or target (statics only)
 	WebWhyTone    = "tone"    // a test tone, guided test, auto-set or sample runs
@@ -323,7 +324,16 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	}
 	if v, ok := in.m.(interface{ VocoderDown() bool }); ok && v.VocoderDown() ||
 		e.hatLvl != nil && e.hatLvl.vocMissing.Load() && (ambeMode(in.name) || e.parrotRadio(in.name)) {
+		e.kickChip() // a chip plugged back in is found by the next try
 		return refuse(WebDenied, WebWhyVocoder, "")
+	}
+	// A mode that cannot code the browser's audio at all: D-Star with no
+	// AMBE-3000 chip (the software vocoder does not code D-Star).
+	if c, ok := in.m.(interface{ CanCode() bool }); ok && !c.CanCode() {
+		return refuse(WebDenied, WebWhyVocoder, "")
+	}
+	if e.chipPinnedAwayLocked(in) {
+		return refuse(WebDenied, WebWhyPinned, "")
 	}
 	tgt := st.Target
 	if per {

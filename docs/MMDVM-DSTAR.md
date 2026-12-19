@@ -27,6 +27,20 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   conversation as for DMR. The D-Star rate (RATEP `0130 0763 4000 0000 0000
   0048`) and the 9 voice bytes copied as they are into the chip's channel
   packet follow DV3000 programs; neither was tried on a real chip yet.
+- **D-Star is never on the analog radio.** On a node with an analog radio (or
+  a DMR hat) the D-Star mode can be selected for the browser's Listen and PTT,
+  but the reflector's audio never keys or plays on the analog radio, and the
+  analog radio's audio never goes to the reflector. Listen gets the calls
+  decoded for it alone, only while someone listens (no listener, no chip
+  time), tagged with the timeslot the mode is selected on in Split.
+- **PTT says why it cannot talk.** Browser PTT on D-Star is refused with
+  `vocoder` when there is no AMBE-3000 chip (nothing could code the voice)
+  and with `pinned` while the chip is pinned to the other timeslot's
+  conversation; the page says which instead of showing a transmission that
+  sends nothing. A chip that stopped answering is tried again in the
+  background (at least every 10 seconds) and at once when PTT is refused for
+  it, so a stick plugged back in works again with no restart and no call
+  needed to wake it.
 - **Receive only for now, like the other non-DMR hat modes.** Calls from the
   radio go to the reflector; reflector calls are not sent to the radio (the
   modem card says why: transmit is off for this hat mode). The transmit path
@@ -101,6 +115,20 @@ tuned: the node has no address for it and says so.
    with the sync pattern at the start of each.
 6. **Hat gain is not applied to D-Star** (it only changes DMR, YSF and NXDN
    AMBE frames).
+7. **Received frames in either firmware layout.** A header is 41 bytes and a
+   frame 12, or 43 and 14 on firmware built to send RSSI (two RSSI bytes
+   after the frame). The driver strips the RSSI where the frame comes in
+   (`hatRXFrame` in `hatrx.go`) and drops a frame of any other length.
+8. **A reflector's reply is checked against what the node asked.** An ACK or
+   NAK echoes the node's callsign and module and the reflector module it was
+   asked for: a reply for another callsign or for a module the node no longer
+   wants (a late ACK or NAK after a retune) is ignored, so it can neither link
+   nor refuse the new module. A reply with a blank module answers the unlink
+   (xlxd answers a DCS unlink with such a NAK) and ends the unlink's wait. A
+   DCS disconnect is the 19-byte packet, with either the node's head (xlxd) or
+   the reflector's: while linked it ends the link ("disconnected by" the
+   reflector), and right after the node's own unlink it is that unlink's
+   answer, so a late one cannot drop the next module.
 
 ## What the tests prove and what they do not
 
@@ -109,12 +137,21 @@ bytes, the modem's free-space accounting, header parsing and CRC, the
 refusals, a radio call reaching the network with its callsign, suffix and
 target, a lost signal ending the call, the transmit header and superframe
 numbering, DExtra and DCS link, keepalive, relink and unlink, and the host
-list parsing and lookup.
+list parsing and lookup. Also: both receive layouts (with and without RSSI),
+a late ACK, NAK or unlink echo for the old module after a retune (DExtra and
+DCS) leaving the new module connecting and then linking on its own ACK, a
+blank-module NAK ending the unlink's wait, both DCS disconnect layouts ending
+a link while another client's is ignored, D-Star audio never reaching the
+analog radio in either direction (nor keying it), nothing decoded with no
+listener, Listen tagged with the mode's slot, and PTT refused with `vocoder`
+without a chip and `pinned` while the chip is pinned elsewhere, then accepted
+once the chip is back.
 
 Not proved: that a real MMDVM hat (MMDVM_HS and others) accepts and decodes
-these frames, that real XRF, XLX and DCS reflectors accept the link and the
-callsign form, how a real radio's header looks, audio over the air, and
-transmit.
+these frames, in which of the two layouts, that real XRF, XLX and DCS
+reflectors accept the link and the callsign form and reply in the forms
+expected (the DCS NAK to an unlink, the 19-byte disconnect, the DExtra
+echo), how a real radio's header looks, audio over the air, and transmit.
 
 ## How to test it
 

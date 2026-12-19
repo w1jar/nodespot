@@ -33,6 +33,10 @@ type Chip struct {
 	// only): a lost datagram each.
 	Drop atomic.Int64
 
+	// DelayNext, when set, holds the answer to the next frame only this
+	// long (ServeUDP only), then clears: one late answer.
+	DelayNext atomic.Int64
+
 	// RefuseDStar, when set, makes the chip refuse the D-Star rate.
 	RefuseDStar atomic.Bool
 	// RateDelay, when set, holds the answers to rate changes (RATEP) this
@@ -222,6 +226,11 @@ func (c *Chip) ServeUDP(pc net.PacketConn) {
 			continue
 		}
 		d := time.Duration(c.Delay.Load())
+		if r[3] != 0x00 {
+			if n := c.DelayNext.Swap(0); n > 0 {
+				d = time.Duration(n)
+			}
+		}
 		if rateP {
 			d = time.Duration(c.RateDelay.Load())
 		} else if r[3] == 0x00 {

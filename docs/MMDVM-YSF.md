@@ -37,10 +37,16 @@ projects.
 ## Implementation choices and the reason for each
 
 1. **The host builds the whole 120-byte air frame; the modem only modulates.**
-   `YSF_DATA` carries sync (5 bytes), FICH (25 bytes) and the 90-byte payload,
-   with no control byte. Reason: the modem firmware does no YSF framing for
-   transmit, and the repo already has the encoders (`internal/dv/ysf`) that the
-   network client uses, so one code path serves both.
+   `YSF_DATA` carries sync (5 bytes), FICH (25 bytes) and the 90-byte payload.
+   Reason: the modem firmware does no YSF framing for transmit, and the repo
+   already has the encoders (`internal/dv/ysf`) that the network client uses, so
+   one code path serves both. **Received** frames come in the firmware's layout:
+   one byte in front (1 when the modem found the sync, 0 when it did not) and,
+   on firmware built to send RSSI, two RSSI bytes after the frame. The driver
+   strips both where the frame comes in (`hatRXFrame` in `hatrx.go`) and drops a
+   frame of any other length. On transmit the frame is sent as built, with no
+   byte in front; whether the firmware wants one there too is not known, and
+   the mode does not transmit (receive only, below).
 2. **Only DN (V/D mode 2, AMBE+2) voice is carried.** A DN frame holds five AMBE
    frames, which is what the YSF network client sends and receives
    (`CodecAMBE`, 7 bytes). Reason: the node's RF path moves one codec per radio
@@ -101,7 +107,12 @@ only prove the encoder and decoder agree with each other.
   0x11, D-Star's), the mode bit 0x04, SET_MODE 3 and the space field position
   follow MMDVMHost's command table but are not checked against a modem. The first test is whether the modem ACKs SET_MODE 3 and reports YSF.
 - That the modem wants the sync bytes in `YSF_DATA` (it is assumed to take the
-  frame as built, 120 bytes).
+  frame as built, 120 bytes), and whether it wants the leading byte it puts in
+  front of received frames on transmit too. This must be settled before the
+  mode ever transmits.
+- That real firmware sends received frames with the leading byte, with or
+  without RSSI, as assumed (choice 1; both layouts are tested on the fake
+  modem).
 - That a real radio's FICH, CSD and DN frames decode the way the generated ones
   do (bit order and interleave come from the repo's network-side code).
 - The RX offset and deviation needed for a clean decode.

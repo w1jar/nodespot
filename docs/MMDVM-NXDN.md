@@ -34,7 +34,12 @@ node that loads such a file anyway runs DMR.
 1. **The host builds the 48-byte air frame** (frame sync word, LICH, SACCH and
    two 144-bit halves), scrambled, and the modem only modulates. Reason: the
    modem does no NXDN framing; the repo already encodes and decodes these
-   fields for the network side.
+   fields for the network side. Received frames come with one byte in front (1
+   when the modem found the sync, 0 when not) and, on firmware built to send
+   RSSI, two RSSI bytes after; the driver strips both where the frame comes in
+   (`hatRXFrame`) and drops any other length. Transmit sends the 48 bytes with
+   no byte in front: whether the firmware wants one is not known, and the mode
+   does not transmit.
 2. **Conversion to the network's 33-byte payload and back**
    (`rfToPayload`, `payloadToRF`), then the same `ParsePayload` the NXDN client
    uses. Reason: one call-state machine (voice call header, voice, TX release)
@@ -78,6 +83,9 @@ with each other.
 - Command bytes 0x40 and 0x41 (before 1.8.0 they were wrongly 0x20 and 0x21,
   YSF's), mode bit 0x10, SET_MODE 5 and the status space position follow
   MMDVMHost's command table but are not checked against a modem.
+- The received frame layout (a leading byte, optional RSSI; choice 1) and
+  whether transmit needs the leading byte too. Settle the latter before the
+  mode ever transmits.
 - The AMBE+2 FEC and interleave inside NXDN (choice 3).
 - The LICH values, FACCH1 and SACCH layouts as real radios send them.
 - RAN and the call-start behavior of real radios (does a radio repeat the voice

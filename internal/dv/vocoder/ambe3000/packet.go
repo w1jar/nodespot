@@ -17,6 +17,7 @@
 package ambe3000
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 
@@ -118,25 +119,71 @@ func channelPacket(f *[9]byte) []byte {
 	return packet(typeChannel, body...)
 }
 
-// payload is a packet's fields without a trailing parity field. A packet
-// with a parity field whose parity is wrong is refused.
+// payload is a packet's field without its parity field. The field's own
+// length (fieldLen) says where it ends: what follows it is nothing (parity
+// mode off) or a parity field, whose parity must be right. Anything else,
+// a field cut short or a field the client does not read is refused: a
+// voice frame's last bytes are never taken for a parity field, nor a
+// damaged packet for a good one.
 func payload(p []byte) ([]byte, error) {
-	if len(p) < hdrLen {
+	if len(p) < hdrLen || p[0] != startByte || int(p[1])<<8|int(p[2]) != len(p)-hdrLen {
 		return nil, errBadPacket
 	}
 	body := p[hdrLen:]
-	if n := len(body); n >= 2 && body[n-2] == fieldParity {
+	n := fieldLen(p[3], body)
+	if n < 0 || n > len(body) {
+		return nil, fmt.Errorf("%w: field %x", errBadPacket, head(body))
+	}
+	switch rest := body[n:]; {
+	case len(rest) == 0:
+		return body, nil
+	case len(rest) == 2 && rest[0] == fieldParity:
 		var x byte
 		for _, b := range p[1 : len(p)-1] {
 			x ^= b
 		}
-		if x == body[n-1] {
-			return body[:n-2], nil
+		if x != rest[1] {
+			return nil, fmt.Errorf("%w: field %x", errParity, head(body))
+		}
+		return body[:n], nil
+	default:
+		return nil, fmt.Errorf("%w: %d bytes after field %x", errBadPacket, len(rest), head(body))
+	}
+}
+
+// errParity is a packet whose parity field does not match it: damaged on
+// the way.
+var errParity = errors.New("ambe3000: wrong parity")
+
+// fieldLen is the length of the field that starts body, a packet of type
+// typ, for the fields the client reads; -1 for another field, or one too
+// short to tell.
+func fieldLen(typ byte, body []byte) int {
+	if len(body) == 0 {
+		return -1
+	}
+	switch typ {
+	case typeChannel:
+		if body[0] == fieldChanD && len(body) >= 2 {
+			return 2 + (int(body[1])+7)/8 // the bit count, then the bits
+		}
+	case typeSpeech:
+		if body[0] == fieldSpchD && len(body) >= 2 {
+			return 2 + 2*int(body[1]) // the sample count, then the samples
+		}
+	case typeControl:
+		switch body[0] {
+		case fieldReady:
+			return 1
+		case fieldRateP:
+			return 2 // the status
+		case fieldProdID, fieldVersion:
+			if i := bytes.IndexByte(body[1:], 0); i >= 0 {
+				return 2 + i // a string, through its NUL
+			}
 		}
 	}
-	// No parity field (parity mode off), or the last two bytes only look
-	// like one: the field parsers check the lengths they need.
-	return body, nil
+	return -1
 }
 
 // parseSpeech is the 160 samples of a decode's answer.
@@ -146,7 +193,7 @@ func parseSpeech(p []byte) ([vocoder.PCMSamples]int16, error) {
 	if err != nil {
 		return pcm, err
 	}
-	if len(b) < 2+2*vocoder.PCMSamples || b[0] != fieldSpchD || b[1] != vocoder.PCMSamples {
+	if len(b) != 2+2*vocoder.PCMSamples || b[0] != fieldSpchD || b[1] != vocoder.PCMSamples {
 		return pcm, fmt.Errorf("%w: speech field %x", errBadPacket, head(b))
 	}
 	for i := range pcm {
@@ -162,7 +209,7 @@ func parseChannel(p []byte) ([9]byte, error) {
 	if err != nil {
 		return f, err
 	}
-	if len(b) < 2+9 || b[0] != fieldChanD || b[1] != bits72 {
+	if len(b) != 2+9 || b[0] != fieldChanD || b[1] != bits72 {
 		return f, fmt.Errorf("%w: channel field %x", errBadPacket, head(b))
 	}
 	copy(f[:], b[2:11])

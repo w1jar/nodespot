@@ -143,6 +143,63 @@ func TestHatSetup(t *testing.T) {
 	}
 }
 
+// Codex finding: the firmware's receive layouts (a sync byte in front of
+// YSF, NXDN and P25 frames, RSSI bytes after with SEND_RSSI_DATA) were
+// rejected.
+func TestHatRXLayouts(t *testing.T) {
+	seq := func(n int) []byte {
+		b := make([]byte, n)
+		for i := range b {
+			b[i] = byte(i + 1)
+		}
+		return b
+	}
+	for _, c := range []struct {
+		name  string
+		cmd   byte
+		n     int // payload length
+		start int // where the frame starts in it
+		frame int // frame length, 0: rejected
+	}{
+		{"D-Star header", mmdvm.CmdDStarHeader, 41, 0, 41},
+		{"D-Star header, RSSI", mmdvm.CmdDStarHeader, 43, 0, 41},
+		{"D-Star header, 42", mmdvm.CmdDStarHeader, 42, 0, 0},
+		{"D-Star data", mmdvm.CmdDStarData, 12, 0, 12},
+		{"D-Star data, RSSI", mmdvm.CmdDStarData, 14, 0, 12},
+		{"D-Star data, 13", mmdvm.CmdDStarData, 13, 0, 0},
+		{"YSF", mmdvm.CmdYSFData, 121, 1, 120},
+		{"YSF, RSSI", mmdvm.CmdYSFData, 123, 1, 120},
+		{"YSF, no sync byte", mmdvm.CmdYSFData, 120, 0, 0},
+		{"YSF, 122", mmdvm.CmdYSFData, 122, 0, 0},
+		{"YSF, empty", mmdvm.CmdYSFData, 0, 0, 0},
+		{"NXDN", mmdvm.CmdNXDNData, 49, 1, 48},
+		{"NXDN, RSSI", mmdvm.CmdNXDNData, 51, 1, 48},
+		{"NXDN, no sync byte", mmdvm.CmdNXDNData, 48, 0, 0},
+		{"P25 LDU", mmdvm.CmdP25LDU, 217, 1, 216},
+		{"P25 LDU, RSSI", mmdvm.CmdP25LDU, 219, 1, 216},
+		{"P25 terminator", mmdvm.CmdP25LDU, 19, 1, 18},
+		{"P25, too long", mmdvm.CmdP25LDU, 220, 0, 0},
+		{"P25, sync byte only", mmdvm.CmdP25LDU, 1, 0, 0},
+	} {
+		p := seq(c.n)
+		f, ok := mmdvm.HatRXFrame(c.cmd, p)
+		switch {
+		case c.frame == 0 && ok:
+			t.Errorf("%s: %d bytes taken as a frame", c.name, len(f))
+		case c.frame != 0 && (!ok || !bytes.Equal(f, p[c.start:c.start+c.frame])):
+			t.Errorf("%s: frame % X (%v)", c.name, f, ok)
+		}
+	}
+}
+
+// forRSSI runs a receive test with both layouts of the firmware: plain,
+// and with the RSSI bytes of a SEND_RSSI_DATA build.
+func forRSSI(t *testing.T, run func(t *testing.T, rssi bool)) {
+	for _, rssi := range []bool{false, true} {
+		t.Run(map[bool]string{false: "plain", true: "RSSI"}[rssi], func(t *testing.T) { run(t, rssi) })
+	}
+}
+
 // ---- YSF ----
 
 func ysfFrame(fi, fn, dt uint8) []byte {
@@ -170,8 +227,11 @@ func ysfDN(fn uint8, first int) []byte {
 	return fr
 }
 
-func TestYSFRX(t *testing.T) {
+func TestYSFRX(t *testing.T) { forRSSI(t, testYSFRX) }
+
+func testYSFRX(t *testing.T, rssi bool) {
 	h, _ := hatStart(t, mmdvm.ModeYSF, true)
+	h.m.SetRSSI(rssi)
 	inject := func(fr []byte) {
 		t.Helper()
 		if err := h.m.InjectYSF(fr); err != nil {
@@ -328,8 +388,11 @@ func TestNXDNFrameRoundTrip(t *testing.T) {
 	}
 }
 
-func TestNXDNRX(t *testing.T) {
+func TestNXDNRX(t *testing.T) { forRSSI(t, testNXDNRX) }
+
+func testNXDNRX(t *testing.T, rssi bool) {
 	h, _ := hatStart(t, mmdvm.ModeNXDN, true)
+	h.m.SetRSSI(rssi)
 	l3 := air.NewVCall(1997, 2002, true)
 	var f [4][7]byte
 	for i := range f {
@@ -418,8 +481,11 @@ func p25Voice(base int) (v [9][11]byte) {
 	return
 }
 
-func TestP25RX(t *testing.T) {
+func TestP25RX(t *testing.T) { forRSSI(t, testP25RX) }
+
+func testP25RX(t *testing.T, rssi bool) {
 	h, _ := hatStart(t, mmdvm.ModeP25, true)
+	h.m.SetRSSI(rssi)
 	nac := uint16(mmdvm.DefaultP25NAC)
 	other := p25air.EncodeLDU(0x123, p25air.DUIDLDU1, p25Voice(100), p25LC(7, 8, false), [2]byte{})
 	l1 := p25air.EncodeLDU(nac, p25air.DUIDLDU1, p25Voice(0), p25LC(1234567, 2002, false), [2]byte{})
@@ -688,8 +754,11 @@ func TestDStarFrames(t *testing.T) {
 	}
 }
 
-func TestDStarRX(t *testing.T) {
+func TestDStarRX(t *testing.T) { forRSSI(t, testDStarRX) }
+
+func testDStarRX(t *testing.T, rssi bool) {
 	h, lb := dstarStart(t, true)
+	h.m.SetRSSI(rssi)
 	inject := func(b []byte, hdr bool) {
 		t.Helper()
 		var err error

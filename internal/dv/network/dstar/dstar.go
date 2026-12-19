@@ -183,6 +183,7 @@ type Net struct {
 	tx         *txCall
 	nextID     uint64
 	discAck    chan struct{}
+	discOwed   bool // an unlink was sent and its answer has not come
 	pend       []func()
 	delivering bool
 }
@@ -388,6 +389,7 @@ func (n *Net) discAndWait(ctx context.Context) {
 	}
 	ch := make(chan struct{}, 1)
 	n.discAck = ch
+	n.discOwed = true
 	if n.tgt.tgt.Proto == proto.DCS {
 		n.send(proto.DCSUnlink(n.self, n.tgt.tgt))
 	}
@@ -529,35 +531,14 @@ func (n *Net) onPacket(from *net.UDPAddr, p []byte, now time.Time) {
 			n.onVoice(v, now)
 		}
 		return
-	case proto.LinkReply(p) == proto.ACK:
-		if n.st == stConnecting {
-			n.setLinked(now)
-		} else if n.st == stLinked {
-			n.heard = now
-		}
+	case proto.LinkReply(p) != proto.NoReply:
+		n.onLinkReply(p, now)
 		return
-	case proto.LinkReply(p) == proto.NAK:
-		if n.st == stConnecting {
-			n.st = stRefused
-			n.setLogin(ctl.LoginFailed, "refused by "+n.tgt.name+" (NAK)")
-		}
+	case proto.IsUnlink(p),
+		dcs && proto.IsDCSDisconnect(p) && (proto.For(p, n.self) || proto.For(p, n.tgt.tgt.Callsign())):
+		n.onUnlink(p)
 		return
-	case proto.IsUnlink(p):
-		if n.discAck != nil {
-			select {
-			case n.discAck <- struct{}{}:
-			default:
-			}
-			return
-		}
-		if n.st == stLinked || n.st == stConnecting {
-			n.endRX()
-			n.tx = nil
-			n.st = stKicked
-			n.setLogin(ctl.LoginFailed, "disconnected by "+n.tgt.name)
-		}
-		return
-	case len(p) == 11 && p[9] == n.tgt.tgt.Module:
+	case len(p) == 11 && p[9] == n.tgt.tgt.Module && proto.For(p, n.self):
 		// an older DExtra reflector answers a link with the request itself
 		if n.st == stConnecting {
 			n.setLinked(now)
@@ -571,6 +552,64 @@ func (n *Net) onPacket(from *net.UDPAddr, p []byte, now time.Time) {
 	}
 	if n.st == stLinked {
 		n.heard = now
+	}
+}
+
+// onLinkReply (mu held) takes a 14-byte ACK or NAK. Only an answer to this
+// node's request for the module being linked counts: one for a module
+// tuned away from, or for another client, is late or not ours and is
+// dropped. One with no module answers an unlink, never a link.
+func (n *Net) onLinkReply(p []byte, now time.Time) {
+	if !proto.For(p, n.self) {
+		return
+	}
+	if p[9] == ' ' {
+		n.unlinkAnswered()
+		return
+	}
+	if p[9] != n.tgt.tgt.Module {
+		return
+	}
+	// a reflector answers in order: an unlink answer not come before the
+	// answer to the link sent after it is lost
+	n.discOwed = false
+	switch r := proto.LinkReply(p); {
+	case r == proto.ACK && n.st == stConnecting:
+		n.setLinked(now)
+	case r == proto.ACK && n.st == stLinked:
+		n.heard = now
+	case r == proto.NAK && n.st == stConnecting:
+		n.st = stRefused
+		n.setLogin(ctl.LoginFailed, "refused by "+n.tgt.name+" (NAK)")
+	}
+}
+
+// onUnlink (mu held) takes an unlink from the reflector: the answer to
+// this node's own unlink, or the reflector dropping it. Its own unlink
+// echoed back (this node's callsign in it) answers that unlink, even late,
+// after a retune: it does not drop the new link.
+func (n *Net) onUnlink(p []byte) {
+	if n.discAck != nil || (n.discOwed && proto.For(p, n.self)) {
+		n.unlinkAnswered()
+		return
+	}
+	if n.st == stLinked || n.st == stConnecting {
+		n.endRX()
+		n.tx = nil
+		n.st = stKicked
+		n.setLogin(ctl.LoginFailed, "disconnected by "+n.tgt.name)
+	}
+}
+
+// unlinkAnswered (mu held) ends discAndWait's wait; a late answer has
+// nothing to end.
+func (n *Net) unlinkAnswered() {
+	n.discOwed = false
+	if n.discAck != nil {
+		select {
+		case n.discAck <- struct{}{}:
+		default:
+		}
 	}
 }
 

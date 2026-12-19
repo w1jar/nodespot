@@ -29,8 +29,14 @@ func (d *Driver) onHatRX(f Frame) {
 	case lostCmd:
 		d.hat.rx(nil, true, o)
 	case dataCmd:
+		fr, ok := hatRXFrame(f.Cmd, f.Payload)
+		if !ok {
+			d.log.Debug("mmdvm: received hat frame of an unknown layout dropped",
+				"cmd", CommandName(f.Cmd), "len", len(f.Payload))
+			return
+		}
 		d.rx[1].last = now
-		d.hat.rx(f.Payload, false, o)
+		d.hat.rx(fr, false, o)
 	case CmdP25Hdr:
 		if d.s.Hat == ModeP25 {
 			d.rx[1].last = now // activity only: no header data unit is decoded
@@ -38,9 +44,66 @@ func (d *Driver) onHatRX(f Frame) {
 	case CmdDStarHeader, CmdDStarEOT:
 		if c, ok := d.hat.(hatControl); ok && d.s.Hat == ModeDStar {
 			d.rx[1].last = now
-			c.rxControl(f.Cmd, f.Payload, o)
+			// a header of an unknown layout still ends the call before it;
+			// the hat skips the call it opens
+			fr, _ := hatRXFrame(f.Cmd, f.Payload)
+			c.rxControl(f.Cmd, fr, o)
 		}
 	}
+}
+
+// hatRXFrame gives the air frame in a received hat payload, laid out as the
+// MMDVM and MMDVM_HS firmware send it, and false for any other length:
+//
+//   - D-Star: the 41-byte radio header or the 12-byte voice frame, each
+//     with two RSSI bytes after it when the firmware is built with
+//     SEND_RSSI_DATA (43 and 14 bytes).
+//   - YSF, NXDN and P25: a byte in front of the frame (1 when the modem
+//     found the frame's sync, 0 when it carries on without), the frame
+//     (YSF 120 bytes, NXDN 48, a P25 LDU 216, a P25 terminator shorter)
+//     and, with SEND_RSSI_DATA, two RSSI bytes after it.
+//
+// Other commands carry no frame and come back as they are. What the host
+// sends the other way is not changed here.
+func hatRXFrame(cmd byte, p []byte) ([]byte, bool) {
+	switch cmd {
+	case CmdDStarHeader:
+		return fitRSSI(p, DStarHeaderLen)
+	case CmdDStarData:
+		return fitRSSI(p, DStarDataLen)
+	case CmdYSFData:
+		if len(p) == 0 {
+			return nil, false
+		}
+		return fitRSSI(p[1:], YSFFrameLen)
+	case CmdNXDNData:
+		if len(p) == 0 {
+			return nil, false
+		}
+		return fitRSSI(p[1:], NXDNFrameLen)
+	case CmdP25LDU:
+		if len(p) < 2 {
+			return nil, false
+		}
+		f := p[1:]
+		if len(f) == P25LDULen+2 {
+			f = f[:P25LDULen]
+		}
+		if len(f) > P25LDULen {
+			return nil, false
+		}
+		return f, true
+	}
+	return p, true
+}
+
+// fitRSSI gives the n-byte frame at the start of p when p is the frame
+// alone or the frame and two RSSI bytes.
+func fitRSSI(p []byte, n int) ([]byte, bool) {
+	if len(p) != n && len(p) != n+2 {
+		return nil, false
+	}
+	return p[:n], true
 }
 
 func (o hatRX) open() bool { return o.d.rx[1].active }

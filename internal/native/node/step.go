@@ -224,10 +224,7 @@ func (e *Engine) Step(now time.Time) {
 	defer e.listenFlush()
 	s := &e.sx
 	p := e.stepParamsLocked()
-	var m mode.Mode
-	if e.active != nil && !e.bridged.Load() {
-		m = e.active.m // a bridged mode's audio goes to the DMR radio, not the analog one
-	}
+	m := e.analogModeLocked()
 	if s.pttStuck && !s.ptt {
 		e.retryUnkey(now)
 	}
@@ -450,6 +447,23 @@ func (e *Engine) Step(now time.Time) {
 	if s.ptt {
 		e.o.Radio.Play(out)
 	}
+}
+
+// analogModeLocked is the active mode whose audio is the analog radio's, nil
+// when there is none: a bridged mode's audio goes to the DMR radio, and a
+// mode off the air (mode.OffAir: D-Star, docs/MMDVM-DSTAR.md) never reaches
+// the analog radio, in either direction, nor keys it. Called with mu.
+func (e *Engine) analogModeLocked() mode.Mode {
+	if e.active == nil || e.bridged.Load() || offAir(e.active.m) {
+		return nil
+	}
+	return e.active.m
+}
+
+// offAir reports whether m is off the analog radio's path (mode.OffAir).
+func offAir(m mode.Mode) bool {
+	o, ok := m.(mode.OffAir)
+	return ok && o.OffAir()
 }
 
 // prebuffer decides whether the network's audio may start playing.

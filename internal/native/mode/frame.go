@@ -95,15 +95,24 @@ type SlotBlockedError struct{ Msg string }
 
 func (e *SlotBlockedError) Error() string { return e.Msg }
 
-// ListenTapper is a FrameMode that can also decode the calls it hands to a
-// radio as coded frames, for the browser's Listen only: D-Star on an
-// AMBE-3000 chip, whose radio side has no decoded copy to tap (the hat's
-// leveler decodes only DMR, YSF and NXDN). The decoded audio never goes to
-// Recv, which is what an analog radio would transmit.
+// ListenTapper is a FrameMode that decodes its calls for the browser's Listen
+// only: D-Star on an AMBE-3000 chip, whose audio never reaches the node's
+// analog radio (OffAir), and whose radio side, when a D-Star hat plays the
+// frames, has no decoded copy to tap (the hat's leveler decodes only DMR, YSF
+// and NXDN). The decoded audio never goes to Recv, which is what an analog
+// radio would transmit.
 type ListenTapper interface {
 	// SetListenTap sets where the decoded audio of a call (the FrameEvent.Call
-	// id) goes while SetFrames(true), and want, which says whether anybody
-	// listens: with nobody, nothing is decoded and the vocoder is left alone.
-	// tap must not block. Nil tap: no decoding.
+	// id) goes, and want, which says whether anybody listens: with nobody,
+	// nothing is decoded and the vocoder is left alone. tap must not block.
+	// Nil tap: no decoding.
 	SetListenTap(tap func(call uint64, f *audio.Frame), want func() bool)
+}
+
+// OffAir is a mode whose audio never reaches the node's analog radio, and
+// which never gets the radio's: D-Star (docs/MMDVM-DSTAR.md), which only a
+// D-Star radio (a hat, as coded frames) and the browser's Listen and
+// push-to-talk reach. Its calls do not key the transmitter.
+type OffAir interface {
+	OffAir() bool
 }

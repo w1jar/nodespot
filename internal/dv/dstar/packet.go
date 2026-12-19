@@ -75,7 +75,9 @@ const (
 )
 
 // LinkReply reads a 14-byte link answer (DExtra and DCS): the request's
-// first 10 bytes and "ACK" or "NAK".
+// first 10 bytes and "ACK" or "NAK". Byte 9 is the reflector module the
+// answer is for; a space answers an unlink (xlxd's DCS answers one with
+// a NAK).
 func LinkReply(p []byte) Reply {
 	if len(p) != 14 {
 		return NoReply
@@ -92,6 +94,22 @@ func LinkReply(p []byte) Reply {
 // IsUnlink is true for an 11-byte DExtra unlink (module a space), which a
 // reflector sends to drop a client.
 func IsUnlink(p []byte) bool { return len(p) == 11 && p[9] == ' ' }
+
+// IsDCSDisconnect is true for a 19-byte DCS packet: the DCS unlink's
+// length, which a DCS reflector (xlxd among them) sends to drop a client.
+// Check whose it is with For.
+func IsDCSDisconnect(p []byte) bool { return len(p) == 19 }
+
+// For is true when p starts with the link head of call ("N0CALL B" or a
+// reflector's "DCS001 C"): the callsign, padded with spaces or zeros, then
+// the module. A reflector's answer to a link or an unlink starts with the
+// client's.
+func For(p []byte, call string) bool {
+	if len(p) <= CallsignLen || len(call) != CallsignLen {
+		return false
+	}
+	return Trim(string(p[:CallsignLen])) == Trim(call[:CallsignLen-1]) && p[CallsignLen] == call[CallsignLen-1]
+}
 
 // ---- DSVT (DExtra voice) ----
 

@@ -176,8 +176,8 @@ type Mode struct {
 	// frames: received calls go to frameC as coded frames, not to the
 	// decoder (guarded by mu).
 	frames bool
-	// listenTap and listenWant are the browser's Listen while frames is on
-	// (SetListenTap): a chip-coded call is decoded for it too.
+	// listenTap and listenWant are the browser's Listen of D-Star
+	// (SetListenTap): a chip-coded call is decoded for it only.
 	listenTap  func(call uint64, f *audio.Frame)
 	listenWant func() bool
 	muted      bool // in the background (SetMuted): received voice is dropped undecoded
@@ -720,8 +720,27 @@ func (m *Mode) Stop() error {
 // Send encodes one frame of radio audio for the network, starting a
 // transmission on the first. It never blocks: StartTX, the encoding and
 // the network writes run on the encoder goroutine, so a slow network
-// cannot hold up the node's 20 ms step.
-func (m *Mode) Send(f audio.Frame) { m.send(0, f, false) }
+// cannot hold up the node's 20 ms step. D-Star takes no radio audio
+// (OffAir): only the browser's (SendSlot).
+func (m *Mode) Send(f audio.Frame) {
+	if m.OffAir() {
+		return
+	}
+	m.send(0, f, false)
+}
+
+// OffAir implements mode.OffAir: D-Star never reaches the node's analog
+// radio, nor the radio's audio D-Star (docs/MMDVM-DSTAR.md). Only a D-Star
+// radio (a hat, as coded frames) and the browser's Listen and push-to-talk
+// reach it.
+func (m *Mode) OffAir() bool { return m.d.name == mode.DStar }
+
+// CanCode reports whether the mode can code the browser's audio for its
+// network: D-Star only with an AMBE-3000 chip (the software vocoder codes no
+// D-Star), every other mode always (a vocoder that is down is VocoderDown).
+func (m *Mode) CanCode() bool {
+	return m.d.name != mode.DStar || m.dstarVocoder() != nil
+}
 
 // SendSlot is Send for the browser's push-to-talk (docs/NATIVE_NODE.md
 // "webtx"): on a mode with a tune per slot, slot 1 or 2 sends on that slot's
@@ -915,7 +934,13 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 				if !ok {
 					continue // without a chip nothing encodes D-Star
 				}
-				f.Data = dstarFrame(ds.EncodeDStar(ctx, &pcm))
+				b, err := ds.EncodeDStar(ctx, &pcm)
+				if errors.Is(err, vocoder.ErrPinned) {
+					m.pinnedOut(n, j.call)
+					failed = j.call
+					continue
+				}
+				f.Data = dstarFrame(b, err)
 			case !hasVocoder(j.codec):
 				continue
 			case j.codec == network.CodecIMBE:
@@ -929,6 +954,11 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 					continue
 				}
 				b, err := ambe.Encode(ctx, &pcm)
+				if errors.Is(err, vocoder.ErrPinned) {
+					m.pinnedOut(n, j.call)
+					failed = j.call
+					continue
+				}
 				if err != nil {
 					b = vocoder.SilenceAMBE
 				}
@@ -938,6 +968,20 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 				m.env.Logger().Debug(m.d.name+": write voice", "err", err)
 			}
 		}
+	}
+}
+
+// pinnedOut ends transmission call, whose frame the chip refused because it
+// is pinned to the other timeslot (vocoder.ErrPinned): silence sent as its
+// speech would look like a working transmission. The caller drops the rest
+// of its frames; the browser's next push-to-talk tries again. The browser's
+// push-to-talk is refused while the pin is elsewhere, so this is the rare
+// case of the other timeslot taking the chip between the key-up and the
+// first frame. Called from the encoder.
+func (m *Mode) pinnedOut(n network.Network, call uint64) {
+	m.env.Logger().Warn(m.d.name + ": the AMBE vocoder is pinned to the other timeslot; transmission ended")
+	if err := n.EndTX(call); err != nil {
+		m.env.Logger().Warn(m.d.name+": end transmit", "err", err)
 	}
 }
 
@@ -987,9 +1031,9 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 			}
 			if j.tap {
 				m.mu.Lock()
-				tap, on := m.listenTap, m.frames
+				tap := m.listenTap
 				m.mu.Unlock()
-				if tap != nil && on {
+				if tap != nil {
 					f := audio.Frame(pcm)
 					tap(j.call, &f)
 				}
@@ -1101,24 +1145,26 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			return // in the background the voice is dropped before any vocoder sees it
 		}
 		if frames {
+			// The radio plays the frame as it is.
 			m.pushFrame(mode.FrameEvent{Kind: mode.FrameVoice, Call: id,
 				Frame: network.VoiceFrame{Call: id, Seq: f.Seq, Codec: f.Codec, Data: f.Data}})
-			// The radio plays the frame as it is. D-Star on a chip is also
-			// decoded for the browser's Listen, which has no other copy of
-			// it (docs/MMDVM-DSTAR.md); the other codecs are heard through
-			// the hat's leveler. Only while somebody listens: a decode pins
-			// the chip.
-			if f.Codec != network.CodecDStar || !codes || tap == nil || want == nil || !want() {
-				return
-			}
-			select {
-			case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data, tap: true}:
-			default:
+		}
+		if f.Codec == network.CodecDStar {
+			// D-Star never reaches the node's analog radio (OffAir,
+			// docs/MMDVM-DSTAR.md), so its audio never goes to Recv. With a
+			// chip it is decoded for the browser's Listen, which has no other
+			// copy of it, and only while somebody listens: a decode takes the
+			// chip's pin for this mode's timeslot.
+			if codes && tap != nil && want != nil && want() {
+				select {
+				case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data, tap: true}:
+				default:
+				}
 			}
 			return
 		}
-		if !codes {
-			return // D-Star without a chip: only a radio can play it
+		if frames || !codes {
+			return // the other codecs on a radio are heard through the hat's leveler
 		}
 		select {
 		case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data}:
@@ -1419,9 +1465,9 @@ func (m *Mode) FrameCodec() (network.Codec, bool) {
 	return m.n.Codec(), true
 }
 
-// SetListenTap implements mode.ListenTapper: while frames is on, a call
-// the chip codes (D-Star) is also decoded for the browser's Listen, as long
-// as want says somebody listens. The radio's raw frames are not changed.
+// SetListenTap implements mode.ListenTapper: a call the chip codes (D-Star)
+// is decoded for the browser's Listen only, as long as want says somebody
+// listens. A radio's raw frames (SetFrames) are not changed.
 func (m *Mode) SetListenTap(tap func(call uint64, f *audio.Frame), want func() bool) {
 	m.mu.Lock()
 	m.listenTap, m.listenWant = tap, want
