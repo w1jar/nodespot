@@ -786,8 +786,13 @@ func newFNRig() *fnRig {
 	return &fnRig{n: &Net{sink: s, rxTO: DefaultRxTimeout}, s: s, now: time.Unix(1000, 0)}
 }
 
-func (f *fnRig) send(sid, fn uint16, mark byte) {
+func (f *fnRig) send(sid, fn uint16, mark byte) { f.sendFrom("N1CALL", sid, fn, mark) }
+
+// sendFrom sends a packet from another caller (the payload depends on mark
+// only, so another caller can send the same sound).
+func (f *fnRig) sendFrom(src string, sid, fn uint16, mark byte) {
 	p := rxPacket(sid, fn, mark, mark)
+	p.LSF.Src, _ = proto.EncodeCallsign(src)
 	b := p.Marshal()
 	f.n.mu.Lock()
 	f.n.onStream(b[:], f.now)
@@ -1315,6 +1320,20 @@ func TestRxFNCopyAfterEnd(t *testing.T) {
 			f.now = f.now.Add(time.Second)
 			f.send(0x1111, 2, 50)
 		}, []string{"h", "50"}},
+		{"another caller, the same stream and sound", func(f *fnRig) {
+			f.now = f.now.Add(time.Second)
+			for i := 0; i <= 4; i++ {
+				f.sendFrom("N2CALL", 0x1111, uint16(i), byte(i))
+			}
+		}, []string{"h", "0", "1", "2", "3", "4"}},
+		{"just within endedAge", func(f *fnRig) {
+			f.now = f.now.Add(endedAge - 40*time.Millisecond)
+			f.send(0x1111, 2, 2)
+		}, nil},
+		{"past endedAge", func(f *fnRig) {
+			f.now = f.now.Add(endedAge - 40*time.Millisecond + time.Millisecond)
+			f.send(0x1111, 2, 2)
+		}, []string{"h", "2"}},
 		{"3 calls later", func(f *fnRig) {
 			for sid := uint16(0x2222); sid <= 0x4444; sid += 0x1111 {
 				f.now = f.now.Add(time.Second)
@@ -1353,6 +1372,58 @@ func TestRxFNCopyAfterEnd(t *testing.T) {
 		}
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestRxFNOtherCallerSameStream: a call that reuses the stream ID of a call
+// that ended, with the same sound at the same frame numbers (a steady tone,
+// or silence), plays unless it is a late copy: the same caller, soon after.
+func TestRxFNOtherCallerSameStream(t *testing.T) {
+	all := []string{"h", "80", "80", "80", "80", "80", "80", "80", "80", "80", "80", "e"}
+	for _, c := range []struct {
+		name  string
+		src   string
+		sid   uint16
+		mark  byte
+		after time.Duration
+		want  []string
+	}{
+		{"another caller, 10 minutes later", "N1CALL", 0x1234, 0x50, 10 * time.Minute, all},
+		{"another caller, at once", "N1CALL", 0x1234, 0x50, 0, all},
+		{"another stream ID", "N1CALL", 0x4321, 0x50, 10 * time.Minute, all},
+		{"another sound", "N1CALL", 0x1234, 0x60, 10 * time.Minute, all},
+		{"the same caller, 10 minutes later", "N0CALL", 0x1234, 0x50, 10 * time.Minute, all},
+		{"the same caller at once: late copies", "N0CALL", 0x1234, 0x50, 0, nil},
+	} {
+		f := newFNRig()
+		for i := 0; i < 10; i++ {
+			fn := uint16(i)
+			if i == 9 {
+				fn |= proto.LastFrame
+			}
+			f.sendFrom("N0CALL", 0x1234, fn, 0x50)
+		}
+		if got := f.events(t); len(got) != 12 || got[11] != "e" {
+			t.Fatalf("first call: %v", got)
+		}
+		f.now = f.now.Add(c.after)
+		for i := 0; i < 10; i++ {
+			fn := uint16(i)
+			if i == 9 {
+				fn |= proto.LastFrame
+			}
+			f.sendFrom(c.src, c.sid, fn, c.mark)
+		}
+		want := c.want
+		if c.mark != 0x50 && want != nil {
+			want = slices.Clone(want)
+			for i := 1; i < len(want)-1; i++ {
+				want[i] = fmt.Sprint(c.mark)
+			}
+		}
+		if got := f.events(t); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", c.name, got, want)
 		}
 	}
 }

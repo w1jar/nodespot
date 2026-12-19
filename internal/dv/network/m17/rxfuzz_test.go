@@ -48,13 +48,17 @@ package m17
 //   - limitShort: a restart with fewer than 3 packets behind the count looks
 //     like 1 or 2 late copies and is dropped.
 //   - limitSame: a packet with the frame number and payload of one that came
-//     before in the call, or of one played on its stream, is a copy for all
-//     anyone can tell.
+//     before in the call is a copy for all anyone can tell. With no call open,
+//     or on another stream, so is one with the stream ID, frame number,
+//     payload and caller of a packet one of the last keepEnded calls played
+//     (among its last playedKeep), within endedAge of its last packet played:
+//     the receiver must drop it (endedCopy), and must not drop any other.
 //   - limitLoneEnd: a lone last frame behind the count can be an old end.
 //   - limitFirst: with no call open a packet starts one, whatever it is: a
 //     late packet of an older call on its stream (stream IDs get reused)
-//     looks like a new call, and its last frame ends it. Copies of packets
-//     played are told from it for the last keepEnded calls only.
+//     looks like a new call, and its last frame ends it. So does a copy of a
+//     packet played that limitSame does not tell (an older call, or too
+//     late).
 //
 // Run more calls with -m17fuzz.calls=N, or one seed with its steps logged
 // with -m17fuzz.seed=N. A failing seed is shrunk to a short packet list that
@@ -94,6 +98,7 @@ type fzPkt struct {
 	fn   uint16 // frame number, without the last frame bit
 	last bool   // the transmission's last packet
 	snd  int    // 0: a payload of its own; k > 0: steady sound k (see payload)
+	src  int    // the caller: N<src>CALL
 }
 
 // payload is a packet's payload. One of its own names the packet. A steady
@@ -119,7 +124,7 @@ func (p *fzPkt) payload() (b [proto.PayloadLen]byte) {
 
 func (p *fzPkt) bytes() []byte {
 	dst, _ := proto.EncodeCallsign("M17-XXX C")
-	src, _ := proto.EncodeCallsign(fmt.Sprintf("N%dCALL", p.c%10))
+	src, _ := proto.EncodeCallsign(fmt.Sprintf("N%dCALL", p.src))
 	ty, _ := proto.VoiceType(0)
 	fn := p.fn & proto.FNMask
 	if p.last {
@@ -139,7 +144,7 @@ func (p fzPkt) String() string {
 	if p.snd > 0 {
 		snd = fmt.Sprintf(" sound %d", p.snd)
 	}
-	return fmt.Sprintf("%5d ms stream %04X call %d #%d ep %d fn %d%s%s", p.at, p.s, p.c, p.i, p.ep, p.fn, l, snd)
+	return fmt.Sprintf("%5d ms stream %04X N%dCALL call %d #%d ep %d fn %d%s%s", p.at, p.s, p.src, p.c, p.i, p.ep, p.fn, l, snd)
 }
 
 // ---- traffic ----
@@ -157,15 +162,24 @@ func (g *fzGen) between(a, b int) int  { return a + g.r.IntN(b-a+1) }
 // in the order they arrive and the number of calls.
 func fzScenario(seed uint64) ([]fzPkt, int) {
 	g := &fzGen{r: rand.New(rand.NewPCG(seed, 0x4d3137))}
+	// The callers come from a random source of their own, so that a seed
+	// makes the same traffic as before they did.
+	who := rand.New(rand.NewPCG(seed, 0x737263))
 	calls := g.between(1, 6)
 	var sid uint16
-	at := 0
+	at, src := 0, 0
 	var prev []fzPkt
 	for c := 0; c < calls; c++ {
 		if c == 0 || !g.chance(0.12) { // else the stream ID of the call before, again
 			sid = uint16(g.between(1, 0xFFFF))
 		}
+		if c == 0 || who.Float64() >= 0.3 { // else the caller of the call before, again
+			src = c % 10
+		}
 		tx := g.call(c, sid, at)
+		for i := range tx {
+			tx[i].src = src
+		}
 		end := g.deliver(tx)
 		if len(prev) > 0 && g.chance(0.2) {
 			// late copies of the end of the call before, during this one
@@ -447,6 +461,10 @@ type fzCall struct {
 	mark    int // len(dels) at the last play: what arrived before cannot play now
 	nPlay   int
 	playAt  map[fzKey]int // the last play (nPlay then) of a frame number and payload
+	// As playAt, with the caller too, and when the last packet played: what
+	// endedCopy goes by once the call ended.
+	fromAt   map[fzFromKey]int
+	lastPlay int // ms
 }
 
 // fzKey is a packet's stream, frame number and payload: all the receiver
@@ -454,6 +472,13 @@ type fzCall struct {
 type fzKey struct {
 	s, fn uint16
 	pay   [proto.PayloadLen]byte
+}
+
+// fzFromKey is fzKey and the caller: what tells a late copy of a packet a
+// call that ended played (endedCopy).
+type fzFromKey struct {
+	fzKey
+	src int
 }
 
 // fzCheck checks what the receiver did with the packets against the rules
@@ -535,10 +560,28 @@ func fzCheck(pk []fzPkt, steps []fzStep) []fzViol {
 	var cur *fzCall
 	lastV := 0
 	ids := map[uint64]bool{}
-	// limitSame across calls: what played on each stream, by frame number
-	// and payload.
+	// What played on each stream, by frame number and payload, in any call.
 	playedKey := map[fzKey]bool{}
 	keyOf := func(d int) fzKey { return fzKey{pk[d].s, pk[d].fn, pk[d].payload()} }
+	fromKey := func(d int) fzFromKey { return fzFromKey{keyOf(d), pk[d].src} }
+	// The receiver's last keepEnded calls that ended, newest first, and
+	// whether d, at ms, is a late copy of a packet one of them played: the
+	// same stream, frame number, payload and caller, among its last
+	// playedKeep packets played, within endedAge of its last one (limitSame).
+	var endedCalls []*fzCall
+	age := int(endedAge / time.Millisecond)
+	endedCopy := func(d, at int) bool {
+		for _, e := range endedCalls {
+			if n, ok := e.fromAt[fromKey(d)]; ok && e.nPlay-n <= playedKeep && at-e.lastPlay <= age {
+				return true
+			}
+		}
+		return false
+	}
+	endCall := func() {
+		endedCalls = append([]*fzCall{cur}, endedCalls[:min(len(endedCalls), keepEnded-1)]...)
+		cur = nil
+	}
 	for si, st := range steps {
 		ev := st.ev
 		if st.d < 0 {
@@ -555,7 +598,7 @@ func fzCheck(pk []fzPkt, steps []fzStep) []fzViol {
 			}
 			for _, e := range ev {
 				if e.k == 'e' && cur != nil && e.call == cur.id {
-					cur = nil
+					endCall()
 				}
 			}
 			continue
@@ -565,8 +608,14 @@ func fzCheck(pk []fzPkt, steps []fzStep) []fzViol {
 		stepOf[d] = si
 		i := 0
 		// A stream switch or a new call first.
+		if (cur == nil || p.s != cur.s) && endedCopy(d, st.at) { // limitSame
+			if len(ev) > 0 {
+				bad("stale", si, "a late copy of a packet a call that ended played: want it dropped, got %s", fzEvs(ev))
+			}
+			continue
+		}
 		if cur != nil && p.s != cur.s {
-			if st.at-lastV < guard || playedKey[keyOf(d)] && len(ev) == 0 { // limitSame
+			if st.at-lastV < guard {
 				if len(ev) > 0 {
 					bad("guard", si, "another stream %d ms after the last packet played: want it dropped, got %s", st.at-lastV, fzEvs(ev))
 				}
@@ -576,18 +625,16 @@ func fzCheck(pk []fzPkt, steps []fzStep) []fzViol {
 				bad("guard", si, "another stream %d ms after the last packet played: want the call ended and a new one, got %s", st.at-lastV, fzEvs(ev))
 				continue
 			}
-			i, cur = 1, nil
+			i = 1
+			endCall()
 		}
 		newCall := false
 		if cur == nil {
-			if i == 0 && len(ev) == 0 && playedKey[keyOf(d)] { // limitSame
-				continue
-			}
 			if len(ev) <= i || ev[i].k != 'h' || ids[ev[i].call] {
 				bad("start", si, "no call open: want a new call, got %s", fzEvs(ev))
 				continue
 			}
-			cur = &fzCall{id: ev[i].call, s: p.s, back: -1, no: nCalls, playAt: map[fzKey]int{}}
+			cur = &fzCall{id: ev[i].call, s: p.s, back: -1, no: nCalls, playAt: map[fzKey]int{}, fromAt: map[fzFromKey]int{}}
 			nCalls++
 			ids[cur.id] = true
 			lastV = st.at
@@ -636,7 +683,9 @@ func fzCheck(pk []fzPkt, steps []fzStep) []fzViol {
 			played[a.credit] = si
 			playedKey[keyOf(a.credit)], playedKey[keyOf(a.subject)] = true, true
 			c.playAt[keyOf(a.subject)] = c.nPlay
+			c.fromAt[fromKey(a.credit)], c.fromAt[fromKey(a.subject)] = c.nPlay, c.nPlay
 			c.nPlay++
+			c.lastPlay = st.at
 			if e := heldWith(pk, c.dels[since:], a.subject, knownCopy); e >= 0 {
 				bad("stale", si, "%s played, a copy of a packet played, while %s was held with it at its frame number", pk[a.subject], pk[e])
 			}
@@ -654,9 +703,9 @@ func fzCheck(pk []fzPkt, steps []fzStep) []fzViol {
 			if q.snd == 0 {
 				ci := [2]int{q.c, q.i}
 				switch prev := everCI[ci] - 1; {
-				case prev >= 0 && newCall && prev < c.no-keepEnded:
-					// limitFirst: the receiver tells copies of what
-					// played in the last keepEnded calls only.
+				case prev >= 0 && newCall:
+					// limitFirst: not a copy the receiver can tell
+					// (endedCopy above).
 				case prev >= 0:
 					later = append(later, cand{"stale", fmt.Sprintf("call %d #%d played again (%s)", q.c, q.i, q), si, a.subject})
 				case c.anyCI && (ci[0] < c.maxCI[0] || ci[0] == c.maxCI[0] && ci[1] < c.maxCI[1]):
@@ -704,7 +753,7 @@ func fzCheck(pk []fzPkt, steps []fzStep) []fzViol {
 			bad("start", si, "the first packet of a call did not play (%s)", p)
 		}
 		if ended {
-			cur = nil
+			endCall()
 			if !p.last || older[d] { // a copy of the last packet ends the call if the first did not
 				later = append(later, cand{"end", fmt.Sprintf("the call ended at a packet that is not its last one (%s)", p), si, d})
 			}
@@ -1019,9 +1068,9 @@ func fzShrink(pk []fzPkt, cat string) []fzPkt {
 
 func fzLiteral(pk []fzPkt) string {
 	var b strings.Builder
-	b.WriteString("[]fzPkt{ // at ms, stream, call, index, epoch, fn, last, sound\n")
+	b.WriteString("[]fzPkt{ // at ms, stream, call, index, epoch, fn, last, sound, caller\n")
 	for _, p := range pk {
-		fmt.Fprintf(&b, "\t{%d, 0x%04X, %d, %d, %d, %d, %t, %d},\n", p.at, p.s, p.c, p.i, p.ep, p.fn, p.last, p.snd)
+		fmt.Fprintf(&b, "\t{%d, 0x%04X, %d, %d, %d, %d, %t, %d, %d},\n", p.at, p.s, p.c, p.i, p.ep, p.fn, p.last, p.snd, p.src)
 	}
 	b.WriteString("}")
 	return b.String()
@@ -1107,148 +1156,170 @@ func TestRxFuzzCases(t *testing.T) {
 		name string
 		pk   []fzPkt
 	}{
+		// 0cf000fe: a packet with the stream ID, frame number and payload of
+		// one a call that ended played was dropped as a late copy of it, from
+		// another caller (seed 274), or from the same caller long after the
+		// call (seed 1090).
+		{"another caller, the same stream and sound", []fzPkt{
+			{0, 0xEC21, 0, 1, 1, 0, false, 3, 0},
+			{3120, 0xEC21, 1, 0, 0, 0, false, 3, 1},
+		}},
+		{"the same caller and sound, long after", []fzPkt{
+			{0, 0x8787, 0, 1, 0, 1, false, 3, 0},
+			{7255, 0xCD30, 2, 5, 0, 5, false, 1, 2},
+			{8040, 0x8787, 1, 13, 0, 1, false, 3, 0},
+		}},
+		// The check above must go by each packet's caller, not the call's:
+		// a call plays another caller's packets on its stream when two
+		// callers double with one stream ID (seed 1023).
+		{"copy of another caller's packet the call played", []fzPkt{
+			{0, 0x6D91, 0, 12, 0, 12, false, 0, 0},
+			{640, 0x6D91, 1, 16, 2, 3, false, 0, 1},
+			{680, 0x6D91, 1, 17, 2, 4, true, 0, 1},
+			{730, 0x6D91, 1, 17, 2, 4, true, 0, 1},
+		}},
 		// 17567878: a copy of a packet played, arriving after its call ended
 		// (by its last frame, or by the timeout), started a new call and played
 		// again (seeds 32, 15).
 		{"copy after the call's end", []fzPkt{
-			{0, 0x3016, 0, 3, 1, 0, false, 0},
-			{40, 0x3016, 0, 4, 1, 1, true, 0},
-			{1125, 0x3016, 0, 3, 1, 0, false, 0},
+			{0, 0x3016, 0, 3, 1, 0, false, 0, 0},
+			{40, 0x3016, 0, 4, 1, 1, true, 0, 0},
+			{1125, 0x3016, 0, 3, 1, 0, false, 0, 0},
 		}},
 		{"copy after the call timed out", []fzPkt{
-			{0, 0x3E49, 2, 17, 2, 7, false, 0},
-			{3205, 0x3E49, 2, 17, 2, 7, false, 0},
+			{0, 0x3E49, 2, 17, 2, 7, false, 0, 2},
+			{3205, 0x3E49, 2, 17, 2, 7, false, 0, 2},
 		}},
 		// 17567878: the frame number started again twice at 0; the second
 		// 0 was dropped as a copy of the first (seeds 240, 151).
 		{"two restarts at the same frame number", []fzPkt{
-			{0, 0x72A7, 0, 2, 0, 2, false, 0},
-			{40, 0x72A7, 0, 3, 1, 0, false, 0},
-			{80, 0x72A7, 0, 4, 2, 0, false, 0},
-			{120, 0x72A7, 0, 5, 2, 1, false, 0},
-			{160, 0x72A7, 0, 6, 2, 2, false, 0},
+			{0, 0x72A7, 0, 2, 0, 2, false, 0, 0},
+			{40, 0x72A7, 0, 3, 1, 0, false, 0, 0},
+			{80, 0x72A7, 0, 4, 2, 0, false, 0, 0},
+			{120, 0x72A7, 0, 5, 2, 1, false, 0, 0},
+			{160, 0x72A7, 0, 6, 2, 2, false, 0, 0},
 		}},
 		{"two restarts at the same frame number, then the end", []fzPkt{
-			{0, 0x0351, 4, 3, 0, 3, false, 0},
-			{40, 0x0351, 4, 4, 1, 0, false, 0},
-			{80, 0x0351, 4, 5, 2, 0, false, 0},
-			{120, 0x0351, 4, 6, 2, 1, false, 0},
-			{160, 0x0351, 4, 7, 2, 2, true, 0},
+			{0, 0x0351, 4, 3, 0, 3, false, 0, 4},
+			{40, 0x0351, 4, 4, 1, 0, false, 0, 4},
+			{80, 0x0351, 4, 5, 2, 0, false, 0, 4},
+			{120, 0x0351, 4, 6, 2, 1, false, 0, 4},
+			{160, 0x0351, 4, 7, 2, 2, true, 0, 4},
 		}},
 		// e2ec0536 and 17567878: late copies of the old count, after a
 		// restart, moved the count up to them, so the fresh last frame was
 		// held as a lone end and the call ran on to the timeout (seed 1692).
 		{"late copies after a restart do not move the count", []fzPkt{
-			{0, 0x5E96, 3, 107, 1, 70, false, 3},
-			{40, 0x5E96, 3, 108, 1, 71, false, 3},
-			{80, 0x5E96, 3, 109, 1, 72, false, 3},
-			{760, 0x5E96, 3, 126, 2, 15, false, 3},
-			{800, 0x5E96, 3, 127, 2, 16, false, 3},
-			{840, 0x5E96, 3, 128, 2, 17, false, 3},
-			{850, 0x5E96, 3, 107, 1, 70, false, 3},
-			{855, 0x5E96, 3, 108, 1, 71, false, 3},
-			{860, 0x5E96, 3, 109, 1, 72, false, 3},
-			{980, 0x5E96, 3, 129, 2, 18, true, 3},
+			{0, 0x5E96, 3, 107, 1, 70, false, 3, 3},
+			{40, 0x5E96, 3, 108, 1, 71, false, 3, 3},
+			{80, 0x5E96, 3, 109, 1, 72, false, 3, 3},
+			{760, 0x5E96, 3, 126, 2, 15, false, 3, 3},
+			{800, 0x5E96, 3, 127, 2, 16, false, 3, 3},
+			{840, 0x5E96, 3, 128, 2, 17, false, 3, 3},
+			{850, 0x5E96, 3, 107, 1, 70, false, 3, 3},
+			{855, 0x5E96, 3, 108, 1, 71, false, 3, 3},
+			{860, 0x5E96, 3, 109, 1, 72, false, 3, 3},
+			{980, 0x5E96, 3, 129, 2, 18, true, 3, 3},
 		}},
 		// e2ec0536: late copies dropped kept the call open past the rx
 		// timeout (seed 461).
 		{"copies dropped keep no call open", []fzPkt{
-			{0, 0x136F, 0, 17, 0, 17, false, 0},
-			{40, 0x136F, 0, 18, 0, 18, false, 0},
-			{80, 0x136F, 0, 19, 0, 19, false, 0},
-			{840, 0x136F, 0, 38, 1, 2, false, 0},
-			{880, 0x136F, 0, 39, 1, 3, false, 0},
-			{920, 0x136F, 0, 40, 1, 4, false, 0},
-			{2115, 0x136F, 0, 17, 0, 17, false, 0},
-			{2120, 0x136F, 0, 18, 0, 18, false, 0},
-			{2125, 0x136F, 0, 19, 0, 19, false, 0},
+			{0, 0x136F, 0, 17, 0, 17, false, 0, 0},
+			{40, 0x136F, 0, 18, 0, 18, false, 0, 0},
+			{80, 0x136F, 0, 19, 0, 19, false, 0, 0},
+			{840, 0x136F, 0, 38, 1, 2, false, 0, 0},
+			{880, 0x136F, 0, 39, 1, 3, false, 0, 0},
+			{920, 0x136F, 0, 40, 1, 4, false, 0, 0},
+			{2115, 0x136F, 0, 17, 0, 17, false, 0, 0},
+			{2120, 0x136F, 0, 18, 0, 18, false, 0, 0},
+			{2125, 0x136F, 0, 19, 0, 19, false, 0, 0},
 		}},
 		// a5d110bd: a steady sound after a restart and lost packets was taken
 		// for copies of the old count and went silent (seed 130).
 		{"steady sound after a restart and lost packets", []fzPkt{
-			{0, 0x689B, 2, 24, 0, 24, false, 3},
-			{40, 0x689B, 2, 25, 0, 25, false, 3},
-			{520, 0x689B, 2, 37, 0, 37, false, 1},
-			{1080, 0x689B, 2, 51, 1, 13, false, 3},
-			{1120, 0x689B, 2, 52, 1, 14, false, 3},
-			{1160, 0x689B, 2, 53, 1, 15, false, 3},
-			{2605, 0x689B, 2, 61, 1, 23, false, 3},
-			{2610, 0x689B, 2, 62, 1, 24, false, 3},
-			{2615, 0x689B, 2, 63, 1, 25, false, 3},
-			{2620, 0x689B, 2, 64, 1, 26, false, 0},
+			{0, 0x689B, 2, 24, 0, 24, false, 3, 2},
+			{40, 0x689B, 2, 25, 0, 25, false, 3, 2},
+			{520, 0x689B, 2, 37, 0, 37, false, 1, 2},
+			{1080, 0x689B, 2, 51, 1, 13, false, 3, 2},
+			{1120, 0x689B, 2, 52, 1, 14, false, 3, 2},
+			{1160, 0x689B, 2, 53, 1, 15, false, 3, 2},
+			{2605, 0x689B, 2, 61, 1, 23, false, 3, 2},
+			{2610, 0x689B, 2, 62, 1, 24, false, 3, 2},
+			{2615, 0x689B, 2, 63, 1, 25, false, 3, 2},
+			{2620, 0x689B, 2, 64, 1, 26, false, 0, 2},
 		}},
 		// 7900e49f: after the count wrapped, a last frame at the frame number
 		// of a late packet held was dropped as a copy of it, and the call ran
 		// on to the timeout (seed 1903).
 		{"last frame at the frame number of a packet held", []fzPkt{
-			{0, 0x19FF, 1, 29, 2, 48, false, 2},
-			{10, 0x19FF, 1, 5, 0, 32763, false, 0},
-			{15, 0x19FF, 1, 6, 0, 32764, false, 0},
-			{20, 0x19FF, 1, 7, 0, 32765, false, 0},
-			{25, 0x19FF, 1, 8, 1, 0, false, 0},
-			{40, 0x19FF, 1, 30, 3, 0, true, 2},
+			{0, 0x19FF, 1, 29, 2, 48, false, 2, 1},
+			{10, 0x19FF, 1, 5, 0, 32763, false, 0, 1},
+			{15, 0x19FF, 1, 6, 0, 32764, false, 0, 1},
+			{20, 0x19FF, 1, 7, 0, 32765, false, 0, 1},
+			{25, 0x19FF, 1, 8, 1, 0, false, 0, 1},
+			{40, 0x19FF, 1, 30, 3, 0, true, 2, 1},
 		}},
 		// 17567878 and before: a late packet held at a frame number kept the
 		// fresh one there from playing (seed 140).
 		{"late packet at the restart's frame number", []fzPkt{
-			{0, 0xFC63, 0, 31, 1, 4, false, 0},
-			{0, 0xFC63, 0, 28, 1, 1, false, 0},
-			{30, 0xFC63, 0, 33, 2, 1, false, 0},
-			{70, 0xFC63, 0, 34, 2, 2, false, 0},
-			{110, 0xFC63, 0, 35, 2, 3, false, 0},
+			{0, 0xFC63, 0, 31, 1, 4, false, 0, 0},
+			{0, 0xFC63, 0, 28, 1, 1, false, 0, 0},
+			{30, 0xFC63, 0, 33, 2, 1, false, 0, 0},
+			{70, 0xFC63, 0, 34, 2, 2, false, 0, 0},
+			{110, 0xFC63, 0, 35, 2, 3, false, 0, 0},
 		}},
 		// 267d1f8f: the last frame after lost packets, soon after a restart,
 		// did not end the call (seed 22); packets after lost ones, soon after a
 		// restart, were held too long (seed 45).
 		{"end after lost packets after a restart", []fzPkt{
-			{0, 0xFAFD, 1, 114, 1, 90, false, 1},
-			{400, 0xFAFD, 1, 124, 2, 6, false, 1},
-			{440, 0xFAFD, 1, 125, 2, 7, false, 1},
-			{480, 0xFAFD, 1, 126, 2, 8, false, 1},
-			{1560, 0xFAFD, 1, 130, 2, 12, true, 1},
+			{0, 0xFAFD, 1, 114, 1, 90, false, 1, 1},
+			{400, 0xFAFD, 1, 124, 2, 6, false, 1, 1},
+			{440, 0xFAFD, 1, 125, 2, 7, false, 1, 1},
+			{480, 0xFAFD, 1, 126, 2, 8, false, 1, 1},
+			{1560, 0xFAFD, 1, 130, 2, 12, true, 1, 1},
 		}},
 		{"lost packets after a restart", []fzPkt{
-			{0, 0x2E7A, 0, 18, 1, 13, false, 0},
-			{485, 0x2E7A, 0, 23, 2, 4, false, 0},
-			{485, 0x2E7A, 0, 24, 2, 5, false, 0},
-			{490, 0x2E7A, 0, 26, 2, 7, false, 0},
-			{560, 0x2E7A, 0, 32, 2, 13, false, 0},
-			{600, 0x2E7A, 0, 33, 2, 14, false, 0},
-			{640, 0x2E7A, 0, 34, 2, 15, false, 0},
+			{0, 0x2E7A, 0, 18, 1, 13, false, 0, 0},
+			{485, 0x2E7A, 0, 23, 2, 4, false, 0, 0},
+			{485, 0x2E7A, 0, 24, 2, 5, false, 0, 0},
+			{490, 0x2E7A, 0, 26, 2, 7, false, 0, 0},
+			{560, 0x2E7A, 0, 32, 2, 13, false, 0, 0},
+			{600, 0x2E7A, 0, 33, 2, 14, false, 0, 0},
+			{640, 0x2E7A, 0, 34, 2, 15, false, 0, 0},
 		}},
 		// 03acb676: a late packet of the old count played after the restart
 		// (seed 1).
 		{"late packet of the old count after a restart", []fzPkt{
-			{0, 0xD9AF, 1, 35, 0, 35, false, 0},
-			{0, 0xD9AF, 1, 38, 1, 2, false, 0},
-			{0, 0xD9AF, 1, 39, 1, 3, false, 0},
-			{0, 0xD9AF, 1, 40, 1, 4, false, 0},
-			{5, 0xD9AF, 1, 33, 0, 33, false, 0},
+			{0, 0xD9AF, 1, 35, 0, 35, false, 0, 1},
+			{0, 0xD9AF, 1, 38, 1, 2, false, 0, 1},
+			{0, 0xD9AF, 1, 39, 1, 3, false, 0, 1},
+			{0, 0xD9AF, 1, 40, 1, 4, false, 0, 1},
+			{5, 0xD9AF, 1, 33, 0, 33, false, 0, 1},
 		}},
 		// d59ab1ad: a restart did not play (seed 1); a packet dropped kept
 		// another stream out (seed 11).
 		{"restart", []fzPkt{
-			{0, 0xD9AF, 1, 33, 0, 33, false, 0},
-			{0, 0xD9AF, 1, 62, 1, 26, false, 0},
-			{0, 0xD9AF, 1, 63, 1, 27, false, 0},
-			{0, 0xD9AF, 1, 64, 1, 28, false, 0},
+			{0, 0xD9AF, 1, 33, 0, 33, false, 0, 1},
+			{0, 0xD9AF, 1, 62, 1, 26, false, 0, 1},
+			{0, 0xD9AF, 1, 63, 1, 27, false, 0, 1},
+			{0, 0xD9AF, 1, 64, 1, 28, false, 0, 1},
 		}},
 		{"packet dropped keeps no other stream out", []fzPkt{
-			{0, 0x8ED1, 0, 156, 1, 71, false, 0},
-			{310, 0x8ED1, 0, 144, 1, 59, false, 0},
-			{395, 0x7D8F, 1, 0, 0, 21064, false, 0},
+			{0, 0x8ED1, 0, 156, 1, 71, false, 0, 0},
+			{310, 0x8ED1, 0, 144, 1, 59, false, 0, 0},
+			{395, 0x7D8F, 1, 0, 0, 21064, false, 0, 1},
 		}},
 		// Before the M17 receive fixes (main at the start): a last frame
 		// dropped kept another stream out (seed 16), and a packet dropped kept
 		// the call open (seed 4).
 		{"last frame dropped keeps no other stream out", []fzPkt{
-			{0, 0x4489, 0, 19, 0, 2483, false, 0},
-			{520, 0x4489, 0, 32, 1, 12, true, 0},
-			{695, 0x7D03, 1, 1, 1, 0, false, 1},
+			{0, 0x4489, 0, 19, 0, 2483, false, 0, 0},
+			{520, 0x4489, 0, 32, 1, 12, true, 0, 0},
+			{695, 0x7D03, 1, 1, 1, 0, false, 1, 1},
 		}},
 		{"packet dropped keeps no call open", []fzPkt{
-			{0, 0x1D76, 1, 24, 0, 24113, false, 1},
-			{15, 0x1D76, 1, 70, 1, 38, false, 1},
+			{0, 0x1D76, 1, 24, 0, 24113, false, 1, 1},
+			{15, 0x1D76, 1, 70, 1, 38, false, 1, 1},
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
