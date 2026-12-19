@@ -140,3 +140,43 @@ func TestCancelled(t *testing.T) {
 		t.Fatal("want error")
 	}
 }
+
+// EncodeChecked tells the silence put in place of an unanswered frame from a
+// coded one, which Encode returns alike with no error (a timeout); a frame of
+// silence the vocoder coded is coded.
+func TestEncodeChecked(t *testing.T) {
+	m, srv := newPair(t, 50*time.Millisecond)
+	var _ vocoder.CheckedAMBE = m
+	ctx := context.Background()
+	f, coded, err := m.EncodeChecked(ctx, frame(0))
+	if err != nil || !coded || f[0] != 0xA5 {
+		t.Fatalf("silence: % x coded %v err %v", f, coded, err)
+	}
+	srv.SetDrop(func(uint64) bool { return true })
+	f, coded, err = m.EncodeChecked(ctx, frame(1))
+	if err != nil || coded || f != vocoder.SilenceAMBE {
+		t.Fatalf("timeout: % x coded %v err %v", f, coded, err)
+	}
+	// Encode keeps its contract: silence and no error.
+	if f, err := m.Encode(ctx, frame(1)); err != nil || f != vocoder.SilenceAMBE {
+		t.Fatalf("Encode on a timeout: % x %v", f, err)
+	}
+	// The package function: a vocoder without EncodeChecked coded the
+	// frame when it gave no error.
+	if _, coded, err := vocoder.EncodeChecked(ctx, plainAMBE{}, frame(1)); !coded || err != nil {
+		t.Fatalf("plain: coded %v err %v", coded, err)
+	}
+	if _, coded, _ := vocoder.EncodeChecked(ctx, plainAMBE{err: errors.New("no")}, frame(1)); coded {
+		t.Fatal("plain with an error: coded")
+	}
+}
+
+type plainAMBE struct{ err error }
+
+func (p plainAMBE) Encode(context.Context, *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
+	return [vocoder.AMBEBytes]byte{1}, p.err
+}
+
+func (p plainAMBE) Decode(context.Context, [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	return [vocoder.PCMSamples]int16{}, p.err
+}

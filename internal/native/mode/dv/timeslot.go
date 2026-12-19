@@ -363,14 +363,22 @@ func (m *Mode) TGIFStatics(l []tgifapi.Membership) {
 func (m *Mode) HangTarget(slot int) *mode.Target {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.n == nil || !m.arbitrates() || !m.loggedIn || m.pending {
+	if m.n == nil {
+		return nil
+	}
+	return m.hangTargetLocked(m.n, slot)
+}
+
+// hangTargetLocked is HangTarget on network n. Called with mu.
+func (m *Mode) hangTargetLocked(n network.Network, slot int) *mode.Target {
+	if !m.arbitrates() || !m.loggedIn || m.pending {
 		return nil
 	}
 	if m.hangTuning && (!m.perSlot || slot != 1 && slot != 2 || m.hangTune.Slot == slot) {
 		t := m.hangTune
 		return &t
 	}
-	tg, tgSlot, _ := m.keyupTGLocked(m.n, slot)
+	tg, tgSlot, _ := m.keyupTGLocked(n, slot)
 	if tg == 0 {
 		return nil
 	}
