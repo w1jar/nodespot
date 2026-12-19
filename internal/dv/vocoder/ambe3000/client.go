@@ -115,6 +115,13 @@ type Client struct {
 
 	enc sync.Mutex // one encode in flight
 	dec sync.Mutex // one decode in flight
+	// rmu is the chip's rate: a frame holds it for reading while it is in
+	// flight at the session's rate; a rate change holds it for writing, so
+	// it waits for the frames at the old rate and none starts meanwhile.
+	rmu sync.RWMutex
+
+	// testGap, set by tests, runs between a frame's rate check and its send.
+	testGap func()
 
 	frames   atomic.Uint64
 	timeouts atomic.Uint64
@@ -216,7 +223,7 @@ func (c *Client) Stats() vocoder.Stats {
 func (c *Client) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
 	c.enc.Lock()
 	defer c.enc.Unlock()
-	reply, err := c.roundTrip(ctx, typeChannel, speechPacket(pcm))
+	reply, err := c.roundTrip(ctx, rateIsDMR, typeChannel, speechPacket(pcm))
 	if reply == nil {
 		if errors.Is(err, errTimeout) {
 			err = nil
@@ -238,7 +245,49 @@ func (c *Client) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocode
 	c.dec.Lock()
 	defer c.dec.Unlock()
 	f72 := [9]byte(dmr.EncodeAMBE(dmr.AMBE(f)))
-	reply, err := c.roundTrip(ctx, typeSpeech, channelPacket(&f72))
+	reply, err := c.roundTrip(ctx, rateIsDMR, typeSpeech, channelPacket(&f72))
+	if reply == nil {
+		if errors.Is(err, errTimeout) {
+			err = vocoder.ErrTimeout
+		}
+		return [vocoder.PCMSamples]int16{}, err
+	}
+	pcm, err := parseSpeech(reply)
+	if err != nil {
+		c.failed()
+		return pcm, err
+	}
+	return pcm, nil
+}
+
+// EncodeDStar converts PCM to a D-Star AMBE frame (vocoder.DStar), with the
+// chip at the D-Star rate. On a timeout it returns a zero frame and
+// vocoder.ErrTimeout (counted in Stats).
+func (c *Client) EncodeDStar(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.DStarBytes]byte, error) {
+	c.enc.Lock()
+	defer c.enc.Unlock()
+	reply, err := c.roundTrip(ctx, rateIsDStar, typeChannel, speechPacket(pcm))
+	if reply == nil {
+		if errors.Is(err, errTimeout) {
+			err = vocoder.ErrTimeout
+		}
+		return [vocoder.DStarBytes]byte{}, err
+	}
+	f, err := parseChannel(reply)
+	if err != nil {
+		c.failed()
+		return [vocoder.DStarBytes]byte{}, err
+	}
+	return f, nil
+}
+
+// DecodeDStar converts a D-Star AMBE frame to PCM (vocoder.DStar), with the
+// chip at the D-Star rate. On a timeout it returns silence and
+// vocoder.ErrTimeout (counted in Stats).
+func (c *Client) DecodeDStar(ctx context.Context, f [vocoder.DStarBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	c.dec.Lock()
+	defer c.dec.Unlock()
+	reply, err := c.roundTrip(ctx, rateIsDStar, typeSpeech, channelPacket(&f))
 	if reply == nil {
 		if errors.Is(err, errTimeout) {
 			err = vocoder.ErrTimeout
@@ -255,15 +304,45 @@ func (c *Client) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocode
 
 var errTimeout = errors.New("ambe3000: no answer in time")
 
-// roundTrip sends req and waits for the packet of type want that answers
-// it. A nil reply is a failure, counted.
-func (c *Client) roundTrip(ctx context.Context, want byte, req []byte) ([]byte, error) {
+// sessionAt is the open link with the chip at rate r, switching the rate
+// first when it is another; unlock ends the frame's hold on the rate.
+func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
+	for {
+		c.rmu.RLock()
+		s, err = c.session()
+		if err != nil {
+			c.rmu.RUnlock()
+			return nil, nil, err
+		}
+		if rate(s.rate.Load()) == r {
+			return s, c.rmu.RUnlock, nil
+		}
+		c.rmu.RUnlock()
+		c.rmu.Lock()
+		err = s.setRate(r)
+		c.rmu.Unlock()
+		if err != nil {
+			c.failedOn(s)
+			return nil, nil, err
+		}
+		// Look again: the link may have been reopened (at the DMR rate)
+		// meanwhile.
+	}
+}
+
+// roundTrip sends req with the chip at rate r and waits for the packet of
+// type want that answers it. A nil reply is a failure, counted.
+func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	s, err := c.session()
+	s, unlock, err := c.sessionAt(r)
 	if err != nil {
 		return nil, err
+	}
+	defer unlock()
+	if c.testGap != nil {
+		c.testGap()
 	}
 	w := s.waiter(want)
 	if err := s.l.write(req); err != nil {
@@ -465,6 +544,7 @@ type session struct {
 	chn   waiter // answers to encodes (channel packets)
 	spc   waiter // answers to decodes (speech packets)
 	fails atomic.Int32
+	rate  atomic.Int32  // the chip's rate (a rate); changed under Client.rmu
 	done  chan struct{} // closed when the reader stops
 	err   error         // why the reader stopped; read after done
 	once  sync.Once
@@ -481,7 +561,7 @@ func (s *session) waiter(typ byte) *waiter {
 }
 
 // open opens the link of cfg, starts its reader and sets the chip up:
-// reset, product ID, version, the DMR rate.
+// reset, product ID, version, the DMR rate (D-Star frames switch it).
 func open(cfg Config) (*session, Info, error) {
 	var l link
 	var err error
@@ -528,14 +608,27 @@ func (s *session) setup() (Info, error) {
 	if b, err := s.control(controlWait, fieldVersion, fieldVersion); err == nil {
 		info.Version = cstring(b)
 	}
-	b, err := s.control(controlWait, fieldRateP, append([]byte{fieldRateP}, rateDMR...)...)
+	s.rate.Store(-1) // none yet
+	return info, s.setRate(rateIsDMR)
+}
+
+// setRate sets the chip's rate to r, unless it is r already. A chip that
+// fails to change it keeps no rate it could be trusted with, so the session
+// keeps none either: the next frame tries again.
+func (s *session) setRate(r rate) error {
+	if rate(s.rate.Load()) == r {
+		return nil
+	}
+	s.rate.Store(-1)
+	b, err := s.control(controlWait, fieldRateP, append([]byte{fieldRateP}, r.payload()...)...)
 	if err != nil {
-		return info, fmt.Errorf("set the DMR rate: %w", err)
+		return fmt.Errorf("set the %s rate: %w", r, err)
 	}
 	if len(b) < 1 || b[0] != 0 {
-		return info, fmt.Errorf("set the DMR rate: the chip refused it (%x)", b)
+		return fmt.Errorf("set the %s rate: the chip refused it (%x)", r, b)
 	}
-	return info, nil
+	s.rate.Store(int32(r))
+	return nil
 }
 
 // control sends a control packet and waits for the control packet that

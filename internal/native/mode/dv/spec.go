@@ -360,8 +360,9 @@ var defs = []def{
 	},
 	{
 		// D-Star passes the radio's frames through as they are: there is no
-		// D-Star vocoder, so it works only with a D-Star hat and only
-		// between the radio and the reflector.
+		// software D-Star vocoder, so without an AMBE-3000 chip it works
+		// only with a D-Star hat and only between the radio and the
+		// reflector. With a chip the browser's Listen and PTT work too.
 		name: mode.DStar, title: "D-Star", ctlMode: ctl.ModeDStar, target: targetDStar, needsHost: true,
 		label: "Reflector", help: `A reflector and module, such as "XRF757 A" or "DCS001 C". XRF, XLX and DCS reflectors; REF reflectors are not supported yet.`,
 		fields: []mode.Field{

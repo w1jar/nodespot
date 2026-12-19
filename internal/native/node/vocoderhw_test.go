@@ -141,6 +141,42 @@ func TestAMBEChipModesTakePin(t *testing.T) {
 	}
 }
 
+// A D-Star mode codes on the chip under the same pin as the DMR modes.
+func TestAMBEChipDStarTakesPin(t *testing.T) {
+	e, chip := chipEngine(t)
+	e.mu.Lock()
+	c := e.cfg
+	e.active1, e.active = &instance{name: "dmrmode"}, &instance{name: "dstarmode"}
+	e.mu.Unlock()
+	t.Cleanup(func() { e.mu.Lock(); e.active, e.active1 = nil, nil; e.mu.Unlock() })
+	ds, ok := e.envFor(c, "dstarmode").AMBE.(vocoder.DStar)
+	if !ok {
+		t.Fatalf("a mode's chip codes no D-Star: %T", e.envFor(c, "dstarmode").AMBE)
+	}
+	dm := e.envFor(c, "dmrmode").AMBE
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if _, err := ds.DecodeDStar(ctx, [vocoder.DStarBytes]byte{1}); err != nil {
+		t.Fatal(err)
+	}
+	e.ambeMu.Lock()
+	slot := e.pin.slot
+	e.ambeMu.Unlock()
+	if slot != 2 || chip.Rate() != "dstar" {
+		t.Fatalf("pin %d, chip rate %q", slot, chip.Rate())
+	}
+	if _, err := dm.Decode(ctx, [vocoder.AMBEBytes]byte{1}); !errors.Is(err, vocoder.ErrPinned) {
+		t.Fatalf("DMR mode decode while D-Star holds the pin: %v", err)
+	}
+	e.ReleaseVocoder()
+	if _, err := dm.Decode(ctx, [vocoder.AMBEBytes]byte{1}); err != nil || chip.Rate() != "dmr" {
+		t.Fatalf("DMR after Release: %v, rate %q", err, chip.Rate())
+	}
+	if _, err := ds.EncodeDStar(ctx, &[vocoder.PCMSamples]int16{}); !errors.Is(err, vocoder.ErrPinned) {
+		t.Fatalf("D-Star encode while DMR holds the pin: %v", err)
+	}
+}
+
 // With the chip the second software copy is never used, and the modes share
 // the one client.
 func TestAMBEChipReplacesSoftware(t *testing.T) {
@@ -289,8 +325,10 @@ func TestAMBEChipOpensAtOnce(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if chip.Resets.Load() != 1 || chip.Encodes.Load()+chip.Decodes.Load() != 0 {
-		t.Fatalf("resets %d, frames %d", chip.Resets.Load(), chip.Encodes.Load()+chip.Decodes.Load())
+	// The hat leveler's startup probe may see the new setting and decode one
+	// silent frame on the chip; nothing else codes.
+	if chip.Resets.Load() != 1 || chip.Encodes.Load() != 0 || chip.Decodes.Load() > 1 {
+		t.Fatalf("resets %d, encodes %d, decodes %d", chip.Resets.Load(), chip.Encodes.Load(), chip.Decodes.Load())
 	}
 }
 

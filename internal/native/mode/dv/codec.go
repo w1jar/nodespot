@@ -1,6 +1,7 @@
 package dv
 
 import (
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/imbe"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
@@ -21,8 +22,9 @@ func codecLen(c network.Codec) int {
 	return 0
 }
 
-// hasVocoder is true for a codec the node can decode to audio and encode
-// from it. D-Star frames are only passed between radio and network.
+// hasVocoder is true for a codec the node can always decode to audio and
+// encode from it. D-Star needs an AMBE-3000 chip (Mode.codesLocked);
+// without one its frames are only passed between radio and network.
 func hasVocoder(c network.Codec) bool {
 	return c == network.CodecAMBE || c == network.CodecIMBE || c == network.CodecC2
 }
@@ -109,3 +111,15 @@ var silenceC2 = func() [vocoder.C2Bytes]byte {
 	var pcm [vocoder.PCMSamples]int16
 	return vocoder.NewCodec2().Encode(&pcm)
 }()
+
+// dstarFrame is the 12-byte D-Star frame of an encoded voice part: the voice,
+// or the silent frame when the encode failed, and filler slow data (the
+// network client puts the sync pattern in at the start of each superframe).
+func dstarFrame(v [vocoder.DStarBytes]byte, err error) []byte {
+	if err != nil {
+		v = dstar.NullAMBE
+	}
+	f := make([]byte, 0, dstar.FrameLen)
+	f = append(f, v[:]...)
+	return append(f, dstar.NullSlow[:]...)
+}

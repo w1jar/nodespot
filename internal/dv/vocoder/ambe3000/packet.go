@@ -6,7 +6,10 @@
 // The chip runs the DMR rate (RATEP 0x0431 0x0754 0x2400 0x0000 0x0000
 // 0x6F48, AMBE+2 3600x2450 with FEC) and exchanges 72-bit frames in the DMR
 // air-interface form; the client converts them to and from the 49-bit frames
-// the node uses (dmr.EncodeAMBE, dmr.DecodeAMBE).
+// the node uses (dmr.EncodeAMBE, dmr.DecodeAMBE). For D-Star it switches to
+// the D-Star rate (RATEP 0x0130 0x0763 0x4000 0x0000 0x0000 0x0048, AMBE
+// 3600x2400 with FEC), whose 72-bit frames are the 9 bytes of a D-Star frame's
+// voice as they are, and back to the DMR rate for the next DMR frame.
 //
 // One chip channel has one encoder and one decoder, each keeping state from
 // frame to frame: it can encode one stream and decode one stream at a time.
@@ -52,6 +55,32 @@ const (
 // rateDMR is RATEP's payload for DMR: AMBE+2, 2450 bps voice, 1150 bps FEC.
 var rateDMR = []byte{0x04, 0x31, 0x07, 0x54, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6F, 0x48}
 
+// rateDStar is RATEP's payload for D-Star: AMBE, 2400 bps voice, 1200 bps
+// FEC, as DV3000 programs use it (not yet tried on a real chip here).
+var rateDStar = []byte{0x01, 0x30, 0x07, 0x63, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x48}
+
+// rate is the chip's rate: what its 72-bit frames are.
+type rate int32
+
+const (
+	rateIsDMR rate = iota // set up at every open
+	rateIsDStar
+)
+
+func (r rate) payload() []byte {
+	if r == rateIsDStar {
+		return rateDStar
+	}
+	return rateDMR
+}
+
+func (r rate) String() string {
+	if r == rateIsDStar {
+		return "D-Star"
+	}
+	return "DMR"
+}
+
 var errBadPacket = errors.New("ambe3000: bad packet")
 
 // packet builds a packet of type typ with the fields in body and a parity
@@ -83,7 +112,7 @@ func speechPacket(pcm *[vocoder.PCMSamples]int16) []byte {
 	return packet(typeSpeech, body...)
 }
 
-// channelPacket is a decode request: one 72-bit DMR frame.
+// channelPacket is a decode request: one 72-bit frame (DMR or D-Star).
 func channelPacket(f *[9]byte) []byte {
 	body := append([]byte{fieldChanD, bits72}, f[:]...)
 	return packet(typeChannel, body...)

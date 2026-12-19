@@ -9,12 +9,23 @@ const (
 	AMBEBytes  = 7   // AMBE+2 49 bits
 	IMBEBytes  = 11  // IMBE 88 bits
 	C2Bytes    = 8   // Codec2 3200, 64 bits
+	DStarBytes = 9   // D-Star AMBE 2400 with its FEC, 72 bits as on the air
 )
 
 // AMBE is the AMBE+2 vocoder (DMR, YSF, NXDN).
 type AMBE interface {
 	Encode(ctx context.Context, pcm *[PCMSamples]int16) ([AMBEBytes]byte, error)
 	Decode(ctx context.Context, f [AMBEBytes]byte) ([PCMSamples]int16, error)
+}
+
+// DStar is a vocoder that also codes D-Star's AMBE (an AMBE-3000 chip; the
+// software vocoder cannot): 9-byte frames with their FEC, the voice part of a
+// D-Star frame as it goes on the air. A frame that failed comes with an error
+// (ErrTimeout when the chip did not answer in time) and silence PCM, or for an
+// encode a zero frame the caller replaces with D-Star's silent frame.
+type DStar interface {
+	EncodeDStar(ctx context.Context, pcm *[PCMSamples]int16) ([DStarBytes]byte, error)
+	DecodeDStar(ctx context.Context, f [DStarBytes]byte) ([PCMSamples]int16, error)
 }
 
 // IMBE is implemented by internal/dv/imbe (pure Go, stateful, not safe for

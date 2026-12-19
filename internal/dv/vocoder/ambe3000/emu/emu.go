@@ -33,10 +33,47 @@ type Chip struct {
 	// only): a lost datagram each.
 	Drop atomic.Int64
 
-	mu    sync.Mutex
-	rated bool
-	// Resets, Encodes and Decodes count what the chip was asked.
-	Resets, Encodes, Decodes atomic.Int64
+	// RefuseDStar, when set, makes the chip refuse the D-Star rate.
+	RefuseDStar atomic.Bool
+
+	mu   sync.Mutex
+	rate string // "", "dmr" or "dstar"
+	// Resets, Encodes and Decodes count what the chip was asked; RateDMR
+	// and RateDStar the rates it was set to.
+	Resets, Encodes, Decodes, RateDMR, RateDStar atomic.Int64
+}
+
+const (
+	rateDMR   = "\x04\x31\x07\x54\x24\x00\x00\x00\x00\x00\x6f\x48"
+	rateDStar = "\x01\x30\x07\x63\x40\x00\x00\x00\x00\x00\x00\x48"
+)
+
+// Rate is the rate the chip is set to: "dmr", "dstar", or "" before one.
+func (c *Chip) Rate() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.rate
+}
+
+// DStarFrameFor is the 9-byte frame the emulator's encode gives for pcm at
+// the D-Star rate: its first samples' low bytes.
+func DStarFrameFor(pcm []int16) [9]byte {
+	var f [9]byte
+	for i := range f {
+		f[i] = byte(pcm[i])
+	}
+	return f
+}
+
+// PCMForDStar is the samples the emulator's decode gives at the D-Star
+// rate for the frame f: sample i is f[i%9] plus 1000, so it never matches
+// what the DMR rate would give.
+func PCMForDStar(f [9]byte) [160]int16 {
+	var pcm [160]int16
+	for i := range pcm {
+		pcm[i] = 1000 + int16(f[i%9])
+	}
+	return pcm
 }
 
 // FrameFor is the 49-bit frame the emulator's encode gives for pcm: its
@@ -72,7 +109,7 @@ func (c *Chip) Handle(p []byte) []byte {
 		case 0x33:
 			c.Resets.Add(1)
 			c.mu.Lock()
-			c.rated = false
+			c.rate = ""
 			c.mu.Unlock()
 			return c.packet(0x00, 0x39)
 		case 0x30:
@@ -80,9 +117,19 @@ func (c *Chip) Handle(p []byte) []byte {
 		case 0x31:
 			return c.packet(0x00, append([]byte{0x31}, "V120.E100.XXXX.C106.G514.R009.B0010411.C0020208\x00"...)...)
 		case 0x0A:
-			ok := !c.RefuseRate.Load() && len(body) >= 13 && string(body[1:13]) == "\x04\x31\x07\x54\x24\x00\x00\x00\x00\x00\x6f\x48"
+			var r string
+			switch {
+			case len(body) < 13:
+			case string(body[1:13]) == rateDMR && !c.RefuseRate.Load():
+				r = "dmr"
+				c.RateDMR.Add(1)
+			case string(body[1:13]) == rateDStar && !c.RefuseDStar.Load():
+				r = "dstar"
+				c.RateDStar.Add(1)
+			}
+			ok := r != ""
 			c.mu.Lock()
-			c.rated = ok
+			c.rate = r
 			c.mu.Unlock()
 			st := byte(0)
 			if !ok {
@@ -91,7 +138,8 @@ func (c *Chip) Handle(p []byte) []byte {
 			return c.packet(0x00, 0x0A, st)
 		}
 	case 0x02: // speech to encode
-		if !c.isRated() || len(body) < 322 || body[0] != 0x00 || body[1] != 160 {
+		r := c.Rate()
+		if r == "" || len(body) < 322 || body[0] != 0x00 || body[1] != 160 {
 			return nil
 		}
 		c.Encodes.Add(1)
@@ -99,17 +147,27 @@ func (c *Chip) Handle(p []byte) []byte {
 		for i := range pcm {
 			pcm[i] = int16(uint16(body[2+2*i])<<8 | uint16(body[3+2*i]))
 		}
+		if r == "dstar" {
+			f := DStarFrameFor(pcm[:])
+			return c.packet(0x01, append([]byte{0x01, 72}, f[:]...)...)
+		}
 		f72 := dmr.EncodeAMBE(FrameFor(pcm[:]))
 		return c.packet(0x01, append([]byte{0x01, 72}, f72[:]...)...)
 	case 0x01: // channel bits to decode
-		if !c.isRated() || len(body) < 11 || body[0] != 0x01 || body[1] != 72 {
+		r := c.Rate()
+		if r == "" || len(body) < 11 || body[0] != 0x01 || body[1] != 72 {
 			return nil
 		}
 		c.Decodes.Add(1)
-		var f72 dmr.AMBE72
-		copy(f72[:], body[2:11])
-		f, _ := dmr.DecodeAMBE(f72)
-		pcm := PCMFor(f)
+		var pcm [160]int16
+		if r == "dstar" {
+			pcm = PCMForDStar([9]byte(body[2:11]))
+		} else {
+			var f72 dmr.AMBE72
+			copy(f72[:], body[2:11])
+			f, _ := dmr.DecodeAMBE(f72)
+			pcm = PCMFor(f)
+		}
 		out := []byte{0x00, 160}
 		for _, s := range pcm {
 			out = append(out, byte(uint16(s)>>8), byte(s))
@@ -117,12 +175,6 @@ func (c *Chip) Handle(p []byte) []byte {
 		return c.packet(0x02, out...)
 	}
 	return nil
-}
-
-func (c *Chip) isRated() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.rated
 }
 
 func (c *Chip) packet(typ byte, body ...byte) []byte {

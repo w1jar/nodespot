@@ -14,10 +14,19 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   reflectors over DExtra (UDP 30001), DCS reflectors over DCS (UDP 30051).
 - The voice is not decoded. The radio's D-Star frames (AMBE voice and slow
   data, 12 bytes every 20 ms) go to the reflector as they are, and the other
-  way. **nodespot** has no D-Star vocoder, so the D-Star mode needs no
-  vocoder and cannot reach anything but a D-Star radio: no AllStar, EchoLink,
-  browser audio, parrot or other mode reaches D-Star, and D-Star reaches no
-  other radio.
+  way. **nodespot** has no software D-Star vocoder, so the D-Star mode needs
+  no vocoder and cannot reach anything but a D-Star radio: no AllStar,
+  EchoLink, parrot or other mode reaches D-Star, and D-Star reaches no other
+  radio.
+- **With an AMBE-3000 chip** (the experimental AMBE vocoder setting: a USB
+  stick or an AMBEserver) the D-Star mode also codes audio: the browser's
+  Listen plays the reflector's calls, and the browser's PTT sends D-Star
+  frames to the reflector (the chip's voice, filler slow data, the sync
+  pattern every 21 frames). The chip switches between the DMR and the D-Star
+  rate as frames of each come, and in Split it is pinned to one timeslot's
+  conversation as for DMR. The D-Star rate (RATEP `0130 0763 4000 0000 0000
+  0048`) and the 9 voice bytes copied as they are into the chip's channel
+  packet follow DV3000 programs; neither was tried on a real chip yet.
 - **Receive only for now, like the other non-DMR hat modes.** Calls from the
   radio go to the reflector; reflector calls are not sent to the radio (the
   modem card says why: transmit is off for this hat mode). The transmit path
@@ -71,9 +80,12 @@ tuned: the node has no address for it and says so.
 
 ## Implementation choices and the reason for each
 
-1. **Digital to digital only.** A D-Star vocoder (AMBE 2020) is not part of
-   **nodespot**, and the open implementations sound poor. Passing frames
-   through keeps the radio's own audio.
+1. **Digital to digital only, unless there is a chip.** A software D-Star
+   vocoder (AMBE 2020) is not part of **nodespot**, and the open
+   implementations sound poor. Passing frames through keeps the radio's own
+   audio. An AMBE-3000 chip codes D-Star in hardware, so with one the
+   browser's Listen and PTT work; the radio's frames still pass through
+   without it.
 2. **The radio header decides what is passed on.** A call is passed only when
    RPT1 is the station callsign (any module), UR is `CQCQCQ` and the header is
    not a data header. Each refusal is logged with its reason. A header with a

@@ -321,6 +321,27 @@ func (m *Mode) vocoder() vocoder.AMBE {
 	return m.ambe
 }
 
+// dstarVocoder is the mode's AMBE vocoder when it also codes D-Star (an
+// AMBE-3000 chip), else nil.
+func (m *Mode) dstarVocoder() vocoder.AMBE {
+	for _, a := range []vocoder.AMBE{m.opt.AMBE, m.env.AMBE} {
+		if _, ok := a.(vocoder.DStar); ok {
+			return a
+		}
+	}
+	return nil
+}
+
+// codesLocked reports whether the mode can code c to and from audio: D-Star
+// only with an AMBE-3000 chip. Called with mu.
+func (m *Mode) codesLocked(c network.Codec) bool {
+	if c == network.CodecDStar {
+		_, ok := m.ambe.(vocoder.DStar)
+		return ok
+	}
+	return hasVocoder(c)
+}
+
 // Start builds a fresh network client and runs it. A DMR network logs in
 // to its master; the others wait for a target.
 func (m *Mode) Start(context.Context) error {
@@ -357,8 +378,13 @@ func (m *Mode) Start(context.Context) error {
 	gen := m.gen
 	m.n = n
 	m.loggedIn = !m.d.login
-	if n.Codec() == network.CodecAMBE {
+	switch n.Codec() {
+	case network.CodecAMBE:
 		m.ambe = m.vocoder()
+	case network.CodecDStar:
+		// Only an AMBE-3000 chip codes D-Star: without one the mode passes
+		// the radio's frames and nothing else.
+		m.ambe = m.dstarVocoder()
 	}
 	// The goroutines keep their own copy of the vocoder: Stop clears the
 	// field, and a goroutine that outlives Stop's wait must not see nil.
@@ -716,13 +742,14 @@ func (m *Mode) EndSlotTx() {
 	m.endCall(n, id)
 }
 
-// VocoderDown reports whether the mode codes AMBE and its software vocoder is
-// down (it stopped answering): a transmission would carry no speech.
+// VocoderDown reports whether the mode codes AMBE (or D-Star on a chip) and
+// its vocoder is down (it stopped answering): a transmission would carry no
+// speech.
 func (m *Mode) VocoderDown() bool {
 	m.mu.Lock()
 	n, ambe := m.n, m.ambe
 	m.mu.Unlock()
-	if n == nil || n.Codec() != network.CodecAMBE {
+	if n == nil || n.Codec() != network.CodecAMBE && (n.Codec() != network.CodecDStar || ambe == nil) {
 		return false
 	}
 	if ambe == nil {
@@ -735,8 +762,8 @@ func (m *Mode) VocoderDown() bool {
 func (m *Mode) send(want int, f audio.Frame, web bool) {
 	m.mu.Lock()
 	n := m.n
-	if n != nil && !hasVocoder(n.Codec()) {
-		// D-Star: no vocoder, so the node's own audio cannot go out.
+	if n != nil && !m.codesLocked(n.Codec()) {
+		// D-Star without a chip: no vocoder, so the node's own audio cannot go out.
 		m.mu.Unlock()
 		return
 	}
@@ -878,8 +905,14 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 			switch {
 			case j.raw:
 				f.Data = j.data
+			case j.codec == network.CodecDStar:
+				ds, ok := ambe.(vocoder.DStar)
+				if !ok {
+					continue // without a chip nothing encodes D-Star
+				}
+				f.Data = dstarFrame(ds.EncodeDStar(ctx, &pcm))
 			case !hasVocoder(j.codec):
-				continue // nothing encodes D-Star
+				continue
 			case j.codec == network.CodecIMBE:
 				b := im.encode(j.call, &pcm)
 				f.Data = b[:]
@@ -923,7 +956,15 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 				copy(b[:], j.data)
 				pcm = c2.decode(j.call, &b)
 			case network.CodecDStar:
-				continue
+				ds, ok := ambe.(vocoder.DStar)
+				if !ok || len(j.data) < vocoder.DStarBytes {
+					continue
+				}
+				p, err := ds.DecodeDStar(ctx, [vocoder.DStarBytes]byte(j.data[:vocoder.DStarBytes]))
+				if err != nil && !errors.Is(err, vocoder.ErrTimeout) { // a timed out frame plays as silence
+					continue
+				}
+				pcm = p
 			default:
 				var b [vocoder.AMBEBytes]byte
 				copy(b[:], j.data)
@@ -1046,8 +1087,11 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 				Frame: network.VoiceFrame{Call: id, Seq: f.Seq, Codec: f.Codec, Data: f.Data}})
 			return
 		}
-		if !hasVocoder(f.Codec) {
-			return // D-Star: only a radio can play it
+		m.mu.Lock()
+		codes := m.codesLocked(f.Codec)
+		m.mu.Unlock()
+		if !codes {
+			return // D-Star without a chip: only a radio can play it
 		}
 		select {
 		case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data}:

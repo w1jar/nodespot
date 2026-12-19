@@ -356,4 +356,20 @@ func (m modeAMBE) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocod
 	return m.c.Decode(ctx, f)
 }
 
+// EncodeDStar and DecodeDStar are the D-Star mode's coding (vocoder.DStar),
+// under the same pin as the DMR modes' coding.
+func (m modeAMBE) EncodeDStar(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.DStarBytes]byte, error) {
+	if !m.take() {
+		return [vocoder.DStarBytes]byte{}, vocoder.ErrPinned
+	}
+	return m.c.EncodeDStar(ctx, pcm)
+}
+
+func (m modeAMBE) DecodeDStar(ctx context.Context, f [vocoder.DStarBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	if !m.take() {
+		return [vocoder.PCMSamples]int16{}, vocoder.ErrPinned
+	}
+	return m.c.DecodeDStar(ctx, f)
+}
+
 func (m modeAMBE) Stats() vocoder.Stats { return m.c.Stats() }
