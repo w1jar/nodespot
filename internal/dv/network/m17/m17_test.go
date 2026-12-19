@@ -1158,6 +1158,43 @@ func TestRxFNSteadySoundAfterRestart(t *testing.T) {
 	}
 }
 
+// TestRxFNCopiesKeepNoCallOpen: late copies dropped after a restart move the
+// count on but do not keep the call open: another stream takes over 200 ms
+// after the last packet played, and a call that plays nothing more ends at
+// the rx timeout after it. (The review of e2ec0536: 3 copies confirmed as a
+// run forward kept the call open, so the next caller lost 4 packets.)
+func TestRxFNCopiesKeepNoCallOpen(t *testing.T) {
+	for _, next := range []bool{true, false} {
+		f := newFNRig()
+		for i := 0; i <= 7; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		for i := 0; i <= 2; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		played := f.now.Add(-40 * time.Millisecond) // fresh 2
+		f.events(t)
+		f.now = played.Add(120 * time.Millisecond)
+		for i := 5; i <= 7; i++ {
+			f.send(0x1111, uint16(i), byte(i)) // old 5, 6, 7 at +120, +160, +200
+		}
+		if next {
+			for i := 0; i <= 4; i++ { // from +240
+				f.send(0x2222, uint16(i), byte(200+i))
+			}
+			want := append([]string{"e", "h"}, marks(200, 204)...)
+			if got := f.events(t); !slices.Equal(got, want) {
+				t.Errorf("next caller after 3 dropped copies: %v, want %v", got, want)
+			}
+			continue
+		}
+		f.n.housekeeping(context.Background(), played.Add(1520*time.Millisecond))
+		if got := f.events(t); !slices.Equal(got, []string{"e"}) {
+			t.Errorf("3 dropped copies, then the rx timeout after the last packet played: %v, want an end", got)
+		}
+	}
+}
+
 // TestRxFNRejectedEndsCall: packets that are never played do not keep the
 // call alive, and do not hold off another stream.
 func TestRxFNRejectedEndsCall(t *testing.T) {

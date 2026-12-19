@@ -150,11 +150,13 @@ type link struct {
 }
 
 type rxCall struct {
-	id       uint64
-	stream   uint16
-	src      string
-	seq      uint32
-	last     time.Time // the last packet played: a call that plays nothing ends
+	id     uint64
+	stream uint16
+	src    string
+	seq    uint32
+	// The last packet played, not one held or dropped: the stream switch
+	// guard and the rx timeout go by it, so a call that plays nothing ends.
+	last     time.Time
 	lastFN   uint16
 	haveFN   bool
 	endedFor bool
@@ -745,20 +747,20 @@ func (n *Net) onStream(p []byte, now time.Time) {
 // already played is not played: it is the late copy after all, its fresh
 // packet lost. The count goes on through it all the same, so that what
 // comes next is not held again (a fresh packet that is the same as the old
-// one, both silence say, costs its 40 ms of that sound, once).
+// one, both silence say, costs its 40 ms of that sound, once), but it does
+// not keep the call open: it plays nothing (see rxCall.last).
 func (n *Net) playAhead(r *rxCall, held []heldPkt, now time.Time) {
 	for i := range held {
 		if r.copyOfPlayed(held[i].fn, &held[i].payload) {
-			r.goOn(held[i].fn, now)
+			r.countOn(held[i].fn)
 		} else {
 			n.play(r, held[i].fn, &held[i].payload, now)
 		}
 	}
 }
 
-// goOn moves the count on to fn and keeps the call open.
-func (r *rxCall) goOn(fn uint16, now time.Time) {
-	r.last = now
+// countOn moves the count on to fn.
+func (r *rxCall) countOn(fn uint16) {
 	if r.oldLeft > 0 {
 		r.oldLeft--
 	}
@@ -767,7 +769,8 @@ func (r *rxCall) goOn(fn uint16, now time.Time) {
 
 // play hands the two Codec2 frames of a packet to the sink.
 func (n *Net) play(r *rxCall, fn uint16, payload *[proto.PayloadLen]byte, now time.Time) {
-	r.goOn(fn, now)
+	r.last = now
+	r.countOn(fn)
 	r.played[r.next] = playedPkt{fn, *payload}
 	r.next = (r.next + 1) % playedKeep
 	if r.nPlay < playedKeep {
