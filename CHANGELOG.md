@@ -3,6 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.16] - 2026-12-19
+
+### Fixed
+
+- Nextion screen, DMR: a simplex hat's calls now show in the TS2 boxes, as hotspot software shows them. Before, a call with slot 1 (or none) took the TS1 boxes. Only a duplex hat's TS1 calls use the TS1 boxes now.
+- Nextion screen, `l3` layout: the DMR page's boxes now get what the layout expects: the first name after the callsign and in `t14`, the city in `t15`, the state (the region outside the USA) in `t16`, the country in `t17`, its three letter code ("USA") in `t202` and the talk group's name in `t11`. Before, the city and state were in one box, cut short, and the talker alias box showed the name. The details come from the RadioID list.
+- Nextion screen: "Listening" no longer shows during a call. When a call ends, the call's own box shows "Listening" for 150 ms before the idle page, as hotspot software does at the end of a call, so a layout's script can act on it (to make a last heard line, for one). Before, the other slot showed "Listening" during the call and the page went to idle without it.
+
 ## [1.7.15] - 2026-12-19
 
 ### Added

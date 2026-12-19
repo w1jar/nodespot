@@ -75,8 +75,12 @@ type nxPlan struct {
 	Act int
 	// End is the L3 status number for the end of the call this page shows,
 	// sent when the screen leaves the page (0: none).
-	End  int
-	Cmds []nxCmd
+	End int
+	// Close is the L3 status number for the end of the call, sent once before
+	// Cmds when the call's page shows that it ended (0: none). The page then
+	// has no End: it was told.
+	Close int
+	Cmds  []nxCmd
 }
 
 // nxText makes s safe inside quotes: the quote, the backslash, control bytes
@@ -219,7 +223,6 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 	}
 	who := nxText(orDash(call.Callsign), 10)
 	alias := nxText(call.Name, 24)
-	place := nxText(call.Place, 24)
 	tg := ""
 	if call.TG > 0 {
 		tg = fmt.Sprintf("TG%d", call.TG)
@@ -248,48 +251,130 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 		return nxPlan{Page: page, Act: 4, End: 81, Cmds: []nxCmd{
 			nxSet("t0", dir+" "+who, 82), nxSet("t1", t1, 83), nxSet("t2", "", 84)}}
 	}
-	// DMR. The slot's caller line is "1 N CALL", the other slot "2 Listening".
-	slot, other := 1, 2
-	if call.Slot == 2 {
-		slot, other = 2, 1
-	}
+	// DMR. The slot's caller line is "2 N CALL". The other slot is left as it
+	// is: "Listening" is written only when a call ended (nxHang), as the
+	// screen's own script may act on it.
+	slot := nxSlot(call)
 	who1, tg1, al1, act := "t0", "t1", "t8", [4]int{62, 65, 63, 64}
 	if slot == 2 {
 		who1, tg1, al1, act = "t2", "t3", "t9", [4]int{70, 73, 71, 72}
 	}
-	whoO, tgO, alO := "t2", "t3", "t9"
-	listenAct := 69
-	if other == 1 {
-		whoO, tgO, alO = "t0", "t1", "t8"
-		listenAct = 61
-	}
 	p := nxPlan{Page: "DMR", Act: 3, End: act[3]}
-	if c.Layout == LayoutL2 {
-		p.Cmds = append(p.Cmds, nxProp(whoO+".pco", 0), nxProp(whoO+".font", 4))
-	}
-	p.Cmds = append(p.Cmds, nxSet(whoO, fmt.Sprintf("%d Listening", other), listenAct), nxSet(tgO, "", 0))
-	if c.hasAlias() {
-		p.Cmds = append(p.Cmds, nxSet(alO, "", 0))
-	}
 	if c.Layout == LayoutL2 {
 		p.Cmds = append(p.Cmds, nxProp(who1+".pco", 0), nxProp(who1+".font", 4))
 	}
-	p.Cmds = append(p.Cmds, nxSet(who1, fmt.Sprintf("%d %s %s", slot, dir, who), act[0]))
+	line := fmt.Sprintf("%d %s %s", slot, dir, who)
+	if first := nxFirst(call); c.l3() && first != "" {
+		line += " " + nxText(first, 12) // "2 N N0CALL Pat"
+	}
+	p.Cmds = append(p.Cmds, nxSet(who1, line, act[0]))
 	if c.l3() {
-		// The caller's details (callsign, name, city, state, country) go in
-		// boxes of their own; the name's box depends on the slot.
-		nameBox := "t19"
-		if slot == 2 {
-			nameBox = "t14"
-		}
-		p.Cmds = append(p.Cmds, nxSet("t13", who, 0), nxSet(nameBox, alias, 0),
-			nxSet("t15", place, 0), nxSet("t16", "", 0), nxSet("t17", "", 78))
+		p.Cmds = append(p.Cmds, nxDetails(call, slot, who)...)
 	}
 	p.Cmds = append(p.Cmds, nxSet(tg1, tg, act[1]))
-	if c.hasAlias() {
+	switch {
+	case c.l3():
+		// The talker alias box: the alias the caller's radio sends, which
+		// nodespot does not decode, so it is cleared. The name is in t14.
+		p.Cmds = append(p.Cmds, nxSet(al1, "", act[2]))
+	case c.hasAlias():
 		p.Cmds = append(p.Cmds, nxAlias(c, al1, alias, act[2])...)
 	}
 	return p
+}
+
+// nxSlot is the timeslot whose boxes a DMR call takes. A call takes the boxes
+// of TS1 only when it is on TS1 of a hat with both timeslots: a simplex hat
+// (and a node without a hat) is on TS2, as hotspot software shows it.
+func nxSlot(call Call) int {
+	if call.Slot == 1 && call.BothSlots {
+		return 1
+	}
+	return 2
+}
+
+// nxHang is what the screen shows for a moment after a call ended (the
+// hang): the call's page with "Listening" in its caller box and the boxes
+// MMDVMHost clears then cleared. The screen's own script may act on the
+// "Listening" (a last heard line, for one). For DMR the L3 layout first gets
+// the call-end status (Close); on the other pages it is the "Listening"
+// status.
+func nxHang(c NextionConfig, call Call) nxPlan {
+	switch page := nxModePage(call); page {
+	case "DStar":
+		return nxPlan{Page: page, Act: 2, Cmds: []nxCmd{
+			nxSet("t0", "Listening", 41), nxSet("t1", "", 0), nxSet("t2", "", 0)}}
+	case "P25":
+		return nxPlan{Page: page, Act: 5, Cmds: []nxCmd{nxSet("t0", "Listening", 101), nxSet("t1", "", 0)}}
+	case "NXDN":
+		return nxPlan{Page: page, Act: 6, Cmds: []nxCmd{nxSet("t0", "Listening", 121), nxSet("t1", "", 0)}}
+	case "YSF":
+		return nxPlan{Page: page, Act: 4, Cmds: []nxCmd{
+			nxSet("t0", "Listening", 81), nxSet("t1", "", 0), nxSet("t2", "", 0)}}
+	}
+	slot := nxSlot(call)
+	who, tg, al, end, listen := "t2", "t3", "t9", 72, 69
+	if slot == 1 {
+		who, tg, al, end, listen = "t0", "t1", "t8", 64, 61
+	}
+	p := nxPlan{Page: "DMR", Act: 3, Close: end}
+	if c.Layout == LayoutL2 {
+		p.Cmds = append(p.Cmds, nxProp(who+".pco", 0), nxProp(who+".font", 4))
+	}
+	p.Cmds = append(p.Cmds, nxSet(who, fmt.Sprintf("%d Listening", slot), listen), nxSet(tg, "", 0))
+	if c.hasAlias() {
+		p.Cmds = append(p.Cmds, nxSet(al, "", 0))
+	}
+	return p
+}
+
+// nxNextCall is the plan for call when prev is the call on the screen (nil
+// when none). On a hat with both timeslots the shown call can move to the
+// other slot's boxes without a pause: the call in the old boxes ended, so
+// they get its hang first.
+func nxNextCall(c NextionConfig, prev *Call, call Call) nxPlan {
+	p := nxCall(c, call)
+	if prev == nil || p.Page != "DMR" || nxModePage(*prev) != "DMR" || nxSlot(*prev) == nxSlot(call) {
+		return p
+	}
+	h := nxHang(c, *prev)
+	p.Close = h.Close
+	p.Cmds = append(h.Cmds, p.Cmds...)
+	return p
+}
+
+// nxFirst is the caller's first name: the list's, or the first word of the
+// name the network sent.
+func nxFirst(call Call) string {
+	if call.First != "" {
+		return call.First
+	}
+	if f := strings.Fields(call.Name); len(f) > 0 {
+		return f[0]
+	}
+	return ""
+}
+
+// nxDetails fills the L3 layout's boxes for the caller of a DMR call on slot:
+// t13 callsign, t14 first name (t19 on TS1), t15 city, t16 state, t17
+// country, t202 the country's short code, and t11 the talk group's name.
+// With no city, state or country known, t15 has the place as the network
+// sent it.
+func nxDetails(call Call, slot int, who string) []nxCmd {
+	nameBox := "t14"
+	if slot == 1 {
+		nameBox = "t19"
+	}
+	city, state, country := call.City, call.State, call.Country
+	if city == "" && state == "" && country == "" {
+		city = call.Place
+	}
+	return []nxCmd{
+		nxSet("t13", who, 0), nxSet(nameBox, nxText(nxFirst(call), 16), 0),
+		nxSet("t15", nxText(city, 24), 0), nxSet("t16", nxText(state, 24), 0),
+		nxSet("t11", nxText(call.TGName, 24), 0), nxSet("t202", nxText(call.CountryCode, 3), 0),
+		nxSet("t17", nxText(country, 24), 78),
+	}
 }
 
 // nxAct is the L3 layout's pair of instructions after a change.
@@ -298,8 +383,11 @@ func nxAct(n int) []string {
 }
 
 // nxEndKey keeps the call end status of the page the screen is on, among the
-// fields sent.
-const nxEndKey = "\x00end"
+// fields sent, and nxCloseKey the Close status sent last.
+const (
+	nxEndKey   = "\x00end"
+	nxCloseKey = "\x00close"
+)
 
 // nxBuild turns the plan into instructions, given what the screen already
 // shows: the page it is on ("" when unknown) and the text of each field. dim
@@ -322,6 +410,18 @@ func nxBuild(c NextionConfig, p nxPlan, dim int, page string, sent map[string]st
 		}
 	}
 	newSent[nxEndKey] = strconv.Itoa(p.End)
+	if p.Close > 0 {
+		// The call on this page ended: the L3 layout is told once, before
+		// the "Listening".
+		if k := strconv.Itoa(p.Close); newSent[nxCloseKey] != k {
+			newSent[nxCloseKey] = k
+			if c.l3() {
+				cmds = append(cmds, nxAct(p.Close)...)
+			}
+		}
+	} else {
+		delete(newSent, nxCloseKey)
+	}
 	if dim >= 0 {
 		if d := fmt.Sprintf("dim=%d", dim); newSent["dim"] != d {
 			cmds = append(cmds, d)

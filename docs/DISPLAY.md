@@ -94,7 +94,7 @@ Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file
 - **Layout:** `standard` (default), `l2` or `l3`.
   - `standard`: the call page boxes of every mode.
   - `l2`: also shows the talker alias (the caller's name) of a DMR call, in green, with a smaller font for a long one.
-  - `l3`: for DIY screens. Also shows the alias and the caller's details, and after each change stores a status number in `MMDVM.status` and clicks the hidden button `S0` (`click S0,1`) so the screen's own script can act on it, as the layout's readme describes.
+  - `l3`: for DIY screens. Also shows the caller's details (first name, city, state, country and its three letter code) and the talk group's name, and after each change stores a status number in `MMDVM.status` and clicks the hidden button `S0` (`click S0,1`) so the screen's own script can act on it, as the layout's readme describes.
 - **Brightness** (0 to 100, the `dim=` instruction) during a call and **idle brightness** while nothing happens. With brightness 0 no `dim` instruction is sent and the screen keeps its own.
 - **Clock:** show the date and time when idle.
 
@@ -105,18 +105,20 @@ Every instruction ends with three `0xFF` bytes. When the connection opens **node
 | Page | When | Boxes |
 | --- | --- | --- |
 | `MMDVM` | idle | `t2` date and time, `t1` status, `t0` callsign, `t3` address (or `(ip unknown)`), `t30` and `t32` the frequencies and `t20` to `t22`, `cpuload` (`?`, **nodespot** has no value for them), `t31` the mode (the layout's box for the place; there is no box for the mode); `l3` also `t4` callsign and `t5` |
-| `DMR` | a DMR call | slot 1: `t0` ("1 R CALL"), `t1` ("TG91"), alias `t8`; slot 2: `t2`, `t3`, alias `t9`. The other slot shows "N Listening". `l3` also `t13` callsign, `t19` (slot 1) or `t14` (slot 2) name, `t15` place |
+| `DMR` | a DMR call | TS2: `t2` ("2 R CALL"), `t3` ("TG91"), alias `t9`; TS1: `t0`, `t1`, alias `t8`. A simplex hat (and a node without a hat) is on TS2, as hotspot software shows it; only a duplex hat's calls on TS1 use the TS1 boxes. The other slot's boxes are left as they are. `l3`: the caller line ends with the first name ("2 N CALL Pat"), `t13` callsign, `t14` first name (`t19` on TS1), `t15` city, `t16` state (the region outside the USA), `t17` country, `t202` the country's three letter code ("USA"), `t11` the talk group's name from the talkgroup lists. The alias box is cleared: **nodespot** does not decode the talker alias the caller's radio sends. The details come from the RadioID list; when it does not know the caller, `t15` has the place the network sent, if any |
 | `DStar`, `P25`, `NXDN` | a call in that mode | `t0` caller; `P25` and `NXDN` also `t1` ("TG91"); `l3` NXDN also `t18` callsign and `t19` name |
 | `YSF` | a YSF call, and any mode without a page of its own | `t0` caller; `t1` (the DG-ID box, shows the mode name for modes without a page) |
 
-"R" is a call from the radio towards the network, "N" a call from the network to the radio. Only fields that changed are sent. A call's page is left for the idle page when the call ends: the "Listening" texts of the call pages are not drawn, and `l3` gets the call-end status number first.
+"R" is a call from the radio towards the network, "N" a call from the network to the radio. Only fields that changed are sent.
+
+"Listening" is never written during a call. When a call ends, its page shows "Listening" in the call's caller box for 150 ms (the hang), with the talk group and alias boxes cleared, as MMDVMHost does at the end of a call: "2 Listening" in `t2` for a DMR call on TS2 (`t0` "1 Listening" on TS1), "Listening" in `t0` on the other pages. Then the idle page follows. A layout's own script can act on the "Listening", for example to make a last heard line from the call. For DMR, `l3` gets the call-end status number (72 on TS2, 64 on TS1) before the "Listening" and its status number (69 or 61); on the other pages the "Listening" status number (41 D-Star, 81 YSF, 101 P25, 121 NXDN) is the call's end. A new call during the hang takes the page back. The hang is short because the node works like a simplex radio. A layout that shows the caller's flag finds it with its own script, from the callsign; **nodespot** sends nothing for it.
 
 ```
 MMDVM page (idle)            DMR page (call)               YSF page (call)
 +--------------------+       +--------------------+        +--------------------+
-| N0CALL    12:34    |       | 1 N N1CALL  TG91   |        | N N1CALL           |
-| mode / TG          |       | (name)             |        |                    |
-| 192.0.2.10         |       | 2 Listening        |        |                    |
+| N0CALL    12:34    |       |                    |        | N N1CALL           |
+| mode / TG          |       | 2 N N1CALL  TG91   |        |                    |
+| 192.0.2.10         |       | (name)             |        |                    |
 +--------------------+       +--------------------+        +--------------------+
 ```
 
@@ -126,6 +128,7 @@ The hat's serial port is reached with the MMDVM `SERIAL_DATA` command (`0x80`): 
 
 ### Not done
 
+- The DMR talker alias (the name the caller's radio sends): it is not decoded, so the alias boxes show the name from the RadioID list (`l2`) or stay empty (`l3`).
 - The other pages and fields of the layouts: FM, POCSAG, last heard lists, menus, the modes and networks indicators, disk free, CPU temperature and load, sleep, the screen's own clock, the buttons (the commands the L2 and L3 layouts send, which start with `0x2A`).
 - The L3 layout waits for the screen's reply after each click, so its script sees the fields before the next change. Replies are off here, so a quick succession of calls can overwrite fields before the script has run.
 

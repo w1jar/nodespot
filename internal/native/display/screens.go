@@ -19,6 +19,16 @@ type Call struct {
 	TX    bool
 	Since time.Time
 	Mode  string
+	// First is the caller's first name, and City, State and Country where
+	// they are, each "" when unknown (the Nextion L3 layout has a box for
+	// each). CountryCode is the country's ISO 3166-1 alpha-3 code ("USA").
+	First, City, State, Country, CountryCode string
+	// TGName is the talk group's name from the talkgroup lists, "" when
+	// unknown.
+	TGName string
+	// BothSlots is set when the radio is a DMR hat on both timeslots: Slot
+	// is then the timeslot on the air. A simplex hat's DMR calls are on TS2.
+	BothSlots bool
 }
 
 // Snapshot is what the screens draw: the node at one moment.

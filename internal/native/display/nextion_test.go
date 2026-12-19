@@ -2,8 +2,10 @@ package display
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -108,18 +110,20 @@ func TestNxIdleAndCall(t *testing.T) {
 	c.Layout = LayoutL2
 	p = nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", TG: 91, Slot: 2, TX: true})
 	cmds, _, _ = nxBuild(c, p, 80, "MMDVM", map[string]string{})
-	for _, w := range []string{"page DMR", "dim=80", `t2.txt="2 N N1CALL"`, `t3.txt="TG91"`, `t9.txt="Alex"`, "t9.pco=1024", "t9.font=4", `t0.txt="1 Listening"`} {
+	for _, w := range []string{"page DMR", "dim=80", `t2.txt="2 N N1CALL"`, `t3.txt="TG91"`, `t9.txt="Alex"`, "t9.pco=1024", "t9.font=4"} {
 		if !contains(cmds, w) {
 			t.Errorf("call lacks %q in %q", w, cmds)
 		}
 	}
+	noListening(t, "L2 call", cmds)
 	// The standard layout has no alias box; a call from the radio is "R".
 	c.Layout = LayoutStandard
-	p = nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", TG: 9, Slot: 1})
+	p = nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", TG: 9, Slot: 1, BothSlots: true})
 	cmds, _, _ = nxBuild(c, p, 80, "", nil)
-	if contains(cmds, `t8.txt="Alex"`) || !contains(cmds, `t0.txt="1 R N1CALL"`) || !contains(cmds, `t2.txt="2 Listening"`) {
+	if contains(cmds, `t8.txt="Alex"`) || !contains(cmds, `t0.txt="1 R N1CALL"`) {
 		t.Errorf("slot 1: %q", cmds)
 	}
+	noListening(t, "slot 1", cmds)
 	// Each mode has its page; one without a page of its own uses YSF.
 	for mode, page := range map[string]string{"D-Star": "DStar", "YSF": "YSF", "P25": "P25", "NXDN": "NXDN", "EchoLink": "YSF"} {
 		if p = nxCall(c, Call{Callsign: "N1CALL", Mode: mode}); p.Page != page {
@@ -128,7 +132,7 @@ func TestNxIdleAndCall(t *testing.T) {
 	}
 	// A long alias gets a smaller font in L2.
 	c.Layout = LayoutL2
-	p = nxCall(c, Call{Callsign: "N1CALL", Name: strings.Repeat("x", 18), Slot: 1, TG: 1})
+	p = nxCall(c, Call{Callsign: "N1CALL", Name: strings.Repeat("x", 18), Slot: 1, TG: 1, BothSlots: true})
 	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, "t8.font=2") {
 		t.Errorf("font: %q", cmds)
 	}
@@ -143,7 +147,7 @@ func TestNxL3Actions(t *testing.T) {
 		t.Errorf("%q", cmds)
 	}
 	// A DMR call on slot 1, then back to idle: the call end (64) goes first.
-	call := nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", Place: "Springfield, IL", Slot: 1, TG: 91})
+	call := nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", Place: "Springfield, IL", Slot: 1, TG: 91, BothSlots: true})
 	cmds, page, sent := nxBuild(c, call, 80, "MMDVM", map[string]string{})
 	for _, w := range []string{"MMDVM.status.val=3", "MMDVM.status.val=62", "t13.txt=\"N1CALL\"", "t19.txt=\"Alex\"", "t15.txt=\"Springfield, IL\"", "MMDVM.status.val=78"} {
 		if !contains(cmds, w) {
@@ -154,6 +158,270 @@ func TestNxL3Actions(t *testing.T) {
 	if len(cmds) < 3 || cmds[0] != "MMDVM.status.val=64" || cmds[1] != "click S0,1" || cmds[2] != "page MMDVM" {
 		t.Errorf("call end: %q", cmds)
 	}
+}
+
+// TestNxL3SimplexDMR is a DMR call on a simplex hat with the L3 layout: the
+// TS2 boxes, and a box for each of the caller's details (made-up caller).
+func TestNxL3SimplexDMR(t *testing.T) {
+	c := nxCfg().Nextion
+	c.Layout = LayoutL3
+	call := Call{Callsign: "N0CALL", Name: "Pat Lee", First: "Pat", City: "Springfield", State: "Illinois",
+		Country: "United States", CountryCode: "USA", TG: 31999, TGName: "Example TG", TX: true}
+	// Slot 0 (a mode with no slots), and slot 1 on a hat without both slots.
+	for _, slot := range []int{0, 1, 2} {
+		call.Slot = slot
+		cmds, _, _ := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
+		for _, w := range []string{
+			`t2.txt="2 N N0CALL Pat"`, `t3.txt="TG31999"`, `t11.txt="Example TG"`,
+			`t13.txt="N0CALL"`, `t14.txt="Pat"`, `t15.txt="Springfield"`, `t16.txt="Illinois"`,
+			`t17.txt="United States"`, `t202.txt="USA"`, `t9.txt=""`,
+		} {
+			if !contains(cmds, w) {
+				t.Errorf("slot %d: lacks %q in %q", slot, w, cmds)
+			}
+		}
+		for _, x := range cmds {
+			if strings.HasPrefix(x, "t9.txt=") && x != `t9.txt=""` {
+				t.Errorf("slot %d: the talker alias box has %q", slot, x)
+			}
+		}
+		noListening(t, "simplex", cmds)
+	}
+	// On TS1 of a hat with both slots: the TS1 boxes and the TS1 name box.
+	call.Slot, call.BothSlots = 1, true
+	cmds, _, _ := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
+	for _, w := range []string{`t0.txt="1 N N0CALL Pat"`, `t1.txt="TG31999"`, `t19.txt="Pat"`, `t8.txt=""`} {
+		if !contains(cmds, w) {
+			t.Errorf("TS1: lacks %q in %q", w, cmds)
+		}
+	}
+	noListening(t, "TS1", cmds)
+	// No details from the list: the place as sent goes in t15, the first
+	// word of the name in t14.
+	cmds, _, _ = nxBuild(c, nxCall(c, Call{Callsign: "N0CALL", Name: "Kit Doe", Place: "Springfield, IL", TG: 91}), 80, "MMDVM", map[string]string{})
+	for _, w := range []string{`t14.txt="Kit"`, `t15.txt="Springfield, IL"`, `t16.txt=""`, `t17.txt=""`, `t202.txt=""`} {
+		if !contains(cmds, w) {
+			t.Errorf("no details: lacks %q in %q", w, cmds)
+		}
+	}
+}
+
+// noListening fails when an instruction writes "Listening" in a box: during
+// a call it must not, as the screen's script may take it for the call's end.
+func noListening(t *testing.T, what string, cmds []string) {
+	t.Helper()
+	for _, x := range cmds {
+		if strings.Contains(x, "Listening") {
+			t.Errorf("%s: %q during the call", what, x)
+		}
+	}
+}
+
+// TestNxHang: after a call its page shows "Listening" in the call's own box,
+// as MMDVMHost writes it at the end of a call; for DMR the L3 layout gets the
+// call-end status first, once.
+func TestNxHang(t *testing.T) {
+	c := nxCfg().Nextion
+	c.Layout = LayoutL3
+	call := Call{Callsign: "N0CALL", First: "Pat", TG: 31999, TGName: "Example TG", TX: true}
+	cmds, page, sent := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
+	noListening(t, "call", cmds)
+	cmds, page, sent = nxBuild(c, nxHang(c, call), 80, page, sent)
+	want := []string{"MMDVM.status.val=72", "click S0,1", `t2.txt="2 Listening"`, "MMDVM.status.val=69", "click S0,1", `t3.txt=""`}
+	if strings.Join(cmds, "|") != strings.Join(want, "|") || page != "DMR" {
+		t.Errorf("hang:\n got %q\nwant %q", cmds, want)
+	}
+	// The same hang again sends nothing; leaving it does not repeat the end.
+	if cmds, _, _ = nxBuild(c, nxHang(c, call), 80, page, sent); len(cmds) != 0 {
+		t.Errorf("hang again: %q", cmds)
+	}
+	cmds, _, _ = nxBuild(c, nxIdle(c, Snapshot{Callsign: "N0CALL"}, time.Now()), 20, page, sent)
+	if len(cmds) == 0 || cmds[0] != "page MMDVM" || contains(cmds, "MMDVM.status.val=72") {
+		t.Errorf("idle after the hang: %q", cmds)
+	}
+	// TS1 of a hat with both slots.
+	call.Slot, call.BothSlots = 1, true
+	_, page, sent = nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
+	cmds, _, _ = nxBuild(c, nxHang(c, call), 80, page, sent)
+	want = []string{"MMDVM.status.val=64", "click S0,1", `t0.txt="1 Listening"`, "MMDVM.status.val=61", "click S0,1", `t1.txt=""`}
+	if strings.Join(cmds, "|") != strings.Join(want, "|") {
+		t.Errorf("TS1 hang:\n got %q\nwant %q", cmds, want)
+	}
+	// The other pages: "Listening" and their own status.
+	for mode, w := range map[string]string{"D-Star": "41", "YSF": "81", "P25": "101", "NXDN": "121", "EchoLink": "81"} {
+		call := Call{Callsign: "N0CALL", Mode: mode}
+		if mode == "P25" || mode == "NXDN" {
+			call.TG = 91
+		}
+		_, page, sent := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
+		cmds, _, _ := nxBuild(c, nxHang(c, call), 80, page, sent)
+		if len(cmds) < 2 || cmds[0] != `t0.txt="Listening"` || cmds[1] != "MMDVM.status.val="+w {
+			t.Errorf("%s hang: %q", mode, cmds)
+		}
+	}
+	// L2: the alias box is cleared too.
+	c.Layout = LayoutL2
+	call = Call{Callsign: "N0CALL", Name: "Pat", TG: 91}
+	_, page, sent = nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
+	if cmds, _, _ = nxBuild(c, nxHang(c, call), 80, page, sent); !contains(cmds, `t2.txt="2 Listening"`) || !contains(cmds, `t9.txt=""`) {
+		t.Errorf("L2 hang: %q", cmds)
+	}
+}
+
+// TestNextionRunnerHang: "Listening" only after the call, for Hang, then the
+// idle page; a call during the hang takes the page back.
+func TestNextionRunnerHang(t *testing.T) {
+	cfg := nxCfg()
+	cfg.Nextion.Layout = LayoutL3
+	src := newSource(cfg)
+	fx := &fakeNx{}
+	r, now := nxStepper(src, fx)
+	src.set(func(s *fakeSource) { s.snap = Snapshot{Callsign: "N0CALL"} })
+	r.step(*now)
+	call := &Call{Callsign: "N1CALL", First: "Pat", TG: 91, Slot: 2, TX: true}
+	src.set(func(s *fakeSource) { s.snap.Call = call })
+	fx.written = nil
+	for i := 0; i < 3; i++ { // a call over several turns
+		r.step(*now)
+		*now = now.Add(time.Second)
+	}
+	noListening(t, "call", fx.text())
+	if !fx.has(`t2.txt="2 N N1CALL Pat"`) {
+		t.Fatalf("call %q", fx.text())
+	}
+	// The call ends: "Listening", on the call's page.
+	fx.written = nil
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	want := []string{"MMDVM.status.val=72", "click S0,1", `t2.txt="2 Listening"`, "MMDVM.status.val=69", "click S0,1", `t3.txt=""`}
+	if strings.Join(fx.text(), "|") != strings.Join(want, "|") {
+		t.Errorf("hang:\n got %q\nwant %q", fx.text(), want)
+	}
+	// Within the hang nothing more; at its end the idle page.
+	fx.written = nil
+	*now = now.Add(r.Hang - time.Millisecond)
+	r.step(*now)
+	if len(fx.written) != 0 {
+		t.Errorf("during the hang: %q", fx.text())
+	}
+	*now = now.Add(time.Millisecond)
+	r.step(*now)
+	if got := fx.text(); len(got) == 0 || got[0] != "page MMDVM" || fx.has("MMDVM.status.val=72") {
+		t.Errorf("after the hang: %q", got)
+	}
+	// Idle stays idle: no second hang.
+	fx.written = nil
+	*now = now.Add(time.Second)
+	r.step(*now)
+	if fx.has("page DMR") || fx.has(`t2.txt="2 Listening"`) {
+		t.Errorf("idle: %q", fx.text())
+	}
+	// A call, its end, and a new call within the hang: back to the call, and
+	// its end has a hang of its own.
+	src.set(func(s *fakeSource) { s.snap.Call = call })
+	r.step(*now)
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	fx.written = nil
+	*now = now.Add(r.Hang / 2)
+	next := &Call{Callsign: "N2CALL", TG: 91, Slot: 2, TX: true}
+	src.set(func(s *fakeSource) { s.snap.Call = next })
+	r.step(*now)
+	if fx.has("page MMDVM") || !fx.has(`t2.txt="2 N N2CALL"`) {
+		t.Errorf("call in the hang: %q", fx.text())
+	}
+	noListening(t, "call in the hang", fx.text())
+	fx.written = nil
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	if !fx.has(`t2.txt="2 Listening"`) || !fx.has("MMDVM.status.val=72") {
+		t.Errorf("second hang: %q", fx.text())
+	}
+	// The screen reopened during the hang: its page is not known, so no
+	// "Listening" on a page drawn again.
+	r.shutdown()
+	src.set(func(s *fakeSource) { s.snap.Call = call })
+	r.step(*now)
+	r.page, r.sent = "", nil // as after a full queue
+	fx.written = nil
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	if fx.has(`t2.txt="2 Listening"`) || !fx.has("page MMDVM") {
+		t.Errorf("unknown page: %q", fx.text())
+	}
+}
+
+// TestNextionRunnerSlotChange: on a hat with both slots the shown call moves
+// from TS1 to TS2 without a pause: TS1 gets its end and "Listening" first.
+func TestNextionRunnerSlotChange(t *testing.T) {
+	cfg := nxCfg()
+	cfg.Nextion.Layout = LayoutL3
+	src := newSource(cfg)
+	fx := &fakeNx{}
+	r, now := nxStepper(src, fx)
+	src.set(func(s *fakeSource) {
+		s.snap = Snapshot{Callsign: "N0CALL", Call: &Call{Callsign: "N1CALL", TG: 91, Slot: 1, BothSlots: true, TX: true}}
+	})
+	r.step(*now)
+	fx.written = nil
+	src.set(func(s *fakeSource) {
+		s.snap.Call = &Call{Callsign: "N2CALL", TG: 92, Slot: 2, BothSlots: true, TX: true}
+	})
+	r.step(*now)
+	got := strings.Join(fx.text(), "|")
+	end := strings.Index(got, "MMDVM.status.val=64")
+	listen := strings.Index(got, `t0.txt="1 Listening"`)
+	caller := strings.Index(got, `t2.txt="2 N N2CALL"`)
+	if end < 0 || listen < end || caller < listen || fx.has("page MMDVM") {
+		t.Errorf("slot change: %q", fx.text())
+	}
+	// The same call on: nothing about TS1 again.
+	fx.written = nil
+	r.step(*now)
+	if len(fx.written) != 0 {
+		t.Errorf("resent %q", fx.text())
+	}
+}
+
+// lockedNx is a fakeNx for a runner on its own goroutine.
+type lockedNx struct {
+	mu sync.Mutex
+	fakeNx
+}
+
+func (f *lockedNx) Write(p []byte) error { f.mu.Lock(); defer f.mu.Unlock(); return f.fakeNx.Write(p) }
+func (f *lockedNx) Poll(p []byte) int    { f.mu.Lock(); defer f.mu.Unlock(); return f.fakeNx.Poll(p) }
+func (f *lockedNx) Close() error         { f.mu.Lock(); defer f.mu.Unlock(); return f.fakeNx.Close() }
+func (f *lockedNx) saw(s string) bool    { f.mu.Lock(); defer f.mu.Unlock(); return f.fakeNx.has(s) }
+
+// TestNextionRunnerHangTimer: Run leaves the hang on time by itself, with no
+// tick or event to wake it.
+func TestNextionRunnerHangTimer(t *testing.T) {
+	src := newSource(nxCfg())
+	fx := &lockedNx{}
+	r := NewNextionRunner(src, nil)
+	r.Open = func(NextionConfig, ModemSerial) (nxPort, error) { return fx, nil }
+	r.Tick, r.Hang = time.Hour, 20*time.Millisecond
+	src.set(func(s *fakeSource) {
+		s.snap = Snapshot{Callsign: "N0CALL", Call: &Call{Callsign: "N1CALL", TG: 91, Slot: 2, TX: true}}
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { r.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+	wait := func(s string) {
+		t.Helper()
+		for end := time.Now().Add(5 * time.Second); !fx.saw(s); time.Sleep(time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("no %q", s)
+			}
+		}
+	}
+	wait(`t2.txt="2 N N1CALL"`)
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	src.ch <- struct{}{}
+	wait(`t2.txt="2 Listening"`)
+	wait("page MMDVM")
 }
 
 func contains(l []string, s string) bool {
@@ -230,14 +498,19 @@ func TestNextionRunner(t *testing.T) {
 	if len(fx.written) != n+1 || !strings.Contains(string(fx.written[n]), `t2.txt="2026-01-02 12:01"`) {
 		t.Errorf("clock update %q", fx.text()[n:])
 	}
-	// A call, then back to idle.
-	src.set(func(s *fakeSource) { s.snap.Call = &Call{Callsign: "N1CALL", TG: 91, Slot: 1} })
+	// A call, its hang, then back to idle.
+	src.set(func(s *fakeSource) { s.snap.Call = &Call{Callsign: "N1CALL", TG: 91, Slot: 1, BothSlots: true} })
 	r.step(*now)
 	if !fx.has("page DMR") || !fx.has("dim=80") || !fx.has(`t0.txt="1 R N1CALL"`) {
 		t.Errorf("call %q", fx.text())
 	}
 	fx.written = nil
 	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	if !fx.has(`t0.txt="1 Listening"`) || fx.has("page MMDVM") {
+		t.Errorf("hang %q", fx.text())
+	}
+	*now = now.Add(r.Hang)
 	r.step(*now)
 	if !fx.has("page MMDVM") || !fx.has("dim=20") {
 		t.Errorf("idle again %q", fx.text())
