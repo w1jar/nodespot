@@ -1085,7 +1085,9 @@ func TestRxFNCopyAndFreshSameFN(t *testing.T) {
 		{"copy, then 5-last", []pkt{{5, 5}}, []pkt{{5 | L, 105}}, []string{"105", "e", "h", "200"}},
 		{"copy, 5 lost, then 6 7 8", []pkt{{5, 5}}, []pkt{{6, 106}, {7, 107}, {8, 108}}, marks(106, 108)},
 		{"5 early, then its copy, 6 7", []pkt{{5, 105}, {5, 5}}, []pkt{{6, 106}, {7, 107}}, marks(105, 107)},
-		{"copy, then 5-last sounding like 2", []pkt{{5, 5}}, []pkt{{5 | L, 102}}, []string{"e", "h", "200"}},
+		{"copy, then 5-last sounding like 2", []pkt{{5, 5}}, []pkt{{5 | L, 102}}, []string{"102", "e", "h", "200"}},
+		// The review of a5d110bd: only the last frame differs from the copy.
+		{"copy, then 5-last same payload", []pkt{{5, 5}}, []pkt{{5 | L, 5}}, []string{"e", "h", "200"}},
 	} {
 		f := newFNRig()
 		for i := 0; i <= 5; i++ {
@@ -1110,6 +1112,48 @@ func TestRxFNCopyAndFreshSameFN(t *testing.T) {
 		}
 		if got := f.events(t); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestRxFNSteadySoundAfterRestart: the same payload in packet after packet
+// (a steady tone, silence) after a restart with lost packets plays, and the
+// call does not end. Before, every packet held as a possible late copy (a
+// jump forward after the restart) matched a payload played, under another
+// frame number, so none played, the count stayed and the call timed out
+// (the review of a5d110bd: 6 of 54 frames). The same sound under the same
+// frame number before and after the restart costs those packets once.
+func TestRxFNSteadySoundAfterRestart(t *testing.T) {
+	same := func(k int, m string) []string { return slices.Repeat([]string{m}, k) }
+	for _, c := range []struct {
+		name    string
+		old     [2]int // the old count's frame numbers
+		oldMark int    // -1: each packet its own (its frame number)
+		want    []string
+	}{
+		{"steady after restart", [2]int{16, 40}, -1, same(47, "50")},
+		{"steady both sides", [2]int{0, 40}, 50, same(44, "50")}, // 5-7 dropped as copies
+	} {
+		f := newFNRig()
+		for i := c.old[0]; i <= c.old[1]; i++ {
+			m := byte(i)
+			if c.oldMark >= 0 {
+				m = byte(c.oldMark)
+			}
+			f.send(0x1111, uint16(i), m)
+		}
+		f.events(t)
+		f.now = f.now.Add(240 * time.Millisecond)
+		for i := 0; i <= 2; i++ {
+			f.send(0x1111, uint16(i), 50)
+		}
+		f.now = f.now.Add(80 * time.Millisecond) // 3 and 4 lost
+		for i := 5; i <= 48; i++ {               // 1.76 s: past the rx timeout
+			f.send(0x1111, uint16(i), 50)
+			f.n.housekeeping(context.Background(), f.now)
+		}
+		if got := f.events(t); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v (%d), want %d packets of the tone and no end", c.name, got, len(got), len(c.want))
 		}
 	}
 }

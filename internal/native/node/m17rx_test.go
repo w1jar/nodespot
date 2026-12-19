@@ -20,18 +20,24 @@ import (
 // TestM17RxCountRestartPlays: an M17 call from a fake reflector on loopback
 // keeps playing on the radio and in web Listen when its frame number starts
 // again on the same stream (early in the call, late, or over and over),
-// wraps, or goes on after a pause longer than the mode's call timeout.
+// wraps, or goes on after a pause longer than the mode's call timeout. The
+// tone is steady: every packet has the same payload, before and after the
+// restart, as a held note or silence does.
 func TestM17RxCountRestartPlays(t *testing.T) {
 	for _, tc := range []struct {
 		name              string
 		last, next, count int
 		pause, repeat     bool
+		lose              int // packets lost after the first 3 of the new count
 	}{
 		{name: "restart", last: 40, next: 0, count: 16},
 		{name: "early restart", last: 24, next: 0, count: 16},
 		{name: "wrap", last: 32767, next: 0, count: 16},
 		{name: "pause", last: 24, next: 25, count: 16, pause: true},
 		{name: "repeated restarts", last: 24, next: 0, count: 75, repeat: true},
+		// The same payload under the same frame numbers as before the
+		// restart: 3 packets are taken for late copies, once.
+		{name: "restart with loss", last: 40, next: 0, count: 50, lose: 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pc, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -135,6 +141,11 @@ func TestM17RxCountRestartPlays(t *testing.T) {
 				fn := tc.next + i
 				if tc.repeat {
 					fn = i % 25
+				}
+				if i >= 3 && i < 3+tc.lose {
+					step() // lost: its 40 ms go by
+					step()
+					continue
 				}
 				send(fn)
 			}
