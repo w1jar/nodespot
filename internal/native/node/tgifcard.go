@@ -216,6 +216,12 @@ func (e *Engine) tgifFetch(ctx context.Context, t tgifTarget) {
 	c.attempted, c.retryAt, c.lastAsk = true, time.Time{}, e.o.Now()
 	c.mu.Unlock()
 	res, err := e.tgifClient().Get(ctx, t.token, t.id)
+	var tell []tgifapi.Membership
+	defer func() { // after the unlock
+		if tell != nil {
+			e.tgifTell(tell)
+		}
+	}()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.id != t.id || c.token != t.token {
@@ -237,6 +243,7 @@ func (e *Engine) tgifFetch(ctx context.Context, t tgifTarget) {
 		return
 	}
 	c.have, c.res, c.at, c.err, c.fails = true, res, e.o.Now(), "", 0
+	tell = append([]tgifapi.Membership{}, res.Memberships...)
 }
 
 // TGIFAction adds or removes a static talkgroup through TGIF and returns the
@@ -285,6 +292,7 @@ func (e *Engine) TGIFAction(ctx context.Context, action string, slot, group int)
 	if err != nil {
 		return TGIFState{}, err
 	}
+	var tell []tgifapi.Membership
 	c.mu.Lock()
 	if c.id == t.id && c.token == t.token {
 		// The answer is TGIF's new list; the limits stay as the last read said.
@@ -293,8 +301,12 @@ func (e *Engine) TGIFAction(ctx context.Context, action string, slot, group int)
 		}
 		c.res.Memberships = ch.Memberships
 		c.have, c.at, c.err, c.attempted, c.fails, c.retryAt = true, e.o.Now(), "", true, 0, time.Time{}
+		tell = append([]tgifapi.Membership{}, ch.Memberships...)
 	}
 	c.mu.Unlock()
+	if tell != nil {
+		e.tgifTell(tell)
+	}
 	e.hub.publish(Event{Kind: EventTGIF, At: e.now()})
 	return e.tgifState(t, nil), nil
 }
@@ -349,5 +361,24 @@ func (e *Engine) tgifKeepStep(ctx context.Context, k *tgifKeeper) {
 	c.mu.Unlock()
 	if due {
 		e.tgifFetch(ctx, t)
+	}
+}
+
+// tgifHooks is what the TGIF mode (dv.Mode) accepts of the card: the statics
+// TGIF lists for the hotspot.
+type tgifHooks interface {
+	TGIFStatics(l []tgifapi.Membership)
+}
+
+// tgifTell tells the TGIF mode, when it is built, the statics l.
+func (e *Engine) tgifTell(l []tgifapi.Membership) {
+	e.mu.Lock()
+	in := e.modes[mode.TGIF]
+	e.mu.Unlock()
+	if in == nil {
+		return
+	}
+	if h, ok := in.m.(tgifHooks); ok {
+		h.TGIFStatics(l)
 	}
 }

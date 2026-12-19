@@ -34,7 +34,7 @@ func TestStatusNamesTalkgroup(t *testing.T) {
 		m, err := New(c.name, env, s, Options{
 			NewNetwork: func(ctl.NetConfig, ctl.Identity) (network.Network, error) { return n, nil },
 			AMBE:       noAMBE{t}, TxTimeout: time.Hour, RxSilence: time.Hour,
-			TuneHold: -1, // no "hang 15 min" after the name
+			TuneHold: -1, VoiceHold: -1, // no "hang 15 min" after the name
 		})
 		if err != nil {
 			t.Fatal(err)

@@ -38,6 +38,7 @@ type tgifRig struct {
 	lastPath             string
 	lastBody             string
 	fake                 *modetest.Fake
+	hooked               *tgifHooked // the TGIF mode, told the statics
 }
 
 func (r *tgifRig) clock() time.Time { r.mu.Lock(); defer r.mu.Unlock(); return r.now }
@@ -127,6 +128,8 @@ func newTGIFRig(t *testing.T, token string) *tgifRig {
 			f := modetest.New(n)
 			if n == mode.TGIF {
 				r.fake = f
+				r.hooked = &tgifHooked{Fake: f}
+				return r.hooked, nil
 			}
 			return f, nil
 		}})
@@ -227,6 +230,56 @@ func TestTGIFReadsOncePerLogin(t *testing.T) {
 	r.step(&k)
 	if g, _, _ := r.counts(); g != 3 {
 		t.Errorf("reads after the second login: %d, want 3", g)
+	}
+}
+
+// tgifHooked is a fake TGIF mode that takes the statics (tgifHooks).
+type tgifHooked struct {
+	*modetest.Fake
+	mu  sync.Mutex
+	got [][]tgifapi.Membership
+}
+
+func (h *tgifHooked) TGIFStatics(l []tgifapi.Membership) {
+	h.mu.Lock()
+	h.got = append(h.got, l)
+	h.mu.Unlock()
+}
+
+func (h *tgifHooked) last() []tgifapi.Membership {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.got) == 0 {
+		return nil
+	}
+	return h.got[len(h.got)-1]
+}
+
+// The TGIF mode is told the statics TGIF lists: after a read and after a
+// lock or unlock (for a keyup with only one static, dv.Mode.TGIFStatics).
+func TestTGIFStaticsToldToMode(t *testing.T) {
+	r := newTGIFRig(t, tgifTestToken)
+	ctx := context.Background()
+	var k tgifKeeper
+	r.login()
+	r.step(&k)
+	if l := r.hooked.last(); len(l) != 1 || l[0].Talkgroup != 91 || l[0].Slot != 2 {
+		t.Fatalf("after the read: %+v", l)
+	}
+	if _, err := r.e.TGIFAction(ctx, TGIFAddStatic, 2, 31665); err != nil {
+		t.Fatal(err)
+	}
+	if l := r.hooked.last(); len(l) != 2 || l[1].Talkgroup != 31665 {
+		t.Fatalf("after the add: %+v", l)
+	}
+	if _, err := r.e.TGIFAction(ctx, TGIFRemoveStatic, 2, 91); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.e.TGIFAction(ctx, TGIFRemoveStatic, 2, 31665); err != nil {
+		t.Fatal(err)
+	}
+	if l := r.hooked.last(); l == nil || len(l) != 0 {
+		t.Fatalf("after removing all: %+v (want an empty list, not none)", l)
 	}
 }
 
