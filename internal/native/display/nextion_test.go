@@ -110,7 +110,7 @@ func TestNxIdleAndCall(t *testing.T) {
 	c.Layout = LayoutL2
 	p = nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", TG: 91, Slot: 2, TX: true})
 	cmds, _, _ = nxBuild(c, p, 80, "MMDVM", map[string]string{})
-	for _, w := range []string{"page DMR", "dim=80", `t2.txt="2 N N1CALL"`, `t3.txt="TG91"`, `t9.txt="Alex"`, "t9.pco=1024", "t9.font=4"} {
+	for _, w := range []string{"page DMR", "dim=80", `t2.txt="2 N N1CALL"`, `t3.txt="TG91"`, `t9.txt="N1CALL"`, "t9.pco=1024", "t9.font=4"} {
 		if !contains(cmds, w) {
 			t.Errorf("call lacks %q in %q", w, cmds)
 		}
@@ -130,11 +130,14 @@ func TestNxIdleAndCall(t *testing.T) {
 			t.Errorf("%s: page %s, want %s", mode, p.Page, page)
 		}
 	}
-	// A long alias gets a smaller font in L2.
+	// The alias box has the callsign, not the name, however long the name.
 	c.Layout = LayoutL2
 	p = nxCall(c, Call{Callsign: "N1CALL", Name: strings.Repeat("x", 18), Slot: 1, TG: 1, BothSlots: true})
-	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, "t8.font=2") {
-		t.Errorf("font: %q", cmds)
+	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, `t8.txt="N1CALL"`) || !contains(cmds, "t8.font=4") {
+		t.Errorf("TS1 alias: %q", cmds)
+	}
+	if got := nxAlias(c, "t8", strings.Repeat("x", 18), 0); got[1] != nxProp("t8.font", 2) {
+		t.Errorf("a long alias gets a smaller font in L2: %v", got)
 	}
 }
 
@@ -174,15 +177,10 @@ func TestNxL3SimplexDMR(t *testing.T) {
 		for _, w := range []string{
 			`t2.txt="2 N N0CALL Pat"`, `t3.txt="TG31999"`, `t11.txt="Example TG"`,
 			`t13.txt="N0CALL"`, `t14.txt="Pat"`, `t15.txt="Springfield"`, `t16.txt="Illinois"`,
-			`t17.txt="United States"`, `t202.txt="USA"`, `t9.txt=""`,
+			`t17.txt="United States"`, `t202.txt="USA"`, `t9.txt="N0CALL"`,
 		} {
 			if !contains(cmds, w) {
 				t.Errorf("slot %d: lacks %q in %q", slot, w, cmds)
-			}
-		}
-		for _, x := range cmds {
-			if strings.HasPrefix(x, "t9.txt=") && x != `t9.txt=""` {
-				t.Errorf("slot %d: the talker alias box has %q", slot, x)
 			}
 		}
 		noListening(t, "simplex", cmds)
@@ -190,7 +188,7 @@ func TestNxL3SimplexDMR(t *testing.T) {
 	// On TS1 of a hat with both slots: the TS1 boxes and the TS1 name box.
 	call.Slot, call.BothSlots = 1, true
 	cmds, _, _ := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
-	for _, w := range []string{`t0.txt="1 N N0CALL Pat"`, `t1.txt="TG31999"`, `t19.txt="Pat"`, `t8.txt=""`} {
+	for _, w := range []string{`t0.txt="1 N N0CALL Pat"`, `t1.txt="TG31999"`, `t19.txt="Pat"`, `t8.txt="N0CALL"`} {
 		if !contains(cmds, w) {
 			t.Errorf("TS1: lacks %q in %q", w, cmds)
 		}
@@ -227,7 +225,7 @@ func TestNxHang(t *testing.T) {
 	cmds, page, sent := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
 	noListening(t, "call", cmds)
 	cmds, page, sent = nxBuild(c, nxHang(c, call), 80, page, sent)
-	want := []string{"MMDVM.status.val=72", "click S0,1", `t2.txt="2 Listening"`, "MMDVM.status.val=69", "click S0,1", `t3.txt=""`}
+	want := []string{"MMDVM.status.val=72", "click S0,1", `t2.txt="2 Listening"`, "MMDVM.status.val=69", "click S0,1"}
 	if strings.Join(cmds, "|") != strings.Join(want, "|") || page != "DMR" {
 		t.Errorf("hang:\n got %q\nwant %q", cmds, want)
 	}
@@ -243,7 +241,7 @@ func TestNxHang(t *testing.T) {
 	call.Slot, call.BothSlots = 1, true
 	_, page, sent = nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
 	cmds, _, _ = nxBuild(c, nxHang(c, call), 80, page, sent)
-	want = []string{"MMDVM.status.val=64", "click S0,1", `t0.txt="1 Listening"`, "MMDVM.status.val=61", "click S0,1", `t1.txt=""`}
+	want = []string{"MMDVM.status.val=64", "click S0,1", `t0.txt="1 Listening"`, "MMDVM.status.val=61", "click S0,1"}
 	if strings.Join(cmds, "|") != strings.Join(want, "|") {
 		t.Errorf("TS1 hang:\n got %q\nwant %q", cmds, want)
 	}
@@ -255,15 +253,17 @@ func TestNxHang(t *testing.T) {
 		}
 		_, page, sent := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
 		cmds, _, _ := nxBuild(c, nxHang(c, call), 80, page, sent)
-		if len(cmds) < 2 || cmds[0] != `t0.txt="Listening"` || cmds[1] != "MMDVM.status.val="+w {
+		if len(cmds) != 3 || cmds[0] != `t0.txt="Listening"` || cmds[1] != "MMDVM.status.val="+w {
 			t.Errorf("%s hang: %q", mode, cmds)
 		}
 	}
-	// L2: the alias box is cleared too.
+	// L2: the talk group and alias boxes keep the call through the hang:
+	// the layout's last heard lines are taken from them at "Listening".
 	c.Layout = LayoutL2
 	call = Call{Callsign: "N0CALL", Name: "Pat", TG: 91}
 	_, page, sent = nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
-	if cmds, _, _ = nxBuild(c, nxHang(c, call), 80, page, sent); !contains(cmds, `t2.txt="2 Listening"`) || !contains(cmds, `t9.txt=""`) {
+	if cmds, _, _ = nxBuild(c, nxHang(c, call), 80, page, sent); !contains(cmds, `t2.txt="2 Listening"`) ||
+		contains(cmds, `t9.txt=""`) || contains(cmds, `t3.txt=""`) {
 		t.Errorf("L2 hang: %q", cmds)
 	}
 }
@@ -293,7 +293,7 @@ func TestNextionRunnerHang(t *testing.T) {
 	fx.written = nil
 	src.set(func(s *fakeSource) { s.snap.Call = nil })
 	r.step(*now)
-	want := []string{"MMDVM.status.val=72", "click S0,1", `t2.txt="2 Listening"`, "MMDVM.status.val=69", "click S0,1", `t3.txt=""`}
+	want := []string{"MMDVM.status.val=72", "click S0,1", `t2.txt="2 Listening"`, "MMDVM.status.val=69", "click S0,1"}
 	if strings.Join(fx.text(), "|") != strings.Join(want, "|") {
 		t.Errorf("hang:\n got %q\nwant %q", fx.text(), want)
 	}
@@ -374,6 +374,13 @@ func TestNextionRunnerSlotChange(t *testing.T) {
 	caller := strings.Index(got, `t2.txt="2 N N2CALL"`)
 	if end < 0 || listen < end || caller < listen || fx.has("page MMDVM") {
 		t.Errorf("slot change: %q", fx.text())
+	}
+	// TS1's talk group and alias boxes keep the call until the new call is
+	// written (the screen's script takes its last heard line at
+	// "Listening"), then they are cleared; the new call's alias is its callsign.
+	tg1, al1 := strings.Index(got, `t1.txt=""`), strings.Index(got, `t8.txt=""`)
+	if tg1 < caller || al1 < caller || !fx.has(`t9.txt="N2CALL"`) {
+		t.Errorf("TS1 boxes on the slot change: %q", fx.text())
 	}
 	// The same call on: nothing about TS1 again.
 	fx.written = nil
@@ -643,5 +650,32 @@ func TestManagerPicksTheKind(t *testing.T) {
 	src.set(func(s *fakeSource) { s.cfg.Enabled = false })
 	if err := m.Test(); !errors.Is(err, ErrDisabled) {
 		t.Errorf("off: %v", err)
+	}
+}
+
+// TestNxIdleMode: the idle page's mode line fits the 20 characters of the
+// layouts' t31 box, with the talk group whole ("BrandMeister TG 3131" was
+// all a screen showed of TG 313136).
+func TestNxIdleMode(t *testing.T) {
+	for _, c := range []struct {
+		mode string
+		tg   int
+		want string
+	}{
+		{"BrandMeister", 91, "BrandMeister TG 91"},
+		{"BrandMeister", 3100, "BrandMeister TG 3100"}, // 20: fits
+		{"BrandMeister", 313136, "BM TG 313136"},       // 22: BM
+		{"BrandMeister", 3131361, "BM TG 3131361"},     // a private call to an ID
+		{"TGIF", 313136, "TGIF TG 313136"},
+		{"Example DMR+ net", 31315, "Example DMR TG 31315"}, // another name is cut, not the TG
+		{"Example DMR network", 0, "Example DMR network"},
+		{"A much longer mode name here", 0, "A much longer mode n"},
+		{"", 0, "No mode"},
+		{"", 91, "No mode TG 91"},
+	} {
+		got := nxIdleMode(c.mode, c.tg)
+		if got != c.want || len([]rune(got)) > nxPlaceLen {
+			t.Errorf("nxIdleMode(%q, %d) = %q, want %q", c.mode, c.tg, got, c.want)
+		}
 	}
 }

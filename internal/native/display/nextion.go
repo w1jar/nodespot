@@ -128,13 +128,7 @@ func (c NextionConfig) clockText(now time.Time) string {
 // address and the radio's fields. The layout has no box for the mode, so it
 // goes in the box for the place (t31).
 func nxIdle(c NextionConfig, s Snapshot, now time.Time) nxPlan {
-	mode := s.Mode
-	if mode == "" {
-		mode = "No mode"
-	}
-	if s.TG > 0 {
-		mode += fmt.Sprintf(" TG %d", s.TG)
-	}
+	mode := nxIdleMode(s.Mode, s.TG)
 	ip := s.IP
 	if ip == "" {
 		ip = "(ip unknown)"
@@ -155,8 +149,32 @@ func nxIdle(c NextionConfig, s Snapshot, now time.Time) nxPlan {
 		nxSet("t3", nxText(ip, 20), 16),
 		nxSet("t21", "?", 0), nxSet("t22", "?", 0), nxProp("cpuload.val", 0),
 		nxSet("t30", "?", 20), nxSet("t32", "?", 21),
-		nxSet("t31", nxText(mode, 24), 23))
+		nxSet("t31", mode, 23))
 	return p
+}
+
+// nxPlaceLen is how many characters the layouts' t31 box (the place, where
+// the mode goes) shows: the rest is cut off on the screen.
+const nxPlaceLen = 20
+
+// nxIdleMode is the idle page's mode line, "BrandMeister TG 91", in
+// nxPlaceLen characters. The talk group is kept whole: a line too long has
+// BrandMeister as "BM" ("BM TG 313136"), and any other mode name is cut.
+func nxIdleMode(mode string, tg int) string {
+	if mode == "" {
+		mode = "No mode"
+	}
+	if tg <= 0 {
+		return nxText(mode, nxPlaceLen)
+	}
+	suffix := fmt.Sprintf(" TG %d", tg)
+	room := nxPlaceLen - len(suffix)
+	name := nxText(mode, 64)
+	if n := len([]rune(name)); n > room && name == "BrandMeister" {
+		name = "BM"
+	}
+	name = strings.TrimSpace(nxText(name, room))
+	return name + suffix
 }
 
 // nxTest is the page the test button shows.
@@ -222,7 +240,7 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 		dir = "N" // from the network
 	}
 	who := nxText(orDash(call.Callsign), 10)
-	alias := nxText(call.Name, 24)
+	name := nxText(call.Name, 24)
 	tg := ""
 	if call.TG > 0 {
 		tg = fmt.Sprintf("TG%d", call.TG)
@@ -238,7 +256,7 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 		p := nxPlan{Page: page, Act: 6, End: 121, Cmds: []nxCmd{nxSet("t0", dir+" "+who, 122)}}
 		if c.l3() {
 			// The caller's details, callsign and name.
-			p.Cmds = append(p.Cmds, nxSet("t18", who, 0), nxSet("t19", alias, 68))
+			p.Cmds = append(p.Cmds, nxSet("t18", who, 0), nxSet("t19", name, 68))
 		}
 		p.Cmds = append(p.Cmds, nxSet("t1", tg, 123))
 		return p
@@ -272,13 +290,12 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 		p.Cmds = append(p.Cmds, nxDetails(call, slot, who)...)
 	}
 	p.Cmds = append(p.Cmds, nxSet(tg1, tg, act[1]))
-	switch {
-	case c.l3():
-		// The talker alias box: the alias the caller's radio sends, which
-		// nodespot does not decode, so it is cleared. The name is in t14.
-		p.Cmds = append(p.Cmds, nxSet(al1, "", act[2]))
-	case c.hasAlias():
-		p.Cmds = append(p.Cmds, nxAlias(c, al1, alias, act[2])...)
+	if c.hasAlias() {
+		// The talker alias box. nodespot does not decode the alias the
+		// caller's radio sends, and a screen shows the callsign when there
+		// is none, so it gets the callsign. The layout's own last heard
+		// line for the alias is taken from this box at "Listening".
+		p.Cmds = append(p.Cmds, nxAlias(c, al1, who, act[2])...)
 	}
 	return p
 }
@@ -294,44 +311,56 @@ func nxSlot(call Call) int {
 }
 
 // nxHang is what the screen shows for a moment after a call ended (the
-// hang): the call's page with "Listening" in its caller box and the boxes
-// MMDVMHost clears then cleared. The screen's own script may act on the
-// "Listening" (a last heard line, for one). For DMR the L3 layout first gets
-// the call-end status (Close); on the other pages it is the "Listening"
-// status.
+// hang): the call's page with "Listening" in its caller box. The other
+// boxes keep the call: MMDVMHost clears them after the "Listening", but the
+// layout's own script takes its last heard line from them at "Listening",
+// and the idle page that follows the short hang clears them anyway. For DMR
+// the L3 layout first gets the call-end status (Close); on the other pages
+// it is the "Listening" status.
 func nxHang(c NextionConfig, call Call) nxPlan {
 	switch page := nxModePage(call); page {
 	case "DStar":
-		return nxPlan{Page: page, Act: 2, Cmds: []nxCmd{
-			nxSet("t0", "Listening", 41), nxSet("t1", "", 0), nxSet("t2", "", 0)}}
+		return nxPlan{Page: page, Act: 2, Cmds: []nxCmd{nxSet("t0", "Listening", 41)}}
 	case "P25":
-		return nxPlan{Page: page, Act: 5, Cmds: []nxCmd{nxSet("t0", "Listening", 101), nxSet("t1", "", 0)}}
+		return nxPlan{Page: page, Act: 5, Cmds: []nxCmd{nxSet("t0", "Listening", 101)}}
 	case "NXDN":
-		return nxPlan{Page: page, Act: 6, Cmds: []nxCmd{nxSet("t0", "Listening", 121), nxSet("t1", "", 0)}}
+		return nxPlan{Page: page, Act: 6, Cmds: []nxCmd{nxSet("t0", "Listening", 121)}}
 	case "YSF":
-		return nxPlan{Page: page, Act: 4, Cmds: []nxCmd{
-			nxSet("t0", "Listening", 81), nxSet("t1", "", 0), nxSet("t2", "", 0)}}
+		return nxPlan{Page: page, Act: 4, Cmds: []nxCmd{nxSet("t0", "Listening", 81)}}
 	}
 	slot := nxSlot(call)
-	who, tg, al, end, listen := "t2", "t3", "t9", 72, 69
+	who, end, listen := "t2", 72, 69
 	if slot == 1 {
-		who, tg, al, end, listen = "t0", "t1", "t8", 64, 61
+		who, end, listen = "t0", 64, 61
 	}
 	p := nxPlan{Page: "DMR", Act: 3, Close: end}
 	if c.Layout == LayoutL2 {
 		p.Cmds = append(p.Cmds, nxProp(who+".pco", 0), nxProp(who+".font", 4))
 	}
-	p.Cmds = append(p.Cmds, nxSet(who, fmt.Sprintf("%d Listening", slot), listen), nxSet(tg, "", 0))
-	if c.hasAlias() {
-		p.Cmds = append(p.Cmds, nxSet(al, "", 0))
-	}
+	p.Cmds = append(p.Cmds, nxSet(who, fmt.Sprintf("%d Listening", slot), listen))
 	return p
+}
+
+// nxClearSlot clears the talk group and alias boxes of a DMR slot whose call
+// ended while the page stays (the other slot took it).
+func nxClearSlot(c NextionConfig, slot int) []nxCmd {
+	tg, al := "t3", "t9"
+	if slot == 1 {
+		tg, al = "t1", "t8"
+	}
+	out := []nxCmd{nxSet(tg, "", 0)}
+	if c.hasAlias() {
+		out = append(out, nxSet(al, "", 0))
+	}
+	return out
 }
 
 // nxNextCall is the plan for call when prev is the call on the screen (nil
 // when none). On a hat with both timeslots the shown call can move to the
 // other slot's boxes without a pause: the call in the old boxes ended, so
-// they get its hang first.
+// they get its hang first, and their talk group and alias boxes are
+// cleared after the new call is written (the "Listening" has been acted on
+// by then), as the page does not change.
 func nxNextCall(c NextionConfig, prev *Call, call Call) nxPlan {
 	p := nxCall(c, call)
 	if prev == nil || p.Page != "DMR" || nxModePage(*prev) != "DMR" || nxSlot(*prev) == nxSlot(call) {
@@ -339,7 +368,7 @@ func nxNextCall(c NextionConfig, prev *Call, call Call) nxPlan {
 	}
 	h := nxHang(c, *prev)
 	p.Close = h.Close
-	p.Cmds = append(h.Cmds, p.Cmds...)
+	p.Cmds = append(append(h.Cmds, p.Cmds...), nxClearSlot(c, nxSlot(*prev))...)
 	return p
 }
 
