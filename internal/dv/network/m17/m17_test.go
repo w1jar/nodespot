@@ -1158,8 +1158,8 @@ func TestRxFNSteadySoundAfterRestart(t *testing.T) {
 	}
 }
 
-// TestRxFNCopiesKeepNoCallOpen: late copies dropped after a restart move the
-// count on but do not keep the call open: another stream takes over 200 ms
+// TestRxFNCopiesKeepNoCallOpen: late copies dropped after a restart do not
+// keep the call open: another stream takes over 200 ms
 // after the last packet played, and a call that plays nothing more ends at
 // the rx timeout after it. (The review of e2ec0536: 3 copies confirmed as a
 // run forward kept the call open, so the next caller lost 4 packets.)
@@ -1191,6 +1191,168 @@ func TestRxFNCopiesKeepNoCallOpen(t *testing.T) {
 		f.n.housekeeping(context.Background(), played.Add(1520*time.Millisecond))
 		if got := f.events(t); !slices.Equal(got, []string{"e"}) {
 			t.Errorf("3 dropped copies, then the rx timeout after the last packet played: %v, want an end", got)
+		}
+	}
+}
+
+// TestRxFNCopiesDoNotMoveCount: late copies of the old count after a
+// restart (3 in a row, ahead of the new count) are dropped and the new count
+// goes on: its next packets play at once and its last frame ends the call.
+// Before, the count moved up to the copies, so the new count's next packets
+// were held as a possible restart, and its last frame alone was held as a
+// lone old end: the call ran on to the rx timeout (the fuzz test, seeds
+// 1692, 2168, 2196).
+func TestRxFNCopiesDoNotMoveCount(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		next []uint16
+		want []string
+	}{
+		{"then the last frame", []uint16{3 | proto.LastFrame}, []string{"103", "e"}},
+		{"then 3, 4", []uint16{3, 4}, []string{"103", "104"}},
+	} {
+		f := newFNRig()
+		for i := 0; i <= 40; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		for i := 0; i <= 2; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		f.events(t)
+		for i := 38; i <= 40; i++ {
+			f.send(0x1111, uint16(i), byte(i)) // late copies of old 38, 39, 40
+		}
+		for _, fn := range c.next {
+			f.send(0x1111, fn, byte(100+fn&proto.FNMask))
+		}
+		if got := f.events(t); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestRxFNHeldCopyAtRestart: a copy of a packet played and a fresh packet
+// at the same frame number behind the count, held as the count starting
+// again: the fresh one plays, the copy does not (whichever came first).
+func TestRxFNHeldCopyAtRestart(t *testing.T) {
+	for _, copyFirst := range []bool{true, false} {
+		f := newFNRig()
+		for i := 0; i <= 4; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		f.events(t)
+		if copyFirst {
+			f.send(0x1111, 0, 0)
+		}
+		f.send(0x1111, 0, 100)
+		if !copyFirst {
+			f.send(0x1111, 0, 0)
+		}
+		f.send(0x1111, 1, 101)
+		f.send(0x1111, 2, 102)
+		if got, want := f.events(t), marks(100, 102); !slices.Equal(got, want) {
+			t.Errorf("copy first %v: %v, want %v", copyFirst, got, want)
+		}
+	}
+}
+
+// TestRxFNDoubleRestart: the count starting again at 0 twice in a row (two
+// headers repeated close together) plays both packets at 0 and the rest. The
+// second 0 was dropped as a copy of the first (the fuzz test, seeds 240,
+// 151).
+func TestRxFNDoubleRestart(t *testing.T) {
+	for _, last := range []bool{false, true} {
+		f := newFNRig()
+		for i := 0; i <= 5; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		f.events(t)
+		f.send(0x1111, 0, 100)
+		f.send(0x1111, 0, 110)
+		f.send(0x1111, 1, 111)
+		end := uint16(0)
+		want := []string{"100", "110", "111", "112"}
+		if last {
+			end = proto.LastFrame
+			want = append(want, "e")
+		}
+		f.send(0x1111, 2|end, 112)
+		if got := f.events(t); !slices.Equal(got, want) {
+			t.Errorf("last %v: %v, want %v", last, got, want)
+		}
+	}
+}
+
+// TestRxFNCopyAfterEnd: a copy of a packet played that arrives after its
+// call ended (by its last frame, or the rx timeout) starts no call and plays
+// nothing, and on its own stream ID ends no other caller after a pause, for
+// the last keepEnded calls. Before, it started a call of its own and played
+// again (the fuzz test, seeds 32, 15). A packet that is not such a copy
+// still starts a call (stream IDs get reused), and so does a copy once the
+// link is dropped (a new link, maybe to another reflector).
+func TestRxFNCopyAfterEnd(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		run  func(f *fnRig)
+		want []string
+	}{
+		{"after the last frame", func(f *fnRig) {
+			f.now = f.now.Add(time.Second)
+			f.send(0x1111, 2, 2)
+		}, nil},
+		{"after the rx timeout", func(f *fnRig) {
+			f.now = f.now.Add(2 * time.Second)
+			f.n.housekeeping(context.Background(), f.now)
+			f.send(0x1111, 3, 3)
+		}, nil},
+		{"while another caller pauses", func(f *fnRig) {
+			f.send(0x2222, 0, 200)
+			f.now = f.now.Add(400 * time.Millisecond)
+			f.send(0x1111, 1, 1)
+			f.send(0x2222, 11, 211)
+		}, []string{"h", "200", "211"}},
+		{"not a copy", func(f *fnRig) {
+			f.now = f.now.Add(time.Second)
+			f.send(0x1111, 2, 50)
+		}, []string{"h", "50"}},
+		{"3 calls later", func(f *fnRig) {
+			for sid := uint16(0x2222); sid <= 0x4444; sid += 0x1111 {
+				f.now = f.now.Add(time.Second)
+				f.send(sid, 0, 200)
+				f.send(sid, 1|proto.LastFrame, 201)
+			}
+			f.events(t)
+			f.now = f.now.Add(time.Second)
+			f.send(0x1111, 2, 2)
+		}, nil},
+		{"after the link dropped", func(f *fnRig) {
+			f.n.mu.Lock()
+			f.n.dropLink()
+			f.n.unlock()
+			f.now = f.now.Add(time.Second)
+			f.send(0x1111, 2, 2)
+		}, []string{"h", "2"}},
+	} {
+		f := newFNRig()
+		for i := 0; i <= 4; i++ {
+			fn := uint16(i)
+			if i == 4 && c.name != "after the rx timeout" {
+				fn |= proto.LastFrame
+			}
+			f.send(0x1111, fn, byte(i))
+		}
+		f.events(t)
+		c.run(f)
+		got := f.events(t)
+		if c.name == "after the rx timeout" {
+			if len(got) == 0 || got[0] != "e" {
+				t.Errorf("%s: %v, want the call ended", c.name, got)
+				continue
+			}
+			got = got[1:]
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }
