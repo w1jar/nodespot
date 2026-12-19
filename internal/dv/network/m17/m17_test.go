@@ -5,6 +5,7 @@ package m17
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"net"
 	"strings"
 	"sync"
@@ -742,5 +743,139 @@ func TestRxLateEntry(t *testing.T) {
 	case e := <-r.s.ch:
 		t.Fatalf("extra event %+v", e)
 	case <-time.After(40 * time.Millisecond):
+	}
+}
+
+func TestLateFN(t *testing.T) {
+	for _, c := range []struct {
+		fn, last uint16
+		late     bool
+	}{
+		{5, 5, true},       // duplicate
+		{4, 5, true},       // one late
+		{0x7FE6, 5, true},  // 31 behind across the wrap: the edge of the window
+		{0x7FE5, 5, false}, // 32 behind: a restart
+		{6, 5, false},      // next
+		{40, 5, false},     // a gap
+		{0, 0x7FFF, false}, // the 15-bit counter wraps
+		{3, 0x7FFE, false}, // a gap across the wrap
+		{0x7FFF, 1, true},  // two late across the wrap
+		{0, 40, false},     // urfd starts counting again after a repeated header
+		{0, 32, false},     // just outside the window: a restart
+		{9, 40, true},      // 31 behind: late
+	} {
+		if got := lateFN(c.fn, c.last); got != c.late {
+			t.Errorf("lateFN(%#x, %#x) = %v, want %v", c.fn, c.last, got, c.late)
+		}
+	}
+}
+
+// voiceMarks reads the voice frames until none comes for a while and gives
+// the first byte of each, failing on a header or end.
+func voiceMarks(t *testing.T, r *rig, want int) []byte {
+	t.Helper()
+	var got []byte
+	dl := time.After(waitLong)
+	for len(got) < want {
+		select {
+		case e := <-r.s.ch:
+			switch e.kind {
+			case "voice":
+				got = append(got, e.f.Data[0])
+			case "header", "end":
+				t.Fatalf("unexpected %s after %x", e.kind, got)
+			}
+		case <-dl:
+			t.Fatalf("got %d frames %x, want %d", len(got), got, want)
+		}
+	}
+	select {
+	case e := <-r.s.ch:
+		if e.kind == "voice" {
+			t.Fatalf("extra frame %x after %x", e.f.Data, got)
+		}
+	case <-time.After(50 * time.Millisecond):
+	}
+	return got
+}
+
+// TestRxFNRestartKeepsPlaying is the M17 dropout: urfd starts the frame
+// number again at 0 when a header is repeated mid-stream. Every packet after
+// that was dropped as late, so the rest of the transmission went silent.
+func TestRxFNRestartKeepsPlaying(t *testing.T) {
+	r := linked(t)
+	var lw lockedWriter
+	r.n.SetLogger(slog.New(slog.NewTextHandler(&lw, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	r.sendStream(rxPacket(0x5151, 0, 0x01, 0x02))
+	r.s.wait(t, kind("header"), waitLong)
+	r.s.wait(t, kind("voice"), waitLong)
+	r.s.wait(t, kind("voice"), waitLong)
+	for fn := uint16(1); fn <= 40; fn++ {
+		r.sendStream(rxPacket(0x5151, fn, 0x03, 0x04))
+		time.Sleep(time.Millisecond) // keep the UDP order
+	}
+	if got := voiceMarks(t, r, 80); got[0] != 0x03 {
+		t.Fatalf("frames %x", got)
+	}
+	r.sendStream(rxPacket(0x5151, 0, 0x10, 0x11)) // restart
+	time.Sleep(time.Millisecond)
+	r.sendStream(rxPacket(0x5151, 1, 0x12, 0x13))
+	time.Sleep(time.Millisecond)
+	r.sendStream(rxPacket(0x5151, 1, 0x12, 0x13)) // duplicate after the restart
+	if got := voiceMarks(t, r, 4); !bytes.Equal(got, []byte{0x10, 0x11, 0x12, 0x13}) {
+		t.Fatalf("frames after the restart %x", got)
+	}
+	r.sendStream(rxPacket(0x5151, 2|proto.LastFrame, 0x14, 0x15))
+	r.s.wait(t, kind("end"), waitLong)
+	if l := lw.String(); !strings.Contains(l, "m17: frame number went back") || !strings.Contains(l, "fn=40 to=0") ||
+		strings.Contains(l, "without its last frame") {
+		t.Fatalf("log:\n%s", l)
+	}
+}
+
+// TestRxTimeoutLogged: a call that ends without its last frame is logged.
+func TestRxTimeoutLogged(t *testing.T) {
+	r := linked(t)
+	var lw lockedWriter
+	r.n.SetLogger(slog.New(slog.NewTextHandler(&lw, nil)))
+	r.sendStream(rxPacket(0x7171, 0, 1, 2))
+	r.s.wait(t, kind("end"), waitLong)
+	if l := lw.String(); !strings.Contains(l, "m17: call ended without its last frame") || !strings.Contains(l, "from=N1CALL") {
+		t.Fatalf("log:\n%s", l)
+	}
+}
+
+type lockedWriter struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (w *lockedWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.Write(p)
+}
+
+func (w *lockedWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.String()
+}
+
+// TestRxFNWrap: the 15-bit counter wraps from 0x7FFF to 0 after about 22
+// minutes of one stream (or sooner when a sender starts high); the packets
+// after the wrap were dropped as late.
+func TestRxFNWrap(t *testing.T) {
+	r := linked(t)
+	r.sendStream(rxPacket(0x6161, 0x7FFE, 0x01, 0x02))
+	r.s.wait(t, kind("header"), waitLong)
+	for i, fn := range []uint16{0x7FFF, 0, 1} {
+		time.Sleep(time.Millisecond)
+		r.sendStream(rxPacket(0x6161, fn, byte(0x10+2*i), byte(0x11+2*i)))
+	}
+	time.Sleep(time.Millisecond)
+	r.sendStream(rxPacket(0x6161, 0x7FFF, 0x20, 0x21)) // late, across the wrap
+	if got := voiceMarks(t, r, 8); !bytes.Equal(got, []byte{0x01, 0x02, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15}) {
+		t.Fatalf("frames %x", got)
 	}
 }

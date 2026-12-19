@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.16] - 2026-12-19
+
+### Added
+
+- M17: the node log now has a line when a received call ends without its last frame ("m17: call ended without its last frame"), when a call's frame number goes back, and when a call is picked up again after a pause. With `-debug` every received call is logged too.
+
+### Fixed
+
+- M17: the audio of a received call could stop mid-transmission, on the radio and in the browser, until the next call. Two causes: a reflector that starts the frame number again mid-stream (urfd does when a header is repeated) had every later packet dropped as late, and a pause of about 1.5 s in the packets ended the call in the node while the network still played it, so the rest was dropped (this one could happen on every DV network, DMR, YSF, P25 and NXDN too). Both now keep playing. A frame number that wraps from 32767 to 0 (after about 22 minutes of one transmission) no longer cuts the audio either.
+
 ## [1.7.15] - 2026-12-19
 
 ### Added

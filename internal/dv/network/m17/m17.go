@@ -34,7 +34,11 @@
 // by StreamID; each carries two 8-byte Codec2 3200 frames, passed to the
 // sink as network.CodecC2 frames. A call starts at the first packet of a
 // stream (CallHeader.Src is the SRC callsign, Room the DST) and ends at the
-// last-frame bit of FN or after rx_timeout_ms without packets. A second
+// last-frame bit of FN or after rx_timeout_ms without packets. A packet whose
+// frame number is the newest one's or up to 31 behind it is a duplicate or
+// late and is dropped; one further back means the sender started counting
+// again (urfd does when a header is repeated) and is played. The 15-bit
+// counter wraps from 0x7FFF to 0. A second
 // stream while one is active is ignored until the first has been silent for
 // 200 ms. Encrypted streams and non-3200 voice types carry nothing that can
 // be played and are ignored.
@@ -77,6 +81,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"strconv"
 	"strings"
@@ -147,6 +152,7 @@ type link struct {
 type rxCall struct {
 	id       uint64
 	stream   uint16
+	src      string
 	seq      uint32
 	last     time.Time
 	lastFN   uint16
@@ -176,6 +182,7 @@ type Net struct {
 	tick     time.Duration
 
 	crcErrors atomic.Uint64
+	log       atomic.Pointer[slog.Logger]
 
 	mu         sync.Mutex
 	sink       network.Sink
@@ -233,6 +240,18 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 
 func (n *Net) Mode() string         { return ctl.ModeM17 }
 func (n *Net) Codec() network.Codec { return network.CodecC2 }
+
+// SetLogger sets the logger of the RX lines (the node's logger): a call
+// that ends without its last frame and a frame number that goes back are
+// Info, every call's start is Debug.
+func (n *Net) SetLogger(l *slog.Logger) { n.log.Store(l) }
+
+func (n *Net) logger() *slog.Logger {
+	if l := n.log.Load(); l != nil {
+		return l
+	}
+	return slog.New(slog.DiscardHandler)
+}
 
 // CRCErrors is the number of received stream packets whose CRC did not match.
 func (n *Net) CRCErrors() uint64 { return n.crcErrors.Load() }
@@ -477,7 +496,9 @@ func (n *Net) Unlink(ctx context.Context) error {
 
 func (n *Net) housekeeping(ctx context.Context, now time.Time) {
 	n.mu.Lock()
-	if n.rx != nil && now.Sub(n.rx.last) > n.rxTO {
+	if r := n.rx; r != nil && now.Sub(r.last) > n.rxTO {
+		n.logger().Info("m17: call ended without its last frame", "from", r.src,
+			"stream", fmt.Sprintf("%04X", r.stream), "silent", n.rxTO.String())
 		n.endRX()
 	}
 	if n.tgt == nil || (n.st != stConnecting && n.st != stLinked) {
@@ -613,11 +634,13 @@ func (n *Net) setLinked(now time.Time) {
 func (n *Net) startRX(s *proto.Stream, now time.Time) {
 	n.endRX()
 	n.nextID++
-	n.rx = &rxCall{id: n.nextID, stream: s.StreamID, last: now}
 	src, dst := s.LSF.Src.String(), s.LSF.Dst.String()
+	n.rx = &rxCall{id: n.nextID, stream: s.StreamID, src: src, last: now}
 	if s.LSF.Dst == proto.AddrBroadcast {
 		dst = "@ALL"
 	}
+	n.logger().Debug("m17: call", "from", src, "to", dst,
+		"stream", fmt.Sprintf("%04X", s.StreamID), "fn", s.Counter())
 	h := network.CallHeader{Call: n.rx.id, Src: src, Room: dst}
 	if sk := n.sink; sk != nil {
 		n.pend = append(n.pend, func() { sk.Header(h) })
@@ -658,9 +681,14 @@ func (n *Net) onStream(p []byte, now time.Time) {
 	r := n.rx
 	r.last = now
 	fn := s.Counter()
-	// drop a duplicate or a packet that arrived late
-	if r.haveFN && int16(fn-r.lastFN) <= 0 {
-		return
+	if r.haveFN {
+		if lateFN(fn, r.lastFN) {
+			return
+		}
+		if (fn-r.lastFN)&proto.FNMask >= 0x4000 {
+			n.logger().Info("m17: frame number went back, playing on", "from", r.src,
+				"stream", fmt.Sprintf("%04X", r.stream), "fn", r.lastFN, "to", fn)
+		}
 	}
 	r.lastFN, r.haveFN = fn, true
 	if sk := n.sink; sk != nil {
@@ -675,6 +703,20 @@ func (n *Net) onStream(p []byte, now time.Time) {
 	if s.Last() {
 		n.endRX()
 	}
+}
+
+// lateWindow is how many packets (40 ms each) behind the newest one a
+// packet may be and still count as a duplicate or a late arrival. A frame
+// number further back is the sender starting its count again on the same
+// stream (urfd restarts it at 0 when a header is repeated mid-stream).
+const lateWindow = 32
+
+// lateFN reports whether frame number fn (15 bits) is a duplicate of last or
+// a packet that arrived late and is to be dropped. The counter wraps from
+// 0x7FFF to 0, so the distance is taken modulo 0x8000.
+func lateFN(fn, last uint16) bool {
+	back := (last - fn) & proto.FNMask
+	return back < lateWindow
 }
 
 // ---- TX ----
