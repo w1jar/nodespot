@@ -179,3 +179,74 @@ func noVoiceRef(t *testing.T, f *fakeRef, d time.Duration, what string) {
 	t.Helper()
 	noVoice(t, f, d, what)
 }
+
+// The same for DExtra and DCS: the review's findings were in the client
+// all three protocols share.
+var lossRooms = []struct {
+	room string
+	kick []byte // the reflector dropping N0CALL B
+}{
+	{"XRF757 A", proto.DExtraUnlink("XRF757 A")},
+	{"DCS001 A", proto.DCSUnlink("DCS001 A", proto.Target{Proto: proto.DCS, Reflector: "N0CALL", Module: 'B'})},
+}
+
+func TestKickEndsSession(t *testing.T) {
+	for _, rm := range lossRooms {
+		t.Run(rm.room, func(t *testing.T) {
+			f := newFakeRef(t)
+			n, s := start(t, nil)
+			tune(t, n, f, rm.room)
+			s.waitLogin(t, ctl.LoginOK)
+			if err := n.TxReady(); err != nil {
+				t.Fatalf("linked: %v", err)
+			}
+			was := n.Session()
+			f.send(rm.kick)
+			s.waitLogin(t, ctl.LoginFailed)
+			sessionEnded(t, n, was, "the reflector's unlink")
+			if err := n.TxReady(); !errors.Is(err, network.ErrNotLinked) {
+				t.Fatalf("kicked: %v", err)
+			}
+		})
+	}
+}
+
+// The fake sends no keepalives: the watchdog drops the link and links
+// again, and the fake takes it.
+func TestWatchdogEndsSession(t *testing.T) {
+	for _, rm := range lossRooms {
+		t.Run(rm.room, func(t *testing.T) {
+			f := newFakeRef(t)
+			n, s := start(t, map[string]string{OptTimeoutMS: "200"})
+			tune(t, n, f, rm.room)
+			s.waitLogin(t, ctl.LoginOK)
+			was := n.Session()
+			s.waitLogin(t, ctl.LoginPending)
+			sessionEnded(t, n, was, "the watchdog")
+			s.waitLogin(t, ctl.LoginOK)
+			sessionEnded(t, n, was, "the relink")
+		})
+	}
+}
+
+func TestRefusedNotReady(t *testing.T) {
+	for _, rm := range lossRooms {
+		t.Run(rm.room, func(t *testing.T) {
+			f := newFakeRef(t)
+			f.setMode("silent")
+			n, s := start(t, nil)
+			tune(t, n, f, rm.room)
+			f.next(func(p []byte) bool { return len(p) == 11 || len(p) == 519 }, time.Second)
+			if err := n.TxReady(); !errors.Is(err, network.ErrNotLinked) {
+				t.Fatalf("connecting: %v", err)
+			}
+			was := n.Session()
+			f.setMode("nak")
+			s.waitLogin(t, ctl.LoginFailed)
+			sessionEnded(t, n, was, "a NAK")
+			if err := n.TxReady(); !errors.Is(err, network.ErrNotLinked) {
+				t.Fatalf("refused: %v", err)
+			}
+		})
+	}
+}
