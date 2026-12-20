@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { displayForm, displayError, nextionError, nextionConfig, nextionStatusLine, displayConfig, displayDirty, withDisplay, keepNextionPages, withNextionPages, nextionPagesForm, nextionPagesError, nextionPagesConfig, nextionPagesDirty, DEFAULT_NEXTION_PAGES, NEXTION_MAP_MODES, i2cStatus, displayStatusLine, i2cPrepareText } from './display.ts';
+import { displayForm, displayError, nextionError, nextionConfig, nextionStatusLine, displayConfig, displayDirty, withDisplay, keepNextionPages, withNextionPages, nextionPagesForm, nextionPagesError, nextionPagesConfig, nextionPagesDirty, DEFAULT_NEXTION_PAGES, defaultNextionPages, NEXTION_MAP_MODES, i2cStatus, displayStatusLine, i2cPrepareText } from './display.ts';
 import type { DisplayStatus, I2CDeviceCheck, Station } from './types.ts';
 
 const chk = (o: Partial<I2CDeviceCheck> = {}): I2CDeviceCheck => ({
@@ -161,22 +161,46 @@ test('Nextion pages: each rule', () => {
   assert.match(bad((f) => { f.m17.page = ''; }), /M17: the page is missing/);
   assert.match(bad((f) => { f.m17.page = 'a-b'; }), /page/);
   assert.match(bad((f) => { f.m17.page = 'x'.repeat(30); }), /page/);
-  assert.match(bad((f) => { f.p25.caller = ''; }), /P25: the caller box is missing/);
+  assert.match(bad((f) => { f.p25.caller = ''; }), /P25: the caller line box is missing/);
   assert.match(bad((f) => { f.p25.dest = '1t'; }), /destination box/);
   assert.match(bad((f) => { f.p25.dest = 'a b'; }), /destination box/);
   assert.match(bad((f) => { f.p25.name = 'n'.repeat(30); }), /name box/);
-  assert.match(bad((f) => { f.allstar.dest = 't0'; }), /AllStar: the box t0 is used twice/);
-  assert.match(bad((f) => { f.nxdn.caller1 = 't5'; }), /only DMR has TS1/);
-  assert.match(bad((f) => { f.dmr.caller1 = ''; }), /needs a TS1 caller/);
-  assert.match(bad((f) => { f.dmr.dest1 = 't0'; }), /used twice/);
+  assert.match(bad((f) => { f.allstar.dest = 't0'; }), /AllStar: the box t0 is both the caller line and the destination box/);
+  assert.match(bad((f) => { f.nxdn.caller1 = 't5'; }), /only DMR has the talker alias and TS1/);
+  assert.match(bad((f) => { f.ysf.alias = 't5'; }), /only DMR/);
+  assert.match(bad((f) => { f.p25.countryCode = 't 2'; }), /country code box/);
+  assert.match(bad((f) => { f.dmr.caller1 = ''; f.dmr.dest1 = ''; f.dmr.alias1 = 't8'; }), /need a TS1 caller line/);
+  assert.match(bad((f) => { f.dmr.caller1 = ''; }), /need a TS1 caller line/);
+  assert.match(bad((f) => { f.dmr.dest1 = 't0'; }), /both the ts1 caller line and the ts1 destination/);
   assert.equal(bad((f) => { f.dmr.caller1 = ''; f.dmr.dest1 = ''; }), '');
-  assert.equal(bad((f) => { f.ysf.name = 't9'; f.ysf.title = 't_x1'; }), '');
+  assert.equal(bad((f) => { f.ysf.name = 't9'; f.ysf.mode = 't_x1'; }), '');
+});
+
+test('Nextion pages: the L2 and L3 layouts have more DMR and NXDN boxes', () => {
+  assert.deepEqual(defaultNextionPages('l2').dmr, { ...DEFAULT_NEXTION_PAGES.dmr, alias: 't9', alias1: 't8' });
+  const l3 = defaultNextionPages('l3');
+  assert.equal(l3.dmr.countryCode, 't202');
+  assert.equal(l3.dmr.first1, 't19');
+  assert.deepEqual(l3.nxdn, { page: 'NXDN', caller: 't0', dest: 't1', callsign: 't18', name: 't19' });
+  assert.equal(DEFAULT_NEXTION_PAGES.dmr.alias, undefined);
+  for (const l of ['standard', 'l2', 'l3']) {
+    const f = nextionPagesForm(undefined, l);
+    assert.equal(nextionPagesError(f), '', l);
+    assert.equal(nextionPagesConfig(f, l), undefined, l);
+  }
+  // the L3 defaults saved with the standard layout are a row of their own
+  assert.deepEqual(Object.keys(nextionPagesConfig(nextionPagesForm(undefined, 'l3'), 'standard') ?? {}), ['dmr', 'nxdn']);
+  const f = nextionPagesForm(undefined, 'l3');
+  f.dmr.city = '';
+  assert.equal(nextionPagesDirty(undefined, f, 'l3'), true);
+  assert.equal(nextionPagesConfig(f, 'l3')?.dmr.city, undefined);
+  assert.equal(nextionPagesConfig(f, 'l3')?.dmr.state, 't16');
 });
 
 test('Nextion pages: empty optional boxes are left out, reset gives no pages', () => {
-  const f = nextionPagesForm({ m17: { page: 'YSF', caller: 't0', title: 't1' } });
+  const f = nextionPagesForm({ m17: { page: 'YSF', caller: 't0', mode: 't1' } });
   f.m17.name = '  ';
-  assert.deepEqual(nextionPagesConfig(f), { m17: { page: 'YSF', caller: 't0', title: 't1' } });
+  assert.deepEqual(nextionPagesConfig(f), { m17: { page: 'YSF', caller: 't0', mode: 't1' } });
   assert.equal(nextionPagesConfig(nextionPagesForm(undefined)), undefined);
 });
 

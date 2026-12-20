@@ -81,7 +81,7 @@ type NextionConfig struct {
 	HangSeconds *int `json:"hangSeconds,omitempty"`
 	// Pages is the owner's map of the modes' pages and boxes, by mode key
 	// (dstar, dmr, ysf, p25, nxdn, m17, allstar, echolink, other); a mode
-	// not in it takes display.DefaultNextionPages. Each row is taken whole.
+	// not in it takes the layout's default (display.DefaultNextionPagesFor). Each row is taken whole.
 	Pages map[string]display.NextionPage `json:"pages,omitempty"`
 }
 

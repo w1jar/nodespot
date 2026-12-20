@@ -127,21 +127,29 @@ MMDVM page (idle)            DMR page (call)               YSF page (call)
 
 ### Nextion pages
 
-Which page of the layout each mode's calls go to, and which text boxes get the caller, the destination, the name and the mode's title, is set in the **Nextion pages** card of **Settings > Station > Display**: one row per mode (D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and "Other modes", which is the echo test and any call heard with no mode). Leave a box empty when the page has none. A layout without M17, ASL and ECL pages can point those modes at another page, such as `YSF`. DMR also has TS1 boxes (a duplex hat's second slot); with no TS1 caller box, a TS1 call uses the TS2 boxes. **Reset to defaults** fills the table with the defaults below; it is saved when you press Save. Each row also has its own Reset.
+Which page of the layout each mode's calls go to, and which text box gets each field of the call, is set in the **Nextion pages** card of **Settings > Station > Display**. A row of buttons picks the mode (D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and "Other modes", which is the echo test and any call heard with no mode); a dot marks a mode changed from the defaults, and a red button a mode with a problem. Each mode has its page and a box for each field, in three groups:
 
-| Mode | Page | Caller | Destination | Other |
+- **Caller:** the caller line ("R N0CALL"), the callsign alone, the name ("Pat Doe") and the first name ("Pat").
+- **Address:** the address on one line ("City, ST", as the network or the lists give it), and the city, state, country and the country's three letter code ("USA") apart. With no city, state or country known, the city box gets the address the network sent, when there is no address box.
+- **Call:** the destination (the talk group as `TG91`, the AllStar node, the EchoLink node or the reflector), the talk group's name from the talkgroup lists, the mode's name (for a page shared by several modes, such as "EchoLink"), and for DMR the talker alias.
+
+DMR also has TS1 boxes (a duplex hat's second slot): caller line, first name, destination and talker alias; with no TS1 caller line box, a TS1 call uses the TS2 boxes. Leave a box empty when the page has none. A layout without M17, ASL and ECL pages can point those modes at another page, such as `YSF`. Each mode has its own Reset, and **Reset to defaults** resets them all; both are saved when you press Save.
+
+The defaults depend on the layout chosen in the display card:
+
+| Mode | Page | Caller line | Destination | Other |
 | --- | --- | --- | --- | --- |
 | D-Star | `DStar` | `t0` | | |
-| DMR | `DMR` | `t2` | `t3` | TS1: caller `t0`, destination `t1` |
+| DMR | `DMR` | `t2` | `t3` | TS1: caller line `t0`, destination `t1`. `l2` and `l3`: talker alias `t9` (TS1 `t8`). `l3`: callsign `t13`, first name `t14` (TS1 `t19`), city `t15`, state `t16`, country `t17`, country code `t202`, talk group name `t11` |
 | YSF | `YSF` | `t0` | | |
 | P25 | `P25` | `t0` | `t1` | |
-| NXDN | `NXDN` | `t0` | `t1` | |
+| NXDN | `NXDN` | `t0` | `t1` | `l3`: callsign `t18`, name `t19` |
 | M17 | `M17` | `t0` | `t1` | |
 | AllStar | `ASL` | `t0` | `t1` | |
 | EchoLink | `ECL` | `t0` | `t1` | |
-| Other modes | `YSF` | `t0` | | title `t1` |
+| Other modes | `YSF` | `t0` | | mode name `t1` |
 
-Only the rows that differ from the defaults are saved, in `station.display.nextion.pages`, keyed by mode (`dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`, `allstar`, `echolink`, `other`). A mode that is not there uses its default; a row is taken whole, so a saved row does not inherit boxes from the default.
+Only the rows that differ from the defaults are saved, in `station.display.nextion.pages`, keyed by mode (`dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`, `allstar`, `echolink`, `other`). A mode that is not there uses the default of the layout; a row is taken whole, so a saved row does not inherit boxes from the default.
 
 ```json
 "display": {
@@ -155,9 +163,9 @@ Only the rows that differ from the defaults are saved, in `station.display.nexti
 }
 ```
 
-Fields of a row: `page` (the layout's page name), `caller` (the caller's line, "R N0CALL" from the radio or "N N0CALL" from the network), `dest` (the destination: the talk group as `TG91`, the AllStar node, the EchoLink node or the reflector), `name` (the caller's name), `title` (the mode's name, for a page shared by several modes), and for DMR `caller1` and `dest1` (TS1). `page` and `caller` are required; page and box names are 1 to 29 letters, digits or `_`, and box names start with a letter; a box can be used once in a row; only DMR has TS1 boxes, and `dest1` needs `caller1`. The node refuses a save with a row that breaks these rules.
+Fields of a row: `page` (the layout's page name), `caller` (the caller line, "R N0CALL" from the radio or "N N0CALL" from the network), `callsign`, `name`, `first` (the first name), `place` (the address on one line), `city`, `state`, `country`, `countryCode`, `dest` (the destination), `tgName` (the talk group's name), `mode` (the mode's name), and for DMR `alias` (the talker alias) and the TS1 boxes `caller1`, `first1`, `dest1` and `alias1`. `page` and `caller` are required; page and box names are 1 to 29 letters, digits or `_`, and box names start with a letter; a box can be used once in a row; only DMR has the alias and TS1 boxes, and the TS1 boxes need `caller1`. The node refuses a save with a row that breaks these rules. Every box of the row is written with each call, empty when the field is not known, so nothing of the call before stays.
 
-The L3 status numbers and the DMR alias and L3 detail boxes are sent only on the MMDVMHost layouts' own pages (`DStar`, `DMR`, `YSF`, `P25`, `NXDN`), not on pages you point a mode at.
+The L3 status numbers are sent only on the MMDVMHost layouts' own pages (`DStar`, `DMR`, `YSF`, `P25`, `NXDN`), not on pages you point a mode at. On the `l2` layout the talker alias box also gets its color and font size.
 
 ### Through the modem
 
