@@ -40,8 +40,13 @@ func (l *logBuf) String() string {
 }
 
 // hatStart runs a driver on the fake modem in a hat mode, with a placeholder
-// frequency. rxOnly keeps the transmit filter on, as the node wires it.
+// frequency. rxOnly keeps the transmit filter on, as the node wires it. P25
+// gets the default NAC, which the node fills in when none is set.
 func hatStart(t *testing.T, hat byte, rxOnly bool) (*harness, *logBuf) {
+	return hatStartWith(t, hat, rxOnly, func(s *mmdvm.Settings) { s.P25NAC = mmdvm.DefaultP25NAC })
+}
+
+func hatStartWith(t *testing.T, hat byte, rxOnly bool, more func(*mmdvm.Settings)) (*harness, *logBuf) {
 	t.Helper()
 	lb := &logBuf{}
 	h := start(t, fake.Options{AnyFrequency: true}, func(s *mmdvm.Settings) {
@@ -50,6 +55,7 @@ func hatStart(t *testing.T, hat byte, rxOnly bool) (*harness, *logBuf) {
 		s.RXOnly = rxOnly
 		s.AllowTX = !rxOnly
 		s.Logger = slog.New(slog.NewTextHandler(io.Writer(lb), &slog.HandlerOptions{Level: slog.LevelDebug}))
+		more(s)
 	})
 	h.waitOpen()
 	h.waitModem(func(s fake.State) bool { return s.Mode == hat })
@@ -70,47 +76,48 @@ func imbeN(i int) []byte {
 
 // ---- command frames ----
 
+// The transmitted YSF, NXDN and P25 frames carry a byte in front of the air
+// frame, which MMDVM_HS skips (CYSFTX, CNXDNTX, CP25TX writeData) and checks
+// the length with; MMDVMHost sends 0 there. The headers are literal.
 func TestHatFrames(t *testing.T) {
 	for _, c := range []struct {
 		name string
-		b    []byte
-		err  error
-		cmd  byte
+		head []byte // frame start, length, command, leading byte
 		n    int
+		b    func([]byte) ([]byte, error)
 	}{
-		{"YSF", nil, nil, mmdvm.CmdYSFData, mmdvm.YSFFrameLen},
-		{"NXDN", nil, nil, mmdvm.CmdNXDNData, mmdvm.NXDNFrameLen},
-		{"P25 header", nil, nil, mmdvm.CmdP25Hdr, mmdvm.P25HdrLen},
-		{"P25 LDU", nil, nil, mmdvm.CmdP25LDU, mmdvm.P25LDULen},
+		{"YSF", []byte{0xE0, 0x7C, 0x20, 0x00}, 120, mmdvm.YSFData},
+		{"NXDN", []byte{0xE0, 0x34, 0x40, 0x00}, 48, mmdvm.NXDNData},
+		{"P25 header", []byte{0xE0, 0x67, 0x30, 0x00}, 99, mmdvm.P25Hdr},
+		{"P25 LDU", []byte{0xE0, 0xDC, 0x31, 0x00}, 216, mmdvm.P25LDU},
+		{"P25 terminator", []byte{0xE0, 0x16, 0x31, 0x00}, 18, mmdvm.P25LDU},
 	} {
 		pl := make([]byte, c.n)
-		var b []byte
-		var err error
-		switch c.cmd {
-		case mmdvm.CmdYSFData:
-			b, err = mmdvm.YSFData(pl)
-		case mmdvm.CmdNXDNData:
-			b, err = mmdvm.NXDNData(pl)
-		case mmdvm.CmdP25Hdr:
-			b, err = mmdvm.P25Hdr(pl)
-		default:
-			b, err = mmdvm.P25LDU(pl)
+		for i := range pl {
+			pl[i] = byte(i + 1)
 		}
+		b, err := c.b(pl)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		if b[0] != 0xE0 || int(b[1]) != c.n+3 && c.n+3 <= 255 || b[2] != c.cmd || len(b) != c.n+3 && c.n+3 <= 255 {
-			t.Errorf("%s frame header % X", c.name, b[:3])
+		if len(b) != len(c.head)+c.n || !bytes.Equal(b[:4], c.head) || !bytes.Equal(b[4:], pl) {
+			t.Errorf("%s: frame % X ..., %d bytes; want % X and the frame", c.name, b[:4], len(b), c.head)
 		}
 	}
-	if _, err := mmdvm.YSFData(make([]byte, 119)); err == nil {
-		t.Error("a short YSF frame was accepted")
-	}
-	if _, err := mmdvm.NXDNData(make([]byte, 47)); err == nil {
-		t.Error("a short NXDN frame was accepted")
-	}
-	if _, err := mmdvm.P25LDU(nil); err == nil {
-		t.Error("an empty P25 frame was accepted")
+	for name, b := range map[string]func([]byte) ([]byte, error){
+		"YSF 119": mmdvm.YSFData, "YSF 121": mmdvm.YSFData,
+		"NXDN 47": mmdvm.NXDNData, "NXDN 49": mmdvm.NXDNData,
+		"P25 17": mmdvm.P25LDU, "P25 217": mmdvm.P25LDU, "P25 0": mmdvm.P25LDU,
+	} {
+		var n int
+		for _, f := range strings.Fields(name)[1:] {
+			for _, r := range f {
+				n = n*10 + int(r-'0')
+			}
+		}
+		if _, err := b(make([]byte, n)); err == nil {
+			t.Errorf("%s: a frame of the wrong size was accepted", name)
+		}
 	}
 	if !mmdvm.IsHatMode(mmdvm.ModeYSF) || mmdvm.IsHatMode(mmdvm.ModeDMR) {
 		t.Error("IsHatMode")
@@ -192,11 +199,22 @@ func TestHatRXLayouts(t *testing.T) {
 	}
 }
 
-// forRSSI runs a receive test with both layouts of the firmware: plain,
-// and with the RSSI bytes of a SEND_RSSI_DATA build.
-func forRSSI(t *testing.T, run func(t *testing.T, rssi bool)) {
-	for _, rssi := range []bool{false, true} {
-		t.Run(map[bool]string{false: "plain", true: "RSSI"}[rssi], func(t *testing.T) { run(t, rssi) })
+// rxLayout is one of the firmware's receive layouts: RSSI bytes after the
+// frame (a SEND_RSSI_DATA build) or not, and the leading byte of a YSF,
+// NXDN or P25 frame 1 (sync found in this frame) or 0 (carrying on).
+type rxLayout struct{ rssi, noSync bool }
+
+func (l rxLayout) set(m *fake.Modem) {
+	m.SetRSSI(l.rssi)
+	m.SetNoSync(l.noSync)
+}
+
+// forRSSI runs a receive test with every layout of the firmware.
+func forRSSI(t *testing.T, run func(t *testing.T, l rxLayout)) {
+	for _, l := range []rxLayout{{}, {rssi: true}, {noSync: true}, {rssi: true, noSync: true}} {
+		name := map[bool]string{false: "plain", true: "RSSI"}[l.rssi] +
+			map[bool]string{false: ",sync1", true: ",sync0"}[l.noSync]
+		t.Run(name, func(t *testing.T) { run(t, l) })
 	}
 }
 
@@ -229,9 +247,9 @@ func ysfDN(fn uint8, first int) []byte {
 
 func TestYSFRX(t *testing.T) { forRSSI(t, testYSFRX) }
 
-func testYSFRX(t *testing.T, rssi bool) {
+func testYSFRX(t *testing.T, l rxLayout) {
 	h, _ := hatStart(t, mmdvm.ModeYSF, true)
-	h.m.SetRSSI(rssi)
+	l.set(h.m)
 	inject := func(fr []byte) {
 		t.Helper()
 		if err := h.m.InjectYSF(fr); err != nil {
@@ -261,17 +279,7 @@ func testYSFRX(t *testing.T, rssi bool) {
 
 func TestYSFRXVoiceFRDropped(t *testing.T) {
 	h, lb := hatStart(t, mmdvm.ModeYSF, true)
-	vw := func(fn uint8) []byte {
-		f := ysf.FICH{FI: ysf.FICommunications, CS: 2, FN: fn, FT: 6, DT: ysf.DTVoiceFRMode}
-		fr := make([]byte, ysf.FrameLen)
-		copy(fr, ysf.Sync[:])
-		f.Encode(fr)
-		for _, j := range ysf.VWBlocks(f) {
-			ysf.WriteVW(fr, j, [11]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11})
-		}
-		return fr
-	}
-	for _, fr := range [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), vw(1), vw(2), ysfDN(3, 20)} {
+	for _, fr := range [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfVW(1), ysfVW(2), ysfDN(3, 20)} {
 		if err := h.m.InjectYSF(fr); err != nil {
 			t.Fatal(err)
 		}
@@ -291,6 +299,86 @@ func TestYSFRXVoiceFRDropped(t *testing.T) {
 	if n := strings.Count(log, "Voice FR (VW) frame dropped"); n != 1 {
 		t.Errorf("drop logged %d times, want once per call:\n%s", n, log)
 	}
+}
+
+func ysfVW(fn uint8) []byte {
+	f := ysf.FICH{FI: ysf.FICommunications, CS: 2, FN: fn, FT: 6, DT: ysf.DTVoiceFRMode}
+	fr := make([]byte, ysf.FrameLen)
+	copy(fr, ysf.Sync[:])
+	f.Encode(fr)
+	for _, j := range ysf.VWBlocks(f) {
+		ysf.WriteVW(fr, j, [11]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11})
+	}
+	return fr
+}
+
+// noFICH wipes a frame's FICH (the 25 bytes after the sync), so it no longer
+// decodes and the hat has to go on without it.
+func noFICH(t *testing.T, fr []byte) []byte {
+	t.Helper()
+	out := bytes.Clone(fr)
+	for i := 5; i < 30; i++ {
+		out[i] ^= 0xA5
+	}
+	if _, ok := ysf.DecodeFICH(out); ok {
+		t.Fatal("the FICH still decodes")
+	}
+	return out
+}
+
+// A frame whose FICH is lost goes on as DN only after a confirmed DN frame
+// in the call. After a VW frame (or with no communications frame yet) it is
+// dropped: decoding it as DN would send VW bits to the network as AMBE.
+func TestYSFRXLostFICH(t *testing.T) {
+	cases := []struct {
+		name   string
+		frames func(t *testing.T) [][]byte
+		voice  []int // the ambeN of each voice frame expected
+	}{
+		{"DN call", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfDN(0, 0), noFICH(t, ysfDN(1, 5)), ysfDN(2, 10)}
+		}, seq(0, 15)},
+		{"VW-only call", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfVW(0), noFICH(t, ysfVW(1)), noFICH(t, ysfDN(2, 30)), ysfVW(3)}
+		}, nil},
+		{"lost FICH before any communications frame", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), noFICH(t, ysfDN(0, 30)), ysfDN(1, 0)}
+		}, seq(0, 5)},
+		{"VW then DN", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfVW(0), noFICH(t, ysfDN(1, 30)), ysfDN(2, 0), noFICH(t, ysfDN(3, 5))}
+		}, seq(0, 10)},
+		{"DN then VW", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfDN(0, 0), ysfVW(1), noFICH(t, ysfDN(2, 30)), ysfDN(3, 5)}
+		}, seq(0, 10)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			h, _ := hatStart(t, mmdvm.ModeYSF, true)
+			for _, fr := range append(c.frames(t), ysfHeader(ysf.FITerminator, "N0CALL    ")) {
+				if err := h.m.InjectYSF(fr); err != nil {
+					t.Fatal(err)
+				}
+			}
+			h.s.expect(t, h.ctx, "header")
+			for i, n := range c.voice {
+				e := h.s.expect(t, h.ctx, "voice")
+				if !bytes.Equal(e.f.Data, ambeN(n)) {
+					t.Fatalf("voice %d: % X, want ambeN(%d)", i, e.f.Data, n)
+				}
+			}
+			if e := h.s.next(t, h.ctx); e.kind != "end" {
+				t.Fatalf("got %s event % X, want end (no voice from a frame that is not DN)", e.kind, e.f.Data)
+			}
+		})
+	}
+}
+
+func seq(from, to int) []int {
+	var s []int
+	for i := from; i < to; i++ {
+		s = append(s, i)
+	}
+	return s
 }
 
 func TestYSFRXLost(t *testing.T) {
@@ -388,11 +476,66 @@ func TestNXDNFrameRoundTrip(t *testing.T) {
 	}
 }
 
+// stolenVoice is a voice frame whose first or second half carries a FACCH1
+// message (the CRC is good) in place of two AMBE frames.
+func stolenVoice(l3 air.Layer3, half int, f [4][7]byte) [air.PayloadLen]byte {
+	p := air.BuildVoice(l3, 0, 0, f)
+	opt := []int{air.StealFACCH1First, air.StealFACCH1Second}[half]
+	p[0] = byte(air.NewLICH(air.RFCTRDCH, air.USCSACCHSS, opt, air.DirInbound))
+	raw := air.FACCH1Raw(l3)
+	h := p[5+14*half : 5+14*half+14]
+	clear(h)
+	copy(h, raw[:])
+	return p
+}
+
+// Late entry: with no header heard, a voice frame whose stolen FACCH1 half
+// is a VCALL starts the call with its units, and the other half's voice is
+// kept. With no VCALL the call starts as unit 0 to 0.
+func TestNXDNRXLateEntry(t *testing.T) {
+	var f [4][7]byte
+	for i := range f {
+		copy(f[i][:], ambeN(i))
+	}
+	l3 := air.NewVCall(1997, 2002, true)
+	for _, c := range []struct {
+		name     string
+		p        [air.PayloadLen]byte
+		src, dst uint32
+		voice    []int
+	}{
+		{"VCALL in the first half", stolenVoice(l3, 0, f), 1997, 2002, []int{2, 3}},
+		{"VCALL in the second half", stolenVoice(l3, 1, f), 1997, 2002, []int{0, 1}},
+		{"no VCALL", air.BuildVoice(l3, 0, 0, f), 0, 0, []int{0, 1, 2, 3}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, _ := hatStart(t, mmdvm.ModeNXDN, true)
+			for _, p := range [][air.PayloadLen]byte{c.p, air.BuildHeader(l3.TxRel(), 0)} {
+				if err := h.m.InjectNXDN(mmdvm.PayloadToRF(p)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			hd := h.s.expect(t, h.ctx, "header")
+			if hd.h.SrcID != c.src || hd.h.TG != c.dst || hd.h.Private {
+				t.Errorf("header %+v, want %d to %d", hd.h, c.src, c.dst)
+			}
+			for _, i := range c.voice {
+				if e := h.s.expect(t, h.ctx, "voice"); !bytes.Equal(e.f.Data, f[i][:]) {
+					t.Fatalf("voice % X, want frame %d", e.f.Data, i)
+				}
+			}
+			if e := h.s.next(t, h.ctx); e.kind != "end" || e.call != hd.call {
+				t.Fatalf("got %s event (call %d), want the end of call %d", e.kind, e.call, hd.call)
+			}
+		})
+	}
+}
+
 func TestNXDNRX(t *testing.T) { forRSSI(t, testNXDNRX) }
 
-func testNXDNRX(t *testing.T, rssi bool) {
+func testNXDNRX(t *testing.T, l rxLayout) {
 	h, _ := hatStart(t, mmdvm.ModeNXDN, true)
-	h.m.SetRSSI(rssi)
+	l.set(h.m)
 	l3 := air.NewVCall(1997, 2002, true)
 	var f [4][7]byte
 	for i := range f {
@@ -483,9 +626,9 @@ func p25Voice(base int) (v [9][11]byte) {
 
 func TestP25RX(t *testing.T) { forRSSI(t, testP25RX) }
 
-func testP25RX(t *testing.T, rssi bool) {
+func testP25RX(t *testing.T, l rxLayout) {
 	h, _ := hatStart(t, mmdvm.ModeP25, true)
-	h.m.SetRSSI(rssi)
+	l.set(h.m)
 	nac := uint16(mmdvm.DefaultP25NAC)
 	other := p25air.EncodeLDU(0x123, p25air.DUIDLDU1, p25Voice(100), p25LC(7, 8, false), [2]byte{})
 	l1 := p25air.EncodeLDU(nac, p25air.DUIDLDU1, p25Voice(0), p25LC(1234567, 2002, false), [2]byte{})
@@ -506,6 +649,43 @@ func testP25RX(t *testing.T, rssi bool) {
 		}
 	}
 	h.s.expect(t, h.ctx, "end")
+}
+
+// An explicit NAC 0 is a real NAC: the driver keeps it (it used to turn it
+// into 0x293), so the default NAC's calls are filtered out and NAC 0 calls
+// come through, and transmitted frames carry NAC 0.
+func TestP25NACZeroIsKept(t *testing.T) {
+	h, _ := hatStartWith(t, mmdvm.ModeP25, false, func(s *mmdvm.Settings) { s.P25NAC = 0 })
+	def := p25air.EncodeLDU(mmdvm.DefaultP25NAC, p25air.DUIDLDU1, p25Voice(100), p25LC(7, 8, false), [2]byte{})
+	l1 := p25air.EncodeLDU(0, p25air.DUIDLDU1, p25Voice(0), p25LC(1234567, 2002, false), [2]byte{})
+	for _, fr := range [][]byte{def, l1, p25air.EncodeTDU(0)} {
+		if err := h.m.InjectP25(fr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if hd := h.s.expect(t, h.ctx, "header"); hd.h.SrcID != 1234567 || hd.h.TG != 2002 {
+		t.Errorf("header %+v (the NAC 0x293 call must not show)", hd.h)
+	}
+	for i := 0; i < 9; i++ {
+		h.s.expect(t, h.ctx, "voice")
+	}
+	h.s.expect(t, h.ctx, "end")
+
+	if err := h.d.StartTX(network.CallHeader{Call: 1, Slot: 2, SrcID: 1234567, TG: 2002}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 9; i++ {
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Seq: uint32(i), Codec: network.CodecIMBE, Data: imbeN(i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.d.EndTX(2); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(fake.State) bool { return len(h.m.HatSent(mmdvm.CmdP25LDU)) >= 1 })
+	if n, _, ok := p25air.ParseHeader(h.m.HatSent(mmdvm.CmdP25LDU)[0]); !ok || n != 0 {
+		t.Errorf("sent NAC %#x ok=%v, want 0", n, ok)
+	}
 }
 
 func TestP25TX(t *testing.T) {
@@ -756,9 +936,9 @@ func TestDStarFrames(t *testing.T) {
 
 func TestDStarRX(t *testing.T) { forRSSI(t, testDStarRX) }
 
-func testDStarRX(t *testing.T, rssi bool) {
+func testDStarRX(t *testing.T, l rxLayout) {
 	h, lb := dstarStart(t, true)
-	h.m.SetRSSI(rssi)
+	l.set(h.m)
 	inject := func(b []byte, hdr bool) {
 		t.Helper()
 		var err error

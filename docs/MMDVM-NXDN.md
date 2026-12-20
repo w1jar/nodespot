@@ -37,9 +37,10 @@ node that loads such a file anyway runs DMR.
    fields for the network side. Received frames come with one byte in front (1
    when the modem found the sync, 0 when not) and, on firmware built to send
    RSSI, two RSSI bytes after; the driver strips both where the frame comes in
-   (`hatRXFrame`) and drops any other length. Transmit sends the 48 bytes with
-   no byte in front: whether the firmware wants one is not known, and the mode
-   does not transmit.
+   (`hatRXFrame`) and drops any other length. Transmit sends a 0 byte and then
+   the 48 bytes, as MMDVMHost does: MMDVM_HS (`CNXDNTX::writeData`) skips that
+   byte and refuses any length but 49. Before 1.8.0 the byte was missing. The
+   mode does not transmit.
 2. **Conversion to the network's 33-byte payload and back**
    (`rfToPayload`, `payloadToRF`), then the same `ParsePayload` the NXDN client
    uses. Reason: one call-state machine (voice call header, voice, TX release)
@@ -53,9 +54,15 @@ node that loads such a file anyway runs DMR.
    whitens the frame after the sync word.
 5. **A half that does not carry voice is read as FACCH1** (CRC-12 checked); a
    failed CRC is passed on as a corrupted message so the call logic ignores it.
-6. **Late entry starts a call with unit 0.** The source ID sits in the SACCH
-   superframe, which is not assembled. Reason: assembling four SACCH segments
-   adds state for a case that needs the air to prove it matters.
+6. **Late entry takes the units from a FACCH1 voice call message, else unit 0.**
+   A voice frame with no call running starts one from a voice call (VCALL)
+   message in a stolen FACCH1 half whose CRC is good, and the other half's
+   voice still goes out; a VCALL from another unit ends the running call
+   first, as a header does. With no VCALL the call starts as unit 0 to 0: the
+   source also sits in the SACCH superframe, which is not assembled. Reason:
+   the FACCH1 message comes in one frame and is CRC-checked; assembling four
+   SACCH segments adds state for a case that needs the air to prove it
+   matters. Before 1.8.0 a late entry was always unit 0.
 7. **RAN.** Transmitted in the SACCH, 0 to 63 (`nxdnRan`, default 0). On receive
    the RAN is not filtered. Reason: first tests should hear everything; filtering
    is a one-line change once the air shows what radios send.
@@ -71,7 +78,12 @@ node that loads such a file anyway runs DMR.
 - `payloadToRF` and `rfToPayload` round-trip header, voice and release payloads,
   and a broken sync word is refused.
 - RX of a generated header, voice and release gives one call with the right
-  source, destination and exact AMBE bytes.
+  source, destination and exact AMBE bytes, for every layout of lead byte and
+  RSSI, and from literal wire bytes (`E0 34 40 01`, `E0 36` with RSSI, `E0 03
+  41` for lost; `TestHatRXWireNXDN`).
+- Late entry on a voice frame with a VCALL in the first or the second half
+  gives a call from 1997 to 2002 with the other half's voice; without a VCALL,
+  unit 0 to 0 (`TestNXDNRXLateEntry`).
 - TX of eight AMBE frames gives header, two voice frames and a release frame
   that decode back to the same AMBE bytes and call IDs.
 
@@ -83,9 +95,8 @@ with each other.
 - Command bytes 0x40 and 0x41 (before 1.8.0 they were wrongly 0x20 and 0x21,
   YSF's), mode bit 0x10, SET_MODE 5 and the status space position follow
   MMDVMHost's command table but are not checked against a modem.
-- The received frame layout (a leading byte, optional RSSI; choice 1) and
-  whether transmit needs the leading byte too. Settle the latter before the
-  mode ever transmits.
+- The serial layout in both directions (choice 1) is taken from the MMDVM_HS
+  and MMDVMHost sources, not from a modem.
 - The AMBE+2 FEC and interleave inside NXDN (choice 3).
 - The LICH values, FACCH1 and SACCH layouts as real radios send them.
 - RAN and the call-start behavior of real radios (does a radio repeat the voice

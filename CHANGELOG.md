@@ -19,6 +19,11 @@ Release notes are taken from the section of the tag being released
 - Removing a mode from the mode row right after switching modes could leave it running in the background.
 - MMDVM hat: the YSF and NXDN hat modes sent and expected the wrong command bytes (YSF used D-Star's, NXDN used YSF's), so they could not have worked with a real modem. Both modes are still experimental and untested on the air.
 - MMDVM hat: the YSF, NXDN and P25 hat modes dropped what the radio sent. The modem puts a byte in front of each received frame (and, when its firmware is built to send signal strength, two bytes after it), which the node did not expect. Both layouts are taken now. The modes are still experimental, untested on the air and receive only.
+- MMDVM hat, YSF, NXDN and P25 (experimental): what the node would send to the modem lacked the byte the modem expects in front of each frame, so a real modem would have refused it (and a P25 end-of-call frame was too short). The modes are still receive only.
+- MMDVM hat, P25 (experimental): received calls now decode the way MMDVMHost encodes them. Three bit-level faults were fixed: the last bit of the frame's identifier, one of the link control check bits, and where the low-speed data sits in the frame. All three are now checked against frames from MMDVMHost's own code.
+- MMDVM hat, P25: a NAC of 0 set in `node.json` was used as 0x293. It is now NAC 0. Leaving the setting out still gives 0x293.
+- MMDVM hat, YSF (experimental): in a Voice FR (VW) call, a frame whose header part was damaged was passed on as DN voice and came out as noise. Such a frame is now passed on only when the call's last good frame was DN.
+- MMDVM hat, NXDN (experimental): a call heard from the middle now takes the source and destination from a voice call message carried in a voice frame, when there is one, rather than showing unit 0.
 - AMBE-3000 chip in Split: a chip that refuses the D-Star rate no longer keeps the other timeslot's DMR off the chip for 15 minutes. A refused D-Star frame leaves the chip's pin as it was.
 - AMBE-3000 chip: a D-Star encode and decode starting together asked the chip for the D-Star rate twice; it is asked once per link.
 - AMBE-3000 chip: waiting for the chip to start could, rarely, report a chip that had just started as down.

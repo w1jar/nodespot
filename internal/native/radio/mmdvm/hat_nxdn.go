@@ -176,18 +176,29 @@ func (n *nxdnHat) rx(data []byte, lost bool, o hatOut) {
 			o.voice(f[:])
 		}
 	}
-	switch pr.Kind {
-	case air.KindVCall:
-		if n.rxOn && n.rxSrc != pr.L3.Src() {
+	// vcall starts the call of a VCALL message (a header, or a FACCH1
+	// stolen from a voice frame), ending a call from another unit first.
+	vcall := func(l3 air.Layer3) {
+		if n.rxOn && n.rxSrc != l3.Src() {
 			o.end()
 		}
 		if !n.rxOn {
-			startCall(pr.L3.Src(), pr.L3.Dst(), pr.L3.IsGroup())
+			startCall(l3.Src(), l3.Dst(), l3.IsGroup())
 		}
+	}
+	switch pr.Kind {
+	case air.KindVCall:
+		vcall(pr.L3)
 	case air.KindVoice:
+		if pr.HasL3 && pr.L3.Type() == air.MsgVCall {
+			// Late entry on a FACCH1 VCALL (CRC good) in one half: the
+			// call gets its units; the other half's voice still goes out.
+			vcall(pr.L3)
+		}
 		if !n.rxOn {
-			// Late entry: the source is in the SACCH superframe, which
-			// is not assembled here; the call starts with unit 0.
+			// Late entry with no VCALL: the source is in the SACCH
+			// superframe, which is not assembled here; the call starts
+			// with unit 0.
 			startCall(0, 0, true)
 		}
 		voice()

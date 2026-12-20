@@ -2,22 +2,23 @@
 
 // Package p25air builds and parses the P25 Phase 1 common air interface
 // frames that an MMDVM modem carries in P25_LDU frames: the frame sync, the
-// network identifier (NID: NAC and DUID, BCH(63,16) plus a parity bit), the
+// network identifier (NID: NAC and DUID, BCH(63,16) plus a final bit), the
 // status symbols, nine IMBE voice codewords, the link control (LDU1) or
 // encryption sync (LDU2) word with its Reed-Solomon and Hamming coding, and
 // the low speed data.
 //
-// It is written from the P25 standard's public description of the frame
-// (TIA-102.BAAA), not from another project, and it has been checked only
-// against itself (encode then decode) in software. No radio has seen it.
-// The unverified points are listed in docs/MMDVM-P25.md; the main ones are
-// the low speed data code and the status symbol values.
+// It was written from the P25 standard's public description of the frame
+// (TIA-102.BAAA). Its NID, link control, voice and low speed data coding
+// are now checked bit for bit against whole frames made with MMDVMHost's
+// code (testdata/README.md); no radio has seen it. The status symbol values
+// are not checked (MMDVMHost leaves them to the modem). Open points are in
+// docs/MMDVM-P25.md.
 //
 // # Frame layout (LDU1, LDU2)
 //
 // 1728 bits, a status symbol (2 bits) after every 70 bits:
 //
-//	sync 48 | NID 64 | v1 v2 LC0 v3 LC1 v4 LC2 v5 LC3 v6 LC4 v7 LC5 v8 LSD1 v9 LSD2
+//	sync 48 | NID 64 | v1 v2 LC0 v3 LC1 v4 LC2 v5 LC3 v6 LC4 v7 LC5 v8 LSD1 LSD2 v9
 //
 // v1..v9 are the 144-bit IMBE codewords (voice coding and interleave of
 // package ysf, shared with the Voice FR mode), LC0..LC5 are 40-bit pieces
@@ -118,7 +119,7 @@ func withoutStatus(frame []byte, nbits int) []bool {
 	return data
 }
 
-// ---- NID: BCH(63,16,23) plus an even parity bit ----
+// ---- NID: BCH(63,16,23) plus a final bit ----
 
 // bchGen is the generator polynomial of the (63,16) code (degree 47).
 const bchGen uint64 = 0o6331141367235453
@@ -133,28 +134,28 @@ func bchEncode(data uint16) uint64 {
 	return uint64(data)<<47 | x&(1<<47-1)
 }
 
-func parity64(v uint64) uint64 {
-	v ^= v >> 32
-	v ^= v >> 16
-	v ^= v >> 8
-	v ^= v >> 4
-	v ^= v >> 2
-	v ^= v >> 1
-	return v & 1
+// nidLastBit is the 64th bit of a NID. It is not a parity bit over the
+// code word: MMDVMHost (P25NID.cpp) sets it for LDU1 and LDU2 and clears it
+// for every other data unit, and so does this package.
+func nidLastBit(duid byte) uint64 {
+	if duid == DUIDLDU1 || duid == DUIDLDU2 {
+		return 1
+	}
+	return 0
 }
 
 // EncodeNID returns the 64-bit NID of nac (12 bits) and duid (4 bits).
 func EncodeNID(nac uint16, duid byte) uint64 {
-	cw := bchEncode(nac&0xFFF<<4 | uint16(duid&0xF))
-	return cw<<1 | parity64(cw)
+	return bchEncode(nac&0xFFF<<4|uint16(duid&0xF))<<1 | nidLastBit(duid)
 }
 
-// DecodeNID reads a 64-bit NID. ok is false when it is not a valid code
-// word; errors are not corrected (the modem delivers frames it has found a
-// sync for, and a frame with a bad NID is dropped).
+// DecodeNID reads a 64-bit NID. ok is false when its first 63 bits are not
+// a BCH code word; errors are not corrected (the modem delivers frames it
+// has found a sync for, and a frame with a bad NID is dropped). The last
+// bit is not checked: transmitters differ on it.
 func DecodeNID(nid uint64) (nac uint16, duid byte, ok bool) {
 	data := uint16(nid >> 48)
-	if EncodeNID(data>>4, byte(data&0xF)) != nid {
+	if bchEncode(data) != nid>>1 {
 		return 0, 0, false
 	}
 	return data >> 4, byte(data & 0xF), true
@@ -184,7 +185,7 @@ func hamming1063(d uint8) uint8 {
 	p0 := b(0) ^ b(1) ^ b(2) ^ b(5)
 	p1 := b(0) ^ b(1) ^ b(3) ^ b(5)
 	p2 := b(0) ^ b(2) ^ b(3) ^ b(4)
-	p3 := b(1) ^ b(2) ^ b(4) ^ b(5)
+	p3 := b(1) ^ b(2) ^ b(3) ^ b(4)
 	return p0<<3 | p1<<2 | p2<<1 | p3
 }
 
@@ -359,8 +360,8 @@ func EncodeLDU(nac uint16, duid byte, voice [9][11]byte, info []byte, lsd [2]byt
 	}
 	v(7)
 	s.put(uint64(lsdEncode(lsd[0])), 16)
-	v(8)
 	s.put(uint64(lsdEncode(lsd[1])), 16)
+	v(8)
 	return withStatus(s.b, 1728)
 }
 
@@ -401,9 +402,9 @@ func DecodeLDU(frame []byte) (l LDU, ok bool) {
 	}
 	voice(7)
 	l.LSD[0] = byte(s.get(off, 16) >> 8)
-	off += 16
+	l.LSD[1] = byte(s.get(off+16, 16) >> 8)
+	off += 32
 	voice(8)
-	l.LSD[1] = byte(s.get(off, 16) >> 8)
 	n := LCLen
 	if duid == DUIDLDU2 {
 		n = ESLen

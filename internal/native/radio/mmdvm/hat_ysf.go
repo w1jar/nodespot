@@ -25,6 +25,12 @@ type ysfHat struct {
 
 	rxOn     bool
 	vwLogged bool
+	// rxDT is the data type of the call's last communications frame with a
+	// good FICH, rxDTOK whether there is one. A frame whose FICH is lost is
+	// taken as DN voice only after a confirmed DN frame: taking it as DN
+	// after a VW frame would send VW bits to the network as AMBE.
+	rxDT   uint8
+	rxDTOK bool
 
 	src  string
 	buf  [][air.AMBELen]byte
@@ -34,7 +40,7 @@ type ysfHat struct {
 func (y *ysfHat) codec() network.Codec { return network.CodecAMBE }
 func (y *ysfHat) size() int            { return air.AMBELen }
 func (y *ysfHat) space(s Status) int   { return s.YSFSpace }
-func (y *ysfHat) rxReset()             { y.rxOn, y.vwLogged = false, false }
+func (y *ysfHat) rxReset()             { y.rxOn, y.vwLogged, y.rxDTOK = false, false, false }
 
 func trimCS(b []byte) string { return strings.TrimRight(string(b), " \x00") }
 
@@ -57,12 +63,16 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 	}
 	f, ok := air.DecodeFICH(data)
 	if !ok {
-		// A communications frame whose FICH is lost: the call goes on
-		// with DN voice (the mode the network client carries).
-		if !y.rxOn {
+		// A frame whose FICH is lost: the call goes on in the mode of its
+		// last good communications frame (as the network client does), and
+		// only DN is carried. Anything else, or no good frame yet, is
+		// dropped: VW or data bits must not go out as AMBE.
+		if !y.rxOn || !y.rxDTOK || y.rxDT != air.DTVDMode2 {
 			return
 		}
 		f = air.FICH{FI: air.FICommunications, DT: air.DTVDMode2}
+	} else if f.FI == air.FICommunications {
+		y.rxDT, y.rxDTOK = f.DT, true
 	}
 	switch f.FI {
 	case air.FITerminator:
@@ -75,7 +85,7 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		if csd1, ok1, _, _ := air.ReadCSD(data); ok1 {
 			src = trimCS(csd1[10:])
 		}
-		y.vwLogged = false
+		y.vwLogged, y.rxDTOK = false, false
 		o.start(network.CallHeader{Src: src})
 		y.rxOn = true
 		return

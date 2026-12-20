@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"sync"
 
@@ -68,6 +69,7 @@ type Modem struct {
 	silent   bool
 	loopback bool
 	rssi     bool // received hat frames carry RSSI (SetRSSI)
+	noSync   bool // received YSF/NXDN/P25 frames lead with 0 (SetNoSync)
 	cmds     []mmdvm.Frame
 
 	configured bool
@@ -297,11 +299,10 @@ func (m *Modem) handle(w io.Writer, f mmdvm.Frame) {
 			m.fifo[p[0]-1] = 0
 			m.aborts[p[0]-1]++
 		}
-	case mmdvm.CmdDStarHeader, mmdvm.CmdDStarData, mmdvm.CmdDStarEOT,
-		mmdvm.CmdYSFData, mmdvm.CmdNXDNData, mmdvm.CmdP25Hdr, mmdvm.CmdP25LDU:
-		want, bit, size := hatOf(f.Cmd)
+	case rxDStarHeader, rxDStarData, rxDStarEOT, rxYSFData, rxNXDNData, txP25Hdr, rxP25LDU:
+		want, bit, size, lead := hatOf(f.Cmd)
 		cost := 1
-		if f.Cmd == mmdvm.CmdDStarHeader {
+		if f.Cmd == rxDStarHeader {
 			cost = 4 // CSerialPort: a header needs room for 4 frames
 		}
 		switch {
@@ -317,7 +318,7 @@ func (m *Modem) handle(w io.Writer, f mmdvm.Frame) {
 			if m.hatSent == nil {
 				m.hatSent = map[byte][][]byte{}
 			}
-			m.hatSent[f.Cmd] = append(m.hatSent[f.Cmd], append([]byte(nil), p...))
+			m.hatSent[f.Cmd] = append(m.hatSent[f.Cmd], append([]byte(nil), p[lead:]...))
 		}
 	case mmdvm.CmdSendCWID:
 		// CSerialPort: only an idle modem takes a CW ID; it then reports the
@@ -363,22 +364,25 @@ func (m *Modem) modeEnabled(mode byte) bool {
 
 // hatOf is the mode, the SET_CONFIG enable bit and the frame length check of
 // a hat data command.
-func hatOf(cmd byte) (mode, bit byte, size func(int) bool) {
+func hatOf(cmd byte) (mode, bit byte, size func(int) bool, lead int) {
+	// The firmware's command numbers and lengths (SerialPort.cpp and the
+	// writeData of CDStarTX, CYSFTX, CNXDNTX, CP25TX), as literals: YSF,
+	// NXDN and P25 frames come after a byte the firmware skips.
+	exact := func(n int) func(int) bool { return func(l int) bool { return l == n } }
 	switch cmd {
-	case mmdvm.CmdDStarHeader:
-		return mmdvm.ModeDStar, 0x01, func(n int) bool { return n == mmdvm.DStarHeaderLen }
-	case mmdvm.CmdDStarData:
-		return mmdvm.ModeDStar, 0x01, func(n int) bool { return n == mmdvm.DStarDataLen }
-	case mmdvm.CmdDStarEOT:
-		return mmdvm.ModeDStar, 0x01, func(n int) bool { return n == 0 }
-	case mmdvm.CmdYSFData:
-		return mmdvm.ModeYSF, 0x04, func(n int) bool { return n == mmdvm.YSFFrameLen }
-	case mmdvm.CmdNXDNData:
-		return mmdvm.ModeNXDN, 0x10, func(n int) bool { return n == mmdvm.NXDNFrameLen }
-	case mmdvm.CmdP25Hdr:
-		return mmdvm.ModeP25, 0x08, func(n int) bool { return n == mmdvm.P25HdrLen }
+	case rxDStarHeader:
+		return mmdvm.ModeDStar, 0x01, exact(rxDSHdrLen), 0
+	case rxDStarData:
+		return mmdvm.ModeDStar, 0x01, exact(rxDSLen), 0
+	case rxDStarEOT:
+		return mmdvm.ModeDStar, 0x01, exact(0), 0
+	case rxYSFData:
+		return mmdvm.ModeYSF, 0x04, exact(1 + rxYSFLen), 1
+	case rxNXDNData:
+		return mmdvm.ModeNXDN, 0x10, exact(1 + rxNXDNLen), 1
 	}
-	return mmdvm.ModeP25, 0x08, func(n int) bool { return n > 0 && n <= mmdvm.P25LDULen }
+	// P25_HDR and P25_LDU: at least the 18-byte terminator after the byte
+	return mmdvm.ModeP25, 0x08, func(n int) bool { return n >= 1+txP25TermLen && n <= 1+rxP25Len }, 1
 }
 
 // setConfig checks and applies a SET_CONFIG payload; nonzero is a NAK.
@@ -486,70 +490,119 @@ func (m *Modem) InjectFrames(slot int, fs []dmr.TXFrame) error {
 func (m *Modem) InjectLost(slot int) error { return m.send(mmdvm.DMRLost(slot)) }
 
 // The Inject functions of the hat modes send a received frame laid out as
-// the MMDVM_HS firmware sends it: YSF, NXDN and P25 with a byte in front
-// (1: the modem found the frame's sync), and, with SetRSSI, two RSSI bytes
-// after a D-Star header or voice frame, a YSF or NXDN frame or a P25 LDU.
+// the MMDVM_HS firmware sends it (SerialPort.cpp, YSFRX.cpp, NXDNRX.cpp,
+// P25RX.cpp, DStarRX.cpp). They write the command bytes and lengths here
+// as literals, not through the host's own frame builders, so a wrong
+// command or layout in the host cannot cancel out in the tests:
+//
+//   - D-Star: header 0x10 (41 bytes), voice 0x11 (12 bytes), lost 0x12,
+//     end 0x13; with SetRSSI two RSSI bytes after a header or voice frame.
+//   - YSF 0x20 (lost 0x21), NXDN 0x40 (lost 0x41), P25 LDU 0x31 (lost
+//     0x32): a sync byte in front (1, or 0 after SetNoSync), the frame
+//     (120, 48 or 216 bytes) and with SetRSSI two RSSI bytes.
+//
+// The firmware's P25 receiver sends every frame it reads in a call as 216
+// bytes, a terminator too (the bits after it are whatever came off the
+// air), so InjectP25 pads a shorter frame to 216 bytes.
+const (
+	rxDStarHeader = 0x10
+	rxDStarData   = 0x11
+	rxDStarLost   = 0x12
+	rxDStarEOT    = 0x13
+	rxYSFData     = 0x20
+	rxYSFLost     = 0x21
+	rxP25LDU      = 0x31
+	rxP25Lost     = 0x32
+	rxNXDNData    = 0x40
+	rxNXDNLost    = 0x41
+
+	rxYSFLen   = 120
+	rxNXDNLen  = 48
+	rxP25Len   = 216
+	rxDSHdrLen = 41
+	rxDSLen    = 12
+
+	txP25Hdr     = 0x30
+	txP25TermLen = 18
+)
 
 // InjectYSF sends one received 120-byte YSF frame.
-func (m *Modem) InjectYSF(frame []byte) error { return m.injectHat(mmdvm.YSFData, frame, true) }
+func (m *Modem) InjectYSF(frame []byte) error { return m.injectHat(rxYSFData, frame, rxYSFLen, true) }
 
 // InjectNXDN sends one received 48-byte NXDN frame.
-func (m *Modem) InjectNXDN(frame []byte) error { return m.injectHat(mmdvm.NXDNData, frame, true) }
+func (m *Modem) InjectNXDN(frame []byte) error {
+	return m.injectHat(rxNXDNData, frame, rxNXDNLen, true)
+}
 
-// InjectP25 sends one received P25 LDU or terminator frame.
-func (m *Modem) InjectP25(frame []byte) error { return m.injectHat(mmdvm.P25LDU, frame, true) }
-
-// InjectHatLost sends YSF_LOST, NXDN_LOST or P25_LOST for the mode.
-func (m *Modem) InjectHatLost(mode byte) error {
-	switch mode {
-	case mmdvm.ModeYSF:
-		return m.send(mmdvm.YSFLost())
-	case mmdvm.ModeNXDN:
-		return m.send(mmdvm.NXDNLost())
-	case mmdvm.ModeP25:
-		return m.send(mmdvm.P25Lost())
-	case mmdvm.ModeDStar:
-		return m.send(mmdvm.DStarLost())
+// InjectP25 sends one received P25 LDU (216 bytes), or a terminator (any
+// shorter frame) padded with zeros to 216 bytes.
+func (m *Modem) InjectP25(frame []byte) error {
+	if len(frame) == 0 || len(frame) > rxP25Len {
+		return fmt.Errorf("fake: P25 frame of %d bytes", len(frame))
 	}
-	return errors.New("fake: not a hat mode")
+	full := make([]byte, rxP25Len)
+	copy(full, frame)
+	return m.injectHat(rxP25LDU, full, rxP25Len, true)
+}
+
+// InjectHatLost sends YSF_LOST, NXDN_LOST, P25_LOST or DSTAR_LOST for the mode.
+func (m *Modem) InjectHatLost(mode byte) error {
+	cmd, ok := map[byte]byte{mmdvm.ModeYSF: rxYSFLost, mmdvm.ModeNXDN: rxNXDNLost,
+		mmdvm.ModeP25: rxP25Lost, mmdvm.ModeDStar: rxDStarLost}[mode]
+	if !ok {
+		return errors.New("fake: not a hat mode")
+	}
+	return m.send([]byte{0xE0, 3, cmd})
 }
 
 // InjectDStarHeader sends a received 41-byte D-Star radio header.
 func (m *Modem) InjectDStarHeader(hdr []byte) error {
-	return m.injectHat(mmdvm.DStarHeader, hdr, false)
+	return m.injectHat(rxDStarHeader, hdr, rxDSHdrLen, false)
 }
 
 // InjectDStar sends one received 12-byte D-Star voice frame.
-func (m *Modem) InjectDStar(frame []byte) error { return m.injectHat(mmdvm.DStarData, frame, false) }
+func (m *Modem) InjectDStar(frame []byte) error {
+	return m.injectHat(rxDStarData, frame, rxDSLen, false)
+}
 
 // InjectDStarEOT sends DSTAR_EOT: the end of a received transmission.
-func (m *Modem) InjectDStarEOT() error { return m.send(mmdvm.DStarEOT()) }
+func (m *Modem) InjectDStarEOT() error { return m.send([]byte{0xE0, 3, rxDStarEOT}) }
 
-// injectHat checks frame with build (the host's builder for the command)
-// and sends it in the firmware's receive layout: lead puts the sync byte in
-// front.
-func (m *Modem) injectHat(build func([]byte) ([]byte, error), frame []byte, lead bool) error {
-	b, err := build(frame)
-	if err != nil {
-		return err
+// injectHat sends frame (n bytes) under cmd in the firmware's receive
+// layout: lead puts the sync byte in front.
+func (m *Modem) injectHat(cmd byte, frame []byte, n int, lead bool) error {
+	if len(frame) != n {
+		return fmt.Errorf("fake: frame of %d bytes for command %#02x, want %d", len(frame), cmd, n)
 	}
-	cmd := b[2]
 	m.mu.Lock()
-	rssi := m.rssi
+	rssi, noSync := m.rssi, m.noSync
 	m.mu.Unlock()
-	var p []byte
+	b := []byte{0xE0, 0, cmd}
 	if lead {
-		p = append(p, 0x01)
+		if noSync {
+			b = append(b, 0x00)
+		} else {
+			b = append(b, 0x01)
+		}
 	}
-	p = append(p, frame...)
-	// the firmware adds no RSSI to a P25 terminator
-	if rssi && (cmd != mmdvm.CmdP25LDU || len(frame) == mmdvm.P25LDULen) {
-		p = append(p, 0x01, 0x5E)
+	b = append(b, frame...)
+	if rssi {
+		b = append(b, 0x01, 0x5E)
 	}
-	if b, err = mmdvm.Encode(cmd, p); err != nil {
-		return err
+	if len(b) > 255 {
+		return fmt.Errorf("fake: %d-byte frame", len(b))
 	}
+	b[1] = byte(len(b))
 	return m.send(b)
+}
+
+// SetNoSync makes the YSF, NXDN and P25 frames the modem receives carry 0
+// in their leading byte: the firmware carries on reading frames for a while
+// without finding their sync.
+func (m *Modem) SetNoSync(on bool) {
+	m.mu.Lock()
+	m.noSync = on
+	m.mu.Unlock()
 }
 
 // SetRSSI makes the received hat frames carry two RSSI bytes, as firmware
@@ -562,7 +615,9 @@ func (m *Modem) SetRSSI(on bool) {
 
 // HatSent returns a copy of the frames accepted for a hat data command
 // (CmdDStarHeader, CmdDStarData, CmdDStarEOT, CmdYSFData, CmdNXDNData,
-// CmdP25Hdr or CmdP25LDU), without the command.
+// CmdP25Hdr or CmdP25LDU), without the command and without the byte the
+// firmware skips in front of a YSF, NXDN or P25 frame: the air frame.
+// Commands keeps the frames as they came.
 func (m *Modem) HatSent(cmd byte) [][]byte {
 	m.mu.Lock()
 	defer m.mu.Unlock()

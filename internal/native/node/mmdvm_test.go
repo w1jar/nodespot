@@ -415,6 +415,17 @@ func TestMMDVMHatResolved(t *testing.T) {
 	if (&MMDVMConfig{}).Resolved().ExperimentalModes {
 		t.Error("experimental modes are on by default")
 	}
+	// An omitted NAC is the default; an explicit 0 is kept.
+	if n := (&MMDVMConfig{}).Resolved().P25NAC; n != DefaultP25NAC {
+		t.Errorf("omitted NAC: %#x", n)
+	}
+	if n := (&MMDVMConfig{P25NAC: ip(0)}).Resolved().P25NAC; n != 0 {
+		t.Errorf("explicit NAC 0 resolved to %#x", n)
+	}
+	var c MMDVMConfig
+	if err := json.Unmarshal([]byte(`{"p25Nac":0}`), &c); err != nil || c.P25NAC == nil || c.Resolved().P25NAC != 0 {
+		t.Errorf("NAC 0 from JSON: %v %+v", err, c.P25NAC)
+	}
 }
 
 // statusRF is an RF endpoint stub with fixed slot states.

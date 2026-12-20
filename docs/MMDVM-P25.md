@@ -34,18 +34,27 @@ node that loads such a file anyway runs DMR.
 
 1. **The host builds the air frame.** An LDU1 or LDU2 is 216 bytes (1728 bits:
    1680 data bits plus a 2-bit status symbol after every 70 data bits). The modem
-   only modulates. Reason: same as for YSF and NXDN. Received LDUs and TDUs
-   come with one byte in front (1 when the modem found the sync, 0 when not),
-   and an LDU on firmware built to send RSSI with two RSSI bytes after; the
-   driver strips them where the frame comes in (`hatRXFrame`). Transmit sends
-   the frame with no byte in front: whether the firmware wants one is not
-   known, and the mode does not transmit.
-2. **The new `p25air` package is written from the standard as remembered, with
-   no other project as a source.** It holds the sync word, the NID (12-bit NAC and
-   4-bit DUID protected by BCH(63,16) plus a parity bit), the nine IMBE frames in
-   the order the standard gives, the link control words and the low speed data.
-   Reason: the repo had only the network-side P25 record format, not the air
-   format.
+   only modulates. Reason: same as for YSF and NXDN. Received frames come
+   with one byte in front (1 when the modem found the sync in that frame, 0
+   when it carries on without) and, on firmware built with SEND_RSSI_DATA,
+   two RSSI bytes after; the driver strips them where the frame comes in
+   (`hatRXFrame`). MMDVM_HS sends every frame of a call as 216 bytes, a
+   terminator too (P25RX.cpp). Transmitted frames also get a byte in front
+   (0, as MMDVMHost sends): MMDVM_HS's CP25TX skips it and refuses a frame
+   shorter than 1 + 18 bytes, so without it the first sync byte was lost.
+2. **The `p25air` package was written from the standard as remembered and is
+   now checked against MMDVMHost.** It holds the sync word, the NID (12-bit NAC
+   and 4-bit DUID protected by BCH(63,16), then a last bit that is 1 for LDU1
+   and LDU2 and 0 for the other data units, as MMDVMHost's P25NID.cpp sets
+   it; receive does not check that bit), the nine IMBE frames, the link
+   control words and the low speed data (both words together, before the
+   ninth voice block). Whole LDU1 and LDU2 frames made with MMDVMHost's code
+   (`internal/dv/p25air/testdata`) decode here, and the encoder gives the
+   same bits apart from the status symbols. A review found three mismatches,
+   now fixed: the NID last bit was an even parity (half the NACs of each data
+   unit refused), the fourth Hamming (10,6,3) check used the wrong data bits
+   (a single bit error could break the link control), and voice block 9 sat
+   between the two low speed data words.
 3. **Link control is Reed-Solomon (24,12,13) over GF(64)** in an LDU1 (9 bytes:
    LCF, manufacturer, service options, destination, source) and **encryption sync
    RS(24,16,9)** in an LDU2 (12 bytes: message indicator, algorithm, key ID). Each
@@ -65,8 +74,9 @@ node that loads such a file anyway runs DMR.
    middle of an LDU pair, the last LDU is padded with IMBE silence and the pair
    finished. Reason: radios expect LDU1 and LDU2 in pairs.
 7. **NAC filter on receive.** Frames whose NAC differs from `p25Nac` (default
-   0x293, 659) are ignored; NAC 0xF7E means "receive any". Transmit uses
-   `p25Nac`. Reason: the standard's usual default and the way to keep a busy
+   0x293, 659, when the setting is left out) are ignored; NAC 0xF7E means
+   "receive any". Transmit uses `p25Nac`. An explicit `"p25Nac": 0` is NAC 0,
+   not the default: before 1.8.0 the driver turned 0 into 0x293. Reason: the standard's usual default and the way to keep a busy
    channel out of the node.
 8. **An LDU1 starts a call from its link control** (source and destination as
    24-bit IDs; the unit-to-unit format means a private call). An LDU2 with no
@@ -76,32 +86,33 @@ node that loads such a file anyway runs DMR.
 
 ## Verified in software only
 
-- `p25air` self round trips: NID encode and decode with and without bit errors,
-  an LDU1 and LDU2 with voice, link control and encryption sync, status symbols
-  at their positions, a TDU, and link control errors being flagged.
+- `p25air` against MMDVMHost vectors: the NID of 7 NACs by 7 data units, all
+  64 Hamming (10,6,3) code words with every single bit error corrected, and a
+  whole LDU1 and LDU2 (voice, link control, encryption sync, low speed data)
+  both ways; every single bit error in an LDU1's link control is corrected.
+- `p25air` self round trips: an LDU1 and LDU2, status symbols at their
+  positions, a TDU.
 - The command frames and the fake modem's P25 handling.
 - RX: an LDU1, LDU2 and TDU give one call with the right source and destination
-  and 18 exact IMBE frames; a frame with another NAC is ignored.
+  and 18 exact IMBE frames; a frame with another NAC is ignored. MMDVMHost's
+  own LDU1 and LDU2, sent as literal wire bytes (`E0 DC 31 01`, `E0 DE` with
+  RSSI, `E0 03 32` for lost), give the same call (`TestHatRXWireP25`).
+- An explicit NAC 0 is kept: NAC 0 calls pass, 0x293 calls are filtered and
+  transmitted frames carry NAC 0 (`TestP25NACZeroIsKept`).
 - TX: 18 IMBE frames give an LDU1, an LDU2 and a TDU that decode back to the same
   voice and link control.
 - The RF endpoint carries IMBE both ways and refuses a mode with the other codec.
 
-This only proves the encoder and decoder agree with each other.
+The MMDVMHost vectors show the frame matches MMDVMHost's; they do not show
+that a radio decodes it.
 
 ## Not verified (the risks)
 
-- The command bytes 0x30, 0x31 and 0x32, the mode bit 0x08, SET_MODE 4, and the
-  space field position (from memory of the protocol).
-- The received frame layout (a leading byte, RSSI after an LDU; choice 1) and
-  whether transmit needs the leading byte too. Settle the latter before the
-  mode ever transmits.
-- The **BCH generator** of the NID (octal 6331141367235453), the **bit positions
-  of the status symbols and their values** (the idle value used is 0x2), the
-  **layout of the link control words**, and the **low speed data code** (a
-  shortened cyclic (16,8,5) code with generator 0x139). Any of these being wrong
-  makes real radios ignore our frames or our node ignore theirs, and the self
-  round trip cannot show it.
-- The IMBE interleave (shared with YSF VW, itself unverified).
+- The command bytes (0x30, 0x31, 0x32), mode bit 0x08, SET_MODE 4 and the
+  frame layouts both ways agree with the MMDVM_HS sources, but no real modem
+  has been seen.
+- The **values of the status symbols** (the idle value used is 0x2;
+  MMDVMHost leaves them to the modem).
 - That radios accept a call with no HDU.
 - That an LDU1 with errors in its RS words is still worth decoding as voice.
 - RX offset and deviation.
