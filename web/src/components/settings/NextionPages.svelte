@@ -56,7 +56,7 @@
     {#if dirty}<span class="badge" role="status">Unsaved changes</span>{/if}
   </div>
   <p class="text-xs text-muted">The calls of each mode go to a page of the screen's layout. The boxes are the layout's text box names (t0, t1, ...); leave a box empty when the page has none. The M17, ASL and ECL pages are in layouts that have them; with a layout that does not, point those modes at another page, such as YSF. A row is taken whole: change what a page needs and the defaults stay for the other modes.</p>
-  {#if loaded && !nextionOn}<p class="text-xs text-muted" data-testid="nx-pages-note">These are used when a Nextion screen is turned on in Display → Screen.</p>{/if}
+  {#if loaded && !nextionOn}<p class="text-xs text-muted" data-testid="nx-pages-note">These are used when a Nextion screen is turned on in the display settings above.</p>{/if}
 
   {#if loaded}
     <form class="space-y-4" onsubmit={save}>
