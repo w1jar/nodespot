@@ -23,6 +23,9 @@ type NextionRunner struct {
 	Tick    time.Duration
 	Retry   time.Duration
 	TestFor time.Duration
+	// Hang is how long a call's page shows "Listening" after the call, before
+	// the idle page.
+	Hang time.Duration
 
 	wake chan struct{}
 
@@ -40,14 +43,26 @@ type NextionRunner struct {
 	reader  nxReader
 	ready   bool // the modem was open at the last turn
 	scratch [64]byte
+	// shown is the call on the screen (its plan was sent), nil when none.
+	// hangUntil is when its hang ends, zero until the hang was sent.
+	shown     *Call
+	hangUntil time.Time
 }
+
+// DefaultNextionHang is how long "Listening" shows after a call. The hang only
+// changes the screen, it never keys the radio. A layout's own scripts check t2
+// with a Nextion timer (400 ms by default, e.g. the PD0DIB flag code and the
+// last heard lines) and act when they read "Listening", so it must stay up
+// long enough for a timer to see it. MMDVMHost keeps it up for the hotspot's
+// mode hang, seconds. A new call during the hang takes the page back (nxFresh).
+const DefaultNextionHang = 2 * time.Second
 
 // NewNextionRunner returns a runner reading src.
 func NewNextionRunner(src Source, modem func() ModemSerial) *NextionRunner {
 	return &NextionRunner{
 		src: src, Modem: modem, Open: OpenNextion, Now: time.Now,
 		Tick: DefaultTick, Retry: DefaultRetry, TestFor: DefaultTestFor,
-		wake: make(chan struct{}, 1),
+		Hang: DefaultNextionHang, wake: make(chan struct{}, 1),
 	}
 }
 
@@ -85,12 +100,27 @@ func (r *NextionRunner) Run(ctx context.Context) {
 	defer r.shutdown()
 	for {
 		r.safeStep()
+		// The end of a hang is its own turn, as it is shorter than a tick. A
+		// hang that ended without its turn (the queue was full) waits for the
+		// tick, so a full queue is not tried again at once.
+		var hang *time.Timer
+		var hangC <-chan time.Time
+		if d := r.hangUntil.Sub(r.Now()); !r.hangUntil.IsZero() && d > 0 {
+			hang = time.NewTimer(d)
+			hangC = hang.C
+		}
 		select {
 		case <-ctx.Done():
-			return
 		case <-tick.C:
 		case <-events:
 		case <-r.wake:
+		case <-hangC:
+		}
+		if hang != nil {
+			hang.Stop()
+		}
+		if ctx.Err() != nil {
+			return
 		}
 	}
 }
@@ -111,6 +141,16 @@ func (r *NextionRunner) shutdown() {
 		r.port = nil
 	}
 	r.page, r.sent = "", nil
+	r.shown, r.hangUntil = nil, time.Time{}
+}
+
+// onScreen is the call the screen shows, nil when none or when the screen's
+// page is not known (it was drawn again from the start).
+func (r *NextionRunner) onScreen() *Call {
+	if r.shown == nil || r.page != nxModePage(*r.shown) {
+		return nil
+	}
+	return r.shown
 }
 
 func (r *NextionRunner) setStatus(cfg Config, found bool, errText string) {
@@ -202,19 +242,32 @@ func (r *NextionRunner) step(now time.Time) {
 
 	snap := r.src.Snapshot()
 	var plan nxPlan
+	var shown *Call // the call the plan shows
+	hang := false
 	dim := n.IdleBrightness
+	prev := r.onScreen()
+	sentIn := r.sent
 	switch {
 	case testing:
 		plan, dim = nxTest(n, snap, now), n.Brightness
 	case snap.Call != nil:
-		plan, dim = nxCall(n, *snap.Call), n.Brightness
+		call := *snap.Call
+		plan, dim, shown = nxNextCall(n, prev, call), n.Brightness, &call
+		if !r.hangUntil.IsZero() {
+			// A call after a hang writes all its boxes again.
+			sentIn = nxFresh(n, call, r.sent)
+		}
+	case prev != nil && (r.hangUntil.IsZero() || now.Before(r.hangUntil)):
+		// The call ended: its page shows "Listening" for a moment, then the
+		// idle page. "Listening" is never written during a call.
+		plan, dim, shown, hang = nxHang(n, *prev), n.Brightness, prev, true
 	default:
 		plan = nxIdle(n, snap, now)
 	}
 	if n.Brightness <= 0 {
 		dim = -1 // a brightness of 0 leaves the screen's own
 	}
-	cmds, page, sent := nxBuild(n, plan, dim, r.page, r.sent)
+	cmds, page, sent := nxBuild(n, plan, dim, r.page, sentIn)
 	for _, b := range nxPack(cmds) {
 		if err := r.port.Write(b); err != nil {
 			if errors.Is(err, errBusy) {
@@ -228,6 +281,13 @@ func (r *NextionRunner) step(now time.Time) {
 		}
 	}
 	r.page, r.sent = page, sent
+	r.shown = shown
+	switch {
+	case !hang:
+		r.hangUntil = time.Time{}
+	case r.hangUntil.IsZero():
+		r.hangUntil = now.Add(r.Hang)
+	}
 }
 
 // connect opens the way to the screen and starts it: an empty instruction to

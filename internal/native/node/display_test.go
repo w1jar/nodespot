@@ -305,3 +305,51 @@ func TestDisplaySourceResolvesTalker(t *testing.T) {
 		t.Errorf("call %+v", s.Call)
 	}
 }
+
+func TestDisplayCallDetails(t *testing.T) {
+	look := RadioIDLookup(fakeList{})
+	// From the list: the first name, the city, the state in full for a US
+	// caller, the country and its alpha-3 code.
+	c := callFrom(mode.BM, "BrandMeister", mode.Talker{ID: 1234567, Target: "91"}, nil, look)
+	if c.First != "Pat" || c.City != "Springfield" || c.State != "Illinois" || c.Country != "United States" || c.CountryCode != "USA" {
+		t.Errorf("details %+v", c)
+	}
+	// A name or place the network sent is not mixed with the list's.
+	c = callFrom(mode.BM, "BrandMeister", mode.Talker{ID: 1234567, Name: "Kit", Place: "Elsewhere"}, nil, look)
+	if c.First != "" || c.City != "" || c.Country != "" || c.Name != "Kit" || c.Place != "Elsewhere" {
+		t.Errorf("sent name and place %+v", c)
+	}
+}
+
+func TestDisplaySourceTGNameAndSlots(t *testing.T) {
+	g := newRig(t, quietConfig())
+	g.e.o.TGName = func(network, tg string) string {
+		if network == mode.BM && tg == "91" {
+			return "Example TG"
+		}
+		return ""
+	}
+	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}))
+	g.sel(mode.BM, &mode.Target{ID: "91", Slot: 1})
+	g.fake(mode.BM).KeyTalker(mode.Talker{ID: 1234567, Target: "91", Since: g.clock()})
+	s := src.Snapshot()
+	// No DMR hat with both timeslots here: the call is not on both slots.
+	if s.Call == nil || s.Call.TGName != "Example TG" || s.Call.BothSlots || s.Call.First != "Pat" || s.Call.CountryCode != "USA" {
+		t.Errorf("call %+v", s.Call)
+	}
+}
+
+// TestDisplayBothSlots: a DMR call is on both slots (BothSlots) only on a
+// duplex hat; a simplex hat's calls are on TS2 and the Nextion shows them
+// in the TS2 boxes.
+func TestDisplayBothSlots(t *testing.T) {
+	for _, duplex := range []bool{true, false} {
+		r := newDropRig(t, duplex, "")
+		src := r.e.DisplaySourceWith(func() string { return "192.0.2.7" }, nil)
+		r.fake.KeyTalker(mode.Talker{Callsign: "N0CALL", Target: "91", Slot: 1, Since: time.Now()})
+		s := src.Snapshot()
+		if s.Call == nil || s.Call.BothSlots != duplex {
+			t.Errorf("duplex %v: call %+v", duplex, s.Call)
+		}
+	}
+}

@@ -5,7 +5,10 @@ package m17
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -742,5 +745,827 @@ func TestRxLateEntry(t *testing.T) {
 	case e := <-r.s.ch:
 		t.Fatalf("extra event %+v", e)
 	case <-time.After(40 * time.Millisecond):
+	}
+}
+
+func TestNewerFN(t *testing.T) {
+	for _, c := range []struct {
+		fn, last uint16
+		newer    bool
+	}{
+		{5, 5, false},      // duplicate
+		{4, 5, false},      // one late
+		{0x7FE6, 5, false}, // 31 behind across the wrap
+		{0x7FE5, 5, false}, // 32 behind
+		{6, 5, true},       // next
+		{40, 5, true},      // a gap
+		{0, 0x7FFF, true},  // the 15-bit counter wraps
+		{3, 0x7FFE, true},  // a gap across the wrap
+		{0x7FFF, 1, false}, // two late across the wrap
+		{0, 40, false},     // urfd starts counting again after a repeated header
+		{0, 24, false},     // the same, early in the call
+		{0x3FFF, 0, true},  // the most ahead that is newer
+		{0x4000, 0, false}, // half the counter: behind
+	} {
+		if got := newerFN(c.fn, c.last); got != c.newer {
+			t.Errorf("newerFN(%#x, %#x) = %v, want %v", c.fn, c.last, got, c.newer)
+		}
+	}
+}
+
+// fnRig feeds packets to a Net's receiver directly, 40 ms apart on a fake
+// clock, as the reflector sends them.
+type fnRig struct {
+	n   *Net
+	s   *sink
+	now time.Time
+}
+
+func newFNRig() *fnRig {
+	s := newSink()
+	return &fnRig{n: &Net{sink: s, rxTO: DefaultRxTimeout}, s: s, now: time.Unix(1000, 0)}
+}
+
+func (f *fnRig) send(sid, fn uint16, mark byte) { f.sendFrom("N1CALL", sid, fn, mark) }
+
+// sendFrom sends a packet from another caller (the payload depends on mark
+// only, so another caller can send the same sound).
+func (f *fnRig) sendFrom(src string, sid, fn uint16, mark byte) {
+	p := rxPacket(sid, fn, mark, mark)
+	p.LSF.Src, _ = proto.EncodeCallsign(src)
+	b := p.Marshal()
+	f.n.mu.Lock()
+	f.n.onStream(b[:], f.now)
+	f.n.unlock()
+	f.now = f.now.Add(40 * time.Millisecond)
+}
+
+// events gives what reached the sink: "h" a header, "e" an end and the mark
+// of each packet played (one per packet, its two frames checked).
+func (f *fnRig) events(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	var half byte
+	odd := false
+	for len(f.s.ch) > 0 {
+		e := <-f.s.ch
+		switch e.kind {
+		case "header":
+			out = append(out, "h")
+		case "end":
+			out = append(out, "e")
+		case "voice":
+			if !odd {
+				half = e.f.Data[0]
+			} else {
+				if e.f.Data[0] != half {
+					t.Fatalf("frames of one packet differ: %x %x", half, e.f.Data[0])
+				}
+				out = append(out, fmt.Sprintf("%d", half))
+			}
+			odd = !odd
+		}
+	}
+	return out
+}
+
+func marks(from, to int) []string {
+	var out []string
+	for i := from; i <= to; i++ {
+		out = append(out, fmt.Sprintf("%d", i))
+	}
+	return out
+}
+
+// TestRxFNRestartEarly: the count starting again less than 32 packets into a
+// call (24 -> 0) was taken for late packets: the rest of the call was
+// silent, its last frame lost, and the next caller's header dropped. (A
+// count that starts again 1 packet into a call overtakes the old one at
+// once: its first 2 packets are taken for late ones and dropped.)
+func TestRxFNRestartEarly(t *testing.T) {
+	for _, last := range []int{2, 3, 24, 31, 32, 40} {
+		f := newFNRig()
+		for i := 0; i <= last; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		f.events(t)
+		for i := 0; i < 16; i++ {
+			fn := uint16(i)
+			if i == 15 {
+				fn |= proto.LastFrame
+			}
+			f.send(0x1111, fn, byte(100+i))
+		}
+		want := append(marks(100, 115), "e")
+		if got := f.events(t); !slices.Equal(got, want) {
+			t.Errorf("%d -> 0: %v, want %v", last, got, want)
+		}
+		f.send(0x2222, 0, 50) // the next caller, 40 ms later
+		if got := f.events(t); !slices.Equal(got, []string{"h", "50"}) {
+			t.Errorf("%d -> 0, next caller: %v", last, got)
+		}
+	}
+}
+
+// TestRxFNLateCopyNotPlayed: one packet from behind (31 or 32 packets, or
+// far) is a late copy while the count goes on, and is never played; a
+// copy of an earlier stretch of up to restartRun-1 packets neither.
+func TestRxFNLateCopyNotPlayed(t *testing.T) {
+	for _, late := range [][]uint16{{101}, {100}, {50}, {100, 101}, {132}} {
+		f := newFNRig()
+		for i := 100; i <= 132; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		f.events(t)
+		for _, fn := range late {
+			f.send(0x1111, fn, 0xEE)
+		}
+		f.send(0x1111, 133, 133)
+		if got := f.events(t); !slices.Equal(got, []string{"133"}) {
+			t.Errorf("late %v: %v, want only 133", late, got)
+		}
+	}
+}
+
+// TestRxFNRestartShortEnd: a count starting again with fewer than
+// restartRun packets left still plays them and ends the call on the last
+// frame.
+func TestRxFNRestartShortEnd(t *testing.T) {
+	f := newFNRig()
+	for i := 0; i <= 50; i++ {
+		f.send(0x1111, uint16(i), byte(i))
+	}
+	f.events(t)
+	f.send(0x1111, 0, 200)
+	f.send(0x1111, 1|proto.LastFrame, 201)
+	if got, want := f.events(t), []string{"200", "201", "e"}; !slices.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+}
+
+// TestRxFNRestartWithLoss: a packet lost in the new count does not stop
+// the restart; a duplicate in it does not count; stale packets held before
+// the new start are not played.
+func TestRxFNRestartWithLoss(t *testing.T) {
+	f := newFNRig()
+	for i := 0; i <= 60; i++ {
+		f.send(0x1111, uint16(i), byte(i))
+	}
+	f.events(t)
+	f.send(0x1111, 30, 0xEE) // a late copy, then the count starts again
+	f.send(0x1111, 0, 200)
+	f.send(0x1111, 0, 200) // duplicate
+	f.send(0x1111, 2, 202) // 1 lost
+	if got := f.events(t); len(got) != 0 {
+		t.Fatalf("played before the restart is known: %v", got)
+	}
+	f.send(0x1111, 3, 203)
+	f.send(0x1111, 4, 204)
+	if got, want := f.events(t), []string{"200", "202", "203", "204"}; !slices.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+}
+
+// TestRxFNLoneOldEnd: one packet from behind with the last frame (an old
+// end arriving late, or an earlier call's end on a reused stream ID) does
+// not end the call that plays now.
+func TestRxFNLoneOldEnd(t *testing.T) {
+	f := newFNRig()
+	for i := 100; i <= 132; i++ {
+		f.send(0x1111, uint16(i), byte(i))
+	}
+	f.events(t)
+	f.send(0x1111, 125|proto.LastFrame, 0xEE)
+	f.send(0x1111, 133, 133)
+	if got := f.events(t); !slices.Equal(got, []string{"133"}) {
+		t.Errorf("late end: %v, want only 133", got)
+	}
+
+	f = newFNRig() // an earlier call's end, the stream ID used again
+	for i := 0; i <= 10; i++ {
+		fn := uint16(i)
+		if i == 10 {
+			fn |= proto.LastFrame
+		}
+		f.send(0x1111, fn, byte(i))
+	}
+	for i := 0; i <= 20; i++ {
+		f.send(0x1111, uint16(i), byte(100+i))
+	}
+	f.events(t)
+	f.send(0x1111, 10|proto.LastFrame, 10)
+	f.send(0x1111, 21, 121)
+	if got := f.events(t); !slices.Equal(got, []string{"121"}) {
+		t.Errorf("old call's end: %v, want only 121", got)
+	}
+}
+
+// TestRxFNOldCopyAfterRestart: after the count started again, a late copy
+// of the old count (a forward jump to where it stopped, or before it) is not
+// played between the new packets; a packet past where the old count stopped
+// plays; a real gap of lost packets plays once the packets after it
+// confirm it; and after oldWindow packets a jump plays at once again.
+func TestRxFNOldCopyAfterRestart(t *testing.T) {
+	restart := func() *fnRig { // 0 to 24, then the count starts again: 0, 1, 2
+		f := newFNRig()
+		for i := 0; i <= 24; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		for i := 0; i <= 2; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		if got := f.events(t); !slices.Equal(got[len(got)-3:], marks(100, 102)) {
+			t.Fatalf("restart: %v", got)
+		}
+		return f
+	}
+	for _, old := range []uint16{24, 20, 5} {
+		f := restart()
+		f.send(0x1111, old, 0xEE)
+		for i := 3; i <= 6; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		if got, want := f.events(t), marks(103, 106); !slices.Equal(got, want) {
+			t.Errorf("old copy of %d: %v, want %v", old, got, want)
+		}
+	}
+
+	f := restart() // past where the old count stopped: not a copy
+	f.send(0x1111, 25, 125)
+	if got := f.events(t); !slices.Equal(got, []string{"125"}) {
+		t.Errorf("25 after the restart: %v", got)
+	}
+
+	f = restart() // one lost packet (a step of restartGap) plays at once
+	f.send(0x1111, 4, 104)
+	if got := f.events(t); !slices.Equal(got, []string{"104"}) {
+		t.Errorf("one lost: %v", got)
+	}
+
+	f = restart() // 7 lost: held until the packets after it confirm it
+	var lw lockedWriter
+	f.n.SetLogger(slog.New(slog.NewTextHandler(&lw, nil)))
+	f.send(0x1111, 10, 110)
+	f.send(0x1111, 11, 111)
+	if got := f.events(t); len(got) != 0 {
+		t.Fatalf("gap played before confirmed: %v", got)
+	}
+	f.send(0x1111, 12, 112)
+	f.send(0x1111, 13, 113)
+	if got, want := f.events(t), marks(110, 113); !slices.Equal(got, want) {
+		t.Errorf("gap of 7: %v, want %v", got, want)
+	}
+	if strings.Contains(lw.String(), "went back") {
+		t.Errorf("a gap logged as the count going back:\n%s", lw.String())
+	}
+
+	f = restart() // oldWindow packets later a jump plays at once
+	for i := 3; i < oldWindow; i++ {
+		f.send(0x1111, uint16(i), byte(i))
+	}
+	f.events(t)
+	f.send(0x1111, oldWindow+5, 0xAA)
+	if got := f.events(t); !slices.Equal(got, []string{fmt.Sprintf("%d", 0xAA)}) {
+		t.Errorf("jump after the window: %v", got)
+	}
+}
+
+// TestRxFNGapAfterRestart: soon after the count started again (0 to 24, then
+// 0 again), two lost packets make the next ones jump to where the old count
+// stopped: they were held as possible late copies and then dropped, or the
+// call's end was held and the next caller refused.
+func TestRxFNGapAfterRestart(t *testing.T) {
+	for _, c := range []struct {
+		fresh int      // the last new packet before the loss
+		next  []uint16 // after 2 lost packets
+		want  []string
+	}{
+		{18, []uint16{21, 22, 23}, marks(121, 123)},
+		{20, []uint16{23, 24, 25}, marks(123, 125)},
+		{20, []uint16{23, 24 | proto.LastFrame}, append(marks(123, 124), "e", "h", "200")},
+		{21, []uint16{24 | proto.LastFrame}, []string{"124", "e", "h", "200"}},
+	} {
+		f := newFNRig()
+		for i := 0; i <= 24; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		for i := 0; i <= c.fresh; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		f.events(t)
+		f.now = f.now.Add(80 * time.Millisecond) // 2 lost
+		ended := false
+		for _, fn := range c.next {
+			f.send(0x1111, fn, byte(100+fn&proto.FNMask))
+			ended = fn&proto.LastFrame != 0
+		}
+		if ended {
+			f.send(0x2222, 0, 200) // the next caller, 40 ms later
+		}
+		if got := f.events(t); !slices.Equal(got, c.want) {
+			t.Errorf("after %d, 2 lost, %v: %v, want %v", c.fresh, c.next, got, c.want)
+		}
+	}
+}
+
+// TestRxFNCopyAndFreshSameFN: after a restart and lost packets, a late copy
+// of an old packet and a fresh packet can have the same frame number. The
+// fresh one plays and its last frame ends the call; the copy never plays,
+// also when the fresh one is lost. A packet held for a jump forward that is
+// a byte-for-byte copy of one played lately is the late copy (the review of
+// 7900e49f: the copy played, or the fresh end was dropped as its duplicate).
+func TestRxFNCopyAndFreshSameFN(t *testing.T) {
+	type pkt struct {
+		fn   uint16
+		mark byte
+	}
+	const L uint16 = proto.LastFrame
+	for _, c := range []struct {
+		name  string
+		first []pkt // in the slot of lost 3: the copy of old 5, or fresh 5 first
+		next  []pkt // from the slot of 5, after lost 4
+		want  []string
+	}{
+		{"copy, then 5 6 7", []pkt{{5, 5}}, []pkt{{5, 105}, {6, 106}, {7, 107}}, marks(105, 107)},
+		{"copy, then 5-last", []pkt{{5, 5}}, []pkt{{5 | L, 105}}, []string{"105", "e", "h", "200"}},
+		{"copy, 5 lost, then 6 7 8", []pkt{{5, 5}}, []pkt{{6, 106}, {7, 107}, {8, 108}}, marks(106, 108)},
+		{"5 early, then its copy, 6 7", []pkt{{5, 105}, {5, 5}}, []pkt{{6, 106}, {7, 107}}, marks(105, 107)},
+		{"copy, then 5-last sounding like 2", []pkt{{5, 5}}, []pkt{{5 | L, 102}}, []string{"102", "e", "h", "200"}},
+		// The review of a5d110bd: only the last frame differs from the copy.
+		{"copy, then 5-last same payload", []pkt{{5, 5}}, []pkt{{5 | L, 5}}, []string{"e", "h", "200"}},
+	} {
+		f := newFNRig()
+		for i := 0; i <= 5; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		for i := 0; i <= 2; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		f.events(t)
+		start := f.now
+		for _, p := range c.first {
+			f.send(0x1111, p.fn, p.mark)
+		}
+		f.now = start.Add(80 * time.Millisecond) // the slots of lost 3 and 4
+		ended := false
+		for _, p := range c.next {
+			f.send(0x1111, p.fn, p.mark)
+			ended = p.fn&L != 0
+		}
+		if ended {
+			f.send(0x2222, 0, 200) // the next caller, 40 ms later
+		}
+		if got := f.events(t); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestRxFNSteadySoundAfterRestart: the same payload in packet after packet
+// (a steady tone, silence) after a restart with lost packets plays, and the
+// call does not end. Before, every packet held as a possible late copy (a
+// jump forward after the restart) matched a payload played, under another
+// frame number, so none played, the count stayed and the call timed out
+// (the review of a5d110bd: 6 of 54 frames). The same sound under the same
+// frame number before and after the restart costs those packets once.
+func TestRxFNSteadySoundAfterRestart(t *testing.T) {
+	same := func(k int, m string) []string { return slices.Repeat([]string{m}, k) }
+	for _, c := range []struct {
+		name    string
+		old     [2]int // the old count's frame numbers
+		oldMark int    // -1: each packet its own (its frame number)
+		want    []string
+	}{
+		{"steady after restart", [2]int{16, 40}, -1, same(47, "50")},
+		{"steady both sides", [2]int{0, 40}, 50, same(44, "50")}, // 5-7 dropped as copies
+	} {
+		f := newFNRig()
+		for i := c.old[0]; i <= c.old[1]; i++ {
+			m := byte(i)
+			if c.oldMark >= 0 {
+				m = byte(c.oldMark)
+			}
+			f.send(0x1111, uint16(i), m)
+		}
+		f.events(t)
+		f.now = f.now.Add(240 * time.Millisecond)
+		for i := 0; i <= 2; i++ {
+			f.send(0x1111, uint16(i), 50)
+		}
+		f.now = f.now.Add(80 * time.Millisecond) // 3 and 4 lost
+		for i := 5; i <= 48; i++ {               // 1.76 s: past the rx timeout
+			f.send(0x1111, uint16(i), 50)
+			f.n.housekeeping(context.Background(), f.now)
+		}
+		if got := f.events(t); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v (%d), want %d packets of the tone and no end", c.name, got, len(got), len(c.want))
+		}
+	}
+}
+
+// TestRxFNCopiesKeepNoCallOpen: late copies dropped after a restart do not
+// keep the call open: another stream takes over 200 ms
+// after the last packet played, and a call that plays nothing more ends at
+// the rx timeout after it. (The review of e2ec0536: 3 copies confirmed as a
+// run forward kept the call open, so the next caller lost 4 packets.)
+func TestRxFNCopiesKeepNoCallOpen(t *testing.T) {
+	for _, next := range []bool{true, false} {
+		f := newFNRig()
+		for i := 0; i <= 7; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		for i := 0; i <= 2; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		played := f.now.Add(-40 * time.Millisecond) // fresh 2
+		f.events(t)
+		f.now = played.Add(120 * time.Millisecond)
+		for i := 5; i <= 7; i++ {
+			f.send(0x1111, uint16(i), byte(i)) // old 5, 6, 7 at +120, +160, +200
+		}
+		if next {
+			for i := 0; i <= 4; i++ { // from +240
+				f.send(0x2222, uint16(i), byte(200+i))
+			}
+			want := append([]string{"e", "h"}, marks(200, 204)...)
+			if got := f.events(t); !slices.Equal(got, want) {
+				t.Errorf("next caller after 3 dropped copies: %v, want %v", got, want)
+			}
+			continue
+		}
+		f.n.housekeeping(context.Background(), played.Add(1520*time.Millisecond))
+		if got := f.events(t); !slices.Equal(got, []string{"e"}) {
+			t.Errorf("3 dropped copies, then the rx timeout after the last packet played: %v, want an end", got)
+		}
+	}
+}
+
+// TestRxFNCopiesDoNotMoveCount: late copies of the old count after a
+// restart (3 in a row, ahead of the new count) are dropped and the new count
+// goes on: its next packets play at once and its last frame ends the call.
+// Before, the count moved up to the copies, so the new count's next packets
+// were held as a possible restart, and its last frame alone was held as a
+// lone old end: the call ran on to the rx timeout (the fuzz test, seeds
+// 1692, 2168, 2196).
+func TestRxFNCopiesDoNotMoveCount(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		next []uint16
+		want []string
+	}{
+		{"then the last frame", []uint16{3 | proto.LastFrame}, []string{"103", "e"}},
+		{"then 3, 4", []uint16{3, 4}, []string{"103", "104"}},
+	} {
+		f := newFNRig()
+		for i := 0; i <= 40; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		for i := 0; i <= 2; i++ {
+			f.send(0x1111, uint16(i), byte(100+i))
+		}
+		f.events(t)
+		for i := 38; i <= 40; i++ {
+			f.send(0x1111, uint16(i), byte(i)) // late copies of old 38, 39, 40
+		}
+		for _, fn := range c.next {
+			f.send(0x1111, fn, byte(100+fn&proto.FNMask))
+		}
+		if got := f.events(t); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestRxFNHeldCopyAtRestart: a copy of a packet played and a fresh packet
+// at the same frame number behind the count, held as the count starting
+// again: the fresh one plays, the copy does not (whichever came first).
+func TestRxFNHeldCopyAtRestart(t *testing.T) {
+	for _, copyFirst := range []bool{true, false} {
+		f := newFNRig()
+		for i := 0; i <= 4; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		f.events(t)
+		if copyFirst {
+			f.send(0x1111, 0, 0)
+		}
+		f.send(0x1111, 0, 100)
+		if !copyFirst {
+			f.send(0x1111, 0, 0)
+		}
+		f.send(0x1111, 1, 101)
+		f.send(0x1111, 2, 102)
+		if got, want := f.events(t), marks(100, 102); !slices.Equal(got, want) {
+			t.Errorf("copy first %v: %v, want %v", copyFirst, got, want)
+		}
+	}
+}
+
+// TestRxFNDoubleRestart: the count starting again at 0 twice in a row (two
+// headers repeated close together) plays both packets at 0 and the rest. The
+// second 0 was dropped as a copy of the first (the fuzz test, seeds 240,
+// 151).
+func TestRxFNDoubleRestart(t *testing.T) {
+	for _, last := range []bool{false, true} {
+		f := newFNRig()
+		for i := 0; i <= 5; i++ {
+			f.send(0x1111, uint16(i), byte(i))
+		}
+		f.events(t)
+		f.send(0x1111, 0, 100)
+		f.send(0x1111, 0, 110)
+		f.send(0x1111, 1, 111)
+		end := uint16(0)
+		want := []string{"100", "110", "111", "112"}
+		if last {
+			end = proto.LastFrame
+			want = append(want, "e")
+		}
+		f.send(0x1111, 2|end, 112)
+		if got := f.events(t); !slices.Equal(got, want) {
+			t.Errorf("last %v: %v, want %v", last, got, want)
+		}
+	}
+}
+
+// TestRxFNCopyAfterEnd: a copy of a packet played that arrives after its
+// call ended (by its last frame, or the rx timeout) starts no call and plays
+// nothing, and on its own stream ID ends no other caller after a pause, for
+// the last keepEnded calls. Before, it started a call of its own and played
+// again (the fuzz test, seeds 32, 15). A packet that is not such a copy
+// still starts a call (stream IDs get reused), and so does a copy once the
+// link is dropped (a new link, maybe to another reflector).
+func TestRxFNCopyAfterEnd(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		run  func(f *fnRig)
+		want []string
+	}{
+		{"after the last frame", func(f *fnRig) {
+			f.now = f.now.Add(time.Second)
+			f.send(0x1111, 2, 2)
+		}, nil},
+		{"after the rx timeout", func(f *fnRig) {
+			f.now = f.now.Add(2 * time.Second)
+			f.n.housekeeping(context.Background(), f.now)
+			f.send(0x1111, 3, 3)
+		}, nil},
+		{"while another caller pauses", func(f *fnRig) {
+			f.send(0x2222, 0, 200)
+			f.now = f.now.Add(400 * time.Millisecond)
+			f.send(0x1111, 1, 1)
+			f.send(0x2222, 11, 211)
+		}, []string{"h", "200", "211"}},
+		{"not a copy", func(f *fnRig) {
+			f.now = f.now.Add(time.Second)
+			f.send(0x1111, 2, 50)
+		}, []string{"h", "50"}},
+		{"another caller, the same stream and sound", func(f *fnRig) {
+			f.now = f.now.Add(time.Second)
+			for i := 0; i <= 4; i++ {
+				f.sendFrom("N2CALL", 0x1111, uint16(i), byte(i))
+			}
+		}, []string{"h", "0", "1", "2", "3", "4"}},
+		{"just within endedAge", func(f *fnRig) {
+			f.now = f.now.Add(endedAge - 40*time.Millisecond)
+			f.send(0x1111, 2, 2)
+		}, nil},
+		{"past endedAge", func(f *fnRig) {
+			f.now = f.now.Add(endedAge - 40*time.Millisecond + time.Millisecond)
+			f.send(0x1111, 2, 2)
+		}, []string{"h", "2"}},
+		{"3 calls later", func(f *fnRig) {
+			for sid := uint16(0x2222); sid <= 0x4444; sid += 0x1111 {
+				f.now = f.now.Add(time.Second)
+				f.send(sid, 0, 200)
+				f.send(sid, 1|proto.LastFrame, 201)
+			}
+			f.events(t)
+			f.now = f.now.Add(time.Second)
+			f.send(0x1111, 2, 2)
+		}, nil},
+		{"after the link dropped", func(f *fnRig) {
+			f.n.mu.Lock()
+			f.n.dropLink()
+			f.n.unlock()
+			f.now = f.now.Add(time.Second)
+			f.send(0x1111, 2, 2)
+		}, []string{"h", "2"}},
+	} {
+		f := newFNRig()
+		for i := 0; i <= 4; i++ {
+			fn := uint16(i)
+			if i == 4 && c.name != "after the rx timeout" {
+				fn |= proto.LastFrame
+			}
+			f.send(0x1111, fn, byte(i))
+		}
+		f.events(t)
+		c.run(f)
+		got := f.events(t)
+		if c.name == "after the rx timeout" {
+			if len(got) == 0 || got[0] != "e" {
+				t.Errorf("%s: %v, want the call ended", c.name, got)
+				continue
+			}
+			got = got[1:]
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestRxFNOtherCallerSameStream: a call that reuses the stream ID of a call
+// that ended, with the same sound at the same frame numbers (a steady tone,
+// or silence), plays unless it is a late copy: the same caller, soon after.
+func TestRxFNOtherCallerSameStream(t *testing.T) {
+	all := []string{"h", "80", "80", "80", "80", "80", "80", "80", "80", "80", "80", "e"}
+	for _, c := range []struct {
+		name  string
+		src   string
+		sid   uint16
+		mark  byte
+		after time.Duration
+		want  []string
+	}{
+		{"another caller, 10 minutes later", "N1CALL", 0x1234, 0x50, 10 * time.Minute, all},
+		{"another caller, at once", "N1CALL", 0x1234, 0x50, 0, all},
+		{"another stream ID", "N1CALL", 0x4321, 0x50, 10 * time.Minute, all},
+		{"another sound", "N1CALL", 0x1234, 0x60, 10 * time.Minute, all},
+		{"the same caller, 10 minutes later", "N0CALL", 0x1234, 0x50, 10 * time.Minute, all},
+		{"the same caller at once: late copies", "N0CALL", 0x1234, 0x50, 0, nil},
+	} {
+		f := newFNRig()
+		for i := 0; i < 10; i++ {
+			fn := uint16(i)
+			if i == 9 {
+				fn |= proto.LastFrame
+			}
+			f.sendFrom("N0CALL", 0x1234, fn, 0x50)
+		}
+		if got := f.events(t); len(got) != 12 || got[11] != "e" {
+			t.Fatalf("first call: %v", got)
+		}
+		f.now = f.now.Add(c.after)
+		for i := 0; i < 10; i++ {
+			fn := uint16(i)
+			if i == 9 {
+				fn |= proto.LastFrame
+			}
+			f.sendFrom(c.src, c.sid, fn, c.mark)
+		}
+		want := c.want
+		if c.mark != 0x50 && want != nil {
+			want = slices.Clone(want)
+			for i := 1; i < len(want)-1; i++ {
+				want[i] = fmt.Sprint(c.mark)
+			}
+		}
+		if got := f.events(t); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", c.name, got, want)
+		}
+	}
+}
+
+// TestRxFNRejectedEndsCall: packets that are never played do not keep the
+// call alive, and do not hold off another stream.
+func TestRxFNRejectedEndsCall(t *testing.T) {
+	f := newFNRig()
+	for i := 0; i <= 40; i++ {
+		f.send(0x1111, uint16(i), byte(i))
+	}
+	f.events(t)
+	sent := 0
+	for ; sent < 50 && len(f.s.ch) == 0; sent++ { // up to 2 s of the same late packet
+		f.send(0x1111, 39, 0xEE)
+		f.n.housekeeping(context.Background(), f.now)
+	}
+	if got := f.events(t); !slices.Equal(got, []string{"e"}) || sent > 40 {
+		t.Fatalf("%v after %d late packets, want the call ended after the rx timeout", got, sent)
+	}
+	f = newFNRig()
+	for i := 0; i <= 40; i++ {
+		f.send(0x1111, uint16(i), byte(i))
+	}
+	f.events(t)
+	for i := 0; i < 6; i++ { // 240 ms of late packets, then another caller
+		f.send(0x1111, 39, 0xEE)
+	}
+	f.send(0x2222, 0, 50)
+	if got := f.events(t); !slices.Equal(got, []string{"e", "h", "50"}) {
+		t.Fatalf("%v, want the other stream to take over", got)
+	}
+}
+
+// voiceMarks reads the voice frames until none comes for a while and gives
+// the first byte of each, failing on a header or end.
+func voiceMarks(t *testing.T, r *rig, want int) []byte {
+	t.Helper()
+	var got []byte
+	dl := time.After(waitLong)
+	for len(got) < want {
+		select {
+		case e := <-r.s.ch:
+			switch e.kind {
+			case "voice":
+				got = append(got, e.f.Data[0])
+			case "header", "end":
+				t.Fatalf("unexpected %s after %x", e.kind, got)
+			}
+		case <-dl:
+			t.Fatalf("got %d frames %x, want %d", len(got), got, want)
+		}
+	}
+	select {
+	case e := <-r.s.ch:
+		if e.kind == "voice" {
+			t.Fatalf("extra frame %x after %x", e.f.Data, got)
+		}
+	case <-time.After(50 * time.Millisecond):
+	}
+	return got
+}
+
+// TestRxFNRestartKeepsPlaying is the M17 dropout: urfd starts the frame
+// number again at 0 when a header is repeated mid-stream. Every packet after
+// that was dropped as late, so the rest of the transmission went silent.
+func TestRxFNRestartKeepsPlaying(t *testing.T) {
+	r := linked(t)
+	var lw lockedWriter
+	r.n.SetLogger(slog.New(slog.NewTextHandler(&lw, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	r.sendStream(rxPacket(0x5151, 0, 0x01, 0x02))
+	r.s.wait(t, kind("header"), waitLong)
+	r.s.wait(t, kind("voice"), waitLong)
+	r.s.wait(t, kind("voice"), waitLong)
+	for fn := uint16(1); fn <= 40; fn++ {
+		r.sendStream(rxPacket(0x5151, fn, 0x03, 0x04))
+		time.Sleep(time.Millisecond) // keep the UDP order
+	}
+	if got := voiceMarks(t, r, 80); got[0] != 0x03 {
+		t.Fatalf("frames %x", got)
+	}
+	r.sendStream(rxPacket(0x5151, 0, 0x10, 0x11)) // restart
+	time.Sleep(time.Millisecond)
+	r.sendStream(rxPacket(0x5151, 1, 0x12, 0x13))
+	time.Sleep(time.Millisecond)
+	r.sendStream(rxPacket(0x5151, 2, 0x14, 0x15))
+	time.Sleep(time.Millisecond)
+	r.sendStream(rxPacket(0x5151, 2, 0x14, 0x15)) // duplicate after the restart
+	if got := voiceMarks(t, r, 6); !bytes.Equal(got, []byte{0x10, 0x11, 0x12, 0x13, 0x14, 0x15}) {
+		t.Fatalf("frames after the restart %x", got)
+	}
+	r.sendStream(rxPacket(0x5151, 3|proto.LastFrame, 0x16, 0x17))
+	r.s.wait(t, kind("end"), waitLong)
+	if l := lw.String(); !strings.Contains(l, "m17: frame number went back") || !strings.Contains(l, "fn=40 to=0") ||
+		strings.Contains(l, "without its last frame") {
+		t.Fatalf("log:\n%s", l)
+	}
+}
+
+// TestRxTimeoutLogged: a call that ends without its last frame is logged.
+func TestRxTimeoutLogged(t *testing.T) {
+	r := linked(t)
+	var lw lockedWriter
+	r.n.SetLogger(slog.New(slog.NewTextHandler(&lw, nil)))
+	r.sendStream(rxPacket(0x7171, 0, 1, 2))
+	r.s.wait(t, kind("end"), waitLong)
+	if l := lw.String(); !strings.Contains(l, "m17: call ended without its last frame") || !strings.Contains(l, "from=N1CALL") {
+		t.Fatalf("log:\n%s", l)
+	}
+}
+
+type lockedWriter struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (w *lockedWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.Write(p)
+}
+
+func (w *lockedWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.String()
+}
+
+// TestRxFNWrap: the 15-bit counter wraps from 0x7FFF to 0 after about 22
+// minutes of one stream (or sooner when a sender starts high); the packets
+// after the wrap were dropped as late.
+func TestRxFNWrap(t *testing.T) {
+	r := linked(t)
+	r.sendStream(rxPacket(0x6161, 0x7FFE, 0x01, 0x02))
+	r.s.wait(t, kind("header"), waitLong)
+	for i, fn := range []uint16{0x7FFF, 0, 1} {
+		time.Sleep(time.Millisecond)
+		r.sendStream(rxPacket(0x6161, fn, byte(0x10+2*i), byte(0x11+2*i)))
+	}
+	time.Sleep(time.Millisecond)
+	r.sendStream(rxPacket(0x6161, 0x7FFF, 0x20, 0x21)) // late, across the wrap
+	if got := voiceMarks(t, r, 8); !bytes.Equal(got, []byte{0x01, 0x02, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15}) {
+		t.Fatalf("frames %x", got)
 	}
 }

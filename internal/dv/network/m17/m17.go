@@ -34,7 +34,11 @@
 // by StreamID; each carries two 8-byte Codec2 3200 frames, passed to the
 // sink as network.CodecC2 frames. A call starts at the first packet of a
 // stream (CallHeader.Src is the SRC callsign, Room the DST) and ends at the
-// last-frame bit of FN or after rx_timeout_ms without packets. A second
+// last-frame bit of FN or after rx_timeout_ms without packets. A packet whose
+// frame number is the newest one's or up to 31 behind it is a duplicate or
+// late and is dropped; one further back means the sender started counting
+// again (urfd does when a header is repeated) and is played. The 15-bit
+// counter wraps from 0x7FFF to 0. A second
 // stream while one is active is ignored until the first has been silent for
 // 200 ms. Encrypted streams and non-3200 voice types carry nothing that can
 // be played and are ignored.
@@ -77,6 +81,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"strconv"
 	"strings"
@@ -145,13 +150,46 @@ type link struct {
 }
 
 type rxCall struct {
-	id       uint64
-	stream   uint16
-	seq      uint32
+	id     uint64
+	stream uint16
+	src    string
+	seq    uint32
+	// The last packet played, not one held or dropped: the stream switch
+	// guard and the rx timeout go by it, so a call that plays nothing ends.
 	last     time.Time
 	lastFN   uint16
 	haveFN   bool
 	endedFor bool
+	held     []heldPkt // packets behind lastFN that may be the count starting again
+	// After the count started again: where the old count stopped, and for
+	// how many more packets a jump forward to it or before it is taken for
+	// a late copy of the old count (see oldCopy).
+	oldFN   uint16
+	oldLeft int
+	// The frame number of the last late copy a run confirmed forward
+	// dropped (see playAhead), or of the last packet played: the count
+	// goes on from it as well as from lastFN (see oldCopy).
+	copyFN uint16
+	// The last packets played, newest at played[next-1]: a late copy has
+	// the frame number and payload of one of them (see copyOfPlayed).
+	played [playedKeep]playedPkt
+	next   int
+	nPlay  int
+}
+
+type playedPkt struct {
+	fn      uint16
+	from    proto.Address // the packet's source (see endedCopy)
+	payload [proto.PayloadLen]byte
+}
+
+// heldPkt is a packet held back while it is not known whether the count
+// started again (see holdRestart).
+type heldPkt struct {
+	fn      uint16
+	last    bool
+	from    proto.Address
+	payload [proto.PayloadLen]byte
 }
 
 type txCall struct {
@@ -176,6 +214,7 @@ type Net struct {
 	tick     time.Duration
 
 	crcErrors atomic.Uint64
+	log       atomic.Pointer[slog.Logger]
 
 	mu         sync.Mutex
 	sink       network.Sink
@@ -191,6 +230,7 @@ type Net struct {
 	backoff    time.Duration
 	tries      int
 	rx         *rxCall
+	ended      [keepEnded]*rxCall // the last calls that ended, newest first (see endedCopy)
 	tx         *txCall
 	nextID     uint64
 	discAck    chan struct{}
@@ -233,6 +273,18 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 
 func (n *Net) Mode() string         { return ctl.ModeM17 }
 func (n *Net) Codec() network.Codec { return network.CodecC2 }
+
+// SetLogger sets the logger of the RX lines (the node's logger): a call
+// that ends without its last frame and a frame number that goes back are
+// Info, every call's start is Debug.
+func (n *Net) SetLogger(l *slog.Logger) { n.log.Store(l) }
+
+func (n *Net) logger() *slog.Logger {
+	if l := n.log.Load(); l != nil {
+		return l
+	}
+	return slog.New(slog.DiscardHandler)
+}
 
 // CRCErrors is the number of received stream packets whose CRC did not match.
 func (n *Net) CRCErrors() uint64 { return n.crcErrors.Load() }
@@ -415,6 +467,7 @@ func resolve(ctx context.Context, host string, port int) (*net.UDPAddr, error) {
 // dropLink (mu held) forgets the link without telling the reflector.
 func (n *Net) dropLink() {
 	n.endRX()
+	n.ended = [keepEnded]*rxCall{}
 	n.tx = nil
 	n.tgt, n.addr, n.st = nil, nil, stIdle
 	n.gen++
@@ -477,7 +530,9 @@ func (n *Net) Unlink(ctx context.Context) error {
 
 func (n *Net) housekeeping(ctx context.Context, now time.Time) {
 	n.mu.Lock()
-	if n.rx != nil && now.Sub(n.rx.last) > n.rxTO {
+	if r := n.rx; r != nil && now.Sub(r.last) > n.rxTO {
+		n.logger().Info("m17: call ended without its last frame", "from", r.src,
+			"stream", fmt.Sprintf("%04X", r.stream), "silent", n.rxTO.String())
 		n.endRX()
 	}
 	if n.tgt == nil || (n.st != stConnecting && n.st != stLinked) {
@@ -613,11 +668,13 @@ func (n *Net) setLinked(now time.Time) {
 func (n *Net) startRX(s *proto.Stream, now time.Time) {
 	n.endRX()
 	n.nextID++
-	n.rx = &rxCall{id: n.nextID, stream: s.StreamID, last: now}
 	src, dst := s.LSF.Src.String(), s.LSF.Dst.String()
+	n.rx = &rxCall{id: n.nextID, stream: s.StreamID, src: src, last: now}
 	if s.LSF.Dst == proto.AddrBroadcast {
 		dst = "@ALL"
 	}
+	n.logger().Debug("m17: call", "from", src, "to", dst,
+		"stream", fmt.Sprintf("%04X", s.StreamID), "fn", s.Counter())
 	h := network.CallHeader{Call: n.rx.id, Src: src, Room: dst}
 	if sk := n.sink; sk != nil {
 		n.pend = append(n.pend, func() { sk.Header(h) })
@@ -629,7 +686,8 @@ func (n *Net) endRX() {
 		return
 	}
 	id := n.rx.id
-	n.rx = nil
+	copy(n.ended[1:], n.ended[:])
+	n.ended[0], n.rx = n.rx, nil
 	if s := n.sink; s != nil {
 		n.pend = append(n.pend, func() { s.End(id) })
 	}
@@ -646,6 +704,9 @@ func (n *Net) onStream(p []byte, now time.Time) {
 	if !s.LSF.Type.IsVoice() || s.LSF.Type.Encrypted() || s.StreamID == 0 {
 		return
 	}
+	if (n.rx == nil || n.rx.stream != s.StreamID) && n.endedCopy(&s, now) {
+		return
+	}
 	if n.rx != nil && n.rx.stream != s.StreamID {
 		if now.Sub(n.rx.last) < streamSwitchIdle {
 			return
@@ -656,25 +717,246 @@ func (n *Net) onStream(p []byte, now time.Time) {
 		n.startRX(&s, now)
 	}
 	r := n.rx
-	r.last = now
 	fn := s.Counter()
-	// drop a duplicate or a packet that arrived late
-	if r.haveFN && int16(fn-r.lastFN) <= 0 {
+	if !r.haveFN || (newerFN(fn, r.lastFN) && !r.oldCopy(fn)) {
+		if r.leadsInto(fn) {
+			// Held as possible late copies of the old count, but they
+			// count up into this packet: they came after lost packets.
+			n.playAhead(r, r.held, now)
+		}
+		r.held = r.held[:0] // the count goes on: anything else held was stale
+		n.play(r, fn, s.LSF.Src, &s.Payload, now)
+		if s.Last() {
+			n.endRX()
+		}
 		return
 	}
-	r.lastFN, r.haveFN = fn, true
+	if !holdRestart(r, fn, &s) {
+		return
+	}
+	held := r.held
+	r.held = nil
+	if back := !newerFN(held[0].fn, r.lastFN); back {
+		n.logger().Info("m17: frame number went back, playing on", "from", r.src,
+			"stream", fmt.Sprintf("%04X", r.stream), "fn", r.lastFN, "to", held[0].fn)
+		r.oldFN, r.oldLeft = r.lastFN, oldWindow
+		for i := range held {
+			n.play(r, held[i].fn, held[i].from, &held[i].payload, now)
+		}
+	} else {
+		// A jump forward after a restart that the packets after it
+		// confirmed: a gap of lost packets.
+		n.playAhead(r, held, now)
+	}
+	if held[len(held)-1].last {
+		n.endRX()
+	}
+}
+
+// playAhead plays packets held as possible late copies of the old count
+// (oldCopy) once the packets after them show they are the count going on
+// after lost packets. One with the frame number and payload of a packet
+// already played is not played: it is the late copy after all, its fresh
+// packet lost. It does not move the count, as it may be a late copy of the
+// old count ahead of a new count still to come, but the packets just after
+// it play at once (see oldCopy): a fresh packet that is the same as the old
+// one, both silence say, costs its 40 ms of that sound, once, and not all
+// of it to where the old count stopped. It plays nothing, so it does not
+// keep the call open either (see rxCall.last).
+func (n *Net) playAhead(r *rxCall, held []heldPkt, now time.Time) {
+	for i := range held {
+		if r.copyOfPlayed(held[i].fn, &held[i].payload) {
+			r.copyFN = held[i].fn
+		} else {
+			n.play(r, held[i].fn, held[i].from, &held[i].payload, now)
+		}
+	}
+}
+
+// play hands the two Codec2 frames of a packet to the sink.
+func (n *Net) play(r *rxCall, fn uint16, from proto.Address, payload *[proto.PayloadLen]byte, now time.Time) {
+	r.last = now
+	if r.oldLeft > 0 {
+		r.oldLeft--
+	}
+	r.lastFN, r.copyFN, r.haveFN = fn, fn, true
+	r.played[r.next] = playedPkt{fn, from, *payload}
+	r.next = (r.next + 1) % playedKeep
+	if r.nPlay < playedKeep {
+		r.nPlay++
+	}
 	if sk := n.sink; sk != nil {
 		for i := 0; i < 2; i++ {
 			d := make([]byte, proto.CodecFrame)
-			copy(d, s.Payload[i*proto.CodecFrame:])
+			copy(d, payload[i*proto.CodecFrame:])
 			f := network.VoiceFrame{Call: r.id, Seq: r.seq, Codec: network.CodecC2, Data: d}
 			n.pend = append(n.pend, func() { sk.Voice(f) })
 			r.seq++
 		}
 	}
-	if s.Last() {
-		n.endRX()
+}
+
+// newerFN reports whether frame number fn (15 bits) comes after last: up to
+// half the counter ahead, as the counter wraps from 0x7FFF to 0. A packet
+// that is not newer is a duplicate, a late arrival or the sender counting
+// from a new start on the same stream (urfd starts again at 0 when a header
+// is repeated mid-stream).
+func newerFN(fn, last uint16) bool {
+	ahead := (fn - last) & proto.FNMask
+	return ahead != 0 && ahead < 0x4000
+}
+
+// restartRun is how many packets counting up from a frame number behind the
+// last one played make it a new start of the count: one or two such
+// packets are taken for duplicates or late arrivals, and are dropped as soon
+// as the old count goes on. Holding them costs 80 ms at the start. This is a
+// guess from the counts alone: restartRun late copies in a row play as a
+// restart, as they look the same.
+const restartRun = 3
+
+// restartGap is the largest step between two held packets that still counts
+// as counting up (a packet lost between them).
+const restartGap = 2
+
+// oldWindow is for how many packets after the count started again a jump
+// forward to where the old count stopped (or before it) is held as a
+// possible late copy of the old count (see oldCopy).
+const oldWindow = 32
+
+// playedKeep is how many played packets are kept to tell a late copy from
+// a fresh packet with the same frame number: the old count's packets that
+// oldCopy holds were played at most about oldWindow packets before.
+const playedKeep = 2 * oldWindow
+
+// copyOfPlayed reports whether one of the last playedKeep packets played
+// had frame number fn and payload p. Only the same frame number counts: the
+// same sound under another number (silence, a steady tone) is fresh.
+func (r *rxCall) copyOfPlayed(fn uint16, p *[proto.PayloadLen]byte) bool {
+	for i := 0; i < r.nPlay; i++ {
+		if r.played[i].fn == fn && r.played[i].payload == *p {
+			return true
+		}
 	}
+	return false
+}
+
+// keepEnded is how many calls that ended are kept to tell late copies of
+// their packets (see endedCopy).
+const keepEnded = 4
+
+// endedAge is how long after a call's last packet played a packet can still
+// be a late copy of one of its packets (see endedCopy). Late copies come
+// within a second or two; past this, a packet with the same stream ID, frame
+// number and payload is the caller again with a steady sound or silence.
+const endedAge = 5 * time.Second
+
+// endedCopy reports whether a packet that is not on the open call's stream
+// is a late copy of a packet a call that ended played (a duplicate of its
+// last packet, say): it neither starts a call nor ends the open one, as it
+// plays nothing. A copy has the stream ID, frame number, payload and source
+// of a packet played, and comes soon after the call: another caller reusing
+// the stream ID, or the same caller much later, starts a call with the same
+// sound.
+func (n *Net) endedCopy(s *proto.Stream, now time.Time) bool {
+	fn := s.Counter()
+	for _, e := range n.ended {
+		if e == nil || e.stream != s.StreamID || now.Sub(e.last) > endedAge {
+			continue
+		}
+		for _, p := range e.played[:e.nPlay] {
+			if p.fn == fn && p.from == s.LSF.Src && p.payload == s.Payload {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// oldCopy reports whether fn, newer than the last packet played, may be a
+// late copy of the count before it started again: soon after the restart, a
+// jump of more than restartGap that does not pass where the old count
+// stopped, and is not counting up from a late copy dropped (copyFN). It is
+// held: the next packet of the new count drops it, and a gap of lost
+// packets is confirmed by the packets after it, as a restart.
+func (r *rxCall) oldCopy(fn uint16) bool {
+	return r.oldLeft > 0 && (fn-r.lastFN)&proto.FNMask > restartGap && !newerFN(fn, r.oldFN) &&
+		!(newerFN(fn, r.copyFN) && (fn-r.copyFN)&proto.FNMask <= restartGap)
+}
+
+// leadsInto reports whether the held packets are ahead of the last one
+// played and count up into fn (each step at most restartGap): packets held
+// as possible late copies of the old count (oldCopy) that are the new count
+// going on after lost packets.
+func (r *rxCall) leadsInto(fn uint16) bool {
+	k := len(r.held)
+	if k == 0 || !newerFN(r.held[0].fn, r.lastFN) {
+		return false
+	}
+	step := (fn - r.held[k-1].fn) & proto.FNMask
+	return step != 0 && step <= restartGap
+}
+
+// holdRestart holds a packet that is not to play at once: its frame number
+// is not newer than the last one played, or it may be a late copy of the old
+// count (oldCopy). It reports whether the held packets now are the count
+// starting again: restartRun frame numbers counting up, or a run of 2 ending
+// with the last frame (a short call's end is not lost). A lone packet with
+// the last frame ends the call only when it is ahead of the last one played
+// (the call's end after lost packets, held by oldCopy): one from behind may
+// be an old call's end arriving late, or the end of an earlier call on a
+// reused stream ID.
+//
+// A packet with the frame number of the last one held is a duplicate when
+// it has the payload of one held, or of a packet played (copyOfPlayed),
+// except that its last frame is kept (the old count's packets have no last
+// frame: it started again mid-call). Its payload takes the held one's place
+// when the held one is a copy of a packet played. Otherwise both are held,
+// and both play: the count started again twice in a row, or one of them is
+// a late packet of the old count. Nothing tells which, so a late one plays
+// once, out of order (40 ms of old audio), rather than a fresh one being
+// lost.
+func holdRestart(r *rxCall, fn uint16, s *proto.Stream) bool {
+	if k := len(r.held); k > 0 {
+		h := &r.held[k-1]
+		step := (fn - h.fn) & proto.FNMask
+		if step == 0 {
+			dup := r.copyOfPlayed(fn, &s.Payload)
+			for i := k - 1; i >= 0 && r.held[i].fn == fn; i-- {
+				dup = dup || r.held[i].payload == s.Payload
+			}
+			switch {
+			case dup:
+				if !s.Last() || h.last {
+					return false // a duplicate of a held packet
+				}
+			case r.copyOfPlayed(fn, &h.payload):
+				h.payload, h.from = s.Payload, s.LSF.Src
+			default:
+				r.held = append(r.held, heldPkt{fn: fn, last: s.Last(), from: s.LSF.Src, payload: s.Payload})
+				return r.heldRestart()
+			}
+			h.last = h.last || s.Last()
+			return r.heldRestart()
+		}
+		if step > restartGap {
+			r.held = r.held[:0] // not counting up from the held ones: start over from this one
+		}
+	}
+	r.held = append(r.held, heldPkt{fn: fn, last: s.Last(), from: s.LSF.Src, payload: s.Payload})
+	return r.heldRestart()
+}
+
+// heldRestart reports whether the packets held are the count starting
+// again (see holdRestart).
+func (r *rxCall) heldRestart() bool {
+	fns := 0
+	for i := range r.held {
+		if i == 0 || r.held[i].fn != r.held[i-1].fn {
+			fns++
+		}
+	}
+	h := r.held[len(r.held)-1]
+	return fns >= restartRun || (h.last && (fns >= 2 || newerFN(h.fn, r.lastFN)))
 }
 
 // ---- TX ----
