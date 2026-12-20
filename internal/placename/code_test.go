@@ -58,3 +58,30 @@ func TestCode(t *testing.T) {
 		}
 	}
 }
+
+func TestCode3(t *testing.T) {
+	// Every code Code gives has an alpha-3 code.
+	for _, c := range codes {
+		if len(alpha3[c]) != 3 {
+			t.Errorf("no alpha-3 code for %s", c)
+		}
+	}
+	for _, c := range usTerritory {
+		if len(alpha3[c]) != 3 {
+			t.Errorf("no alpha-3 code for %s", c)
+		}
+	}
+	for _, n := range radioIDNames {
+		if len(Code3(n, "")) != 3 {
+			t.Errorf("Code3(%q) = %q", n, Code3(n, ""))
+		}
+	}
+	for _, x := range [][3]string{
+		{"United States", "", "USA"}, {"United States", "PR", "PRI"}, {"Germany", "", "DEU"},
+		{"United Kingdom", "", "GBR"}, {"Kosovo", "", "XKX"}, {"Nowhere", "", ""}, {"", "", ""},
+	} {
+		if got := Code3(x[0], x[1]); got != x[2] {
+			t.Errorf("Code3(%q, %q) = %q, want %q", x[0], x[1], got, x[2])
+		}
+	}
+}

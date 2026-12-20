@@ -14,6 +14,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/placename"
 	"github.com/w1jar/nodespot/internal/radioid"
 )
 
@@ -327,8 +328,13 @@ func (e *Engine) DisplaySource(ip func() string) display.Source {
 	return &displaySource{e: e, ip: ip}
 }
 
-// Person is who a DMR ID or callsign belongs to.
-type Person struct{ Callsign, Name, Place string }
+// Person is who a DMR ID or callsign belongs to. Place is where, on one
+// line; First, City, State and Country are the same apart, for a screen
+// with a box for each, and CountryCode the country's ISO alpha-3 code.
+type Person struct {
+	Callsign, Name, Place                    string
+	First, City, State, Country, CountryCode string
+}
 
 // Lookup finds the person behind a DMR ID or a callsign (0 and "" skip a
 // key). It is called from the display loop, so it must answer from memory
@@ -353,7 +359,13 @@ func RadioIDLookup(l interface {
 		if !ok {
 			return Person{}, false
 		}
-		return Person{u.Callsign, u.Name(), hamdb.Info{City: u.City, State: u.State, Country: u.Country}.Place()}, true
+		p := Person{Callsign: u.Callsign, Name: u.Name(), Place: hamdb.Info{City: u.City, State: u.State, Country: u.Country}.Place(),
+			First: strings.TrimSpace(u.First), City: strings.TrimSpace(u.City), State: strings.TrimSpace(u.State),
+			Country: placename.Country(u.Country), CountryCode: placename.Code3(u.Country, u.State)}
+		if placename.Code(u.Country, "") == "US" {
+			p.State = placename.StateName(p.State) // "IL" -> "Illinois"
+		}
+		return p, true
 	}
 }
 
@@ -437,18 +449,31 @@ func (s *displaySource) Snapshot() display.Snapshot {
 		snap.Status = "No network"
 	}
 	if m != nil && m.Talker != nil {
-		snap.Call = callFrom(m.Mode, m.Title, *m.Talker, m.Target, s.look)
+		snap.Call = s.call(m.Mode, m.Title, *m.Talker, m.Target)
 		return snap
 	}
 	// An RF call heard while no mode is selected is only in the heard list.
 	for _, h := range s.e.Heard(3) {
 		if h.End.IsZero() && h.Via == "rf" && s.e.now().Sub(h.Start) < rfCallMaxAge {
 			t := mode.Talker{Callsign: h.Callsign, Name: h.Name, Target: h.Target, Via: h.Via, Slot: h.Slot, Since: h.Start}
-			snap.Call = callFrom(h.Mode, "", t, nil, s.look)
+			snap.Call = s.call(h.Mode, "", t, nil)
 			break
 		}
 	}
 	return snap
+}
+
+// call is callFrom with what the engine knows: the talk group's name, and
+// whether the DMR hat is on both timeslots.
+func (s *displaySource) call(modeName, title string, t mode.Talker, target *mode.Target) *display.Call {
+	c := callFrom(modeName, title, t, target, s.look)
+	if isDMRMode(modeName) {
+		c.BothSlots = s.e.duplexHat()
+		if c.TG > 0 && s.e.o.TGName != nil {
+			c.TGName = s.e.o.TGName(modeName, strconv.Itoa(c.TG))
+		}
+	}
+	return c
 }
 
 func isDMRMode(m string) bool {
@@ -466,15 +491,15 @@ func tgNumber(id string) int {
 // callFrom turns a talker into the call the screen shows. RX is a call from
 // our radio to the network; anything else is the network to our radio.
 // Like the web app, it fills the empty callsign, name and place from look
-// (a DMR ID is the usual case); with no entry the DMR ID shows as the callsign.
+// (a DMR ID is the usual case), and the first name, city, state and country
+// with them; with no entry the DMR ID shows as the callsign.
 func callFrom(modeName, title string, t mode.Talker, target *mode.Target, look Lookup) *display.Call {
 	c := &display.Call{
 		Callsign: t.Callsign, Name: t.Name, Place: t.Place, Slot: t.Slot,
 		TX: t.Via != "rf", Since: t.Since, Mode: title,
 	}
 	// AllStar nodes and the echo test are not people; they are left as sent.
-	if look != nil && modeName != mode.AllStar && modeName != mode.EchoTest &&
-		(t.ID != 0 || t.Callsign != "") && (c.Callsign == "" || c.Name == "" || c.Place == "") {
+	if look != nil && modeName != mode.AllStar && modeName != mode.EchoTest && (t.ID != 0 || t.Callsign != "") {
 		if p, ok := look(t.ID, t.Callsign); ok {
 			if c.Callsign == "" {
 				c.Callsign = p.Callsign
@@ -484,6 +509,14 @@ func callFrom(modeName, title string, t mode.Talker, target *mode.Target, look L
 			}
 			if c.Place == "" {
 				c.Place = p.Place
+			}
+			// The details only when the list gave the name or the place:
+			// with what the network sent they could name someone else.
+			if t.Name == "" {
+				c.First = p.First
+			}
+			if t.Place == "" {
+				c.City, c.State, c.Country, c.CountryCode = p.City, p.State, p.Country, p.CountryCode
 			}
 		}
 	}
