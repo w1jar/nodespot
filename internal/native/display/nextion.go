@@ -296,9 +296,14 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 		// The talker alias box. Its text is "N <alias>" (or "R "), as
 		// MMDVMHost sends it: a layout strips the first two characters.
 		// nodespot does not decode the alias the caller's radio sends, so
-		// the callsign is the alias. The layout's own last heard line for
-		// the alias is taken from this box at "Listening".
-		p.Cmds = append(p.Cmds, nxAlias(c, al1, dir, who, act[2])...)
+		// the alias is the callsign and the caller's first name when known.
+		// The layout's own last heard line for the alias is taken from this
+		// box at "Listening".
+		alias := who
+		if first := nxText(nxFirst(call), 12); first != "" {
+			alias += " " + first
+		}
+		p.Cmds = append(p.Cmds, nxAlias(c, al1, dir, alias, act[2])...)
 	}
 	return p
 }

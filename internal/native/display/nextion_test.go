@@ -110,7 +110,7 @@ func TestNxIdleAndCall(t *testing.T) {
 	c.Layout = LayoutL2
 	p = nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", TG: 91, Slot: 2, TX: true})
 	cmds, _, _ = nxBuild(c, p, 80, "MMDVM", map[string]string{})
-	for _, w := range []string{"page DMR", "dim=80", `t2.txt="2 N N1CALL"`, `t3.txt="TG91"`, `t9.txt="N N1CALL"`, "t9.pco=1024", "t9.font=4"} {
+	for _, w := range []string{"page DMR", "dim=80", `t2.txt="2 N N1CALL"`, `t3.txt="TG91"`, `t9.txt="N N1CALL Alex"`, "t9.pco=1024", "t9.font=4"} {
 		if !contains(cmds, w) {
 			t.Errorf("call lacks %q in %q", w, cmds)
 		}
@@ -130,10 +130,11 @@ func TestNxIdleAndCall(t *testing.T) {
 			t.Errorf("%s: page %s, want %s", mode, p.Page, page)
 		}
 	}
-	// The alias box has the callsign, not the name, however long the name.
+	// The alias box has the callsign and the first name, cut to 12 characters
+	// however long the name; the longer alias gets a smaller font in L2.
 	c.Layout = LayoutL2
 	p = nxCall(c, Call{Callsign: "N1CALL", Name: strings.Repeat("x", 18), Slot: 1, TG: 1, BothSlots: true})
-	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, `t8.txt="R N1CALL"`) || !contains(cmds, "t8.font=4") {
+	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, `t8.txt="R N1CALL `+strings.Repeat("x", 12)+`"`) || !contains(cmds, "t8.font=2") {
 		t.Errorf("TS1 alias: %q", cmds)
 	}
 	if got := nxAlias(c, "t8", "N", strings.Repeat("x", 18), 0); got[1] != nxProp("t8.font", 2) {
@@ -148,6 +149,42 @@ func TestNxIdleAndCall(t *testing.T) {
 	}
 	if DefaultNextionHang != 2*time.Second {
 		t.Errorf("DefaultNextionHang = %s", DefaultNextionHang)
+	}
+}
+
+// TestNxAliasName: the alias box has the callsign and the caller's first name
+// when known, in both layouts that have the box.
+func TestNxAliasName(t *testing.T) {
+	c := nxCfg().Nextion
+	for _, lay := range []string{LayoutL2, LayoutL3} {
+		c.Layout = lay
+		for _, tc := range []struct {
+			name string
+			call Call
+			want string
+		}{
+			{"no name", Call{Callsign: "N0CALL"}, "N N0CALL"},
+			{"first name", Call{Callsign: "N0CALL", First: "Pat"}, "N N0CALL Pat"},
+			{"network name", Call{Callsign: "N0CALL", Name: "Pat Smith"}, "N N0CALL Pat"},
+			{"list wins", Call{Callsign: "N0CALL", First: "Pat", Name: "Kit Doe"}, "N N0CALL Pat"},
+			{"long first name", Call{Callsign: "N0CALL", First: "Bartholomew-Alexander"}, "N N0CALL Bartholomew-"},
+		} {
+			tc.call.TX, tc.call.Slot = true, 2
+			cmds, _, _ := nxBuild(c, nxCall(c, tc.call), 80, "MMDVM", map[string]string{})
+			if w := `t9.txt="` + tc.want + `"`; !contains(cmds, w) {
+				t.Errorf("%s, %s: lacks %q in %q", lay, tc.name, w, cmds)
+			}
+		}
+	}
+	// L2 font: by the length of the whole alias (without the "N ").
+	c.Layout = LayoutL2
+	for _, tc := range []struct{ first, font string }{
+		{"Pat", "t9.font=4"}, {"Patri", "t9.font=4"}, {"Patricia", "t9.font=3"},
+	} {
+		cmds, _, _ := nxBuild(c, nxCall(c, Call{Callsign: "N1CALL", First: tc.first, TX: true, Slot: 2}), 80, "MMDVM", map[string]string{})
+		if !contains(cmds, tc.font) {
+			t.Errorf("N1CALL %s: lacks %s in %q", tc.first, tc.font, cmds)
+		}
 	}
 }
 
@@ -187,7 +224,7 @@ func TestNxL3SimplexDMR(t *testing.T) {
 		for _, w := range []string{
 			`t2.txt="2 N N0CALL Pat"`, `t3.txt="TG31999"`, `t11.txt="Example TG"`,
 			`t13.txt="N0CALL"`, `t14.txt="Pat"`, `t15.txt="Springfield"`, `t16.txt="Illinois"`,
-			`t17.txt="United States"`, `t202.txt="USA"`, `t9.txt="N N0CALL"`,
+			`t17.txt="United States"`, `t202.txt="USA"`, `t9.txt="N N0CALL Pat"`,
 		} {
 			if !contains(cmds, w) {
 				t.Errorf("slot %d: lacks %q in %q", slot, w, cmds)
@@ -198,7 +235,7 @@ func TestNxL3SimplexDMR(t *testing.T) {
 	// On TS1 of a hat with both slots: the TS1 boxes and the TS1 name box.
 	call.Slot, call.BothSlots = 1, true
 	cmds, _, _ := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
-	for _, w := range []string{`t0.txt="1 N N0CALL Pat"`, `t1.txt="TG31999"`, `t19.txt="Pat"`, `t8.txt="N N0CALL"`} {
+	for _, w := range []string{`t0.txt="1 N N0CALL Pat"`, `t1.txt="TG31999"`, `t19.txt="Pat"`, `t8.txt="N N0CALL Pat"`} {
 		if !contains(cmds, w) {
 			t.Errorf("TS1: lacks %q in %q", w, cmds)
 		}
@@ -427,7 +464,7 @@ func TestNextionRunnerCallAfterHang(t *testing.T) {
 	for _, want := range []string{
 		`t2.txt="2 N N1CALL Pat"|MMDVM.status.val=70`,
 		`t3.txt="TG91"|MMDVM.status.val=73`,
-		`t9.txt="N N1CALL"|MMDVM.status.val=71`,
+		`t9.txt="N N1CALL Pat"|MMDVM.status.val=71`,
 		`t202.txt="USA"`, `t11.txt="Worldwide"`, `t13.txt="N1CALL"`,
 	} {
 		if !strings.Contains(got, want) {
