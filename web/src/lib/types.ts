@@ -498,6 +498,12 @@ export interface NextionConfig {
   /** 1 to 600 (default 20): how long "Listening" stays after a call. */
   hangSeconds?: number;
   clock?: boolean;
+  /** Where each mode's calls go on the screen, keyed by mode (dstar, dmr, ysf, p25, nxdn, m17, allstar, echolink, other). A mode absent here uses the default; a row is taken whole. */
+  pages?: Record<string, NextionPage>;
+}
+/** One mode's page on a Nextion screen: the page name and the text boxes (t0, t1, ...) for each field. Empty means the page has no such box. */
+export interface NextionPage {
+  page: string; caller: string; dest?: string; caller1?: string; dest1?: string; name?: string; title?: string;
 }
 /** The display (station.display): the small I2C OLED or a Nextion screen. Unset values take the defaults: off, an OLED, ssd1306, bus 1, address 0x3c, medium brightness, no idle dimming. */
 export interface DisplayConfig {

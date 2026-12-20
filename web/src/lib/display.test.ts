@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { displayForm, displayError, nextionError, nextionConfig, nextionStatusLine, displayConfig, displayDirty, withDisplay, i2cStatus, displayStatusLine, i2cPrepareText } from './display.ts';
+import { displayForm, displayError, nextionError, nextionConfig, nextionStatusLine, displayConfig, displayDirty, withDisplay, keepNextionPages, withNextionPages, nextionPagesForm, nextionPagesError, nextionPagesConfig, nextionPagesDirty, DEFAULT_NEXTION_PAGES, NEXTION_MAP_MODES, i2cStatus, displayStatusLine, i2cPrepareText } from './display.ts';
 import type { DisplayStatus, I2CDeviceCheck, Station } from './types.ts';
 
 const chk = (o: Partial<I2CDeviceCheck> = {}): I2CDeviceCheck => ({
@@ -136,4 +136,68 @@ test('nextion status line', () => {
   const bad = nextionStatusLine(s({ found: false, error: 'open failed', nextion: { port: '/dev/ttyUSB0', modem: false, exists: false, hatPresent: false, problem: 'There is no such serial port.' } }));
   assert.equal(bad.tone, 'warn');
   assert.match(bad.text, /no such serial port/);
+});
+
+test('the default Nextion pages pass the check and save as nothing', () => {
+  const f = nextionPagesForm(undefined);
+  assert.equal(nextionPagesError(f), '');
+  assert.equal(nextionPagesConfig(f), undefined);
+  assert.equal(nextionPagesDirty(undefined, f), false);
+  assert.deepEqual(NEXTION_MAP_MODES.map((m) => m.key), Object.keys(DEFAULT_NEXTION_PAGES));
+  assert.deepEqual(DEFAULT_NEXTION_PAGES.allstar, { page: 'ASL', caller: 't0', dest: 't1' });
+});
+
+test('Nextion pages: saved rows replace the default whole', () => {
+  const f = nextionPagesForm({ allstar: { page: 'YSF', caller: 't0' } });
+  assert.equal(f.allstar.dest, '');
+  assert.equal(f.dmr.caller1, 't0');
+  assert.deepEqual(nextionPagesConfig(f), { allstar: { page: 'YSF', caller: 't0' } });
+  assert.equal(nextionPagesDirty(undefined, f), true);
+  assert.equal(nextionPagesDirty({ allstar: { page: 'YSF', caller: 't0' } }, f), false);
+});
+
+test('Nextion pages: each rule', () => {
+  const bad = (mut: (f: ReturnType<typeof nextionPagesForm>) => void) => { const f = nextionPagesForm(undefined); mut(f); return nextionPagesError(f); };
+  assert.match(bad((f) => { f.m17.page = ''; }), /M17: the page is missing/);
+  assert.match(bad((f) => { f.m17.page = 'a-b'; }), /page/);
+  assert.match(bad((f) => { f.m17.page = 'x'.repeat(30); }), /page/);
+  assert.match(bad((f) => { f.p25.caller = ''; }), /P25: the caller box is missing/);
+  assert.match(bad((f) => { f.p25.dest = '1t'; }), /destination box/);
+  assert.match(bad((f) => { f.p25.dest = 'a b'; }), /destination box/);
+  assert.match(bad((f) => { f.p25.name = 'n'.repeat(30); }), /name box/);
+  assert.match(bad((f) => { f.allstar.dest = 't0'; }), /AllStar: the box t0 is used twice/);
+  assert.match(bad((f) => { f.nxdn.caller1 = 't5'; }), /only DMR has TS1/);
+  assert.match(bad((f) => { f.dmr.caller1 = ''; }), /needs a TS1 caller/);
+  assert.match(bad((f) => { f.dmr.dest1 = 't0'; }), /used twice/);
+  assert.equal(bad((f) => { f.dmr.caller1 = ''; f.dmr.dest1 = ''; }), '');
+  assert.equal(bad((f) => { f.ysf.name = 't9'; f.ysf.title = 't_x1'; }), '');
+});
+
+test('Nextion pages: empty optional boxes are left out, reset gives no pages', () => {
+  const f = nextionPagesForm({ m17: { page: 'YSF', caller: 't0', title: 't1' } });
+  f.m17.name = '  ';
+  assert.deepEqual(nextionPagesConfig(f), { m17: { page: 'YSF', caller: 't0', title: 't1' } });
+  assert.equal(nextionPagesConfig(nextionPagesForm(undefined)), undefined);
+});
+
+test('withNextionPages sets and removes the pages and keeps the rest', () => {
+  const st: Station = { callsign: 'N0CALL', radio: {}, id: {}, advanced: {}, display: { enabled: true, type: 'nextion', nextion: { port: 'modem', pages: { m17: { page: 'YSF', caller: 't0' } } } } };
+  assert.deepEqual(withNextionPages(st, { dstar: { page: 'DStar', caller: 't1' } }).display, { enabled: true, type: 'nextion', nextion: { port: 'modem', pages: { dstar: { page: 'DStar', caller: 't1' } } } });
+  assert.deepEqual(withNextionPages(st, undefined).display, { enabled: true, type: 'nextion', nextion: { port: 'modem' } });
+  const only: Station = { ...st, display: { nextion: { pages: { m17: { page: 'YSF', caller: 't0' } } } } };
+  assert.equal(withNextionPages(only, undefined).display, undefined);
+  assert.deepEqual(withNextionPages({ ...st, display: undefined }, { m17: { page: 'YSF', caller: 't0' } }).display, { nextion: { pages: { m17: { page: 'YSF', caller: 't0' } } } });
+});
+
+test('saving the Screen card keeps the saved Nextion pages', () => {
+  const pages = { allstar: { page: 'ASL', caller: 't2', dest: 't3' } };
+  const fresh: Station = { callsign: 'N0CALL', radio: {}, id: {}, advanced: {}, display: { type: 'nextion', nextion: { port: 'modem', pages } } };
+  const f = { ...displayForm(fresh.display), enabled: true };
+  const out = withDisplay(fresh, keepNextionPages(displayConfig(f), fresh.display)).display;
+  assert.deepEqual(out?.nextion?.pages, pages);
+  assert.equal(out?.enabled, true);
+  // the form alone drops them, so the carry is what keeps them; nothing saved means nothing added
+  assert.equal(displayConfig(f)?.nextion?.pages, undefined);
+  assert.equal(keepNextionPages(undefined, undefined), undefined);
+  assert.deepEqual(keepNextionPages(undefined, { nextion: { pages } }), { nextion: { pages } });
 });

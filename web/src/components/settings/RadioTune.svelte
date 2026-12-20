@@ -14,7 +14,6 @@
   import RadioPicker from '../RadioPicker.svelte';
   import K4H818Card from './K4H818Card.svelte';
   import RadioTimers from './RadioTimers.svelte';
-  import DisplayCard from './DisplayCard.svelte';
   import SwitchRow from './SwitchRow.svelte';
   import ModemCard from './ModemCard.svelte';
   import DialPlanCard from './DialPlanCard.svelte';
@@ -259,6 +258,5 @@
 
 <Confirm bind:open={askSplit} title={TIMESLOTS_CONFIRM_TITLE} message={TIMESLOTS_CONFIRM} confirmLabel="Switch" onconfirm={commit} />
 <RadioTimers onsaved={load} />
-<DisplayCard onsaved={load} />
 
 <p class="mt-4 text-xs text-muted">Receive and transmit levels, the test tone and the AGC are on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>

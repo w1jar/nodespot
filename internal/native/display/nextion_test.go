@@ -125,7 +125,8 @@ func TestNxIdleAndCall(t *testing.T) {
 	}
 	noListening(t, "slot 1", cmds)
 	// Each mode has its page; one without a page of its own uses YSF.
-	for mode, page := range map[string]string{"D-Star": "DStar", "YSF": "YSF", "P25": "P25", "NXDN": "NXDN", "EchoLink": "YSF"} {
+	for mode, page := range map[string]string{"D-Star": "DStar", "YSF": "YSF", "P25": "P25", "NXDN": "NXDN",
+		"M17": "M17", "AllStar": "ASL", "EchoLink": "ECL", "Echo test": "YSF"} {
 		if p = nxCall(c, Call{Callsign: "N1CALL", Mode: mode}); p.Page != page {
 			t.Errorf("%s: page %s, want %s", mode, p.Page, page)
 		}
@@ -293,7 +294,7 @@ func TestNxHang(t *testing.T) {
 		t.Errorf("TS1 hang:\n got %q\nwant %q", cmds, want)
 	}
 	// The other pages: "Listening" and their own status.
-	for mode, w := range map[string]string{"D-Star": "41", "YSF": "81", "P25": "101", "NXDN": "121", "EchoLink": "81"} {
+	for mode, w := range map[string]string{"D-Star": "41", "YSF": "81", "P25": "101", "NXDN": "121", "Echo test": "81"} {
 		call := Call{Callsign: "N0CALL", Mode: mode}
 		if mode == "P25" || mode == "NXDN" {
 			call.TG = 91
@@ -839,5 +840,92 @@ func TestNxIdleMode(t *testing.T) {
 		if got != c.want || len([]rune(got)) > nxPlaceLen {
 			t.Errorf("nxIdleMode(%q, %d) = %q, want %q", c.mode, c.tg, got, c.want)
 		}
+	}
+}
+
+// TestNxMap: each mode's page and boxes come from the map; the L3 status
+// numbers and the DMR page's own boxes only go with the layouts' own pages.
+func TestNxMap(t *testing.T) {
+	c := nxCfg().Nextion
+	c.Layout = LayoutL3
+	// The default ASL page: t0 the caller, t1 the node, no status numbers.
+	call := Call{Callsign: "N0CALL", Kind: NxAllStar, Mode: "AllStar", Dest: "2000", TX: true}
+	cmds, _, _ := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
+	want := []string{"page ASL", "dim=80", `t0.txt="N N0CALL"`, `t1.txt="2000"`}
+	if strings.Join(cmds, "|") != strings.Join(want, "|") {
+		t.Errorf("ASL call:\n got %q\nwant %q", cmds, want)
+	}
+	if h := nxHang(c, call); h.Page != "ASL" || h.Act != 0 || len(h.Cmds) != 1 || h.Cmds[0] != nxSet("t0", "Listening", 0) {
+		t.Errorf("ASL hang: %+v", h)
+	}
+	// Kind wins over the title; P25 and NXDN talk groups read "TG".
+	if p := nxCall(c, Call{Callsign: "N0CALL", Kind: NxNXDN, Mode: "something", Dest: "65000"}); p.Page != "NXDN" || !nxHasKey(p.Cmds, "t1") ||
+		p.Cmds[len(p.Cmds)-1] != nxSet("t1", "TG65000", 123) {
+		t.Errorf("NXDN dest: %+v", p)
+	}
+	// The owner's row: another page and boxes, the name too.
+	c.Pages = map[string]NextionPage{NxEchoLink: {Page: "Link", Caller: "t5", Dest: "t6", Name: "t7", Title: "t8"}}
+	p := nxCall(c, Call{Callsign: "N0CALL", Name: "Pat", Kind: NxEchoLink, Mode: "EchoLink", Dest: "*ECHOTEST*"})
+	want = []string{`t5.txt="R N0CALL"`, `t8.txt="EchoLink"`, `t6.txt="*ECHOTEST*"`, `t7.txt="Pat"`}
+	var got []string
+	for _, k := range p.Cmds {
+		got = append(got, k.Text)
+	}
+	if p.Page != "Link" || p.Act != 0 || p.End != 0 || strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("own row: page %s act %d\n got %q\nwant %q", p.Page, p.Act, got, want)
+	}
+	// A stock page keeps its numbers for the boxes it has, whatever field
+	// is put in them.
+	c.Pages = map[string]NextionPage{NxM17: {Page: "YSF", Caller: "t0", Dest: "t2"}}
+	p = nxCall(c, Call{Callsign: "N0CALL", Kind: NxM17, Dest: "M17-123 B"})
+	if p.Act != 4 || p.Cmds[1] != nxSet("t2", "M17-123 B", 84) || p.Cmds[2] != nxSet("t1", "", 83) {
+		t.Errorf("M17 on YSF: %+v", p)
+	}
+	// DMR on its own page: no alias, no L3 details, no status numbers; with
+	// no TS1 boxes a TS1 call takes the TS2 boxes.
+	c.Pages = map[string]NextionPage{NxDMR: {Page: "DMR2", Caller: "t4", Dest: "t5"}}
+	call = Call{Callsign: "N0CALL", Name: "Pat Doe", TG: 91, Slot: 1, BothSlots: true}
+	cmds, page, sent := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
+	want = []string{"MMDVM.status.val=0", "page DMR2", "dim=80", `t4.txt="2 R N0CALL Pat"`, `t5.txt="TG91"`}
+	if strings.Join(cmds, "|") != strings.Join(want[1:], "|") {
+		t.Errorf("own DMR row:\n got %q\nwant %q", cmds, want[1:])
+	}
+	cmds, _, _ = nxBuild(c, nxHang(c, call), 80, page, sent)
+	if strings.Join(cmds, "|") != `t4.txt="2 Listening"` {
+		t.Errorf("own DMR hang: %q", cmds)
+	}
+}
+
+// TestNextionPageCheck: the names go into the instructions as they are.
+func TestNextionPageCheck(t *testing.T) {
+	for k, p := range DefaultNextionPages {
+		if err := p.Check(k); err != nil {
+			t.Errorf("default %s: %v", k, err)
+		}
+	}
+	if len(DefaultNextionPages) != len(NextionMapModes) {
+		t.Errorf("%d defaults for %d modes", len(DefaultNextionPages), len(NextionMapModes))
+	}
+	bad := map[string]NextionPage{
+		"dstar2":   {Page: "DStar", Caller: "t0"},
+		"ysf":      {Caller: "t0"},
+		"p25":      {Page: "P25"},
+		"nxdn":     {Page: "NX DN", Caller: "t0"},
+		"m17":      {Page: "M17", Caller: `t0.txt="x"`},
+		"allstar":  {Page: "ASL", Caller: "0t"},
+		"echolink": {Page: "ECL", Caller: "t0", Dest: "t0"},
+		"other":    {Page: "YSF", Caller: "t0", Caller1: "t3"},
+		"dmr":      {Page: "DMR", Caller: "t2", Dest1: "t1"},
+	}
+	for k, p := range bad {
+		if err := p.Check(k); err == nil {
+			t.Errorf("%s %+v: no error", k, p)
+		}
+	}
+	if err := (NextionPage{Page: strings.Repeat("p", 30), Caller: "t0"}).Check(NxYSF); err == nil {
+		t.Error("a 30 character page is taken")
+	}
+	if err := (NextionPage{Page: "9", Caller: "t_0", Name: "name1"}).Check(NxYSF); err != nil {
+		t.Errorf("page 9: %v", err)
 	}
 }

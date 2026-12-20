@@ -3,6 +3,7 @@ package node
 import (
 	"errors"
 	"github.com/w1jar/nodespot/internal/radioid"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -15,22 +16,22 @@ func TestDisplayConfigDefaults(t *testing.T) {
 	var nilCfg *DisplayConfig
 	want := display.Config{Type: "oled", Controller: "ssd1306", Bus: 1, Address: 0x3c, Contrast: display.ContrastMedium,
 		Nextion: display.NextionConfig{Baud: 9600, Layout: "standard", Brightness: 50, IdleBrightness: 20, Clock: true, Hang: 20 * time.Second}}
-	if got := nilCfg.Resolved(); got != want {
+	if got := nilCfg.Resolved(); !reflect.DeepEqual(got, want) {
 		t.Errorf("nil: %+v", got)
 	}
-	if got := (&DisplayConfig{}).Resolved(); got != want {
+	if got := (&DisplayConfig{}).Resolved(); !reflect.DeepEqual(got, want) {
 		t.Errorf("empty: %+v", got)
 	}
 	got := (&DisplayConfig{Enabled: true, Controller: "sh1106", Bus: ip(0), Address: "0x3d", Rotate180: true,
 		Brightness: "high", Invert: true, IdleMinutes: 10, IdleAction: "blank"}).Resolved()
 	w := display.Config{Enabled: true, Type: "oled", Nextion: want.Nextion, Controller: "sh1106", Bus: 0, Address: 0x3d, Rotate180: true, Invert: true,
 		Contrast: display.ContrastHigh, IdleAfter: 10 * time.Minute, IdleBlank: true}
-	if got != w {
+	if !reflect.DeepEqual(got, w) {
 		t.Errorf("set: %+v", got)
 	}
 	// A bad value never reaches the hardware.
 	bad := (&DisplayConfig{Controller: "x", Bus: ip(99), Address: "0x10", Brightness: "z", IdleMinutes: -3}).Resolved()
-	if bad != want {
+	if !reflect.DeepEqual(bad, want) {
 		t.Errorf("bad values: %+v", bad)
 	}
 }
@@ -173,12 +174,58 @@ func TestNextionResolved(t *testing.T) {
 		Port: " /dev/ttyUSB0 ", Baud: 115200, Layout: "L2", Brightness: ip(70), IdleBrightness: ip(0), Clock: bp(false), HangSeconds: ip(45)}}
 	got := d.Resolved()
 	w := display.NextionConfig{Port: "/dev/ttyUSB0", Baud: 115200, Layout: "l2", Brightness: 70, IdleBrightness: 0, Clock: false, Hang: 45 * time.Second}
-	if got.Type != "nextion" || got.Nextion != w || !got.Enabled {
+	if got.Type != "nextion" || !reflect.DeepEqual(got.Nextion, w) || !got.Enabled {
 		t.Errorf("got %+v", got)
 	}
-	bad := (&NextionConfig{Baud: 5, Layout: "x", Brightness: ip(101), IdleBrightness: ip(-1), HangSeconds: ip(0)}).Resolved()
-	if bad != (&NextionConfig{}).Resolved() {
+	bad := (&NextionConfig{Baud: 5, Layout: "x", Brightness: ip(101), IdleBrightness: ip(-1), HangSeconds: ip(0),
+		Pages: map[string]display.NextionPage{"ysf": {Page: "YSF"}, "fm": {Page: "FM", Caller: "t0"}}}).Resolved()
+	if !reflect.DeepEqual(bad, (&NextionConfig{}).Resolved()) {
 		t.Errorf("bad values reach the screen: %+v", bad)
+	}
+}
+
+// TestNextionPages: the owner's rows reach the screen whole; a bad row is
+// refused by Validate and left out by Resolved.
+func TestNextionPages(t *testing.T) {
+	row := display.NextionPage{Page: "Link", Caller: "t5", Dest: "t6"}
+	got := (&NextionConfig{Pages: map[string]display.NextionPage{"echolink": row, "m17": {Page: "M 17", Caller: "t0"}}}).Resolved()
+	if !reflect.DeepEqual(got.Pages, map[string]display.NextionPage{"echolink": row}) {
+		t.Errorf("pages: %+v", got.Pages)
+	}
+	for _, c := range []struct {
+		pages map[string]display.NextionPage
+		want  string
+	}{
+		{map[string]display.NextionPage{"echolink": row}, ""},
+		{map[string]display.NextionPage{"m17": {Page: "M17", Caller: `t0.txt`}}, "m17: caller box"},
+		{map[string]display.NextionPage{"fm": row}, `unknown mode "fm"`},
+	} {
+		d := &DisplayConfig{Nextion: &NextionConfig{Pages: c.pages}}
+		errs := d.Nextion.validate(d, nil)
+		switch {
+		case c.want == "" && len(errs) > 0:
+			t.Errorf("%v: %v", c.pages, errs)
+		case c.want != "" && (len(errs) != 1 || !strings.Contains(errs[0].Error(), c.want)):
+			t.Errorf("%v: %v, want %q", c.pages, errs, c.want)
+		}
+	}
+}
+
+// TestNextionKind: a call carries its mode's key and destination.
+func TestNextionKind(t *testing.T) {
+	for m, want := range map[string]string{mode.BM: "dmr", mode.TGIF: "dmr", "dmr:abc": "dmr", mode.AllStar: "allstar",
+		mode.EchoLink: "echolink", mode.M17: "m17", mode.EchoTest: "other", mode.RFOnly: ""} {
+		if got := nextionKind(m); got != want {
+			t.Errorf("%s: %q, want %q", m, got, want)
+		}
+	}
+	c := callFrom(mode.AllStar, "AllStar", mode.Talker{Callsign: "2000"}, &mode.Target{ID: "2001"}, nil)
+	if c.Kind != "allstar" || c.Dest != "2001" {
+		t.Errorf("allstar: %+v", c)
+	}
+	c = callFrom(mode.P25, "P25", mode.Talker{Callsign: "N0CALL", Target: "10200"}, &mode.Target{ID: "91"}, nil)
+	if c.Kind != "p25" || c.Dest != "10200" {
+		t.Errorf("p25: %+v", c)
 	}
 }
 

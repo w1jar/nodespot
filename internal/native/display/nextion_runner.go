@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"sync"
 	"time"
 )
@@ -145,8 +146,8 @@ func (r *NextionRunner) shutdown() {
 
 // onScreen is the call the screen shows, nil when none or when the screen's
 // page is not known (it was drawn again from the start).
-func (r *NextionRunner) onScreen() *Call {
-	if r.shown == nil || r.page != nxModePage(*r.shown) {
+func (r *NextionRunner) onScreen(n NextionConfig) *Call {
+	if r.shown == nil || r.page != nxModePage(n, *r.shown) {
 		return nil
 	}
 	return r.shown
@@ -234,8 +235,8 @@ func (r *NextionRunner) step(now time.Time) {
 		}
 		r.reader.feed(r.scratch[:k])
 	}
-	if n.Layout != r.open.Layout || n.Clock != r.open.Clock {
-		r.sent = nil // another layout: every field again
+	if n.Layout != r.open.Layout || n.Clock != r.open.Clock || !maps.Equal(n.Pages, r.open.Pages) {
+		r.sent = nil // another layout or map: every field again
 	}
 	r.open = n
 
@@ -244,7 +245,7 @@ func (r *NextionRunner) step(now time.Time) {
 	var shown *Call // the call the plan shows
 	hang := false
 	dim := n.IdleBrightness
-	prev := r.onScreen()
+	prev := r.onScreen(n)
 	sentIn := r.sent
 	switch {
 	case testing:

@@ -79,6 +79,10 @@ type NextionConfig struct {
 	// call, before the idle page: 1 to 600 (default 20). It only changes the
 	// screen, never the radio.
 	HangSeconds *int `json:"hangSeconds,omitempty"`
+	// Pages is the owner's map of the modes' pages and boxes, by mode key
+	// (dstar, dmr, ysf, p25, nxdn, m17, allstar, echolink, other); a mode
+	// not in it takes display.DefaultNextionPages. Each row is taken whole.
+	Pages map[string]display.NextionPage `json:"pages,omitempty"`
 }
 
 // DisplayConfig is the display: a small I2C OLED (128x64, SSD1306 or SH1106)
@@ -193,6 +197,15 @@ func (n *NextionConfig) Resolved() display.NextionConfig {
 	}
 	if validNextionHang(n.HangSeconds) && n.HangSeconds != nil {
 		out.Hang = time.Duration(*n.HangSeconds) * time.Second
+	}
+	for k, p := range n.Pages {
+		if p.Check(k) != nil {
+			continue
+		}
+		if out.Pages == nil {
+			out.Pages = map[string]display.NextionPage{}
+		}
+		out.Pages[k] = p
 	}
 	return out
 }
@@ -324,6 +337,18 @@ func (n *NextionConfig) validate(d *DisplayConfig, rc *RadioConfig) []error {
 	}
 	if n.Port != "" && n.Port != display.PortModem && (!filepath.IsAbs(n.Port) || filepath.Clean(n.Port) != n.Port || filepath.Dir(n.Port) != "/dev") {
 		errs = append(errs, fmt.Errorf("display: Nextion port %q must be %q or a serial device in /dev, such as /dev/ttyAMA0", n.Port, display.PortModem))
+	}
+	for _, k := range display.NextionMapModes {
+		if p, ok := n.Pages[k]; ok {
+			if err := p.Check(k); err != nil {
+				errs = append(errs, fmt.Errorf("display: Nextion map: %w", err))
+			}
+		}
+	}
+	for k, p := range n.Pages {
+		if _, ok := display.DefaultNextionPages[k]; !ok {
+			errs = append(errs, fmt.Errorf("display: Nextion map: %w", p.Check(k)))
+		}
 	}
 	if !d.Enabled || d.Type != display.TypeNextion {
 		return errs
@@ -515,6 +540,30 @@ func (s *displaySource) call(modeName, title string, t mode.Talker, target *mode
 	return c
 }
 
+// nextionKind is the Nextion map's key for a mode, "" for one the screen
+// tells by its title.
+func nextionKind(m string) string {
+	switch {
+	case isDMRMode(m):
+		return display.NxDMR
+	case m == mode.YSF:
+		return display.NxYSF
+	case m == mode.P25:
+		return display.NxP25
+	case m == mode.NXDN:
+		return display.NxNXDN
+	case m == mode.M17:
+		return display.NxM17
+	case m == mode.AllStar:
+		return display.NxAllStar
+	case m == mode.EchoLink:
+		return display.NxEchoLink
+	case m == mode.EchoTest:
+		return display.NxOther
+	}
+	return ""
+}
+
 func isDMRMode(m string) bool {
 	return m == mode.BM || mode.IsDMRPlus(m) || m == mode.TGIF || m == mode.Beacon
 }
@@ -535,7 +584,11 @@ func tgNumber(id string) int {
 func callFrom(modeName, title string, t mode.Talker, target *mode.Target, look Lookup) *display.Call {
 	c := &display.Call{
 		Callsign: t.Callsign, Name: t.Name, Place: t.Place, Slot: t.Slot,
-		TX: t.Via != "rf", Since: t.Since, Mode: title,
+		TX: t.Via != "rf", Since: t.Since, Mode: title, Kind: nextionKind(modeName),
+		Dest: t.Target,
+	}
+	if c.Dest == "" && target != nil {
+		c.Dest = target.ID
 	}
 	// AllStar nodes and the echo test are not people; they are left as sent.
 	if look != nil && modeName != mode.AllStar && modeName != mode.EchoTest && (t.ID != 0 || t.Callsign != "") {
