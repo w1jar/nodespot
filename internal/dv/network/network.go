@@ -76,6 +76,14 @@ type CallHeader struct {
 	OrigID uint32
 	// Suffix is the D-Star caller's 4-character MY suffix ("" when none).
 	Suffix string
+	// Keyed is when the radio keyed up an RF call whose header comes
+	// late: an MMDVM hat holds a transmission it joined late until it
+	// knows the caller (docs/MMDVM-NXDN.md). A mode whose link changed
+	// since (a tune, an unlink, a restart, another mode on the radio's
+	// slot) passes the call to no one (mode.ErrLinkChanged): speech held
+	// from before the change never reaches the new link. Zero for a
+	// header sent as the radio keyed up.
+	Keyed time.Time
 }
 
 // Callsign is the callsign of the caller to show: h.Src, or "" when Src is

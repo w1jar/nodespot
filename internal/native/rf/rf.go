@@ -188,6 +188,9 @@ type rfEvent struct {
 type slot struct {
 	n int
 	m mode.FrameMode
+	// linkedAt is when m took the slot: an RF call the radio keyed up
+	// before it (network.CallHeader.Keyed) is not passed to m.
+	linkedAt time.Time
 
 	state  State
 	since  time.Time
@@ -486,6 +489,7 @@ func (e *Endpoint) Link(slotN int, m mode.FrameMode) error {
 		return nil
 	}
 	s.m = m
+	s.linkedAt = now
 	m.SetFrames(true)
 	drain(m.RecvFrames())
 	e.snap(s)
@@ -776,13 +780,24 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 		e.snap(s)
 		return
 	}
+	if !h.Keyed.IsZero() && h.Keyed.Before(s.linkedAt) {
+		// Keyed up before this mode took the slot (a call an MMDVM hat
+		// held for late entry): it goes nowhere, as a mode passes on no
+		// call keyed up before its link changed (mode.ErrLinkChanged).
+		s.rfNet = false
+		e.log.Info("rf: RF call not passed on: the slot's mode changed after the radio keyed up", "slot", s.n, "src", h.SrcID, "tg", h.TG)
+		e.snap(s)
+		return
+	}
 	s.rfNet = true
 	e.log.Info("rf: RF call", "slot", s.n, "src", h.SrcID, "tg", h.TG, "private", h.Private)
 	s.rfGain = e.outShift(s.m)
 	hh := h
 	hh.Slot = s.n
 	if err := s.m.SendHeader(hh); errors.Is(err, mode.ErrCallConsumed) {
-		// The mode took the call for itself (an unlink): nothing is passed on.
+		// The mode took the call for itself (an unlink), or its link
+		// changed after the radio keyed up (mode.ErrLinkChanged): nothing
+		// is passed on.
 		s.rfNet = false
 	} else if err != nil {
 		s.rfNet = false

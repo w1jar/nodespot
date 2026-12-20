@@ -23,10 +23,13 @@ type hatOut interface {
 	open() bool
 	// at is the time of the frame (or timer check) being handled.
 	at() time.Time
+	// timeout is the receive timeout: silence that ends a transmission.
+	timeout() time.Duration
 }
 
 // hatTicker is a hat translator that holds received voice for late entry
-// and must be told when time passes with no frame (hold expiry).
+// and must be told when time passes: on every timer check and before each
+// received frame (hold expiry, and silence that ends a held transmission).
 type hatTicker interface {
 	tick(o hatOut)
 }

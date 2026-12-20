@@ -57,18 +57,21 @@ func (c p25Call) header() network.CallHeader {
 // another format) is held (lateHold), with the LDUs after it, until an
 // LDU1 names the caller; the hold ends with the call starting from unit 0
 // to 0 when it runs out (p25LateHold) or the transmission ends (TDU, lost
-// signal). An LDU2 with nothing before it is ignored.
+// signal, no frame for the receive timeout), and on its own when a header
+// data unit starts the next one (rxControl). An LDU2 with nothing before
+// it is ignored.
 func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 	if lost {
 		p.finish(o)
 		return
 	}
-	nac, duid, ok := p25air.ParseHeader(data)
-	if !ok || (p.nac != P25NACAny && nac != p.nac) {
+	p.hold.heard(o.at())
+	duid, ok := p.duid(data)
+	if !ok {
 		return
 	}
 	switch duid {
-	case p25air.DUIDTDU, p25air.DUIDTDULC:
+	case p25air.DUIDHDU, p25air.DUIDTDU, p25air.DUIDTDULC:
 		p.finish(o)
 	case p25air.DUIDLDU1, p25air.DUIDLDU2:
 		l, ok := p25air.DecodeLDU(data)
@@ -95,6 +98,31 @@ func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 			p.startAnon(o)
 		}
 	}
+}
+
+// rxControl handles a P25_HDR from the modem: a header data unit, which
+// starts a transmission, or a terminator (the firmware sends a TDU this
+// way). With the right NAC, either ends the transmission before it: a
+// held one goes out as a call from unit 0 on its own, never joined to the
+// call that follows. Anything else in it is ignored.
+func (p *p25Hat) rxControl(cmd byte, data []byte, o hatOut) {
+	if cmd != CmdP25Hdr {
+		return
+	}
+	p.hold.heard(o.at())
+	if duid, ok := p.duid(data); ok {
+		switch duid {
+		case p25air.DUIDHDU, p25air.DUIDTDU, p25air.DUIDTDULC:
+			p.finish(o)
+		}
+	}
+}
+
+// duid reads a frame's NID: ok is false unless it decodes and its NAC is
+// the one received.
+func (p *p25Hat) duid(data []byte) (duid byte, ok bool) {
+	nac, duid, ok := p25air.ParseHeader(data)
+	return duid, ok && (p.nac == P25NACAny || nac == p.nac)
 }
 
 // named handles a voice call link control: it starts a held call with its
@@ -134,7 +162,10 @@ func (p *p25Hat) finish(o hatOut) {
 }
 
 func (p *p25Hat) tick(o hatOut) {
-	if p.hold.due(o.at(), p25LateHold) {
+	switch {
+	case p.hold.silent(o.at(), o.timeout()):
+		p.finish(o) // the transmission ended unheard
+	case p.hold.due(o.at(), p25LateHold):
 		p.startAnon(o)
 	}
 }

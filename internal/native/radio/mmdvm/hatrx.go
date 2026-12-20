@@ -25,6 +25,9 @@ func (d *Driver) onHatRX(f Frame) {
 	defer d.rxMu.Unlock()
 	now := time.Now()
 	o := hatRX{d: d, now: now}
+	// Silence before this frame ends what was received before it, held or
+	// not, as the timer would have: the frame cannot join it.
+	d.hatSilenceLocked(o)
 	switch f.Cmd {
 	case lostCmd:
 		d.hat.rx(nil, true, o)
@@ -38,8 +41,13 @@ func (d *Driver) onHatRX(f Frame) {
 		d.rx[1].last = now
 		d.hat.rx(fr, false, o)
 	case CmdP25Hdr:
-		if d.s.Hat == ModeP25 {
-			d.rx[1].last = now // activity only: no header data unit is decoded
+		if c, ok := d.hat.(hatControl); ok && d.s.Hat == ModeP25 {
+			// A header data unit or a terminator (the firmware sends a
+			// TDU this way): it ends the transmission before it.
+			d.rx[1].last = now
+			if fr, ok := hatRXFrame(f.Cmd, f.Payload); ok {
+				c.rxControl(f.Cmd, fr, o)
+			}
 		}
 	case CmdDStarHeader, CmdDStarEOT:
 		if c, ok := d.hat.(hatControl); ok && d.s.Hat == ModeDStar {
@@ -62,6 +70,7 @@ func (d *Driver) onHatRX(f Frame) {
 //     found the frame's sync, 0 when it carries on without), the frame
 //     (YSF 120 bytes, NXDN 48, a P25 LDU 216, a P25 terminator shorter)
 //     and, with SEND_RSSI_DATA, two RSSI bytes after it.
+//   - P25_HDR: a byte in front, then a header data unit or a terminator.
 //
 // Other commands carry no frame and come back as they are. What the host
 // sends the other way is not changed here.
@@ -81,6 +90,13 @@ func hatRXFrame(cmd byte, p []byte) ([]byte, bool) {
 			return nil, false
 		}
 		return fitRSSI(p[1:], NXDNFrameLen)
+	case CmdP25Hdr:
+		// A sync byte, then a header data unit or a terminator (and maybe
+		// RSSI): the NID at its start is all that is read.
+		if len(p) < 2 {
+			return nil, false
+		}
+		return p[1:], true
 	case CmdP25LDU:
 		if len(p) < 2 {
 			return nil, false
@@ -110,6 +126,20 @@ func (o hatRX) open() bool { return o.d.rx[1].active }
 
 func (o hatRX) at() time.Time { return o.now }
 
+func (o hatRX) timeout() time.Duration { return o.d.s.RXTimeout }
+
+// hatSilenceLocked ends a received call, or a hat's held one, that has
+// heard nothing for longer than the receive timeout. checkRXTimeout does
+// the same on the timer.
+func (d *Driver) hatSilenceLocked(o hatRX) {
+	if t, ok := d.hat.(hatTicker); ok {
+		t.tick(o)
+	}
+	if r := &d.rx[1]; r.active && o.now.Sub(r.last) > d.s.RXTimeout {
+		d.endRXLocked(1)
+	}
+}
+
 func (o hatRX) start(h network.CallHeader) { o.startAt(h, o.now) }
 
 func (o hatRX) startAt(h network.CallHeader, since time.Time) {
@@ -129,6 +159,11 @@ func (o hatRX) startAt(h network.CallHeader, since time.Time) {
 	r.active, r.call, r.seq, r.last, r.since = true, d.ids, 0, last, since
 	r.lc = hatLC(h)
 	h.Call, h.Slot = r.call, d.slotNumber(1)
+	if since.Before(o.now) {
+		// Held: the node passes it on only if its link has not changed
+		// since the radio keyed up.
+		h.Keyed = since
+	}
 	d.rxCall = &radio.RXCall{Slot: h.Slot, Src: h.SrcID, Dst: h.TG, Private: h.Private, Since: since}
 	d.monitor(RXEvent{Kind: RXCallStart, Slot: h.Slot, Time: since, Src: h.SrcID, Dst: h.TG, Private: h.Private})
 	d.sinkHeader(h)

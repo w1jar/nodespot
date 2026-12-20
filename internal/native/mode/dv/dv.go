@@ -135,8 +135,12 @@ type Mode struct {
 	dec    chan job
 	frameC chan mode.FrameEvent
 
-	mu       sync.Mutex
-	gen      uint64
+	mu  sync.Mutex
+	gen uint64
+	// linked is when the link last changed (a start, a tune, an unlink, a
+	// stop): an RF call the radio keyed up before it goes nowhere
+	// (network.CallHeader.Keyed).
+	linked   time.Time
 	n        network.Network
 	cancel   context.CancelFunc
 	wg       sync.WaitGroup
@@ -394,6 +398,7 @@ func (m *Mode) Start(context.Context) error {
 	m.gen++
 	gen := m.gen
 	m.n = n
+	m.linked = m.Now()
 	m.loggedIn = !m.d.login
 	switch n.Codec() {
 	case network.CodecAMBE:
@@ -466,6 +471,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	n, in := m.n, m.loggedIn
 	tt := t
 	m.target, m.nt = &tt, nt
+	m.linked = m.Now()
 	if m.perSlot {
 		// Only this slot's tune changes; the other slot stays linked.
 		if m.tunes == nil {
@@ -579,6 +585,7 @@ func (m *Mode) disconnect(ctx context.Context, quiet bool) error {
 	m.target, m.pending = nil, false
 	m.tunes = nil
 	m.held = [3]time.Time{}
+	m.linked = m.Now()
 	in := m.loggedIn
 	m.mu.Unlock()
 	m.cutRX()
@@ -640,6 +647,7 @@ func (m *Mode) disconnectSlot(ctx context.Context, slot int, quiet bool) error {
 		return m.disconnect(ctx, quiet)
 	}
 	delete(m.tunes, slot)
+	m.linked = m.Now()
 	rt := rest.t
 	m.target, m.nt = &rt, rest.nt
 	n, in, pending := m.n, m.loggedIn, m.pending
@@ -690,6 +698,7 @@ func (m *Mode) Stop() error {
 	m.drops = nil
 	m.rx = [3]rxState{}
 	m.gen++
+	m.linked = m.Now()
 	var own *vocoder.MD380
 	if cancel != nil {
 		own = m.own
@@ -1847,7 +1856,25 @@ func (m *Mode) pushFrame(ev mode.FrameEvent) {
 // On D-Star (network.SessionTX) the call belongs to the link session it
 // keyed up in: queued behind a slow encode until after a retune or an
 // unlink, it goes nowhere (the encoder).
+//
+// A header that comes late (h.Keyed, an MMDVM hat's late entry) is
+// refused with mode.ErrLinkChanged when the mode started, tuned or
+// unlinked after the radio keyed up: on any network the speech held from
+// before goes nowhere rather than to the new link.
 func (m *Mode) SendHeader(h network.CallHeader) error {
+	if !h.Keyed.IsZero() {
+		// Keyed up before the link last changed (held for late entry):
+		// the call goes to the link it was keyed on, or nowhere. This
+		// comes before an RF retune, which changes the link for this call.
+		m.mu.Lock()
+		changed := h.Keyed.Before(m.linked)
+		m.mu.Unlock()
+		if changed {
+			m.env.Logger().Info(m.d.name+": RF call not passed on: the link changed after the radio keyed up",
+				"src", h.SrcID, "tg", h.TG)
+			return mode.ErrLinkChanged
+		}
+	}
 	if m.d.name == mode.BM && h.TG == parrotTG {
 		h.Private = true // BrandMeister's Parrot is always a private call
 	}

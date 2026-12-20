@@ -2113,8 +2113,9 @@ func (d *Driver) checkRXTimeout(now time.Time) {
 	d.rxMu.Lock()
 	defer d.rxMu.Unlock()
 	// A hat holding voice for late entry starts the call when the hold
-	// runs out. That comes first, so a held call whose frames stopped
-	// times out in the same check.
+	// runs out, and ends it at once when its frames stopped for longer
+	// than the receive timeout. That comes first, so a held call started
+	// at the end of its hold times out in the same check.
 	if t, ok := d.hat.(hatTicker); ok {
 		t.tick(hatRX{d: d, now: now})
 	}

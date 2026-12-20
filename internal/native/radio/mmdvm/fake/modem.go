@@ -545,6 +545,17 @@ func (m *Modem) InjectP25(frame []byte) error {
 	return m.injectHat(rxP25LDU, full, rxP25Len, true)
 }
 
+// InjectP25Hdr sends P25_HDR (0x30): the firmware's report of a received
+// header data unit (or a terminator, which some firmware sends this way). A
+// sync byte goes in front of the frame, which is sent as it is (up to 216
+// bytes).
+func (m *Modem) InjectP25Hdr(frame []byte) error {
+	if len(frame) == 0 || len(frame) > rxP25Len {
+		return fmt.Errorf("fake: P25 header of %d bytes", len(frame))
+	}
+	return m.injectHat(txP25Hdr, frame, len(frame), true)
+}
+
 // InjectHatLost sends YSF_LOST, NXDN_LOST, P25_LOST or DSTAR_LOST for the mode.
 func (m *Modem) InjectHatLost(mode byte) error {
 	cmd, ok := map[byte]byte{mmdvm.ModeYSF: rxYSFLost, mmdvm.ModeNXDN: rxNXDNLost,

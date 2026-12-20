@@ -175,23 +175,30 @@ func payloadToRF(p [air.PayloadLen]byte) []byte {
 // with neither is held (lateHold) until a VCALL names the caller: in a
 // FACCH1, or assembled from the SACCH of a whole superframe. The hold ends
 // with the call starting from unit 0 to 0 when it runs out
-// (nxdnLateHold), or the transmission ends (TX release, lost signal), or a
-// call header shows a new transmission began; the held voice is never
-// given to a call that header starts.
+// (nxdnLateHold), or the transmission ends (TX release, lost signal, no
+// frame for the receive timeout), or a call header shows a new
+// transmission began; the held voice is never given to a call that header
+// starts.
 func (n *nxdnHat) rx(data []byte, lost bool, o hatOut) {
 	if lost {
 		n.finish(o)
 		return
 	}
+	n.hold.heard(o.at())
 	if len(data) != air.FrameBytes {
+		n.sacch.reset()
 		return
 	}
 	p, ok := rfToPayload(data)
 	if !ok {
+		// A frame that does not decode may be a part of the SACCH that
+		// was lost: the parts after it are not joined to those before.
+		n.sacch.reset()
 		return
 	}
 	pr, err := air.ParsePayload(p[:])
 	if err != nil {
+		n.sacch.reset()
 		return
 	}
 	switch pr.Kind {
@@ -199,7 +206,7 @@ func (n *nxdnHat) rx(data []byte, lost bool, o hatOut) {
 		n.sacch.reset()
 		n.header(nxdnCallOf(pr.L3), o)
 	case air.KindVoice:
-		sl3, sok := n.sacch.add(pr.SACCH, pr.SACCHOK)
+		sl3, sok := n.sacch.add(o.at(), pr.SACCH, pr.SACCHOK)
 		switch {
 		case pr.HasL3 && pr.L3.Type() == air.MsgVCall:
 			// A FACCH1 (CRC-12): the voice of the other half still goes out.
@@ -298,7 +305,10 @@ func (n *nxdnHat) finish(o hatOut) {
 }
 
 func (n *nxdnHat) tick(o hatOut) {
-	if n.hold.due(o.at(), nxdnLateHold) {
+	switch {
+	case n.hold.silent(o.at(), o.timeout()):
+		n.finish(o) // the transmission ended unheard
+	case n.hold.due(o.at(), nxdnLateHold):
 		n.startAnon(o)
 	}
 }

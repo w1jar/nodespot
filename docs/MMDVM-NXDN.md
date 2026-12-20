@@ -60,12 +60,18 @@ node that loads such a file anyway runs DMR.
    half's voice still goes out). A voice frame with neither is held, with
    the frames after it, until a VCALL names the caller: in a FACCH1, or read
    from the SACCH of a whole superframe (parts 1/4 to 4/4 in order, each CRC
-   good, one RAN; anything else drops the parts read so far). The call then
+   good, one RAN; anything else drops the parts read so far, as does a
+   frame that does not decode or a part more than 120 ms after the one
+   before, since parts either side of a gap may be two callers'). The call then
    starts with the caller and the held voice goes out at once, so the
    network gets one call. Joining at part 2/4 waits longest, 480 ms; 560 ms
    leaves one frame for the modem and serial link to be late. If the hold
-   runs out, or the transmission ends (TX release, `NXDN_LOST`, silence)
-   first, the call starts as unit 0 to 0 with the held voice. A caller named
+   runs out, or the transmission ends (TX release, `NXDN_LOST`, or no frame
+   for longer than the receive timeout, found by the timer or by the next
+   frame) first, the call starts as unit 0 to 0 with the held voice. A
+   held call's header carries when the radio keyed up (`Keyed`): if the
+   link changed since (a tune, an unlink, a restart, another mode on the
+   radio's slot), the call goes nowhere, not to the new reflector. A caller named
    later in a call from unit 0 is given to that call in place: same call
    number and voice, no second header (the network keeps unit 0), and the
    last call shows the caller. A call header while voice is held, or while
@@ -111,7 +117,14 @@ node that loads such a file anyway runs DMR.
   (`TestNXDNRXLateIdentity`); a header during a hold or a call from unit 0
   starts a separate call (`TestNXDNRXHeaderEndsUnnamed`); lost, TX release
   and silence during a hold give a call from unit 0 with all the voice
-  (`TestNXDNRXHeldThenEnds`).
+  (`TestNXDNRXHeldThenEnds`); silence longer than the receive timeout but
+  shorter than the hold splits two transmissions, by the timer or the next
+  frame (`TestNXDNRXHeldSilence`); SACCH parts either side of frames that
+  do not decode or of a gap are not joined (`TestNXDNRXSACCHBroken`). A held
+  call carries its key-up time, a call started at once none
+  (`TestHatRXKeyed`); a call keyed before a retune, relink or mode change on
+  the slot is passed to no one (`TestRFCallKeyedBeforeLinkChange`,
+  `TestRFCallKeyedBeforeModeLinked`).
 - TX of eight AMBE frames gives header, two voice frames and a release frame
   that decode back to the same AMBE bytes and call IDs.
 

@@ -90,8 +90,11 @@ node that loads such a file anyway runs DMR.
    up to 450 ms: link control comes every 360 ms (LDU1, LDU2, LDU1), and 90
    ms is left for the modem and serial link to be late. The call then starts
    with the caller and the held voice (up to 27 frames) goes out at once. If
-   the hold runs out, or the transmission ends (TDU, `P25_LOST`, silence)
-   first, the call starts as unit 0 to 0 with the held voice; a caller named
+   the hold runs out, or the transmission ends (TDU, `P25_LOST`, a header
+   data unit or terminator reported as `P25_HDR`, or no frame for longer
+   than the receive timeout) first, the call starts as unit 0 to 0 with the
+   held voice. Its header carries when the radio keyed up (`Keyed`): if the
+   link changed since, the call goes nowhere. A caller named
    later is given to that call in place (same call number and voice, no
    second header, the last call shows the caller). Before 1.8.0 such a call
    started as unit 0 and was split in two when the caller turned up. Before 1.8.0 every format was read as a group call, so a
@@ -101,7 +104,10 @@ node that loads such a file anyway runs DMR.
    lost does not carry its destination into the next; before 1.8.0 only a
    new source did. An LDU2 with no LDU1
    before it is ignored. A TDU, TDU with link control or `P25_LOST` ends the
-   call.
+   call, and so does a header data unit: it starts a new transmission, even
+   from the same caller. `P25_HDR` (an HDU, or a terminator some firmware
+   sends this way) is checked for the NAC and read the same way; before
+   1.8.0 it only counted as activity.
 9. **Simplex, one mode in SET_CONFIG, transmit inhibited by the node**, as for the
    other hat modes. `P25Level` is a driver setting and not exposed yet.
 
@@ -127,7 +133,13 @@ node that loads such a file anyway runs DMR.
   caller give one call with all 36 frames, also at the real 180 ms pace
   (`TestP25RXLateEntry`); a caller named after the hold ran out keeps the
   call (`TestP25RXLateIdentity`); lost, TDU and silence during a hold give a
-  call from unit 0 with all the voice (`TestP25RXHeldThenEnds`).
+  call from unit 0 with all the voice (`TestP25RXHeldThenEnds`); silence
+  longer than the receive timeout but shorter than the hold splits two
+  transmissions (`TestP25RXHeldSilence`); an HDU, TDU or TDULC as `P25_HDR`
+  splits a held or a running call, one with another NAC does not
+  (`TestP25RXHeaderSplits`); a held call is passed to no one if the link
+  changed after it keyed up (`TestHatRXKeyed`,
+  `TestRFCallKeyedBeforeLinkChange`).
 - An explicit NAC 0 is kept: NAC 0 calls pass, 0x293 calls are filtered and
   transmitted frames carry NAC 0 (`TestP25NACZeroIsKept`).
 - TX: 18 IMBE frames give an LDU1, an LDU2 and a TDU that decode back to the same
