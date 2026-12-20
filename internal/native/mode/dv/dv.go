@@ -471,6 +471,12 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.SetTarget(&tt)
 	m.SetNote("")
 	if !in {
+		if _, ok := n.(network.Camper); ok && m.ipsc3 && !nt.Private {
+			// IPSC3: the client learns the new target now (it sends nothing
+			// before the login), so after the login it does not link the
+			// one this tune replaced; onLogin sends this one.
+			_ = n.Tune(ctx, nt)
+		}
 		m.SetState(mode.StateConnecting, "waiting for login", "")
 		return nil
 	}
@@ -1774,7 +1780,8 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 	// A Beacon room is busy with someone else's speech nearly all the time, so a radio's key-up on another
 	// room's number dials it even while a call is received (the local call wins; Connect cuts the received one).
 	// On IPSC3 an unlink unlinks then too: the server does not know TG 4000, so passed on it would only be
-	// answered "not a valid talkgroup" (elsewhere the master unlinks on 4000 itself).
+	// answered "not a valid talkgroup" (elsewhere the master unlinks on 4000 itself). On a hat this is a
+	// network call not on the air yet: once it is, the RF endpoint refuses every key-up as busy.
 	if m.n == nil || m.pending || !m.loggedIn || (m.rx[m.rxKey(h.Slot)].on && m.d.name != mode.Beacon && !(unlink && m.ipsc3)) {
 		m.mu.Unlock()
 		return false, nil

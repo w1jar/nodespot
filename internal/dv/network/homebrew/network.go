@@ -138,6 +138,12 @@ type Net struct {
 	linkGap time.Duration
 	keyEnd  [3]time.Time
 	now     func() time.Time
+	// fresh marks, per rx index, a tune made while not logged in (IPSC3)
+	// that changes the link: the operator's own, which the mode sends after
+	// the login. relink() leaves it to the mode, so the talkgroup it
+	// replaced is not linked again first and the new one is not linked
+	// twice. A tune to the talkgroup still linked is relink()'s as before.
+	fresh [3]bool
 
 	relogin chan struct{} // a planned reconnect (DMR - Other retune), capacity 1
 	settle  chan struct{} // open while a planned reconnect is not yet linked again (guarded by mu)
@@ -776,11 +782,12 @@ func (n *Net) relink() {
 	sts := n.statics
 	keep := links[:0]
 	for _, l := range links {
-		if n.relinkLocked(l.slot, l.t) {
+		if n.relinkLocked(l.slot, l.t) && !n.fresh[n.rxKey(l.slot)] {
 			keep = append(keep, l)
 		}
 	}
 	links = keep
+	n.fresh = [3]bool{}
 	n.mu.Unlock()
 	if !n.kerchunk {
 		return
@@ -853,6 +860,9 @@ func (n *Net) tune(ctx context.Context, t ctl.Target, again bool) error {
 	}
 	n.target = &tt
 	slot := n.slot
+	if n.ipsc3 && !n.ready {
+		n.fresh[n.rxKey(slot)] = !t.Private && !n.liveLocked(slot, t.TG)
+	}
 	n.gone[n.rxKey(slot)] = goneTG{}
 	n.hang[n.rxKey(slot)] = hangTG{}
 	if n.dualSlot && slot != 1 && slot != 2 {
