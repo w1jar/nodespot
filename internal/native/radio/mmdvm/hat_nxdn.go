@@ -24,8 +24,8 @@ type nxdnHat struct {
 	ran int
 	log *slog.Logger
 
-	rxOn  bool
-	rxSrc uint16
+	rxOn   bool
+	rxCall nxdnCall // the units of the call on the air
 
 	l3  air.Layer3
 	pos int
@@ -35,7 +35,15 @@ type nxdnHat struct {
 func (n *nxdnHat) codec() network.Codec { return network.CodecAMBE }
 func (n *nxdnHat) size() int            { return 7 }
 func (n *nxdnHat) space(s Status) int   { return s.NXDNSpace }
-func (n *nxdnHat) rxReset()             { n.rxOn, n.rxSrc = false, 0 }
+func (n *nxdnHat) rxReset()             { n.rxOn, n.rxCall = false, nxdnCall{} }
+
+// nxdnCall is who a call is from and to. A VCALL that names another call (a
+// new caller, destination or call type) means the old call's TX release was
+// lost: it ends the old call and starts the new one.
+type nxdnCall struct {
+	src, dst uint16
+	group    bool
+}
 
 func getBitN(p []byte, i int) bool { return p[i>>3]&(0x80>>uint(i&7)) != 0 }
 func setBitN(p []byte, i int, b bool) {
@@ -169,7 +177,7 @@ func (n *nxdnHat) rx(data []byte, lost bool, o hatOut) {
 	startCall := func(src, dst uint16, group bool) {
 		o.start(network.CallHeader{Src: strconv.Itoa(int(src)), SrcID: uint32(src),
 			TG: uint32(dst), Private: !group})
-		n.rxOn, n.rxSrc = true, src
+		n.rxOn, n.rxCall = true, nxdnCall{src, dst, group}
 	}
 	voice := func() {
 		for _, f := range pr.Frames {
@@ -177,9 +185,9 @@ func (n *nxdnHat) rx(data []byte, lost bool, o hatOut) {
 		}
 	}
 	// vcall starts the call of a VCALL message (a header, or a FACCH1
-	// stolen from a voice frame), ending a call from another unit first.
+	// stolen from a voice frame), ending another call first.
 	vcall := func(l3 air.Layer3) {
-		if n.rxOn && n.rxSrc != l3.Src() {
+		if n.rxOn && n.rxCall != (nxdnCall{l3.Src(), l3.Dst(), l3.IsGroup()}) {
 			o.end()
 		}
 		if !n.rxOn {

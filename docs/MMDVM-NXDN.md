@@ -57,8 +57,10 @@ node that loads such a file anyway runs DMR.
 6. **Late entry takes the units from a FACCH1 voice call message, else unit 0.**
    A voice frame with no call running starts one from a voice call (VCALL)
    message in a stolen FACCH1 half whose CRC is good, and the other half's
-   voice still goes out; a VCALL from another unit ends the running call
-   first, as a header does. With no VCALL the call starts as unit 0 to 0: the
+   voice still goes out; a VCALL for another call (another source,
+   destination or group/private type) ends the running call first, as a
+   header does, so a call whose TX release was lost does not carry its
+   destination into the next one. Before 1.8.0 only a new source did. With no VCALL the call starts as unit 0 to 0: the
    source also sits in the SACCH superframe, which is not assembled. Reason:
    the FACCH1 message comes in one frame and is CRC-checked; assembling four
    SACCH segments adds state for a case that needs the air to prove it

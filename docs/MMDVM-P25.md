@@ -87,7 +87,11 @@ node that loads such a file anyway runs DMR.
    (a call with no voice call format starts as unit 0 to 0, as with a damaged
    link control) and does not replace the caller of a running call; its voice
    still plays. Before 1.8.0 every format was read as a group call, so a
-   channel grant mid-call showed a made-up caller. An LDU2 with no LDU1
+   channel grant mid-call showed a made-up caller. A voice call link control
+   for another call (another source, destination or group/private type) ends
+   the running call and starts the new one, so a call whose terminator was
+   lost does not carry its destination into the next; before 1.8.0 only a
+   new source did. An LDU2 with no LDU1
    before it is ignored. A TDU, TDU with link control or `P25_LOST` ends the
    call.
 9. **Simplex, one mode in SET_CONFIG, transmit inhibited by the node**, as for the

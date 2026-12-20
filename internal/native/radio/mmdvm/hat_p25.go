@@ -22,8 +22,8 @@ type p25Hat struct {
 	nac uint16
 	log *slog.Logger
 
-	rxOn  bool
-	rxSrc uint32
+	rxOn   bool
+	rxCall p25Call // the units of the call on the air
 
 	lc    [p25air.LCLen]byte
 	voice [][11]byte
@@ -33,7 +33,15 @@ type p25Hat struct {
 func (p *p25Hat) codec() network.Codec { return network.CodecIMBE }
 func (p *p25Hat) size() int            { return p25.IMBELen }
 func (p *p25Hat) space(s Status) int   { return s.P25Space }
-func (p *p25Hat) rxReset()             { p.rxOn, p.rxSrc = false, 0 }
+func (p *p25Hat) rxReset()             { p.rxOn, p.rxCall = false, p25Call{} }
+
+// p25Call is who a call is from and to. A link control that names another
+// call (a new caller, destination or call type) means the old call's
+// terminator was lost: it ends the old call and starts the new one.
+type p25Call struct {
+	src, dst uint32
+	priv     bool
+}
 
 func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 	if lost {
@@ -58,12 +66,13 @@ func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 		}
 		if duid == p25air.DUIDLDU1 {
 			src, dst, priv, known := voiceLC(l)
-			if p.rxOn && known && src != p.rxSrc {
+			c := p25Call{src, dst, priv}
+			if p.rxOn && known && c != p.rxCall {
 				o.end()
 			}
 			if !p.rxOn {
 				o.start(network.CallHeader{Src: strconv.FormatUint(uint64(src), 10), SrcID: src, TG: dst, Private: priv})
-				p.rxOn, p.rxSrc = true, src
+				p.rxOn, p.rxCall = true, c
 			}
 		}
 		if !p.rxOn {

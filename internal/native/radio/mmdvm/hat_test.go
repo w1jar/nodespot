@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1187,5 +1188,135 @@ func TestDStarTXInhibited(t *testing.T) {
 	h, _ := dstarStart(t, true)
 	if err := h.d.StartTX(network.CallHeader{Call: 1}); !errors.Is(err, mmdvm.ErrTXInhibited) {
 		t.Errorf("StartTX on a receive-only hat: %v", err)
+	}
+}
+
+// ---- missed terminators ----
+
+// rxCall is one received call as the sink saw it.
+type rxCall struct {
+	src, dst uint32
+	priv     bool
+	voices   int
+}
+
+// rxCalls reads n whole calls (header, voice, end) from the sink. Each call
+// must have its own call number.
+func rxCalls(t *testing.T, h *harness, n int) []rxCall {
+	t.Helper()
+	var got []rxCall
+	seen := map[uint64]bool{}
+	for len(got) < n {
+		hd := h.s.expect(t, h.ctx, "header")
+		if seen[hd.call] {
+			t.Fatalf("call number %d used again", hd.call)
+		}
+		seen[hd.call] = true
+		c := rxCall{src: hd.h.SrcID, dst: hd.h.TG, priv: hd.h.Private}
+		for {
+			e := h.s.next(t, h.ctx)
+			if e.call != hd.call {
+				t.Fatalf("%s event of call %d inside call %d", e.kind, e.call, hd.call)
+			}
+			if e.kind == "end" {
+				break
+			}
+			c.voices++
+		}
+		got = append(got, c)
+	}
+	return got
+}
+
+// When a call's TX release is lost and the same radio starts another call
+// before the receive timeout, a VCALL naming another destination or call
+// type ends the old call and starts the new one. The same VCALL again
+// (a repeated header, or a FACCH1 in a voice frame) keeps the call.
+func TestNXDNRXMissedRelease(t *testing.T) {
+	var f [4][7]byte
+	a := air.NewVCall(1997, 2002, true)
+	for _, c := range []struct {
+		name string
+		next air.Layer3
+		want []rxCall
+	}{
+		{"same call", a, []rxCall{{1997, 2002, false, 8}}},
+		{"another talkgroup", air.NewVCall(1997, 3003, true), []rxCall{{1997, 2002, false, 4}, {1997, 3003, false, 4}}},
+		{"group to private", air.NewVCall(1997, 2002, false), []rxCall{{1997, 2002, false, 4}, {1997, 2002, true, 4}}},
+		{"another talkgroup, private", air.NewVCall(1997, 3003, false), []rxCall{{1997, 2002, false, 4}, {1997, 3003, true, 4}}},
+		{"another caller", air.NewVCall(1998, 2002, true), []rxCall{{1997, 2002, false, 4}, {1998, 2002, false, 4}}},
+	} {
+		for _, how := range []string{"header", "FACCH1"} {
+			t.Run(c.name+" by "+how, func(t *testing.T) {
+				h, _ := hatStart(t, mmdvm.ModeNXDN, true)
+				ps := [][air.PayloadLen]byte{air.BuildHeader(a, 0), air.BuildVoice(a, 0, 0, f)}
+				if how == "header" {
+					ps = append(ps, air.BuildHeader(c.next, 0), air.BuildVoice(c.next, 0, 0, f))
+				} else {
+					// The stolen half carries the VCALL; the other two
+					// voice frames are kept, so a full frame follows to
+					// make four.
+					ps = append(ps, stolenVoice(c.next, 0, f), stolenVoice(c.next, 1, f))
+				}
+				ps = append(ps, air.BuildHeader(c.next.TxRel(), 0))
+				for _, p := range ps {
+					if err := h.m.InjectNXDN(mmdvm.PayloadToRF(p)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				got := rxCalls(t, h, len(c.want))
+				if !slices.Equal(got, c.want) {
+					t.Errorf("calls %+v, want %+v", got, c.want)
+				}
+				l := h.d.Status().LastRXCall
+				w := c.want[len(c.want)-1]
+				if l == nil || l.Src != w.src || l.Dst != w.dst || l.Private != w.priv {
+					t.Errorf("last call %+v, want %+v", l, w)
+				}
+			})
+		}
+	}
+}
+
+// The same for P25: an LDU1 whose voice link control names another
+// destination or call type ends the call whose terminator was lost.
+func TestP25RXMissedTerminator(t *testing.T) {
+	nac := uint16(mmdvm.DefaultP25NAC)
+	ldu1 := func(lc []byte, base int) []byte {
+		return p25air.EncodeLDU(nac, p25air.DUIDLDU1, p25Voice(base), lc, [2]byte{})
+	}
+	ldu2 := func(base int) []byte {
+		return p25air.EncodeLDU(nac, p25air.DUIDLDU2, p25Voice(base), make([]byte, p25air.ESLen), [2]byte{})
+	}
+	grp, unit := p25LC(1234567, 2002, false), p25LC(1234567, 2002, true)
+	for _, c := range []struct {
+		name        string
+		first, next []byte
+		want        []rxCall
+	}{
+		{"same call", grp, grp, []rxCall{{1234567, 2002, false, 36}}},
+		{"another talkgroup", grp, p25LC(1234567, 3003, false), []rxCall{{1234567, 2002, false, 18}, {1234567, 3003, false, 18}}},
+		{"group to private", grp, unit, []rxCall{{1234567, 2002, false, 18}, {1234567, 2002, true, 18}}},
+		{"private to group", unit, grp, []rxCall{{1234567, 2002, true, 18}, {1234567, 2002, false, 18}}},
+		{"another unit, private", grp, p25LC(1234567, 3003, true), []rxCall{{1234567, 2002, false, 18}, {1234567, 3003, true, 18}}},
+		{"another caller", grp, p25LC(7654321, 2002, false), []rxCall{{1234567, 2002, false, 18}, {7654321, 2002, false, 18}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, _ := hatStart(t, mmdvm.ModeP25, true)
+			for _, fr := range [][]byte{ldu1(c.first, 0), ldu2(9), ldu1(c.next, 18), ldu2(27), p25air.EncodeTDU(nac)} {
+				if err := h.m.InjectP25(fr); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got := rxCalls(t, h, len(c.want))
+			if !slices.Equal(got, c.want) {
+				t.Errorf("calls %+v, want %+v", got, c.want)
+			}
+			l := h.d.Status().LastRXCall
+			w := c.want[len(c.want)-1]
+			if l == nil || l.Src != w.src || l.Dst != w.dst || l.Private != w.priv {
+				t.Errorf("last call %+v, want %+v", l, w)
+			}
+		})
 	}
 }
