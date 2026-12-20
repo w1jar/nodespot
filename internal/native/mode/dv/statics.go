@@ -267,7 +267,7 @@ func (x *extras) fragment(f string, inMaster bool) error {
 		x.ts = append(x.ts, Static{Slot: slot, TG: tg})
 		return nil
 	}
-	if inMaster {
+	if inMaster || ipsc3Opts[strings.ToLower(k)] {
 		x.master = append(x.master, k+"="+v)
 	} else {
 		x.client = append(x.client, k+"="+v)

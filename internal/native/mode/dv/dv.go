@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
@@ -199,6 +201,15 @@ type Mode struct {
 	netCalls    [8]idPair
 	netCallN    int
 	noTuneNoted bool
+	// ipsc3 is set for a DMR+ connection to an IPSC3 server (ipsc3.go),
+	// srv is what is known of the server, looked up again now and then
+	// (srvAt); campAt and campNote are campCheck's last look and the note
+	// it set.
+	ipsc3    bool
+	srv      atomic.Pointer[mode.IPSC3Server]
+	srvAt    time.Time
+	campAt   time.Time
+	campNote string
 }
 
 // rxState is one received network call.
@@ -297,6 +308,10 @@ func New(name string, env mode.Env, s mode.Settings, opt Options) (*Mode, error)
 		netEv: make(chan netEvent, 512), enc: make(chan job, 64), dec: make(chan job, 64),
 		frameC: make(chan mode.FrameEvent, 256)}
 	m.dynamic = d.homebrewBM(env, s) || d.bmMaster(env, s)
+	if srv, ok := d.ipsc3(env, s); ok {
+		m.ipsc3 = true
+		m.srv.Store(&srv)
+	}
 	m.perSlot = env.RFBothSlots && env.RFSlot == 0 && d.login && d.target == targetTG
 	title := d.title
 	if env.Title != "" && mode.IsDMRPlus(name) {
@@ -350,6 +365,7 @@ func (m *Mode) Start(context.Context) error {
 		ss.OnUnwanted(m.unwanted)
 		ss.SetStatics(m.staticsLocked())
 	}
+	m.campTimeouts(n)
 	// A call with speech on a tuned static (any TGIF tune) restarts its hold.
 	if st, ok := n.(network.SpeechTeller); ok {
 		st.OnSpeechCall(func(slot int, tg uint32) { m.heardSpeech(n, slot, tg) })
@@ -394,6 +410,11 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		t.Slot = m.env.RFSlot // one slot only: a target's own slot does not count
 	}
 	if m.perSlot && t.Slot != 1 && t.Slot != 2 {
+		if tg, err := strconv.ParseUint(strings.TrimSpace(t.ID), 10, 32); err == nil && m.ipsc3Slot(uint32(tg)) != 0 {
+			t.Slot = m.ipsc3Slot(uint32(tg)) // IPSC3: the talkgroup's own slot
+		}
+	}
+	if m.perSlot && t.Slot != 1 && t.Slot != 2 {
 		// No slot named: the slot tuned last, else TS2.
 		m.mu.Lock()
 		t.Slot = 2
@@ -408,6 +429,9 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	}
 	if _, msg := m.slotBlock(nt.TG, nt.Private, nt.Slot); msg != "" && m.d.target == targetTG {
 		return &mode.SlotBlockedError{Msg: msg}
+	}
+	if msg := m.ipsc3Refuse(nt.TG, nt.Private); msg != "" {
+		return fmt.Errorf("%s: %s", m.d.title, msg)
 	}
 	if t.Name == "" {
 		t.Name = nt.Name
@@ -476,6 +500,9 @@ func describe(t mode.Target) string {
 // tgName is the name the talkgroup lists give tg on this mode's network (the
 // BrandMeister, TGIF and Beacon modes only); "" when unknown.
 func (m *Mode) tgName(tg string) string {
+	if n, err := strconv.ParseUint(tg, 10, 32); err == nil && m.ipsc3 {
+		return m.ipsc3TGName(uint32(n))
+	}
 	if m.env.TGName == nil || (m.d.name != mode.BM && m.d.name != mode.TGIF && m.d.name != mode.Beacon) {
 		return ""
 	}
@@ -1407,6 +1434,8 @@ func (m *Mode) housekeeping() {
 	}
 	lapsed := m.lapsedLocked(now)
 	m.mu.Unlock()
+	m.refreshServer(now)
+	m.campCheck(now)
 	for _, k := range rxStale {
 		m.endRXKey(k, true)
 	}
@@ -1687,8 +1716,14 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 	if !m.d.login || h.TG == 0 || h.TG == parrotTG {
 		return false, nil
 	}
-	if h.Private && h.TG != unlinkTG {
+	if h.Private && !m.isUnlinkTG(h.TG) {
 		return false, nil // a private call retunes nothing; only the unlink is the node's
+	}
+	if msg := m.ipsc3Refuse(h.TG, h.Private); msg != "" {
+		// Not passed on: the server would only answer "not a valid talkgroup".
+		m.env.Logger().Info(m.d.name+": "+msg, "src", h.SrcID)
+		m.SetNote(msg)
+		return false, mode.ErrCallConsumed
 	}
 	if m.d.name == mode.Beacon && h.TG == ctl.BeaconTalkTG && !h.Private {
 		return false, nil // TG 9 is where a Beacon node talks: the room stays as it is
@@ -1719,9 +1754,9 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 		rslot = h.Slot
 	}
 
-	if h.TG == unlinkTG {
+	if m.isUnlinkTG(h.TG) {
 		if from != nil {
-			log.Info(m.d.name+": unlinked from RF (TG 4000)", "from", fromName(from))
+			log.Info(m.d.name+": unlinked from RF (TG "+strconv.FormatUint(uint64(h.TG), 10)+")", "from", fromName(from))
 			if err := m.DisconnectSlot(context.Background(), rslot); err != nil {
 				return false, err
 			}

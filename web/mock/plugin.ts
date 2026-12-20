@@ -1028,6 +1028,7 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           if (!items) return err(res, 503, 'no_list: the list is not available on this node yet', 'hostlists_unavailable');
           return json(res, 200, { mode, items, etag: 'mock' });
         }
+        if (p === '/ipsc3' && m === 'GET') return json(res, 200, { servers: [{ id: 'ipsc3-vkdmr', name: 'VKDMR', hosts: ['ipsc3.vkdmr.com', '44.136.160.146'], talkgroups: [{ tg: 1, name: 'World Wide', slot: 1, campTimeout: 90 }, { tg: 5, name: 'News Broadcast', slot: 1, campTimeout: 300 }, { tg: 505, name: 'Example Call Channel', slot: 2, static: true, campTimeout: 90 }, { tg: 530, name: 'Example Listen Only', slot: 1, listenOnly: true, campTimeout: 90 }] }] });
         if (p === '/hostlists/status' && m === 'GET') return json(res, 200, hostListsStatus());
         if (p === '/hostlists/refresh' && m === 'POST') {
           if (hostListsNext > Date.now()) return err(res, 409, 'the lists were refreshed a moment ago', 'hostlists_busy');

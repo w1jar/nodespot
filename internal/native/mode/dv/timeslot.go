@@ -50,7 +50,10 @@ func (m *Mode) arbitrates() bool {
 // drops after a while (BrandMeister over Homebrew and DMR+, ctl.ModeDMR).
 // TGIF keeps a link until it is changed or unlinked, with no timeout: its
 // tune comes back on activation like the other modes' targets.
-func (m *Mode) dynamicTunes() bool { return m.cfg.Mode == ctl.ModeDMR }
+//
+// An IPSC3 tune does not lapse either: its link drops after seconds, and the
+// client links it again at the next key-up (ipsc3.go).
+func (m *Mode) dynamicTunes() bool { return m.cfg.Mode == ctl.ModeDMR && !m.ipsc3 }
 
 // StartsOpen is mode.OpenStarter: a mode with dynamic tunes starts with
 // nothing tuned, as after a tune lapses.

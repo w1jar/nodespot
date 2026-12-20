@@ -1,0 +1,245 @@
+package dv
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/native/mode"
+)
+
+// IPSC3 masters (mode.IPSC3Server; the client side is in
+// internal/dv/network/homebrew/ipsc3.go). A DMR+ connection whose master is
+// an IPSC3 server, by its address or by the Server setting, logs in with the
+// ipsc3 option. The mode then:
+//
+//   - tells the client the server's call channel as the only static, and
+//     sends no TS1_n/TS2_n statics in the login (IPSC3 ignores them);
+//   - never lets a dynamic tune lapse (the client links it again at the next
+//     key-up); a note on the card says when its link has timed out;
+//   - takes TG 400 from the radio as the unlink, like TG 4000 elsewhere;
+//   - refuses a talkgroup the server's list does not have;
+//   - on both slots of a duplex hat, tunes a talkgroup on its own slot.
+
+// KeyServer is the DMR+ connection's Server setting: ServerAuto, ServerIPSC3
+// or ServerIPSC2.
+const KeyServer = "server"
+
+// The choices of the Server setting.
+const (
+	ServerAuto  = ""      // IPSC3 when the address is a known IPSC3 server
+	ServerIPSC3 = "ipsc3" // an IPSC3 server the node does not know
+	ServerIPSC2 = "ipsc2" // DMR+ IPSC2 or another master, never IPSC3
+)
+
+var serverField = mode.Field{Key: KeyServer, Label: "Server software", Kind: mode.FieldSelect, Advanced: true,
+	Options: []string{ServerAuto, ServerIPSC3, ServerIPSC2}, Default: ServerAuto,
+	OptionLabels: map[string]string{ServerAuto: "Automatic", ServerIPSC3: "IPSC3", ServerIPSC2: "DMR+ IPSC2 or other"},
+	Help: "IPSC3 servers (VKDMR, ZL, UK, US, FreeDMR-UK) link a talkgroup at your first key-up on it and drop it after a minute or two without voice; " +
+		"nodespot then links it again before your next over. Automatic knows the IPSC3 servers by their address. Pick IPSC3 for one it does not know."}
+
+// ipsc3Opts are the login OPTIONS an IPSC3 server reads. Typed in Extra
+// network options without "options=", they still go to the master.
+var ipsc3Opts = map[string]bool{"forcedmo": true, "scaninclude": true, "scanexclude": true, "talkeralias": true, "dashboardtoken": true}
+
+// ipsc3 is the IPSC3 server the settings s log in to, if any.
+func (d def) ipsc3(env mode.Env, s mode.Settings) (mode.IPSC3Server, bool) {
+	if d.ctlMode != ctl.ModeDMR || !mode.IsDMRPlus(d.name) {
+		return mode.IPSC3Server{}, false
+	}
+	pick := strings.ToLower(strings.TrimSpace(s.Get(KeyServer, ServerAuto)))
+	if pick == ServerIPSC2 {
+		return mode.IPSC3Server{}, false
+	}
+	host, _, err := splitAddr(s.Get(KeyAddress, ""))
+	if err == nil && host != "" {
+		if srv, ok := env.IPSC3Server(host); ok {
+			return srv, true
+		}
+	}
+	if pick == ServerIPSC3 {
+		return mode.IPSC3Server{Name: host, Hosts: []string{host}}, true
+	}
+	return mode.IPSC3Server{}, false
+}
+
+// IsIPSC3 reports whether the mode logs in to an IPSC3 server.
+func (m *Mode) IsIPSC3() bool { return m.ipsc3 }
+
+// IPSC3 is what the mode knows of the IPSC3 server it logs in to (false:
+// none).
+func (m *Mode) IPSC3() (mode.IPSC3Server, bool) {
+	if !m.ipsc3 {
+		return mode.IPSC3Server{}, false
+	}
+	return *m.server(), true
+}
+
+// server is what is known of the IPSC3 server; nil when the mode is not
+// IPSC3.
+func (m *Mode) server() *mode.IPSC3Server { return m.srv.Load() }
+
+// srvRefresh is how often a running mode looks the server up again: the
+// talkgroup lists are downloaded after the node starts and now and then.
+const srvRefresh = time.Minute
+
+// refreshServer looks the server up again, now and then (housekeeping's
+// goroutine only: it owns srvAt), keeping the name
+// and talkgroups the lookup knows (a server the node does not know keeps
+// what it had).
+func (m *Mode) refreshServer(now time.Time) {
+	if !m.ipsc3 || now.Sub(m.srvAt) < srvRefresh {
+		return
+	}
+	m.srvAt = now
+	srv, ok := m.d.ipsc3(m.env, m.s)
+	if !ok || len(srv.Talkgroups) == 0 {
+		return
+	}
+	m.srv.Store(&srv)
+	m.mu.Lock()
+	n := m.n
+	if ss, ok := n.(network.StaticsSetter); ok {
+		ss.SetStatics(m.staticsLocked()) // the call channel may be known only now
+	}
+	m.mu.Unlock()
+	if n != nil {
+		m.campTimeouts(n)
+	}
+}
+
+// ipsc3Statics are the server's call channels, on either slot (the server
+// sends a simplex hotspot everything on TS2). Not known when the server's
+// list has not been downloaded.
+func (m *Mode) ipsc3Statics() network.Statics {
+	var st network.Statics
+	for _, t := range m.server().Statics() {
+		st.Known = true
+		st.Slot[0] = append(st.Slot[0], t.TG)
+	}
+	return st
+}
+
+// ipsc3Refuse is the reason a tune to the group talkgroup tg is refused:
+// the server's list does not have it. "" when it may be tuned (the list is
+// not known, a private call, one of the server's own talkgroups).
+func (m *Mode) ipsc3Refuse(tg uint32, private bool) string {
+	if !m.ipsc3 || private || mode.IPSC3Special(tg) {
+		return ""
+	}
+	srv := m.server()
+	if len(srv.Talkgroups) == 0 {
+		return ""
+	}
+	if _, ok := srv.Talkgroup(tg); ok {
+		return ""
+	}
+	name := srv.Name
+	if name == "" {
+		name = "this IPSC3 server"
+	}
+	return fmt.Sprintf("TG %d is not a talkgroup on %s", tg, name)
+}
+
+// ipsc3Slot is the slot of tg on the server (1 or 2; 0 unknown).
+func (m *Mode) ipsc3Slot(tg uint32) int {
+	if !m.ipsc3 {
+		return 0
+	}
+	t, _ := m.server().Talkgroup(tg)
+	return t.Slot
+}
+
+// ipsc3TGName is the server's name of tg ("" unknown).
+func (m *Mode) ipsc3TGName(tg uint32) string {
+	if !m.ipsc3 {
+		return ""
+	}
+	t, _ := m.server().Talkgroup(tg)
+	return t.Name
+}
+
+// isUnlinkTG reports whether a call from the radio to tg unlinks: TG 4000,
+// and TG 400 on IPSC3.
+func (m *Mode) isUnlinkTG(tg uint32) bool {
+	return tg == unlinkTG || (m.ipsc3 && tg == mode.IPSC3UnlinkTG)
+}
+
+// LinkLapsedNote is the card's note while the tuned talkgroup's link on an
+// IPSC3 server has timed out.
+func LinkLapsedNote(tg uint32) string {
+	return fmt.Sprintf("Link to TG %d timed out: the server plays its call channel until your next key-up links it again", tg)
+}
+
+// campCheck is housekeeping's look at the links of an IPSC3 mode, once a
+// second: the note says when the tuned talkgroup's link has lapsed, and goes
+// when it is up again.
+func (m *Mode) campCheck(now time.Time) {
+	if !m.ipsc3 {
+		return
+	}
+	m.mu.Lock()
+	if now.Sub(m.campAt) < time.Second {
+		m.mu.Unlock()
+		return
+	}
+	m.campAt = now
+	c, ok := m.n.(network.Camper)
+	var keys []int
+	if m.perSlot {
+		for k := range m.tunes {
+			keys = append(keys, k)
+		}
+	} else if m.target != nil {
+		keys = append(keys, 0)
+	}
+	var lapsed uint32
+	if ok && m.loggedIn && !m.pending && m.tx == 0 {
+		for _, k := range keys {
+			nt, ok := m.tuneKeyLocked(k)
+			if !ok || nt.Private || mode.IPSC3Special(nt.TG) || m.staticsLocked().Has(nt.Slot, nt.TG) {
+				continue
+			}
+			slot := nt.Slot
+			if k != 0 {
+				slot = k
+			}
+			if tg, live := c.Camp(slot); tg != nt.TG || !live {
+				lapsed = nt.TG
+				break
+			}
+		}
+	}
+	prev := m.campNote
+	note := ""
+	if lapsed != 0 {
+		note = LinkLapsedNote(lapsed)
+	}
+	m.campNote = note
+	m.mu.Unlock()
+	if note == prev {
+		return
+	}
+	if note != "" {
+		m.SetNote(note)
+	} else if m.Base.Status().Note == prev {
+		m.SetNote("") // only the note this check set
+	}
+}
+
+// ipsc3NetConfig marks the network config of an IPSC3 login.
+func ipsc3NetConfig(cfg *ctl.NetConfig) {
+	cfg.Options["ipsc3"] = "true"
+}
+
+// campTimeouts gives the client the server's link timeouts.
+func (m *Mode) campTimeouts(n network.Network) {
+	if !m.ipsc3 {
+		return
+	}
+	if c, ok := n.(network.Camper); ok {
+		c.SetCampTimeouts(m.server().CampTimeout)
+	}
+}

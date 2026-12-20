@@ -158,6 +158,7 @@ func run(args []string, stderr io.Writer) (code int) {
 		dir := *hlDir
 		opts.IsBMMaster = func(host string) bool { return hostlists.IsBMHostFile(dir, host) }
 		opts.TGName = hostlists.NewTGFiles(dir).Name
+		opts.IPSC3 = func(host string) (mode.IPSC3Server, bool) { return hostlists.IPSC3ServerFile(dir, host) }
 		opts.Reflectors = func(m, ref string) (mode.Target, bool) {
 			it, ok := hostlists.LookupFile(dir, m, ref)
 			if !ok || it.Address == "" {
