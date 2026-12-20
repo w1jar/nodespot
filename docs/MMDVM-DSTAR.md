@@ -56,7 +56,8 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   does not code D-Star on that link: PTT ends with `vocoder`, nothing goes to
   the reflector, the chip is asked once per link (not once per frame), and
   the refusal neither resets the chip nor puts it down, so DMR on the same
-  chip goes on working.
+  chip goes on working. In Split the refused frames leave the chip's pin as
+  they found it, so DMR on the other timeslot keeps the chip at once.
 - **A call goes to the link it was keyed on.** A retune or an unlink ends
   that link's session: the call's frames still waiting for the chip are not
   coded, and nothing of the call reaches the new module, not even its held

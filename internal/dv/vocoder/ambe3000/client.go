@@ -130,6 +130,9 @@ type Client struct {
 
 	// testGap, set by tests, runs between a frame's rate check and its send.
 	testGap func()
+	// testStarting, set by tests, runs in WaitReady after the link was not
+	// ready, before it looks at how the opening went.
+	testStarting func()
 
 	frames   atomic.Uint64
 	timeouts atomic.Uint64
@@ -154,6 +157,20 @@ func (c *Client) Config() Config {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.cfg
+}
+
+// DStarRefused is the error a D-Star frame would get at once, without
+// asking the chip, because the chip refused the D-Star rate on the open
+// link (vocoder.ErrUnsupported); nil otherwise (no link, or not refused).
+// It only looks: it opens nothing and sends nothing.
+func (c *Client) DStarRefused() error {
+	c.mu.Lock()
+	s := c.cur
+	c.mu.Unlock()
+	if s != nil && s.refuses(rateIsDStar) {
+		return unsupported(rateIsDStar)
+	}
+	return nil
 }
 
 // Info is what the chip said at the last reset (empty before one).
@@ -215,10 +232,18 @@ func (c *Client) WaitReady(ctx context.Context) error {
 		if errors.Is(err, errClosed) {
 			return err
 		}
+		if c.testStarting != nil {
+			c.testStarting()
+		}
+		// The link, the attempts and their error are read together: an
+		// open that worked since session answered is ready, not down.
 		c.mu.Lock()
-		tries, opening, lastErr := c.tries, c.opening, c.lastErr
+		cur, tries, opening, lastErr := c.cur, c.tries, c.opening, c.lastErr
 		c.mu.Unlock()
-		if tries > start && !opening {
+		if cur != nil {
+			return nil
+		}
+		if tries > start && !opening && lastErr != nil {
 			return fmt.Errorf("%w: %v", ErrDown, lastErr)
 		}
 		select {
@@ -362,6 +387,12 @@ func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
 			return nil, nil, unsupported(r)
 		}
 		c.rmu.Lock()
+		if s.refuses(r) {
+			// Another frame asked meanwhile and the chip refused: the rate
+			// is asked once per link, however many frames wait for it.
+			c.rmu.Unlock()
+			return nil, nil, unsupported(r)
+		}
 		err = s.setRate(r)
 		if err != nil && !errors.Is(err, errRefused) {
 			// No answer (or no link): the chip may have taken the rate or
@@ -374,14 +405,16 @@ func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
 			// link (or, on a serial port, comes before the reset's own).
 			c.drop(s, err)
 		}
+		// A chip that refuses the D-Star rate does not code D-Star: not a
+		// failure of the link (no reset, no down), and not asked again on
+		// this link, so every frame of a D-Star call fails at once
+		// (vocoder.ErrUnsupported) while DMR frames go on. A new link (a
+		// reset) asks once more. The refusal is noted before rmu is let go,
+		// so a frame waiting for it finds it (above) and does not ask again.
+		news := errors.Is(err, errRefused) && r != rateIsDMR && s.refused(r)
 		c.rmu.Unlock()
 		if errors.Is(err, errRefused) && r != rateIsDMR {
-			// A chip that refuses the D-Star rate does not code D-Star:
-			// not a failure of the link (no reset, no down), and not asked
-			// again on this link, so every frame of a D-Star call fails at
-			// once (vocoder.ErrUnsupported) while DMR frames go on. A new
-			// link (a reset) asks once more.
-			if s.refused(r) {
+			if news {
 				c.logf("AMBE vocoder refuses the rate; it is not used for it", "rate", r.String(), "at", s.where)
 			}
 			return nil, nil, fmt.Errorf("%w: %w", unsupported(r), err)

@@ -239,10 +239,18 @@ func (e *Engine) hwOf() *ambe3000.Client {
 // it (or refreshes it) when take is set. A pin that was not used for
 // vocoderPinHold is free.
 func (e *Engine) pinTake(slot int, take bool) bool {
-	now := e.now()
+	_, _, free := e.pinTakeFrom(slot, take)
+	return free
+}
+
+// pinTakeFrom is pinTake that also returns the pin as it was and the time
+// it put on it (pinGiveBack).
+func (e *Engine) pinTakeFrom(slot int, take bool) (prev vocPin, now time.Time, free bool) {
+	now = e.now()
 	e.ambeMu.Lock()
 	p := &e.pin
-	free := p.slot == 0 || p.slot == slot || now.Sub(p.last) >= vocoderPinHold
+	prev = *p
+	free = p.slot == 0 || p.slot == slot || now.Sub(p.last) >= vocoderPinHold
 	var moved bool
 	if free && take {
 		moved = p.slot != slot
@@ -253,7 +261,25 @@ func (e *Engine) pinTake(slot int, take bool) bool {
 		e.log.Info("AMBE vocoder pinned", "slot", slot)
 		e.hub.publish(Event{Kind: EventVocoder, At: now})
 	}
-	return free
+	return prev, now, free
+}
+
+// pinGiveBack undoes pinTakeFrom(slot, true), which put the time at on the
+// pin: the pin goes back to its owner and last use in prev, unless it
+// changed meanwhile (a release, another claim, another frame's use), which
+// then stands.
+func (e *Engine) pinGiveBack(slot int, prev vocPin, at time.Time) {
+	e.ambeMu.Lock()
+	p := &e.pin
+	back := p.slot == slot && p.last.Equal(at)
+	if back {
+		p.slot, p.last = prev.slot, prev.last
+	}
+	e.ambeMu.Unlock()
+	if back && prev.slot != slot {
+		e.log.Info("AMBE vocoder pin given back", "slot", slot)
+		e.hub.publish(Event{Kind: EventVocoder, At: e.now()})
+	}
 }
 
 // chipShare reports whether the leveler may decode a frame of slot on the
@@ -364,16 +390,51 @@ type modeAMBE struct {
 	name string
 }
 
-// take reports whether the mode may code on the chip now, for a frame
-// coded under ctx.
-func (m modeAMBE) take(ctx context.Context) bool {
+// slot is the timeslot whose pin the mode's frame coded under ctx takes, 0
+// for none.
+func (m modeAMBE) slot(ctx context.Context) int {
 	m.e.mu.Lock()
 	slot := m.e.hostSlotLocked(m.name)
 	m.e.mu.Unlock()
 	if slot == 0 {
 		slot = vocoder.SlotOf(ctx) // a per-slot mode in Duplex: the call's own slot
 	}
+	return slot
+}
+
+// take reports whether the mode may code on the chip now, for a frame
+// coded under ctx.
+func (m modeAMBE) take(ctx context.Context) bool {
+	slot := m.slot(ctx)
 	return slot == 0 || m.e.pinTake(slot, true)
+}
+
+// dstar runs code, a D-Star frame on the chip, under the pin. A chip that
+// refuses the D-Star rate codes no D-Star, so such a frame leaves the pin as
+// it found it, and the other timeslot's DMR keeps the chip: a refusal
+// already known on the link is answered without taking the pin, and the pin
+// taken for the frame the chip refuses is given back. A frame while the
+// other timeslot holds the pin gets vocoder.ErrPinned, before the chip.
+func (m modeAMBE) dstar(ctx context.Context, code func() error) error {
+	slot := m.slot(ctx)
+	if slot != 0 && !m.e.pinTake(slot, false) {
+		return vocoder.ErrPinned
+	}
+	if err := m.c.DStarRefused(); err != nil {
+		return err
+	}
+	if slot == 0 {
+		return code()
+	}
+	prev, at, ok := m.e.pinTakeFrom(slot, true)
+	if !ok {
+		return vocoder.ErrPinned
+	}
+	err := code()
+	if errors.Is(err, vocoder.ErrUnsupported) {
+		m.e.pinGiveBack(slot, prev, at)
+	}
+	return err
 }
 
 func (m modeAMBE) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
@@ -427,17 +488,21 @@ func (e *Engine) chipPinnedAwayLocked(in *instance, on int) bool {
 // EncodeDStar and DecodeDStar are the D-Star mode's coding (vocoder.DStar),
 // under the same pin as the DMR modes' coding.
 func (m modeAMBE) EncodeDStar(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.DStarBytes]byte, error) {
-	if !m.take(ctx) {
-		return [vocoder.DStarBytes]byte{}, vocoder.ErrPinned
-	}
-	return m.c.EncodeDStar(ctx, pcm)
+	var f [vocoder.DStarBytes]byte
+	err := m.dstar(ctx, func() (err error) {
+		f, err = m.c.EncodeDStar(ctx, pcm)
+		return err
+	})
+	return f, err
 }
 
 func (m modeAMBE) DecodeDStar(ctx context.Context, f [vocoder.DStarBytes]byte) ([vocoder.PCMSamples]int16, error) {
-	if !m.take(ctx) {
-		return [vocoder.PCMSamples]int16{}, vocoder.ErrPinned
-	}
-	return m.c.DecodeDStar(ctx, f)
+	var pcm [vocoder.PCMSamples]int16
+	err := m.dstar(ctx, func() (err error) {
+		pcm, err = m.c.DecodeDStar(ctx, f)
+		return err
+	})
+	return pcm, err
 }
 
 func (m modeAMBE) Stats() vocoder.Stats { return m.c.Stats() }
