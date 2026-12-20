@@ -110,7 +110,7 @@ func TestNxIdleAndCall(t *testing.T) {
 	c.Layout = LayoutL2
 	p = nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", TG: 91, Slot: 2, TX: true})
 	cmds, _, _ = nxBuild(c, p, 80, "MMDVM", map[string]string{})
-	for _, w := range []string{"page DMR", "dim=80", `t2.txt="2 N N1CALL"`, `t3.txt="TG91"`, `t9.txt="N1CALL"`, "t9.pco=1024", "t9.font=4"} {
+	for _, w := range []string{"page DMR", "dim=80", `t2.txt="2 N N1CALL"`, `t3.txt="TG91"`, `t9.txt="N N1CALL"`, "t9.pco=1024", "t9.font=4"} {
 		if !contains(cmds, w) {
 			t.Errorf("call lacks %q in %q", w, cmds)
 		}
@@ -133,11 +133,21 @@ func TestNxIdleAndCall(t *testing.T) {
 	// The alias box has the callsign, not the name, however long the name.
 	c.Layout = LayoutL2
 	p = nxCall(c, Call{Callsign: "N1CALL", Name: strings.Repeat("x", 18), Slot: 1, TG: 1, BothSlots: true})
-	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, `t8.txt="N1CALL"`) || !contains(cmds, "t8.font=4") {
+	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, `t8.txt="R N1CALL"`) || !contains(cmds, "t8.font=4") {
 		t.Errorf("TS1 alias: %q", cmds)
 	}
-	if got := nxAlias(c, "t8", strings.Repeat("x", 18), 0); got[1] != nxProp("t8.font", 2) {
+	if got := nxAlias(c, "t8", "N", strings.Repeat("x", 18), 0); got[1] != nxProp("t8.font", 2) {
 		t.Errorf("a long alias gets a smaller font in L2: %v", got)
+	}
+	// The font follows the bare alias, not the "N " prefixed text.
+	if got := nxAlias(c, "t8", "N", strings.Repeat("x", 11), 0); got[1] != nxProp("t8.font", 4) || got[2] != nxSet("t8", "N "+strings.Repeat("x", 11), 0) {
+		t.Errorf("an 11 character alias stays font 4: %v", got)
+	}
+	if got := nxAlias(c, "t8", "R", strings.Repeat("x", 13), 0); got[1] != nxProp("t8.font", 3) {
+		t.Errorf("a 13 character alias gets font 3: %v", got)
+	}
+	if DefaultNextionHang != 2*time.Second {
+		t.Errorf("DefaultNextionHang = %s", DefaultNextionHang)
 	}
 }
 
@@ -177,7 +187,7 @@ func TestNxL3SimplexDMR(t *testing.T) {
 		for _, w := range []string{
 			`t2.txt="2 N N0CALL Pat"`, `t3.txt="TG31999"`, `t11.txt="Example TG"`,
 			`t13.txt="N0CALL"`, `t14.txt="Pat"`, `t15.txt="Springfield"`, `t16.txt="Illinois"`,
-			`t17.txt="United States"`, `t202.txt="USA"`, `t9.txt="N0CALL"`,
+			`t17.txt="United States"`, `t202.txt="USA"`, `t9.txt="N N0CALL"`,
 		} {
 			if !contains(cmds, w) {
 				t.Errorf("slot %d: lacks %q in %q", slot, w, cmds)
@@ -188,7 +198,7 @@ func TestNxL3SimplexDMR(t *testing.T) {
 	// On TS1 of a hat with both slots: the TS1 boxes and the TS1 name box.
 	call.Slot, call.BothSlots = 1, true
 	cmds, _, _ := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
-	for _, w := range []string{`t0.txt="1 N N0CALL Pat"`, `t1.txt="TG31999"`, `t19.txt="Pat"`, `t8.txt="N0CALL"`} {
+	for _, w := range []string{`t0.txt="1 N N0CALL Pat"`, `t1.txt="TG31999"`, `t19.txt="Pat"`, `t8.txt="N N0CALL"`} {
 		if !contains(cmds, w) {
 			t.Errorf("TS1: lacks %q in %q", w, cmds)
 		}
@@ -379,7 +389,7 @@ func TestNextionRunnerSlotChange(t *testing.T) {
 	// written (the screen's script takes its last heard line at
 	// "Listening"), then they are cleared; the new call's alias is its callsign.
 	tg1, al1 := strings.Index(got, `t1.txt=""`), strings.Index(got, `t8.txt=""`)
-	if tg1 < caller || al1 < caller || !fx.has(`t9.txt="N2CALL"`) {
+	if tg1 < caller || al1 < caller || !fx.has(`t9.txt="N N2CALL"`) {
 		t.Errorf("TS1 boxes on the slot change: %q", fx.text())
 	}
 	// The same call on: nothing about TS1 again.
@@ -387,6 +397,74 @@ func TestNextionRunnerSlotChange(t *testing.T) {
 	r.step(*now)
 	if len(fx.written) != 0 {
 		t.Errorf("resent %q", fx.text())
+	}
+}
+
+// TestNextionRunnerCallAfterHang: a call that starts during the hang writes
+// all its boxes again, even unchanged ones, as the layout's script may have
+// cleared them at "Listening" (the flag code clears t3 and t202). The page
+// stays, and the old slot's "Listening" is not written twice.
+func TestNextionRunnerCallAfterHang(t *testing.T) {
+	cfg := nxCfg()
+	cfg.Nextion.Layout = LayoutL3
+	src := newSource(cfg)
+	fx := &fakeNx{}
+	r, now := nxStepper(src, fx)
+	call := &Call{Callsign: "N1CALL", First: "Pat", TG: 91, TGName: "Worldwide", CountryCode: "USA", Slot: 2, TX: true}
+	src.set(func(s *fakeSource) { s.snap = Snapshot{Callsign: "N0CALL", Call: call} })
+	r.step(*now)
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	if !fx.has(`t2.txt="2 Listening"`) {
+		t.Fatalf("no hang: %q", fx.text())
+	}
+	// The same caller on the same talk group within the hang.
+	fx.written = nil
+	*now = now.Add(r.Hang / 2)
+	src.set(func(s *fakeSource) { s.snap.Call = call })
+	r.step(*now)
+	got := strings.Join(fx.text(), "|")
+	for _, want := range []string{
+		`t2.txt="2 N N1CALL Pat"|MMDVM.status.val=70`,
+		`t3.txt="TG91"|MMDVM.status.val=73`,
+		`t9.txt="N N1CALL"|MMDVM.status.val=71`,
+		`t202.txt="USA"`, `t11.txt="Worldwide"`, `t13.txt="N1CALL"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("call after the hang: no %q in %q", want, fx.text())
+		}
+	}
+	if fx.has("page DMR") || fx.has("page MMDVM") {
+		t.Errorf("page sent again: %q", fx.text())
+	}
+	// The call goes on: nothing again.
+	fx.written = nil
+	r.step(*now)
+	if len(fx.written) != 0 {
+		t.Errorf("resent %q", fx.text())
+	}
+
+	// Both slots: TS1's call ends, and a TS2 call starts within its hang.
+	src.set(func(s *fakeSource) {
+		s.snap.Call = &Call{Callsign: "N1CALL", TG: 91, Slot: 1, BothSlots: true, TX: true}
+	})
+	*now = now.Add(time.Second)
+	r.step(*now)
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	if !fx.has(`t0.txt="1 Listening"`) {
+		t.Fatalf("no TS1 hang: %q", fx.text())
+	}
+	fx.written = nil
+	src.set(func(s *fakeSource) {
+		s.snap.Call = &Call{Callsign: "N2CALL", TG: 92, Slot: 2, BothSlots: true, TX: true}
+	})
+	r.step(*now)
+	if fx.has(`t0.txt="1 Listening"`) || fx.has("MMDVM.status.val=61") || fx.has("MMDVM.status.val=64") {
+		t.Errorf("TS1's hang again: %q", fx.text())
+	}
+	if !fx.has(`t2.txt="2 N N2CALL"`) || !fx.has(`t1.txt=""`) || fx.has("page DMR") {
+		t.Errorf("TS2 call after TS1's hang: %q", fx.text())
 	}
 }
 

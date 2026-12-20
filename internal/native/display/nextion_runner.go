@@ -49,10 +49,13 @@ type NextionRunner struct {
 	hangUntil time.Time
 }
 
-// DefaultNextionHang is how long "Listening" shows after a call. The node is
-// like an analog simplex radio, so it is short, but there is one: the
-// screen's script may act on it.
-const DefaultNextionHang = 150 * time.Millisecond
+// DefaultNextionHang is how long "Listening" shows after a call. The hang only
+// changes the screen, it never keys the radio. A layout's own scripts check t2
+// with a Nextion timer (400 ms by default, e.g. the PD0DIB flag code and the
+// last heard lines) and act when they read "Listening", so it must stay up
+// long enough for a timer to see it. MMDVMHost keeps it up for the hotspot's
+// mode hang, seconds. A new call during the hang takes the page back (nxFresh).
+const DefaultNextionHang = 2 * time.Second
 
 // NewNextionRunner returns a runner reading src.
 func NewNextionRunner(src Source, modem func() ModemSerial) *NextionRunner {
@@ -243,12 +246,17 @@ func (r *NextionRunner) step(now time.Time) {
 	hang := false
 	dim := n.IdleBrightness
 	prev := r.onScreen()
+	sentIn := r.sent
 	switch {
 	case testing:
 		plan, dim = nxTest(n, snap, now), n.Brightness
 	case snap.Call != nil:
 		call := *snap.Call
 		plan, dim, shown = nxNextCall(n, prev, call), n.Brightness, &call
+		if !r.hangUntil.IsZero() {
+			// A call after a hang writes all its boxes again.
+			sentIn = nxFresh(n, call, r.sent)
+		}
 	case prev != nil && (r.hangUntil.IsZero() || now.Before(r.hangUntil)):
 		// The call ended: its page shows "Listening" for a moment, then the
 		// idle page. "Listening" is never written during a call.
@@ -259,7 +267,7 @@ func (r *NextionRunner) step(now time.Time) {
 	if n.Brightness <= 0 {
 		dim = -1 // a brightness of 0 leaves the screen's own
 	}
-	cmds, page, sent := nxBuild(n, plan, dim, r.page, r.sent)
+	cmds, page, sent := nxBuild(n, plan, dim, r.page, sentIn)
 	for _, b := range nxPack(cmds) {
 		if err := r.port.Write(b); err != nil {
 			if errors.Is(err, errBusy) {

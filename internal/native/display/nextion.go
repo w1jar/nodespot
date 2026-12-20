@@ -213,9 +213,11 @@ func nxModePage(call Call) string {
 	return "YSF"
 }
 
-// nxAlias sets the box for the talker alias (the L2 layout also wants its
-// color, green, and a smaller font for a long one).
-func nxAlias(c NextionConfig, key, alias string, act int) []nxCmd {
+// nxAlias sets the box for the talker alias, "N alias" as MMDVMHost sends it
+// (dir is "N" or "R"; a layout strips the first two characters). The L2
+// layout also wants its color, green, and a smaller font for a long alias,
+// by the length of the bare alias, as MMDVMHost does.
+func nxAlias(c NextionConfig, key, dir, alias string, act int) []nxCmd {
 	var out []nxCmd
 	if c.Layout == LayoutL2 {
 		font := 4
@@ -229,7 +231,7 @@ func nxAlias(c NextionConfig, key, alias string, act int) []nxCmd {
 		}
 		out = append(out, nxProp(key+".pco", 1024), nxProp(key+".font", font))
 	}
-	return append(out, nxSet(key, alias, act))
+	return append(out, nxSet(key, dir+" "+alias, act))
 }
 
 // nxCall is a call. Each mode has its page; DMR has a pair of boxes for each
@@ -291,11 +293,12 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 	}
 	p.Cmds = append(p.Cmds, nxSet(tg1, tg, act[1]))
 	if c.hasAlias() {
-		// The talker alias box. nodespot does not decode the alias the
-		// caller's radio sends, and a screen shows the callsign when there
-		// is none, so it gets the callsign. The layout's own last heard
-		// line for the alias is taken from this box at "Listening".
-		p.Cmds = append(p.Cmds, nxAlias(c, al1, who, act[2])...)
+		// The talker alias box. Its text is "N <alias>" (or "R "), as
+		// MMDVMHost sends it: a layout strips the first two characters.
+		// nodespot does not decode the alias the caller's radio sends, so
+		// the callsign is the alias. The layout's own last heard line for
+		// the alias is taken from this box at "Listening".
+		p.Cmds = append(p.Cmds, nxAlias(c, al1, dir, who, act[2])...)
 	}
 	return p
 }
@@ -314,7 +317,7 @@ func nxSlot(call Call) int {
 // hang): the call's page with "Listening" in its caller box. The other
 // boxes keep the call: MMDVMHost clears them after the "Listening", but the
 // layout's own script takes its last heard line from them at "Listening",
-// and the idle page that follows the short hang clears them anyway. For DMR
+// and the idle page that follows the hang clears them anyway. For DMR
 // the L3 layout first gets the call-end status (Close); on the other pages
 // it is the "Listening" status.
 func nxHang(c NextionConfig, call Call) nxPlan {
@@ -370,6 +373,25 @@ func nxNextCall(c NextionConfig, prev *Call, call Call) nxPlan {
 	p.Close = h.Close
 	p.Cmds = append(append(h.Cmds, p.Cmds...), nxClearSlot(c, nxSlot(*prev))...)
 	return p
+}
+
+// nxFresh is sent without the fields of call's own boxes, so a call that
+// follows a hang on the same page writes them all again, as MMDVMHost writes
+// every call: the layout's script may have cleared some at "Listening" (the
+// flag code clears the talk group and country boxes). The rest stays known,
+// so the old slot's "Listening" is not written twice.
+func nxFresh(c NextionConfig, call Call, sent map[string]string) map[string]string {
+	if sent == nil {
+		return nil
+	}
+	out := make(map[string]string, len(sent))
+	for k, v := range sent {
+		out[k] = v
+	}
+	for _, k := range nxCall(c, call).Cmds {
+		delete(out, k.Key)
+	}
+	return out
 }
 
 // nxFirst is the caller's first name: the list's, or the first word of the
