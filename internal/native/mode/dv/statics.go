@@ -2,6 +2,7 @@ package dv
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"sort"
 	"strconv"
@@ -276,6 +277,64 @@ func (x *extras) fragment(f string, inMaster bool) error {
 		x.client = append(x.client, k+"="+v)
 	}
 	return nil
+}
+
+// MigrateDashboardToken moves a DashboardToken= typed in Extra network
+// options (DMR+ before the token had its own setting) into the IPSC3
+// dashboard token setting, where it is kept secret, and drops it from the
+// options: Extra network options now refuses it. A token already in the
+// setting is kept. It reports whether it changed anything, and leaves s
+// itself as it was.
+func MigrateDashboardToken(s mode.Settings) (mode.Settings, bool) {
+	opts := s.Get(KeyOptions, "")
+	if !strings.Contains(strings.ToLower(opts), "dashboardtoken") {
+		return s, false
+	}
+	var token string
+	found := false
+	// drop removes the token fragments of one ';'-separated run.
+	drop := func(run string) []string {
+		var kept []string
+		for _, f := range strings.Split(run, ";") {
+			if k, v, ok := strings.Cut(f, "="); ok && strings.EqualFold(strings.TrimSpace(k), "dashboardtoken") {
+				if !found {
+					token = strings.TrimSpace(v)
+				}
+				found = true
+				continue
+			}
+			if strings.TrimSpace(f) != "" {
+				kept = append(kept, f)
+			}
+		}
+		return kept
+	}
+	var parts []string
+	for _, tok := range strings.Split(opts, ",") {
+		if k, v, ok := strings.Cut(tok, "="); ok && strings.EqualFold(strings.TrimSpace(k), KeyOptions) {
+			if kept := drop(v); len(kept) > 0 {
+				parts = append(parts, k+"="+strings.Join(kept, ";"))
+			}
+			continue
+		}
+		if kept := drop(tok); len(kept) > 0 {
+			parts = append(parts, strings.Join(kept, ";"))
+		}
+	}
+	if !found {
+		return s, false
+	}
+	out := s
+	out.Values = maps.Clone(s.Values)
+	if v := strings.TrimSpace(strings.Join(parts, ",")); v != "" {
+		out.Values[KeyOptions] = v
+	} else {
+		delete(out.Values, KeyOptions)
+	}
+	if out.Values[KeyDashboardToken] == "" && token != "" {
+		out.Values[KeyDashboardToken] = token
+	}
+	return out, true
 }
 
 // FoldStatics moves the TS1_n and TS2_n entries typed in Extra network options

@@ -67,10 +67,12 @@ func ipsc3DashboardOpt(s mode.Settings) string {
 	return ""
 }
 
-// checkDashboardToken refuses a token the OPTIONS string cannot carry.
+// checkDashboardToken refuses a token the OPTIONS string cannot carry. An
+// '=' is let through, as Extra network options did before the token had its
+// own setting: the master splits an option at its first '='.
 func checkDashboardToken(s mode.Settings) error {
-	if v := s.Get(KeyDashboardToken, ""); strings.ContainsAny(v, ";,= \t") {
-		return errors.New("the IPSC3 dashboard token cannot contain spaces, ';', ',' or '='")
+	if v := s.Get(KeyDashboardToken, ""); strings.ContainsAny(v, ";, \t") {
+		return errors.New("the IPSC3 dashboard token cannot contain spaces, ';' or ','")
 	}
 	return nil
 }

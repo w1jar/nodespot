@@ -1,6 +1,8 @@
 package node
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -46,3 +48,22 @@ type downMode struct {
 }
 
 func (m downMode) LinkDown(t mode.Target) bool { return m.down[t.ID] }
+
+// A config with the dashboard token in Extra network options, as saved
+// before the token had its own setting, still loads: the token moves to its
+// setting (second review of try/ipsc3, at 14744fb).
+func TestIPSC3TokenMigration(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "node.json")
+	const conf = `{"version":2,"connections":[{"id":"dmr","name":"VKDMR"}],"station":{"callsign":"N0CALL"},"modes":{"dmr":{"values":{"dmr_id":"1234567","address":"ipsc3.vkdmr.com:55555","options":"options=ForceDMO=1;DashboardToken=example-token"}}}}`
+	if err := os.WriteFile(p, []byte(conf), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LoadConfig(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := c.Modes[mode.DMR].Values
+	if v[dv.KeyOptions] != "options=ForceDMO=1" || v[dv.KeyDashboardToken] != "example-token" {
+		t.Fatalf("migrated to options %q, token %q", v[dv.KeyOptions], v[dv.KeyDashboardToken])
+	}
+}

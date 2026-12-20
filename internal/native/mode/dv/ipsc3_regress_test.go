@@ -5,6 +5,7 @@ package dv
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -88,5 +89,84 @@ func TestIPSC3LinkDown(t *testing.T) {
 	}
 	if m.LinkDown(mode.Target{ID: "505"}) {
 		t.Error("down for a target that is not tuned")
+	}
+}
+
+// Regression tests of the second review (try/ipsc3 at 14744fb), adapted.
+
+// A radio's TG 4000 while a network call is still being prebuffered unlinks
+// and is not passed on.
+func TestIPSC3UnlinkWhileReceiving(t *testing.T) {
+	m, n, s := linkedIPSC3Mode(t, "3120")
+	m.SetFrames(true)
+	s.Header(network.CallHeader{Call: 1, TG: 3120, Slot: 2, SrcID: 1234567})
+	recvT(t, m.RecvFrames(), "pending RX")
+	err := m.SendHeader(network.CallHeader{TG: 4000, Slot: 2, SrcID: 2345678})
+	if err == nil {
+		h := recvT(t, n.starts, "outgoing header")
+		t.Fatalf("forwarded TG %d, still tuned to %s", h.TG, targetID(m))
+	}
+	if !errors.Is(err, mode.ErrCallConsumed) || targetID(m) != "" {
+		t.Fatalf("unlink failed: %v, tune %s", err, targetID(m))
+	}
+}
+
+// A key-up with no talkgroup on a slot with nothing tuned is refused: it does
+// not go out with the other slot's talkgroup.
+func TestIPSC3UntunedSlot(t *testing.T) {
+	env := ipsc3Env(testIPSC3)
+	env.RFBothSlots = true
+	m, n, _ := startIPSC3Mode(t, env, ipsc3Vals(nil))
+	waitFor(t, "ready", func() bool { return m.Status().State == mode.StateReady })
+	if err := m.Connect(context.Background(), mode.Target{ID: "505", Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	recvT(t, n.tunes, "tuned TS2")
+	if err := m.SendHeader(network.CallHeader{Slot: 1, SrcID: 2345678}); err == nil {
+		h := recvT(t, n.starts, "outgoing header")
+		t.Fatalf("untuned TS1 sent TG %d on TS%d", h.TG, h.Slot)
+	}
+	// The tuned slot still talks on its own talkgroup.
+	if err := m.SendHeader(network.CallHeader{Slot: 2, SrcID: 2345678}); err != nil {
+		t.Fatal(err)
+	}
+	if h := recvT(t, n.starts, "TS2 header"); h.TG != 505 || h.Slot != 2 {
+		t.Fatalf("TS2 sent TG %d on TS%d", h.TG, h.Slot)
+	}
+}
+
+func TestMigrateDashboardToken(t *testing.T) {
+	for _, c := range []struct {
+		opts, had, wantOpts, wantToken string
+		changed                        bool
+	}{
+		{"ForceDMO=1", "", "ForceDMO=1", "", false},
+		{"options=ForceDMO=1;DashboardToken=abc", "", "options=ForceDMO=1", "abc", true},
+		{"ForceDMO=1, DashboardToken=abc", "", "ForceDMO=1", "abc", true},
+		{"options=DashboardToken=a=b", "", "", "a=b", true},
+		{"dashboardtoken = abc ;TS1_1=9, StartRef=4000", "", "TS1_1=9, StartRef=4000", "abc", true},
+		{"options=TalkerAlias=1;DashboardToken=new", "kept", "options=TalkerAlias=1", "kept", true},
+	} {
+		s := mode.Settings{Values: map[string]string{KeyOptions: c.opts}}
+		if c.had != "" {
+			s.Values[KeyDashboardToken] = c.had
+		}
+		out, changed := MigrateDashboardToken(s)
+		if changed != c.changed || out.Values[KeyOptions] != c.wantOpts || out.Values[KeyDashboardToken] != c.wantToken {
+			t.Errorf("%q: changed %v, options %q, token %q; want %v, %q, %q", c.opts, changed,
+				out.Values[KeyOptions], out.Values[KeyDashboardToken], c.changed, c.wantOpts, c.wantToken)
+		}
+		if _, has := out.Values[KeyOptions]; c.wantOpts == "" && has {
+			t.Errorf("%q: empty options kept", c.opts)
+		}
+		if changed && s.Values[KeyOptions] != c.opts {
+			t.Errorf("%q: the settings passed in were changed", c.opts)
+		}
+		if changed {
+			d, _ := lookupDef(mode.DMR)
+			if err := d.spec().CheckEnv(ipsc3Env(testIPSC3), mode.Settings{Values: ipsc3Vals(out.Values)}); err != nil {
+				t.Errorf("%q: migrated settings refused: %v", c.opts, err)
+			}
+		}
 	}
 }

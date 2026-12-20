@@ -142,7 +142,11 @@ type Mode struct {
 	target   *mode.Target
 	nt       ctl.Target
 	pending  bool // target set, Tune not yet done (waiting for login)
-	nextID   uint64
+	// unsent marks, by rxKey, a tune the operator asked for while the mode
+	// was not logged in: it was never sent, so the login sends it as a new
+	// tune, not as the tune again of one sent before (tuneAgain).
+	unsent map[int]bool
+	nextID uint64
 
 	// perSlot: a DMR mode on both slots of a duplex hat (Env.RFBothSlots,
 	// no Timeslots limit) keeps one tune per slot in tunes; target and nt
@@ -456,6 +460,10 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	if !in {
 		m.loginAt = m.Now()
 	}
+	if m.unsent == nil {
+		m.unsent = map[int]bool{}
+	}
+	m.unsent[m.rxKey(nt.Slot)] = !in
 	m.holdLocked(nt.Slot)
 	m.mu.Unlock()
 	m.noteTune(nt.Slot)
@@ -1289,16 +1297,27 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 			m.mu.Lock()
 			first := !m.loggedIn
 			m.loggedIn, m.pending = true, false
+			unsent := m.unsent
+			m.unsent = nil
 			m.mu.Unlock()
 			if first {
 				m.env.Logger().Info(m.d.name + ": logged in")
 			}
 			m.unlinkIdleSlots(n)
 			if tgt != nil && pending {
-				for _, st := range m.otherTunes() {
-					_ = m.tuneAgain(ctx, n, st.t, st.nt)
+				// A tune asked for during the login is the operator's own
+				// and is sent as one; a tune sent before is sent again.
+				again := func(t mode.Target, nt ctl.Target) {
+					if unsent[m.rxKey(nt.Slot)] {
+						_ = m.tune(ctx, n, t, nt)
+					} else {
+						_ = m.tuneAgain(ctx, n, t, nt)
+					}
 				}
-				_ = m.tuneAgain(ctx, n, *tgt, nt)
+				for _, st := range m.otherTunes() {
+					again(st.t, st.nt)
+				}
+				again(*tgt, nt)
 			} else if tgt == nil {
 				m.SetState(mode.StateReady, detail, "")
 			}
@@ -1652,6 +1671,11 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 		// the mode pending; the header job waits for it, see rfRetune.)
 		m.mu.Unlock()
 		return ErrNotLinked
+	case h.TG == 0 && m.rxKey(h.Slot) != 0 && !m.tunedKeyLocked(m.rxKey(h.Slot)):
+		// A slot with nothing tuned has no destination; the other slot's
+		// tune is not this one's.
+		m.mu.Unlock()
+		return ErrNotLinked
 	case m.target == nil && m.d.login && !m.loggedIn:
 		m.mu.Unlock()
 		return ErrNotLoggedIn
@@ -1719,7 +1743,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 // a tune from the UI), and a call to TG 4000, group or private, unlinks,
 // through Disconnect, and is not passed on (ErrCallConsumed). It does nothing
 // for any other private call (the parrot, TG 9990, included), a mode that is not logged in, or while a
-// network call is being received: SendHeader then works as before.
+// network call is being received (on IPSC3 the unlink excepted): SendHeader then works as before.
 //
 // The tune is done when it returns: BrandMeister's CANCELLING and
 // SUBSCRIPTION are written before the voice header is queued, on one
@@ -1745,10 +1769,13 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 		return false, nil // TG 9 is where a Beacon node talks: the room stays as it is
 	}
 	slotted := m.rxKey(h.Slot) != 0 // a tune per slot: only the call's slot counts
+	unlink := m.isUnlinkTG(h.TG)
 	m.mu.Lock()
 	// A Beacon room is busy with someone else's speech nearly all the time, so a radio's key-up on another
 	// room's number dials it even while a call is received (the local call wins; Connect cuts the received one).
-	if m.n == nil || m.pending || !m.loggedIn || (m.rx[m.rxKey(h.Slot)].on && m.d.name != mode.Beacon) {
+	// On IPSC3 an unlink unlinks then too: the server does not know TG 4000, so passed on it would only be
+	// answered "not a valid talkgroup" (elsewhere the master unlinks on 4000 itself).
+	if m.n == nil || m.pending || !m.loggedIn || (m.rx[m.rxKey(h.Slot)].on && m.d.name != mode.Beacon && !(unlink && m.ipsc3)) {
 		m.mu.Unlock()
 		return false, nil
 	}
@@ -1770,7 +1797,7 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 		rslot = h.Slot
 	}
 
-	if m.isUnlinkTG(h.TG) {
+	if unlink {
 		if from != nil {
 			log.Info(m.d.name+": unlinked from RF (TG "+strconv.FormatUint(uint64(h.TG), 10)+")", "from", fromName(from))
 			if err := m.DisconnectSlot(context.Background(), rslot); err != nil {

@@ -67,3 +67,48 @@ func TestIPSC3NoRelinkOnWire(t *testing.T) {
 		}
 	}
 }
+
+// A tune to TG 400 asked for while the mode logs in is the operator's own:
+// the login sends its key-up (second review of try/ipsc3, at 14744fb).
+func TestIPSC3ExplicitTuneDuringLogin(t *testing.T) {
+	c, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	opts := Options{AMBE: noAMBE{t}, NewNetwork: func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) { return homebrew.New(cfg, id) }}
+	m, err := New(mode.DMR, mode.Env{Callsign: "N0CALL"}, mode.Settings{Values: ipsc3Vals(map[string]string{KeyServer: ServerIPSC3, KeyAddress: c.LocalAddr().String(), KeyPassword: "example"})}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Stop()
+	if err = m.Connect(context.Background(), mode.Target{ID: "400"}); err != nil {
+		t.Fatal(err)
+	}
+	if err = c.SetReadDeadline(time.Now().Add(1500 * time.Millisecond)); err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 2048)
+	for {
+		n, a, e := c.ReadFromUDP(b)
+		if e != nil {
+			t.Fatalf("waiting for TG 400 after login: %v, state %v, target %s", e, m.Status().State, targetID(m))
+		}
+		if n < 8 {
+			continue
+		}
+		switch string(b[:4]) {
+		case "RPTL", "RPTK", "RPTC", "RPTO":
+			if _, err := c.WriteToUDP(append([]byte("RPTACK"), b[4:8]...), a); err != nil {
+				t.Fatal(err)
+			}
+		case "DMRD":
+			if n >= 16 && b[8] == 0 && b[9] == 1 && b[10] == 144 { // destination 400
+				return
+			}
+		}
+	}
+}
