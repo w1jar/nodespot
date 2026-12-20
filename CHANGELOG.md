@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.17] - 2026-12-20
+
+### Added
+
+- Status display: a caller the radioid.net list does not know (most YSF, P25, NXDN, M17 and EchoLink callers) now gets the name, first name, city, state and country from the hamdb.org callsign cache the web app keeps, the same answers Now calling shows. The node only reads the cache (`-hamdb`, on by default) and never asks hamdb.org itself; an answer that arrives during a call shows within about 10 s. With "Look up callsigns on hamdb.org" off, the display names no one from it.
+
+### Changed
+
+- An EchoLink link (`-L`), repeater (`-R`) or conference (`*NAME*`) is no longer named after its owner in Now calling, Last heard, the talker and the status display: whoever talks through it is someone else. A plain EchoLink callsign (one person on a PC or a phone) is still looked up. AllStar nodes stay unnamed, as before.
+
 ## [1.7.16] - 2026-12-19
 
 ### Added

@@ -369,6 +369,57 @@ func RadioIDLookup(l interface {
 	}
 }
 
+// HamDBLookup is the Lookup of the web app's hamdb.org cache, by callsign:
+// it names callers the radioid.net list does not know (most YSF, P25, NXDN,
+// M17 and EchoLink callers have no DMR ID). It only finds what the web app
+// has already asked hamdb.org about.
+func HamDBLookup(l interface {
+	Lookup(string) (hamdb.Info, bool)
+}) Lookup {
+	return func(_ uint32, call string) (Person, bool) {
+		call = strings.ToUpper(baseCall(strings.TrimSpace(call)))
+		if call == "" {
+			return Person{}, false
+		}
+		in, ok := l.Lookup(call)
+		if !ok {
+			return Person{}, false
+		}
+		p := Person{Callsign: call, Name: strings.TrimSpace(in.Name), Place: in.Place(),
+			First: strings.TrimSpace(in.First), City: strings.TrimSpace(in.City), State: strings.TrimSpace(in.State),
+			Country: placename.Country(in.Country), CountryCode: placename.Code3(in.Country, in.State)}
+		if placename.Code(in.Country, "") == "US" {
+			p.State = placename.StateName(p.State)
+		}
+		return p, true
+	}
+}
+
+// Lookups asks each lookup in turn (nil ones are skipped) and returns the
+// first answer; nil when there is none to ask.
+func Lookups(ls ...Lookup) Lookup {
+	var use []Lookup
+	for _, l := range ls {
+		if l != nil {
+			use = append(use, l)
+		}
+	}
+	switch len(use) {
+	case 0:
+		return nil
+	case 1:
+		return use[0]
+	}
+	return func(id uint32, call string) (Person, bool) {
+		for _, l := range use {
+			if p, ok := l(id, call); ok {
+				return p, true
+			}
+		}
+		return Person{}, false
+	}
+}
+
 // baseCall strips a portable or SSID part ("/P", "-7") from a callsign.
 func baseCall(call string) string {
 	if i := strings.IndexAny(call, "-/ "); i > 0 {
@@ -498,8 +549,9 @@ func callFrom(modeName, title string, t mode.Talker, target *mode.Target, look L
 		Callsign: t.Callsign, Name: t.Name, Place: t.Place, Slot: t.Slot,
 		TX: t.Via != "rf", Since: t.Since, Mode: title,
 	}
-	// AllStar nodes and the echo test are not people; they are left as sent.
-	if look != nil && modeName != mode.AllStar && modeName != mode.EchoTest && (t.ID != 0 || t.Callsign != "") {
+	// An AllStar node, the echo test and an EchoLink link, repeater or
+	// conference are not the person speaking; they are left as sent.
+	if look != nil && mode.NamesPerson(modeName, t.Callsign) && (t.ID != 0 || t.Callsign != "") {
 		if p, ok := look(t.ID, t.Callsign); ok {
 			if c.Callsign == "" {
 				c.Callsign = p.Callsign

@@ -17,8 +17,9 @@ import (
 // waits: the radioid.net index keeps a small cache of the IDs it read, and
 // a callsign hamdb.org has not answered yet is only queued. Only empty
 // fields are filled. AllStar (a node's callsign is not a person; a bare node
-// number is resolved through the node list instead) and the
-// echo test (the station itself) are left as they are.
+// number is resolved through the node list instead), the echo test (the
+// station itself) and an EchoLink link, repeater or conference (not the
+// person speaking through it) are left as they are.
 
 // person is who a DMR ID or callsign belongs to.
 type person struct {
@@ -68,8 +69,10 @@ func (s *Server) lookupPerson(id uint32, call string) (person, bool) {
 	return person{}, false
 }
 
-// enrichable reports whether calls on mode m are looked up.
-func enrichable(m string) bool { return m != "" && m != mode.AllStar && m != mode.EchoTest }
+// enrichable reports whether a call on mode m from call is looked up (see
+// mode.NamesPerson: not AllStar, the echo test, or an EchoLink link, repeater
+// or conference).
+func enrichable(m, call string) bool { return m != "" && mode.NamesPerson(m, call) }
 
 // allstarNode resolves an AllStar call that carries only a node number (all
 // digits) through the node list, the same way "Now calling" does (ncResolve):
@@ -121,7 +124,7 @@ func (s *Server) enrichTalker(m string, t *mode.Talker) *mode.Talker {
 		}
 		return t
 	}
-	if t == nil || !enrichable(m) || (t.Callsign != "" && t.Name != "" && t.Place != "" && t.CC != "") || (t.ID == 0 && t.Callsign == "") {
+	if t == nil || !enrichable(m, t.Callsign) || (t.Callsign != "" && t.Name != "" && t.Place != "" && t.CC != "") || (t.ID == 0 && t.Callsign == "") {
 		return t
 	}
 	p, ok := s.lookupPerson(t.ID, t.Callsign)
@@ -187,7 +190,7 @@ func (s *Server) enrichHeard(l []mode.Heard) {
 			}
 			continue
 		}
-		if !enrichable(h.Mode) || (h.Callsign != "" && h.Name != "" && h.Place != "" && h.CC != "") || (h.ID == 0 && h.Callsign == "") {
+		if !enrichable(h.Mode, h.Callsign) || (h.Callsign != "" && h.Name != "" && h.Place != "" && h.CC != "") || (h.ID == 0 && h.Callsign == "") {
 			continue
 		}
 		if p, ok := s.lookupPerson(h.ID, h.Callsign); ok {
