@@ -1,36 +1,45 @@
 <script lang="ts">
-  // The Nextion map: the page of the screen's layout and the text boxes each mode's calls go to.
-  // Saved in station.display.nextion.pages, only the rows that differ from the defaults. The card starts from the station as
-  // saved now and changes only the pages, so the rest of the display settings are kept.
+  // The Nextion map: the page of the screen's layout and the text box of each field of a call, for each mode.
+  // Saved in station.display.nextion.pages, only the rows that differ from the layout's defaults. The card starts from the
+  // station as saved now and changes only the pages, so the rest of the display settings are kept.
   import { api } from '../../lib/api';
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import {
-    DEFAULT_NEXTION_PAGES, NEXTION_MAP_MODES, nextionPagesConfig, nextionPagesDirty, nextionPagesError, nextionPagesForm, withNextionPages,
+    NEXTION_FIELDS, NEXTION_MAP_MODES, nextionPageError, nextionPagesConfig, nextionPagesDirty, nextionPagesError, nextionPagesForm, withNextionPages,
   } from '../../lib/display';
-  import type { NextionPageForm, NextionPagesForm } from '../../lib/display';
+  import type { NextionField, NextionPagesForm } from '../../lib/display';
   import type { NextionPage } from '../../lib/types';
 
   let saved = $state<Record<string, NextionPage> | undefined>(undefined), loaded = $state(false), nextionOn = $state(false);
+  let layout = $state('standard');
   let f = $state<NextionPagesForm>(nextionPagesForm(undefined));
   let busy = $state(false);
+  let mode = $state('dstar'); // the mode shown
 
   const err = $derived(nextionPagesError(f));
-  const dirty = $derived(loaded && nextionPagesDirty(saved, f));
-  const defaults = nextionPagesForm(undefined);
-
-  type Field = keyof NextionPageForm;
-  const COLS: { key: Field; label: string }[] = [
-    { key: 'page', label: 'Page' }, { key: 'caller', label: 'Caller' }, { key: 'dest', label: 'Destination' },
-    { key: 'name', label: 'Name' }, { key: 'title', label: 'Title' },
-  ];
-  const DMR_COLS: { key: Field; label: string }[] = [{ key: 'caller1', label: 'TS1 caller' }, { key: 'dest1', label: 'TS1 destination' }];
+  const dirty = $derived(loaded && nextionPagesDirty(saved, f, layout));
+  const defaults = $derived(nextionPagesForm(undefined, layout));
   const rowDefault = (k: string) => JSON.stringify(f[k]) === JSON.stringify(defaults[k]);
+  const shownMode = $derived(NEXTION_MAP_MODES.find((m) => m.key === mode) ?? NEXTION_MAP_MODES[0]);
+
+  type Fd = (typeof NEXTION_FIELDS)[number];
+  const byKey = (keys: NextionField[]) => keys.map((k) => NEXTION_FIELDS.find((x) => x.key === k) as Fd);
+  // The fields in groups, as the form shows them. Only DMR has the talker alias and the TS1 group.
+  const GROUPS: { label: string; fields: Fd[]; dmr?: boolean }[] = [
+    { label: 'Caller', fields: byKey(['caller', 'callsign', 'name', 'first']) },
+    { label: 'Address', fields: byKey(['place', 'city', 'state', 'country', 'countryCode']) },
+    { label: 'Call', fields: byKey(['dest', 'tgName', 'mode', 'alias']) },
+    { label: 'TS1 (the second slot of a duplex hat)', fields: byKey(['caller1', 'first1', 'dest1', 'alias1']), dmr: true },
+  ];
+  const shown = (fd: Fd, mode: string) => mode === 'dmr' || !('dmr' in fd || 'ts1' in fd);
+  const LAYOUT_NAMES: Record<string, string> = { standard: 'standard', l2: 'L2', l3: 'L3' };
 
   async function load() {
     try {
       const st = await api.station();
-      saved = st.display?.nextion?.pages; f = nextionPagesForm(saved); loaded = true;
+      layout = st.display?.nextion?.layout || 'standard';
+      saved = st.display?.nextion?.pages; f = nextionPagesForm(saved, layout); loaded = true;
       nextionOn = st.display?.type === 'nextion' && !!st.display?.enabled;
     } catch (e) { toastError(e); }
   }
@@ -42,11 +51,11 @@
     busy = true;
     try {
       const fresh = await api.station();
-      await api.saveStation(withNextionPages(fresh, nextionPagesConfig(f)));
+      await api.saveStation(withNextionPages(fresh, nextionPagesConfig(f, fresh.display?.nextion?.layout || 'standard')));
       await refreshNode(); await load(); toast('Nextion pages saved');
     } catch (e) { toastError(e); } finally { busy = false; }
   }
-  const resetAll = () => { f = nextionPagesForm(undefined); };
+  const resetAll = () => { f = nextionPagesForm(undefined, layout); };
   const resetRow = (k: string) => { f[k] = { ...defaults[k] }; };
 </script>
 
@@ -55,60 +64,57 @@
     <h2 class="text-base font-semibold">Nextion pages</h2>
     {#if dirty}<span class="badge" role="status">Unsaved changes</span>{/if}
   </div>
-  <p class="text-xs text-muted">The calls of each mode go to a page of the screen's layout. The boxes are the layout's text box names (t0, t1, ...); leave a box empty when the page has none. The M17, ASL and ECL pages are in layouts that have them; with a layout that does not, point those modes at another page, such as YSF. A row is taken whole: change what a page needs and the defaults stay for the other modes.</p>
+  <p class="text-xs text-muted">The calls of each mode go to a page of the screen's layout, and each field of the call to a text box on it (t0, t1, ...). Leave a box empty when the page has none for that field. The M17, ASL and ECL pages are in layouts that have them; with a layout that does not, point those modes at another page, such as YSF. The defaults shown are those of the {LAYOUT_NAMES[layout] ?? layout} layout chosen above.</p>
   {#if loaded && !nextionOn}<p class="text-xs text-muted" data-testid="nx-pages-note">These are used when a Nextion screen is turned on in the display settings above.</p>{/if}
 
   {#if loaded}
     <form class="space-y-4" onsubmit={save}>
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm" data-testid="nx-pages-table">
-          <thead>
-            <tr class="text-left text-xs text-muted">
-              <th class="py-1 pr-2 font-medium">Mode</th>
-              {#each COLS as c (c.key)}<th class="px-1 py-1 font-medium">{c.label}</th>{/each}
-              <th class="px-1 py-1"><span class="sr-only">Reset</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each NEXTION_MAP_MODES as m (m.key)}
-              <tr class="border-t border-line align-top" data-testid="nx-row-{m.key}">
-                <th scope="row" class="py-2 pr-2 text-left font-medium">{m.label}</th>
-                {#each COLS as c (c.key)}
-                  <td class="px-1 py-1.5">
-                    <input id="nx-{m.key}-{c.key}" class="input w-24 font-mono" bind:value={f[m.key][c.key]} placeholder={DEFAULT_NEXTION_PAGES[m.key][c.key] ?? ''}
-                      aria-label="{m.label} {c.label.toLowerCase()}" autocomplete="off" spellcheck="false" data-testid="nx-{m.key}-{c.key}" />
-                  </td>
-                {/each}
-                <td class="px-1 py-1.5">
-                  <button class="btn btn-sm btn-accent-outline" type="button" disabled={rowDefault(m.key)} onclick={() => resetRow(m.key)} aria-label="Reset {m.label} to the default" data-testid="nx-{m.key}-reset">Reset</button>
-                </td>
-              </tr>
-              {#if m.key === 'dmr'}
-                <tr data-testid="nx-row-dmr-ts1">
-                  <th scope="row" class="pb-2 pr-2 text-left text-xs font-normal text-muted">DMR TS1 (a duplex hat's second slot)</th>
-                  {#each DMR_COLS as c (c.key)}
-                    <td class="px-1 pb-2">
-                      <label class="block text-xs text-muted" for="nx-dmr-{c.key}">{c.label}</label>
-                      <input id="nx-dmr-{c.key}" class="input w-24 font-mono" bind:value={f.dmr[c.key]} placeholder={DEFAULT_NEXTION_PAGES.dmr[c.key] ?? ''}
-                        aria-label="DMR {c.label}" autocomplete="off" spellcheck="false" data-testid="nx-dmr-{c.key}" />
-                    </td>
-                  {/each}
-                  <td colspan="3" class="px-1 pb-2 text-xs text-muted">The Caller and Destination of the DMR row are TS2. With no TS1 caller, a TS1 call uses the TS2 boxes.</td>
-                </tr>
-              {/if}
-            {/each}
-          </tbody>
-        </table>
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Mode" data-testid="nx-modes">
+        {#each NEXTION_MAP_MODES as m (m.key)}
+          {@const bad = !!nextionPageError(m.key, f[m.key])}
+          <button type="button" class="btn btn-sm {mode === m.key ? 'btn-primary' : bad ? 'btn-bad-outline' : ''}" aria-pressed={mode === m.key} aria-controls="nx-panel"
+            data-testid="nx-mode-btn-{m.key}" onclick={() => (mode = m.key)}>
+            {m.label}{#if bad}<span class="sr-only"> (has a problem)</span>{:else if !rowDefault(m.key)}<span class="ml-1" title="Changed from the default" aria-label="changed">•</span>{/if}
+          </button>
+        {/each}
       </div>
-
+      {#key shownMode.key}{@const m = shownMode}
+        <div class="space-y-3 border-t border-line pt-3" role="region" id="nx-panel" aria-labelledby="nx-h-{m.key}" data-testid="nx-mode-{m.key}">
+          <div class="flex flex-wrap items-center gap-3">
+            <h3 id="nx-h-{m.key}" class="text-sm font-semibold">{m.label}</h3>
+            <label class="flex items-center gap-2 text-sm"><span class="text-muted">Page</span>
+              <input id="nx-{m.key}-page" class="input w-28 font-mono" bind:value={f[m.key].page} placeholder={defaults[m.key].page}
+                aria-label="{m.label} page" autocomplete="off" spellcheck="false" data-testid="nx-{m.key}-page" />
+            </label>
+            <button class="btn btn-sm btn-accent-outline ml-auto" type="button" disabled={rowDefault(m.key)} onclick={() => resetRow(m.key)}
+              aria-label="Reset {m.label} to the default" data-testid="nx-{m.key}-reset">Reset</button>
+          </div>
+          {#if m.key === 'other'}<p class="text-xs text-muted">Calls of any other mode, such as the echo test.</p>{/if}
+          {#each GROUPS.filter((g) => !g.dmr || m.key === 'dmr') as g (g.label)}
+            <div>
+              <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{g.label}</p>
+              <div class="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-5">
+                {#each g.fields.filter((fd) => shown(fd, m.key)) as fd (fd.key)}
+                  <div>
+                    <label class="block truncate text-xs" for="nx-{m.key}-{fd.key}" title={fd.help ? `${fd.label}, such as ${fd.help}` : fd.label}>{fd.label}{#if fd.help}<span class="text-muted"> · {fd.help}</span>{/if}</label>
+                    <input id="nx-{m.key}-{fd.key}" class="input w-full font-mono" bind:value={f[m.key][fd.key]} placeholder={defaults[m.key][fd.key]}
+                      autocomplete="off" spellcheck="false" data-testid="nx-{m.key}-{fd.key}" />
+                  </div>
+                {/each}
+              </div>
+            </div>
+          {/each}
+          {#if m.key === 'dmr'}<p class="text-xs text-muted">The boxes above are TS2. With no TS1 caller line box, a TS1 call uses the TS2 boxes.</p>{/if}
+        </div>
+      {/key}
       <p class="min-h-5 text-sm text-danger" role="alert" data-testid="nx-pages-error">{err}</p>
 
       <div class="flex flex-wrap items-center gap-2">
         <button class="btn btn-primary btn-sm" type="submit" disabled={busy || !dirty || !!err} data-testid="nx-pages-save">{busy ? 'Saving…' : 'Save'}</button>
-        <button class="btn btn-sm btn-bad-outline" type="button" disabled={busy || !dirty} onclick={() => { f = nextionPagesForm(saved); }}>Revert</button>
+        <button class="btn btn-sm btn-bad-outline" type="button" disabled={busy || !dirty} onclick={() => { f = nextionPagesForm(saved, layout); }}>Revert</button>
         <button class="btn btn-sm btn-accent-outline" type="button" disabled={busy} onclick={resetAll} data-testid="nx-pages-reset">Reset to defaults</button>
       </div>
-      <p class="text-xs text-muted">Reset to defaults fills the table with the defaults; it is saved only when you press Save. Applies at once, no restart.</p>
+      <p class="text-xs text-muted">Reset to defaults fills every mode with the defaults (a dot marks a mode that differs); it is saved only when you press Save. Applies at once, no restart.</p>
     </form>
   {:else}<p class="text-sm text-muted">Loading…</p>{/if}
 </section>

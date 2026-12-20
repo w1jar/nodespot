@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- Settings, Station now has a **Display** tab, after Audio. It has the display card that was under Station > Radio and, under it, a new **Nextion pages** card that sets, for each mode (D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and the other modes), the page of the Nextion layout its calls go to and the text boxes for the caller, the destination, the name and the mode's name, with DMR's TS1 boxes too. Each row has its own Reset, and **Reset to defaults** resets them all. Only rows that differ from the defaults are saved (`station.display.nextion.pages`).
+- Settings, Station now has a **Display** tab, after Audio. It has the display card that was under Station > Radio and, under it, a new **Nextion pages** card: a button for each mode (D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and the other modes) shows the page of the Nextion layout its calls go to and the text box for each field of the call: the caller line, the callsign, the name and first name, the address and the city, state, country and country code, the destination, the talk group name, the mode name, and for DMR the talker alias and the TS1 boxes. The defaults are the boxes nodespot already used for the chosen layout. Each mode has its own Reset, and **Reset to defaults** resets them all. Only modes that differ from the defaults are saved (`station.display.nextion.pages`).
 
 ### Changed
 

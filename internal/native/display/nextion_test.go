@@ -817,9 +817,9 @@ func TestNxMap(t *testing.T) {
 		t.Errorf("NXDN dest: %+v", p)
 	}
 	// The owner's row: another page and boxes, the name too.
-	c.Pages = map[string]NextionPage{NxEchoLink: {Page: "Link", Caller: "t5", Dest: "t6", Name: "t7", Title: "t8"}}
+	c.Pages = map[string]NextionPage{NxEchoLink: {Page: "Link", Caller: "t5", Dest: "t6", Name: "t7", Mode: "t8"}}
 	p := nxCall(c, Call{Callsign: "N0CALL", Name: "Pat", Kind: NxEchoLink, Mode: "EchoLink", Dest: "*ECHOTEST*"})
-	want = []string{`t5.txt="R N0CALL"`, `t8.txt="EchoLink"`, `t6.txt="*ECHOTEST*"`, `t7.txt="Pat"`}
+	want = []string{`t5.txt="R N0CALL"`, `t7.txt="Pat"`, `t8.txt="EchoLink"`, `t6.txt="*ECHOTEST*"`}
 	var got []string
 	for _, k := range p.Cmds {
 		got = append(got, k.Text)
@@ -846,6 +846,66 @@ func TestNxMap(t *testing.T) {
 	cmds, _, _ = nxBuild(c, nxHang(c, call), 80, page, sent)
 	if strings.Join(cmds, "|") != `t4.txt="2 Listening"` {
 		t.Errorf("own DMR hang: %q", cmds)
+	}
+	// Every field has a box on any page; the city box takes the address as
+	// sent when nothing else is known and there is no address box.
+	c.Pages = map[string]NextionPage{NxYSF: {Page: "Fusion", Caller: "t0", Callsign: "t1", Name: "t2", First: "t3", City: "t4",
+		State: "t5", TGName: "t6", CountryCode: "t7", Country: "t8", Mode: "t9", Dest: "t10"}}
+	p = nxCall(c, Call{Callsign: "N0CALL", Name: "Pat Doe", Place: "Springfield, IL", Kind: NxYSF, Mode: "YSF", Dest: "AMERICA-LINK"})
+	got = nil
+	for _, k := range p.Cmds {
+		got = append(got, k.Text)
+	}
+	want = []string{`t0.txt="R N0CALL"`, `t1.txt="N0CALL"`, `t2.txt="Pat Doe"`, `t3.txt="Pat"`, `t4.txt="Springfield, IL"`, `t5.txt=""`,
+		`t6.txt=""`, `t7.txt=""`, `t8.txt=""`, `t9.txt="YSF"`, `t10.txt="AMERICA-LINK"`}
+	if p.Page != "Fusion" || p.Act != 0 || strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("every field:\n got %q\nwant %q", got, want)
+	}
+	c.Pages = map[string]NextionPage{NxYSF: {Page: "YSF", Caller: "t0", City: "t1", Place: "t2"}}
+	p = nxCall(c, Call{Callsign: "N0CALL", Place: "Springfield, IL", Kind: NxYSF})
+	if p.Cmds[1] != nxSet("t1", "", 83) || p.Cmds[2] != nxSet("t2", "Springfield, IL", 84) {
+		t.Errorf("city with an address box: %+v", p.Cmds)
+	}
+	// The L3 layout's DMR boxes on the owner's page: no status numbers, the
+	// TS1 boxes for a TS1 call.
+	c.Layout = LayoutL3
+	c.Pages = map[string]NextionPage{NxDMR: {Page: "D2", Caller: "t2", Dest: "t3", Alias: "t9", City: "t15",
+		Caller1: "t0", Dest1: "t1", First1: "t19", Alias1: "t8"}}
+	call = Call{Callsign: "N0CALL", Name: "Pat Doe", City: "Springfield", TG: 91, Slot: 1, BothSlots: true}
+	p = nxCall(c, call)
+	got = nil
+	for _, k := range p.Cmds {
+		got = append(got, k.Text)
+		if k.Act != 0 {
+			t.Errorf("own L3 DMR row: act %d on %s", k.Act, k.Key)
+		}
+	}
+	want = []string{`t0.txt="1 R N0CALL Pat"`, `t19.txt="Pat"`, `t15.txt="Springfield"`, `t1.txt="TG91"`, `t8.txt="R N0CALL Pat"`}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("own L3 DMR row:\n got %q\nwant %q", got, want)
+	}
+	if cl := nxClearSlot(c, 1); len(cl) != 2 || cl[0] != nxSet("t1", "", 0) || cl[1] != nxSet("t8", "", 0) {
+		t.Errorf("own L3 DMR clear: %+v", cl)
+	}
+}
+
+// TestNextionPagesFor: the L2 and L3 layouts' extra boxes.
+func TestNextionPagesFor(t *testing.T) {
+	for _, l := range NextionLayouts {
+		for k, p := range DefaultNextionPagesFor(l) {
+			if err := p.Check(k); err != nil {
+				t.Errorf("%s default %s: %v", l, k, err)
+			}
+		}
+	}
+	if d := DefaultNextionPagesFor(LayoutL2)[NxDMR]; d.Alias != "t9" || d.Alias1 != "t8" || d.City != "" {
+		t.Errorf("L2 DMR: %+v", d)
+	}
+	if d := DefaultNextionPagesFor(LayoutL3)[NxNXDN]; d.Callsign != "t18" || d.Name != "t19" {
+		t.Errorf("L3 NXDN: %+v", d)
+	}
+	if DefaultNextionPages[NxDMR].Alias != "" {
+		t.Error("the defaults were changed")
 	}
 }
 
@@ -880,5 +940,18 @@ func TestNextionPageCheck(t *testing.T) {
 	}
 	if err := (NextionPage{Page: "9", Caller: "t_0", Name: "name1"}).Check(NxYSF); err != nil {
 		t.Errorf("page 9: %v", err)
+	}
+	for _, p := range []NextionPage{
+		{Page: "YSF", Caller: "t0", Alias: "t9"},
+		{Page: "YSF", Caller: "t0", First1: "t9"},
+		{Page: "YSF", Caller: "t0", Country: "t1", CountryCode: "t1"},
+		{Page: "YSF", Caller: "t0", TGName: "t 1"},
+	} {
+		if err := p.Check(NxYSF); err == nil {
+			t.Errorf("ysf %+v: no error", p)
+		}
+	}
+	if err := (NextionPage{Page: "DMR", Caller: "t2", Alias1: "t8"}).Check(NxDMR); err == nil {
+		t.Error("a TS1 alias with no TS1 caller is taken")
 	}
 }

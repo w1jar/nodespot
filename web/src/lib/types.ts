@@ -499,9 +499,11 @@ export interface NextionConfig {
   /** Where each mode's calls go on the screen, keyed by mode (dstar, dmr, ysf, p25, nxdn, m17, allstar, echolink, other). A mode absent here uses the default; a row is taken whole. */
   pages?: Record<string, NextionPage>;
 }
-/** One mode's page on a Nextion screen: the page name and the text boxes (t0, t1, ...) for each field. Empty means the page has no such box. */
+/** One mode's page on a Nextion screen: the page name and the text boxes (t0, t1, ...) for each field. Empty means the page has no such box. alias and the TS1 boxes (…1) are DMR's alone. */
 export interface NextionPage {
-  page: string; caller: string; dest?: string; caller1?: string; dest1?: string; name?: string; title?: string;
+  page: string; caller: string; callsign?: string; name?: string; first?: string; place?: string;
+  city?: string; state?: string; country?: string; countryCode?: string; dest?: string; tgName?: string; mode?: string;
+  alias?: string; caller1?: string; first1?: string; dest1?: string; alias1?: string;
 }
 /** The display (station.display): the small I2C OLED or a Nextion screen. Unset values take the defaults: off, an OLED, ssd1306, bus 1, address 0x3c, medium brightness, no idle dimming. */
 export interface DisplayConfig {
