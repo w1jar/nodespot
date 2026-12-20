@@ -307,7 +307,11 @@ func ysfVW(fn uint8) []byte {
 	copy(fr, ysf.Sync[:])
 	f.Encode(fr)
 	for _, j := range ysf.VWBlocks(f) {
-		ysf.WriteVW(fr, j, [11]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11})
+		var v [11]byte
+		for i := range v {
+			v[i] = byte(int(fn)*53 + j*29 + i*17 + 1)
+		}
+		ysf.WriteVW(fr, j, v)
 	}
 	return fr
 }
@@ -350,6 +354,17 @@ func TestYSFRXLostFICH(t *testing.T) {
 		{"DN then VW", func(t *testing.T) [][]byte {
 			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfDN(0, 0), ysfVW(1), noFICH(t, ysfDN(2, 30)), ysfDN(3, 5)}
 		}, seq(0, 10)},
+		// The radio switches to VW and the first VW frame's FICH is lost:
+		// the last good frame was DN, but the payload is not DN.
+		{"DN then a VW frame with no FICH", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfDN(0, 0), noFICH(t, ysfVW(1)), noFICH(t, ysfVW(2)), ysfVW(3), ysfDN(4, 5)}
+		}, seq(0, 10)},
+		// A DN frame with no FICH and 5% bit errors in its payload (its data
+		// channel fails) still passes; its voice is what the bit errors
+		// leave of it (-1: any frame).
+		{"DN with no FICH and payload bit errors", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfDN(0, 0), noFICH(t, ysfFlip(ysfDN(1, 5), 20))}
+		}, append(seq(0, 5), -1, -1, -1, -1, -1)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -362,7 +377,7 @@ func TestYSFRXLostFICH(t *testing.T) {
 			h.s.expect(t, h.ctx, "header")
 			for i, n := range c.voice {
 				e := h.s.expect(t, h.ctx, "voice")
-				if !bytes.Equal(e.f.Data, ambeN(n)) {
+				if n >= 0 && !bytes.Equal(e.f.Data, ambeN(n)) {
 					t.Fatalf("voice %d: % X, want ambeN(%d)", i, e.f.Data, n)
 				}
 			}
@@ -371,6 +386,15 @@ func TestYSFRXLostFICH(t *testing.T) {
 			}
 		})
 	}
+}
+
+// ysfFlip flips every step-th bit of a frame's payload.
+func ysfFlip(fr []byte, step int) []byte {
+	out := bytes.Clone(fr)
+	for i := ysf.PayloadOff * 8; i < len(out)*8; i += step {
+		out[i/8] ^= 0x80 >> (i % 8)
+	}
+	return out
 }
 
 func seq(from, to int) []int {
@@ -531,6 +555,26 @@ func TestNXDNRXLateEntry(t *testing.T) {
 	}
 }
 
+// A private call stays private in the last call once it has ended.
+func TestNXDNRXPrivateLastCall(t *testing.T) {
+	h, _ := hatStart(t, mmdvm.ModeNXDN, true)
+	l3 := air.NewVCall(1997, 2002, false)
+	var f [4][7]byte
+	for _, p := range [][air.PayloadLen]byte{air.BuildHeader(l3, 0), air.BuildVoice(l3, 0, 0, f), air.BuildHeader(l3.TxRel(), 0)} {
+		if err := h.m.InjectNXDN(mmdvm.PayloadToRF(p)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if hd := h.s.expect(t, h.ctx, "header"); !hd.h.Private {
+		t.Errorf("header %+v", hd.h)
+	}
+	for h.s.next(t, h.ctx).kind != "end" {
+	}
+	if l := h.d.Status().LastRXCall; l == nil || l.Src != 1997 || l.Dst != 2002 || !l.Private {
+		t.Errorf("last call %+v", l)
+	}
+}
+
 func TestNXDNRX(t *testing.T) { forRSSI(t, testNXDNRX) }
 
 func testNXDNRX(t *testing.T, l rxLayout) {
@@ -685,6 +729,95 @@ func TestP25NACZeroIsKept(t *testing.T) {
 	h.waitModem(func(fake.State) bool { return len(h.m.HatSent(mmdvm.CmdP25LDU)) >= 1 })
 	if n, _, ok := p25air.ParseHeader(h.m.HatSent(mmdvm.CmdP25LDU)[0]); !ok || n != 0 {
 		t.Errorf("sent NAC %#x ok=%v, want 0", n, ok)
+	}
+}
+
+// Only a voice call link control (group LCF 0x00, unit to unit LCF 0x03)
+// names the caller. Another format in an LDU1 (here a channel grant, 0x02, a
+// protected group LC, 0x80, and a manufacturer's 0x4F) neither replaces the
+// caller of a running call nor starts a call with its bytes; its voice still
+// plays.
+func TestP25RXOtherLinkControl(t *testing.T) {
+	nac := uint16(mmdvm.DefaultP25NAC)
+	other := func(lcf byte) []byte {
+		lc := p25LC(0x030405, 0x000102, false)
+		lc[0] = lcf
+		return lc
+	}
+	ldu1 := func(lc []byte, base int) []byte {
+		return p25air.EncodeLDU(nac, p25air.DUIDLDU1, p25Voice(base), lc, [2]byte{})
+	}
+	ldu2 := func(base int) []byte {
+		return p25air.EncodeLDU(nac, p25air.DUIDLDU2, p25Voice(base), make([]byte, p25air.ESLen), [2]byte{})
+	}
+	t.Run("mid call", func(t *testing.T) {
+		h, _ := hatStart(t, mmdvm.ModeP25, true)
+		frames := [][]byte{ldu1(p25LC(1234567, 2002, false), 0), ldu2(9)}
+		for i, lcf := range []byte{0x02, 0x80, 0x4F} {
+			frames = append(frames, ldu1(other(lcf), 18+18*i), ldu2(27+18*i))
+		}
+		for _, fr := range append(frames, p25air.EncodeTDU(nac)) {
+			if err := h.m.InjectP25(fr); err != nil {
+				t.Fatal(err)
+			}
+		}
+		hd := h.s.expect(t, h.ctx, "header")
+		if hd.h.SrcID != 1234567 || hd.h.TG != 2002 {
+			t.Errorf("header %+v", hd.h)
+		}
+		for i := 0; i < 72; i++ {
+			if e := h.s.next(t, h.ctx); e.kind != "voice" || e.call != hd.call || !bytes.Equal(e.f.Data, imbeN(i)) {
+				t.Fatalf("event %d: %s call %d (a link control that is not a voice call must not start a call)", i, e.kind, e.call)
+			}
+		}
+		h.s.expect(t, h.ctx, "end")
+		if l := h.d.Status().LastRXCall; l == nil || l.Src != 1234567 || l.Dst != 2002 {
+			t.Errorf("last call %+v", l)
+		}
+	})
+	t.Run("at the start", func(t *testing.T) {
+		h, _ := hatStart(t, mmdvm.ModeP25, true)
+		for _, fr := range [][]byte{ldu1(other(0x02), 0), ldu2(9), p25air.EncodeTDU(nac)} {
+			if err := h.m.InjectP25(fr); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if hd := h.s.expect(t, h.ctx, "header"); hd.h.SrcID != 0 || hd.h.TG != 0 {
+			t.Errorf("header %+v, want unit 0 to 0 (the grant's bytes are not a caller)", hd.h)
+		}
+	})
+}
+
+// A group link control's talkgroup is 16 bits (octets 4 and 5, as
+// MMDVMHost reads it); octet 3 is not part of it. A unit to unit call's
+// destination is 24 bits.
+func TestP25RXLinkControlFields(t *testing.T) {
+	nac := uint16(mmdvm.DefaultP25NAC)
+	for _, c := range []struct {
+		name    string
+		lc      []byte
+		dst     uint32
+		private bool
+	}{
+		{"group", func() []byte { l := p25LC(1234567, 2002, false); l[3] = 0x55; return l }(), 2002, false},
+		{"unit to unit", p25LC(1234567, 0x123456, true), 0x123456, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, _ := hatStart(t, mmdvm.ModeP25, true)
+			for _, fr := range [][]byte{p25air.EncodeLDU(nac, p25air.DUIDLDU1, p25Voice(0), c.lc, [2]byte{}), p25air.EncodeTDU(nac)} {
+				if err := h.m.InjectP25(fr); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if hd := h.s.expect(t, h.ctx, "header"); hd.h.SrcID != 1234567 || hd.h.TG != c.dst || hd.h.Private != c.private {
+				t.Errorf("header %+v", hd.h)
+			}
+			for h.s.next(t, h.ctx).kind != "end" {
+			}
+			if l := h.d.Status().LastRXCall; l == nil || l.Dst != c.dst || l.Private != c.private {
+				t.Errorf("last call %+v, want private=%v", l, c.private)
+			}
+		})
 	}
 }
 

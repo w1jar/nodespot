@@ -78,9 +78,18 @@ node that loads such a file anyway runs DMR.
    "receive any". Transmit uses `p25Nac`. An explicit `"p25Nac": 0` is NAC 0,
    not the default: before 1.8.0 the driver turned 0 into 0x293. Reason: the standard's usual default and the way to keep a busy
    channel out of the node.
-8. **An LDU1 starts a call from its link control** (source and destination as
-   24-bit IDs; the unit-to-unit format means a private call). An LDU2 with no
-   LDU1 before it is ignored. A TDU, TDU with link control or `P25_LOST` ends it.
+8. **An LDU1 starts a call from its link control, if that is a voice call
+   format.** Only a group voice channel user (first byte 0x00: 24-bit source,
+   16-bit talkgroup) or a unit to unit voice channel user (0x03: 24-bit source
+   and destination, a private call) names the caller, read as MMDVMHost reads
+   them (`CP25Data::decodeLDU1`). Any other link control (a channel grant, a
+   protected or manufacturer's format) does not start a call with its bytes
+   (a call with no voice call format starts as unit 0 to 0, as with a damaged
+   link control) and does not replace the caller of a running call; its voice
+   still plays. Before 1.8.0 every format was read as a group call, so a
+   channel grant mid-call showed a made-up caller. An LDU2 with no LDU1
+   before it is ignored. A TDU, TDU with link control or `P25_LOST` ends the
+   call.
 9. **Simplex, one mode in SET_CONFIG, transmit inhibited by the node**, as for the
    other hat modes. `P25Level` is a driver setting and not exposed yet.
 
@@ -97,6 +106,11 @@ node that loads such a file anyway runs DMR.
   and 18 exact IMBE frames; a frame with another NAC is ignored. MMDVMHost's
   own LDU1 and LDU2, sent as literal wire bytes (`E0 DC 31 01`, `E0 DE` with
   RSSI, `E0 03 32` for lost), give the same call (`TestHatRXWireP25`).
+- Link control formats: a channel grant, a protected and a manufacturer's
+  format neither start a call with their bytes nor replace the caller; a
+  group talkgroup is read from 16 bits; a unit to unit call stays private in
+  the last call after it ends (`TestP25RXOtherLinkControl`,
+  `TestP25RXLinkControlFields`).
 - An explicit NAC 0 is kept: NAC 0 calls pass, 0x293 calls are filtered and
   transmitted frames carry NAC 0 (`TestP25NACZeroIsKept`).
 - TX: 18 IMBE frames give an LDU1, an LDU2 and a TDU that decode back to the same

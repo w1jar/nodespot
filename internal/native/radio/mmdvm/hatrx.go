@@ -116,7 +116,12 @@ func (o hatRX) start(h network.CallHeader) {
 	}
 	d.ids++
 	r.active, r.call, r.seq, r.last, r.since = true, d.ids, 0, o.now, o.now
-	r.lc = dmr.LC{Src: h.SrcID, Dst: h.TG}
+	// The call is recorded as a DMR link control, so that the last call
+	// (LastRXCall) keeps whether it was private.
+	r.lc = dmr.LC{FLCO: dmr.FLCOGroup, Src: h.SrcID, Dst: h.TG}
+	if h.Private {
+		r.lc.FLCO = dmr.FLCOPrivate
+	}
 	h.Call, h.Slot = r.call, d.slotNumber(1)
 	d.rxCall = &radio.RXCall{Slot: h.Slot, Src: h.SrcID, Dst: h.TG, Private: h.Private, Since: o.now}
 	d.monitor(RXEvent{Kind: RXCallStart, Slot: h.Slot, Time: o.now, Src: h.SrcID, Dst: h.TG, Private: h.Private})

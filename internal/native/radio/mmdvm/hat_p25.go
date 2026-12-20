@@ -57,14 +57,8 @@ func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 			return
 		}
 		if duid == p25air.DUIDLDU1 {
-			var src, dst uint32
-			priv := false
-			if l.InfoOK {
-				dst = uint32(l.Info[3])<<16 | uint32(l.Info[4])<<8 | uint32(l.Info[5])
-				src = uint32(l.Info[6])<<16 | uint32(l.Info[7])<<8 | uint32(l.Info[8])
-				priv = l.Info[0]&0x3F == p25.LCFUnit
-			}
-			if p.rxOn && l.InfoOK && src != p.rxSrc {
+			src, dst, priv, known := voiceLC(l)
+			if p.rxOn && known && src != p.rxSrc {
 				o.end()
 			}
 			if !p.rxOn {
@@ -79,6 +73,28 @@ func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 			o.voice(v[:])
 		}
 	}
+}
+
+// voiceLC reads the units of an LDU1's link control. known is false unless
+// the link control decoded and is a voice call format: a group voice
+// channel user (LCF 0x00, 16-bit talkgroup) or a unit to unit voice channel
+// user (LCF 0x03, 24-bit unit), compared as the whole first byte as
+// MMDVMHost does (CP25Data::decodeLDU1). Any other link control (a channel
+// grant, a protected one, a manufacturer's) says nothing about who is
+// talking: it neither starts a call with its units nor replaces the
+// caller.
+func voiceLC(l p25air.LDU) (src, dst uint32, priv, known bool) {
+	if !l.InfoOK {
+		return 0, 0, false, false
+	}
+	src = uint32(l.Info[6])<<16 | uint32(l.Info[7])<<8 | uint32(l.Info[8])
+	switch l.Info[0] {
+	case p25.LCFGroup:
+		return src, uint32(l.Info[4])<<8 | uint32(l.Info[5]), false, true
+	case p25.LCFUnit:
+		return src, uint32(l.Info[3])<<16 | uint32(l.Info[4])<<8 | uint32(l.Info[5]), true, true
+	}
+	return 0, 0, false, false
 }
 
 func (p *p25Hat) txStart(h network.CallHeader) [][]byte {

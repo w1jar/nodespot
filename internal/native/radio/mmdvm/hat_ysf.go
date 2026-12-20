@@ -67,7 +67,7 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		// last good communications frame (as the network client does), and
 		// only DN is carried. Anything else, or no good frame yet, is
 		// dropped: VW or data bits must not go out as AMBE.
-		if !y.rxOn || !y.rxDTOK || y.rxDT != air.DTVDMode2 {
+		if !y.rxOn || !y.rxDTOK || y.rxDT != air.DTVDMode2 || !looksDN(data) {
 			return
 		}
 		f = air.FICH{FI: air.FICommunications, DT: air.DTVDMode2}
@@ -113,6 +113,31 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 				"the rest of this call's VW frames are dropped too", "dgid", f.DGID)
 		}
 	}
+}
+
+// ysfDNMaxErrs is the most repetition triplets (of the 135 in a frame's
+// five voice channels) that may disagree for a frame with no FICH to be
+// taken as DN. A DN frame through a channel with 5% bit errors disagrees in
+// about 14% of them (19), with 12% about 32% (43); a frame of another kind
+// (VW, data) read as DN in about 75% (101; 95 to 111 in the tests), so a
+// third separates them with a wide margin.
+const ysfDNMaxErrs = 135 / 3
+
+// looksDN tells whether a frame whose FICH is lost carries DN (V/D mode 2):
+// its data channel passes its CRC, or the three copies of each protected
+// AMBE bit mostly agree. The call's last good frame being DN is not enough:
+// the radio may have just switched to VW, and a VW frame read as DN is
+// noise.
+func looksDN(data []byte) bool {
+	if _, ok := air.ReadDCH(data); ok {
+		return true
+	}
+	errs := 0
+	for j := 0; j < ysfVoicePer; j++ {
+		_, e := air.ReadVCH(data, j)
+		errs += e
+	}
+	return errs <= ysfDNMaxErrs
 }
 
 func (y *ysfHat) frame(fi, fn uint8) []byte {

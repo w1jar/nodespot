@@ -71,13 +71,16 @@ projects.
    low-deviation bit of the FICH is not set. Reason: these are the values the
    network client already puts in its frames; the bit belongs to the radio's own
    deviation setting and is unverified.
-7. **A frame whose FICH does not decode goes on in the mode of the call's last
-   good communications frame**, as the YSF network client does: as DN voice
-   when that frame was DN, and dropped otherwise (after a VW or data frame, or
-   before any communications frame). Reason: dropping a DN frame for a damaged
-   FICH would cut audio, but taking a VW frame as DN would send VW bits to the
-   network as AMBE, which is noise. Before 1.8.0 every such frame was taken as
-   DN.
+7. **A frame whose FICH does not decode is taken as DN only when the call's
+   last good communications frame was DN and the frame itself looks like DN**:
+   its data channel passes its CRC, or at most a third of the repetition
+   triplets of its five voice channels disagree (a DN frame with 5% bit errors
+   disagrees in about 14%, a VW frame read as DN in about 75%). Otherwise it is
+   dropped (after a VW or data frame, before any communications frame, or when
+   the radio has just switched from DN to VW). Reason: dropping a DN frame for
+   a damaged FICH would cut audio, but taking a VW frame as DN would send VW
+   bits to the network as AMBE, which is noise. Before 1.8.0 every such frame
+   was taken as DN.
 8. **A hat mode runs simplex, enables only its own mode in SET_CONFIG and sets
    it with SET_MODE.** Reason: a dual-chip hat needs the chip set to one mode;
    enabling other modes lets the firmware switch away mid-call. The abort path
@@ -98,9 +101,10 @@ projects.
   with the right source and the exact AMBE bytes; `YSF_LOST` ends a call.
 - VW: frames are dropped, counted, logged once per call, and DN after them still
   passes.
-- A frame with a damaged FICH: in a DN call it passes as DN; in a VW-only call,
-  after a VW frame, or before any communications frame it gives no voice; after
-  a VW to DN change it passes again (`TestYSFRXLostFICH`).
+- A frame with a damaged FICH: in a DN call it passes as DN, also with 5% bit
+  errors in its payload; in a VW-only call, after a VW frame, before any
+  communications frame, or as the first VW frames after DN it gives no voice;
+  after a VW to DN change it passes again (`TestYSFRXLostFICH`).
 - The serial layout: literal wire bytes (`E0 7C 20 01`, then `00` frames, and
   `E0 7E` with two RSSI bytes; `E0 03 21` for lost) give one call
   (`TestHatRXWireYSF`), and every layout of lead byte and RSSI is tested for the
