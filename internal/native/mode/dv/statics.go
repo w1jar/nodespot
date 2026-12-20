@@ -258,6 +258,9 @@ func (x *extras) fragment(f string, inMaster bool) error {
 	if strings.EqualFold(k, "pass") {
 		return fmt.Errorf("network option %q: PASS= is not supported: FreeSTAR Selfcare passwords cannot be set (a master reads PASS= only when it is the sole option)", k+"=...")
 	}
+	if strings.EqualFold(k, "dashboardtoken") {
+		return fmt.Errorf("network option %q: set the IPSC3 dashboard token in its own setting (IPSC3 dashboard token), where it is kept secret", k+"=...")
+	}
 	if m := tsKey.FindStringSubmatch(strings.ToUpper(k)); m != nil {
 		tg, err := strconv.Atoi(v)
 		if err != nil || tg < 1 || tg > MaxStaticTG {

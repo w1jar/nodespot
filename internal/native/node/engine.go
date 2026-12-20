@@ -899,7 +899,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 	// its chip, a pin or favorite of the same target) is left as it is or
 	// only becomes active: dialing again would drop the link. A link that
 	// dropped or failed is dialed again.
-	if t != nil && !((wasBG || old == in) && linkedTo(in.m.Status(), t)) {
+	if t != nil && !((wasBG || old == in) && linkedTo(in.m.Status(), t) && !linkDown(in.m, t)) {
 		if explicit && old == in {
 			e.bmBeforeTune(ctx, in, t)
 		}

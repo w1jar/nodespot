@@ -1,7 +1,9 @@
 package dv
 
 import (
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,8 +43,37 @@ var serverField = mode.Field{Key: KeyServer, Label: "Server software", Kind: mod
 		"nodespot then links it again before your next over. Automatic knows the IPSC3 servers by their address. Pick IPSC3 for one it does not know."}
 
 // ipsc3Opts are the login OPTIONS an IPSC3 server reads. Typed in Extra
-// network options without "options=", they still go to the master.
-var ipsc3Opts = map[string]bool{"forcedmo": true, "scaninclude": true, "scanexclude": true, "talkeralias": true, "dashboardtoken": true}
+// network options without "options=", they still go to the master. The
+// DashboardToken is a secret and has a field of its own (KeyDashboardToken).
+var ipsc3Opts = map[string]bool{"forcedmo": true, "scaninclude": true, "scanexclude": true, "talkeralias": true}
+
+// KeyDashboardToken is the IPSC3 dashboard token of a DMR+ connection: a
+// write-only secret (never returned by the API, left out of a backup made
+// without passwords, scrubbed from logs), sent as the login option
+// DashboardToken=<token> when the connection logs in to IPSC3.
+const KeyDashboardToken = "dashboard_token"
+
+var dashboardTokenField = mode.Field{Key: KeyDashboardToken, Label: "IPSC3 dashboard token", Kind: mode.FieldPassword,
+	Secret: true, WriteOnly: true, Advanced: true,
+	Help: "Optional, IPSC3 servers only. The dashboard token of your hotspot, sent at login so the server's dashboard links it to your account."}
+
+// ipsc3DashboardOpt is the DashboardToken login option of s ("" without a
+// token). A token with ; or , in it would split the OPTIONS string, so it is
+// refused when the settings are saved (checkDashboardToken).
+func ipsc3DashboardOpt(s mode.Settings) string {
+	if v := strings.TrimSpace(s.Get(KeyDashboardToken, "")); v != "" {
+		return "DashboardToken=" + v
+	}
+	return ""
+}
+
+// checkDashboardToken refuses a token the OPTIONS string cannot carry.
+func checkDashboardToken(s mode.Settings) error {
+	if v := s.Get(KeyDashboardToken, ""); strings.ContainsAny(v, ";,= \t") {
+		return errors.New("the IPSC3 dashboard token cannot contain spaces, ';', ',' or '='")
+	}
+	return nil
+}
 
 // ipsc3 is the IPSC3 server the settings s log in to, if any.
 func (d def) ipsc3(env mode.Env, s mode.Settings) (mode.IPSC3Server, bool) {
@@ -110,14 +141,23 @@ func (m *Mode) refreshServer(now time.Time) {
 	}
 }
 
-// ipsc3Statics are the server's call channels, on either slot (the server
+// ipsc3Statics are the server's call channels. With a tune per slot (a
+// duplex hat) each is on its own slot (TS2 when the list gives none), so a
+// key-up on the other slot does not pick it; else on either slot (the server
 // sends a simplex hotspot everything on TS2). Not known when the server's
 // list has not been downloaded.
 func (m *Mode) ipsc3Statics() network.Statics {
 	var st network.Statics
 	for _, t := range m.server().Statics() {
 		st.Known = true
-		st.Slot[0] = append(st.Slot[0], t.TG)
+		slot := 0
+		if m.perSlot {
+			slot = 2
+			if t.Slot == 1 {
+				slot = 1
+			}
+		}
+		st.Slot[slot] = append(st.Slot[slot], t.TG)
 	}
 	return st
 }
@@ -141,6 +181,21 @@ func (m *Mode) ipsc3Refuse(tg uint32, private bool) string {
 		name = "this IPSC3 server"
 	}
 	return fmt.Sprintf("TG %d is not a talkgroup on %s", tg, name)
+}
+
+// TargetSlot is the slot target id belongs on when it names none: on IPSC3
+// the slot the server's list gives the talkgroup (1 or 2), else 0 (the
+// engine's default applies). A group talkgroup only: a private call has
+// no slot of its own.
+func (m *Mode) TargetSlot(id string) int {
+	if !m.ipsc3 {
+		return 0
+	}
+	tg, err := strconv.ParseUint(strings.TrimSpace(id), 10, 32)
+	if err != nil {
+		return 0 // a private call ("p123") or not a talkgroup
+	}
+	return m.ipsc3Slot(uint32(tg))
 }
 
 // ipsc3Slot is the slot of tg on the server (1 or 2; 0 unknown).
@@ -198,16 +253,8 @@ func (m *Mode) campCheck(now time.Time) {
 	var lapsed uint32
 	if ok && m.loggedIn && !m.pending && m.tx == 0 {
 		for _, k := range keys {
-			nt, ok := m.tuneKeyLocked(k)
-			if !ok || nt.Private || mode.IPSC3Special(nt.TG) || m.staticsLocked().Has(nt.Slot, nt.TG) {
-				continue
-			}
-			slot := nt.Slot
-			if k != 0 {
-				slot = k
-			}
-			if tg, live := c.Camp(slot); tg != nt.TG || !live {
-				lapsed = nt.TG
+			if tg, down := m.linkDownLocked(c, k); down {
+				lapsed = tg
 				break
 			}
 		}
@@ -242,4 +289,44 @@ func (m *Mode) campTimeouts(n network.Network) {
 	if c, ok := n.(network.Camper); ok {
 		c.SetCampTimeouts(m.server().CampTimeout)
 	}
+}
+
+// linkDownLocked reports whether the tune on rx index k (0: the mode's one
+// tune) is a dynamic talkgroup the server has no link to now, as far as the
+// client c knows: the link lapsed, or another talkgroup took it.
+func (m *Mode) linkDownLocked(c network.Camper, k int) (tg uint32, down bool) {
+	nt, ok := m.tuneKeyLocked(k)
+	if !ok || nt.Private || mode.IPSC3Special(nt.TG) || m.staticsLocked().Has(nt.Slot, nt.TG) {
+		return 0, false
+	}
+	slot := nt.Slot
+	if k != 0 {
+		slot = k
+	}
+	if ctg, live := c.Camp(slot); ctg != nt.TG || !live {
+		return nt.TG, true
+	}
+	return 0, false
+}
+
+// LinkDown reports whether target t is the mode's tune and an IPSC3
+// talkgroup whose link is down (see linkDownLocked). The engine then
+// dials it again when the operator picks it, so the tune links it,
+// instead of leaving a target it takes as linked already.
+func (m *Mode) LinkDown(t mode.Target) bool {
+	if !m.ipsc3 {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, ok := m.n.(network.Camper)
+	if !ok || !m.loggedIn || m.pending {
+		return false
+	}
+	k := 0
+	if m.perSlot {
+		k = t.Slot
+	}
+	tg, down := m.linkDownLocked(c, k)
+	return down && strconv.FormatUint(uint64(tg), 10) == strings.TrimSpace(t.ID)
 }

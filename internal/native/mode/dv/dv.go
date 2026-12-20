@@ -470,9 +470,24 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 }
 
 func (m *Mode) tune(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target) error {
+	return m.tuneWith(ctx, n, t, nt, n.Tune)
+}
+
+// tuneAgain is tune after a new login. On IPSC3 the client does not link a
+// talkgroup whose link has lapsed again (Camper.Retune): the node never
+// relinks by itself, so the server's "now linked" is heard only after the
+// operator's own tune or key-up.
+func (m *Mode) tuneAgain(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target) error {
+	if c, ok := n.(network.Camper); ok && m.ipsc3 {
+		return m.tuneWith(ctx, n, t, nt, c.Retune)
+	}
+	return m.tune(ctx, n, t, nt)
+}
+
+func (m *Mode) tuneWith(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target, tune func(context.Context, ctl.Target) error) error {
 	m.settleDrop(nt.Slot)
 	m.SetState(mode.StateConnecting, "linking to "+m.describe(t), "")
-	if err := n.Tune(ctx, nt); err != nil {
+	if err := tune(ctx, nt); err != nil {
 		msg := fmt.Sprintf("link to %s: %v", m.describe(t), err)
 		m.SetState(mode.StateError, "", msg)
 		return fmt.Errorf("%s: %w", m.d.title, err)
@@ -1281,9 +1296,9 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 			m.unlinkIdleSlots(n)
 			if tgt != nil && pending {
 				for _, st := range m.otherTunes() {
-					_ = m.tune(ctx, n, st.t, st.nt)
+					_ = m.tuneAgain(ctx, n, st.t, st.nt)
 				}
-				_ = m.tune(ctx, n, *tgt, nt)
+				_ = m.tuneAgain(ctx, n, *tgt, nt)
 			} else if tgt == nil {
 				m.SetState(mode.StateReady, detail, "")
 			}
@@ -1719,8 +1734,9 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 	if h.Private && !m.isUnlinkTG(h.TG) {
 		return false, nil // a private call retunes nothing; only the unlink is the node's
 	}
-	if msg := m.ipsc3Refuse(h.TG, h.Private); msg != "" {
+	if msg := m.ipsc3Refuse(h.TG, h.Private); msg != "" && !m.isUnlinkTG(h.TG) {
 		// Not passed on: the server would only answer "not a valid talkgroup".
+		// TG 4000 is not on the server's list but unlinks, as on DMR+.
 		m.env.Logger().Info(m.d.name+": "+msg, "src", h.SrcID)
 		m.SetNote(msg)
 		return false, mode.ErrCallConsumed

@@ -106,6 +106,9 @@ func (m *Mode) voiceHold() time.Duration {
 // holdForLocked is how long the tune nt lasts after its hold time (held);
 // <= 0 when it never lapses.
 func (m *Mode) holdForLocked(nt ctl.Target) time.Duration {
+	if m.ipsc3 {
+		return 0 // an IPSC3 tune never lapses: the server drops its links itself
+	}
 	if m.voiceHoldLocked(nt) {
 		return m.voiceHold()
 	}
@@ -118,7 +121,7 @@ func (m *Mode) holdForLocked(nt ctl.Target) time.Duration {
 // minHold is the shortest hold any tune of the mode can have (0: none
 // lapses), so housekeeping skips the statics check while no tune can be due.
 func (m *Mode) minHold() time.Duration {
-	if m.cfg.Mode != ctl.ModeDMR {
+	if m.cfg.Mode != ctl.ModeDMR || m.ipsc3 {
 		return 0
 	}
 	h := m.voiceHold()

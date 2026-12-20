@@ -3,6 +3,8 @@ package dv
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -39,6 +41,35 @@ func ipsc3Vals(extra map[string]string) map[string]string {
 	return v
 }
 
+// The IPSC3 dashboard token is a write-only secret of its own: never in the
+// API's settings nor in a backup made without passwords (both use Redact),
+// scrubbed from logs (Secrets), refused in Extra network options, and
+// refused when the OPTIONS string could not carry it.
+func TestIPSC3DashboardToken(t *testing.T) {
+	d, _ := lookupDef(mode.DMR)
+	sp := d.spec()
+	f, ok := sp.Field(KeyDashboardToken)
+	if !ok || !f.Secret || !f.WriteOnly {
+		t.Fatalf("dashboard token field %+v, want a write-only secret", f)
+	}
+	s := mode.Settings{Values: ipsc3Vals(map[string]string{KeyDashboardToken: "example-token", KeyOptions: "ForceDMO=1"})}
+	red, set := sp.Redact(s)
+	if strings.Contains(fmt.Sprint(red.Values), "example-token") || !set[KeyDashboardToken] {
+		t.Errorf("redacted %v set %v", red.Values, set)
+	}
+	if got := sp.Secrets(s); !slices.Contains(got, "example-token") {
+		t.Errorf("secrets %v", got)
+	}
+	in := mode.Settings{Values: ipsc3Vals(map[string]string{KeyOptions: "ForceDMO=1,DashboardToken=example-token"})}
+	if err := sp.CheckEnv(ipsc3Env(testIPSC3), in); err == nil || strings.Contains(err.Error(), "example-token") {
+		t.Errorf("token in options: %v", err)
+	}
+	bad := mode.Settings{Values: ipsc3Vals(map[string]string{KeyDashboardToken: "a;b"})}
+	if err := sp.CheckEnv(ipsc3Env(testIPSC3), bad); err == nil {
+		t.Error("a token with ; was accepted")
+	}
+}
+
 // The login of a DMR+ connection to an IPSC3 server carries the ipsc3
 // option and no TS1_n/TS2_n statics (IPSC3 ignores them); the options IPSC3
 // reads go to the master also when typed without "options=". The Server
@@ -46,7 +77,7 @@ func ipsc3Vals(extra map[string]string) map[string]string {
 // and Automatic knows the built-in servers without a downloaded list.
 func TestIPSC3NetConfig(t *testing.T) {
 	d, _ := lookupDef(mode.DMR)
-	opts := "options=TS1_1=91;ForceDMO=1,TalkerAlias=1,DashboardToken=tok"
+	opts := "options=TS1_1=91;ForceDMO=1,TalkerAlias=1"
 	for _, c := range []struct {
 		name   string
 		env    mode.Env
@@ -54,10 +85,10 @@ func TestIPSC3NetConfig(t *testing.T) {
 		ipsc3  bool
 		master string
 	}{
-		{"downloaded", ipsc3Env(testIPSC3), ipsc3Vals(map[string]string{KeyOptions: opts}), true, "ForceDMO=1;TalkerAlias=1;DashboardToken=tok"},
-		{"built in", mode.Env{Callsign: "N0CALL"}, ipsc3Vals(map[string]string{KeyOptions: opts, KeyStatics: "2:505"}), true, "ForceDMO=1;TalkerAlias=1;DashboardToken=tok"},
+		{"downloaded", ipsc3Env(testIPSC3), ipsc3Vals(map[string]string{KeyOptions: opts, KeyDashboardToken: "tok"}), true, "ForceDMO=1;TalkerAlias=1;DashboardToken=tok"},
+		{"built in", mode.Env{Callsign: "N0CALL"}, ipsc3Vals(map[string]string{KeyOptions: opts, KeyStatics: "2:505", KeyDashboardToken: "tok"}), true, "ForceDMO=1;TalkerAlias=1;DashboardToken=tok"},
 		{"HAMNET address", mode.Env{Callsign: "N0CALL"}, ipsc3Vals(map[string]string{KeyAddress: "44.136.160.151"}), true, ""},
-		{"IPSC2 picked", ipsc3Env(testIPSC3), ipsc3Vals(map[string]string{KeyOptions: opts, KeyServer: ServerIPSC2}), false, "TS2_1=91;ForceDMO=1;TalkerAlias=1;DashboardToken=tok"},
+		{"IPSC2 picked", ipsc3Env(testIPSC3), ipsc3Vals(map[string]string{KeyOptions: opts, KeyServer: ServerIPSC2, KeyDashboardToken: "tok"}), false, "TS2_1=91;ForceDMO=1;TalkerAlias=1"},
 		{"IPSC3 picked", mode.Env{Callsign: "N0CALL"}, ipsc3Vals(map[string]string{KeyAddress: "new.example:55555", KeyServer: ServerIPSC3}), true, ""},
 		{"another master", mode.Env{Callsign: "N0CALL"}, ipsc3Vals(map[string]string{KeyAddress: "192.0.2.4"}), false, ""},
 	} {
@@ -77,6 +108,12 @@ func TestIPSC3NetConfig(t *testing.T) {
 			}
 			if _, ok := cfg.Options[KeyServer]; ok {
 				t.Error("the Server setting went to the network")
+			}
+			if _, ok := cfg.Options[KeyDashboardToken]; ok {
+				t.Error("the dashboard token went to the network as a client option")
+			}
+			if !c.ipsc3 && strings.Contains(cfg.Options["options"], "DashboardToken") {
+				t.Errorf("dashboard token sent to a master that is not IPSC3: %q", cfg.Options["options"])
 			}
 		})
 	}
@@ -101,6 +138,21 @@ func (n *campNet) Camp(slot int) (uint32, bool) {
 func (n *campNet) setLive(v bool)                { n.mu.Lock(); n.live = v; n.mu.Unlock() }
 func (n *campNet) SetStatics(st network.Statics) { n.mu.Lock(); n.statics = st; n.mu.Unlock() }
 func (n *campNet) OnUnwanted(func(int, uint32))  {}
+
+// Retune does what the Homebrew client does: a talkgroup whose link has
+// lapsed is remembered, not linked (no Tune on the channel).
+func (n *campNet) Retune(ctx context.Context, t ctl.Target) error {
+	n.mu.Lock()
+	lapsed := !t.Private && n.camp[t.Slot] == t.TG && !n.live
+	n.mu.Unlock()
+	if lapsed {
+		return nil
+	}
+	return n.Tune(ctx, t)
+}
+
+var _ network.Camper = (*campNet)(nil)
+
 func (n *campNet) Tune(ctx context.Context, t ctl.Target) error {
 	n.mu.Lock()
 	if !t.Private {

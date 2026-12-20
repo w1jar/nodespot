@@ -253,3 +253,16 @@ func linkedTo(st mode.Status, t *mode.Target) bool {
 	}
 	return on != nil && strings.EqualFold(on.ID, t.ID)
 }
+
+// linkDowner is a mode whose master can drop the link of a tuned target
+// while the mode stays tuned (dv.Mode on IPSC3).
+type linkDowner interface {
+	LinkDown(t mode.Target) bool
+}
+
+// linkDown reports whether m is tuned to t but its link is down, so
+// picking t again has to dial it (an IPSC3 tune links it again).
+func linkDown(m mode.Mode, t *mode.Target) bool {
+	ld, ok := m.(linkDowner)
+	return ok && t != nil && ld.LinkDown(*t)
+}

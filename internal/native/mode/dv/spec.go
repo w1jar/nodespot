@@ -302,6 +302,7 @@ var defs = []def{
 			dmrSlotField,
 			tuneHoldField(false),
 			serverField,
+			dashboardTokenField,
 			optionsFormatField,
 			staticsField,
 			advanced("colour_code", "Color code", mode.FieldNumber, "1", ""),
@@ -652,6 +653,9 @@ func (d def) validate(s mode.Settings) error {
 		if _, err := parseExtras(s.Get(KeyOptions, "")); err != nil {
 			errs = append(errs, err)
 		}
+		if err := checkDashboardToken(s); err != nil {
+			errs = append(errs, err)
+		}
 	} else if _, ok := d.field(KeyOptions); ok {
 		if _, err := parseOptions(s.Get(KeyOptions, "")); err != nil {
 			errs = append(errs, err)
@@ -742,6 +746,12 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			// IPSC3 ignores TS1_n/TS2_n ("Options Ignored"): its statics
 			// are the server's call channel. Only the other options go.
 			master = strings.Join(x.master, ";")
+			if tok := ipsc3DashboardOpt(s); tok != "" {
+				if master != "" {
+					master += ";"
+				}
+				master += tok
+			}
 		}
 		if master != "" {
 			opts["options"] = master
@@ -791,7 +801,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 		switch f.Key {
 		case KeyEchoRooms, KeyAppCaller, KeyShowTG, KeyTuneHold:
 			continue // the node's own settings, not network options
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyPort, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots, KeyOptionsFormat, KeyServer:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyPort, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots, KeyOptionsFormat, KeyServer, KeyDashboardToken:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)

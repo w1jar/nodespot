@@ -829,6 +829,18 @@ func (n *Net) WaitTuned(ctx context.Context) error {
 // dualSlot a target with a slot replaces only that slot's target: the other
 // slot stays tuned.
 func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
+	return n.tune(ctx, t, false)
+}
+
+// Retune is the mode's tune of t again after a new login (network.Camper):
+// as Tune, except that on IPSC3 a talkgroup whose link the client knows has
+// lapsed is not linked again (no "now linked" for a talkgroup the operator
+// left long ago; relinkLocked is the same rule for relink()).
+func (n *Net) Retune(ctx context.Context, t ctl.Target) error {
+	return n.tune(ctx, t, true)
+}
+
+func (n *Net) tune(ctx context.Context, t ctl.Target, again bool) error {
 	n.mu.Lock()
 	old := n.target
 	tt := t
@@ -869,6 +881,8 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 		switch {
 		case !n.kerchunk || !n.ready:
 			tg = 0 // relink() links it after the login
+		case again && !n.relinkLocked(slot, t):
+			tg = 0 // a lapsed link, a static or the server's own
 		case static:
 			if c := n.camps[n.rxKey(slot)]; c.tg == 0 || !n.liveLocked(slot, c.tg) {
 				tg = 0
@@ -1126,6 +1140,7 @@ var (
 	_ network.IdleUnlinker = (*Net)(nil)
 	_ network.Releaser     = (*Net)(nil)
 	_ network.Hanger       = (*Net)(nil)
+	_ network.Camper       = (*Net)(nil)
 )
 
 // SetLogger sets the logger of the login options line (the node's logger).
