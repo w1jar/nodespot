@@ -5,7 +5,7 @@
   import { app, refreshNode } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import { stationBody, validateStation } from '../lib/station';
-  import { detectedLabel, findPreset, hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../lib/radio';
+  import { detectedLabel, findPreset, hasSA818, autoPreset, pinError, sa818PortError, portLabel, portName, radioBody, resolveInterface } from '../lib/radio';
   import type { RadioInfo, Station } from '../lib/types';
   import StationFields from './StationFields.svelte';
   import RadioPicker from './RadioPicker.svelte';
@@ -33,7 +33,7 @@
   async function finish(ev: Event) {
     ev.preventDefault();
     if (!st) return;
-    err = validateStation(st, radio) || (info ? pinError(iface) : '');
+    err = validateStation(st, radio) || (info ? pinError(iface) : '') || sa818PortError(st.radio.sa818Port);
     if (err) return;
     busy = true;
     try {

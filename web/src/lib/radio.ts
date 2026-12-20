@@ -95,6 +95,15 @@ export function portLabel(choice: string | undefined): string {
   return c || 'USB serial bridge (CH340)';
 }
 
+/** An error text for an SA818 port choice, or ''. The node checks the same rules: a keyword, or a clean /dev path of at most 64 characters. */
+export function sa818PortError(choice: string | undefined): string {
+  const c = (choice ?? '').trim();
+  if (!c || ['auto', 'usb', 'uart'].includes(c.toLowerCase())) return '';
+  if (!c.startsWith('/dev/') || c.endsWith('/') || c.split('/').some((x) => x === '.' || x === '..') || c.includes('//')) return 'The device must be a plain path under /dev, such as /dev/ttyUSB1.';
+  if (c.length > 64) return 'The device path can be at most 64 characters.';
+  return '';
+}
+
 /** True when the port choice can use the Pi's UART, so its readiness matters. */
 export function usesUART(choice: string | undefined): boolean {
   const c = (choice ?? '').trim().toLowerCase();

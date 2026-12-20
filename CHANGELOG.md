@@ -8,6 +8,7 @@ Release notes are taken from the section of the tag being released
 ### Added
 
 - Nextion screen: a **Listening hang (seconds)** setting in the display settings (`hangSeconds`, 1 to 600). It sets how long a call stays on the screen with "Listening" after it ends, before the idle page.
+- SHARI and other SA818 boards: the **SA818 serial port** setting (Settings, Station, Radio) is now shown for the SHARI USB and SHARI PiHat too, not only the generic SA818 board, and **Other device…** takes a device path such as `/dev/ttyUSB1`, for a node where the automatic choice finds the wrong serial adapter. A Nextion screen on the same port as the radio module is refused.
 
 ### Changed
 

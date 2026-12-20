@@ -7,7 +7,7 @@
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { k4h818Body, k4h818Error } from '../../lib/k4h818';
-  import { BG_32BIT_NOTE, hasSA818, hasK4H818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
+  import { BG_32BIT_NOTE, hasSA818, hasK4H818, autoPreset, pinError, sa818PortError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
   import { CWID_LEVEL_DEFAULT, CWID_LEVEL_HELP, AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
     import type { ModemInfo, RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
@@ -42,7 +42,7 @@
   async function save(ev: Event) {
     ev.preventDefault();
     if (!st) return;
-    err = validateStation(st, sa818) || (sa818 ? sa818VolumeError(st.radio.sa818Volume) : '') || (info ? pinError(iface) : '') || (mmdvm ? mmdvmError(mf) : '') || (k4h ? k4h818Error(st.radio.k4h818) : '');
+    err = validateStation(st, sa818) || (sa818 ? sa818VolumeError(st.radio.sa818Volume) : '') || (info ? pinError(iface) : '') || (sa818 ? sa818PortError(st.radio.sa818Port) : '') || (mmdvm ? mmdvmError(mf) : '') || (k4h ? k4h818Error(st.radio.k4h818) : '');
     if (err) return;
     // Switching Duplex and Split disconnects every mode: ask first.
     if (mmdvm && timeslotsChanged(mf, st.radio.mmdvm)) { askSplit = true; return; }
