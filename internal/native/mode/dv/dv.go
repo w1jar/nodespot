@@ -208,6 +208,10 @@ type rxState struct {
 	last time.Time
 	on   bool
 	hdr  network.CallHeader // the call's header with Call = id, replayed when the mode comes out of the background
+	// stale: the call was ended here for RxSilence, not by the network.
+	// The network may still be in it (its own silence timer runs
+	// separately), so a later frame of the same call starts it again.
+	stale bool
 }
 
 // idPair is one of our call ids and the network's call id of that call.
@@ -332,8 +336,8 @@ func (m *Mode) Start(context.Context) error {
 		m.SetState(mode.StateError, "", err.Error())
 		return fmt.Errorf("%s: %w", m.d.title, err)
 	}
-	// A network that has debug lines (BrandMeister) logs to the node's
-	// logger, so they show with the node's -debug flag.
+	// A network that has log lines (BrandMeister, M17) logs to the node's
+	// logger; its debug lines show with the node's -debug flag.
 	if l, ok := n.(interface{ SetLogger(*slog.Logger) }); ok {
 		l.SetLogger(m.env.Logger())
 	}
@@ -687,14 +691,27 @@ func (m *Mode) Stop() error {
 // transmission on the first. It never blocks: StartTX, the encoding and
 // the network writes run on the encoder goroutine, so a slow network
 // cannot hold up the node's 20 ms step.
-func (m *Mode) Send(f audio.Frame) { m.send(0, f, false) }
+func (m *Mode) Send(f audio.Frame) { m.send(0, f, false, nil) }
 
 // SendSlot is Send for the browser's push-to-talk (docs/NATIVE_NODE.md
 // "webtx"): on a mode with a tune per slot, slot 1 or 2 sends on that slot's
 // talkgroup, and any other slot (or a mode with one tune) is Send. A frame
 // never joins an RF call's transmission (SendHeader): it is dropped while one
 // is in progress.
-func (m *Mode) SendSlot(slot int, f audio.Frame) { m.send(slot, f, true) }
+func (m *Mode) SendSlot(slot int, f audio.Frame) { m.send(slot, f, true, nil) }
+
+// SendSlotTo is SendSlot for a transmission keyed up on dest: the slot's
+// target (talkgroup, room or reflector, and private or group) when the
+// browser keyed up, or the talkgroup of the call hang it tunes. While the
+// slot is still tuned to dest (or, with nothing tuned, the keyup still tunes
+// it) the frame goes as SendSlot sends it. Once a retune or an unlink has
+// taken the slot elsewhere the frame is dropped and SendSlotTo reports false:
+// the transmission's audio never goes to another destination, and the caller
+// ends it. A call already started goes on to its own talkgroup (the network
+// keeps the header's) until the caller ends it.
+func (m *Mode) SendSlotTo(slot int, dest mode.Target, f audio.Frame) bool {
+	return m.send(slot, f, true, &dest)
+}
 
 // EndSlotTx ends a transmission of SendSlot frames, like EndTx, but leaves an
 // RF call's transmission (SendHeader) alone: an RF call that took over the
@@ -722,23 +739,33 @@ func (m *Mode) VocoderDown() bool {
 	if n == nil || n.Codec() != network.CodecAMBE {
 		return false
 	}
-	if ambe == nil {
-		return true
-	}
-	s, ok := ambe.(interface{ Stats() vocoder.Stats })
+	return ambe == nil || vocoderDown(ambe)
+}
+
+// vocoderDown reports whether vocoder a says it is down (it stopped
+// answering).
+func vocoderDown(a vocoder.AMBE) bool {
+	s, ok := a.(interface{ Stats() vocoder.Stats })
 	return ok && s.Stats().Down
 }
 
-func (m *Mode) send(want int, f audio.Frame, web bool) {
+// send queues frame f for the network; dest, when set, is the destination
+// the transmission was keyed up on (SendSlotTo): it reports false, sending
+// nothing, once the slot is tuned elsewhere.
+func (m *Mode) send(want int, f audio.Frame, web bool, dest *mode.Target) bool {
 	m.mu.Lock()
 	n := m.n
+	if dest != nil && n != nil && !m.destLocked(n, want, *dest) {
+		m.mu.Unlock()
+		return false
+	}
 	if n == nil || m.target == nil || m.pending || web && m.rfTalk {
 		untuned := n != nil && m.target == nil && !m.pending && m.tx == 0
 		m.mu.Unlock()
 		if untuned {
 			m.untunedKeyUp(want)
 		}
-		return
+		return true
 	}
 	base := m.nt
 	if web && m.perSlot && (want == 1 || want == 2) {
@@ -749,7 +776,7 @@ func (m *Mode) send(want int, f audio.Frame, web bool) {
 			if untuned {
 				m.untunedKeyUp(want)
 			}
-			return // nothing linked on that slot
+			return true // nothing linked on that slot
 		}
 		base = st.nt
 	}
@@ -789,6 +816,32 @@ func (m *Mode) send(want int, f audio.Frame, web bool) {
 			m.mu.Unlock()
 		}
 	}
+	return true
+}
+
+// destLocked reports whether a transmission keyed up on dest still goes
+// there from slot want (SendSlotTo): the slot's tune is dest, or with nothing
+// tuned the keyup still tunes dest (HangTarget). Called with mu.
+func (m *Mode) destLocked(n network.Network, want int, dest mode.Target) bool {
+	cur := m.target
+	if m.perSlot && (want == 1 || want == 2) {
+		cur = nil
+		if st, ok := m.tunes[want]; ok {
+			c := st.t
+			cur = &c
+		}
+	}
+	if cur == nil {
+		cur = m.hangTargetLocked(n, want)
+	}
+	return cur != nil && sameDest(*cur, dest)
+}
+
+// sameDest reports whether targets a and b are one destination: the same
+// talkgroup, room or reflector, private or group alike, on the same slot when
+// both name one.
+func sameDest(a, b mode.Target) bool {
+	return a.ID == b.ID && a.Private == b.Private && (a.Slot == 0 || b.Slot == 0 || a.Slot == b.Slot)
 }
 
 // EndTx ends the transmission behind the frames already queued. Like Send
@@ -826,16 +879,34 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 	defer m.wg.Done()
 	im := &imbeState{newf: m.opt.NewIMBE}
 	c2 := &c2State{newf: m.opt.NewCodec2}
-	var failed uint64 // a call whose StartTX failed: its frames are dropped
+	var failed uint64 // a call whose StartTX failed or whose vocoder went down: its frames are dropped
+	// held is the header of the AMBE call that waits for its first coded
+	// frame: a call starts with speech, never with a header and the silence
+	// put in place of frames the vocoder did not answer.
+	var held *network.CallHeader
+	probe := time.NewTicker(vocoderProbe)
+	defer probe.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-probe.C:
+			if ambe != nil && vocoderDown(ambe) {
+				// Down: a frame now and then finds out when it answers
+				// again (the vocoder clears its down flag then), so a
+				// transmission is let in again without waiting for one.
+				var pcm [vocoder.PCMSamples]int16
+				_, _, _ = vocoder.EncodeChecked(ctx, ambe, &pcm)
+			}
 		case j := <-m.enc:
 			if j.call == failed {
 				continue
 			}
 			if j.end {
+				if held != nil && held.Call == j.call {
+					held = nil // it never started: nothing to end
+					continue
+				}
 				if err := n.EndTX(j.call); err != nil {
 					m.env.Logger().Warn(m.d.name+": end transmit", "err", err)
 				}
@@ -851,14 +922,11 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 						cancel()
 					}
 				}
-				if err := n.StartTX(*j.start); err != nil {
-					m.env.Logger().Warn(m.d.name+": start transmit", "err", err)
+				if ambeCoded(j) {
+					h := *j.start
+					held = &h
+				} else if !m.startTX(n, *j.start) {
 					failed = j.call
-					m.mu.Lock()
-					if m.tx == j.call {
-						m.tx = 0 // the next frame tries again
-					}
-					m.mu.Unlock()
 					continue
 				}
 			}
@@ -880,9 +948,35 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 				if ambe == nil {
 					continue
 				}
-				b, err := ambe.Encode(ctx, &pcm)
-				if err != nil {
-					b = vocoder.SilenceAMBE
+				waiting := held != nil && held.Call == j.call
+				b, coded, _ := vocoder.EncodeChecked(ctx, ambe, &pcm)
+				switch {
+				case coded:
+				case ctx.Err() != nil:
+					return
+				case vocoderDown(ambe):
+					// The vocoder stopped answering: end the call rather
+					// than carry on with silence.
+					if !waiting {
+						if err := n.EndTX(j.call); err != nil {
+							m.env.Logger().Warn(m.d.name+": end transmit", "err", err)
+						}
+					}
+					m.env.Logger().Warn(m.d.name + ": transmission ended: the AMBE vocoder stopped answering")
+					failed, held = j.call, nil
+					continue
+				case waiting:
+					continue // not started: the call starts with a coded frame
+				default:
+					b = vocoder.SilenceAMBE // a frame missed in a call: silence keeps it going
+				}
+				if waiting {
+					h := *held
+					held = nil
+					if !m.startTX(n, h) {
+						failed = j.call
+						continue
+					}
 				}
 				f.Data = b[:]
 			}
@@ -891,6 +985,32 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 			}
 		}
 	}
+}
+
+// vocoderProbe is how often a down vocoder is tried with a frame of
+// silence while nothing is transmitted (the encoder).
+const vocoderProbe = time.Second
+
+// ambeCoded reports whether job j codes its audio with the AMBE vocoder: a
+// transmission of the node's own audio, neither frame passthrough nor a
+// header only.
+func ambeCoded(j job) bool {
+	return !j.raw && !j.only && j.codec != network.CodecIMBE && j.codec != network.CodecC2
+}
+
+// startTX starts transmission h on n, and reports false when the network
+// refused it (the next frame tries again).
+func (m *Mode) startTX(n network.Network, h network.CallHeader) bool {
+	if err := n.StartTX(h); err != nil {
+		m.env.Logger().Warn(m.d.name+": start transmit", "err", err)
+		m.mu.Lock()
+		if m.tx == h.Call {
+			m.tx = 0 // the next frame tries again
+		}
+		m.mu.Unlock()
+		return false
+	}
+	return true
 }
 
 func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
@@ -980,44 +1100,16 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 	case ev.login:
 		m.onLogin(ctx, ev.state, ev.detail)
 	case ev.hdr != nil:
-		h := ev.hdr
-		k := m.rxKey(h.Slot)
-		m.mu.Lock()
-		// A call on a slot that is receiving or transmitting already waits;
-		// with a tune per slot the other slot is free.
-		busy := m.rx[k].on || (m.tx != 0 && m.rxKey(m.txSlot) == k)
-		m.mu.Unlock()
-		if busy {
-			return
-		}
-		if only := m.env.RFSlot; m.env.RFBothSlots && only != 0 && (h.Slot == 1 || h.Slot == 2) && h.Slot != only {
-			return // one slot only: the other slot's traffic does not reach the radio
-		}
-		m.mu.Lock()
-		m.nextID++
-		hh := *h
-		hh.Call = m.nextID
-		m.rx[k] = rxState{on: true, call: h.Call, id: m.nextID, last: now, hdr: hh}
-		m.netCalls[m.netCallN%len(m.netCalls)] = idPair{id: m.nextID, call: h.Call}
-		m.netCallN++
-		frames, id := m.frames && !m.muted, m.nextID
-		m.mu.Unlock()
-		if frames {
-			m.pushFrame(mode.FrameEvent{Kind: mode.FrameHeader, Call: id, Header: hh})
-		}
-		tgt := h.Room
-		if tgt == "" && h.TG != 0 {
-			tgt = strconv.FormatUint(uint64(h.TG), 10)
-		}
-		tk := mode.Talker{Callsign: h.Callsign(), ID: h.SrcID, Target: tgt, Since: now}
-		if k != 0 {
-			tk.Slot = k
-		}
-		m.TalkStart(tk)
+		m.startRX(ev.hdr, now)
 	case ev.frame != nil:
 		f := ev.frame
 		m.mu.Lock()
 		k := m.rxOf(f.Call)
+		m.mu.Unlock()
+		if k < 0 {
+			k = m.resumeRX(f.Call, now)
+		}
+		m.mu.Lock()
 		ok := k >= 0
 		var id uint64
 		if ok {
@@ -1041,11 +1133,85 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 	case ev.end:
 		m.mu.Lock()
 		k := m.rxOf(ev.call)
+		if k < 0 {
+			for i := range m.rx {
+				if m.rx[i].stale && m.rx[i].call == ev.call {
+					m.rx[i].stale = false // the network ended it too: nothing to resume
+				}
+			}
+		}
 		m.mu.Unlock()
 		if k >= 0 {
 			m.cutRXKey(k)
 		}
 	}
+}
+
+// resumeRX starts again the call the network calls call when it was ended
+// here for silence (rxState.stale) and its frames keep coming: the
+// network's own silence timer did not end it. Without this the rest of the
+// transmission would be dropped, as frames of a call that is not on. It
+// gives the index in rx of the call, or -1.
+func (m *Mode) resumeRX(call uint64, now time.Time) int {
+	m.mu.Lock()
+	var h network.CallHeader
+	found := false
+	for k := range m.rx {
+		if r := &m.rx[k]; !r.on && r.stale && r.call == call && call != 0 {
+			r.stale = false
+			h, found = r.hdr, true
+			h.Call = call
+			break
+		}
+	}
+	m.mu.Unlock()
+	if !found {
+		return -1
+	}
+	m.env.Logger().Info(m.d.name+": call resumed after a silence", "from", h.Callsign(),
+		"silence", m.opt.RxSilence.String())
+	m.startRX(&h, now)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.rxOf(call)
+}
+
+// startRX starts the received call of the network's header h, unless its
+// slot is busy or not on the radio.
+func (m *Mode) startRX(h *network.CallHeader, now time.Time) {
+	k := m.rxKey(h.Slot)
+	m.mu.Lock()
+	// A call on a slot that is receiving or transmitting already waits;
+	// with a tune per slot the other slot is free.
+	busy := m.rx[k].on || (m.tx != 0 && m.rxKey(m.txSlot) == k)
+	m.mu.Unlock()
+	if busy {
+		return
+	}
+	if only := m.env.RFSlot; m.env.RFBothSlots && only != 0 && (h.Slot == 1 || h.Slot == 2) && h.Slot != only {
+		return // one slot only: the other slot's traffic does not reach the radio
+	}
+	m.mu.Lock()
+	m.nextID++
+	hh := *h
+	hh.Call = m.nextID
+	m.rx[k] = rxState{on: true, call: h.Call, id: m.nextID, last: now, hdr: hh}
+	m.netCalls[m.netCallN%len(m.netCalls)] = idPair{id: m.nextID, call: h.Call}
+	m.netCallN++
+	frames, id := m.frames && !m.muted, m.nextID
+	m.mu.Unlock()
+	if frames {
+		m.pushFrame(mode.FrameEvent{Kind: mode.FrameHeader, Call: id, Header: hh})
+	}
+	tgt := h.Room
+	if tgt == "" && h.TG != 0 {
+		tgt = strconv.FormatUint(uint64(h.TG), 10)
+	}
+	tk := mode.Talker{Callsign: h.Callsign(), ID: h.SrcID, Target: tgt, Since: now}
+	if k != 0 {
+		tk.Slot = k
+	}
+	m.TalkStart(tk)
 }
 
 // CallAired tells the mode that its call id (FrameEvent.Call) finished
@@ -1196,10 +1362,15 @@ func (m *Mode) cutRXForTune(nt ctl.Target) {
 }
 
 // cutRXKey ends the received call at index k of rx.
-func (m *Mode) cutRXKey(k int) {
+func (m *Mode) cutRXKey(k int) { m.endRXKey(k, false) }
+
+// endRXKey ends the received call at index k of rx; stale marks a call
+// ended for silence, which resumeRX may start again.
+func (m *Mode) endRXKey(k int, stale bool) {
 	m.mu.Lock()
 	was := m.rx[k].on
 	m.rx[k].on = false
+	m.rx[k].stale = stale && was
 	frames, id := m.frames, m.rx[k].id
 	m.mu.Unlock()
 	if was {
@@ -1237,7 +1408,7 @@ func (m *Mode) housekeeping() {
 	lapsed := m.lapsedLocked(now)
 	m.mu.Unlock()
 	for _, k := range rxStale {
-		m.cutRXKey(k)
+		m.endRXKey(k, true)
 	}
 	for _, k := range lapsed {
 		m.releaseTune(k)
