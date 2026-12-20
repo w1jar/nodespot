@@ -318,8 +318,28 @@ func (n *NextionConfig) validate(d *DisplayConfig, rc *RadioConfig) []error {
 		}
 	case rc != nil && rc.Preset == string(radio.PresetMMDVM) && sameSerial(n.Port, rc.MMDVM.Resolved().Device):
 		errs = append(errs, fmt.Errorf("display: the Nextion port %s is the MMDVM modem's port; use \"modem\" for a screen on the hat, or another port", n.Port))
+	case rc != nil && moduleSerial(rc) != "" && sameSerial(n.Port, moduleSerial(rc)):
+		// The radio module would be sent screen text, and the screen the
+		// module's programming commands.
+		errs = append(errs, fmt.Errorf("display: the Nextion port %s is the radio module's serial port; use another port for the screen", n.Port))
 	}
 	return errs
+}
+
+// moduleSerial is the serial device the radio module (SA818 or K4H818) is
+// set to by hand, or "" when the preset picks it or the radio has none.
+func moduleSerial(rc *RadioConfig) string {
+	var p string
+	switch radio.Canonical(radio.Preset(rc.Preset)) {
+	case "", radio.PresetSHARIUSB, radio.PresetSHARIPiHat, radio.PresetSA818:
+		p = rc.SA818Port
+	case radio.PresetK4H818USB, radio.PresetK4H818PiHat:
+		p = rc.K4H818.port()
+	}
+	if !strings.HasPrefix(p, "/dev/") {
+		return "" // auto, usb or uart: the node finds the device
+	}
+	return p
 }
 
 // DisplaySource adapts the engine to the display package. ip gives the

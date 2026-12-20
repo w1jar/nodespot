@@ -353,3 +353,36 @@ func TestDisplayBothSlots(t *testing.T) {
 		}
 	}
 }
+
+// TestNextionNotOnModulePort: a Nextion port that is the radio module's
+// hand-set serial port is refused; the module's automatic choices and other
+// radios are not checked.
+func TestNextionNotOnModulePort(t *testing.T) {
+	check := func(preset, sa818Port, k4Port string) error {
+		c := quietConfig()
+		c.Station.Display = &DisplayConfig{Enabled: true, Type: "nextion", Nextion: &NextionConfig{Port: "/dev/ttyUSB1"}}
+		c.Station.Radio.Preset = preset
+		c.Station.Radio.SA818Port = sa818Port
+		if k4Port != "" {
+			c.Station.Radio.K4H818 = &K4H818Config{Port: k4Port}
+		}
+		c.Normalize()
+		return c.Validate()
+	}
+	for _, p := range []string{"", "shari", "shari-usb", "shari-pihat", "sa818"} {
+		if err := check(p, "/dev/ttyUSB1", ""); err == nil || !strings.Contains(err.Error(), "radio module's serial port") {
+			t.Errorf("%q: error %v", p, err)
+		}
+	}
+	if err := check("k4h818-usb", "", "/dev/ttyUSB1"); err == nil || !strings.Contains(err.Error(), "radio module's serial port") {
+		t.Errorf("k4h818-usb: error %v", err)
+	}
+	for _, c := range []struct{ preset, sa, k4 string }{
+		{"shari-usb", "/dev/ttyUSB0", ""}, {"shari-usb", "usb", ""}, {"shari-pihat", "uart", ""}, {"", "auto", ""},
+		{"uri", "/dev/ttyUSB1", ""}, {"none", "/dev/ttyUSB1", ""}, {"k4h818-usb", "/dev/ttyUSB1", "usb"},
+	} {
+		if err := check(c.preset, c.sa, c.k4); err != nil && strings.Contains(err.Error(), "radio module's serial port") {
+			t.Errorf("%+v: refused: %v", c, err)
+		}
+	}
+}

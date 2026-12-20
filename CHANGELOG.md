@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.17] - 2026-12-20
+
+### Added
+
+- SHARI and other SA818 boards: the **SA818 serial port** setting (Settings, Station, Radio) is now shown for the SHARI USB and SHARI PiHat too, not only the generic SA818 board, and **Other device…** takes a device path such as `/dev/ttyUSB1`, for a node where the automatic choice finds the wrong serial adapter. A Nextion screen on the same port as the radio module is refused.
+
 ## [1.7.16] - 2026-12-19
 
 ### Added
