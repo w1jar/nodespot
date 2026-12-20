@@ -94,7 +94,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
@@ -243,14 +242,9 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 		discTO:  optMS(cfg, OptDiscWaitMS, DefaultDiscWait),
 		tick:    optMS(cfg, OptTickMS, DefaultTick),
 		login:   ctl.LoginOff,
-		gen:     sessions.Add(1),
+		gen:     network.NextSession(), // numbered process-wide, with NXDN's and P25's
 	}, nil
 }
-
-// sessions numbers the link sessions of every Net in the process
-// (Net.gen): a session of one Net never has the number of another's, so a
-// transmission keyed on a Net that was replaced never matches the new one.
-var sessions atomic.Uint64
 
 func (n *Net) Mode() string         { return ctl.ModeDStar }
 func (n *Net) Codec() network.Codec { return network.CodecDStar }
@@ -425,7 +419,7 @@ func (n *Net) dropLink() {
 	n.rw, n.loginSent = false, false
 	n.tgt, n.addr, n.st = nil, nil, stIdle
 	n.discAck = nil
-	n.gen = sessions.Add(1)
+	n.gen = network.NextSession()
 }
 
 func (n *Net) linkPacket() []byte {

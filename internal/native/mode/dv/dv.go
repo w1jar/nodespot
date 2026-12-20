@@ -786,7 +786,7 @@ func (m *Mode) SendSlot(slot int, f audio.Frame) { m.send(slot, f, true, nil, ni
 
 // LinkSession is the network's link session (network.SessionTX), and
 // whether it has them: D-Star, NXDN and P25 do. The browser's push-to-talk takes
-// it at the key-up and sends with SendSlotIn, so its audio goes to the
+// it at the key-up and sends with SendSlotInTo, so its audio goes to the
 // link it was keyed on or nowhere.
 func (m *Mode) LinkSession() (uint64, bool) {
 	m.mu.Lock()
@@ -806,6 +806,17 @@ func (m *Mode) LinkSession() (uint64, bool) {
 // network without sessions it is SendSlot.
 func (m *Mode) SendSlotIn(slot int, session uint64, f audio.Frame) {
 	m.send(slot, f, true, &session, nil)
+}
+
+// SendSlotInTo is SendSlotIn and SendSlotTo at once, for the browser's
+// push-to-talk on a network with link sessions: the frame goes for session
+// only while the mode is still on dest, the target the browser keyed up on,
+// reflector address included. A retune that failed leaves the network's
+// session as it was but the mode on its new target: the frame is dropped
+// and SendSlotInTo reports false, so the caller ends the transmission and
+// none of its audio goes to the link it was taken off.
+func (m *Mode) SendSlotInTo(slot int, session uint64, dest mode.Target, f audio.Frame) bool {
+	return m.send(slot, f, true, &session, &dest)
 }
 
 // SendSlotTo is SendSlot for a transmission keyed up on dest: the slot's
@@ -853,7 +864,8 @@ func (m *Mode) VocoderDown() bool {
 
 // send queues frame f for the network. keyed, when set, is the link session
 // the transmission was keyed in (SendSlotIn); dest, when set, is the
-// destination it was keyed up on (SendSlotTo): send reports false, sending
+// destination it was keyed up on (SendSlotTo, and with keyed SendSlotInTo,
+// where the reflector address must match too): send reports false, sending
 // nothing, once the slot is tuned elsewhere.
 func (m *Mode) send(want int, f audio.Frame, web bool, keyed *uint64, dest *mode.Target) bool {
 	m.mu.Lock()
@@ -863,7 +875,7 @@ func (m *Mode) send(want int, f audio.Frame, web bool, keyed *uint64, dest *mode
 		m.mu.Unlock()
 		return true
 	}
-	if dest != nil && n != nil && !m.destLocked(n, want, *dest) {
+	if dest != nil && n != nil && !m.destLocked(n, want, *dest, keyed != nil) {
 		m.mu.Unlock()
 		return false
 	}
@@ -936,8 +948,11 @@ func (m *Mode) send(want int, f audio.Frame, web bool, keyed *uint64, dest *mode
 
 // destLocked reports whether a transmission keyed up on dest still goes
 // there from slot want (SendSlotTo): the slot's tune is dest, or with nothing
-// tuned the keyup still tunes dest (HangTarget). Called with mu.
-func (m *Mode) destLocked(n network.Network, want int, dest mode.Target) bool {
+// tuned the keyup still tunes dest (HangTarget). With link, dest is a link's
+// target (SendSlotInTo), and its host and port must be the tune's too: a
+// retune to the same name on another address is another destination. Called
+// with mu.
+func (m *Mode) destLocked(n network.Network, want int, dest mode.Target, link bool) bool {
 	cur := m.target
 	if m.perSlot && (want == 1 || want == 2) {
 		cur = nil
@@ -949,7 +964,7 @@ func (m *Mode) destLocked(n network.Network, want int, dest mode.Target) bool {
 	if cur == nil {
 		cur = m.hangTargetLocked(n, want)
 	}
-	return cur != nil && sameDest(*cur, dest)
+	return cur != nil && sameDest(*cur, dest) && (!link || cur.Host == dest.Host && cur.Port == dest.Port)
 }
 
 // sameDest reports whether targets a and b are one destination: the same
@@ -1203,7 +1218,7 @@ func (m *Mode) logLinkChanged(h network.CallHeader) {
 // startTX starts transmission h on the network: in the link session it
 // was keyed in (k, network.SessionTX) when it was keyed in one. When it
 // fails the caller drops the call's frames, and the mode's next frame
-// starts a new one (in the same session, for the browser: SendSlotIn);
+// starts a new one (in the same session, for the browser: SendSlotInTo);
 // when that session has ended or is ending the transmission ends
 // (refusedOut, network.ErrSessionEnded), for good, and its frames go
 // nowhere. Called from the encoder.

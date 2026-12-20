@@ -128,12 +128,16 @@ var _ txRefuser = (*dv.Mode)(nil)
 
 // linkSessioner is a mode whose network has link sessions (dv.Mode on
 // D-Star, NXDN and P25, network.SessionTX). The browser's transmission belongs to the
-// session current at its key-up: it ends (mode) when a retune or an unlink
-// ends that session, with the audio still buffered here, and its frames are
-// sent for that session (SendSlotIn), so none reaches the next link.
+// session current at its key-up and to the target it keyed up on: it ends
+// (mode) when a retune or an unlink ends that session, with the audio still
+// buffered here, and its frames are sent for that session and that target
+// (SendSlotInTo), so none reaches the next link. The target is checked as
+// well because a retune that fails leaves the old session current while the
+// mode is already on the new target: the transmission ends there too, and
+// nothing more goes to the link it was taken off.
 type linkSessioner interface {
 	LinkSession() (uint64, bool)
-	SendSlotIn(slot int, session uint64, f audio.Frame)
+	SendSlotInTo(slot int, session uint64, dest mode.Target, f audio.Frame) bool
 }
 
 // webDestSender is a webSender that sends a slot's audio only while the slot
@@ -165,7 +169,7 @@ type hangTargeter interface {
 
 // webSend sends frame f of transmission w to its mode, and reports false,
 // sending nothing, when the mode's slot is no longer on the target w keyed up
-// on (webDestSender).
+// on (webDestSender, linkSessioner).
 func (e *Engine) webSend(w *webTx, f audio.Frame) bool {
 	in, slot := w.in, w.slot
 	if e.parrotRadio(in.name) {
@@ -176,9 +180,8 @@ func (e *Engine) webSend(w *webTx, f audio.Frame) bool {
 		}
 		return true
 	}
-	if s, ok := in.m.(linkSessioner); ok && w.bound {
-		s.SendSlotIn(slot, w.session, f)
-		return true
+	if s, ok := in.m.(linkSessioner); ok && w.bound && w.dest != nil {
+		return s.SendSlotInTo(slot, w.session, *w.dest, f)
 	}
 	if s, ok := in.m.(webDestSender); ok && w.dest != nil {
 		return s.SendSlotTo(slot, *w.dest, f)
@@ -462,10 +465,11 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	if ls, ok := in.m.(linkSessioner); ok {
 		w.session, w.bound = ls.LinkSession() // D-Star, NXDN, P25: the link it is keyed on
 	}
-	if _, ok := in.m.(webDestSender); ok && !w.bound && !e.parrotRadio(in.name) {
+	if _, ok := in.m.(webDestSender); ok && !e.parrotRadio(in.name) {
 		// The audio goes only to the target keyed up on: a retune before
-		// it has all gone ends the transmission (stepWeb). D-Star, NXDN
-		// and P25 are bound to their link session instead (above).
+		// it has all gone ends the transmission (stepWeb), a failed one
+		// too. D-Star, NXDN and P25 are also bound to their link session
+		// (above), and their target's reflector address is checked too.
 		d := *tgt
 		w.dest = &d
 	}
