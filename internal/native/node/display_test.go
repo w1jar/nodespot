@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
@@ -343,6 +344,62 @@ func TestDisplayCallResolvesCaller(t *testing.T) {
 	c = callFrom(mode.BM, "BrandMeister", mode.Talker{ID: 1234567}, nil, nil)
 	if c.Callsign != "1234567" {
 		t.Errorf("no lookup %+v", c)
+	}
+}
+
+// fakeHamDB is a hamdb.org cache of one person (made-up data).
+type fakeHamDB struct{ asked *[]string }
+
+func (f fakeHamDB) Lookup(call string) (hamdb.Info, bool) {
+	if f.asked != nil {
+		*f.asked = append(*f.asked, call)
+	}
+	if call == "N4CALL" {
+		return hamdb.Info{First: "Kim", Name: "Kim Example", City: "Shelbyville", State: "IL", Country: "United States"}, true
+	}
+	return hamdb.Info{}, false
+}
+
+func TestDisplayCallFromHamDB(t *testing.T) {
+	var asked []string
+	look := Lookups(RadioIDLookup(fakeList{}), nil, HamDBLookup(fakeHamDB{&asked}))
+	// The radioid.net list first.
+	c := callFrom(mode.TGIF, "TGIF", mode.Talker{Callsign: "N2CALL"}, nil, look)
+	if c.Name != "Sam" {
+		t.Errorf("radioid first %+v", c)
+	}
+	// A callsign it does not know comes from the hamdb.org cache, with the
+	// portable part cut.
+	c = callFrom(mode.YSF, "YSF", mode.Talker{Callsign: "n4call/p"}, nil, look)
+	if c.Callsign != "n4call/p" || c.Name != "Kim Example" || c.First != "Kim" || c.Place != "Shelbyville, IL" ||
+		c.City != "Shelbyville" || c.State != "Illinois" || c.Country != "United States" || c.CountryCode != "USA" {
+		t.Errorf("hamdb %+v", c)
+	}
+	// A plain EchoLink callsign is one person and is named.
+	c = callFrom(mode.EchoLink, "EchoLink", mode.Talker{Callsign: "N4CALL"}, nil, look)
+	if c.Name != "Kim Example" {
+		t.Errorf("echolink user %+v", c)
+	}
+	// An EchoLink link, repeater or conference and an AllStar node are not
+	// the person speaking: nothing is looked up.
+	asked = nil
+	for _, tk := range []struct{ m, call string }{
+		{mode.EchoLink, "N4CALL-L"}, {mode.EchoLink, "N4CALL-R"}, {mode.EchoLink, "*EXAMPLE*"}, {mode.AllStar, "N4CALL"},
+	} {
+		c = callFrom(tk.m, "", mode.Talker{Callsign: tk.call}, nil, look)
+		if c.Name != "" || c.Place != "" || c.City != "" || c.Callsign != tk.call {
+			t.Errorf("%s %s named %+v", tk.m, tk.call, c)
+		}
+	}
+	if len(asked) != 0 {
+		t.Errorf("asked %v", asked)
+	}
+	// A DMR ID alone is not a callsign: hamdb.org is not asked.
+	if _, ok := HamDBLookup(fakeHamDB{&asked})(1234567, ""); ok || len(asked) != 0 {
+		t.Errorf("an ID was asked: %v", asked)
+	}
+	if Lookups(nil, nil) != nil {
+		t.Error("Lookups of nothing is not nil")
 	}
 }
 

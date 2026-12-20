@@ -147,6 +147,9 @@ type fileData struct {
 	Entries map[string]entry `json:"entries"`
 	// Reqs are the unix times of the requests of the last 24 hours (the daily cap survives a restart).
 	Reqs []int64 `json:"reqs,omitempty"`
+	// Off is set while the switch is off. The node's display reads the file
+	// (Reader) and cannot see the setting, so it is kept here as well.
+	Off bool `json:"off,omitempty"`
 }
 
 // Manager answers lookups from its cache and fetches missing callsigns in the background.
@@ -164,6 +167,9 @@ type Manager struct {
 	failures    int
 
 	onChange func()
+
+	// fileOff is the Off of the file as it was read.
+	fileOff bool
 
 	saveMu sync.Mutex
 	liveMu sync.Mutex // one LookupLive at a time
@@ -198,6 +204,9 @@ func New(o Options) *Manager {
 		}
 	}
 	m.load()
+	if m.fileOff != !m.enabled {
+		m.save() // the file follows the switch
+	}
 	return m
 }
 
@@ -215,6 +224,7 @@ func (m *Manager) load() {
 	if json.Unmarshal(b, &f) != nil {
 		return
 	}
+	m.fileOff = f.Off
 	now := m.o.Now()
 	for k, e := range f.Entries {
 		if ValidCall(k) && !m.expired(e, now) {
@@ -255,7 +265,7 @@ func (m *Manager) save() {
 		return
 	}
 	m.mu.Lock()
-	f := fileData{Entries: make(map[string]entry, len(m.cache))}
+	f := fileData{Entries: make(map[string]entry, len(m.cache)), Off: !m.enabled}
 	for k, e := range m.cache {
 		f.Entries[k] = e
 	}
@@ -269,9 +279,16 @@ func (m *Manager) save() {
 	}
 	m.saveMu.Lock()
 	defer m.saveMu.Unlock()
+	// 0644: nodespot-node reads it (as another user) to name callers on the
+	// status display. It holds only what hamdb.org publishes.
 	tmp := m.path() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	err = os.WriteFile(tmp, b, 0o644)
+	if err == nil {
+		err = os.Chmod(tmp, 0o644) // a umask or a left-over file
+	}
+	if err != nil {
 		m.o.Logger.Printf("hamdb: saving the cache: %v", err)
+		_ = os.Remove(tmp)
 		return
 	}
 	if err := os.Rename(tmp, m.path()); err != nil {
@@ -312,6 +329,7 @@ func (m *Manager) SetEnabled(on bool) error {
 		m.clearQueueLocked()
 	}
 	m.mu.Unlock()
+	m.save() // the display's Reader follows the switch through the file
 	return nil
 }
 

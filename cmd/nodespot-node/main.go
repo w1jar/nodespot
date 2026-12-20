@@ -29,6 +29,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/display"
@@ -65,6 +66,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	cfgPath := fs.String("config", node.DefaultConfigPath, "config file")
 	sock := fs.String("socket", node.DefaultSocket, "control socket")
 	audioSock := fs.String("audio-socket", "", "audio socket for listening in the browser (default: audio.sock next to the control socket)")
+	hamdbPath := fs.String("hamdb", "/var/lib/nodespot/"+hamdb.FileName, "hamdb.org callsign cache the web app keeps, read-only, to name callers on the display (\"\": off)")
 	ridPath := fs.String("radioid", "/var/lib/nodespot/"+radioid.FileName, "radioid.net user list the web app downloads, read-only, to name callers on the display (\"\": off)")
 	hlDir := fs.String("hostlists", "/var/lib/nodespot/hostlists", "DMR, YSF and NXDN host lists the web app downloads, read-only, to tell BrandMeister masters apart and to find a reflector dialed from a DMR radio (\"\": off)")
 	stateDir := fs.String("state", "/var/lib/nodespot-node", "directory for the node's own state: nothing is kept there now; at start the node deletes the old level review recordings it finds (\"\": none)")
@@ -138,13 +140,13 @@ func run(args []string, stderr io.Writer) (code int) {
 		Radio: r, RadioAbsent: absent, RadioConfig: rc, RadioInfo: rinfo,
 		Version: version, ConfigPath: *cfgPath, Log: log, RadioChanged: radioChanged, StateDir: *stateDir, Debug: *debug,
 	}
-	// Callers are named from the web app's radioid.net list when this process
-	// can read it; the list is indexed in the background, never on the render path.
-	var look node.Lookup
+	// Callers are named from the web app's radioid.net list, then from its
+	// hamdb.org cache, when this process can read them; both are read in the
+	// background, never on the render path.
+	var ridLook, hamLook node.Lookup
 	if *ridPath != "" {
 		rid := radioid.NewReader(*ridPath)
-		look = node.RadioIDLookup(rid)
-		opts.Callers = look
+		ridLook = node.RadioIDLookup(rid)
 		opts.CallerID = func(call string) uint32 {
 			if u, ok := rid.ByCallsign(call); ok {
 				return u.ID
@@ -152,6 +154,12 @@ func run(args []string, stderr io.Writer) (code int) {
 			return 0
 		}
 	}
+	if *hamdbPath != "" {
+		hamLook = node.HamDBLookup(hamdb.NewReader(*hamdbPath))
+	}
+	// The radio path names DMR IDs only, so it keeps to the radioid.net list.
+	opts.Callers = ridLook
+	look := node.Lookups(ridLook, hamLook)
 	opts.BMAPI = bmapi.New(version)
 	opts.TGIFAPI = tgifapi.New(version)
 	if *hlDir != "" {
