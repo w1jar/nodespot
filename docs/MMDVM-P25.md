@@ -84,12 +84,20 @@ node that loads such a file anyway runs DMR.
    and destination, a private call) names the caller, read as MMDVMHost reads
    them (`CP25Data::decodeLDU1`). Any other link control (a channel grant, a
    protected or manufacturer's format) does not start a call with its bytes
-   (a call with no voice call format starts as unit 0 to 0, as with a damaged
-   link control) and does not replace the caller of a running call; its voice
-   still plays. Before 1.8.0 every format was read as a group call, so a
+   and does not replace the caller of a running call; its voice still
+   plays. An LDU1 with no voice call link control (damaged, or another
+   format) is held, with the LDUs after it, until an LDU1 names the caller,
+   up to 450 ms: link control comes every 360 ms (LDU1, LDU2, LDU1), and 90
+   ms is left for the modem and serial link to be late. The call then starts
+   with the caller and the held voice (up to 27 frames) goes out at once. If
+   the hold runs out, or the transmission ends (TDU, `P25_LOST`, silence)
+   first, the call starts as unit 0 to 0 with the held voice; a caller named
+   later is given to that call in place (same call number and voice, no
+   second header, the last call shows the caller). Before 1.8.0 such a call
+   started as unit 0 and was split in two when the caller turned up. Before 1.8.0 every format was read as a group call, so a
    channel grant mid-call showed a made-up caller. A voice call link control
    for another call (another source, destination or group/private type) ends
-   the running call and starts the new one, so a call whose terminator was
+   a running call whose caller is known and starts the new one, so a call whose terminator was
    lost does not carry its destination into the next; before 1.8.0 only a
    new source did. An LDU2 with no LDU1
    before it is ignored. A TDU, TDU with link control or `P25_LOST` ends the
@@ -115,6 +123,11 @@ node that loads such a file anyway runs DMR.
   group talkgroup is read from 16 bits; a unit to unit call stays private in
   the last call after it ends (`TestP25RXOtherLinkControl`,
   `TestP25RXLinkControlFields`).
+- Late entry: an LDU1 with a channel grant, its LDU2 and an LDU1 naming the
+  caller give one call with all 36 frames, also at the real 180 ms pace
+  (`TestP25RXLateEntry`); a caller named after the hold ran out keeps the
+  call (`TestP25RXLateIdentity`); lost, TDU and silence during a hold give a
+  call from unit 0 with all the voice (`TestP25RXHeldThenEnds`).
 - An explicit NAC 0 is kept: NAC 0 calls pass, 0x293 calls are filtered and
   transmitted frames carry NAC 0 (`TestP25NACZeroIsKept`).
 - TX: 18 IMBE frames give an LDU1, an LDU2 and a TDU that decode back to the same

@@ -108,24 +108,56 @@ func fitRSSI(p []byte, n int) ([]byte, bool) {
 
 func (o hatRX) open() bool { return o.d.rx[1].active }
 
-func (o hatRX) start(h network.CallHeader) {
+func (o hatRX) at() time.Time { return o.now }
+
+func (o hatRX) start(h network.CallHeader) { o.startAt(h, o.now) }
+
+func (o hatRX) startAt(h network.CallHeader, since time.Time) {
 	d := o.d
 	r := &d.rx[1]
 	if r.active {
 		d.endRXLocked(1)
 	}
 	d.ids++
-	r.active, r.call, r.seq, r.last, r.since = true, d.ids, 0, o.now, o.now
-	// The call is recorded as a DMR link control, so that the last call
-	// (LastRXCall) keeps whether it was private.
-	r.lc = dmr.LC{FLCO: dmr.FLCOGroup, Src: h.SrcID, Dst: h.TG}
-	if h.Private {
-		r.lc.FLCO = dmr.FLCOPrivate
+	// r.last is the newest data frame (onHatRX stamps each one, call or
+	// not), so a held call started by the timer times out from its last
+	// frame, not from the timer.
+	last := r.last
+	if last.Before(since) {
+		last = since
 	}
+	r.active, r.call, r.seq, r.last, r.since = true, d.ids, 0, last, since
+	r.lc = hatLC(h)
 	h.Call, h.Slot = r.call, d.slotNumber(1)
-	d.rxCall = &radio.RXCall{Slot: h.Slot, Src: h.SrcID, Dst: h.TG, Private: h.Private, Since: o.now}
-	d.monitor(RXEvent{Kind: RXCallStart, Slot: h.Slot, Time: o.now, Src: h.SrcID, Dst: h.TG, Private: h.Private})
+	d.rxCall = &radio.RXCall{Slot: h.Slot, Src: h.SrcID, Dst: h.TG, Private: h.Private, Since: since}
+	d.monitor(RXEvent{Kind: RXCallStart, Slot: h.Slot, Time: since, Src: h.SrcID, Dst: h.TG, Private: h.Private})
 	d.sinkHeader(h)
+}
+
+// hatLC records a hat call as a DMR link control, so that the last call
+// (LastRXCall) keeps whether it was private.
+func hatLC(h network.CallHeader) dmr.LC {
+	lc := dmr.LC{FLCO: dmr.FLCOGroup, Src: h.SrcID, Dst: h.TG}
+	if h.Private {
+		lc.FLCO = dmr.FLCOPrivate
+	}
+	return lc
+}
+
+func (o hatRX) identify(h network.CallHeader) {
+	d := o.d
+	r := &d.rx[1]
+	if !r.active {
+		return
+	}
+	r.lc = hatLC(h)
+	if d.rxCall != nil {
+		c := *d.rxCall
+		c.Src, c.Dst, c.Private = h.SrcID, h.TG, h.Private
+		d.rxCall = &c
+	}
+	d.log.Info("mmdvm: received call identified late (the network keeps the header it was sent)",
+		"call", r.call, "src", h.SrcID, "dst", h.TG, "private", h.Private)
 }
 
 func (o hatRX) voice(data []byte) {

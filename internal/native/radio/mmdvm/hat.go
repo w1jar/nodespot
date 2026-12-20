@@ -3,17 +3,32 @@ package mmdvm
 import (
 	"log/slog"
 	"sync/atomic"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
 )
 
 // hatOut is what a hat translator reports for a received call.
 type hatOut interface {
-	// start begins a call (ending one that is open).
+	// start begins a call (ending one that is open); startAt begins it as
+	// of since, the time of its first frame (a call held for late entry).
 	start(h network.CallHeader)
+	startAt(h network.CallHeader, since time.Time)
+	// identify gives the open call the units it was missing (a call started
+	// as unit 0 to 0, identified later in the same transmission): the call
+	// keeps its number and voice, and no new header goes to the network.
+	identify(h network.CallHeader)
 	voice(data []byte)
 	end()
 	open() bool
+	// at is the time of the frame (or timer check) being handled.
+	at() time.Time
+}
+
+// hatTicker is a hat translator that holds received voice for late entry
+// and must be told when time passes with no frame (hold expiry).
+type hatTicker interface {
+	tick(o hatOut)
 }
 
 // hatCodec translates between the modem's air frames and the network's

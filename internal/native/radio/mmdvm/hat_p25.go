@@ -22,8 +22,10 @@ type p25Hat struct {
 	nac uint16
 	log *slog.Logger
 
-	rxOn   bool
-	rxCall p25Call // the units of the call on the air
+	rxOn    bool
+	rxIdent bool    // rxCall is known (false: a call started as unit 0 to 0)
+	rxCall  p25Call // the units of the call on the air
+	hold    lateHold
 
 	lc    [p25air.LCLen]byte
 	voice [][11]byte
@@ -33,7 +35,10 @@ type p25Hat struct {
 func (p *p25Hat) codec() network.Codec { return network.CodecIMBE }
 func (p *p25Hat) size() int            { return p25.IMBELen }
 func (p *p25Hat) space(s Status) int   { return s.P25Space }
-func (p *p25Hat) rxReset()             { p.rxOn, p.rxCall = false, p25Call{} }
+func (p *p25Hat) rxReset() {
+	p.rxOn, p.rxIdent, p.rxCall = false, false, p25Call{}
+	p.hold.reset()
+}
 
 // p25Call is who a call is from and to. A link control that names another
 // call (a new caller, destination or call type) means the old call's
@@ -43,11 +48,19 @@ type p25Call struct {
 	priv     bool
 }
 
+func (c p25Call) header() network.CallHeader {
+	return network.CallHeader{Src: strconv.FormatUint(uint64(c.src), 10), SrcID: c.src, TG: c.dst, Private: c.priv}
+}
+
+// rx follows a received transmission. An LDU1 whose link control is a
+// voice call starts the call at once. An LDU1 without one (damaged, or
+// another format) is held (lateHold), with the LDUs after it, until an
+// LDU1 names the caller; the hold ends with the call starting from unit 0
+// to 0 when it runs out (p25LateHold) or the transmission ends (TDU, lost
+// signal). An LDU2 with nothing before it is ignored.
 func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 	if lost {
-		if p.rxOn {
-			o.end()
-		}
+		p.finish(o)
 		return
 	}
 	nac, duid, ok := p25air.ParseHeader(data)
@@ -56,31 +69,73 @@ func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 	}
 	switch duid {
 	case p25air.DUIDTDU, p25air.DUIDTDULC:
-		if p.rxOn {
-			o.end()
-		}
+		p.finish(o)
 	case p25air.DUIDLDU1, p25air.DUIDLDU2:
 		l, ok := p25air.DecodeLDU(data)
 		if !ok {
 			return
 		}
 		if duid == p25air.DUIDLDU1 {
-			src, dst, priv, known := voiceLC(l)
-			c := p25Call{src, dst, priv}
-			if p.rxOn && known && c != p.rxCall {
-				o.end()
+			if src, dst, priv, known := voiceLC(l); known {
+				p.named(p25Call{src, dst, priv}, o)
 			}
-			if !p.rxOn {
-				o.start(network.CallHeader{Src: strconv.FormatUint(uint64(src), 10), SrcID: src, TG: dst, Private: priv})
-				p.rxOn, p.rxCall = true, c
-			}
-		}
-		if !p.rxOn {
+		} else if !p.rxOn && !p.hold.on {
 			return // an LDU2 with no LDU1 before it
 		}
-		for _, v := range l.Voice {
-			o.voice(v[:])
+		if p.rxOn {
+			for _, v := range l.Voice {
+				o.voice(v[:])
+			}
+			return
 		}
+		for _, v := range l.Voice {
+			p.hold.add(o.at(), v[:])
+		}
+		if p.hold.full() {
+			p.startAnon(o)
+		}
+	}
+}
+
+// named handles a voice call link control: it starts a held call with its
+// units, names a call started from unit 0, and ends a call with other
+// units (its terminator was lost) to start the new one.
+func (p *p25Hat) named(c p25Call, o hatOut) {
+	switch {
+	case p.hold.on:
+		p.hold.release(c.header(), o)
+	case !p.rxOn:
+		o.start(c.header())
+	case !p.rxIdent:
+		o.identify(c.header())
+	case c != p.rxCall:
+		o.end()
+		o.start(c.header())
+	default:
+		return
+	}
+	p.rxOn, p.rxIdent, p.rxCall = true, true, c
+}
+
+// startAnon starts a held call from unit 0 to 0.
+func (p *p25Hat) startAnon(o hatOut) {
+	p.hold.release(anonHeader, o)
+	p.rxOn, p.rxIdent, p.rxCall = true, false, p25Call{}
+}
+
+// finish ends the transmission: a held one goes out as a call from unit 0.
+func (p *p25Hat) finish(o hatOut) {
+	if p.hold.on {
+		p.startAnon(o)
+	}
+	if p.rxOn {
+		o.end()
+	}
+}
+
+func (p *p25Hat) tick(o hatOut) {
+	if p.hold.due(o.at(), p25LateHold) {
+		p.startAnon(o)
 	}
 }
 

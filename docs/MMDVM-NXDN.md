@@ -54,17 +54,33 @@ node that loads such a file anyway runs DMR.
    whitens the frame after the sync word.
 5. **A half that does not carry voice is read as FACCH1** (CRC-12 checked); a
    failed CRC is passed on as a corrupted message so the call logic ignores it.
-6. **Late entry takes the units from a FACCH1 voice call message, else unit 0.**
-   A voice frame with no call running starts one from a voice call (VCALL)
-   message in a stolen FACCH1 half whose CRC is good, and the other half's
-   voice still goes out; a VCALL for another call (another source,
-   destination or group/private type) ends the running call first, as a
-   header does, so a call whose TX release was lost does not carry its
-   destination into the next one. Before 1.8.0 only a new source did. With no VCALL the call starts as unit 0 to 0: the
-   source also sits in the SACCH superframe, which is not assembled. Reason:
-   the FACCH1 message comes in one frame and is CRC-checked; assembling four
-   SACCH segments adds state for a case that needs the air to prove it
-   matters. Before 1.8.0 a late entry was always unit 0.
+6. **Late entry holds the voice until the caller is known, up to 560 ms.**
+   A call header starts the call at once, as does a voice frame whose stolen
+   FACCH1 half is a voice call (VCALL) message with a good CRC (the other
+   half's voice still goes out). A voice frame with neither is held, with
+   the frames after it, until a VCALL names the caller: in a FACCH1, or read
+   from the SACCH of a whole superframe (parts 1/4 to 4/4 in order, each CRC
+   good, one RAN; anything else drops the parts read so far). The call then
+   starts with the caller and the held voice goes out at once, so the
+   network gets one call. Joining at part 2/4 waits longest, 480 ms; 560 ms
+   leaves one frame for the modem and serial link to be late. If the hold
+   runs out, or the transmission ends (TX release, `NXDN_LOST`, silence)
+   first, the call starts as unit 0 to 0 with the held voice. A caller named
+   later in a call from unit 0 is given to that call in place: same call
+   number and voice, no second header (the network keeps unit 0), and the
+   last call shows the caller. A call header while voice is held, or while
+   a call from unit 0 runs, is a new transmission: the earlier voice goes
+   out as its own call from unit 0, which ends before the new call starts.
+   Once the caller is known, a VCALL for another call (another source,
+   destination or group/private type) in a header or a FACCH1 ends the call
+   and starts the new one, so a call whose TX release was lost does not
+   carry its destination into the next; the SACCH (CRC-6) never ends a call.
+   Reason: one call with the right caller on the network, no silence added
+   mid-call. Before 1.8.0 a late entry with no FACCH1 VCALL was unit 0, a
+   FACCH1 VCALL later split it into two calls, and only a new source ended
+   a call. A missed TX release between a call from unit 0 and a new caller
+   who sends no header cannot be told from a late caller; that voice goes
+   to the new caller.
 7. **RAN.** Transmitted in the SACCH, 0 to 63 (`nxdnRan`, default 0). On receive
    the RAN is not filtered. Reason: first tests should hear everything; filtering
    is a one-line change once the air shows what radios send.
@@ -86,6 +102,16 @@ node that loads such a file anyway runs DMR.
 - Late entry on a voice frame with a VCALL in the first or the second half
   gives a call from 1997 to 2002 with the other half's voice; without a VCALL,
   unit 0 to 0 (`TestNXDNRXLateEntry`).
+- Late entry from the SACCH, joining at each of the four parts, gives one call
+  with the caller and every frame (`TestNXDNRXLateEntrySACCH`), also at the
+  real 80 ms pace from part 2/4 (`TestNXDNRXLateEntrySACCHPaced`); a part
+  from another RAN, out of order, with a bad CRC, or a message that is not a
+  VCALL gives unit 0 (`TestNXDNRXLateEntrySACCHStrict`). A caller named
+  after the hold ran out (FACCH1 or SACCH) keeps the call
+  (`TestNXDNRXLateIdentity`); a header during a hold or a call from unit 0
+  starts a separate call (`TestNXDNRXHeaderEndsUnnamed`); lost, TX release
+  and silence during a hold give a call from unit 0 with all the voice
+  (`TestNXDNRXHeldThenEnds`).
 - TX of eight AMBE frames gives header, two voice frames and a release frame
   that decode back to the same AMBE bytes and call IDs.
 
