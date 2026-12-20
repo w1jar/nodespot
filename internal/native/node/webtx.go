@@ -37,14 +37,15 @@ const (
 
 // Why a browser transmission was refused or ended (WebState.Why).
 const (
-	WebWhyRF      = "rf"      // the radio is receiving a local station
-	WebWhyNet     = "net"     // a network caller is talking
-	WebWhyVocoder = "vocoder" // the software AMBE vocoder is missing, or the mode's chip (D-Star), the chip does not code it or went down
-	WebWhyPinned  = "pinned"  // the AMBE-3000 chip is pinned to the other timeslot
-	WebWhyMode    = "mode"    // no mode (or no link) on that slot, or it changed (or was retuned under a D-Star call)
-	WebWhyTarget  = "target"  // the slot has no selected talkgroup or target (statics only)
-	WebWhyTone    = "tone"    // a test tone, guided test, auto-set or sample runs
-	WebWhyOther   = "other"   // another browser talks, no audio arrived, a bad slot
+	WebWhyRF      = "rf"       // the radio is receiving a local station
+	WebWhyNet     = "net"      // a network caller is talking
+	WebWhyVocoder = "vocoder"  // the software AMBE vocoder is missing, or the mode's chip (D-Star), the chip does not code it or went down
+	WebWhyPinned  = "pinned"   // the AMBE-3000 chip is pinned to the other timeslot
+	WebWhyMode    = "mode"     // no mode (or no link) on that slot, or it changed (or was retuned under a D-Star call)
+	WebWhyRO      = "readonly" // the reflector lets the node receive only (a D-Star REF login answered OKRO)
+	WebWhyTarget  = "target"   // the slot has no selected talkgroup or target (statics only)
+	WebWhyTone    = "tone"     // a test tone, guided test, auto-set or sample runs
+	WebWhyOther   = "other"    // another browser talks, no audio arrived, a bad slot
 )
 
 // WebState is what the node tells a browser about its transmission: the JSON
@@ -435,6 +436,9 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	if e.chipPinnedAwayLocked(in, webChipSlot(in, slot, st)) {
 		return refuse(WebDenied, WebWhyPinned, "")
 	}
+	if r, ok := in.m.(interface{ ReceiveOnly() bool }); ok && r.ReceiveOnly() {
+		return refuse(WebDenied, WebWhyRO, "")
+	}
 	tgt := st.Target
 	if per {
 		tgt = slotTarget(st, slot)
@@ -603,6 +607,8 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 				why = WebWhyPinned
 			case errors.Is(err, network.ErrSessionEnded):
 				why = WebWhyMode // retuned or unlinked under it
+			case errors.Is(err, network.ErrReceiveOnly):
+				why = WebWhyRO // relinked receive-only under it
 			}
 			e.logf(now, "web push-to-talk: ended: %v", err)
 			e.webEndLocked(now, WebEnded, why)

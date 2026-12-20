@@ -194,6 +194,7 @@ func (e *Engine) hwVocoder(a Advanced) *ambe3000.Client {
 	if e.ambeHW == nil {
 		c := ambe3000.New(cfg)
 		c.Log = func(msg string, args ...any) { e.log.Info(msg, args...) }
+		c.Debug = func(msg string, args ...any) { e.log.Debug(msg, args...) }
 		c.OnChange = func(down bool) {
 			if down {
 				e.log.Warn("AMBE vocoder down", "at", c.Config().Where())

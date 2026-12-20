@@ -47,7 +47,7 @@ const MODES: ModeDef[] = [
       { key: 'playback_delay_ms', label: 'Playback delay (ms)', kind: 'number', advanced: true, default: '1000' }] },
   { name: 'm17', title: 'M17', targetLabel: 'Reflector and module', targetHelp: 'A reflector and module, for example M17-XXX C.', needsHost: true, targets: ['M17-XXX C'],
     fields: [cs(), { key: 'module', label: 'Module', kind: 'select', options: ['A', 'B', 'C', 'D'], default: 'C' }] },
-  { name: 'dstar', title: 'D-Star', targetLabel: 'Reflector', targetHelp: 'A reflector and module, such as "XRF757 A" or "DCS001 C". XRF, XLX and DCS reflectors; REF reflectors are not supported yet.', needsHost: true, targets: ['XRF757 A'],
+  { name: 'dstar', title: 'D-Star', targetLabel: 'Reflector', targetHelp: 'A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.', needsHost: true, targets: ['XRF757 A'],
     fields: [cs(), { key: 'node_module', label: 'Node module', kind: 'select', options: ['A', 'B', 'C', 'D'], default: 'B', advanced: true }] },
 ];
 const ambeNeeded = (d: ModeDef) => AMBE_MODES.includes(d.name) || (d.name === 'echotest' && (values.echotest?.codec ?? 'plain').toLowerCase() === 'ambe');
@@ -100,6 +100,7 @@ const HOSTS_ALL: Record<string, HostRow[]> = {
   p25: [{ value: '10100', name: 'Test talkgroup', address: 'p25.example.net', port: 41000 }],
   nxdn: [{ value: '65000', name: 'Test talkgroup', address: 'nxdn.example.net', port: 41400 }],
   beacontg: [{ value: '38001', name: 'Echo', address: '', port: 0 }, { value: '38305', name: 'Ragchew', address: '', port: 0 }, { value: '38306', name: 'Worldwide', address: '', port: 0 }, { value: '38401', name: 'Example Net', detail: 'Testland', address: '', port: 0 }, { value: '38402', name: 'Demo Room', detail: 'Testland > Demo County', address: '', port: 0 }, { value: '38403', name: 'Night Owls', address: '', port: 0 }],
+  dplus: [{ value: 'REF001', name: 'REF001', address: '192.0.2.61', port: 0 }, { value: 'REF050', name: 'REF050', address: '192.0.2.50', port: 0 }],
   dextra: [{ value: 'XRF757', name: 'XRF757', address: '192.0.2.57', port: 0 }, { value: 'XRF012', name: 'XRF012', address: '192.0.2.12', port: 0 }],
   dcs: [{ value: 'DCS001', name: 'DCS001', address: '192.0.2.101', port: 0 }, { value: 'XLX307', name: 'XLX307', address: '192.0.2.37', port: 0 }],
   m17: [{ value: 'M17-XXX C', name: 'Test reflector', address: 'm17.example.net', port: 17000 }, { value: 'M17-YYY A', name: 'Second reflector', address: 'm17b.example.net', port: 17000 }],
@@ -109,7 +110,7 @@ const hostListsStatus = () => {
   const at = hostListsLoaded ? '2026-11-26T06:12:00Z' : '';
   const row = (n: number) => (hostListsLoaded ? { entries: n, updated: at, checked: at } : { entries: 0, error: 'download failed: HTTP 503' });
   return {
-    lists: { dmr: row(HOSTS_ALL.bm.length + HOSTS_ALL['dmr-other'].length + 1), ysf: row(HOSTS_ALL.ysf.length), p25: row(HOSTS_ALL.p25.length), nxdn: row(HOSTS_ALL.nxdn.length), m17: row(HOSTS_ALL.m17.length), dextra: row(HOSTS_ALL.dextra.length), dcs: row(HOSTS_ALL.dcs.length), beacontg: row(HOSTS_ALL.beacontg.length) },
+    lists: { dmr: row(HOSTS_ALL.bm.length + HOSTS_ALL['dmr-other'].length + 1), ysf: row(HOSTS_ALL.ysf.length), p25: row(HOSTS_ALL.p25.length), nxdn: row(HOSTS_ALL.nxdn.length), m17: row(HOSTS_ALL.m17.length), dplus: row(HOSTS_ALL.dplus.length), dextra: row(HOSTS_ALL.dextra.length), dcs: row(HOSTS_ALL.dcs.length), beacontg: row(HOSTS_ALL.beacontg.length) },
     ...(hostListsNext > Date.now() ? { nextManual: new Date(hostListsNext).toISOString() } : {}),
     nodelist: { count: 21870, updated: '2026-11-26T04:30:00Z', source: 'download', error: null },
   };

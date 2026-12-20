@@ -317,26 +317,30 @@ test('the M17 target joins the reflector and the module', () => {
   assert.equal(targetValue('m17', 'M17-XXX', 'D'), 'M17-XXX D');
 });
 
-test('the D-Star target joins the reflector and the module; REF and junk give nothing', () => {
+test('the D-Star target joins the reflector and the module; junk gives nothing', () => {
   assert.equal(DSTAR_MODULES.length, 26);
   assert.equal(dstarTune('xrf757', 'a'), 'XRF757 A');
   assert.equal(dstarTune(' dcs001  c ', 'A'), 'DCS001 C');
   assert.equal(dstarTune('XRF757A', 'B'), 'XRF757 A');
   assert.equal(dstarTune('XLX307', 'D'), 'XLX307 D');
-  assert.equal(dstarTune('REF001', 'C'), '');
-  assert.equal(dstarTune('REF001 C', 'C'), '');
+  assert.equal(dstarTune('REF050', 'C'), 'REF050 C');
+  assert.equal(dstarTune('REF050 C', 'A'), 'REF050 C');
+  assert.equal(dstarTune('ref050c', 'A'), 'REF050 C');
+  assert.equal(dstarTune('REF05', 'C'), '');
   assert.equal(dstarTune('XRF75', 'C'), '');
   assert.equal(dstarTune('nonsense', 'C'), '');
   assert.deepEqual(dstarSplit('XRF757 A'), { reflector: 'XRF757', module: 'A' });
   assert.deepEqual(dstarSplit('dcs001c'), { reflector: 'DCS001', module: 'C' });
   assert.equal(dstarSplit('XRF757'), null);
-  assert.equal(dstarSplit('REF001 A'), null);
+  assert.deepEqual(dstarSplit('REF050 C'), { reflector: 'REF050', module: 'C' });
   assert.deepEqual(dstarPick('xrf757', 'D'), { reflector: 'XRF757', module: 'D' });
   assert.deepEqual(dstarPick('XLX307 B', 'D'), { reflector: 'XLX307', module: 'B' });
-  assert.equal(dstarPick('REF001', 'D'), null);
+  assert.deepEqual(dstarPick('REF050', 'C'), { reflector: 'REF050', module: 'C' });
   assert.equal(dstarPick('junk', 'D'), null);
   assert.equal(targetValue('dstar', 'XRF757', 'D'), 'XRF757 D');
-  assert.equal(targetValue('dstar', 'REF001', 'D'), '');
+  assert.equal(targetValue('dstar', 'REF050', 'C'), 'REF050 C');
+  assert.equal(targetValue('dstar', 'REF050 C', 'A'), 'REF050 C');
+  assert.equal(targetValue('dstar', 'REF050C', 'A'), 'REF050 C');
   assert.deepEqual(reflectorPick('dstar', 'DCS001', 'C'), { reflector: 'DCS001', module: 'C' });
   assert.deepEqual(reflectorPick('m17', 'M17-XXX', 'C'), { reflector: 'M17-XXX', module: 'C' });
   assert.equal(reflectorPick('ysf', 'YSF-TEST', 'C'), null);

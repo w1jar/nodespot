@@ -29,7 +29,7 @@ var (
 	reYSFID = regexp.MustCompile(`^[0-9]{5}$`)
 	reRefl  = regexp.MustCompile(`^[0-9]{1,5}$`)
 	reM17   = regexp.MustCompile(`^M17-[A-Z0-9]{3}$`)
-	reDStar = regexp.MustCompile(`^(XRF|XLX|DCS)[A-Z0-9]{3}$`)
+	reDStar = regexp.MustCompile(`^(XRF|XLX|DCS|REF)[A-Z0-9]{3}$`)
 )
 
 // Item is one selectable entry. Value is what gets written: the master
@@ -179,8 +179,9 @@ func ParseM17(data []byte) []Item {
 	return out
 }
 
-// ParseDStar reads Pi-Star's DExtra_Hosts.txt or DCS_Hosts.txt: reflector
-// (XRF, XLX or DCS and three letters or digits) and address, tab or space
+// ParseDStar reads Pi-Star's DPlus_Hosts.txt, DExtra_Hosts.txt or
+// DCS_Hosts.txt: reflector (REF, XRF, XLX or DCS and three letters or
+// digits) and address, tab or space
 // separated, sometimes with a lock flag ("L") after. The files carry no port
 // (each protocol has its own) and no modules: the picker adds one.
 func ParseDStar(data []byte) []Item {
@@ -195,10 +196,23 @@ func ParseDStar(data []byte) []Item {
 	return out
 }
 
+// dstarItems keeps the items that belong in D-Star list mode: REF
+// reflectors in the DPlus list only, the others in the DExtra and DCS lists
+// only.
+func dstarItems(mode string, items []Item) []Item {
+	out := items[:0]
+	for _, it := range items {
+		if strings.HasPrefix(it.Value, "REF") == (mode == ModeDPlus) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
 func parse(mode string, data []byte) []Item {
 	switch mode {
-	case ModeDExtra, ModeDCS:
-		return ParseDStar(data)
+	case ModeDPlus, ModeDExtra, ModeDCS:
+		return dstarItems(mode, ParseDStar(data))
 	case "dmr":
 		return ParseDMR(data)
 	case "ysf":
@@ -391,18 +405,18 @@ func LookupFile(dir, mode, value string) (Item, bool) {
 
 // NamesFile lists the values (M17 designators like "M17-123") of the host
 // list file of mode in dir, or nil when it is missing or unreadable. For
-// "dstar" it lists both D-Star lists.
+// "dstar" it lists all the D-Star lists.
 func NamesFile(dir, mode string) []string {
 	if mode == ModeDStar {
-		return append(NamesFile(dir, ModeDExtra), NamesFile(dir, ModeDCS)...)
+		return append(append(NamesFile(dir, ModeDPlus), NamesFile(dir, ModeDExtra)...), NamesFile(dir, ModeDCS)...)
 	}
-	if mode == ModeDExtra || mode == ModeDCS {
+	if mode == ModeDPlus || mode == ModeDExtra || mode == ModeDCS {
 		data, err := readFile(filepath.Join(dir, files[mode]))
 		if err != nil {
 			return nil
 		}
 		var out []string
-		for _, it := range ParseDStar(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
+		for _, it := range parse(mode, bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
 			out = append(out, it.Value)
 		}
 		return out

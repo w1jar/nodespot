@@ -209,13 +209,6 @@ func TestNodeCallsign(t *testing.T) {
 	}
 }
 
-func TestTuneRefusesREF(t *testing.T) {
-	n, _ := start(t, nil)
-	if err := n.Tune(context.Background(), ctl.Target{Host: "127.0.0.1", Room: "REF001 C"}); err == nil {
-		t.Fatal("REF accepted")
-	}
-}
-
 func TestDExtraLinkRXTX(t *testing.T) {
 	f := newFakeRef(t)
 	n, s := start(t, nil)

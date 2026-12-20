@@ -364,7 +364,7 @@ var defs = []def{
 		// only with a D-Star hat and only between the radio and the
 		// reflector. With a chip the browser's Listen and PTT work too.
 		name: mode.DStar, title: "D-Star", ctlMode: ctl.ModeDStar, target: targetDStar, needsHost: true,
-		label: "Reflector", help: `A reflector and module, such as "XRF757 A" or "DCS001 C". XRF, XLX and DCS reflectors; REF reflectors are not supported yet.`,
+		label: "Reflector", help: `A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.`,
 		fields: []mode.Field{
 			callsignField(true),
 			advanced("node_module", "Node module", mode.FieldText, "B",
@@ -1005,10 +1005,11 @@ func (d def) netTarget(s mode.Settings, cfg ctl.NetConfig, t mode.Target) (ctl.T
 	case targetDStar:
 		dt, err := dstar.ParseTarget(id)
 		if err != nil {
-			if errors.Is(err, dstar.ErrDPlus) {
-				return ctl.Target{}, errors.New("REF reflectors (DPlus) are not supported yet: use the reflector's XRF, XLX or DCS name if it has one")
+			if errors.Is(err, dstar.ErrNoModule) {
+				u := strings.ToUpper(id)
+				return ctl.Target{}, fmt.Errorf(`%s needs a module: add its letter, such as "%s C"`, u, u)
 			}
-			return ctl.Target{}, fmt.Errorf(`%q is not a reflector and module such as "XRF757 A"`, t.ID)
+			return ctl.Target{}, fmt.Errorf(`%q is not a reflector and module such as "XRF757 A" or "REF001 C"`, t.ID)
 		}
 		if nt.Host == "" {
 			return ctl.Target{}, fmt.Errorf("reflector %s has no address: add it to the reflector list, or wait for the D-Star host lists to download", dt.Reflector)

@@ -55,6 +55,9 @@ func TestParseTarget(t *testing.T) {
 		"XRF757 A":  {DExtra, "XRF757", 'A'},
 		"xlx307d":   {DExtra, "XLX307", 'D'},
 		" DCS001 C": {DCS, "DCS001", 'C'},
+		"REF050C":   {DPlus, "REF050", 'C'},
+		"ref050 c":  {DPlus, "REF050", 'C'},
+		"REF050 C":  {DPlus, "REF050", 'C'},
 	}
 	for s, want := range cases {
 		got, err := ParseTarget(s)
@@ -65,8 +68,13 @@ func TestParseTarget(t *testing.T) {
 	if got, _ := ParseTarget("XRF757 A"); got.Callsign() != "XRF757 A" || got.String() != "XRF757 A" {
 		t.Fatalf("callsign %q", got.Callsign())
 	}
-	if _, err := ParseTarget("REF001 C"); !errors.Is(err, ErrDPlus) {
-		t.Fatalf("REF: %v", err)
+	if got, _ := ParseTarget("REF050C"); got.Callsign() != "REF050 C" || got.Proto.Port() != DPlusPort {
+		t.Fatalf("REF callsign %q port %d", got.Callsign(), got.Proto.Port())
+	}
+	for _, s := range []string{"REF050", "XRF757", " dcs001 "} {
+		if _, err := ParseTarget(s); !errors.Is(err, ErrNoModule) || !errors.Is(err, ErrTarget) {
+			t.Fatalf("%q: %v", s, err)
+		}
 	}
 	for _, s := range []string{"", "XRF75 A", "XRF757", "M17-ABC A", "XRF757 AA"} {
 		if _, err := ParseTarget(s); !errors.Is(err, ErrTarget) {

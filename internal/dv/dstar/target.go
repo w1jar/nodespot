@@ -15,7 +15,7 @@ type Proto int
 const (
 	DExtra Proto = iota // XRF reflectors, and XLX reflectors through DExtra
 	DCS
-	DPlus // REF reflectors: not supported yet
+	DPlus // REF reflectors
 )
 
 // Default UDP ports.
@@ -64,18 +64,28 @@ func (t Target) Callsign() string { return Pad(t.Reflector, CallsignLen-1) + str
 
 // Target errors.
 var (
-	ErrTarget = errors.New("dstar: target must be a reflector and a module, as \"XRF757 A\" or \"DCS001 C\"")
-	ErrDPlus  = errors.New("dstar: REF reflectors (DPlus) are not supported yet; use the reflector's XRF, XLX or DCS name if it has one")
+	ErrTarget = errors.New("dstar: target must be a reflector and a module, as \"XRF757 A\", \"DCS001 C\" or \"REF001 C\"")
+	// ErrNoModule: the target is a reflector with no module ("REF001"). It
+	// is an ErrTarget too.
+	ErrNoModule = fmt.Errorf("%w: the module letter is missing", ErrTarget)
 )
 
-var reTarget = regexp.MustCompile(`^((XRF|XLX|DCS|REF)[A-Z0-9]{3}) ?([A-Z])$`)
+var (
+	reTarget    = regexp.MustCompile(`^((XRF|XLX|DCS|REF)[A-Z0-9]{3}) ?([A-Z])$`)
+	reReflector = regexp.MustCompile(`^(XRF|XLX|DCS|REF)[A-Z0-9]{3}$`)
+)
 
-// ParseTarget reads a tune target: XRF or XLX (DExtra) or DCS, three
-// letters or digits, a space and the module. Case and outer spaces do not
-// matter; the space may be left out ("XRF757A").
+// ParseTarget reads a tune target: XRF or XLX (DExtra), DCS or REF
+// (DPlus), three letters or digits, a space and the module. Case and outer
+// spaces do not matter; the space may be left out ("XRF757A"). A reflector
+// with no module gives ErrNoModule.
 func ParseTarget(s string) (Target, error) {
-	m := reTarget.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(s)))
+	u := strings.ToUpper(strings.TrimSpace(s))
+	m := reTarget.FindStringSubmatch(u)
 	if m == nil {
+		if reReflector.MatchString(u) {
+			return Target{}, fmt.Errorf("%w: %q (add one, as \"%s C\")", ErrNoModule, s, u)
+		}
 		return Target{}, fmt.Errorf("%w: %q", ErrTarget, s)
 	}
 	t := Target{Reflector: m[1], Module: m[3][0]}
@@ -83,7 +93,7 @@ func ParseTarget(s string) (Target, error) {
 	case "DCS":
 		t.Proto = DCS
 	case "REF":
-		return Target{}, ErrDPlus
+		t.Proto = DPlus
 	default:
 		t.Proto = DExtra
 	}

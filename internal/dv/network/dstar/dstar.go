@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Package dstar is the D-Star network (ctl.ModeDStar): a client of a D-Star
-// reflector over UDP, DExtra (XRF and XLX reflectors, port 30001) or DCS
-// (port 30051). Packet layouts are in package internal/dv/dstar. DPlus (REF
-// reflectors) is not supported yet.
+// reflector over UDP, DExtra (XRF and XLX reflectors, port 30001), DCS
+// (port 30051) or DPlus (REF reflectors, port 20001). Packet layouts are in
+// package internal/dv/dstar.
 //
 // The network carries D-Star frames (network.CodecDStar) as they are, with
 // no vocoder: it is only useful with a D-Star radio (an MMDVM modem in the
@@ -23,6 +23,22 @@
 //
 // linked falls back to connecting when nothing has come from the reflector
 // for timeout_ms (30 s). Tune and Unlink send the unlink packet first.
+//
+// # DPlus
+//
+// A REF link takes two steps: the connect packet, resent with the same
+// backoff, and, once the reflector echoes it, the login (the node's
+// callsign). Only the login's answer from the reflector, on the session's
+// socket, links: "OKRW" links with transmit allowed, "OKRO" links receive
+// only (nothing is sent but keepalives), "BUSY", "FAIL" or anything else
+// refuses the link. A keepalive (3 bytes, every second unless keepalive_ms
+// says otherwise) or voice never links on DPlus. When the watchdog falls
+// back to connecting, the access is gone and the login starts again.
+//
+// The link names no module: the reflector may send every module's streams.
+// A stream is taken only from a header whose RPT2 or RPT1 is the tuned
+// module ("REF050 C"); frames of any other stream, and frames whose header
+// was not seen, are dropped.
 //
 // Each Tune is a session with a UDP socket of its own, opened before the
 // last one is closed: a packet from the reflector for an earlier session
@@ -50,7 +66,8 @@
 //
 // The header is the caller's MY and suffix (the node callsign when the
 // call has none), UR "CQCQCQ", RPT1 the node ("N0CALL B") and RPT2 the
-// reflector module ("XRF757 A"). Frames go out as they come, numbered 0 to
+// reflector module ("XRF757 A"). Nothing goes out on a link without write
+// access (a DPlus "OKRO" login). Frames go out as they come, numbered 0 to
 // 20 in their superframe (a frame with the sync pattern starts a new one),
 // and the end packet closes the stream.
 //
@@ -58,7 +75,7 @@
 //
 //	node_module    the node's own module, default B
 //	ack_timeout_ms first link retry delay, default 2000
-//	keepalive_ms   keepalive interval, default 3000
+//	keepalive_ms   keepalive interval, default 3000 (DPlus 1000)
 //	timeout_ms     silence that means a dead reflector, default 30000
 //	rx_timeout_ms  end a received call after this much silence, default 1500
 //	disc_wait_ms   wait for the unlink reply, default 500
@@ -89,6 +106,7 @@ const (
 	DefaultModule     = 'B'
 	DefaultAckTimeout = 2 * time.Second
 	DefaultKeepalive  = 3 * time.Second
+	DPlusKeepalive    = time.Second
 	DefaultTimeout    = 30 * time.Second
 	DefaultRxTimeout  = 1500 * time.Millisecond
 	DefaultDiscWait   = 500 * time.Millisecond
@@ -96,6 +114,7 @@ const (
 	maxBackoffAcks    = 15
 	streamSwitchIdle  = 200 * time.Millisecond
 	headerRepeats     = 2
+	dplusHeaders      = 5 // as ircDDBGateway sends it
 
 	OptNodeModule   = "node_module"
 	OptAckTimeoutMS = "ack_timeout_ms"
@@ -173,6 +192,7 @@ type Net struct {
 	base    string // "N0CALL"
 	ackTO   time.Duration
 	keep    time.Duration
+	keepSet bool // keepalive_ms was given
 	timeout time.Duration
 	rxTO    time.Duration
 	discTO  time.Duration
@@ -194,6 +214,8 @@ type Net struct {
 	next       time.Time // next link or resolve attempt
 	backoff    time.Duration
 	tries      int
+	rw         bool // linked with write access
+	loginSent  bool // DPlus: the login went out in this attempt to link
 	rx         *rxCall
 	tx         *txCall
 	nextID     uint64
@@ -215,6 +237,7 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 		base:    proto.Trim(self[:proto.CallsignLen-1]),
 		ackTO:   optMS(cfg, OptAckTimeoutMS, DefaultAckTimeout),
 		keep:    optMS(cfg, OptKeepaliveMS, DefaultKeepalive),
+		keepSet: optMS(cfg, OptKeepaliveMS, 0) > 0,
 		timeout: optMS(cfg, OptTimeoutMS, DefaultTimeout),
 		rxTO:    optMS(cfg, OptRxTimeoutMS, DefaultRxTimeout),
 		discTO:  optMS(cfg, OptDiscWaitMS, DefaultDiscWait),
@@ -399,23 +422,38 @@ func resolve(ctx context.Context, host string, port int) (*net.UDPAddr, error) {
 func (n *Net) dropLink() {
 	n.endRX()
 	n.tx = nil
+	n.rw, n.loginSent = false, false
 	n.tgt, n.addr, n.st = nil, nil, stIdle
 	n.discAck = nil
 	n.gen = sessions.Add(1)
 }
 
 func (n *Net) linkPacket() []byte {
-	if n.tgt.tgt.Proto == proto.DCS {
+	switch n.tgt.tgt.Proto {
+	case proto.DCS:
 		return proto.DCSLink(n.self, n.tgt.tgt)
+	case proto.DPlus:
+		return proto.DPlusConnect()
 	}
 	return proto.DExtraLink(n.self, n.tgt.tgt)
 }
 
 func (n *Net) pollPacket() []byte {
-	if n.tgt.tgt.Proto == proto.DCS {
+	switch n.tgt.tgt.Proto {
+	case proto.DCS:
 		return proto.DCSPoll(n.self, n.tgt.tgt)
+	case proto.DPlus:
+		return proto.DPlusPoll()
 	}
 	return proto.DExtraPoll(n.self)
+}
+
+// keepalive (mu held) is the keepalive interval of the tuned protocol.
+func (n *Net) keepalive() time.Duration {
+	if !n.keepSet && n.isDPlus() {
+		return DPlusKeepalive
+	}
+	return n.keep
 }
 
 // discAndWait sends the unlink when a link is up or being set up and waits
@@ -430,10 +468,15 @@ func (n *Net) discAndWait(ctx context.Context) {
 	}
 	ch := make(chan struct{}, 1)
 	n.discAck = ch
-	if n.tgt.tgt.Proto == proto.DCS {
+	switch n.tgt.tgt.Proto {
+	case proto.DPlus:
+		n.send(proto.DPlusUnlink())
+	case proto.DCS:
 		n.send(proto.DCSUnlink(n.self, n.tgt.tgt))
+		n.send(proto.DExtraUnlink(n.self)) // xlxd takes this form for DCS too
+	default:
+		n.send(proto.DExtraUnlink(n.self))
 	}
-	n.send(proto.DExtraUnlink(n.self)) // xlxd takes this form for DCS too
 	n.mu.Unlock()
 	t := time.NewTimer(n.discTO)
 	defer t.Stop()
@@ -495,15 +538,17 @@ func (n *Net) housekeeping(ctx context.Context, now time.Time) {
 	}
 	if n.st == stLinked {
 		if now.Sub(n.heard) <= n.timeout {
-			if now.Sub(n.polled) >= n.keep {
+			if now.Sub(n.polled) >= n.keepalive() {
 				n.polled = now
 				n.send(n.pollPacket())
 			}
 			n.unlock()
 			return
 		}
-		// watchdog: the reflector is gone, link again
+		// watchdog: the reflector is gone, link again (a DPlus link logs
+		// in again)
 		n.st = stConnecting
+		n.rw, n.loginSent = false, false
 		n.endRX()
 		n.tx = nil
 		n.tries = 1
@@ -568,6 +613,10 @@ func (n *Net) onPacket(c *net.UDPConn, from *net.UDPAddr, p []byte, now time.Tim
 	n.mu.Lock()
 	defer n.unlock()
 	if c != n.conn || !sameAddr(from, n.addr) || n.tgt == nil {
+		return
+	}
+	if n.isDPlus() {
+		n.onDPlus(p, now)
 		return
 	}
 	dcs := n.tgt.tgt.Proto == proto.DCS
@@ -652,6 +701,7 @@ func (n *Net) onUnlink() {
 	if n.st == stLinked || n.st == stConnecting {
 		n.endRX()
 		n.tx = nil
+		n.rw, n.loginSent = false, false
 		n.st = stKicked
 		n.setLogin(ctl.LoginFailed, "disconnected by "+n.tgt.name)
 	}
@@ -668,14 +718,105 @@ func (n *Net) unlinkAnswered() {
 	}
 }
 
-func (n *Net) setLinked(now time.Time) {
+// setLinked (mu held) links with write access (DExtra, DCS).
+func (n *Net) setLinked(now time.Time) { n.linkUp(now, true, "linked to "+n.tgt.name) }
+
+func (n *Net) linkUp(now time.Time, rw bool, detail string) {
 	n.st = stLinked
+	n.rw = rw
 	n.heard = now
 	n.polled = now
 	n.tries = 0
 	n.backoff = n.ackTO
 	n.send(n.pollPacket())
-	n.setLogin(ctl.LoginOK, "linked to "+n.tgt.name)
+	n.setLogin(ctl.LoginOK, detail)
+}
+
+// ---- DPlus ----
+
+// onDPlus (mu held) takes a packet from a REF reflector on the session's
+// socket.
+func (n *Net) onDPlus(p []byte, now time.Time) {
+	if v, ok := proto.ParseDPlus(p); ok {
+		// voice never links: only the login's answer does
+		if n.st == stLinked {
+			n.heard = now
+			n.onDPlusVoice(v, now)
+		}
+		return
+	}
+	if r, ok := proto.DPlusLoginReply(p); ok {
+		n.onDPlusLogin(r, now)
+		return
+	}
+	switch {
+	case proto.IsDPlusConnect(p):
+		// the connect echoed: step two, the login
+		if n.st == stConnecting && n.discAck == nil {
+			n.loginSent = true
+			n.send(proto.DPlusLogin(n.base))
+			n.setLogin(ctl.LoginPending, "logging in to "+n.tgt.name+" as "+n.base)
+		}
+	case proto.IsDPlusUnlink(p):
+		n.onUnlink()
+	case proto.IsDPlusPoll(p):
+		// a keepalive keeps a link up but never makes one
+		if n.st == stLinked {
+			n.heard = now
+		}
+	}
+}
+
+// onDPlusLogin (mu held) takes the answer to the login. Only an answer to
+// a login sent in this attempt to link counts.
+func (n *Net) onDPlusLogin(r string, now time.Time) {
+	if n.st != stConnecting || !n.loginSent || n.discAck != nil {
+		return
+	}
+	switch r {
+	case proto.DPlusOKRW:
+		n.linkUp(now, true, "linked to "+n.tgt.name+" (read/write)")
+	case proto.DPlusOKRO:
+		n.linkUp(now, false, "linked to "+n.tgt.name+" (receive only)")
+	default:
+		n.st = stRefused
+		n.rw, n.loginSent = false, false
+		n.send(proto.DPlusUnlink())
+		why := fmt.Sprintf("refused by %s (%s)", n.tgt.name, printable(r))
+		switch r {
+		case proto.DPlusBusy:
+			why += ": the reflector is busy"
+		case proto.DPlusFail:
+			why += ": the reflector did not accept " + n.base + "; REF reflectors may need the callsign registered"
+		}
+		n.setLogin(ctl.LoginFailed, why)
+	}
+}
+
+// printable is r with anything but printable ASCII shown as '?'.
+func printable(r string) string {
+	b := []byte(r)
+	for i, c := range b {
+		if c < 0x20 || c > 0x7E {
+			b[i] = '?'
+		}
+	}
+	return string(b)
+}
+
+// onDPlusVoice (mu held) takes a voice packet of a REF reflector, which
+// may carry every module. A stream starts only at a header for the tuned
+// module; any other packet counts only for the stream already taken.
+func (n *Net) onDPlusVoice(v proto.Voice, now time.Time) {
+	if v.HasHeader {
+		want := n.tgt.tgt.Callsign()
+		if proto.Trim(v.Header.RPT2) != want && proto.Trim(v.Header.RPT1) != want {
+			return // another module
+		}
+	} else if n.rx == nil || n.rx.stream != v.Stream {
+		return // a stream whose header was not taken
+	}
+	n.onVoice(v, now)
 }
 
 // ---- RX ----
@@ -732,7 +873,7 @@ func (n *Net) onVoice(v proto.Voice, now time.Time) {
 	r := n.rx
 	r.last = now
 	if !n.isDCS() && v.HasHeader {
-		return // a DExtra header packet carries no frame
+		return // a DExtra or DPlus header packet carries no frame
 	}
 	if v.Seq >= proto.SuperFrame {
 		return
@@ -756,6 +897,12 @@ func (n *Net) onVoice(v proto.Voice, now time.Time) {
 }
 
 func (n *Net) isDCS() bool { return n.tgt != nil && n.tgt.tgt.Proto == proto.DCS }
+
+func (n *Net) isDPlus() bool { return n.tgt != nil && n.tgt.tgt.Proto == proto.DPlus }
+
+// writable (mu held) is true while the link allows sending voice: it is
+// up, with write access.
+func (n *Net) writable() bool { return n.st == stLinked && n.rw }
 
 // ---- TX ----
 
@@ -806,6 +953,9 @@ func (n *Net) startTX(h network.CallHeader) error {
 	if n.st != stLinked || n.addr == nil || n.conn == nil || n.discAck != nil {
 		return errors.New("dstar: not linked")
 	}
+	if !n.rw {
+		return ErrReceiveOnly
+	}
 	my := strings.ToUpper(strings.TrimSpace(h.Src))
 	if my == "" || len(my) > proto.CallsignLen {
 		my = n.base
@@ -814,13 +964,45 @@ func (n *Net) startTX(h network.CallHeader) error {
 		RPT1: n.self, RPT2: n.tgt.tgt.Callsign(), UR: proto.CQ, MY: my, Suffix: h.Suffix,
 	}}
 	n.tx = t
-	if !n.isDCS() {
+	switch {
+	case n.isDPlus():
+		p := proto.DPlusHeader(t.stream, t.hdr)
+		for i := 0; i < dplusHeaders; i++ {
+			n.send(p)
+		}
+	case !n.isDCS():
 		p := proto.DSVTHeader(t.stream, t.hdr)
 		for i := 0; i < headerRepeats; i++ {
 			n.send(p)
 		}
 	}
 	return nil
+}
+
+// ErrReceiveOnly: the reflector let the node in to listen only (a DPlus
+// "OKRO" login).
+var ErrReceiveOnly = network.ErrReceiveOnly
+
+// Access is the access a DPlus login was given while its link is up,
+// "read/write" or "receive only"; "" for any other link.
+func (n *Net) Access() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	switch {
+	case n.st != stLinked || !n.isDPlus():
+		return ""
+	case n.rw:
+		return "read/write"
+	}
+	return "receive only"
+}
+
+// ReceiveOnly is true while the link is up without write access (a DPlus
+// "OKRO" login): StartTX refuses with ErrReceiveOnly (network.ReceiveOnly).
+func (n *Net) ReceiveOnly() bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.st == stLinked && !n.rw
 }
 
 // WriteVoice sends one 12-byte D-Star frame.
@@ -831,7 +1013,7 @@ func (n *Net) WriteVoice(f network.VoiceFrame) error {
 	n.mu.Lock()
 	defer n.unlock()
 	t := n.tx
-	if t == nil || t.id != f.Call || n.tgt == nil {
+	if t == nil || t.id != f.Call || n.tgt == nil || !n.writable() {
 		return nil
 	}
 	fr := append([]byte(nil), f.Data...)
@@ -840,9 +1022,12 @@ func (n *Net) WriteVoice(f network.VoiceFrame) error {
 	}
 	proto.SetSync(fr, t.pos)
 	seq := byte(t.pos % proto.SuperFrame)
-	if n.isDCS() {
+	switch {
+	case n.isDCS():
 		n.send(proto.DCSVoice(t.hdr, t.stream, seq, fr, t.count))
-	} else {
+	case n.isDPlus():
+		n.send(proto.DPlusData(t.stream, seq, fr))
+	default:
 		n.send(proto.DSVTData(t.stream, seq, fr))
 	}
 	t.pos = (t.pos + 1) % proto.SuperFrame
@@ -859,13 +1044,16 @@ func (n *Net) EndTX(call uint64) error {
 		return nil
 	}
 	n.tx = nil
-	if n.tgt == nil {
+	if n.tgt == nil || !n.writable() {
 		return nil
 	}
 	seq := byte(t.pos % proto.SuperFrame)
-	if n.isDCS() {
+	switch {
+	case n.isDCS():
 		n.send(proto.DCSLast(t.hdr, t.stream, seq, t.count))
-	} else {
+	case n.isDPlus():
+		n.send(proto.DPlusLast(t.stream, seq))
+	default:
 		n.send(proto.DSVTLast(t.stream, seq))
 	}
 	return nil

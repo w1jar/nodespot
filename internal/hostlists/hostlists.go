@@ -61,19 +61,21 @@ const (
 )
 
 // Modes are the host lists (the host list files), in display order.
-// The D-Star mode uses two of them: "dextra" (XRF reflectors) and "dcs"
-// (DCS reflectors, and XLX reflectors, which also take DExtra).
-var Modes = []string{"dmr", "ysf", "p25", "nxdn", "m17", ModeDExtra, ModeDCS}
+// The D-Star mode uses three of them: "dplus" (REF reflectors), "dextra"
+// (XRF reflectors) and "dcs" (DCS reflectors, and XLX reflectors, which also
+// take DExtra).
+var Modes = []string{"dmr", "ysf", "p25", "nxdn", "m17", ModeDPlus, ModeDExtra, ModeDCS}
 
-// The D-Star host lists, and the mode name that resolves through both.
+// The D-Star host lists, and the mode name that resolves through them.
 const (
+	ModeDPlus  = "dplus"
 	ModeDExtra = "dextra"
 	ModeDCS    = "dcs"
 	ModeDStar  = "dstar"
 )
 
 // ListOf is the host list a tune to value in mode m resolves through: the
-// D-Star mode's two lists by the reflector's prefix, else m itself. It is ""
+// D-Star mode's lists by the reflector's prefix, else m itself. It is ""
 // when m has no list.
 func ListOf(m, value string) string {
 	if strings.ToLower(m) == ModeDStar {
@@ -89,10 +91,13 @@ func ListOf(m, value string) string {
 	return ""
 }
 
-// dstarList is the host list a D-Star reflector is in: XRF in the DExtra
-// list, DCS and XLX in the DCS list.
+// dstarList is the host list a D-Star reflector is in: REF in the DPlus
+// list, XRF in the DExtra list, DCS and XLX in the DCS list.
 func dstarList(reflector string) string {
-	if strings.HasPrefix(strings.ToUpper(reflector), "XRF") {
+	switch r := strings.ToUpper(reflector); {
+	case strings.HasPrefix(r, "REF"):
+		return ModeDPlus
+	case strings.HasPrefix(r, "XRF"):
 		return ModeDExtra
 	}
 	return ModeDCS
@@ -131,6 +136,7 @@ var files = map[string]string{
 	"nxdn": "NXDN_Hosts.txt",
 	"m17":  "M17_Hosts.txt",
 	// Pi-Star's D-Star lists: reflector and address, no port.
+	ModeDPlus:  "DPlus_Hosts.txt",
 	ModeDExtra: "DExtra_Hosts.txt",
 	ModeDCS:    "DCS_Hosts.txt",
 	// The talkgroup lists are kept as served (JSON).
@@ -140,8 +146,8 @@ var files = map[string]string{
 	ModeBeaconTG: "Beacon_Rooms.html",
 }
 
-// ValidMode reports whether m is one of dmr, ysf, p25, nxdn, m17, dextra,
-// dcs, bmtg, tgiftg, beacontg.
+// ValidMode reports whether m is one of dmr, ysf, p25, nxdn, m17, dplus,
+// dextra, dcs, bmtg, tgiftg, beacontg.
 func ValidMode(m string) bool { _, ok := files[m]; return ok }
 
 var (
@@ -433,7 +439,7 @@ func (m *Manager) Get(mode string) (List, error) {
 // Resolve turns a picked value into a tune target. mode is YSF, P25, NXDN,
 // M17 or DSTAR (any case). For YSF the value is a reflector id, a name or
 // host:port; for P25 and NXDN a talkgroup; for M17 "M17-XXX C" and for D-Star
-// "XRF757 C" (reflector and module), whose Room is that same text (a D-Star
+// "XRF757 C" or "REF001 C" (reflector and module), whose Room is that same text (a D-Star
 // target gets its protocol's port: the lists carry none). ok is false for a
 // value that is not in the list (a literal YSF host:port needs no list).
 func (m *Manager) Resolve(mode, value string) (ctl.Target, bool) {

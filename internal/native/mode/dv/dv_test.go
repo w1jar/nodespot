@@ -132,6 +132,7 @@ var reflectors = []mode.Target{
 	{ID: "65000", Host: "203.0.113.9", Port: 41400},
 	{ID: "M17-XXX", Host: "192.0.2.17", Port: 17000},
 	{ID: "XRF757", Name: "XRF757", Host: "192.0.2.57", Port: 30001},
+	{ID: "REF050", Name: "REF050", Host: "192.0.2.50", Port: 20099}, // a port of its own
 }
 
 func TestEveryModeWithFakeNetwork(t *testing.T) {
@@ -304,8 +305,10 @@ func TestTargets(t *testing.T) {
 		{mode.M17, "M17-XXX", "module"},
 		{mode.M17, "M17-YYY 1", "module"},
 		{mode.M17, "M17-YYY A", ""}, // the default address is the network's job
-		{mode.DStar, "XRF757", "reflector and module"},
-		{mode.DStar, "REF001 A", "not supported yet"},
+		{mode.DStar, "XRF757", "needs a module"},
+		{mode.DStar, "REF050", `REF050 needs a module: add its letter, such as "REF050 C"`},
+		{mode.DStar, "REF999 C", "reflector REF999 has no address"},
+		{mode.DStar, "XRF75", "not a reflector and module"},
 		{mode.DStar, "XRF001 A", "has no address"},
 		{mode.DStar, "xrf757a", ""},
 	}
@@ -315,6 +318,25 @@ func TestTargets(t *testing.T) {
 		if tt.want == "" && err != nil || tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want)) {
 			t.Errorf("%s %q: %v, want %q", tt.mode, tt.id, err, tt.want)
 		}
+	}
+}
+
+// A REF target typed with or without the space, or picked as reflector and
+// module, resolves to the same link, with the reflector's own port.
+func TestDStarREFTargets(t *testing.T) {
+	s := mode.Settings{Reflectors: reflectors}
+	d, _ := lookupDef(mode.DStar)
+	want := ctl.Target{Room: "REF050 C", Name: "REF050", Host: "192.0.2.50", Port: 20099}
+	for _, id := range []string{"REF050C", "REF050 C", " ref050 c "} {
+		got, err := d.netTarget(s, ctl.NetConfig{}, mode.Target{ID: id})
+		if err != nil || got != want {
+			t.Errorf("%q: %+v %v, want %+v", id, got, err, want)
+		}
+	}
+	// a target that carries its address (the picker's) keeps its port
+	got, err := d.netTarget(s, ctl.NetConfig{}, mode.Target{ID: "REF050 C", Host: "192.0.2.51", Port: 20001})
+	if err != nil || got.Room != "REF050 C" || got.Host != "192.0.2.51" || got.Port != 20001 {
+		t.Errorf("explicit host: %+v %v", got, err)
 	}
 }
 

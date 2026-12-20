@@ -105,8 +105,13 @@ type Client struct {
 	// flips (from a request's goroutine or the one opening the link).
 	OnChange func(down bool)
 	// Log, if set before first use, gets one line per link change (opened
-	// with the chip's product ID, failed, closed).
+	// with the chip's product ID, failed, closed), a summary per call and
+	// the problems as they happen, at most one line of a kind every
+	// problemEvery (usage.go).
 	Log func(msg string, args ...any)
+	// Debug, if set before first use, gets every rate change and every
+	// problem, with its timings: for a node run with -debug.
+	Debug func(msg string, args ...any)
 
 	mu         sync.Mutex // guards cfg, cur, opening, gen, lastTry, info, tries, lastErr, closed, recovering, quit
 	cfg        Config
@@ -143,6 +148,8 @@ type Client struct {
 	// gap is the gap between attempts to open the link while down (0 is
 	// downBackoff); a frame that works clears it.
 	gap atomic.Int64
+
+	use usage // for the logs: what the chip did since the last summary
 }
 
 // New returns a client for the chip cfg names. Nothing is opened yet.
@@ -215,6 +222,7 @@ func (c *Client) Close() error {
 	if s != nil {
 		s.close()
 	}
+	c.flushUse()
 	return nil
 }
 
@@ -393,7 +401,17 @@ func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
 			c.rmu.Unlock()
 			return nil, nil, unsupported(r)
 		}
+		asked := time.Now()
 		err = s.setRate(r)
+		took := time.Since(asked)
+		if err == nil {
+			c.rateChanged(s.where, r, took)
+			if r == rateIsDStar && s.tookDStar.CompareAndSwap(false, true) {
+				c.logf("AMBE vocoder takes the D-Star rate", "at", s.where, "took_ms", ms(took))
+			}
+		} else {
+			c.debugf("AMBE vocoder rate change failed", "rate", r.String(), "took_ms", ms(took), "at", s.where, "err", err)
+		}
 		if err != nil && !errors.Is(err, errRefused) {
 			// No answer (or no link): the chip may have taken the rate or
 			// not, and its answer may still come. Every rate change is
@@ -415,7 +433,7 @@ func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
 		c.rmu.Unlock()
 		if errors.Is(err, errRefused) && r != rateIsDMR {
 			if news {
-				c.logf("AMBE vocoder refuses the rate; it is not used for it", "rate", r.String(), "at", s.where)
+				c.logf("AMBE vocoder refuses the rate; it is not used for it", "rate", r.String(), "at", s.where, "err", err)
 			}
 			return nil, nil, fmt.Errorf("%w: %w", unsupported(r), err)
 		}
@@ -458,6 +476,7 @@ func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte, t
 		// An earlier request's answer may still come: this one is not sent,
 		// lest that answer be taken for its own. Not a failure of the link.
 		c.timeouts.Add(1)
+		c.problem(s.where, probTimeout, "kind", kindOf(want), "why", "an earlier answer is still owed; not sent")
 		return errTimeout
 	case answerOverdue:
 		// Lost, or later still: the link is reopened, with a reset, and the
@@ -466,7 +485,9 @@ func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte, t
 		c.reopen(s, "AMBE vocoder answer lost, reopening")
 		return errTimeout
 	}
+	sent := time.Now()
 	if err := s.l.write(req); err != nil {
+		c.debugf("AMBE vocoder write failed", "kind", kindOf(want), "at", s.where, "err", err)
 		c.failedOn(s)
 		return err
 	}
@@ -477,10 +498,13 @@ func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte, t
 	defer t.Stop()
 	select {
 	case p := <-w.ch:
+		took := time.Since(sent)
 		if err := take(p); err != nil {
+			c.problem(s.where, probDamaged, "kind", kindOf(want), "head", hexHead(p), "len", len(p), "after_ms", ms(took), "err", err)
 			c.failedOn(s)
 			return err
 		}
+		c.answered(s.where, want == typeChannel, took)
 		s.fails.Store(0)
 		c.frames.Add(1)
 		c.consec.Store(0)
@@ -491,6 +515,7 @@ func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte, t
 		return nil
 	case <-t.C:
 		w.giveUp()
+		c.problem(s.where, probTimeout, "kind", kindOf(want), "waited_ms", ms(timeout))
 		c.failedOn(s)
 		return errTimeout
 	case <-ctx.Done():
@@ -685,7 +710,9 @@ func (c *Client) session() (*session, error) {
 // openBackground opens the link of cfg and sets the chip up; a failure puts
 // the vocoder down.
 func (c *Client) openBackground(cfg Config, gen int) {
-	s, info, err := open(cfg)
+	s, info, err := open(cfg, func(why string, p []byte) {
+		c.problem(cfg.Where(), probLate, "why", why, "head", hexHead(p), "len", len(p))
+	})
 	c.mu.Lock()
 	stale := gen != c.gen
 	c.opening = false
@@ -713,7 +740,7 @@ func (c *Client) openBackground(cfg Config, gen int) {
 		c.setDown()
 	default:
 		go c.watch(s)
-		c.logf("AMBE vocoder ready", "at", cfg.Where(), "chip", info.ProdID, "version", info.Version)
+		c.logf("AMBE vocoder ready", "at", cfg.Where(), "transport", transport(cfg), "chip", info.ProdID, "version", info.Version, "reset_ms", ms(s.resetTook))
 		// Up, so that a frame (a PTT refused while down among them) tries
 		// the chip; the failed frames are not forgotten until one works,
 		// so a chip that answers its reset but keeps failing frames goes
@@ -741,6 +768,7 @@ func (c *Client) openBackground(cfg Config, gen int) {
 // request's.
 type waiter struct {
 	ch    chan []byte
+	stray func(why string, p []byte) // an answer thrown away, for the logs; set before the reader starts
 	mu    sync.Mutex
 	owed  bool      // a request gave up: its answer may still come
 	until time.Time // when the owed answer is taken as lost
@@ -752,15 +780,26 @@ const lateFor = 250 * time.Millisecond
 // put is the reader's: the answer goes to the request waiting for it, or is
 // thrown away when it is the one a request gave up on.
 func (w *waiter) put(p []byte) {
+	why := w.putLocked(p)
+	if why != "" && w.stray != nil {
+		w.stray(why, p)
+	}
+}
+
+// putLocked is put's work; it says why an answer was thrown away ("" when
+// it was not).
+func (w *waiter) putLocked(p []byte) string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.owed {
 		w.owed = false
-		return
+		return "the answer of a request that gave up"
 	}
 	select {
 	case w.ch <- p:
+		return ""
 	default: // nobody waits (an answer to nothing): drop it
+		return "an answer nobody waits for"
 	}
 }
 
@@ -789,6 +828,14 @@ const (
 // answer is owed, and never again on this link once it is overdue. It drops
 // an answer nobody asked for.
 func (w *waiter) ready() readiness {
+	var stray [][]byte
+	defer func() {
+		if w.stray != nil {
+			for _, p := range stray {
+				w.stray("an answer to nothing", p)
+			}
+		}
+	}()
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.owed {
@@ -799,7 +846,8 @@ func (w *waiter) ready() readiness {
 	}
 	for {
 		select {
-		case <-w.ch:
+		case p := <-w.ch:
+			stray = append(stray, p)
 		default:
 			return goAhead
 		}
@@ -816,9 +864,13 @@ type session struct {
 	fails atomic.Int32
 	rate  atomic.Int32  // the chip's rate (a rate); changed under Client.rmu
 	nope  atomic.Uint32 // the rates the chip refused on this link (a bit per rate)
-	done  chan struct{} // closed when the reader stops
-	err   error         // why the reader stopped; read after done
-	once  sync.Once
+	// tookDStar is whether the chip took the D-Star rate on this link (for
+	// the one log line that says so).
+	tookDStar atomic.Bool
+	resetTook time.Duration // how long the chip took to answer its reset
+	done      chan struct{} // closed when the reader stops
+	err       error         // why the reader stopped; read after done
+	once      sync.Once
 }
 
 // refuses reports whether the chip refused rate r on this link.
@@ -843,7 +895,8 @@ func (s *session) waiter(typ byte) *waiter {
 
 // open opens the link of cfg, starts its reader and sets the chip up:
 // reset, product ID, version, the DMR rate (D-Star frames switch it).
-func open(cfg Config) (*session, Info, error) {
+// stray, if not nil, is told of every encode or decode answer thrown away.
+func open(cfg Config, stray func(why string, p []byte)) (*session, Info, error) {
 	var l link
 	var err error
 	if cfg.Device != "" {
@@ -860,6 +913,7 @@ func open(cfg Config) (*session, Info, error) {
 	for _, w := range []*waiter{&s.ctl, &s.chn, &s.spc} {
 		w.ch = make(chan []byte, 4)
 	}
+	s.chn.stray, s.spc.stray = stray, stray
 	go s.read()
 	if cfg.Device != "" {
 		// A stick left mid-packet by an earlier run reads the reset as the
@@ -880,9 +934,11 @@ func open(cfg Config) (*session, Info, error) {
 
 func (s *session) setup() (Info, error) {
 	var info Info
+	asked := time.Now()
 	if _, err := s.control(resetWait, fieldReady, fieldReset); err != nil {
 		return info, fmt.Errorf("reset: %w", err)
 	}
+	s.resetTook = time.Since(asked)
 	if b, err := s.control(controlWait, fieldProdID, fieldProdID); err == nil {
 		info.ProdID = cstring(b)
 	}
@@ -971,6 +1027,14 @@ func (s *session) close() {
 		case <-time.After(500 * time.Millisecond):
 		}
 	})
+}
+
+// kindOf names the request whose answer is of type want, for the logs.
+func kindOf(want byte) string {
+	if want == typeChannel {
+		return "encode"
+	}
+	return "decode"
 }
 
 func cstring(b []byte) string {

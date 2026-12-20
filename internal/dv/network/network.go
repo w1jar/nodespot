@@ -139,6 +139,17 @@ type SessionTX interface {
 // session that has ended (SessionTX).
 var ErrSessionEnded = errors.New("network: the link the transmission was keyed on was retuned or unlinked")
 
+// ErrReceiveOnly is StartTX's error on a link that lets the node receive
+// only (a D-Star REF login answered "OKRO"): nothing is sent.
+var ErrReceiveOnly = errors.New("network: the reflector lets this node receive only")
+
+// ReceiveOnly is implemented by a network whose link can be receive-only
+// (D-Star): ReceiveOnly is true while the current link is up without
+// write access.
+type ReceiveOnly interface {
+	ReceiveOnly() bool
+}
+
 // Forgetter is implemented by a network that can drop its target without
 // telling the master (the Homebrew client sends no kerchunk to the unlink
 // talkgroup). It is for a caller that has already cleared the master's side

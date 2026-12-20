@@ -104,7 +104,7 @@
     const m = sel;
     if (kind !== 'hosts' || tried.has(m)) return;
     tried.add(m);
-    // D-Star's reflectors come from two lists (DExtra and DCS); a list that fails counts as empty, so the other still fills the picker.
+    // D-Star's reflectors come from three lists (DPlus, DExtra and DCS); a list that fails counts as empty, so the others still fill the picker.
     Promise.all(hostListModes(m).map((l) => api.hostLists(l).then((h) => h.items ?? []).catch(() => [] as HostItem[])))
       .then((parts) => { hostLists[m] = { mode: m, items: parts.flat(), etag: '' }; });
   });
@@ -134,7 +134,7 @@
   }
   const done = (ok: boolean) => { if (ok) onconnected?.(); };
   const connect = (t = value, name = pickedName, sl: number | undefined = slot) => {
-    if (!t) { toast(sel === 'm17' ? 'Enter a reflector such as M17-XXX' : sel === 'dstar' ? 'Enter a reflector such as XRF757' : 'Enter a target', 'error'); return; }
+    if (!t) { toast(sel === 'm17' ? 'Enter a reflector such as M17-XXX' : sel === 'dstar' ? 'Enter a reflector such as REF001' : 'Enter a target', 'error'); return; }
     if (hatSplit) return inSlot((n) => run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), slot: n })); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t} on ${tsName(n)}`, sel).then(done));
     const s = slotFor(info, sl); // a single-slot connection sends none
     return run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), ...(s ? { slot: s } : {}) })); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t}${s ? ` on TS${s}` : ''}`, sel).then(done);

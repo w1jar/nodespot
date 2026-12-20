@@ -629,7 +629,7 @@ export interface Heard {
 /** A reflector or master of GET /api/hostlists. */
 export interface HostItem { value: string; name: string; detail?: string; address: string; port: number; password?: string }
 export interface HostList { mode: string; items: HostItem[]; truncated?: boolean; etag: string }
-/** One downloaded list in GET /api/hostlists/status: dmr, ysf, p25, nxdn, m17, dextra or dcs. */
+/** One downloaded list in GET /api/hostlists/status: dmr, ysf, p25, nxdn, m17, dplus, dextra or dcs. */
 export interface HostListState { entries: number; updated?: string; checked?: string; error?: string }
 /** The AllStar node list in GET /api/hostlists/status. */
 export interface NodelistState { count: number; updated: string | null; source: string; error: string | null; busy?: boolean }

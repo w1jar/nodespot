@@ -398,11 +398,11 @@ export function m17Pick(value: string, module: string): { reflector: string; mod
   return /^M17-[A-Z0-9]{3}$/.test(v) ? { reflector: v, module } : null;
 }
 
-// D-Star: a reflector (XRF, XLX or DCS, three letters or digits; REF is not supported) and a module, "XRF757 A".
-const DSTAR_REFLECTOR = /^(?:XRF|XLX|DCS)[A-Z0-9]{3}$/;
-const DSTAR_TARGET = /^((?:XRF|XLX|DCS)[A-Z0-9]{3}) ?([A-Z])$/;
+// D-Star: a reflector (REF, XRF, XLX or DCS, three letters or digits) and a module, "REF001 C" or "XRF757 A".
+const DSTAR_REFLECTOR = /^(?:REF|XRF|XLX|DCS)[A-Z0-9]{3}$/;
+const DSTAR_TARGET = /^((?:REF|XRF|XLX|DCS)[A-Z0-9]{3}) ?([A-Z])$/;
 const dstarNorm = (s: string): string => asText(s).trim().replace(/\s+/g, ' ').toUpperCase();
-/** The D-Star target ("XRF757 A") from the picked or typed reflector and the module. A text that already ends in a module ("XRF757 A" or "XRF757A") is taken as it is; '' for anything else, REF reflectors included. */
+/** The D-Star target ("XRF757 A") from the picked or typed reflector and the module. A text that already ends in a module ("REF001 C" or "REF001C") is taken as it is; '' for anything else. */
 export function dstarTune(text: string, module: string): string {
   const t = dstarNorm(text);
   const s = DSTAR_TARGET.exec(t);
@@ -414,7 +414,7 @@ export function dstarSplit(value: string): { reflector: string; module: string }
   const s = DSTAR_TARGET.exec(dstarNorm(value));
   return s ? { reflector: s[1]!, module: s[2]! } : null;
 }
-/** What picking a reflector list item sets: "XRF757 B" gives reflector and module; a bare "XRF757" keeps the current module; null for anything else. */
+/** What picking a reflector list item sets: "REF001 B" gives reflector and module; a bare "REF001" keeps the current module; null for anything else. */
 export function dstarPick(value: string, module: string): { reflector: string; module: string } | null {
   const s = dstarSplit(value);
   if (s) return s;
@@ -436,7 +436,7 @@ export function targetValue(mode: string, text: string, module = 'A'): string {
 export function targetPlaceholder(m: ModeInfo | undefined): string {
   if (!m) return '';
   if (m.name === 'm17') return 'Reflector (M17-XXX)';
-  if (m.name === 'dstar') return 'Reflector (XRF757)';
+  if (m.name === 'dstar') return 'Reflector (REF001)';
   if (m.name === 'allstar') return 'Node number, callsign or name';
   return m.targetHelp?.replace(/\.$/, '') ?? '';
 }

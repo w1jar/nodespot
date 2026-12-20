@@ -11,7 +11,26 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
 ## What it does
 
 - A D-Star radio talks through the hat to a D-Star reflector: XRF and XLX
-  reflectors over DExtra (UDP 30001), DCS reflectors over DCS (UDP 30051).
+  reflectors over DExtra (UDP 30001), DCS reflectors over DCS (UDP 30051)
+  and REF reflectors over DPlus (UDP 20001).
+- **REF reflectors (DPlus).** The node links straight to the reflector: no
+  separate login program. It sends the DPlus connect, waits for its echo,
+  then logs in with the callsign (without the module) and the serial
+  `DV019999`. The reflector answers `OKRW` (read/write), `OKRO` (receive
+  only), `BUSY` or `FAIL`. Only a valid answer from the reflector the node
+  asked links it; until then nothing is sent or played. The Dashboard shows
+  the link with its access, for example `REF001 C · read/write`. With
+  `OKRO` the node listens only: PTT is refused ("The reflector lets this
+  node listen only") and nothing from the radio goes out. `BUSY`, `FAIL` or
+  any other answer leaves the node unlinked with the reason. A REF
+  reflector's owners decide who may log in: most want the callsign
+  registered (the D-Star gateway registration), and some allow only some
+  callsigns or modules. The node cannot check this before it tries; the
+  answer it gets says whether it may. A REF reflector sends every module's
+  calls to each client: the node plays and passes on only the module it
+  linked (RPT2 or RPT1 names it), and drops the others and any frame whose
+  call it did not see start. The node does not assume a REF reflector is
+  also reachable as XRF or DCS.
 - The voice is not decoded. The radio's D-Star frames (AMBE voice and slow
   data, 12 bytes every 20 ms) go to the reflector as they are, and the other
   way. **nodespot** has no software D-Star vocoder, so the D-Star mode needs
@@ -90,25 +109,27 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
 2. Add the **D-Star** mode in the Dashboard's mode row, check the callsign
    (required, at most 7 characters) and, under advanced, the **Node module**
    (default B: the module letter of the node's own "repeater" callsign).
-3. Tune a reflector and module, for example `XRF757 A`, picked from the list
-   or typed. The address comes from the D-Star host lists (below).
+3. Tune a reflector and module, for example `XRF757 A` or `REF001 C`, picked
+   from the list or typed (`REF001C` works too). The address comes from the
+   D-Star host lists (below).
 4. Program the radio for a hotspot: RPT1 is your callsign padded to 7 and the
    node module (`N0CALL  B`), RPT2 the same with G (`N0CALL  G`), UR `CQCQCQ`.
    The node accepts any module letter in RPT1 and uses it for its replies.
 
 ## Host lists
 
-Two Pi-Star lists, downloaded like the others while digital modes are on:
+Three Pi-Star lists, downloaded like the others while digital modes are on:
 
 | List | File | Holds |
 |---|---|---|
+| `dplus` | `DPlus_Hosts.txt` | REF reflectors (other names in it are ignored) |
 | `dextra` | `DExtra_Hosts.txt` | XRF reflectors |
 | `dcs` | `DCS_Hosts.txt` | DCS and XLX reflectors (some marked with a trailing `L`, ignored) |
 
 Each line is the reflector name and its address, tab separated; neither has a
 port. The node uses DExtra port 30001 for XRF and XLX (XLX reflectors are in
-the DCS list but are reached over DExtra) and 30051 for DCS. The D-Star
-picker shows both lists. A reflector that is in neither list cannot be
+the DCS list but are reached over DExtra), 30051 for DCS and 20001 for REF
+(DPlus). The D-Star picker shows the three lists. A reflector that is in neither list cannot be
 tuned: the node has no address for it and says so.
 
 ## What was built
@@ -118,7 +139,7 @@ tuned: the node has no address for it and says so.
 | Commands `DSTAR_HEADER` 0x10, `DSTAR_DATA` 0x11, `DSTAR_LOST` 0x12, `DSTAR_EOT` 0x13, SET_CONFIG mode bit 0x01, the D-Star free space of GET_STATUS (a header costs 4, a frame 1) | `internal/native/radio/mmdvm/command.go`, `hatframes.go`, `driver.go` |
 | The hat mode: header in, frames in, the transmit header and frame numbering | `internal/native/radio/mmdvm/hat_dstar.go` |
 | Header layout, CRC (CRC-CCITT, X.25), callsigns, sync, targets | `internal/dv/dstar` |
-| The reflector client (DExtra, DCS) | `internal/dv/network/dstar` |
+| The reflector client (DExtra, DCS, DPlus) | `internal/dv/network/dstar` |
 | The D-Star mode and its targets | `internal/native/mode/dv/spec.go` |
 | Host lists | `internal/hostlists` |
 | Fake modem with D-Star | `internal/native/radio/mmdvm/fake` |
@@ -171,6 +192,17 @@ tuned: the node has no address for it and says so.
    and module: its own unlink echoed), the reflector (with its module or a
    blank), or no one: xlxd's ten spaces and a zero, which it sends only to
    the client it drops. One that names another client is ignored.
+9. **DPlus.** The connect (`05 00 18 00 01`) must be echoed before the
+   28-byte login goes out, and only the 8-byte login answer links: `OKRW`
+   read/write, `OKRO` receive only (enforced, though some programs transmit
+   anyway), anything else refused, and the unlink (`05 00 18 00 00`) is
+   sent. A late answer after a refusal or a retune is ignored. Voice is the
+   DSVT header and frames behind a 2-byte DPlus length (`3A 80`, `1D 80`);
+   the end is sent in the 32-byte form and taken in the 32 or 29-byte form
+   (xlxd). The header goes out 5 times, as DPlus gateways send it. The
+   keepalive is the 3-byte poll (`03 60 00`) every second; a link that
+   hears nothing for the watchdog's time logs in again from the connect.
+   The header CRC is not checked on the way in (the callsigns decide).
 
 ## What the tests prove and what they do not
 
@@ -217,26 +249,61 @@ mid-call. With the engine as well: browser PTT keyed on A with its
 prebuffer full and retuned to B before its first frame ending with `mode`,
 nothing coded or sent, the next key-up going to B.
 
+DPlus, against a fake REF reflector on loopback with packets written by
+hand from the protocol (not made by the node's own encoder): the connect,
+its echo and the login; `OKRW` linking read/write and `OKRO` receive only,
+with PTT and the network's transmit refused and nothing sent; `BUSY`,
+`FAIL` and an unknown answer refusing with the reason and sending the
+unlink, and a late `OKRW` after a refusal ignored; no link without a login
+answer; only the linked module played or passed on; the watchdog logging in
+again from the connect; a retune and an unlink; and the transmit framing
+byte for byte (5 headers with their CRC, the frames, the 32-byte end).
+With the engine, the real mode, client and the chip emulator: `REF050C`
+typed, shown as `REF050 C · read/write`, browser Listen playing module C
+and nothing of module B, and PTT refused on a receive only link.
+
 Not proved: that a real MMDVM hat (MMDVM_HS and others) accepts and decodes
-these frames, in which of the two layouts, that real XRF, XLX and DCS
+these frames, in which of the two layouts, that real XRF, XLX, DCS and REF
 reflectors accept the link and the callsign form and reply in the forms
 expected (the DCS NAK to an unlink, the 19-byte disconnect, the DExtra
-echo, the 11-byte unlinks), how a real radio's header looks, how a real
+echo, the 11-byte unlinks, the DPlus login answers and which callsigns a
+REF reflector lets in), how a real radio's header looks, how a real
 chip fails and comes back in the middle of a D-Star call (only the
 emulator's silence was tried), audio over the air, and transmit.
 
 ## How to test it
 
 1. With a D-Star radio near the hat, enable the mode as above and link a
-   quiet reflector module, or an echo module if it has one.
+   quiet reflector module, or an echo module if it has one. For a REF
+   reflector, note the access the Dashboard shows after the link
+   (`read/write` or `receive only`) and any refusal it reports.
 2. Key up. The log should show the call; the reflector's dashboard should show
    your callsign. If not, the log says why the call was refused.
 3. Report what the log shows. Transmit to the radio stays off until receive is
    confirmed.
 
+### The AMBE-3000 chip's log lines
+
+For testers with a chip, the node log has (at Info, nothing per frame):
+
+- `AMBE vocoder ready`: how the chip is reached (`transport`: the serial
+  device and baud, or the UDP server), its product ID and version, and how
+  long its reset took (`reset_ms`).
+- `AMBE vocoder takes the D-Star rate`, once per link, or `AMBE vocoder
+  refuses the rate; it is not used for it` with the chip's answer.
+- `AMBE vocoder call summary`, 2 s after the chip was last used: the encodes,
+  decodes, timeouts, damaged and late answers, the average and longest
+  answer time and the rate switches of that call.
+- `AMBE vocoder answer timed out`, `AMBE vocoder answer damaged` (with the
+  packet's first bytes in hex) and `AMBE vocoder late or stray answer`, as
+  they happen: at most one line of each kind every 10 s, with the count
+  since the last line.
+
+With `-debug` each rate change and each of these problems is logged as it
+happens, with its timings.
+
 ## Not done yet
 
-- DPlus (REF reflectors).
 - Link and unlink from the radio (UR commands), late entry, slow data
   (messages, GPS) checks.
 - Transmit to the radio.

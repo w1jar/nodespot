@@ -46,11 +46,14 @@ func TestParse(t *testing.T) {
 	if m := ParseM17(fixture(t, "M17_Hosts.txt")); len(m) != 2 || m[0].Value != "M17-XXX" || m[0].Address != "m17-xxx.example.net" || m[0].Port != 17000 || m[1].Value != "M17-A1B" || m[1].Port != 17001 {
 		t.Fatalf("m17: %+v", m)
 	}
-	if x := ParseDStar(fixture(t, "DExtra_Hosts.txt")); len(x) != 2 || x[0].Value != "XRF000" || x[1].Address != "xrf757.example.net" || x[1].Port != 0 {
+	if x := parse(ModeDExtra, fixture(t, "DExtra_Hosts.txt")); len(x) != 2 || x[0].Value != "XRF000" || x[1].Address != "xrf757.example.net" || x[1].Port != 0 {
 		t.Fatalf("dextra: %+v", x)
 	}
-	if d := ParseDStar(fixture(t, "DCS_Hosts.txt")); len(d) != 3 || d[1].Address != "192.0.2.51" || d[2].Value != "XLX307" {
+	if d := parse(ModeDCS, fixture(t, "DCS_Hosts.txt")); len(d) != 3 || d[1].Address != "192.0.2.51" || d[2].Value != "XLX307" {
 		t.Fatalf("dcs: %+v", d)
+	}
+	if r := parse(ModeDPlus, fixture(t, "DPlus_Hosts.txt")); len(r) != 2 || r[0].Value != "REF001" || r[1].Value != "REF050" || r[1].Address != "ref050.example.net" || r[1].Port != 0 {
+		t.Fatalf("dplus: %+v", r)
 	}
 	if got := parse("dmr", []byte("\xef\xbb\xbf")); len(got) != 0 {
 		t.Fatal(got)
@@ -142,14 +145,27 @@ func TestRefreshResolveAndKeep(t *testing.T) {
 		"XRF757 C": {Room: "XRF757 C", Name: "XRF757", Host: "xrf757.example.net", Port: 30001},
 		"dcs001b":  {Room: "DCS001 B", Name: "DCS001", Host: "192.0.2.50", Port: 30051},
 		"XLX307 D": {Room: "XLX307 D", Name: "XLX307", Host: "xlx307.example.net", Port: 30001},
+		"REF050 C": {Room: "REF050 C", Name: "REF050", Host: "ref050.example.net", Port: 20001},
+		"REF050C":  {Room: "REF050 C", Name: "REF050", Host: "ref050.example.net", Port: 20001},
+		"ref050 c": {Room: "REF050 C", Name: "REF050", Host: "ref050.example.net", Port: 20001},
 	} {
 		if tg, ok := m.Resolve("DSTAR", v); !ok || tg != want {
 			t.Fatalf("dstar %q: %+v %v", v, tg, ok)
 		}
 	}
-	for _, v := range []string{"XRF757", "XRF999 A", "DCS001 1", "REF001 A"} {
+	// XRF001 is only in the DPlus fixture, where it does not belong; the
+	// DPlus list takes upper case names only, as the others do
+	for _, v := range []string{"XRF757", "XRF999 A", "DCS001 1", "REF050", "REF999 C", "XRF001 A", "REF002 A"} {
 		if _, ok := m.Resolve("dstar", v); ok {
 			t.Fatalf("dstar %q resolved", v)
+		}
+	}
+	if tg, ok := m.Resolve("dstar", "REF001 A"); !ok || tg.Host != "192.0.2.60" {
+		t.Fatalf("REF001 from the DPlus list, not the DExtra one: %+v %v", tg, ok)
+	}
+	for v, want := range map[string]string{"REF050 C": ModeDPlus, "REF050": ModeDPlus, "XRF757 A": ModeDExtra, "XLX307 D": ModeDCS, "DCS001 C": ModeDCS} {
+		if got := ListOf("dstar", v); got != want {
+			t.Fatalf("ListOf(dstar, %q) = %q, want %q", v, got, want)
 		}
 	}
 	if _, ok := m.Resolve("dmr", "192.0.2.10"); ok {

@@ -454,6 +454,9 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	if t.Name == "" {
 		t.Name = nt.Name
 	}
+	if m.d.target == targetDStar {
+		t.ID = nt.Room // "REF050 C", however it was typed
+	}
 	t.Private = nt.Private // the reported target agrees (BrandMeister's Parrot)
 	m.mu.Lock()
 	if m.cancel == nil {
@@ -752,6 +755,17 @@ func (m *Mode) OffAir() bool { return m.d.name == mode.DStar }
 // D-Star), every other mode always (a vocoder that is down is VocoderDown).
 func (m *Mode) CanCode() bool {
 	return m.d.name != mode.DStar || m.dstarVocoder() != nil
+}
+
+// ReceiveOnly is true while the network's link lets the node receive
+// only (network.ReceiveOnly: a D-Star REF login answered "OKRO"). The
+// browser's push-to-talk is refused then.
+func (m *Mode) ReceiveOnly() bool {
+	m.mu.Lock()
+	n := m.n
+	m.mu.Unlock()
+	r, ok := n.(network.ReceiveOnly)
+	return ok && r.ReceiveOnly()
 }
 
 // SendSlot is Send for the browser's push-to-talk (docs/NATIVE_NODE.md
@@ -1171,7 +1185,7 @@ func (m *Mode) startTX(n network.Network, h *network.CallHeader, k keyedOn) bool
 		err = n.StartTX(*h)
 	}
 	switch {
-	case errors.Is(err, network.ErrSessionEnded):
+	case errors.Is(err, network.ErrSessionEnded), errors.Is(err, network.ErrReceiveOnly):
 		m.refusedOut(n, h.Call, false, err)
 		return false
 	case err != nil:
@@ -1520,7 +1534,11 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 			return
 		}
 		if tgt != nil {
-			m.SetState(mode.StateConnected, m.describe(*tgt), "")
+			d := m.describe(*tgt)
+			if a, ok := n.(interface{ Access() string }); ok && a.Access() != "" {
+				d += " · " + a.Access() // a REF login's answer
+			}
+			m.SetState(mode.StateConnected, d, "")
 		}
 	case ctl.LoginPending:
 		if m.d.login {
