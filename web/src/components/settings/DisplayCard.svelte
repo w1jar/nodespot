@@ -1,7 +1,7 @@
 <script lang="ts">
   // The display: the small I2C OLED many MMDVM hats carry (128x64, SSD1306 or SH1106), or a Nextion serial screen.
   // Saved in station.display with its own Save: the node applies a save at once, with no restart (only turning I2C on needs a reboot).
-  // The card starts from the station as saved now and changes only `display`, so the other settings are kept; the Nextion pages (Display > Nextion pages) are carried over.
+  // The card starts from the station as saved now and changes only `display`, so the other settings are kept; the Nextion pages (the card below it) are carried over.
   import { api } from '../../lib/api';
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';

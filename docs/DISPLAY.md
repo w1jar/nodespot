@@ -5,7 +5,7 @@ nodespot-node can drive a small status display. The OLED is tested on an MMDVM h
 - **Idle:** the callsign, the time, the mode and the node's IP address.
 - **During a call:** the callsign of the talker, the name and place, the talkgroup and slot, and RX (heard from the radio) or TX (heard from the network). A DMR call often arrives with only a DMR ID: nodespot-node looks it up in the radioid.net list that the web app downloads (the same list "Now calling" uses) and shows the callsign, name and place. It only reads that file, `/var/lib/nodespot/user.csv` (option `-radioid`, `-radioid ""` turns it off), and never uses the network for it. The package makes that one file readable for it (the list is public data; the directory can not be listed by other users and the database stays private). With no entry, or no readable list, the DMR ID is shown as the callsign.
 
-Settings are in **Settings > Display > Screen** (with its own Save; the Nextion page map is on **Settings > Display > Nextion pages**). Everything applies as soon as it is saved, without a restart: changing the chip, bus, address, port or speed closes the old connection and opens the new one. The card shows whether the display was found and the reason when not. "Show test pattern" (OLED) or "Show test message" (Nextion) shows a test for about 10 seconds; the display must be on and saved first.
+Settings are in **Settings > Station > Display** (with its own Save; the Nextion page map is the **Nextion pages** card under it, with its own Save). Everything applies as soon as it is saved, without a restart: changing the chip, bus, address, port or speed closes the old connection and opens the new one. The card shows whether the display was found and the reason when not. "Show test pattern" (OLED) or "Show test message" (Nextion) shows a test for about 10 seconds; the display must be on and saved first.
 
 Config (`station.display` in `node.json`):
 
@@ -127,7 +127,7 @@ MMDVM page (idle)            DMR page (call)               YSF page (call)
 
 ### Nextion pages
 
-Which page of the layout each mode's calls go to, and which text boxes get the caller, the destination, the name and the mode's title, is set in **Settings > Display > Nextion pages**: one row per mode (D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and "Other modes", which is the echo test and any call heard with no mode). Leave a box empty when the page has none. A layout without M17, ASL and ECL pages can point those modes at another page, such as `YSF`. DMR also has TS1 boxes (a duplex hat's second slot); with no TS1 caller box, a TS1 call uses the TS2 boxes. **Reset to defaults** fills the table with the defaults below; it is saved when you press Save. Each row also has its own Reset.
+Which page of the layout each mode's calls go to, and which text boxes get the caller, the destination, the name and the mode's title, is set in the **Nextion pages** card of **Settings > Station > Display**: one row per mode (D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and "Other modes", which is the echo test and any call heard with no mode). Leave a box empty when the page has none. A layout without M17, ASL and ECL pages can point those modes at another page, such as `YSF`. DMR also has TS1 boxes (a duplex hat's second slot); with no TS1 caller box, a TS1 call uses the TS2 boxes. **Reset to defaults** fills the table with the defaults below; it is saved when you press Save. Each row also has its own Reset.
 
 | Mode | Page | Caller | Destination | Other |
 | --- | --- | --- | --- | --- |

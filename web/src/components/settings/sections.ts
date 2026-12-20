@@ -1,4 +1,4 @@
-// The Settings area: THE one list. Six groups (#/settings/<group>); a group is either a page of stacked cards or a
+// The Settings area: THE one list. Five groups (#/settings/<group>); a group is either a page of stacked cards or a
 // set of tabs (#/settings/<group>/<tab>). A new page is one component plus one line here; the shell does not change.
 import type { Component } from 'svelte';
 
@@ -33,12 +33,9 @@ export const groups: SettingsGroup[] = [
     { id: 'station', label: 'Station', title: 'Station', bare: true, load: () => import('./Station.svelte') },
     { id: 'radio', label: 'Radio', bare: true, load: () => import('./RadioTune.svelte') },
     { id: 'audio', label: 'Audio', bare: true, load: () => import('./AudioTune.svelte') },
+    { id: 'display', label: 'Display', bare: true, load: () => import('./DisplayTune.svelte') },
     { id: 'lookup', label: 'Caller lookup', bare: true, load: () => import('./CallerLookup.svelte') },
     { id: 'hostlists', label: 'Host lists', bare: true, load: () => import('./HostLists.svelte') },
-  ] },
-  { id: 'display', label: 'Display', tabs: [
-    { id: 'screen', label: 'Screen', bare: true, load: () => import('./DisplayCard.svelte') },
-    { id: 'nextion', label: 'Nextion pages', bare: true, load: () => import('./NextionPages.svelte') },
   ] },
   { id: 'system', label: 'System', tabs: [
     { id: 'overview', label: 'Overview', title: 'Host and time', load: () => import('./Overview.svelte') },

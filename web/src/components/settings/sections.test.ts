@@ -6,8 +6,8 @@ import { MOVED, OLD_IDS, modesMoved } from '../../lib/sysnav.ts';
 const tabIds = (id: string) => groups.find((g) => g.id === id)?.tabs?.map((t) => t.id);
 
 test('six groups in the menu order; the modes live on the Modes page', () => {
-  assert.deepEqual(groups.map((g) => g.label), ['Station', 'Display', 'System', 'Maintenance', 'About', 'Account']);
-  assert.deepEqual(groups.map((g) => g.id), ['station', 'display', 'system', 'maintenance', 'about', 'account']);
+  assert.deepEqual(groups.map((g) => g.label), ['Station', 'System', 'Maintenance', 'About', 'Account']);
+  assert.deepEqual(groups.map((g) => g.id), ['station', 'system', 'maintenance', 'about', 'account']);
 });
 
 test('group and tab ids are unique kebab-case', () => {
@@ -24,8 +24,7 @@ test('a group has tabs or pages, never both', () => {
 });
 
 test('tabs of each tabbed group, in order', () => {
-  assert.deepEqual(tabIds('station'), ['station', 'radio', 'audio', 'lookup', 'hostlists']);
-  assert.deepEqual(tabIds('display'), ['screen', 'nextion']);
+  assert.deepEqual(tabIds('station'), ['station', 'radio', 'audio', 'display', 'lookup', 'hostlists']);
   assert.deepEqual(tabIds('system'), ['overview', 'updates', 'network', 'wifi', 'web-port', 'https', 'node', 'terminal']);
   assert.deepEqual(tabIds('maintenance'), ['backup', 'logs', 'diagnostics', 'audit']);
 });
