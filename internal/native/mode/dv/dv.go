@@ -768,6 +768,22 @@ func (m *Mode) ReceiveOnly() bool {
 	return ok && r.ReceiveOnly()
 }
 
+// TxReady is the network's answer to whether a transmission could start
+// now (network.TxReady: D-Star): network.ErrReceiveOnly on a receive-only
+// link, network.ErrNotLinked while the link is not up (linking, logging
+// in, refused, dropped). Nil for a network that does not tell. The
+// browser's push-to-talk is refused at the key-up on an error, before any
+// audio is coded.
+func (m *Mode) TxReady() error {
+	m.mu.Lock()
+	n := m.n
+	m.mu.Unlock()
+	if r, ok := n.(network.TxReady); ok {
+		return r.TxReady()
+	}
+	return nil
+}
+
 // SendSlot is Send for the browser's push-to-talk (docs/NATIVE_NODE.md
 // "webtx"): on a mode with a tune per slot, slot 1 or 2 sends on that slot's
 // talkgroup, and any other slot (or a mode with one tune) is Send. A frame

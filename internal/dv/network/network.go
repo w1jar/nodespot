@@ -122,7 +122,7 @@ type Settler interface {
 }
 
 // SessionTX is implemented by a network whose link is a session that ends
-// with every Tune and Unlink (D-Star). A transmission belongs to the
+// with every Tune and Unlink, and when the link is lost (D-Star). A transmission belongs to the
 // session it was keyed in: Session names the current one when the call is
 // keyed, and StartTXIn starts h only while that session is still the
 // current one. Otherwise it sends nothing and returns ErrSessionEnded, so
@@ -137,11 +137,25 @@ type SessionTX interface {
 
 // ErrSessionEnded is StartTXIn's error for a transmission keyed in a link
 // session that has ended (SessionTX).
-var ErrSessionEnded = errors.New("network: the link the transmission was keyed on was retuned or unlinked")
+var ErrSessionEnded = errors.New("network: the link the transmission was keyed on was retuned, unlinked or lost")
 
 // ErrReceiveOnly is StartTX's error on a link that lets the node receive
 // only (a D-Star REF login answered "OKRO"): nothing is sent.
 var ErrReceiveOnly = errors.New("network: the reflector lets this node receive only")
+
+// ErrNotLinked is StartTX's error, and TxReady's, while there is no link
+// up to transmit on: none tuned, still linking or logging in, refused, or
+// dropped by the reflector.
+var ErrNotLinked = errors.New("network: not linked")
+
+// TxReady is implemented by a network that can tell, before a transmission
+// is keyed, whether StartTX would take it now (D-Star): nil when the link
+// is up with write access, ErrReceiveOnly when it is up to receive only,
+// ErrNotLinked otherwise. A push-to-talk is refused at the key-up, before
+// any audio is coded.
+type TxReady interface {
+	TxReady() error
+}
 
 // ReceiveOnly is implemented by a network whose link can be receive-only
 // (D-Star): ReceiveOnly is true while the current link is up without

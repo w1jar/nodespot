@@ -41,7 +41,7 @@ const (
 	WebWhyNet     = "net"      // a network caller is talking
 	WebWhyVocoder = "vocoder"  // the software AMBE vocoder is missing, or the mode's chip (D-Star), the chip does not code it or went down
 	WebWhyPinned  = "pinned"   // the AMBE-3000 chip is pinned to the other timeslot
-	WebWhyMode    = "mode"     // no mode (or no link) on that slot, or it changed (or was retuned under a D-Star call)
+	WebWhyMode    = "mode"     // no mode (or no link up) on that slot, or it changed (or was retuned, unlinked or lost its link under a D-Star call)
 	WebWhyRO      = "readonly" // the reflector lets the node receive only (a D-Star REF login answered OKRO)
 	WebWhyTarget  = "target"   // the slot has no selected talkgroup or target (statics only)
 	WebWhyTone    = "tone"     // a test tone, guided test, auto-set or sample runs
@@ -128,12 +128,19 @@ var _ txRefuser = (*dv.Mode)(nil)
 
 // linkSessioner is a mode whose network has link sessions (dv.Mode on
 // D-Star, network.SessionTX). The browser's transmission belongs to the
-// session current at its key-up: it ends (mode) when a retune or an unlink
-// ends that session, with the audio still buffered here, and its frames are
-// sent for that session (SendSlotIn), so none reaches the next link.
+// session current at its key-up: it ends (mode) when a retune, an unlink or
+// a lost link ends that session, with the audio still buffered here, and its
+// frames are sent for that session (SendSlotIn), so none reaches the next
+// link.
 type linkSessioner interface {
 	LinkSession() (uint64, bool)
 	SendSlotIn(slot int, session uint64, f audio.Frame)
+}
+
+// txReadier is a mode whose network tells whether a transmission could
+// start now (dv.Mode on D-Star, network.TxReady).
+type txReadier interface {
+	TxReady() error
 }
 
 // webDestSender is a webSender that sends a slot's audio only while the slot
@@ -153,6 +160,7 @@ type vocoderDowner interface {
 
 var (
 	_ linkSessioner = (*dv.Mode)(nil)
+	_ txReadier     = (*dv.Mode)(nil)
 	_ webDestSender = (*dv.Mode)(nil)
 	_ vocoderDowner = (*dv.Mode)(nil)
 )
@@ -436,8 +444,17 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	if e.chipPinnedAwayLocked(in, webChipSlot(in, slot, st)) {
 		return refuse(WebDenied, WebWhyPinned, "")
 	}
-	if r, ok := in.m.(interface{ ReceiveOnly() bool }); ok && r.ReceiveOnly() {
-		return refuse(WebDenied, WebWhyRO, "")
+	if r, ok := in.m.(txReadier); ok {
+		// D-Star: only a link that is up with write access takes it. Not
+		// linked (linking, logging in, refused, dropped by the reflector)
+		// is "mode"; a receive-only link (a REF login answered OKRO) is
+		// "readonly".
+		switch err := r.TxReady(); {
+		case errors.Is(err, network.ErrReceiveOnly):
+			return refuse(WebDenied, WebWhyRO, "")
+		case err != nil:
+			return refuse(WebDenied, WebWhyMode, "")
+		}
 	}
 	tgt := st.Target
 	if per {
@@ -573,9 +590,10 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 		e.webEndLocked(now, WebEnded, WebWhyMode)
 		return false
 	case !webSessionLocked(w):
-		// Retuned or unlinked since the key-up (D-Star), even before its
-		// first frame went out: its buffered audio is for the old link.
-		e.logf(now, "web push-to-talk: ended: %s was retuned or unlinked", w.in.name)
+		// Retuned, unlinked or the link lost since the key-up (D-Star),
+		// even before its first frame went out, and even when the link
+		// came back: its buffered audio is for the old link.
+		e.logf(now, "web push-to-talk: ended: %s was retuned or unlinked, or lost its link", w.in.name)
 		e.webEndLocked(now, WebEnded, WebWhyMode)
 		return false
 	case rfActive || e.webHat.Load()&rfm != 0:

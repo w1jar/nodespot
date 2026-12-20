@@ -22,7 +22,10 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   the link with its access, for example `REF001 C · read/write`. With
   `OKRO` the node listens only: PTT is refused ("The reflector lets this
   node listen only") and nothing from the radio goes out. `BUSY`, `FAIL` or
-  any other answer leaves the node unlinked with the reason. A REF
+  any other answer leaves the node unlinked with the reason. Browser PTT is
+  refused at once (`mode`) while the link is not up: before the login is
+  answered, after a refusal and while an unlink waits for its answer;
+  nothing is coded. A REF
   reflector's owners decide who may log in: most want the callsign
   registered (the D-Star gateway registration), and some allow only some
   callsigns or modules. The node cannot check this before it tries; the
@@ -90,7 +93,15 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   it keyed up on as well: queued behind a slow encode until after the
   retune, its header, frames and end go nowhere. With PTT still held, PTT
   ends with `mode`; the next key-up goes to the new module. Nothing starts
-  while the node waits for the answer to its unlink.
+  while the node waits for the answer to its unlink, and from the moment
+  the unlink is sent no frame and no end of the old call goes out.
+- **A lost link ends the call too.** The reflector's own unlink, a link
+  that goes quiet past the watchdog, a NAK and a refused login each end the
+  link's session the same way: the call's waiting frames are not coded,
+  browser PTT ends with `mode`, and a radio's call goes nowhere. This holds
+  when the watchdog's new login succeeds: the call keyed on the old link
+  does not go on over the new one; the next key-up does, and is refused
+  (`readonly`) if the new login only allows receiving.
 - **Receive only for now, like the other non-DMR hat modes.** Calls from the
   radio go to the reflector; reflector calls are not sent to the radio (the
   modem card says why: transmit is off for this hat mode). The transmit path
@@ -258,9 +269,18 @@ unlink, and a late `OKRW` after a refusal ignored; no link without a login
 answer; only the linked module played or passed on; the watchdog logging in
 again from the connect; a retune and an unlink; and the transmit framing
 byte for byte (5 headers with their CRC, the frames, the 32-byte end).
+The reflector's unlink, the watchdog (even when the new login answers
+`OKRO`, which then refuses the transmit as receive only), a NAK and a
+refused login ending the link's session; and no frame or end reaching the
+old XRF, DCS or REF reflector while a retune's unlink waits for its answer.
 With the engine, the real mode, client and the chip emulator: `REF050C`
 typed, shown as `REF050 C · read/write`, browser Listen playing module C
-and nothing of module B, and PTT refused on a receive only link.
+and nothing of module B, and PTT refused on a receive only link; PTT
+refused (`mode`) with nothing coded or sent after `FAIL`, after `BUSY` and
+before the login is answered; and PTT held through the reflector's unlink
+or a watchdog relogin ending with `mode`, nothing more coded or sent, and
+the next key-up refused (`mode` while unlinked, `readonly` after an `OKRO`
+relogin).
 
 Not proved: that a real MMDVM hat (MMDVM_HS and others) accepts and decodes
 these frames, in which of the two layouts, that real XRF, XLX, DCS and REF

@@ -27,7 +27,8 @@ import (
 // radio, no real reflector: REF050 is a name only.
 
 // webREF is a REF reflector: it echoes the connect, answers the login with
-// answer and keeps the voice packets the node sent.
+// answer (with "" it does not answer) and keeps the voice packets the node
+// sent.
 type webREF struct {
 	conn   *net.UDPConn
 	mu     sync.Mutex
@@ -61,7 +62,9 @@ func newWebREF(t *testing.T, answer string) *webREF {
 				c.WriteToUDP(p, from)
 			case l == 28 && p[0] == 0x1C:
 				r.logins++
-				c.WriteToUDP(append([]byte{0x08, 0xC0, 0x04, 0x00}, answer...), from)
+				if answer != "" {
+					c.WriteToUDP(append([]byte{0x08, 0xC0, 0x04, 0x00}, answer...), from)
+				}
 			case l >= 17 && string(p[2:6]) == "DSVT":
 				r.voice = append(r.voice, p)
 			}
@@ -73,10 +76,18 @@ func newWebREF(t *testing.T, answer string) *webREF {
 
 func (r *webREF) port() int { return r.conn.LocalAddr().(*net.UDPAddr).Port }
 
-func (r *webREF) loggedIn() bool {
+func (r *webREF) loggedIn() bool { return r.loginCount() > 0 }
+
+func (r *webREF) loginCount() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.logins > 0
+	return r.logins
+}
+
+func (r *webREF) setAnswer(a string) {
+	r.mu.Lock()
+	r.answer = a
+	r.mu.Unlock()
 }
 
 func (r *webREF) sent() [][]byte {
@@ -110,6 +121,15 @@ func (r *webREF) call(m byte, stream uint16, frames int) {
 // REF050 C on a fake REF reflector that answers the login with answer;
 // with chip false the node has no AMBE chip.
 func dplusRig(t *testing.T, answer string, chip bool) (*rig, *webREF, *emu.Chip) {
+	t.Helper()
+	g, r, c := dplusRigTuned(t, answer, chip, nil)
+	waitFor(t, func() bool { return r.loggedIn() && g.e.dstarState() == mode.StateConnected })
+	return g, r, c
+}
+
+// dplusRigTuned is dplusRig without waiting for the link, the D-Star
+// network's options set from opts.
+func dplusRigTuned(t *testing.T, answer string, chip bool, opts map[string]string) (*rig, *webREF, *emu.Chip) {
 	t.Helper()
 	var hw vocoder.AMBE
 	var c *emu.Chip
@@ -153,6 +173,9 @@ func dplusRig(t *testing.T, answer string, chip bool) (*rig, *webREF, *emu.Chip)
 					}
 					cfg.Options[dstarnet.OptDiscWaitMS] = "50"
 					cfg.Options[dstarnet.OptTickMS] = "10"
+					for k, v := range opts {
+						cfg.Options[k] = v
+					}
 					return dstarnet.New(cfg, id)
 				},
 				RxSilence: 80 * time.Millisecond, TxTimeout: time.Hour, Tick: 5 * time.Millisecond,
@@ -167,7 +190,6 @@ func dplusRig(t *testing.T, answer string, chip bool) (*rig, *webREF, *emu.Chip)
 	t.Cleanup(func() { e.Close() })
 	g.e = e
 	g.sel(mode.DStar, &mode.Target{ID: "REF050C"})
-	waitFor(t, func() bool { return r.loggedIn() && e.dstarState() == mode.StateConnected })
 	return g, r, c
 }
 

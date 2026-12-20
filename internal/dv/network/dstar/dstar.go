@@ -60,9 +60,15 @@
 // A transmission belongs to the link session it was keyed in
 // (network.SessionTX): once a Tune or an Unlink ends that session, its
 // frames go nowhere, and StartTXIn refuses to start it on the next link.
-// A session is over from the moment its unlink is sent: StartTXIn refuses
-// while the node waits for the reflector's reply too. Session numbers are
-// unique in the process, so a Net built again never reuses one.
+// Losing the link ends the session too: the reflector's unlink, the
+// watchdog (even when the link comes back), a NAK or a refused DPlus
+// login. A session is over from the moment its unlink is sent: StartTXIn
+// refuses while the node waits for the reflector's reply, and a
+// transmission in progress sends neither frames nor its end. Session
+// numbers are unique in the process, so a Net built again never reuses
+// one. TxReady (network.TxReady) tells before a key-up whether a
+// transmission could start: a push-to-talk is refused while the link is
+// not up with write access.
 //
 // The header is the caller's MY and suffix (the node callsign when the
 // call has none), UR "CQCQCQ", RPT1 the node ("N0CALL B") and RPT2 the
@@ -425,8 +431,15 @@ func (n *Net) dropLink() {
 	n.rw, n.loginSent = false, false
 	n.tgt, n.addr, n.st = nil, nil, stIdle
 	n.discAck = nil
-	n.gen = sessions.Add(1)
+	n.endSession()
 }
+
+// endSession (mu held) ends the link session: a transmission keyed in it
+// goes nowhere from now on (StartTXIn, the mode's and the browser's
+// session checks), even when the link comes back. A Tune, an Unlink and the
+// end of Run end it, and so does losing the link: the reflector's unlink,
+// the watchdog, a refused link or login.
+func (n *Net) endSession() { n.gen = sessions.Add(1) }
 
 func (n *Net) linkPacket() []byte {
 	switch n.tgt.tgt.Proto {
@@ -551,6 +564,7 @@ func (n *Net) housekeeping(ctx context.Context, now time.Time) {
 		n.rw, n.loginSent = false, false
 		n.endRX()
 		n.tx = nil
+		n.endSession()
 		n.tries = 1
 		n.backoff, n.next = n.ackTO, now
 	}
@@ -685,6 +699,8 @@ func (n *Net) onLinkReply(p []byte, now time.Time) {
 		n.heard = now
 	case r == proto.NAK && n.st == stConnecting:
 		n.st = stRefused
+		n.tx = nil
+		n.endSession()
 		n.setLogin(ctl.LoginFailed, "refused by "+n.tgt.name+" (NAK)")
 	}
 }
@@ -703,6 +719,7 @@ func (n *Net) onUnlink() {
 		n.tx = nil
 		n.rw, n.loginSent = false, false
 		n.st = stKicked
+		n.endSession()
 		n.setLogin(ctl.LoginFailed, "disconnected by "+n.tgt.name)
 	}
 }
@@ -781,6 +798,8 @@ func (n *Net) onDPlusLogin(r string, now time.Time) {
 	default:
 		n.st = stRefused
 		n.rw, n.loginSent = false, false
+		n.tx = nil
+		n.endSession()
 		n.send(proto.DPlusUnlink())
 		why := fmt.Sprintf("refused by %s (%s)", n.tgt.name, printable(r))
 		switch r {
@@ -901,8 +920,9 @@ func (n *Net) isDCS() bool { return n.tgt != nil && n.tgt.tgt.Proto == proto.DCS
 func (n *Net) isDPlus() bool { return n.tgt != nil && n.tgt.tgt.Proto == proto.DPlus }
 
 // writable (mu held) is true while the link allows sending voice: it is
-// up, with write access.
-func (n *Net) writable() bool { return n.st == stLinked && n.rw }
+// up, with write access, and not going: from the moment the unlink is sent
+// (discAck) a transmission in progress sends neither frames nor its end.
+func (n *Net) writable() bool { return n.st == stLinked && n.rw && n.discAck == nil }
 
 // ---- TX ----
 
@@ -951,7 +971,7 @@ func (n *Net) StartTX(h network.CallHeader) error {
 // the answer to its unlink: the link is going.
 func (n *Net) startTX(h network.CallHeader) error {
 	if n.st != stLinked || n.addr == nil || n.conn == nil || n.discAck != nil {
-		return errors.New("dstar: not linked")
+		return network.ErrNotLinked
 	}
 	if !n.rw {
 		return ErrReceiveOnly
@@ -979,6 +999,11 @@ func (n *Net) startTX(h network.CallHeader) error {
 	return nil
 }
 
+var (
+	_ network.SessionTX = (*Net)(nil)
+	_ network.TxReady   = (*Net)(nil)
+)
+
 // ErrReceiveOnly: the reflector let the node in to listen only (a DPlus
 // "OKRO" login).
 var ErrReceiveOnly = network.ErrReceiveOnly
@@ -1003,6 +1028,23 @@ func (n *Net) ReceiveOnly() bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return n.st == stLinked && !n.rw
+}
+
+// TxReady (network.TxReady) is nil while StartTX would take a transmission
+// now: the link is up with write access and not going. ErrReceiveOnly on a
+// receive-only link (a DPlus "OKRO" login), network.ErrNotLinked otherwise
+// (nothing tuned, linking or logging in, refused, dropped by the
+// reflector, or unlinking).
+func (n *Net) TxReady() error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	switch {
+	case n.st != stLinked || n.addr == nil || n.conn == nil || n.discAck != nil:
+		return network.ErrNotLinked
+	case !n.rw:
+		return ErrReceiveOnly
+	}
+	return nil
 }
 
 // WriteVoice sends one 12-byte D-Star frame.
