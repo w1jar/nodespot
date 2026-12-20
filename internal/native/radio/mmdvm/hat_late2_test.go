@@ -250,3 +250,39 @@ func keyedNear(t *testing.T, keyed, t0 time.Time) {
 		t.Errorf("Keyed %v, want the first frame's time (about %v)", keyed, t0)
 	}
 }
+
+// A frame of another NAC (P25_HDR or an LDU) is no activity of the
+// transmission being received: two transmissions 600 ms apart, with the
+// 500 ms receive timeout, stay two calls when one comes between them, as
+// with silence. From the 53825e8 review.
+func TestP25RXForeignNACSilence(t *testing.T) {
+	for _, middle := range []string{"silence", "foreign-HDU", "foreign-LDU"} {
+		t.Run(middle, func(t *testing.T) {
+			h, _ := hatStartWith(t, mmdvm.ModeP25, true, func(s *mmdvm.Settings) {
+				s.P25NAC = mmdvm.DefaultP25NAC
+				s.RXTimeout = mmdvm.DefaultRXTimeout
+			})
+			p25Send(t, h, p25LDU1(p25Grant(), 0))
+			time.Sleep(300 * time.Millisecond)
+			switch middle {
+			case "foreign-HDU":
+				if err := h.m.InjectP25Hdr(p25NIDFrame(t, 0x123, p25air.DUIDHDU, 99)); err != nil {
+					t.Fatal(err)
+				}
+			case "foreign-LDU":
+				p25Send(t, h, p25air.EncodeLDU(0x123, p25air.DUIDLDU1, p25Voice(70), p25LC(333, 777, false), [2]byte{}))
+			}
+			time.Sleep(300 * time.Millisecond)
+			p25Send(t, h, p25LDU1(p25LC(1234567, 2002, false), 9), p25air.EncodeTDU(mmdvm.DefaultP25NAC))
+			a := lateCalls(t, h, 1)[0]
+			a.is(t, 0, 0, false)
+			a.hasVoice(t, imbeN, 0, 9)
+			b := lateCalls(t, h, 1)[0]
+			b.is(t, 1234567, 2002, false)
+			b.hasVoice(t, imbeN, 9, 18)
+			if a.call == b.call {
+				t.Error("reused call number")
+			}
+		})
+	}
+}

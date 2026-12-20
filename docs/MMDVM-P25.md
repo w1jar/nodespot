@@ -94,7 +94,12 @@ node that loads such a file anyway runs DMR.
    data unit or terminator reported as `P25_HDR`, or no frame for longer
    than the receive timeout) first, the call starts as unit 0 to 0 with the
    held voice. Its header carries when the radio keyed up (`Keyed`): if the
-   link changed since, the call goes nowhere. A caller named
+   link changed since, the call goes nowhere; once its header is taken it
+   belongs to that link session (`network.SessionTX`), so a call still
+   queued for the network when the link changes goes nowhere too. A
+   frame of another NAC (an LDU or a `P25_HDR`) is not activity: it
+   neither keeps a call or a hold open past the receive timeout nor ends
+   it. A caller named
    later is given to that call in place (same call number and voice, no
    second header, the last call shows the caller). Before 1.8.0 such a call
    started as unit 0 and was split in two when the caller turned up. Before 1.8.0 every format was read as a group call, so a
@@ -137,9 +142,12 @@ node that loads such a file anyway runs DMR.
   longer than the receive timeout but shorter than the hold splits two
   transmissions (`TestP25RXHeldSilence`); an HDU, TDU or TDULC as `P25_HDR`
   splits a held or a running call, one with another NAC does not
-  (`TestP25RXHeaderSplits`); a held call is passed to no one if the link
-  changed after it keyed up (`TestHatRXKeyed`,
-  `TestRFCallKeyedBeforeLinkChange`).
+  (`TestP25RXHeaderSplits`); a frame of another NAC between two
+  transmissions further apart than the receive timeout does not join them
+  (`TestP25RXForeignNACSilence`); a held call is passed to no one if the
+  link changed after it keyed up (`TestHatRXKeyed`,
+  `TestRFCallKeyedBeforeLinkChange`), nor if it was still queued when the
+  link changed (`TestHatRXRetuneWithQueuedCall`, `TestSessionTX`).
 - An explicit NAC 0 is kept: NAC 0 calls pass, 0x293 calls are filtered and
   transmitted frames carry NAC 0 (`TestP25NACZeroIsKept`).
 - TX: 18 IMBE frames give an LDU1, an LDU2 and a TDU that decode back to the same

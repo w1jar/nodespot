@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
@@ -130,7 +131,7 @@ type Settler interface {
 }
 
 // SessionTX is implemented by a network whose link is a session that ends
-// with every Tune and Unlink (D-Star). A transmission belongs to the
+// with every Tune and Unlink (D-Star, NXDN, P25). A transmission belongs to the
 // session it was keyed in: Session names the current one when the call is
 // keyed, and StartTXIn starts h only while that session is still the
 // current one. Otherwise it sends nothing and returns ErrSessionEnded, so
@@ -142,6 +143,13 @@ type SessionTX interface {
 	Session() uint64
 	StartTXIn(session uint64, h CallHeader) error
 }
+
+// NextSession numbers a new link session (SessionTX). The numbers are
+// shared by every network in the process, so a transmission keyed on a
+// network that was replaced, or on another, never matches the new one.
+func NextSession() uint64 { return sessions.Add(1) }
+
+var sessions atomic.Uint64
 
 // ErrSessionEnded is StartTXIn's error for a transmission keyed in a link
 // session that has ended (SessionTX).

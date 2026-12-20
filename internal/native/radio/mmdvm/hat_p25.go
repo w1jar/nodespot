@@ -104,7 +104,8 @@ func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 // starts a transmission, or a terminator (the firmware sends a TDU this
 // way). With the right NAC, either ends the transmission before it: a
 // held one goes out as a call from unit 0 on its own, never joined to the
-// call that follows. Anything else in it is ignored.
+// call that follows. Anything else in it is ignored. One with another NAC
+// never gets here (foreign).
 func (p *p25Hat) rxControl(cmd byte, data []byte, o hatOut) {
 	if cmd != CmdP25Hdr {
 		return
@@ -116,6 +117,15 @@ func (p *p25Hat) rxControl(cmd byte, data []byte, o hatOut) {
 			p.finish(o)
 		}
 	}
+}
+
+// foreign reports whether a frame's NID decodes to another NAC
+// (hatForeign): another system's transmission, not activity of this one.
+// A frame whose NID does not decode is not foreign: it may be this
+// transmission's, damaged.
+func (p *p25Hat) foreign(data []byte) bool {
+	nac, _, ok := p25air.ParseHeader(data)
+	return ok && p.nac != P25NACAny && nac != p.nac
 }
 
 // duid reads a frame's NID: ok is false unless it decodes and its NAC is

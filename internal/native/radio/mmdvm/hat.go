@@ -59,6 +59,13 @@ type hatControl interface {
 	rxControl(cmd byte, data []byte, o hatOut)
 }
 
+// hatForeign is a hat translator that can tell a frame of another station
+// (P25: another NAC). Such a frame is dropped before anything else: it
+// neither keeps a received call open nor extends a hold.
+type hatForeign interface {
+	foreign(data []byte) bool
+}
+
 // newHat returns the translator of a hat mode, nil for DMR.
 func newHat(s *Settings, log *slog.Logger, dropped *atomic.Uint64) hatCodec {
 	switch s.Hat {

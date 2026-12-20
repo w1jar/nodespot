@@ -785,7 +785,7 @@ func (m *Mode) ReceiveOnly() bool {
 func (m *Mode) SendSlot(slot int, f audio.Frame) { m.send(slot, f, true, nil, nil) }
 
 // LinkSession is the network's link session (network.SessionTX), and
-// whether it has them: only D-Star does. The browser's push-to-talk takes
+// whether it has them: D-Star, NXDN and P25 do. The browser's push-to-talk takes
 // it at the key-up and sends with SendSlotIn, so its audio goes to the
 // link it was keyed on or nowhere.
 func (m *Mode) LinkSession() (uint64, bool) {
@@ -1000,7 +1000,7 @@ func (m *Mode) endCall(n network.Network, id uint64) {
 // header as silence. Once started, a D-Star call rides out a frame that
 // failed (silence in its place), and ends when the chip is down.
 //
-// On a network with link sessions (network.SessionTX: D-Star) every call,
+// On a network with link sessions (network.SessionTX: D-Star, NXDN, P25) every call,
 // coded here or the radio's own coded frames (SendHeader), goes only to the
 // link it was keyed on: when a retune or an unlink ends that session (or
 // while its unlink waits for the reply), its frames still queued here or
@@ -1178,6 +1178,27 @@ func vocoderDown(ambe vocoder.AMBE) bool {
 // vocoderProbe is how often a down vocoder is tried with a frame of
 // silence while nothing is transmitted (the encoder).
 const vocoderProbe = time.Second
+
+// keyedBeforeLink reports whether h was keyed up (h.Keyed, a late header)
+// before the mode's link last changed, and logs it when it was.
+func (m *Mode) keyedBeforeLink(h network.CallHeader) bool {
+	m.mu.Lock()
+	changed := m.keyedBeforeLinkLocked(h)
+	m.mu.Unlock()
+	if changed {
+		m.logLinkChanged(h)
+	}
+	return changed
+}
+
+func (m *Mode) keyedBeforeLinkLocked(h network.CallHeader) bool {
+	return !h.Keyed.IsZero() && h.Keyed.Before(m.linked)
+}
+
+func (m *Mode) logLinkChanged(h network.CallHeader) {
+	m.env.Logger().Info(m.d.name+": RF call not passed on: the link changed after the radio keyed up",
+		"src", h.SrcID, "tg", h.TG)
+}
 
 // startTX starts transmission h on the network: in the link session it
 // was keyed in (k, network.SessionTX) when it was keyed in one. When it
@@ -1853,27 +1874,22 @@ func (m *Mode) pushFrame(ev mode.FrameEvent) {
 // talkgroup other than the target's retunes the mode first, through
 // Connect as a tune from the UI does; see rfRetune.
 //
-// On D-Star (network.SessionTX) the call belongs to the link session it
-// keyed up in: queued behind a slow encode until after a retune or an
-// unlink, it goes nowhere (the encoder).
+// On D-Star, NXDN and P25 (network.SessionTX) the call belongs to the
+// link session current when its header is taken: queued behind a slow
+// encode until after a retune or an unlink, it goes nowhere (the encoder).
 //
 // A header that comes late (h.Keyed, an MMDVM hat's late entry) is
 // refused with mode.ErrLinkChanged when the mode started, tuned or
 // unlinked after the radio keyed up: on any network the speech held from
-// before goes nowhere rather than to the new link.
+// before goes nowhere rather than to the new link. The two checks cover
+// the two stages: Keyed the hold before the header, the session the
+// queue after it; both are read in one lock, and Connect marks the link
+// changed before it tunes, so no retune falls between them.
 func (m *Mode) SendHeader(h network.CallHeader) error {
-	if !h.Keyed.IsZero() {
-		// Keyed up before the link last changed (held for late entry):
-		// the call goes to the link it was keyed on, or nowhere. This
-		// comes before an RF retune, which changes the link for this call.
-		m.mu.Lock()
-		changed := h.Keyed.Before(m.linked)
-		m.mu.Unlock()
-		if changed {
-			m.env.Logger().Info(m.d.name+": RF call not passed on: the link changed after the radio keyed up",
-				"src", h.SrcID, "tg", h.TG)
-			return mode.ErrLinkChanged
-		}
+	if m.keyedBeforeLink(h) {
+		// Checked again with the session below; here so that a stale call
+		// does not retune a DMR mode (rfRetune).
+		return mode.ErrLinkChanged
 	}
 	if m.d.name == mode.BM && h.TG == parrotTG {
 		h.Private = true // BrandMeister's Parrot is always a private call
@@ -1915,6 +1931,13 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	m.mu.Lock()
 	n := m.n
 	switch {
+	case !retuned && m.keyedBeforeLinkLocked(h):
+		// The link changed since the check above: taken with the session
+		// (start.session) in this lock, so the call is refused here or
+		// bound to the session it keyed up in.
+		m.mu.Unlock()
+		m.logLinkChanged(h)
+		return mode.ErrLinkChanged
 	case n == nil:
 		m.mu.Unlock()
 		return ErrNotStarted
@@ -1959,7 +1982,8 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	if sn, ok := n.(network.SessionTX); ok {
 		// The radio's call goes to the link it keyed up on, or nowhere:
 		// queued behind a slow encode, it may reach the encoder after a
-		// retune.
+		// retune. Read with m.linked above, in this lock: a Connect after
+		// it ends this session (Tune), so StartTXIn refuses the call.
 		start.session, start.bound = sn.Session(), true
 	}
 	m.mu.Unlock()

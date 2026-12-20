@@ -38,14 +38,21 @@ func (d *Driver) onHatRX(f Frame) {
 				"cmd", CommandName(f.Cmd), "len", len(f.Payload))
 			return
 		}
+		if d.foreignLocked(fr) {
+			return
+		}
 		d.rx[1].last = now
 		d.hat.rx(fr, false, o)
 	case CmdP25Hdr:
 		if c, ok := d.hat.(hatControl); ok && d.s.Hat == ModeP25 {
 			// A header data unit or a terminator (the firmware sends a
 			// TDU this way): it ends the transmission before it.
+			fr, ok := hatRXFrame(f.Cmd, f.Payload)
+			if ok && d.foreignLocked(fr) {
+				return
+			}
 			d.rx[1].last = now
-			if fr, ok := hatRXFrame(f.Cmd, f.Payload); ok {
+			if ok {
 				c.rxControl(f.Cmd, fr, o)
 			}
 		}
@@ -127,6 +134,13 @@ func (o hatRX) open() bool { return o.d.rx[1].active }
 func (o hatRX) at() time.Time { return o.now }
 
 func (o hatRX) timeout() time.Duration { return o.d.s.RXTimeout }
+
+// foreignLocked reports whether fr is another station's (hatForeign): it
+// is not activity of the transmission being received.
+func (d *Driver) foreignLocked(fr []byte) bool {
+	f, ok := d.hat.(hatForeign)
+	return ok && f.foreign(fr)
+}
 
 // hatSilenceLocked ends a received call, or a hat's held one, that has
 // heard nothing for longer than the receive timeout. checkRXTimeout does

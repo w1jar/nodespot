@@ -71,7 +71,12 @@ node that loads such a file anyway runs DMR.
    frame) first, the call starts as unit 0 to 0 with the held voice. A
    held call's header carries when the radio keyed up (`Keyed`): if the
    link changed since (a tune, an unlink, a restart, another mode on the
-   radio's slot), the call goes nowhere, not to the new reflector. A caller named
+   radio's slot), the call goes nowhere, not to the new reflector. After
+   its header is taken, a call belongs to the link session it was taken
+   in (`network.SessionTX`, as on D-Star): still queued for the network
+   when the link changes, it goes nowhere too. A frame that does not
+   decode, or a gap between SACCH parts, drops only the SACCH parts read
+   so far: the voice stays held. A caller named
    later in a call from unit 0 is given to that call in place: same call
    number and voice, no second header (the network keeps unit 0), and the
    last call shows the caller. A call header while voice is held, or while
@@ -124,7 +129,11 @@ node that loads such a file anyway runs DMR.
   call carries its key-up time, a call started at once none
   (`TestHatRXKeyed`); a call keyed before a retune, relink or mode change on
   the slot is passed to no one (`TestRFCallKeyedBeforeLinkChange`,
-  `TestRFCallKeyedBeforeModeLinked`).
+  `TestRFCallKeyedBeforeModeLinked`); a call taken while linked to one
+  reflector and still queued after a retune reaches neither, with the real
+  network client and two loopback reflectors
+  (`TestHatRXRetuneWithQueuedCall`); `StartTXIn` refuses a session that a
+  Tune, an Unlink or the end of Run ended (`TestSessionTX`).
 - TX of eight AMBE frames gives header, two voice frames and a release frame
   that decode back to the same AMBE bytes and call IDs.
 

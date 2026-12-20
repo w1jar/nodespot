@@ -20,9 +20,9 @@ import (
 // time, and every way the browser can go away ends the transmission: the
 // audio socket closing (WebRelease), no frame for webDeadMan, the transmit
 // timeout, a mode switch, a local station on the radio, and the engine
-// stopping. A DMR, YSF, NXDN, P25 or M17 transmission also ends when its slot
-// is retuned since the keyup, a D-Star one when its link is retuned or
-// unlinked, and one coded with AMBE when its vocoder stops answering or the
+// stopping. A DMR, YSF or M17 transmission also ends when its slot is
+// retuned since the keyup, a D-Star, NXDN or P25 one when its link is
+// retuned or unlinked, and one coded with AMBE when its vocoder stops answering or the
 // chip is taken by the other timeslot.
 
 // Browser transmission states (WebState.PTT).
@@ -97,7 +97,7 @@ type webTx struct {
 	talk               string    // the mode the talker is shown on ("" none)
 	talkSlot, heardKey int       // the talker's slot and its last-heard slot key
 	// session is the mode's link session at the key-up, when its network
-	// has them (bound; linkSessioner: D-Star): the transmission goes to
+	// has them (bound; linkSessioner: D-Star, NXDN, P25): the transmission goes to
 	// that link or nowhere.
 	session uint64
 	bound   bool
@@ -127,7 +127,7 @@ type txRefuser interface {
 var _ txRefuser = (*dv.Mode)(nil)
 
 // linkSessioner is a mode whose network has link sessions (dv.Mode on
-// D-Star, network.SessionTX). The browser's transmission belongs to the
+// D-Star, NXDN and P25, network.SessionTX). The browser's transmission belongs to the
 // session current at its key-up: it ends (mode) when a retune or an unlink
 // ends that session, with the audio still buffered here, and its frames are
 // sent for that session (SendSlotIn), so none reaches the next link.
@@ -460,12 +460,12 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	left := int(e.params.txTimeout / time.Second)
 	*w = webTx{owner: o, slot: slot, in: in, q: make([]audio.Frame, 0, webQueueCap), left: left, agc: *audio.NewAGC()}
 	if ls, ok := in.m.(linkSessioner); ok {
-		w.session, w.bound = ls.LinkSession() // D-Star: the link it is keyed on
+		w.session, w.bound = ls.LinkSession() // D-Star, NXDN, P25: the link it is keyed on
 	}
 	if _, ok := in.m.(webDestSender); ok && !w.bound && !e.parrotRadio(in.name) {
 		// The audio goes only to the target keyed up on: a retune before
-		// it has all gone ends the transmission (stepWeb). D-Star's is
-		// bound to its link session instead (above).
+		// it has all gone ends the transmission (stepWeb). D-Star, NXDN
+		// and P25 are bound to their link session instead (above).
 		d := *tgt
 		w.dest = &d
 	}
