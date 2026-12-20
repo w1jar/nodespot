@@ -13,7 +13,7 @@ const status = (o: Partial<DisplayStatus> = {}): DisplayStatus => ({
 
 test('defaults round-trip to nothing saved', () => {
   const f = displayForm(undefined);
-  assert.deepEqual(f, { type: 'oled', nextion: { port: '', baud: 9600, layout: 'standard', brightness: 50, idleBrightness: 20, clock: true }, enabled: false, controller: 'ssd1306', bus: 1, address: '0x3c', rotate180: false, brightness: 'medium', invert: false, idleMinutes: 0, idleAction: 'dim' });
+  assert.deepEqual(f, { type: 'oled', nextion: { port: '', baud: 9600, layout: 'standard', brightness: 50, idleBrightness: 20, hangSeconds: 20, clock: true }, enabled: false, controller: 'ssd1306', bus: 1, address: '0x3c', rotate180: false, brightness: 'medium', invert: false, idleMinutes: 0, idleAction: 'dim' });
   assert.equal(displayError(f), '');
   assert.equal(displayConfig(f), undefined);
   assert.equal(displayConfig(displayForm({ controller: 'SSD1306', bus: 1, address: '0x3c', brightness: 'medium' })), undefined);
@@ -94,7 +94,7 @@ test('prepare text', () => {
 
 test('nextion settings round-trip, only differences are saved', () => {
   assert.equal(displayConfig(displayForm({ type: 'oled', nextion: {} })), undefined);
-  const c = { enabled: true, type: 'nextion', nextion: { port: '/dev/ttyUSB0', baud: 115200, layout: 'l2', brightness: 80, idleBrightness: 0, clock: false } };
+  const c = { enabled: true, type: 'nextion', nextion: { port: '/dev/ttyUSB0', baud: 115200, layout: 'l2', brightness: 80, idleBrightness: 0, hangSeconds: 30, clock: false } };
   assert.deepEqual(displayConfig(displayForm(c)), c);
   assert.deepEqual(displayConfig({ ...displayForm(undefined), type: 'nextion', nextion: { ...displayForm(undefined).nextion, port: 'modem' } }), { type: 'nextion', nextion: { port: 'modem' } });
   // The OLED settings are kept while the Nextion is chosen, and the other way around.
@@ -118,6 +118,10 @@ test('nextion validation', () => {
   assert.notEqual(displayError(f({ port: 'modem', brightness: 101 })), '');
   assert.notEqual(displayError(f({ port: 'modem', idleBrightness: -1 })), '');
   assert.equal(displayError(f({ port: 'modem', brightness: 0, idleBrightness: '' })), '');
+  for (const v of [0, 601, 2.5]) assert.notEqual(displayError(f({ port: 'modem', hangSeconds: v })), '');
+  for (const v of ['', 1, 600]) assert.equal(displayError(f({ port: 'modem', hangSeconds: v })), '');
+  assert.equal(nextionConfig({ ...displayForm(undefined).nextion, hangSeconds: 20 }), undefined);
+  assert.deepEqual(nextionConfig({ ...displayForm(undefined).nextion, hangSeconds: 30 }), { hangSeconds: 30 });
   // The OLED fields are not checked while the Nextion is chosen.
   assert.equal(nextionError({ ...f({ port: 'modem' }), bus: 99 }), '');
 });

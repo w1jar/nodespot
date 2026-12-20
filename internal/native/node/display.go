@@ -36,6 +36,10 @@ const (
 	DefaultNextionLayout         = display.LayoutStandard
 	DefaultNextionBrightness     = 50
 	DefaultNextionIdleBrightness = 20
+	// DefaultNextionHangSeconds is how long "Listening" stays after a call.
+	DefaultNextionHangSeconds = int(display.DefaultNextionHang / time.Second)
+	// MaxNextionHangSeconds is ten minutes.
+	MaxNextionHangSeconds = 600
 )
 
 // DisplayTypes are the accepted display types.
@@ -71,6 +75,10 @@ type NextionConfig struct {
 	IdleBrightness *int `json:"idleBrightness,omitempty"`
 	// Clock shows the date and time on the idle page (default on).
 	Clock *bool `json:"clock,omitempty"`
+	// HangSeconds is how long a call's page shows "Listening" after the
+	// call, before the idle page: 1 to 600 (default 20). It only changes the
+	// screen, never the radio.
+	HangSeconds *int `json:"hangSeconds,omitempty"`
 }
 
 // DisplayConfig is the display: a small I2C OLED (128x64, SSD1306 or SH1106)
@@ -162,6 +170,7 @@ func (n *NextionConfig) Resolved() display.NextionConfig {
 	out := display.NextionConfig{
 		Baud: display.DefaultNextionBaud, Layout: DefaultNextionLayout,
 		Brightness: DefaultNextionBrightness, IdleBrightness: DefaultNextionIdleBrightness, Clock: true,
+		Hang: time.Duration(DefaultNextionHangSeconds) * time.Second,
 	}
 	if n == nil {
 		return out
@@ -182,7 +191,14 @@ func (n *NextionConfig) Resolved() display.NextionConfig {
 	if n.Clock != nil {
 		out.Clock = *n.Clock
 	}
+	if validNextionHang(n.HangSeconds) && n.HangSeconds != nil {
+		out.Hang = time.Duration(*n.HangSeconds) * time.Second
+	}
 	return out
+}
+
+func validNextionHang(s *int) bool {
+	return s == nil || (*s >= 1 && *s <= MaxNextionHangSeconds)
 }
 
 func validNextionBaud(b int) bool {
@@ -302,6 +318,9 @@ func (n *NextionConfig) validate(d *DisplayConfig, rc *RadioConfig) []error {
 		if v != nil && (*v < 0 || *v > 100) {
 			errs = append(errs, fmt.Errorf("display: Nextion %s must be 0 to 100", name))
 		}
+	}
+	if !validNextionHang(n.HangSeconds) {
+		errs = append(errs, fmt.Errorf("display: Nextion hang must be 1 to %d seconds", MaxNextionHangSeconds))
 	}
 	if n.Port != "" && n.Port != display.PortModem && (!filepath.IsAbs(n.Port) || filepath.Clean(n.Port) != n.Port || filepath.Dir(n.Port) != "/dev") {
 		errs = append(errs, fmt.Errorf("display: Nextion port %q must be %q or a serial device in /dev, such as /dev/ttyAMA0", n.Port, display.PortModem))

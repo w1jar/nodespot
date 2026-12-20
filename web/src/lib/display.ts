@@ -30,13 +30,14 @@ export const NEXTION_MODEM_PORT = 'modem';
 export const DEFAULT_NEXTION_BAUD = 9600;
 export const DEFAULT_NEXTION_BRIGHTNESS = 50;
 export const DEFAULT_NEXTION_IDLE_BRIGHTNESS = 20;
+export const DEFAULT_NEXTION_HANG_SECONDS = 20;
 export const DEFAULT_DISPLAY_BUS = 1;
 export const MAX_DISPLAY_BUS = 31;
 export const MAX_IDLE_MINUTES = 1440;
 
 /** The settings as the form edits them: every field has a value; bus and idle minutes are empty while typing. */
 export interface NextionForm {
-  port: string; baud: number; layout: string; brightness: number | ''; idleBrightness: number | ''; clock: boolean;
+  port: string; baud: number; layout: string; brightness: number | ''; idleBrightness: number | ''; hangSeconds: number | ''; clock: boolean;
 }
 export interface DisplayForm {
   type: string; nextion: NextionForm;
@@ -58,6 +59,7 @@ export function nextionForm(n: NextionConfig | undefined): NextionForm {
     layout: oneOf(n?.layout, values(NEXTION_LAYOUTS), 'standard'),
     brightness: n?.brightness ?? DEFAULT_NEXTION_BRIGHTNESS,
     idleBrightness: n?.idleBrightness ?? DEFAULT_NEXTION_IDLE_BRIGHTNESS,
+    hangSeconds: n?.hangSeconds ?? DEFAULT_NEXTION_HANG_SECONDS,
     clock: n?.clock ?? true,
   };
 }
@@ -100,6 +102,7 @@ export function nextionError(f: DisplayForm): string {
   for (const [name, v] of [['brightness', n.brightness], ['idle brightness', n.idleBrightness]] as const) {
     if (v !== '' && (!Number.isInteger(v) || v < 0 || v > 100)) return `The ${name} must be a whole number from 0 to 100.`;
   }
+  if (n.hangSeconds !== '' && (!Number.isInteger(n.hangSeconds) || n.hangSeconds < 1 || n.hangSeconds > 600)) return 'The listening hang must be a whole number of seconds from 1 to 600.';
   return '';
 }
 
@@ -111,6 +114,7 @@ export function nextionConfig(n: NextionForm): NextionConfig | undefined {
   if (n.layout !== 'standard') c.layout = n.layout;
   if (n.brightness !== '' && n.brightness !== DEFAULT_NEXTION_BRIGHTNESS) c.brightness = n.brightness;
   if (n.idleBrightness !== '' && n.idleBrightness !== DEFAULT_NEXTION_IDLE_BRIGHTNESS) c.idleBrightness = n.idleBrightness;
+  if (n.hangSeconds !== '' && n.hangSeconds !== DEFAULT_NEXTION_HANG_SECONDS) c.hangSeconds = n.hangSeconds;
   if (!n.clock) c.clock = false;
   return Object.keys(c).length ? c : undefined;
 }

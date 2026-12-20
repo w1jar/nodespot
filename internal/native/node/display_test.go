@@ -14,7 +14,7 @@ import (
 func TestDisplayConfigDefaults(t *testing.T) {
 	var nilCfg *DisplayConfig
 	want := display.Config{Type: "oled", Controller: "ssd1306", Bus: 1, Address: 0x3c, Contrast: display.ContrastMedium,
-		Nextion: display.NextionConfig{Baud: 9600, Layout: "standard", Brightness: 50, IdleBrightness: 20, Clock: true}}
+		Nextion: display.NextionConfig{Baud: 9600, Layout: "standard", Brightness: 50, IdleBrightness: 20, Clock: true, Hang: 20 * time.Second}}
 	if got := nilCfg.Resolved(); got != want {
 		t.Errorf("nil: %+v", got)
 	}
@@ -170,13 +170,13 @@ func TestCachedIP(t *testing.T) {
 
 func TestNextionResolved(t *testing.T) {
 	d := &DisplayConfig{Enabled: true, Type: "nextion", Nextion: &NextionConfig{
-		Port: " /dev/ttyUSB0 ", Baud: 115200, Layout: "L2", Brightness: ip(70), IdleBrightness: ip(0), Clock: bp(false)}}
+		Port: " /dev/ttyUSB0 ", Baud: 115200, Layout: "L2", Brightness: ip(70), IdleBrightness: ip(0), Clock: bp(false), HangSeconds: ip(45)}}
 	got := d.Resolved()
-	w := display.NextionConfig{Port: "/dev/ttyUSB0", Baud: 115200, Layout: "l2", Brightness: 70, IdleBrightness: 0, Clock: false}
+	w := display.NextionConfig{Port: "/dev/ttyUSB0", Baud: 115200, Layout: "l2", Brightness: 70, IdleBrightness: 0, Clock: false, Hang: 45 * time.Second}
 	if got.Type != "nextion" || got.Nextion != w || !got.Enabled {
 		t.Errorf("got %+v", got)
 	}
-	bad := (&NextionConfig{Baud: 5, Layout: "x", Brightness: ip(101), IdleBrightness: ip(-1)}).Resolved()
+	bad := (&NextionConfig{Baud: 5, Layout: "x", Brightness: ip(101), IdleBrightness: ip(-1), HangSeconds: ip(0)}).Resolved()
 	if bad != (&NextionConfig{}).Resolved() {
 		t.Errorf("bad values reach the screen: %+v", bad)
 	}
@@ -213,6 +213,8 @@ func TestNextionValidate(t *testing.T) {
 	}{
 		{nx("/dev/ttyUSB0"), ""}, {nx("/dev/ttyAMA0"), "shari"}, {nx("modem"), "mmdvm"},
 		{&DisplayConfig{Type: "nextion"}, ""}, // off: nothing to check yet
+		{&DisplayConfig{Enabled: true, Type: "nextion", Nextion: &NextionConfig{Port: "/dev/ttyUSB0", HangSeconds: ip(1)}}, ""},
+		{&DisplayConfig{Enabled: true, Type: "nextion", Nextion: &NextionConfig{Port: "/dev/ttyUSB0", HangSeconds: ip(600)}}, ""},
 	} {
 		if err := check(ok.d, ok.preset, ""); err != nil {
 			t.Errorf("%+v: %v", ok.d.Nextion, err)
@@ -233,6 +235,8 @@ func TestNextionValidate(t *testing.T) {
 		"layout":     {&DisplayConfig{Type: "nextion", Nextion: &NextionConfig{Layout: "zz"}}, "", "", "layout"},
 		"brightness": {&DisplayConfig{Type: "nextion", Nextion: &NextionConfig{Brightness: ip(101)}}, "", "", "0 to 100"},
 		"type":       {&DisplayConfig{Type: "lcd"}, "", "", "type"},
+		"hang 0":     {&DisplayConfig{Type: "nextion", Nextion: &NextionConfig{HangSeconds: ip(0)}}, "", "", "1 to 600 seconds"},
+		"hang 601":   {&DisplayConfig{Type: "nextion", Nextion: &NextionConfig{HangSeconds: ip(601)}}, "", "", "1 to 600 seconds"},
 	} {
 		err := check(c.d, c.preset, c.dv)
 		if err == nil || !strings.Contains(err.Error(), c.want) {

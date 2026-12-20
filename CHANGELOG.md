@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.17] - 2026-12-20
+
+### Added
+
+- Nextion screen: a **Listening hang (seconds)** setting in the display settings (`hangSeconds`, 1 to 600). It sets how long a call stays on the screen with "Listening" after it ends, before the idle page.
+
+### Changed
+
+- Nextion screen: "Listening" now stays 20 s after a call by default, as MMDVMHost's hang does, instead of 2 s. A layout's own scripts (last heard lines, flags) have more time to act on it. It still only changes the screen and never keys the radio.
+
 ## [1.7.16] - 2026-12-19
 
 ### Added

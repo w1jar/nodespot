@@ -23,9 +23,6 @@ type NextionRunner struct {
 	Tick    time.Duration
 	Retry   time.Duration
 	TestFor time.Duration
-	// Hang is how long a call's page shows "Listening" after the call, before
-	// the idle page.
-	Hang time.Duration
 
 	wake chan struct{}
 
@@ -49,20 +46,22 @@ type NextionRunner struct {
 	hangUntil time.Time
 }
 
-// DefaultNextionHang is how long "Listening" shows after a call. The hang only
-// changes the screen, it never keys the radio. A layout's own scripts check t2
-// with a Nextion timer (400 ms by default, e.g. the PD0DIB flag code and the
-// last heard lines) and act when they read "Listening", so it must stay up
-// long enough for a timer to see it. MMDVMHost keeps it up for the hotspot's
-// mode hang, seconds. A new call during the hang takes the page back (nxFresh).
-const DefaultNextionHang = 2 * time.Second
+// DefaultNextionHang is how long "Listening" shows after a call when the
+// settings name no time (NextionConfig.Hang). The hang only changes the
+// screen, it never keys the radio. A layout's own scripts check t2 with a
+// Nextion timer (400 ms by default, e.g. the PD0DIB flag code and the last
+// heard lines) and act when they read "Listening", so it must stay up long
+// enough for a timer to see it. MMDVMHost keeps it up for the hotspot's mode
+// hang, 20 s by default. A new call during the hang takes the page back
+// (nxFresh).
+const DefaultNextionHang = 20 * time.Second
 
 // NewNextionRunner returns a runner reading src.
 func NewNextionRunner(src Source, modem func() ModemSerial) *NextionRunner {
 	return &NextionRunner{
 		src: src, Modem: modem, Open: OpenNextion, Now: time.Now,
 		Tick: DefaultTick, Retry: DefaultRetry, TestFor: DefaultTestFor,
-		Hang: DefaultNextionHang, wake: make(chan struct{}, 1),
+		wake: make(chan struct{}, 1),
 	}
 }
 
@@ -286,8 +285,16 @@ func (r *NextionRunner) step(now time.Time) {
 	case !hang:
 		r.hangUntil = time.Time{}
 	case r.hangUntil.IsZero():
-		r.hangUntil = now.Add(r.Hang)
+		r.hangUntil = now.Add(n.hang())
 	}
+}
+
+// hang is the hang time: the setting, else the default.
+func (n NextionConfig) hang() time.Duration {
+	if n.Hang > 0 {
+		return n.Hang
+	}
+	return DefaultNextionHang
 }
 
 // connect opens the way to the screen and starts it: an empty instruction to

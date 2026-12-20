@@ -117,6 +117,13 @@
           </div>
         </div>
         <p class="-mt-2 text-xs text-muted">The layout must be the one you flashed on the screen. {layout?.help ?? ''} Brightness is used during a call, idle brightness while nothing is happening.</p>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label class="label" for="dp-nhang">Listening hang (seconds)</label>
+            <input id="dp-nhang" class="input tabular-nums" type="number" inputmode="numeric" min="1" max="600" step="1" bind:value={f.nextion.hangSeconds} placeholder="20" />
+          </div>
+        </div>
+        <p class="-mt-2 text-xs text-muted">How long the call stays on the screen with "Listening" after it ends, before the idle page. The layout's own scripts (last heard lines, flags) act on the "Listening". It only changes the screen, never the radio.</p>
         <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={f.nextion.clock} />Show the date and time when idle</label>
         {:else}
         <div class="grid gap-3 sm:grid-cols-3">
