@@ -147,7 +147,7 @@ func TestNxIdleAndCall(t *testing.T) {
 	if got := nxAlias(c, "t8", "R", strings.Repeat("x", 13), 0); got[1] != nxProp("t8.font", 3) {
 		t.Errorf("a 13 character alias gets font 3: %v", got)
 	}
-	if DefaultNextionHang != 2*time.Second {
+	if DefaultNextionHang != 20*time.Second {
 		t.Errorf("DefaultNextionHang = %s", DefaultNextionHang)
 	}
 }
@@ -346,7 +346,7 @@ func TestNextionRunnerHang(t *testing.T) {
 	}
 	// Within the hang nothing more; at its end the idle page.
 	fx.written = nil
-	*now = now.Add(r.Hang - time.Millisecond)
+	*now = now.Add(DefaultNextionHang - time.Millisecond)
 	r.step(*now)
 	if len(fx.written) != 0 {
 		t.Errorf("during the hang: %q", fx.text())
@@ -370,7 +370,7 @@ func TestNextionRunnerHang(t *testing.T) {
 	src.set(func(s *fakeSource) { s.snap.Call = nil })
 	r.step(*now)
 	fx.written = nil
-	*now = now.Add(r.Hang / 2)
+	*now = now.Add(DefaultNextionHang / 2)
 	next := &Call{Callsign: "N2CALL", TG: 91, Slot: 2, TX: true}
 	src.set(func(s *fakeSource) { s.snap.Call = next })
 	r.step(*now)
@@ -457,7 +457,7 @@ func TestNextionRunnerCallAfterHang(t *testing.T) {
 	}
 	// The same caller on the same talk group within the hang.
 	fx.written = nil
-	*now = now.Add(r.Hang / 2)
+	*now = now.Add(DefaultNextionHang / 2)
 	src.set(func(s *fakeSource) { s.snap.Call = call })
 	r.step(*now)
 	got := strings.Join(fx.text(), "|")
@@ -516,14 +516,61 @@ func (f *lockedNx) Poll(p []byte) int    { f.mu.Lock(); defer f.mu.Unlock(); ret
 func (f *lockedNx) Close() error         { f.mu.Lock(); defer f.mu.Unlock(); return f.fakeNx.Close() }
 func (f *lockedNx) saw(s string) bool    { f.mu.Lock(); defer f.mu.Unlock(); return f.fakeNx.has(s) }
 
+// TestNextionRunnerHangSetting: the hang lasts as long as the settings say,
+// and a change of the setting is followed from the next call.
+func TestNextionRunnerHangSetting(t *testing.T) {
+	cfg := nxCfg()
+	cfg.Nextion.Hang = 5 * time.Second
+	src := newSource(cfg)
+	fx := &fakeNx{}
+	r, now := nxStepper(src, fx)
+	call := &Call{Callsign: "N1CALL", TG: 91, Slot: 2, TX: true}
+	src.set(func(s *fakeSource) { s.snap = Snapshot{Callsign: "N0CALL", Call: call} })
+	r.step(*now)
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	if !fx.has(`t2.txt="2 Listening"`) {
+		t.Fatalf("no hang: %q", fx.text())
+	}
+	fx.written = nil
+	*now = now.Add(5*time.Second - time.Millisecond)
+	r.step(*now)
+	if fx.has("page MMDVM") {
+		t.Errorf("idle before the 5 s hang ended: %q", fx.text())
+	}
+	*now = now.Add(time.Millisecond)
+	r.step(*now)
+	if !fx.has("page MMDVM") {
+		t.Errorf("not idle after the 5 s hang: %q", fx.text())
+	}
+	// 30 s from now on.
+	src.set(func(s *fakeSource) { s.cfg.Nextion.Hang = 30 * time.Second; s.snap.Call = call })
+	r.step(*now)
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	fx.written = nil
+	*now = now.Add(30*time.Second - time.Millisecond)
+	r.step(*now)
+	if fx.has("page MMDVM") {
+		t.Errorf("idle before the 30 s hang ended: %q", fx.text())
+	}
+	*now = now.Add(time.Millisecond)
+	r.step(*now)
+	if !fx.has("page MMDVM") {
+		t.Errorf("not idle after the 30 s hang: %q", fx.text())
+	}
+}
+
 // TestNextionRunnerHangTimer: Run leaves the hang on time by itself, with no
 // tick or event to wake it.
 func TestNextionRunnerHangTimer(t *testing.T) {
-	src := newSource(nxCfg())
+	cfg := nxCfg()
+	cfg.Nextion.Hang = 20 * time.Millisecond
+	src := newSource(cfg)
 	fx := &lockedNx{}
 	r := NewNextionRunner(src, nil)
 	r.Open = func(NextionConfig, ModemSerial) (nxPort, error) { return fx, nil }
-	r.Tick, r.Hang = time.Hour, 20*time.Millisecond
+	r.Tick = time.Hour
 	src.set(func(s *fakeSource) {
 		s.snap = Snapshot{Callsign: "N0CALL", Call: &Call{Callsign: "N1CALL", TG: 91, Slot: 2, TX: true}}
 	})
@@ -632,7 +679,7 @@ func TestNextionRunner(t *testing.T) {
 	if !fx.has(`t0.txt="1 Listening"`) || fx.has("page MMDVM") {
 		t.Errorf("hang %q", fx.text())
 	}
-	*now = now.Add(r.Hang)
+	*now = now.Add(DefaultNextionHang)
 	r.step(*now)
 	if !fx.has("page MMDVM") || !fx.has("dim=20") {
 		t.Errorf("idle again %q", fx.text())

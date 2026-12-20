@@ -54,6 +54,9 @@ type NextionConfig struct {
 	IdleBrightness int
 	// Clock shows the date and time on the idle page.
 	Clock bool
+	// Hang is how long a call's page shows "Listening" after the call,
+	// before the idle page (DefaultNextionHang when 0).
+	Hang time.Duration
 }
 
 // Command ends: three 0xFF bytes.

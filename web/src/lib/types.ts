@@ -495,6 +495,8 @@ export interface NextionConfig {
   layout?: string;
   /** 0 to 100: during a call, and while idle. */
   brightness?: number; idleBrightness?: number;
+  /** 1 to 600 (default 20): how long "Listening" stays after a call. */
+  hangSeconds?: number;
   clock?: boolean;
 }
 /** The display (station.display): the small I2C OLED or a Nextion screen. Unset values take the defaults: off, an OLED, ssd1306, bus 1, address 0x3c, medium brightness, no idle dimming. */
