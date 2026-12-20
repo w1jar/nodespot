@@ -5,7 +5,7 @@ nodespot-node can drive a small status display. The OLED is tested on an MMDVM h
 - **Idle:** the callsign, the time, the mode and the node's IP address.
 - **During a call:** the callsign of the talker, the name and place, the talkgroup and slot, and RX (heard from the radio) or TX (heard from the network). A DMR call often arrives with only a DMR ID: nodespot-node looks it up in the radioid.net list that the web app downloads (the same list "Now calling" uses) and shows the callsign, name and place. It only reads that file, `/var/lib/nodespot/user.csv` (option `-radioid`, `-radioid ""` turns it off), and never uses the network for it. The package makes that one file readable for it (the list is public data; the directory can not be listed by other users and the database stays private). With no entry, or no readable list, the DMR ID is shown as the callsign.
 
-Settings are in **Settings > Station > Radio > Display** (with its own Save). Everything applies as soon as it is saved, without a restart: changing the chip, bus, address, port or speed closes the old connection and opens the new one. The card shows whether the display was found and the reason when not. "Show test pattern" (OLED) or "Show test message" (Nextion) shows a test for about 10 seconds; the display must be on and saved first.
+Settings are in **Settings > Display > Screen** (with its own Save; the Nextion page map is on **Settings > Display > Nextion pages**). Everything applies as soon as it is saved, without a restart: changing the chip, bus, address, port or speed closes the old connection and opens the new one. The card shows whether the display was found and the reason when not. "Show test pattern" (OLED) or "Show test message" (Nextion) shows a test for about 10 seconds; the display must be on and saved first.
 
 Config (`station.display` in `node.json`):
 
@@ -102,12 +102,15 @@ Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file
 
 Every instruction ends with three `0xFF` bytes. When the connection opens **nodespot** sends an empty instruction, then `bkcmd=0` (no replies; whatever the screen sends is read and dropped), and for `l3` status 0.
 
+With the default [Nextion pages](#nextion-pages):
+
 | Page | When | Boxes |
 | --- | --- | --- |
 | `MMDVM` | idle | `t2` date and time, `t1` status, `t0` callsign, `t3` address (or `(ip unknown)`), `t30` and `t32` the frequencies and `t20` to `t22`, `cpuload` (`?`, **nodespot** has no value for them), `t31` the mode and talk group (the layout's box for the place, which holds 20 characters; there is no box for the mode; when the line is longer, "BrandMeister" becomes "BM" and another name is cut, so the talk group stays whole: "BM TG 313136"); `l3` also `t4` callsign and `t5` |
 | `DMR` | a DMR call | TS2: `t2` ("2 R CALL"), `t3` ("TG91"), alias `t9`; TS1: `t0`, `t1`, alias `t8`. A simplex hat (and a node without a hat) is on TS2, as hotspot software shows it; only a duplex hat's calls on TS1 use the TS1 boxes. The other slot's boxes are left as they are. `l3`: the caller line ends with the first name ("2 N CALL Pat"), `t13` callsign, `t14` first name (`t19` on TS1), `t15` city, `t16` state (the region outside the USA), `t17` country, `t202` the country's three letter code ("USA"), `t11` the talk group's name from the talkgroup lists. The alias box (`l2` and `l3`) gets "N N0CALL Pat": the direction letter ("N" from the network, "R" from the radio) and a space, as MMDVMHost sends it, so a layout that strips the first two characters gets the alias. **nodespot** does not decode the talker alias the caller's radio sends, so the alias is the callsign and the caller's first name from the RadioID list, when known (with no first name, the callsign alone). The details come from the RadioID list; when it does not know the caller, `t15` has the place the network sent, if any |
 | `DStar`, `P25`, `NXDN` | a call in that mode | `t0` caller; `P25` and `NXDN` also `t1` ("TG91"); `l3` NXDN also `t18` callsign and `t19` name |
-| `YSF` | a YSF call, and any mode without a page of its own | `t0` caller; `t1` (the DG-ID box, shows the mode name for modes without a page) |
+| `M17`, `ASL`, `ECL` | an M17, AllStar or EchoLink call | `t0` caller, `t1` destination (the reflector, the AllStar node, the EchoLink node) |
+| `YSF` | a YSF call, and the echo test and any other mode | `t0` caller; `t1` (the DG-ID box, shows the mode name for the other modes) |
 
 "R" is a call from the radio towards the network, "N" a call from the network to the radio. Only fields that changed are sent.
 
@@ -121,6 +124,40 @@ MMDVM page (idle)            DMR page (call)               YSF page (call)
 | 192.0.2.10         |       | (name)             |        |                    |
 +--------------------+       +--------------------+        +--------------------+
 ```
+
+### Nextion pages
+
+Which page of the layout each mode's calls go to, and which text boxes get the caller, the destination, the name and the mode's title, is set in **Settings > Display > Nextion pages**: one row per mode (D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and "Other modes", which is the echo test and any call heard with no mode). Leave a box empty when the page has none. A layout without M17, ASL and ECL pages can point those modes at another page, such as `YSF`. DMR also has TS1 boxes (a duplex hat's second slot); with no TS1 caller box, a TS1 call uses the TS2 boxes. **Reset to defaults** fills the table with the defaults below; it is saved when you press Save. Each row also has its own Reset.
+
+| Mode | Page | Caller | Destination | Other |
+| --- | --- | --- | --- | --- |
+| D-Star | `DStar` | `t0` | | |
+| DMR | `DMR` | `t2` | `t3` | TS1: caller `t0`, destination `t1` |
+| YSF | `YSF` | `t0` | | |
+| P25 | `P25` | `t0` | `t1` | |
+| NXDN | `NXDN` | `t0` | `t1` | |
+| M17 | `M17` | `t0` | `t1` | |
+| AllStar | `ASL` | `t0` | `t1` | |
+| EchoLink | `ECL` | `t0` | `t1` | |
+| Other modes | `YSF` | `t0` | | title `t1` |
+
+Only the rows that differ from the defaults are saved, in `station.display.nextion.pages`, keyed by mode (`dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`, `allstar`, `echolink`, `other`). A mode that is not there uses its default; a row is taken whole, so a saved row does not inherit boxes from the default.
+
+```json
+"display": {
+  "type": "nextion",
+  "nextion": {
+    "port": "modem",
+    "pages": {
+      "allstar": {"page": "ASL", "caller": "t0", "dest": "t1"}
+    }
+  }
+}
+```
+
+Fields of a row: `page` (the layout's page name), `caller` (the caller's line, "R N0CALL" from the radio or "N N0CALL" from the network), `dest` (the destination: the talk group as `TG91`, the AllStar node, the EchoLink node or the reflector), `name` (the caller's name), `title` (the mode's name, for a page shared by several modes), and for DMR `caller1` and `dest1` (TS1). `page` and `caller` are required; page and box names are 1 to 29 letters, digits or `_`, and box names start with a letter; a box can be used once in a row; only DMR has TS1 boxes, and `dest1` needs `caller1`. The node refuses a save with a row that breaks these rules.
+
+The L3 status numbers and the DMR alias and L3 detail boxes are sent only on the MMDVMHost layouts' own pages (`DStar`, `DMR`, `YSF`, `P25`, `NXDN`), not on pages you point a mode at.
 
 ### Through the modem
 

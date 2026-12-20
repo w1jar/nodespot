@@ -562,7 +562,7 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 - **Settings > Station > Station:** callsign and DMR ID (already there). The ESSID is here too, next to the DMR ID.
 - **Settings > Station > Radio:** the `mmdvm` preset; the modem card (board, firmware, protocol version, state, overflows); frequencies, offsets, power, color code, duplex and slots; "Prepare the Pi" (runs `rf-prepare`) and "Reset modem".
 - **Mode settings popup (Dashboard):** the existing BrandMeister, TGIF and DMR+ settings. With a duplex hat, a slot choice per mode (M5). Modes a DMR radio reaches through the software AMBE vocoder (ASL, EchoLink, P25, M17 on a DMR hat) show "Needs vocoder" until it is installed and running, a "Radio:" line, and for P25 and M17 the transcoding quality warning.
-- **Settings > Station > Radio > Display:** an OLED or a Nextion screen on the hat; see [DISPLAY.md](DISPLAY.md).
+- **Settings > Display > Screen:** an OLED or a Nextion screen on the hat; see [DISPLAY.md](DISPLAY.md).
 - **Dashboard:** per-slot status (idle, RF RX, network TX, hang), the linked network and target per slot, and Now calling and Last heard with "via RF".
 
 ### API

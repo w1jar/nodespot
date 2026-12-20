@@ -19,6 +19,12 @@ type Call struct {
 	TX    bool
 	Since time.Time
 	Mode  string
+	// Kind is the mode's key in the Nextion map (NextionMapModes); "" leaves
+	// it to the title in Mode.
+	Kind string
+	// Dest is where the call goes: a talk group, node or reflector, "" when
+	// unknown.
+	Dest string
 	// First is the caller's first name, and City, State and Country where
 	// they are, each "" when unknown (the Nextion L3 layout has a box for
 	// each). CountryCode is the country's ISO 3166-1 alpha-3 code ("USA").

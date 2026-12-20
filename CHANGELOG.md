@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.17] - 2026-12-20
+
+### Added
+
+- Settings now has a **Display** group. **Display > Screen** is the display card that was under Station > Radio. **Display > Nextion pages** sets, for each mode (D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and the other modes), the page of the Nextion layout its calls go to and the text boxes for the caller, the destination, the name and the mode's name, with DMR's TS1 boxes too. Each row has its own Reset, and **Reset to defaults** resets them all. Only rows that differ from the defaults are saved (`station.display.nextion.pages`).
+
+### Changed
+
+- Nextion screen: M17, AllStar and EchoLink calls now go to their own `M17`, `ASL` and `ECL` pages (`t0` the caller, `t1` the destination: the reflector, the AllStar node or the EchoLink node), as in layouts that have those pages. Before, they used the `YSF` page with the mode's name in `t1`. With a layout that has no such pages, point those modes at `YSF` in **Display > Nextion pages**.
+- Nextion screen: P25 and NXDN calls now show the talk group in `t1` ("TG10200"). Before, the box was left empty.
+
 ## [1.7.16] - 2026-12-19
 
 ### Added

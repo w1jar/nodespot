@@ -54,6 +54,9 @@ type NextionConfig struct {
 	IdleBrightness int
 	// Clock shows the date and time on the idle page.
 	Clock bool
+	// Pages is the owner's map of the modes' pages and boxes, by mode key
+	// (see NextionMapModes); a mode not in it takes DefaultNextionPages.
+	Pages map[string]NextionPage
 }
 
 // Command ends: three 0xFF bytes.
@@ -193,26 +196,6 @@ func nxTest(c NextionConfig, s Snapshot, now time.Time) nxPlan {
 	return p
 }
 
-// nxModePage picks the page of a call from the mode's title. DMR is the mode
-// with slots or talk groups; a mode with no page of its own uses the YSF page,
-// the plain one with a call line and two small boxes.
-func nxModePage(call Call) string {
-	t := strings.ToLower(strings.NewReplacer("-", "", " ", "").Replace(call.Mode))
-	switch {
-	case strings.Contains(t, "dstar"):
-		return "DStar"
-	case strings.Contains(t, "ysf") || strings.Contains(t, "fusion"):
-		return "YSF"
-	case strings.Contains(t, "p25"):
-		return "P25"
-	case strings.Contains(t, "nxdn"):
-		return "NXDN"
-	case call.TG != 0 || call.Slot != 0:
-		return "DMR"
-	}
-	return "YSF"
-}
-
 // nxAlias sets the box for the talker alias, "N alias" as MMDVMHost sends it
 // (dir is "N" or "R"; a layout strips the first two characters). The L2
 // layout also wants its color, green, and a smaller font for a long alias,
@@ -234,8 +217,8 @@ func nxAlias(c NextionConfig, key, dir, alias string, act int) []nxCmd {
 	return append(out, nxSet(key, dir+" "+alias, act))
 }
 
-// nxCall is a call. Each mode has its page; DMR has a pair of boxes for each
-// slot (t0 and t1 for slot 1, t2 and t3 for slot 2).
+// nxCall is a call, on its mode's page of the map. DMR has a pair of boxes
+// for each slot (t0 and t1 for slot 1, t2 and t3 for slot 2).
 func nxCall(c NextionConfig, call Call) nxPlan {
 	dir := "R" // from our radio
 	if call.TX {
@@ -243,44 +226,84 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 	}
 	who := nxText(orDash(call.Callsign), 10)
 	name := nxText(call.Name, 24)
-	tg := ""
+	kind := nxKind(call)
+	m := c.page(kind)
+	if kind == NxDMR {
+		return nxDMRCall(c, m, call, dir, who)
+	}
+	st, stock := nxStockPages[m.Page]
+	p := nxPlan{Page: m.Page, Act: st.Act, End: st.End}
+	set := func(box, text string) {
+		if box != "" {
+			p.Cmds = append(p.Cmds, nxSet(box, text, st.Boxes[box]))
+		}
+	}
+	set(m.Caller, dir+" "+who)
+	if stock && m.Page == "NXDN" && c.l3() {
+		// The caller's details, callsign and name.
+		p.Cmds = append(p.Cmds, nxSet("t18", who, 0), nxSet("t19", name, 68))
+	}
+	set(m.Title, nxText(call.Mode, 16))
+	set(m.Dest, nxDest(kind, call))
+	set(m.Name, name)
+	// The page's other boxes are cleared, as MMDVMHost clears them.
+	for _, box := range st.Clear {
+		if !nxHasKey(p.Cmds, box) {
+			set(box, "")
+		}
+	}
+	return p
+}
+
+// nxDest is the destination line: "TG91" for a talk group.
+func nxDest(kind string, call Call) string {
 	if call.TG > 0 {
-		tg = fmt.Sprintf("TG%d", call.TG)
+		return fmt.Sprintf("TG%d", call.TG)
 	}
-	switch page := nxModePage(call); page {
-	case "DStar":
-		return nxPlan{Page: page, Act: 2, End: 41, Cmds: []nxCmd{
-			nxSet("t0", dir+" "+who, 42), nxSet("t1", "", 45), nxSet("t2", "", 46)}}
-	case "P25":
-		return nxPlan{Page: page, Act: 5, End: 101, Cmds: []nxCmd{
-			nxSet("t0", dir+" "+who, 102), nxSet("t1", tg, 103)}}
-	case "NXDN":
-		p := nxPlan{Page: page, Act: 6, End: 121, Cmds: []nxCmd{nxSet("t0", dir+" "+who, 122)}}
-		if c.l3() {
-			// The caller's details, callsign and name.
-			p.Cmds = append(p.Cmds, nxSet("t18", who, 0), nxSet("t19", name, 68))
+	d := strings.TrimSpace(call.Dest)
+	switch kind {
+	case NxDMR:
+		return ""
+	case NxP25, NxNXDN:
+		if _, err := strconv.ParseUint(d, 10, 32); err == nil {
+			return "TG" + d
 		}
-		p.Cmds = append(p.Cmds, nxSet("t1", tg, 123))
-		return p
-	case "YSF":
-		// t1 is the DG-ID box; with no mode page of its own the title goes in it.
-		t1 := ""
-		if m := strings.ToLower(call.Mode); !strings.Contains(m, "ysf") && !strings.Contains(m, "fusion") {
-			t1 = nxText(call.Mode, 16)
-		}
-		return nxPlan{Page: page, Act: 4, End: 81, Cmds: []nxCmd{
-			nxSet("t0", dir+" "+who, 82), nxSet("t1", t1, 83), nxSet("t2", "", 84)}}
 	}
-	// DMR. The slot's caller line is "2 N CALL". The other slot is left as it
+	return nxText(d, 20)
+}
+
+func nxHasKey(cmds []nxCmd, key string) bool {
+	for _, k := range cmds {
+		if k.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+// nxDMRCall is a DMR call on m, the DMR row of the map. The DMR page's
+// own boxes (the talker alias, the L3 caller details) are written only on
+// the page named DMR.
+func nxDMRCall(c NextionConfig, m NextionPage, call Call, dir, who string) nxPlan {
+	stock := m.Page == "DMR"
+	tg := nxDest(NxDMR, call)
+	// The slot's caller line is "2 N CALL". The other slot is left as it
 	// is: "Listening" is written only when a call ended (nxHang), as the
 	// screen's own script may act on it.
-	slot := nxSlot(call)
-	who1, tg1, al1, act := "t0", "t1", "t8", [4]int{62, 65, 63, 64}
+	slot := nxSlot(c, call)
+	who1, tg1 := nxDMRBoxes(m, slot)
+	al1, act := "t8", [4]int{62, 65, 63, 64}
 	if slot == 2 {
-		who1, tg1, al1, act = "t2", "t3", "t9", [4]int{70, 73, 71, 72}
+		al1, act = "t9", [4]int{70, 73, 71, 72}
 	}
-	p := nxPlan{Page: "DMR", Act: 3, End: act[3]}
-	if c.Layout == LayoutL2 {
+	if !stock {
+		act = [4]int{}
+	}
+	p := nxPlan{Page: m.Page, End: act[3]}
+	if stock {
+		p.Act = 3
+	}
+	if stock && c.Layout == LayoutL2 {
 		p.Cmds = append(p.Cmds, nxProp(who1+".pco", 0), nxProp(who1+".font", 4))
 	}
 	line := fmt.Sprintf("%d %s %s", slot, dir, who)
@@ -288,11 +311,19 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 		line += " " + nxText(first, 12) // "2 N N0CALL Pat"
 	}
 	p.Cmds = append(p.Cmds, nxSet(who1, line, act[0]))
-	if c.l3() {
+	if stock && c.l3() {
 		p.Cmds = append(p.Cmds, nxDetails(call, slot, who)...)
 	}
-	p.Cmds = append(p.Cmds, nxSet(tg1, tg, act[1]))
-	if c.hasAlias() {
+	if tg1 != "" {
+		p.Cmds = append(p.Cmds, nxSet(tg1, tg, act[1]))
+	}
+	if m.Name != "" {
+		p.Cmds = append(p.Cmds, nxSet(m.Name, nxText(call.Name, 24), 0))
+	}
+	if m.Title != "" {
+		p.Cmds = append(p.Cmds, nxSet(m.Title, nxText(call.Mode, 16), 0))
+	}
+	if stock && c.hasAlias() {
 		// The talker alias box. Its text is "N <alias>" (or "R "), as
 		// MMDVMHost sends it: a layout strips the first two characters.
 		// nodespot does not decode the alias the caller's radio sends, so
@@ -308,11 +339,20 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 	return p
 }
 
+// nxDMRBoxes are the caller and talk group boxes of slot on the DMR row m.
+func nxDMRBoxes(m NextionPage, slot int) (who, tg string) {
+	if slot == 1 {
+		return m.Caller1, m.Dest1
+	}
+	return m.Caller, m.Dest
+}
+
 // nxSlot is the timeslot whose boxes a DMR call takes. A call takes the boxes
 // of TS1 only when it is on TS1 of a hat with both timeslots: a simplex hat
-// (and a node without a hat) is on TS2, as hotspot software shows it.
-func nxSlot(call Call) int {
-	if call.Slot == 1 && call.BothSlots {
+// (and a node without a hat) is on TS2, as hotspot software shows it. A map
+// with no TS1 boxes shows every call in the TS2 boxes.
+func nxSlot(c NextionConfig, call Call) int {
+	if call.Slot == 1 && call.BothSlots && c.page(NxDMR).Caller1 != "" {
 		return 1
 	}
 	return 2
@@ -326,23 +366,26 @@ func nxSlot(call Call) int {
 // the L3 layout first gets the call-end status (Close); on the other pages
 // it is the "Listening" status.
 func nxHang(c NextionConfig, call Call) nxPlan {
-	switch page := nxModePage(call); page {
-	case "DStar":
-		return nxPlan{Page: page, Act: 2, Cmds: []nxCmd{nxSet("t0", "Listening", 41)}}
-	case "P25":
-		return nxPlan{Page: page, Act: 5, Cmds: []nxCmd{nxSet("t0", "Listening", 101)}}
-	case "NXDN":
-		return nxPlan{Page: page, Act: 6, Cmds: []nxCmd{nxSet("t0", "Listening", 121)}}
-	case "YSF":
-		return nxPlan{Page: page, Act: 4, Cmds: []nxCmd{nxSet("t0", "Listening", 81)}}
+	kind := nxKind(call)
+	m := c.page(kind)
+	if kind != NxDMR {
+		st := nxStockPages[m.Page]
+		return nxPlan{Page: m.Page, Act: st.Act, Cmds: []nxCmd{nxSet(m.Caller, "Listening", st.End)}}
 	}
-	slot := nxSlot(call)
-	who, end, listen := "t2", 72, 69
+	stock := m.Page == "DMR"
+	slot := nxSlot(c, call)
+	who, _ := nxDMRBoxes(m, slot)
+	end, listen := 72, 69
 	if slot == 1 {
-		who, end, listen = "t0", 64, 61
+		end, listen = 64, 61
 	}
-	p := nxPlan{Page: "DMR", Act: 3, Close: end}
-	if c.Layout == LayoutL2 {
+	p := nxPlan{Page: m.Page}
+	if stock {
+		p.Act, p.Close = 3, end
+	} else {
+		listen = 0
+	}
+	if stock && c.Layout == LayoutL2 {
 		p.Cmds = append(p.Cmds, nxProp(who+".pco", 0), nxProp(who+".font", 4))
 	}
 	p.Cmds = append(p.Cmds, nxSet(who, fmt.Sprintf("%d Listening", slot), listen))
@@ -352,12 +395,17 @@ func nxHang(c NextionConfig, call Call) nxPlan {
 // nxClearSlot clears the talk group and alias boxes of a DMR slot whose call
 // ended while the page stays (the other slot took it).
 func nxClearSlot(c NextionConfig, slot int) []nxCmd {
-	tg, al := "t3", "t9"
+	m := c.page(NxDMR)
+	_, tg := nxDMRBoxes(m, slot)
+	al := "t9"
 	if slot == 1 {
-		tg, al = "t1", "t8"
+		al = "t8"
 	}
-	out := []nxCmd{nxSet(tg, "", 0)}
-	if c.hasAlias() {
+	var out []nxCmd
+	if tg != "" {
+		out = append(out, nxSet(tg, "", 0))
+	}
+	if m.Page == "DMR" && c.hasAlias() {
 		out = append(out, nxSet(al, "", 0))
 	}
 	return out
@@ -371,12 +419,12 @@ func nxClearSlot(c NextionConfig, slot int) []nxCmd {
 // by then), as the page does not change.
 func nxNextCall(c NextionConfig, prev *Call, call Call) nxPlan {
 	p := nxCall(c, call)
-	if prev == nil || p.Page != "DMR" || nxModePage(*prev) != "DMR" || nxSlot(*prev) == nxSlot(call) {
+	if prev == nil || nxKind(call) != NxDMR || nxKind(*prev) != NxDMR || nxSlot(c, *prev) == nxSlot(c, call) {
 		return p
 	}
 	h := nxHang(c, *prev)
 	p.Close = h.Close
-	p.Cmds = append(append(h.Cmds, p.Cmds...), nxClearSlot(c, nxSlot(*prev))...)
+	p.Cmds = append(append(h.Cmds, p.Cmds...), nxClearSlot(c, nxSlot(c, *prev))...)
 	return p
 }
 

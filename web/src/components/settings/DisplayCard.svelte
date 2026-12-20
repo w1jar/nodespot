@@ -1,14 +1,14 @@
 <script lang="ts">
   // The display: the small I2C OLED many MMDVM hats carry (128x64, SSD1306 or SH1106), or a Nextion serial screen.
   // Saved in station.display with its own Save: the node applies a save at once, with no restart (only turning I2C on needs a reboot).
-  // The card starts from the station as saved now and changes only `display`, so the other Radio settings are kept.
+  // The card starts from the station as saved now and changes only `display`, so the other settings are kept; the Nextion pages (Display > Nextion pages) are carried over.
   import { api } from '../../lib/api';
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import {
     DISPLAY_ADDRESSES, DISPLAY_BRIGHTNESS, DISPLAY_CONTROLLERS, DISPLAY_IDLE_ACTIONS, DISPLAY_TYPES, MAX_DISPLAY_BUS, MAX_IDLE_MINUTES,
     NEXTION_BAUDS, NEXTION_LAYOUTS, NEXTION_MODEM_PORT, NEXTION_PORTS,
-    displayConfig, displayDirty, displayError, displayForm, displayStatusLine, i2cPrepareText, withDisplay,
+    displayConfig, displayDirty, displayError, displayForm, displayStatusLine, i2cPrepareText, keepNextionPages, withDisplay,
   } from '../../lib/display';
   import type { DisplayForm } from '../../lib/display';
   import type { DisplayConfig, DisplayStatus, I2CDeviceCheck, I2CPrepareResult } from '../../lib/types';
@@ -50,7 +50,7 @@
     busy = 'save';
     try {
       const fresh = await api.station();
-      await api.saveStation(withDisplay(fresh, displayConfig(f)));
+      await api.saveStation(withDisplay(fresh, keepNextionPages(displayConfig(f), fresh.display)));
       await refreshNode(); await load(); onsaved?.(); toast('Display settings saved');
     } catch (e) { toastError(e); } finally { busy = ''; }
   }
