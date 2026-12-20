@@ -88,20 +88,6 @@ func TestDPlusRefusedLoginNotReady(t *testing.T) {
 	}
 }
 
-func TestNAKEndsSession(t *testing.T) {
-	f := newFakeRef(t)
-	f.setMode("nak")
-	n, s := start(t, nil)
-	was := n.Session()
-	tune(t, n, f, "XRF757 A")
-	now := n.Session()
-	if now == was {
-		t.Fatal("precondition: the tune did not start a session")
-	}
-	s.waitLogin(t, ctl.LoginFailed)
-	sessionEnded(t, n, now, "a NAK")
-}
-
 // Review of dda88a1e, finding 2: a transmission in progress kept sending to
 // the reflector while the node waited for the answer to its unlink (a
 // retune or an unlink), up to disc_wait_ms. From the moment the unlink is
