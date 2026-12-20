@@ -208,6 +208,10 @@ type rxState struct {
 	last time.Time
 	on   bool
 	hdr  network.CallHeader // the call's header with Call = id, replayed when the mode comes out of the background
+	// stale: the call was ended here for RxSilence, not by the network.
+	// The network may still be in it (its own silence timer runs
+	// separately), so a later frame of the same call starts it again.
+	stale bool
 }
 
 // idPair is one of our call ids and the network's call id of that call.
@@ -332,8 +336,8 @@ func (m *Mode) Start(context.Context) error {
 		m.SetState(mode.StateError, "", err.Error())
 		return fmt.Errorf("%s: %w", m.d.title, err)
 	}
-	// A network that has debug lines (BrandMeister) logs to the node's
-	// logger, so they show with the node's -debug flag.
+	// A network that has log lines (BrandMeister, M17) logs to the node's
+	// logger; its debug lines show with the node's -debug flag.
 	if l, ok := n.(interface{ SetLogger(*slog.Logger) }); ok {
 		l.SetLogger(m.env.Logger())
 	}
@@ -1096,44 +1100,16 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 	case ev.login:
 		m.onLogin(ctx, ev.state, ev.detail)
 	case ev.hdr != nil:
-		h := ev.hdr
-		k := m.rxKey(h.Slot)
-		m.mu.Lock()
-		// A call on a slot that is receiving or transmitting already waits;
-		// with a tune per slot the other slot is free.
-		busy := m.rx[k].on || (m.tx != 0 && m.rxKey(m.txSlot) == k)
-		m.mu.Unlock()
-		if busy {
-			return
-		}
-		if only := m.env.RFSlot; m.env.RFBothSlots && only != 0 && (h.Slot == 1 || h.Slot == 2) && h.Slot != only {
-			return // one slot only: the other slot's traffic does not reach the radio
-		}
-		m.mu.Lock()
-		m.nextID++
-		hh := *h
-		hh.Call = m.nextID
-		m.rx[k] = rxState{on: true, call: h.Call, id: m.nextID, last: now, hdr: hh}
-		m.netCalls[m.netCallN%len(m.netCalls)] = idPair{id: m.nextID, call: h.Call}
-		m.netCallN++
-		frames, id := m.frames && !m.muted, m.nextID
-		m.mu.Unlock()
-		if frames {
-			m.pushFrame(mode.FrameEvent{Kind: mode.FrameHeader, Call: id, Header: hh})
-		}
-		tgt := h.Room
-		if tgt == "" && h.TG != 0 {
-			tgt = strconv.FormatUint(uint64(h.TG), 10)
-		}
-		tk := mode.Talker{Callsign: h.Callsign(), ID: h.SrcID, Target: tgt, Since: now}
-		if k != 0 {
-			tk.Slot = k
-		}
-		m.TalkStart(tk)
+		m.startRX(ev.hdr, now)
 	case ev.frame != nil:
 		f := ev.frame
 		m.mu.Lock()
 		k := m.rxOf(f.Call)
+		m.mu.Unlock()
+		if k < 0 {
+			k = m.resumeRX(f.Call, now)
+		}
+		m.mu.Lock()
 		ok := k >= 0
 		var id uint64
 		if ok {
@@ -1157,11 +1133,85 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 	case ev.end:
 		m.mu.Lock()
 		k := m.rxOf(ev.call)
+		if k < 0 {
+			for i := range m.rx {
+				if m.rx[i].stale && m.rx[i].call == ev.call {
+					m.rx[i].stale = false // the network ended it too: nothing to resume
+				}
+			}
+		}
 		m.mu.Unlock()
 		if k >= 0 {
 			m.cutRXKey(k)
 		}
 	}
+}
+
+// resumeRX starts again the call the network calls call when it was ended
+// here for silence (rxState.stale) and its frames keep coming: the
+// network's own silence timer did not end it. Without this the rest of the
+// transmission would be dropped, as frames of a call that is not on. It
+// gives the index in rx of the call, or -1.
+func (m *Mode) resumeRX(call uint64, now time.Time) int {
+	m.mu.Lock()
+	var h network.CallHeader
+	found := false
+	for k := range m.rx {
+		if r := &m.rx[k]; !r.on && r.stale && r.call == call && call != 0 {
+			r.stale = false
+			h, found = r.hdr, true
+			h.Call = call
+			break
+		}
+	}
+	m.mu.Unlock()
+	if !found {
+		return -1
+	}
+	m.env.Logger().Info(m.d.name+": call resumed after a silence", "from", h.Callsign(),
+		"silence", m.opt.RxSilence.String())
+	m.startRX(&h, now)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.rxOf(call)
+}
+
+// startRX starts the received call of the network's header h, unless its
+// slot is busy or not on the radio.
+func (m *Mode) startRX(h *network.CallHeader, now time.Time) {
+	k := m.rxKey(h.Slot)
+	m.mu.Lock()
+	// A call on a slot that is receiving or transmitting already waits;
+	// with a tune per slot the other slot is free.
+	busy := m.rx[k].on || (m.tx != 0 && m.rxKey(m.txSlot) == k)
+	m.mu.Unlock()
+	if busy {
+		return
+	}
+	if only := m.env.RFSlot; m.env.RFBothSlots && only != 0 && (h.Slot == 1 || h.Slot == 2) && h.Slot != only {
+		return // one slot only: the other slot's traffic does not reach the radio
+	}
+	m.mu.Lock()
+	m.nextID++
+	hh := *h
+	hh.Call = m.nextID
+	m.rx[k] = rxState{on: true, call: h.Call, id: m.nextID, last: now, hdr: hh}
+	m.netCalls[m.netCallN%len(m.netCalls)] = idPair{id: m.nextID, call: h.Call}
+	m.netCallN++
+	frames, id := m.frames && !m.muted, m.nextID
+	m.mu.Unlock()
+	if frames {
+		m.pushFrame(mode.FrameEvent{Kind: mode.FrameHeader, Call: id, Header: hh})
+	}
+	tgt := h.Room
+	if tgt == "" && h.TG != 0 {
+		tgt = strconv.FormatUint(uint64(h.TG), 10)
+	}
+	tk := mode.Talker{Callsign: h.Callsign(), ID: h.SrcID, Target: tgt, Since: now}
+	if k != 0 {
+		tk.Slot = k
+	}
+	m.TalkStart(tk)
 }
 
 // CallAired tells the mode that its call id (FrameEvent.Call) finished
@@ -1312,10 +1362,15 @@ func (m *Mode) cutRXForTune(nt ctl.Target) {
 }
 
 // cutRXKey ends the received call at index k of rx.
-func (m *Mode) cutRXKey(k int) {
+func (m *Mode) cutRXKey(k int) { m.endRXKey(k, false) }
+
+// endRXKey ends the received call at index k of rx; stale marks a call
+// ended for silence, which resumeRX may start again.
+func (m *Mode) endRXKey(k int, stale bool) {
 	m.mu.Lock()
 	was := m.rx[k].on
 	m.rx[k].on = false
+	m.rx[k].stale = stale && was
 	frames, id := m.frames, m.rx[k].id
 	m.mu.Unlock()
 	if was {
@@ -1353,7 +1408,7 @@ func (m *Mode) housekeeping() {
 	lapsed := m.lapsedLocked(now)
 	m.mu.Unlock()
 	for _, k := range rxStale {
-		m.cutRXKey(k)
+		m.endRXKey(k, true)
 	}
 	for _, k := range lapsed {
 		m.releaseTune(k)
