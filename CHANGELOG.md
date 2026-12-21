@@ -33,6 +33,7 @@ Release notes are taken from the section of the tag being released
 - AMBE-3000 chip in Split: a chip that refuses the D-Star rate no longer keeps the other timeslot's DMR off the chip for 15 minutes. A refused D-Star frame leaves the chip's pin as it was.
 - AMBE-3000 chip: a D-Star encode and decode starting together asked the chip for the D-Star rate twice; it is asked once per link.
 - AMBE-3000 chip: waiting for the chip to start could, rarely, report a chip that had just started as down.
+- DMR network modes: a talkgroup chosen just as the login finished could show the mode as Ready with no talkgroup, although it was tuned.
 
 ## [1.7.17] - 2026-12-21
 
