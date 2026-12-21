@@ -171,7 +171,7 @@ func (d *DB) cachePath() string {
 	if d.opt.DataDir == "" {
 		return ""
 	}
-	return filepath.Join(d.opt.DataDir, "astdb.txt")
+	return filepath.Join(d.opt.DataDir, FileName)
 }
 
 // LoadCache loads <datadir>/astdb.txt if present.

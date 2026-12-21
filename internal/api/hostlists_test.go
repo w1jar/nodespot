@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/w1jar/nodespot/internal/hostlists"
+	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
 // baseSetting is a Settings that points the downloader at a test server.
@@ -65,7 +66,7 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/hostlists/status", nil, &st); c != 200 {
 		t.Fatalf("status: %d", c)
 	}
-	if len(st.Lists) != 11 || st.Lists["dmr"].Entries != 0 || st.Nodelist == nil || st.Nodelist.Count != 4 {
+	if len(st.Lists) != 12 || st.Lists["dmr"].Entries != 0 || st.Nodelist == nil || st.Nodelist.Count != 4 {
 		t.Fatalf("status before: %+v nodelist %+v", st, st.Nodelist)
 	}
 
@@ -163,5 +164,27 @@ func TestConnectWithEmptyHostList(t *testing.T) {
 	}
 	if c := e.do("admin", "POST", "/api/connect", map[string]string{"target": "00001"}, &n); c != 200 {
 		t.Fatalf("connect after download: %d", c)
+	}
+}
+
+// GET /api/ipsc3 lists the built-in servers when nothing is downloaded, and
+// needs a login.
+func TestIPSC3Endpoint(t *testing.T) {
+	t.Parallel()
+	for _, e := range []*env{hostListsEnv(t, false), newEnv(t, opts{})} {
+		var out struct {
+			Servers []struct {
+				ID    string   `json:"id"`
+				Name  string   `json:"name"`
+				Hosts []string `json:"hosts"`
+			} `json:"servers"`
+		}
+		if c := e.do("admin", "GET", "/api/ipsc3", nil, &out); c != 200 {
+			t.Fatalf("ipsc3: %d", c)
+		}
+		if len(out.Servers) != len(mode.KnownIPSC3) || out.Servers[0].ID != "ipsc3-vkdmr" || out.Servers[0].Name != "VKDMR" || len(out.Servers[0].Hosts) != 2 {
+			t.Fatalf("servers %+v", out.Servers)
+		}
+		expectErr(t, e, "", "GET", "/api/ipsc3", nil, 401, "unauthorized")
 	}
 }

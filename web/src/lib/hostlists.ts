@@ -94,7 +94,7 @@ export function masterListNote(kind: Kind): string {
 
 export interface ListRow { id: string; label: string; count: number; updated: string; error: string }
 
-const ROWS: [string, string][] = [['dmr', 'DMR masters'], ['ysf', 'YSF reflectors'], ['p25', 'P25 talkgroups'], ['nxdn', 'NXDN talkgroups'], ['m17', 'M17 reflectors'], ['dplus', 'DPlus (REF) reflectors'], ['dextra', 'DExtra (XRF) reflectors'], ['dcs', 'DCS and XLX reflectors'], ['bmtg', 'BrandMeister talkgroup names'], ['tgiftg', 'TGIF talkgroup names'], ['beacontg', 'Beacon rooms']];
+const ROWS: [string, string][] = [['dmr', 'DMR masters'], ['ysf', 'YSF reflectors'], ['p25', 'P25 talkgroups'], ['nxdn', 'NXDN talkgroups'], ['m17', 'M17 reflectors'], ['dplus', 'DPlus (REF) reflectors'], ['dextra', 'DExtra (XRF) reflectors'], ['dcs', 'DCS and XLX reflectors'], ['bmtg', 'BrandMeister talkgroup names'], ['tgiftg', 'TGIF talkgroup names'], ['beacontg', 'Beacon rooms'], ['ipsc3', 'IPSC3 servers and talkgroups']];
 
 /** The rows of the Host lists card, AllStar nodes first. A list that was never fetched has no update time. */
 export function listRows(st: HostListsStatus | null): ListRow[] {

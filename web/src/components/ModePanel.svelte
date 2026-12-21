@@ -21,7 +21,7 @@
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { tgifShared, loadTGIF, setTGIF } from '../lib/tgifstate.svelte';
   import { favStatusDot } from '../lib/dashboard';
-  import { dmrStaticAvailable } from '../lib/dmr';
+  import { dmrDuplex, dmrStaticAvailable } from '../lib/dmr';
   import { bmDetailKey, parseGroup, slotsOf, wrongSlotText } from '../lib/bm';
   import { BM_NO_KEY, DMR_LOCK_TIP, TGIF_NO_TOKEN, tgifLockOff, emptyListText, hasStatics, rowIsTarget, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
   import type { ListRow } from '../lib/tglist';
@@ -37,6 +37,8 @@
   import NodePicker from './NodePicker.svelte';
   import { emptyListNote, hostListModes, tgLabel, tgName, tgSearch } from '../lib/hostlists';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
+  import { ipsc3Lists, loadIPSC3 } from '../lib/ipsc3.svelte';
+  import { ipsc3Items, ipsc3Label, ipsc3Note, ipsc3Server, ipsc3Statics, ipsc3TagOf } from '../lib/ipsc3';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Plug from '@lucide/svelte/icons/plug';
   import Unplug from '@lucide/svelte/icons/unplug';
@@ -68,7 +70,10 @@
   const stopOn = $derived(hatSplit ? stopSlot(app.node, sel, info?.onSlot) : 0);
   const canStop = $derived(!hatSplit || stopOn !== 0);
   const linked = $derived(isActive && (st?.state === 'connected' || st?.state === 'connecting') && !!st?.target);
-  const kind = $derived(pickerKind(info));
+  // A DMR+ connection whose master is an IPSC3 server: its talkgroups name the picker and its call channel is the static (see lib/ipsc3.ts).
+  $effect(() => { if (isDMRPlus(sel)) loadIPSC3(); });
+  const ipsc3 = $derived(isDMRPlus(sel) ? ipsc3Server(ipsc3Lists.servers, info?.settings?.values?.address, info?.settings?.values?.server) : undefined);
+  const kind = $derived(ipsc3?.talkgroups?.length ? 'talkgroups' : pickerKind(info));
   const title = $derived(info?.title || modeTitle(sel));
 
   // ---- Activating a mode: highlighted at once, confirmed by the node status, "Not confirmed" after CONFIRM_MS.
@@ -110,7 +115,7 @@
   });
   const hosts = $derived(hostLists[sel]?.items ?? []);
   // BrandMeister and TGIF: the talkgroup list names the numbers; a bare number is accepted without it.
-  const tgs = $derived(kind === 'talkgroups' ? tgItems(sel) : []);
+  const tgs = $derived(ipsc3?.talkgroups?.length ? ipsc3Items(ipsc3) : kind === 'talkgroups' ? tgItems(sel) : []);
   $effect(() => { if (kind === 'talkgroups') loadTGList(sel); });
   $effect(() => { if (kind === 'talkgroups') pickedName = tgName(tgs, text); });
   function pickHost(o: HostItem) {
@@ -199,12 +204,12 @@
   });
   const tgifSt = $derived(tgifTrack ? tgifShared.st : null);
   const withStatics = $derived(hasStatics(info, tgifSt));
-  const statics = $derived(modeStatics(info, bmSt, tgifSt));
+  const statics = $derived(ipsc3 ? ipsc3Statics(ipsc3, dmrDuplex(info)) : modeStatics(info, bmSt, tgifSt));
   const known = $derived(staticsKnown(info, bmSt, tgifSt));
   // In Split a mode logs in as a simplex hotspot on its tile's timeslot: its statics all come down there, so the rows carry no slot.
   const rowsSlot = $derived(!hatSplit && rowsSlotted(info));
   const singleSlot = $derived(isDMRPlus(sel) ? 2 : sel === 'tgif' ? (info?.slots?.[0] ?? 2) : bmSt?.duplex ? (info?.slots?.[0] ?? 2) : (bmSt?.simplexSlot ?? 0));
-  const lockShown = $derived(sel === 'bm' ? bmTrack : sel === 'tgif' ? !!tgifSt?.tokenSet : dmrStaticAvailable(info));
+  const lockShown = $derived(sel === 'bm' ? bmTrack : sel === 'tgif' ? !!tgifSt?.tokenSet : dmrStaticAvailable(info) && !ipsc3);
   const linkedNow = $derived(isActive && (st?.state === 'connected' || st?.state === 'connecting') ? linkedTargets(st).filter((t) => !t.incoming && !t.app && !t.private) : []);
   const draftOk = $derived(!!value && (isTG || sel === 'beacon' ? /^\d+$/.test(value) : !!pickedName || kind !== 'nodes'));
   const rows = $derived(mergeRows(favs, statics, { slotted: rowsSlot, singleSlot, m17: hasModule(sel), staticOrder: settings.staticOrder?.[sel], tgOrder: withStatics }, [
@@ -238,6 +243,8 @@
   };
   const rowTag = (r: ListRow) => (isTG ? `TG ${r.target}` : r.target);
   const rowName = (r: ListRow) => (r.fav?.label && r.fav.label !== r.fav.target ? r.fav.label : r.name || (kind === 'talkgroups' ? tgName(tgs, r.target) : ''));
+  /** The name of a row as shown: an IPSC3 talkgroup also says "call channel" or "listen only". */
+  const rowShown = (r: ListRow) => { const n = rowName(r), tag = ipsc3 ? ipsc3TagOf(ipsc3, r.target) : ''; return tag ? (n ? `${n} (${tag})` : tag) : n; };
   const rowDetail = (r: ListRow) => (rowsSlot ? views.find((v) => v.slot === r.slot)?.linked?.detail : st?.detail);
   /** Why BrandMeister does not send the static of a row (it is on a slot the login type does not use), or ''. */
   const rowWrong = (r: ListRow) => (sel === 'bm' && r.kind === 'static' ? wrongSlotText(bmSt, bmSt?.subscriptions.find((s) => s.kind === 'static' && s.talkgroup === r.tg && s.slot === r.apiSlot)) : '');
@@ -446,7 +453,7 @@
                     {:else if kind === 'hosts'}
                       <NodePicker id="mtarget" bind:value={text} options={hosts} placeholder={targetPlaceholder(info)} label={(o) => `${o.value} ${o.name}`.trim()} onpickoption={pickHost} onenter={() => connect()} inputmode="text" inputClass="!min-h-11 !pl-9" />
                     {:else if kind === 'talkgroups'}
-                      <NodePicker id="mtarget" bind:value={text} options={tgs} search={(q) => tgSearch(tgs, q)} placeholder={targetPlaceholder(info)} label={tgLabel} onpickoption={pickTG} onenter={() => connect()} testid="tg-search" inputmode="text" inputClass="!min-h-11 !pl-9" />
+                      <NodePicker id="mtarget" bind:value={text} options={tgs} search={(q) => tgSearch(tgs, q)} placeholder={targetPlaceholder(info)} label={ipsc3 ? ipsc3Label : tgLabel} onpickoption={pickTG} onenter={() => connect()} testid="tg-search" inputmode="text" inputClass="!min-h-11 !pl-9" />
                     {:else}
                       <input id="mtarget" class="input font-mono !min-h-11 !pl-9" bind:value={text} autocomplete="off" inputmode="text" placeholder={targetPlaceholder(info)} />
                     {/if}
@@ -477,6 +484,7 @@
                               {@const lk = rowLinked(r)}
                               {@const badge = rowBadgeText(r)}
                               {@const nm = rowName(r)}
+                              {@const shownName = rowShown(r)}
                               {@const f = r.fav}
                               {@const lockWhy = lockShown && r.tg ? lockOff(r) : ''}
                               {@const menuOff = f ? false : !(lockShown && r.tg && !lockWhy) && busy}
@@ -492,7 +500,7 @@
                                 {/if}
                                 {#if r.fav}{@const sd = rowDot(r, lk)}<span class="size-2 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid="fav-dot"></span>{:else}<span class="size-2 shrink-0" aria-hidden="true"></span>{/if}
                                 <span class="shrink-0 font-mono text-sm">{r.target}</span>
-                                <span class="min-w-0 flex-1 basis-0 truncate text-xs text-muted" title={nm !== r.target ? nm : undefined} data-testid="row-name">{nm !== r.target ? nm : ''}</span>
+                                <span class="min-w-0 flex-1 basis-0 truncate text-xs text-muted" title={shownName !== r.target ? shownName : undefined} data-testid="row-name">{shownName !== r.target ? shownName : ''}</span>
                                 {#if f?.pinned}<Pin size={12} class="shrink-0 sm:hidden fill-accent text-accent" role="img" aria-label="Pinned to the dashboard" data-testid="row-pinned" />{/if}
                                 {#if badge}<span class="badge {r.kind === 'static' ? BADGE.static : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
                                 {#if rowWrong(r)}<span class="badge border-warn text-warn" data-testid="row-wrong-slot" title={rowWrong(r)}>Not delivered</span><span class="w-full text-xs text-warn" data-testid="row-wrong-slot-note">{rowWrong(r)}</span>{/if}
@@ -581,7 +589,7 @@
               {:else}
                 {@render rowTable(shown, 'favorites', `${listTitle}${rowsSlot ? ` on TS${slot}` : ''} for ${title}`)}
                 {#if staticsWarn}<p class="mt-1 text-xs text-warn" role="status" data-testid="statics-analog-warning">{staticsWarn}</p>{/if}
-                {#if isDMRPlus(sel) && lockShown}<p class="mt-1 text-xs text-muted">Locking or unlocking logs in to the master again; the link drops for a few seconds.</p>{/if}
+                {#if ipsc3}<p class="mt-1 text-xs text-muted" data-testid="ipsc3-note">{ipsc3Note(ipsc3)}</p>{:else if isDMRPlus(sel) && lockShown}<p class="mt-1 text-xs text-muted">Locking or unlocking logs in to the master again; the link drops for a few seconds.</p>{/if}
               {/if}
             </section>
             {#if recent.length}

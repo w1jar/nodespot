@@ -668,6 +668,17 @@ func (c *Config) Normalize() {
 			c.Modes[nk] = s
 		}
 	}
+	// A DMR+ dashboard token typed in Extra network options (before it had
+	// its own setting) moves to its setting, where it is kept secret.
+	for k, s := range c.Modes {
+		if !mode.IsDMRPlus(k) {
+			continue
+		}
+		if ns, ok := dv.MigrateDashboardToken(s); ok {
+			c.Modes[k] = ns
+			slog.Info("config: moved the IPSC3 dashboard token from Extra network options to its own setting", "mode", k)
+		}
+	}
 	// The per-mode DMR unlink talkgroup of earlier builds is (the dial prefix is dropped)
 	// node-wide now: carried over once.
 	c.DialPlan.MigrateLegacy(c.Modes)

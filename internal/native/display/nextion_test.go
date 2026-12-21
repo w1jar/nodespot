@@ -91,6 +91,32 @@ func TestNxText(t *testing.T) {
 	}
 }
 
+// TestNxLongText: a box is sent its text up to nxMaxText characters, so a
+// layout with a longer box (here a 50 character two-line Name box) shows
+// all of it; the layout's own box cuts the rest.
+func TestNxLongText(t *testing.T) {
+	c := nxCfg().Nextion
+	c.Pages = map[string]NextionPage{NxAllStar: {Page: "ASL", Caller: "t0", Dest: "t1", Name: "t3"}}
+	name := "WA2HKS Bflo The Mighty 444 and a second line"
+	p := nxCall(c, Call{Kind: NxAllStar, TX: true, Callsign: "N0CALL", Name: name, Dest: "2000"})
+	if !contains(nxTexts(p), `t3.txt="`+name+`"`) {
+		t.Errorf("long name cut: %q", nxTexts(p))
+	}
+	long := strings.Repeat("y", 80)
+	p = nxCall(c, Call{Kind: NxAllStar, TX: true, Callsign: "N0CALL", Name: long, Dest: "2000"})
+	if !contains(nxTexts(p), `t3.txt="`+long[:nxMaxText]+`"`) {
+		t.Errorf("not capped at %d: %q", nxMaxText, nxTexts(p))
+	}
+}
+
+func nxTexts(p nxPlan) []string {
+	var out []string
+	for _, k := range p.Cmds {
+		out = append(out, k.Text)
+	}
+	return out
+}
+
 func TestNxIdleAndCall(t *testing.T) {
 	c := nxCfg().Nextion
 	now := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
@@ -125,16 +151,17 @@ func TestNxIdleAndCall(t *testing.T) {
 	}
 	noListening(t, "slot 1", cmds)
 	// Each mode has its page; one without a page of its own uses YSF.
-	for mode, page := range map[string]string{"D-Star": "DStar", "YSF": "YSF", "P25": "P25", "NXDN": "NXDN", "EchoLink": "YSF"} {
+	for mode, page := range map[string]string{"D-Star": "DStar", "YSF": "YSF", "P25": "P25", "NXDN": "NXDN",
+		"M17": "M17", "AllStar": "ASL", "EchoLink": "ECL", "Echo test": "YSF"} {
 		if p = nxCall(c, Call{Callsign: "N1CALL", Mode: mode}); p.Page != page {
 			t.Errorf("%s: page %s, want %s", mode, p.Page, page)
 		}
 	}
-	// The alias box has the callsign and the first name, cut to 12 characters
-	// however long the name; the longer alias gets a smaller font in L2.
+	// The alias box has the callsign and the whole first name (the layout's
+	// box cuts it); the longer alias gets a smaller font in L2.
 	c.Layout = LayoutL2
 	p = nxCall(c, Call{Callsign: "N1CALL", Name: strings.Repeat("x", 18), Slot: 1, TG: 1, BothSlots: true})
-	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, `t8.txt="R N1CALL `+strings.Repeat("x", 12)+`"`) || !contains(cmds, "t8.font=2") {
+	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, `t8.txt="R N1CALL `+strings.Repeat("x", 18)+`"`) || !contains(cmds, "t8.font=1") {
 		t.Errorf("TS1 alias: %q", cmds)
 	}
 	if got := nxAlias(c, "t8", "N", strings.Repeat("x", 18), 0); got[1] != nxProp("t8.font", 2) {
@@ -147,7 +174,7 @@ func TestNxIdleAndCall(t *testing.T) {
 	if got := nxAlias(c, "t8", "R", strings.Repeat("x", 13), 0); got[1] != nxProp("t8.font", 3) {
 		t.Errorf("a 13 character alias gets font 3: %v", got)
 	}
-	if DefaultNextionHang != 2*time.Second {
+	if DefaultNextionHang != 20*time.Second {
 		t.Errorf("DefaultNextionHang = %s", DefaultNextionHang)
 	}
 }
@@ -167,7 +194,7 @@ func TestNxAliasName(t *testing.T) {
 			{"first name", Call{Callsign: "N0CALL", First: "Pat"}, "N N0CALL Pat"},
 			{"network name", Call{Callsign: "N0CALL", Name: "Pat Smith"}, "N N0CALL Pat"},
 			{"list wins", Call{Callsign: "N0CALL", First: "Pat", Name: "Kit Doe"}, "N N0CALL Pat"},
-			{"long first name", Call{Callsign: "N0CALL", First: "Bartholomew-Alexander"}, "N N0CALL Bartholomew-"},
+			{"long first name", Call{Callsign: "N0CALL", First: "Bartholomew-Alexander"}, "N N0CALL Bartholomew-Alexander"},
 		} {
 			tc.call.TX, tc.call.Slot = true, 2
 			cmds, _, _ := nxBuild(c, nxCall(c, tc.call), 80, "MMDVM", map[string]string{})
@@ -293,7 +320,7 @@ func TestNxHang(t *testing.T) {
 		t.Errorf("TS1 hang:\n got %q\nwant %q", cmds, want)
 	}
 	// The other pages: "Listening" and their own status.
-	for mode, w := range map[string]string{"D-Star": "41", "YSF": "81", "P25": "101", "NXDN": "121", "EchoLink": "81"} {
+	for mode, w := range map[string]string{"D-Star": "41", "YSF": "81", "P25": "101", "NXDN": "121", "Echo test": "81"} {
 		call := Call{Callsign: "N0CALL", Mode: mode}
 		if mode == "P25" || mode == "NXDN" {
 			call.TG = 91
@@ -346,7 +373,7 @@ func TestNextionRunnerHang(t *testing.T) {
 	}
 	// Within the hang nothing more; at its end the idle page.
 	fx.written = nil
-	*now = now.Add(r.Hang - time.Millisecond)
+	*now = now.Add(DefaultNextionHang - time.Millisecond)
 	r.step(*now)
 	if len(fx.written) != 0 {
 		t.Errorf("during the hang: %q", fx.text())
@@ -370,7 +397,7 @@ func TestNextionRunnerHang(t *testing.T) {
 	src.set(func(s *fakeSource) { s.snap.Call = nil })
 	r.step(*now)
 	fx.written = nil
-	*now = now.Add(r.Hang / 2)
+	*now = now.Add(DefaultNextionHang / 2)
 	next := &Call{Callsign: "N2CALL", TG: 91, Slot: 2, TX: true}
 	src.set(func(s *fakeSource) { s.snap.Call = next })
 	r.step(*now)
@@ -457,7 +484,7 @@ func TestNextionRunnerCallAfterHang(t *testing.T) {
 	}
 	// The same caller on the same talk group within the hang.
 	fx.written = nil
-	*now = now.Add(r.Hang / 2)
+	*now = now.Add(DefaultNextionHang / 2)
 	src.set(func(s *fakeSource) { s.snap.Call = call })
 	r.step(*now)
 	got := strings.Join(fx.text(), "|")
@@ -516,14 +543,61 @@ func (f *lockedNx) Poll(p []byte) int    { f.mu.Lock(); defer f.mu.Unlock(); ret
 func (f *lockedNx) Close() error         { f.mu.Lock(); defer f.mu.Unlock(); return f.fakeNx.Close() }
 func (f *lockedNx) saw(s string) bool    { f.mu.Lock(); defer f.mu.Unlock(); return f.fakeNx.has(s) }
 
+// TestNextionRunnerHangSetting: the hang lasts as long as the settings say,
+// and a change of the setting is followed from the next call.
+func TestNextionRunnerHangSetting(t *testing.T) {
+	cfg := nxCfg()
+	cfg.Nextion.Hang = 5 * time.Second
+	src := newSource(cfg)
+	fx := &fakeNx{}
+	r, now := nxStepper(src, fx)
+	call := &Call{Callsign: "N1CALL", TG: 91, Slot: 2, TX: true}
+	src.set(func(s *fakeSource) { s.snap = Snapshot{Callsign: "N0CALL", Call: call} })
+	r.step(*now)
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	if !fx.has(`t2.txt="2 Listening"`) {
+		t.Fatalf("no hang: %q", fx.text())
+	}
+	fx.written = nil
+	*now = now.Add(5*time.Second - time.Millisecond)
+	r.step(*now)
+	if fx.has("page MMDVM") {
+		t.Errorf("idle before the 5 s hang ended: %q", fx.text())
+	}
+	*now = now.Add(time.Millisecond)
+	r.step(*now)
+	if !fx.has("page MMDVM") {
+		t.Errorf("not idle after the 5 s hang: %q", fx.text())
+	}
+	// 30 s from now on.
+	src.set(func(s *fakeSource) { s.cfg.Nextion.Hang = 30 * time.Second; s.snap.Call = call })
+	r.step(*now)
+	src.set(func(s *fakeSource) { s.snap.Call = nil })
+	r.step(*now)
+	fx.written = nil
+	*now = now.Add(30*time.Second - time.Millisecond)
+	r.step(*now)
+	if fx.has("page MMDVM") {
+		t.Errorf("idle before the 30 s hang ended: %q", fx.text())
+	}
+	*now = now.Add(time.Millisecond)
+	r.step(*now)
+	if !fx.has("page MMDVM") {
+		t.Errorf("not idle after the 30 s hang: %q", fx.text())
+	}
+}
+
 // TestNextionRunnerHangTimer: Run leaves the hang on time by itself, with no
 // tick or event to wake it.
 func TestNextionRunnerHangTimer(t *testing.T) {
-	src := newSource(nxCfg())
+	cfg := nxCfg()
+	cfg.Nextion.Hang = 20 * time.Millisecond
+	src := newSource(cfg)
 	fx := &lockedNx{}
 	r := NewNextionRunner(src, nil)
 	r.Open = func(NextionConfig, ModemSerial) (nxPort, error) { return fx, nil }
-	r.Tick, r.Hang = time.Hour, 20*time.Millisecond
+	r.Tick = time.Hour
 	src.set(func(s *fakeSource) {
 		s.snap = Snapshot{Callsign: "N0CALL", Call: &Call{Callsign: "N1CALL", TG: 91, Slot: 2, TX: true}}
 	})
@@ -632,7 +706,7 @@ func TestNextionRunner(t *testing.T) {
 	if !fx.has(`t0.txt="1 Listening"`) || fx.has("page MMDVM") {
 		t.Errorf("hang %q", fx.text())
 	}
-	*now = now.Add(r.Hang)
+	*now = now.Add(DefaultNextionHang)
 	r.step(*now)
 	if !fx.has("page MMDVM") || !fx.has("dim=20") {
 		t.Errorf("idle again %q", fx.text())
@@ -792,5 +866,165 @@ func TestNxIdleMode(t *testing.T) {
 		if got != c.want || len([]rune(got)) > nxPlaceLen {
 			t.Errorf("nxIdleMode(%q, %d) = %q, want %q", c.mode, c.tg, got, c.want)
 		}
+	}
+}
+
+// TestNxMap: each mode's page and boxes come from the map; the L3 status
+// numbers and the DMR page's own boxes only go with the layouts' own pages.
+func TestNxMap(t *testing.T) {
+	c := nxCfg().Nextion
+	c.Layout = LayoutL3
+	// The default ASL page: t0 the caller, t1 the node, no status numbers.
+	call := Call{Callsign: "N0CALL", Kind: NxAllStar, Mode: "AllStar", Dest: "2000", TX: true}
+	cmds, _, _ := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
+	want := []string{"page ASL", "dim=80", `t0.txt="N N0CALL"`, `t1.txt="2000"`}
+	if strings.Join(cmds, "|") != strings.Join(want, "|") {
+		t.Errorf("ASL call:\n got %q\nwant %q", cmds, want)
+	}
+	if h := nxHang(c, call); h.Page != "ASL" || h.Act != 0 || len(h.Cmds) != 1 || h.Cmds[0] != nxSet("t0", "Listening", 0) {
+		t.Errorf("ASL hang: %+v", h)
+	}
+	// Kind wins over the title; P25 and NXDN talk groups read "TG".
+	if p := nxCall(c, Call{Callsign: "N0CALL", Kind: NxNXDN, Mode: "something", Dest: "65000"}); p.Page != "NXDN" || !nxHasKey(p.Cmds, "t1") ||
+		p.Cmds[len(p.Cmds)-1] != nxSet("t1", "TG65000", 123) {
+		t.Errorf("NXDN dest: %+v", p)
+	}
+	// The owner's row: another page and boxes, the name too.
+	c.Pages = map[string]NextionPage{NxEchoLink: {Page: "Link", Caller: "t5", Dest: "t6", Name: "t7", Mode: "t8"}}
+	p := nxCall(c, Call{Callsign: "N0CALL", Name: "Pat", Kind: NxEchoLink, Mode: "EchoLink", Dest: "*ECHOTEST*"})
+	want = []string{`t5.txt="R N0CALL"`, `t7.txt="Pat"`, `t8.txt="EchoLink"`, `t6.txt="*ECHOTEST*"`}
+	var got []string
+	for _, k := range p.Cmds {
+		got = append(got, k.Text)
+	}
+	if p.Page != "Link" || p.Act != 0 || p.End != 0 || strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("own row: page %s act %d\n got %q\nwant %q", p.Page, p.Act, got, want)
+	}
+	// A stock page keeps its numbers for the boxes it has, whatever field
+	// is put in them.
+	c.Pages = map[string]NextionPage{NxM17: {Page: "YSF", Caller: "t0", Dest: "t2"}}
+	p = nxCall(c, Call{Callsign: "N0CALL", Kind: NxM17, Dest: "M17-123 B"})
+	if p.Act != 4 || p.Cmds[1] != nxSet("t2", "M17-123 B", 84) || p.Cmds[2] != nxSet("t1", "", 83) {
+		t.Errorf("M17 on YSF: %+v", p)
+	}
+	// DMR on its own page: no alias, no L3 details, no status numbers; with
+	// no TS1 boxes a TS1 call takes the TS2 boxes.
+	c.Pages = map[string]NextionPage{NxDMR: {Page: "DMR2", Caller: "t4", Dest: "t5"}}
+	call = Call{Callsign: "N0CALL", Name: "Pat Doe", TG: 91, Slot: 1, BothSlots: true}
+	cmds, page, sent := nxBuild(c, nxCall(c, call), 80, "MMDVM", map[string]string{})
+	want = []string{"MMDVM.status.val=0", "page DMR2", "dim=80", `t4.txt="2 R N0CALL Pat"`, `t5.txt="TG91"`}
+	if strings.Join(cmds, "|") != strings.Join(want[1:], "|") {
+		t.Errorf("own DMR row:\n got %q\nwant %q", cmds, want[1:])
+	}
+	cmds, _, _ = nxBuild(c, nxHang(c, call), 80, page, sent)
+	if strings.Join(cmds, "|") != `t4.txt="2 Listening"` {
+		t.Errorf("own DMR hang: %q", cmds)
+	}
+	// Every field has a box on any page; the city box takes the address as
+	// sent when nothing else is known and there is no address box.
+	c.Pages = map[string]NextionPage{NxYSF: {Page: "Fusion", Caller: "t0", Callsign: "t1", Name: "t2", First: "t3", City: "t4",
+		State: "t5", TGName: "t6", CountryCode: "t7", Country: "t8", Mode: "t9", Dest: "t10"}}
+	p = nxCall(c, Call{Callsign: "N0CALL", Name: "Pat Doe", Place: "Springfield, IL", Kind: NxYSF, Mode: "YSF", Dest: "AMERICA-LINK"})
+	got = nil
+	for _, k := range p.Cmds {
+		got = append(got, k.Text)
+	}
+	want = []string{`t0.txt="R N0CALL"`, `t1.txt="N0CALL"`, `t2.txt="Pat Doe"`, `t3.txt="Pat"`, `t4.txt="Springfield, IL"`, `t5.txt=""`,
+		`t6.txt=""`, `t7.txt=""`, `t8.txt=""`, `t9.txt="YSF"`, `t10.txt="AMERICA-LINK"`}
+	if p.Page != "Fusion" || p.Act != 0 || strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("every field:\n got %q\nwant %q", got, want)
+	}
+	c.Pages = map[string]NextionPage{NxYSF: {Page: "YSF", Caller: "t0", City: "t1", Place: "t2"}}
+	p = nxCall(c, Call{Callsign: "N0CALL", Place: "Springfield, IL", Kind: NxYSF})
+	if p.Cmds[1] != nxSet("t1", "", 83) || p.Cmds[2] != nxSet("t2", "Springfield, IL", 84) {
+		t.Errorf("city with an address box: %+v", p.Cmds)
+	}
+	// The L3 layout's DMR boxes on the owner's page: no status numbers, the
+	// TS1 boxes for a TS1 call.
+	c.Layout = LayoutL3
+	c.Pages = map[string]NextionPage{NxDMR: {Page: "D2", Caller: "t2", Dest: "t3", Alias: "t9", City: "t15",
+		Caller1: "t0", Dest1: "t1", First1: "t19", Alias1: "t8"}}
+	call = Call{Callsign: "N0CALL", Name: "Pat Doe", City: "Springfield", TG: 91, Slot: 1, BothSlots: true}
+	p = nxCall(c, call)
+	got = nil
+	for _, k := range p.Cmds {
+		got = append(got, k.Text)
+		if k.Act != 0 {
+			t.Errorf("own L3 DMR row: act %d on %s", k.Act, k.Key)
+		}
+	}
+	want = []string{`t0.txt="1 R N0CALL Pat"`, `t19.txt="Pat"`, `t15.txt="Springfield"`, `t1.txt="TG91"`, `t8.txt="R N0CALL Pat"`}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("own L3 DMR row:\n got %q\nwant %q", got, want)
+	}
+	if cl := nxClearSlot(c, 1); len(cl) != 2 || cl[0] != nxSet("t1", "", 0) || cl[1] != nxSet("t8", "", 0) {
+		t.Errorf("own L3 DMR clear: %+v", cl)
+	}
+}
+
+// TestNextionPagesFor: the L2 and L3 layouts' extra boxes.
+func TestNextionPagesFor(t *testing.T) {
+	for _, l := range NextionLayouts {
+		for k, p := range DefaultNextionPagesFor(l) {
+			if err := p.Check(k); err != nil {
+				t.Errorf("%s default %s: %v", l, k, err)
+			}
+		}
+	}
+	if d := DefaultNextionPagesFor(LayoutL2)[NxDMR]; d.Alias != "t9" || d.Alias1 != "t8" || d.City != "" {
+		t.Errorf("L2 DMR: %+v", d)
+	}
+	if d := DefaultNextionPagesFor(LayoutL3)[NxNXDN]; d.Callsign != "t18" || d.Name != "t19" {
+		t.Errorf("L3 NXDN: %+v", d)
+	}
+	if DefaultNextionPages[NxDMR].Alias != "" {
+		t.Error("the defaults were changed")
+	}
+}
+
+// TestNextionPageCheck: the names go into the instructions as they are.
+func TestNextionPageCheck(t *testing.T) {
+	for k, p := range DefaultNextionPages {
+		if err := p.Check(k); err != nil {
+			t.Errorf("default %s: %v", k, err)
+		}
+	}
+	if len(DefaultNextionPages) != len(NextionMapModes) {
+		t.Errorf("%d defaults for %d modes", len(DefaultNextionPages), len(NextionMapModes))
+	}
+	bad := map[string]NextionPage{
+		"dstar2":   {Page: "DStar", Caller: "t0"},
+		"ysf":      {Caller: "t0"},
+		"p25":      {Page: "P25"},
+		"nxdn":     {Page: "NX DN", Caller: "t0"},
+		"m17":      {Page: "M17", Caller: `t0.txt="x"`},
+		"allstar":  {Page: "ASL", Caller: "0t"},
+		"echolink": {Page: "ECL", Caller: "t0", Dest: "t0"},
+		"other":    {Page: "YSF", Caller: "t0", Caller1: "t3"},
+		"dmr":      {Page: "DMR", Caller: "t2", Dest1: "t1"},
+	}
+	for k, p := range bad {
+		if err := p.Check(k); err == nil {
+			t.Errorf("%s %+v: no error", k, p)
+		}
+	}
+	if err := (NextionPage{Page: strings.Repeat("p", 30), Caller: "t0"}).Check(NxYSF); err == nil {
+		t.Error("a 30 character page is taken")
+	}
+	if err := (NextionPage{Page: "9", Caller: "t_0", Name: "name1"}).Check(NxYSF); err != nil {
+		t.Errorf("page 9: %v", err)
+	}
+	for _, p := range []NextionPage{
+		{Page: "YSF", Caller: "t0", Alias: "t9"},
+		{Page: "YSF", Caller: "t0", First1: "t9"},
+		{Page: "YSF", Caller: "t0", Country: "t1", CountryCode: "t1"},
+		{Page: "YSF", Caller: "t0", TGName: "t 1"},
+	} {
+		if err := p.Check(NxYSF); err == nil {
+			t.Errorf("ysf %+v: no error", p)
+		}
+	}
+	if err := (NextionPage{Page: "DMR", Caller: "t2", Alias1: "t8"}).Check(NxDMR); err == nil {
+		t.Error("a TS1 alias with no TS1 caller is taken")
 	}
 }

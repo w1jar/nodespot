@@ -266,3 +266,24 @@ func TestBaseInitBuffer(t *testing.T) {
 		t.Fatalf("overflow %d, want 1", b.Overflow())
 	}
 }
+
+func TestNamesPerson(t *testing.T) {
+	for _, c := range []struct {
+		mode, call string
+		want       bool
+	}{
+		{BM, "N0CALL", true},
+		{"ysf", "N0CALL/P", true},
+		{AllStar, "N0CALL", false},  // a hub under someone's callsign
+		{EchoTest, "N0CALL", false}, // no one
+		{EchoLink, "N0CALL", true},  // one person on a PC or a phone
+		{EchoLink, "N0CALL-L", false},
+		{EchoLink, "N0CALL-R", false},
+		{EchoLink, "*EXAMPLE*", false},
+		{EchoLink, "", false},
+	} {
+		if got := NamesPerson(c.mode, c.call); got != c.want {
+			t.Errorf("NamesPerson(%q, %q) = %v", c.mode, c.call, got)
+		}
+	}
+}

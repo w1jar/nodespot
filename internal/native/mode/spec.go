@@ -256,6 +256,21 @@ type Env struct {
 	// from the downloaded talkgroup lists: "World-wide" for 91. Empty: the
 	// list does not know it. Nil: no lists.
 	TGName func(network, tg string) string
+	// IPSC3 finds the IPSC3 server at a master address (host name or IP, as
+	// typed): the downloaded directory and talkgroup lists, else the built-in
+	// servers (KnownIPSC3, no talkgroups). Nil: only the built-in servers.
+	IPSC3 func(host string) (IPSC3Server, bool)
+}
+
+// IPSC3Server finds the IPSC3 server at host through e.IPSC3, else among the
+// built-in servers.
+func (e Env) IPSC3Server(host string) (IPSC3Server, bool) {
+	if e.IPSC3 != nil {
+		if s, ok := e.IPSC3(host); ok {
+			return s, true
+		}
+	}
+	return KnownIPSC3Server(host)
 }
 
 // Hat is what a Homebrew master is told about the node's MMDVM hat in the

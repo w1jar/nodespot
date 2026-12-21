@@ -4,7 +4,7 @@
   import SerialSetup from './SerialSetup.svelte';
   import {
     CARRIER_FROM, COS_SOURCES, audioWarning, CTCSS_SOURCES, PTT_PINS, SA818_PORTS, autoPreset, canonicalPreset, carrierFrom, cosActiveLowFrom,
-    detectedLabel, findPreset, groupPresets, pickPreset, pinError, presetName, resolveInterface, usesUART, K4H818_RESETS, hasK4H818,
+    detectedLabel, findPreset, groupPresets, pickPreset, pinError, sa818PortError, presetName, resolveInterface, usesUART, K4H818_RESETS, hasK4H818,
   } from '../lib/radio';
   let { st = $bindable(), info, idPrefix = 'rp', onprogram, programming = false }: {
     st: Station; info: RadioInfo; idPrefix?: string;
@@ -29,8 +29,20 @@
   // The SA818's serial port. The Pi's serial port needs setting up once (turned on, the login screen off, a restart);
   // the guided steps show when the SA818 is on it: the PiHat preset, or a port choice that can be the Pi's.
   const portChoice = $derived(iface?.sa818Port || 'auto');
-  const customPort = $derived(SA818_PORTS.some((p) => p.value === portChoice) ? '' : portChoice);
-  const onUART = $derived(!!iface?.audio && iface.sa818 && (name === 'shari-pihat' || (usesUART(portChoice) && !(portChoice === 'auto' && info.serialBridge))));
+  const savedPort = $derived((st.radio.sa818Port ?? '').trim());
+  const isSA818 = $derived(!!iface?.audio && iface.sa818);
+  // "Other device…" stays chosen while the box is empty or being typed in; a saved path opens it by itself.
+  let otherPort = $state(false);
+  const showOther = $derived(otherPort || (!!savedPort && !SA818_PORTS.some((p) => p.value === savedPort.toLowerCase())));
+  const portSelect = $derived(showOther ? 'other' : ['usb', 'uart'].includes(savedPort.toLowerCase()) ? savedPort.toLowerCase() : '');
+  const ownPort = $derived(name === 'sa818' ? '' : (preset?.defaults.sa818Port ?? ''));
+  const ownLabel = $derived(SA818_PORTS.find((p) => p.value === ownPort)?.label ?? ownPort);
+  const portErr = $derived(sa818PortError(st.radio.sa818Port) || (showOther && !savedPort ? 'Type the device, such as /dev/ttyUSB1.' : ''));
+  function onPort(v: string) {
+    otherPort = v === 'other';
+    st.radio.sa818Port = otherPort ? (showOther ? st.radio.sa818Port : '') : v;
+  }
+  const onUART = $derived(isSA818 && (name === 'shari-pihat' || (usesUART(portChoice) && !(portChoice === 'auto' && info.serialBridge))));
   // The K4H818 boards: the module's serial port and how it is reset into setup mode (untested on hardware).
   const k4h = $derived(hasK4H818(iface));
   const k4Port = $derived(iface?.k4h818Port || 'auto');
@@ -56,22 +68,31 @@
     {#if warn32 && !onUART}<p class="mt-2 text-sm text-warn" role="alert" data-testid="audio-unsupported">{warn32}</p>{/if}
     {#if name !== 'mmdvm'}<p class="mt-1 text-xs text-muted" data-testid="detected">{found ? `Detected: ${found}${info.product ? ', ' + info.product : ''}` : 'No USB radio interface detected.'}{#if guess}{found ? '. ' : ' '}Looks like: {guess.title}.{/if}</p>{/if}
   </div>
-  {#if name === 'sa818' && iface?.audio}
+  {#if isSA818}
     <div class="grid max-w-2xl gap-3 sm:grid-cols-2">
       <div>
         <label class="label" for={id('port')}>SA818 serial port</label>
-        <select id={id('port')} class="input" value={portChoice} onchange={(e) => (st.radio.sa818Port = e.currentTarget.value)}>
-          {#each SA818_PORTS as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
-          {#if customPort}<option value={customPort}>{customPort}</option>{/if}
+        <select id={id('port')} class="input" value={portSelect} onchange={(e) => onPort(e.currentTarget.value)}>
+          <option value="">{name === 'sa818' ? SA818_PORTS[0]!.label : `Board default (${ownLabel})`}</option>
+          {#each SA818_PORTS.filter((p) => p.value !== 'auto') as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
+          <option value="other">Other device…</option>
         </select>
+        {#if showOther}
+          <label class="label mt-2" for={id('portdev')}>Device</label>
+          <input id={id('portdev')} class="input font-mono" value={st.radio.sa818Port ?? ''} oninput={(e) => (st.radio.sa818Port = e.currentTarget.value)} placeholder="/dev/ttyUSB1" autocomplete="off" spellcheck="false" />
+        {/if}
+        {#if portErr}<p class="mt-1 text-sm text-danger" role="alert" data-testid="sa818-port-error">{portErr}</p>{/if}
+        <p class="mt-1 text-xs text-muted">The SA818 is programmed on this port. Pick the device only if the automatic choice finds the wrong one, for example with two USB serial adapters.</p>
       </div>
-      <div>
-        <label class="label" for={id('carrier')}>Carrier polarity (carrierfrom)</label>
-        <select id={id('carrier')} class="input" value={carrierFrom(iface.cosActiveLow)} disabled={iface.cos === 'none' || iface.cos === 'always'} onchange={(e) => (st.radio.cosActiveLow = cosActiveLowFrom(e.currentTarget.value))}>
-          {#each CARRIER_FROM as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
-        </select>
-        <p class="mt-1 text-xs text-muted">As in AllStar's simpleusb: the level at the sound chip's input pin. If the node hears a carrier only when the channel is quiet, pick the other one.</p>
-      </div>
+      {#if name === 'sa818'}
+        <div>
+          <label class="label" for={id('carrier')}>Carrier polarity (carrierfrom)</label>
+          <select id={id('carrier')} class="input" value={carrierFrom(iface!.cosActiveLow)} disabled={iface!.cos === 'none' || iface!.cos === 'always'} onchange={(e) => (st.radio.cosActiveLow = cosActiveLowFrom(e.currentTarget.value))}>
+            {#each CARRIER_FROM as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
+          </select>
+          <p class="mt-1 text-xs text-muted">As in AllStar's simpleusb: the level at the sound chip's input pin. If the node hears a carrier only when the channel is quiet, pick the other one.</p>
+        </div>
+      {/if}
     </div>
   {/if}
   {#if k4h}

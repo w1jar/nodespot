@@ -28,6 +28,7 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/dv/dstar"
 	proto "github.com/w1jar/nodespot/internal/dv/m17"
+	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
 const (
@@ -122,12 +123,14 @@ const (
 )
 
 // TGModes are the talkgroup lists, after Modes in the status.
-var TGModes = []string{ModeBMTG, ModeTGIFTG, ModeBeaconTG}
+var TGModes = []string{ModeBMTG, ModeTGIFTG, ModeBeaconTG, ModeIPSC3}
 
 // allModes is Modes then TGModes.
 var allModes = append(append([]string{}, Modes...), TGModes...)
 
-func isTG(mode string) bool { return mode == ModeBMTG || mode == ModeTGIFTG || mode == ModeBeaconTG }
+func isTG(mode string) bool {
+	return mode == ModeBMTG || mode == ModeTGIFTG || mode == ModeBeaconTG || mode == ModeIPSC3
+}
 
 var files = map[string]string{
 	"dmr":  "DMR_Hosts.txt",
@@ -144,10 +147,12 @@ var files = map[string]string{
 	ModeTGIFTG: "TGIF_Talkgroups.json",
 	// The Beacon room list is the guide page as served (HTML).
 	ModeBeaconTG: "Beacon_Rooms.html",
+	// The IPSC3 servers and their talkgroups: a compact JSON file made by the node.
+	ModeIPSC3: "IPSC3_Servers.json",
 }
 
 // ValidMode reports whether m is one of dmr, ysf, p25, nxdn, m17, dplus,
-// dextra, dcs, bmtg, tgiftg, beacontg.
+// dextra, dcs, bmtg, tgiftg, beacontg, ipsc3.
 func ValidMode(m string) bool { _, ok := files[m]; return ok }
 
 var (
@@ -198,8 +203,12 @@ type Options struct {
 	// BeaconPoll is how often the Beacon schedule is looked at (default
 	// one minute).
 	BeaconPoll time.Duration
+	// IPSC3ViewURL overrides where a server'"'"'s own API (its ipsc3view
+	// document) is downloaded from, given the server's host name. Nil:
+	// https://<host>/api/ipsc3view.
+	IPSC3ViewURL func(host string) string
 	// TGURLs overrides where the talkgroup lists are downloaded from (keys
-	// ModeBMTG, ModeTGIFTG, ModeBeaconTG). Without an entry the real URL is used, except
+	// ModeBMTG, ModeTGIFTG, ModeBeaconTG, ModeIPSC3). Without an entry the real URL is used, except
 	// when the base URL is overridden (a mirror, a test server): then
 	// the talkgroup list is not downloaded.
 	TGURLs map[string]string
@@ -236,7 +245,8 @@ type loaded struct {
 	items []Item
 	etag  string
 	once  sync.Once
-	byNum map[string]string // talkgroup lists: number to name, built on first lookup
+	byNum map[string]string  // talkgroup lists: number to name, built on first lookup
+	ipsc3 []mode.IPSC3Server // the IPSC3 list: the servers
 }
 
 // Manager downloads the lists on a schedule and serves lookups from them.
@@ -324,6 +334,8 @@ func (m *Manager) tgURL(mode string) string {
 		return BMTalkgroupsURL
 	case ModeBeaconTG:
 		return BeaconRoomsURL
+	case ModeIPSC3:
+		return IPSC3DirectoryURL
 	}
 	return TGIFTalkgroupsURL
 }
@@ -331,6 +343,14 @@ func (m *Manager) tgURL(mode string) string {
 // load parses data into a list; it has to hold at least one entry.
 func load(mode string, data []byte) (*loaded, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	if mode == ModeIPSC3 {
+		servers := ParseIPSC3Servers(data)
+		if len(servers) == 0 {
+			return nil, errors.New("the list has no usable entries")
+		}
+		sum := sha256.Sum256(data)
+		return &loaded{items: ipsc3Items(servers), etag: hex.EncodeToString(sum[:8]), ipsc3: servers}, nil
+	}
 	items := parse(mode, data)
 	if len(items) == 0 {
 		return nil, errors.New("the list has no usable entries")
@@ -748,6 +768,9 @@ func (m *Manager) fetch(ctx context.Context, mode string, force bool) error {
 		}
 	}
 
+	if mode == ModeIPSC3 {
+		return m.fetchIPSC3(ctx)
+	}
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
 	u := m.baseURL() + files[mode]

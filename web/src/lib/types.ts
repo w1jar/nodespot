@@ -510,7 +510,17 @@ export interface NextionConfig {
   layout?: string;
   /** 0 to 100: during a call, and while idle. */
   brightness?: number; idleBrightness?: number;
+  /** 1 to 600 (default 20): how long "Listening" stays after a call. */
+  hangSeconds?: number;
   clock?: boolean;
+  /** Where each mode's calls go on the screen, keyed by mode (dstar, dmr, ysf, p25, nxdn, m17, allstar, echolink, other). A mode absent here uses the default; a row is taken whole. */
+  pages?: Record<string, NextionPage>;
+}
+/** One mode's page on a Nextion screen: the page name and the text boxes (t0, t1, ...) for each field. Empty means the page has no such box. alias and the TS1 boxes (…1) are DMR's alone. */
+export interface NextionPage {
+  page: string; caller: string; callsign?: string; name?: string; first?: string; place?: string;
+  city?: string; state?: string; country?: string; countryCode?: string; dest?: string; tgName?: string; mode?: string;
+  alias?: string; caller1?: string; first1?: string; dest1?: string; alias1?: string;
 }
 /** The display (station.display): the small I2C OLED or a Nextion screen. Unset values take the defaults: off, an OLED, ssd1306, bus 1, address 0x3c, medium brightness, no idle dimming. */
 export interface DisplayConfig {
@@ -626,6 +636,10 @@ export interface Heard {
   /** Received quality of an RF call on the hat, as fractions (0.008 is 0.8 %). */ ber?: number; loss?: number;
 }
 
+/** One talkgroup of an IPSC3 server (GET /api/ipsc3). */
+export interface IPSC3Talkgroup { tg: number; name?: string; slot?: number; /** The server's call channel: sent without a link. */ static?: boolean; /** Can be heard, not talked on. */ listenOnly?: boolean; /** Seconds a linked talkgroup stays with no voice on it (absent: unknown). */ campTimeout?: number }
+/** An IPSC3 server (GET /api/ipsc3): `hosts` are the names and addresses it is reached at, `talkgroups` are empty until the list is downloaded. */
+export interface IPSC3Server { id: string; name: string; hosts: string[]; talkgroups?: IPSC3Talkgroup[] }
 /** A reflector or master of GET /api/hostlists. */
 export interface HostItem { value: string; name: string; detail?: string; address: string; port: number; password?: string }
 export interface HostList { mode: string; items: HostItem[]; truncated?: boolean; etag: string }

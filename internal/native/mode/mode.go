@@ -13,6 +13,7 @@ package mode
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -353,4 +354,20 @@ type Muter interface {
 // goroutine until ctx ends (the settings changed or the node stops).
 type Background interface {
 	RunBackground(ctx context.Context)
+}
+
+// NamesPerson reports whether a talker of mode m with callsign call is the
+// person speaking, so the callsign's owner may be named from a callsign list
+// (radioid.net, hamdb.org). An AllStar node is usually a hub under someone's
+// callsign and the echo test is no one. On EchoLink only a plain callsign is
+// one person (on a PC or a phone): a link (-L), a repeater (-R) or a
+// conference (*NAME*) carries whoever talks through it, not its owner.
+func NamesPerson(m, call string) bool {
+	switch m {
+	case AllStar, EchoTest:
+		return false
+	case EchoLink:
+		return call != "" && !strings.ContainsAny(call, "-*/ ")
+	}
+	return true
 }

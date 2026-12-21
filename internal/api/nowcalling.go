@@ -40,7 +40,8 @@ func (s *Server) initNowCalling() {
 // the radioid.net list is never consulted for it (a node's callsign is not
 // a person). Every other caller gets name and place from the radioid.net
 // list, by DMR ID when the network sent one, else by callsign, and then
-// from the cache of hamdb.org. A talkgroup gets its name from the
+// from the cache of hamdb.org (an EchoLink caller only when it is a plain
+// callsign). A talkgroup gets its name from the
 // favorites of the mode.
 func (s *Server) ncResolve(c *nowcalling.Call) {
 	if c.Kind == mode.AllStar {
@@ -53,7 +54,9 @@ func (s *Server) ncResolve(c *nowcalling.Call) {
 		return
 	}
 	c.TargetName = s.ncTargetName(c.Kind, c.Target)
-	if c.Kind == mode.EchoTest {
+	// The echo test is no one, and an EchoLink link, repeater or conference
+	// is not the person speaking through it (mode.NamesPerson).
+	if !mode.NamesPerson(c.Kind, c.Call) {
 		return
 	}
 	var u radioid.User
@@ -78,8 +81,8 @@ func (s *Server) ncResolve(c *nowcalling.Call) {
 	c.Location = ""
 }
 
-// baseCall strips an EchoLink suffix ("-L", "-R") and a portable or SSID
-// part ("/P", "-7") from a callsign for a list lookup.
+// baseCall strips a portable or SSID part ("/P", "-7") from a callsign for
+// a list lookup.
 func baseCall(call string) string {
 	if i := strings.IndexAny(call, "-/ "); i > 0 {
 		return call[:i]
@@ -92,7 +95,7 @@ func baseCall(call string) string {
 // callsign that is not cached is queued and found by hamdbChanged later.
 // Reports whether the call changed.
 func (s *Server) ncHamDB(c *nowcalling.Call) bool {
-	if s.d.HamDB == nil || c.Call == "" || c.Kind == mode.AllStar || c.Kind == mode.EchoTest {
+	if s.d.HamDB == nil || c.Call == "" || !mode.NamesPerson(c.Kind, c.Call) {
 		return false
 	}
 	in, ok := s.d.HamDB.Lookup(baseCall(c.Call))

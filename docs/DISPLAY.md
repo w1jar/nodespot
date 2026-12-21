@@ -3,9 +3,9 @@
 nodespot-node can drive a small status display. The OLED is tested on an MMDVM hat; the Nextion screen is not tested yet. Both show the same information.
 
 - **Idle:** the callsign, the time, the mode and the node's IP address.
-- **During a call:** the callsign of the talker, the name and place, the talkgroup and slot, and RX (heard from the radio) or TX (heard from the network). A DMR call often arrives with only a DMR ID: nodespot-node looks it up in the radioid.net list that the web app downloads (the same list "Now calling" uses) and shows the callsign, name and place. It only reads that file, `/var/lib/nodespot/user.csv` (option `-radioid`, `-radioid ""` turns it off), and never uses the network for it. The package makes that one file readable for it (the list is public data; the directory can not be listed by other users and the database stays private). With no entry, or no readable list, the DMR ID is shown as the callsign.
+- **During a call:** the callsign of the talker, the name and place, the talkgroup and slot, and RX (heard from the radio) or TX (heard from the network). A DMR call often arrives with only a DMR ID: nodespot-node looks it up in the radioid.net list that the web app downloads (the same list "Now calling" uses) and shows the callsign, name and place. It only reads that file, `/var/lib/nodespot/user.csv` (option `-radioid`, `-radioid ""` turns it off), and never uses the network for it. The package makes that one file readable for it (the list is public data; the directory can not be listed by other users and the database stays private). With no entry, or no readable list, the DMR ID is shown as the callsign. A caller the list does not know (most YSF, P25, NXDN, M17 and EchoLink callers have no DMR ID) is looked up by callsign in the web app's hamdb.org cache, `/var/lib/nodespot/hamdb-cache.json` (option `-hamdb`, `-hamdb ""` turns it off), for the name, first name, city, state and country. The node only reads that file too and never asks hamdb.org itself: the web app asks about the callsigns it hears (see docs/API.md "hamdb.org lookup"), and the answer is on the screen within about 10 s, during the call when it is still going on. A callsign hamdb.org does not know, or any while "Look up callsigns on hamdb.org" is off, shows as sent. An AllStar node (usually a hub under someone's callsign) and an EchoLink link (`-L`), repeater (`-R`) or conference (`*NAME*`) are never looked up in either list: whoever talks through them is not their owner. A plain EchoLink callsign is one person on a PC or a phone and is looked up. On AllStar the node only knows which linked node keyed up, not who spoke: the call shows the node's callsign from the AllStar node list the web app downloads, `/var/lib/nodespot/astdb.txt` (option `-astdb`, `-astdb ""` turns it off), and the node's description and location as the name and place (the node's own listing, not a person); the destination stays the node number. The node looks up only the nodes it hears, in the background, so the callsign is there a moment after the call starts; a node the list does not have shows as its number.
 
-Settings are in **Settings > Station > Radio > Display** (with its own Save). Everything applies as soon as it is saved, without a restart: changing the chip, bus, address, port or speed closes the old connection and opens the new one. The card shows whether the display was found and the reason when not. "Show test pattern" (OLED) or "Show test message" (Nextion) shows a test for about 10 seconds; the display must be on and saved first.
+Settings are in **Settings > Station > Display** (with its own Save; the Nextion page map is the **Nextion pages** card under it, with its own Save). Everything applies as soon as it is saved, without a restart: changing the chip, bus, address, port or speed closes the old connection and opens the new one. The card shows whether the display was found and the reason when not. "Show test pattern" (OLED) or "Show test message" (Nextion) shows a test for about 10 seconds; the display must be on and saved first.
 
 Config (`station.display` in `node.json`):
 
@@ -18,7 +18,7 @@ Config (`station.display` in `node.json`):
     "rotate180": false, "brightness": "medium", "invert": false,
     "idleMinutes": 10, "idleAction": "dim",
     "nextion": { "port": "modem", "baud": 9600, "layout": "standard",
-                 "brightness": 50, "idleBrightness": 20, "clock": true }
+                 "brightness": 50, "idleBrightness": 20, "hangSeconds": 20, "clock": true }
   }
 }
 ```
@@ -100,18 +100,21 @@ Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file
 
 ### What is sent
 
-Every instruction ends with three `0xFF` bytes. When the connection opens **nodespot** sends an empty instruction, then `bkcmd=0` (no replies; whatever the screen sends is read and dropped), and for `l3` status 0.
+Every instruction ends with three `0xFF` bytes. Each text is sent whole, up to 64 characters (the country code, 3); the quote, the backslash and control characters are left out, since they would end the instruction. The layout's box cuts the text at its own length (its `txt_maxl`, set in the layout file), so a layout with a longer or two-line box shows more. When the connection opens **nodespot** sends an empty instruction, then `bkcmd=0` (no replies; whatever the screen sends is read and dropped), and for `l3` status 0.
+
+With the default [Nextion pages](#nextion-pages):
 
 | Page | When | Boxes |
 | --- | --- | --- |
 | `MMDVM` | idle | `t2` date and time, `t1` status, `t0` callsign, `t3` address (or `(ip unknown)`), `t30` and `t32` the frequencies and `t20` to `t22`, `cpuload` (`?`, **nodespot** has no value for them), `t31` the mode and talk group (the layout's box for the place, which holds 20 characters; there is no box for the mode; when the line is longer, "BrandMeister" becomes "BM" and another name is cut, so the talk group stays whole: "BM TG 313136"); `l3` also `t4` callsign and `t5` |
-| `DMR` | a DMR call | TS2: `t2` ("2 R CALL"), `t3` ("TG91"), alias `t9`; TS1: `t0`, `t1`, alias `t8`. A simplex hat (and a node without a hat) is on TS2, as hotspot software shows it; only a duplex hat's calls on TS1 use the TS1 boxes. The other slot's boxes are left as they are. `l3`: the caller line ends with the first name ("2 N CALL Pat"), `t13` callsign, `t14` first name (`t19` on TS1), `t15` city, `t16` state (the region outside the USA), `t17` country, `t202` the country's three letter code ("USA"), `t11` the talk group's name from the talkgroup lists. The alias box (`l2` and `l3`) gets "N N0CALL Pat": the direction letter ("N" from the network, "R" from the radio) and a space, as MMDVMHost sends it, so a layout that strips the first two characters gets the alias. **nodespot** does not decode the talker alias the caller's radio sends, so the alias is the callsign and the caller's first name from the RadioID list, when known (with no first name, the callsign alone). The details come from the RadioID list; when it does not know the caller, `t15` has the place the network sent, if any |
+| `DMR` | a DMR call | TS2: `t2` ("2 R CALL"), `t3` ("TG91"), alias `t9`; TS1: `t0`, `t1`, alias `t8`. A simplex hat (and a node without a hat) is on TS2, as hotspot software shows it; only a duplex hat's calls on TS1 use the TS1 boxes. The other slot's boxes are left as they are. `l3`: the caller line ends with the first name ("2 N CALL Pat"), `t13` callsign, `t14` first name (`t19` on TS1), `t15` city, `t16` state (the region outside the USA), `t17` country, `t202` the country's three letter code ("USA"), `t11` the talk group's name from the talkgroup lists. The alias box (`l2` and `l3`) gets "N N0CALL Pat": the direction letter ("N" from the network, "R" from the radio) and a space, as MMDVMHost sends it, so a layout that strips the first two characters gets the alias. **nodespot** does not decode the talker alias the caller's radio sends, so the alias is the callsign and the caller's first name from the RadioID list, when known (with no first name, the callsign alone). The details come from the RadioID list, else the hamdb.org cache; when neither knows the caller, `t15` has the place the network sent, if any |
 | `DStar`, `P25`, `NXDN` | a call in that mode | `t0` caller; `P25` and `NXDN` also `t1` ("TG91"); `l3` NXDN also `t18` callsign and `t19` name |
-| `YSF` | a YSF call, and any mode without a page of its own | `t0` caller; `t1` (the DG-ID box, shows the mode name for modes without a page) |
+| `M17`, `ASL`, `ECL` | an M17, AllStar or EchoLink call | `t0` caller, `t1` destination (the reflector, the AllStar node, the EchoLink node) |
+| `YSF` | a YSF call, and the echo test and any other mode | `t0` caller; `t1` (the DG-ID box, shows the mode name for the other modes) |
 
 "R" is a call from the radio towards the network, "N" a call from the network to the radio. Only fields that changed are sent.
 
-"Listening" is never written during a call. When a call ends, its page shows "Listening" in the call's caller box for 2 s (the hang), as MMDVMHost does at the end of a call: "2 Listening" in `t2` for a DMR call on TS2 (`t0` "1 Listening" on TS1), "Listening" in `t0` on the other pages. Then the idle page follows. A layout's own script can act on the "Listening", for example to make a last heard line from the call: the `l3` layout makes one from `t2` and one from the alias box. So the other boxes keep the call through the hang (MMDVMHost clears the talk group and alias boxes after the "Listening"; here the idle page clears them). When a duplex hat's call moves to the other slot with no pause, the old slot gets its "Listening" and its talk group and alias boxes are cleared after the new call is written. For DMR, `l3` gets the call-end status number (72 on TS2, 64 on TS1) before the "Listening" and its status number (69 or 61); on the other pages the "Listening" status number (41 D-Star, 81 YSF, 101 P25, 121 NXDN) is the call's end. A new call during the hang takes the page back and writes all its boxes again, changed or not, as MMDVMHost writes every call: the layout's script may have cleared some at the "Listening" (a flag script clears the talk group and country boxes). The hang only changes the screen and never keys the radio. A layout's script that checks `t2` on a Nextion timer (400 ms by default) sees the "Listening" and can act on it. A layout that shows the caller's flag finds it with its own script, from the callsign; **nodespot** sends nothing for it.
+"Listening" is never written during a call. When a call ends, its page shows "Listening" in the call's caller box for the hang time, 20 s by default (**Listening hang** in the Nextion settings, `hangSeconds`, 1 to 600), as MMDVMHost does at the end of a call: "2 Listening" in `t2` for a DMR call on TS2 (`t0` "1 Listening" on TS1), "Listening" in `t0` on the other pages. Then the idle page follows. A layout's own script can act on the "Listening", for example to make a last heard line from the call: the `l3` layout makes one from `t2` and one from the alias box. So the other boxes keep the call through the hang (MMDVMHost clears the talk group and alias boxes after the "Listening"; here the idle page clears them). When a duplex hat's call moves to the other slot with no pause, the old slot gets its "Listening" and its talk group and alias boxes are cleared after the new call is written. For DMR, `l3` gets the call-end status number (72 on TS2, 64 on TS1) before the "Listening" and its status number (69 or 61); on the other pages the "Listening" status number (41 D-Star, 81 YSF, 101 P25, 121 NXDN) is the call's end. A new call during the hang takes the page back and writes all its boxes again, changed or not, as MMDVMHost writes every call: the layout's script may have cleared some at the "Listening" (a flag script clears the talk group and country boxes). The hang only changes the screen and never keys the radio. A layout's script that checks `t2` on a Nextion timer (400 ms by default) sees the "Listening" and can act on it. A layout that shows the caller's flag finds it with its own script, from the callsign; **nodespot** sends nothing for it.
 
 ```
 MMDVM page (idle)            DMR page (call)               YSF page (call)
@@ -122,13 +125,55 @@ MMDVM page (idle)            DMR page (call)               YSF page (call)
 +--------------------+       +--------------------+        +--------------------+
 ```
 
+### Nextion pages
+
+Which page of the layout each mode's calls go to, and which text box gets each field of the call, is set in the **Nextion pages** card of **Settings > Station > Display**. A row of buttons picks the mode (D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and "Other modes", which is the echo test and any call heard with no mode); a dot marks a mode changed from the defaults, and a red button a mode with a problem. Each mode has its page and a box for each field, in three groups:
+
+- **Caller:** the caller line ("R N0CALL"), the callsign alone, the name ("Pat Doe") and the first name ("Pat").
+- **Address:** the address on one line ("City, ST", as the network or the lists give it), and the city, state, country and the country's three letter code ("USA") apart. With no city, state or country known, the city box gets the address the network sent, when there is no address box.
+- **Call:** the destination (the talk group as `TG91`, the AllStar node, the EchoLink node or the reflector), the talk group's name from the talkgroup lists, the mode's name (for a page shared by several modes, such as "EchoLink"), and for DMR the talker alias.
+
+DMR also has TS1 boxes (a duplex hat's second slot): caller line, first name, destination and talker alias; with no TS1 caller line box, a TS1 call uses the TS2 boxes. Leave a box empty when the page has none. A layout without M17, ASL and ECL pages can point those modes at another page, such as `YSF`. Each mode has its own Reset, and **Reset to defaults** resets them all; both are saved when you press Save.
+
+The defaults depend on the layout chosen in the display card:
+
+| Mode | Page | Caller line | Destination | Other |
+| --- | --- | --- | --- | --- |
+| D-Star | `DStar` | `t0` | | |
+| DMR | `DMR` | `t2` | `t3` | TS1: caller line `t0`, destination `t1`. `l2` and `l3`: talker alias `t9` (TS1 `t8`). `l3`: callsign `t13`, first name `t14` (TS1 `t19`), city `t15`, state `t16`, country `t17`, country code `t202`, talk group name `t11` |
+| YSF | `YSF` | `t0` | | |
+| P25 | `P25` | `t0` | `t1` | |
+| NXDN | `NXDN` | `t0` | `t1` | `l3`: callsign `t18`, name `t19` |
+| M17 | `M17` | `t0` | `t1` | |
+| AllStar | `ASL` | `t0` | `t1` | |
+| EchoLink | `ECL` | `t0` | `t1` | |
+| Other modes | `YSF` | `t0` | | mode name `t1` |
+
+Only the rows that differ from the defaults are saved, in `station.display.nextion.pages`, keyed by mode (`dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`, `allstar`, `echolink`, `other`). A mode that is not there uses the default of the layout; a row is taken whole, so a saved row does not inherit boxes from the default.
+
+```json
+"display": {
+  "type": "nextion",
+  "nextion": {
+    "port": "modem",
+    "pages": {
+      "allstar": {"page": "ASL", "caller": "t0", "dest": "t1"}
+    }
+  }
+}
+```
+
+Fields of a row: `page` (the layout's page name), `caller` (the caller line, "R N0CALL" from the radio or "N N0CALL" from the network), `callsign`, `name`, `first` (the first name), `place` (the address on one line), `city`, `state`, `country`, `countryCode`, `dest` (the destination), `tgName` (the talk group's name), `mode` (the mode's name), and for DMR `alias` (the talker alias) and the TS1 boxes `caller1`, `first1`, `dest1` and `alias1`. `page` and `caller` are required; page and box names are 1 to 29 letters, digits or `_`, and box names start with a letter; a box can be used once in a row; only DMR has the alias and TS1 boxes, and the TS1 boxes need `caller1`. The node refuses a save with a row that breaks these rules. Every box of the row is written with each call, empty when the field is not known, so nothing of the call before stays.
+
+The L3 status numbers are sent only on the MMDVMHost layouts' own pages (`DStar`, `DMR`, `YSF`, `P25`, `NXDN`), not on pages you point a mode at. On the `l2` layout the talker alias box also gets its color and font size.
+
 ### Through the modem
 
 The hat's serial port is reached with the MMDVM `SERIAL_DATA` command (`0x80`): a frame `0xE0, length, 0x80` and the screen's bytes, with the same command coming back for what the screen sends. **nodespot** keeps the frames small (48 bytes) and spaces them, so voice is not delayed.
 
 ### Not done
 
-- The DMR talker alias (the text the caller's radio sends): it is not decoded, so the alias boxes show the direction letter and a space, then the callsign and the caller's first name from the RadioID list when known.
+- The DMR talker alias (the text the caller's radio sends): it is not decoded, so the alias boxes show the direction letter and a space, then the callsign and the caller's first name from the RadioID list (or the hamdb.org cache) when known.
 - The other pages and fields of the layouts: FM, POCSAG, last heard lists, menus, the modes and networks indicators, disk free, CPU temperature and load, sleep, the screen's own clock, the buttons (the commands the L2 and L3 layouts send, which start with `0x2A`).
 - The L3 layout waits for the screen's reply after each click, so its script sees the fields before the next change. Replies are off here, so a quick succession of calls can overwrite fields before the script has run.
 

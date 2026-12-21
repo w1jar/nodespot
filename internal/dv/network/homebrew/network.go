@@ -127,6 +127,32 @@ type Net struct {
 	arb     bool
 	hangFor time.Duration
 
+	// ipsc3 is the ipsc3 option: the master is IPSC3 (ipsc3.go). camps is
+	// the talkgroup linked per rx index, campTO the link timeout of each
+	// talkgroup (SetCampTimeouts), linkGap the pause after a key-up
+	// (LinkGap), keyEnd when the last key-up on each rx index ended and now
+	// the clock (tests).
+	ipsc3   bool
+	camps   [3]campState
+	campTO  func(tg uint32) time.Duration
+	linkGap time.Duration
+	keyEnd  [3]time.Time
+	now     func() time.Time
+	// fresh marks, per rx index, a tune made while not logged in or before
+	// relink() has run (IPSC3) that changes the link: the operator's own.
+	// relink() sends it as Tune would (TG 400 and a private call are keyed,
+	// a lapsed link is linked again), not as a link carried over from before
+	// the login. A tune to the talkgroup still linked is carried over.
+	fresh [3]bool
+	// linking is true from the login until relink() has taken the targets
+	// (guarded by mu). On IPSC3 a tune in between only records its target:
+	// relink() is the one sender of every slot's tune after a login, so a
+	// tune at the login is keyed once and a talkgroup it replaced not at all.
+	linking bool
+	// loginN counts the logins: a link keyed or heard on this session
+	// (campState.login) is up, and relink() does not key it again.
+	loginN uint64
+
 	relogin chan struct{} // a planned reconnect (DMR - Other retune), capacity 1
 	settle  chan struct{} // open while a planned reconnect is not yet linked again (guarded by mu)
 
@@ -286,10 +312,18 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 		n.opts = o["options"]
 	}
 	n.kerchunk = optBool(o, "tune_kerchunk", true)
-	if n.mode == ctl.ModeBeacon {
+	n.ipsc3 = n.mode == ctl.ModeDMR && optBool(o, "ipsc3", false)
+	unlinkTG := 4000
+	if n.mode == ctl.ModeBeacon || n.ipsc3 {
+		// Beacon and IPSC3 take a key-up for a transmission only with voice
+		// frames in it (IPSC3: a header and terminator may not link).
 		n.kcSilence = optInt(o, "keyup_frames", BeaconKeyUpFrames)
 	}
-	n.unlinkTG = uint32(optInt(o, "unlink_tg", 4000))
+	if n.ipsc3 {
+		unlinkTG = 400 // IPSC3's hangup; 4000 is "not a valid talkgroup" there
+		n.linkGap = LinkGap
+	}
+	n.unlinkTG = uint32(optInt(o, "unlink_tg", unlinkTG))
 	n.pingEvery = optMS(o, "ping_interval_ms", 5000)
 	n.stepTO = optMS(o, "login_timeout_ms", 5000)
 	n.bkMin = optMS(o, "backoff_min_ms", 1000)
@@ -504,7 +538,7 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 			_ = n.send(n.idPkt("RPTCL"))
 		}
 		n.mu.Lock()
-		n.conn, n.ready = nil, false
+		n.conn, n.ready, n.linking = nil, false, false
 		n.txCall = nil
 		n.hang = [3]hangTG{}
 		n.mu.Unlock()
@@ -565,7 +599,8 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 				if st == stReady {
 					ok = true
 					n.mu.Lock()
-					n.ready = true
+					n.ready, n.linking = true, true
+					n.loginN++
 					// a new session: the master has no dynamic talkgroup left
 					n.gone = [3]goneTG{}
 					n.unwanted = [3]map[uint32]bool{}
@@ -703,6 +738,11 @@ func (n *Net) kerchunkTo(tg uint32, slot int, private bool) error {
 	// counter and their frames interleave on the wire.
 	n.kcMu.Lock()
 	defer n.kcMu.Unlock()
+	return n.kerchunkHeld(tg, slot, private)
+}
+
+// kerchunkHeld is kerchunkTo with kcMu held by the caller.
+func (n *Net) kerchunkHeld(tg uint32, slot int, private bool) error {
 	n.mu.Lock()
 	if err := n.failIfNotReady(); err != nil {
 		n.mu.Unlock()
@@ -713,6 +753,7 @@ func (n *Net) kerchunkTo(tg uint32, slot int, private bool) error {
 		src = n.rid
 	}
 	tx := n.newTXLocked(0, src, tg, private)
+	n.keyedLocked(slot, tg, private)
 	n.mu.Unlock()
 	n.trace("beacon key-up dst=%d slot=%d src=%d private=%t unlink=%t", tg, slot, src, private, tg == n.unlinkTG && !private)
 	if err := n.sendFrames(*tx, slot, tx.tx.Start()); err != nil {
@@ -723,39 +764,90 @@ func (n *Net) kerchunkTo(tg uint32, slot int, private bool) error {
 			return err
 		}
 	}
-	return n.sendFrames(*tx, slot, tx.tx.End())
+	err := n.sendFrames(*tx, slot, tx.tx.End())
+	if n.ipsc3 {
+		n.mu.Lock()
+		n.keyEnd[n.rxKey(slot)] = n.clock()
+		n.mu.Unlock()
+	}
+	return err
 }
 
 // relink re-applies the tuned TG after a (re)login: the master forgets
-// dynamic TGs when the session ends.
+// dynamic TGs when the session ends. It runs once per login: the first
+// relink() after it takes the targets, and a later one (a login that ended
+// before its relink ran) does nothing. On IPSC3 it is the one sender of the
+// tunes after a login (linking): it holds kcMu from taking the targets to
+// its last key-up, so a tune made after it took them is keyed after them.
 func (n *Net) relink() {
 	defer n.settled()
-	type link struct {
-		t    ctl.Target
-		slot int
+	type key struct {
+		tg      uint32
+		slot    int
+		private bool
 	}
-	var links []link
+	n.kcMu.Lock()
+	defer n.kcMu.Unlock()
 	n.mu.Lock()
+	if !n.linking {
+		n.mu.Unlock()
+		return
+	}
+	n.linking = false
+	var links []ctl.Target
 	if n.dualSlot {
 		for s := 1; s <= 2; s++ {
 			if t := n.slotT[s]; t != nil {
-				links = append(links, link{*t, s})
+				tt := *t
+				tt.Slot = s
+				links = append(links, tt)
 			}
 		}
 	}
 	if len(links) == 0 && n.target != nil {
-		links = append(links, link{*n.target, n.slot})
+		tt := *n.target
+		tt.Slot = n.slot
+		links = append(links, tt)
 	}
-	sts := n.statics
-	n.mu.Unlock()
-	if !n.kerchunk {
-		return
-	}
-	for _, l := range links {
-		if l.t.Private || !sts.Has(l.slot, l.t.TG) {
-			_ = n.kerchunkTo(l.t.TG, l.slot, l.t.Private)
+	var keys []key
+	if n.kerchunk {
+		for _, t := range links {
+			tg, private := n.relinkTGLocked(t.Slot, t, n.fresh[n.rxKey(t.Slot)])
+			if tg == 0 {
+				continue
+			}
+			// Counted keyed now, so a tune or call made before the key-up
+			// goes out does not key it again.
+			n.keyedLocked(t.Slot, tg, private)
+			keys = append(keys, key{tg, t.Slot, private})
 		}
 	}
+	n.fresh = [3]bool{}
+	n.mu.Unlock()
+	for _, k := range keys {
+		_ = n.kerchunkHeld(k.tg, k.slot, k.private)
+	}
+}
+
+// relinkTGLocked is what relink() keys for t on slot (0: nothing), and
+// whether it is a private call. fresh is a tune made at the login (IPSC3):
+// it is keyed as Tune keys it. Otherwise the link is carried over from
+// before the login: a private call and a dynamic talkgroup are keyed again,
+// except on IPSC3 one whose link has lapsed or that is up on this session
+// already (a call keyed it, or the server is sending it).
+func (n *Net) relinkTGLocked(slot int, t ctl.Target, fresh bool) (uint32, bool) {
+	switch {
+	case t.Private:
+		return t.TG, true
+	case n.ipsc3 && fresh:
+		return n.ipsc3TGLocked(slot, t.TG), false
+	case !n.relinkLocked(slot, t) || n.statics.Has(slot, t.TG):
+		return 0, false
+	}
+	if c := n.camps[n.rxKey(slot)]; n.ipsc3 && c.tg == t.TG && c.login == n.loginN {
+		return 0, false
+	}
+	return t.TG, false
 }
 
 // settled ends the wait of WaitTuned: the master is logged in again and
@@ -794,6 +886,9 @@ func (n *Net) WaitTuned(ctx context.Context) error {
 // a keyup on it (in its last heard, or doubling a call in progress). With
 // dualSlot a target with a slot replaces only that slot's target: the other
 // slot stays tuned.
+//
+// On IPSC3 a tune made while not logged in, or at the login before relink()
+// has run, only records the target: relink() sends it.
 func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	n.mu.Lock()
 	old := n.target
@@ -814,15 +909,35 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	} else {
 		n.unwanted[n.rxKey(slot)] = nil
 	}
+	if n.ipsc3 && (!n.ready || n.linking) {
+		// relink() sends it after the login
+		n.fresh[n.rxKey(slot)] = t.Private || !n.liveLocked(slot, t.TG)
+		n.mu.Unlock()
+		return nil
+	}
 	// DMR+ keeps a talkgroup the operator activated for about 15 minutes and
 	// ignores the unlink for it; a fresh login drops it. So a retune from one
 	// talkgroup to another logs in again, and relink() tunes the new one.
 	// A static was never activated (no kerchunk), so leaving it needs no login.
 	static := !t.Private && n.statics.Has(slot, t.TG)
-	reconnect := n.mode == ctl.ModeDMR && n.ready && old != nil && !old.Private && old.TG != 0 &&
+	reconnect := n.mode == ctl.ModeDMR && !n.ipsc3 && n.ready && old != nil && !old.Private && old.TG != 0 &&
 		!t.Private && t.TG != old.TG && !n.statics.Has(slot, old.TG)
 	if reconnect && n.settle == nil {
 		n.settle = make(chan struct{})
+	}
+	if n.ipsc3 && !t.Private {
+		tg := uint32(0)
+		if n.kerchunk {
+			tg = n.ipsc3TGLocked(slot, t.TG)
+		}
+		n.mu.Unlock()
+		if tg == 0 {
+			return nil
+		}
+		if err := n.kerchunkTo(tg, slot, false); err != nil && n.isReady() {
+			return err
+		}
+		return nil
 	}
 	n.mu.Unlock()
 	if reconnect {
@@ -1059,6 +1174,7 @@ var (
 	_ network.IdleUnlinker = (*Net)(nil)
 	_ network.Releaser     = (*Net)(nil)
 	_ network.Hanger       = (*Net)(nil)
+	_ network.Camper       = (*Net)(nil)
 )
 
 // SetLogger sets the logger of the login options line (the node's logger).
@@ -1122,6 +1238,8 @@ func RedactOptions(s string) string {
 	for i, f := range parts {
 		if k, _, ok := strings.Cut(f, "="); ok && strings.EqualFold(strings.TrimSpace(k), "pass") {
 			parts[i] = strings.TrimSpace(k) + "=<redacted>"
+		} else if ok && strings.EqualFold(strings.TrimSpace(k), "dashboardtoken") {
+			parts[i] = strings.TrimSpace(k) + "=<redacted>" // IPSC3's dashboard secret
 		}
 	}
 	return strings.Join(parts, ";")
