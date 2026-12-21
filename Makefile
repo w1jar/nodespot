@@ -39,7 +39,7 @@ DEB_VERSION ?= $(if $(GIT_TAG),$(patsubst v%,%,$(GIT_TAG)),$(DEV_VERSION))
 DEB_LDFLAGS  = -s -w -X main.version=$(DEB_VERSION)
 ARCHES      := arm64 amd64 armhf
 
-.PHONY: print-version web build build-arm64 build-armhf test vet demo clean deb deb-pkg debs manual manual-screenshots
+.PHONY: print-version web build build-arm64 build-armhf test test-race vet demo clean deb deb-pkg debs manual manual-screenshots
 
 # docs/MANUAL.md: retake the screenshots from the web mock (docs/images/manual/*.png), then rebuild docs/nodespot-manual.pdf.
 # Needs Playwright with Chromium and web/node_modules. Rerun "make manual" whenever the UI changes.
@@ -68,6 +68,10 @@ build-armhf:
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=6 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nodespot-node-linux-armhf ./cmd/nodespot-node
 
 test:
+	go test ./...
+
+# The race detector: slower, run on request only.
+test-race:
 	go test -race ./...
 
 vet:

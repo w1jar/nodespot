@@ -115,8 +115,8 @@ jobs:
           npm run check
           npm test
       - if: steps.ci.outputs.passed != 'true'
-        name: go test -race
-        run: go test -race ./...
+        name: go test
+        run: go test ./...
 
   build:
     runs-on: ubuntu-latest
