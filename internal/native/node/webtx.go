@@ -149,6 +149,13 @@ type webDestSender interface {
 	SendSlotTo(slot int, dest mode.Target, f audio.Frame) bool
 }
 
+// tuneReadier is a mode that publishes a target before its network is tuned
+// to it (dv.Mode): TuneReady is false while the tune is under way and after
+// it failed, and the browser's key-up is refused (mode).
+type tuneReadier interface {
+	TuneReady(slot int) bool
+}
+
 // vocoderDowner is a mode whose AMBE vocoder can stop answering (dv.Mode): a
 // transmission would carry no speech.
 type vocoderDowner interface {
@@ -159,6 +166,7 @@ var (
 	_ linkSessioner = (*dv.Mode)(nil)
 	_ webDestSender = (*dv.Mode)(nil)
 	_ vocoderDowner = (*dv.Mode)(nil)
+	_ tuneReadier   = (*dv.Mode)(nil)
 )
 
 // hangTargeter is a mode with a call hang (dv.Mode): the talkgroup a keyup on
@@ -458,6 +466,12 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 			// A DMR slot with statics only: nothing selected to talk on.
 			return refuse(WebDenied, WebWhyTarget, "")
 		}
+		return refuse(WebDenied, WebWhyMode, "")
+	}
+	if r, ok := in.m.(tuneReadier); ok && !r.TuneReady(slot) {
+		// The network has not taken the target shown (a tune under way,
+		// or one that failed and left it on the old link): a key-up now
+		// would talk to a link the node no longer reports.
 		return refuse(WebDenied, WebWhyMode, "")
 	}
 	left := int(e.params.txTimeout / time.Second)
