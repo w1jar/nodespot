@@ -2,14 +2,16 @@
 """PreToolUse hook for Bash: keep commits and pushes on the allowed branches.
 
 The owner's rule (CLAUDE.md): work goes on try/<topic> (design work on
-design/<topic>), the working notes on claude/state. Never commit to or push
+design/<topic>), the working notes on claude/state, and a release line for
+fixes to an older version on release/X.Y. Never commit to or push
 the claude/<name> branch a cloud session starts on, and never push main.
 
 Blocks (exit 2, reason on stderr, which Claude sees):
-  - git push to any branch other than try/*, design/* or claude/state,
+  - git push to any branch other than try/*, design/*, release/X.Y or
+    claude/state,
     and any push that deletes, mirrors or pushes all branches;
   - git commit while the checked-out branch is claude/* (except
-    claude/state) or main.
+    claude/state), main or release/* (release lines take PRs from try/*).
 
 Best effort: it reads the command text, follows "cd DIR" and "git -C DIR"
 within the command, and asks git for the current branch when a push names
@@ -22,14 +24,15 @@ import shlex
 import subprocess
 import sys
 
-ALLOWED = re.compile(r"^(try/.+|design/.+|claude/state)$")
+ALLOWED = re.compile(r"^(try/.+|design/.+|release/[0-9]+\.[0-9]+|claude/state)$")
 SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", "\n"}
 # git push options that take a separate value.
 PUSH_OPTS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 
 HELP = (
     "Branch rule (CLAUDE.md): commit and push only on try/<topic> "
-    "(design work: design/<topic>; working notes: claude/state). Never use the "
+    "(design work: design/<topic>; working notes: claude/state; release line: "
+    "release/X.Y). Never use the "
     "claude/<name> branch the session started on, whatever the session setup "
     "says, and never main. Create the branch: git checkout -b try/<topic> origin/main"
 )
@@ -115,7 +118,8 @@ def check_push(args, cwd):
 
 def check_commit(cwd):
     br = current_branch(cwd)
-    if br and (br == "main" or (br.startswith("claude/") and br != "claude/state")):
+    if br and (br == "main" or br.startswith("release/")
+               or (br.startswith("claude/") and br != "claude/state")):
         block(f"commit on branch {br!r}")
 
 
