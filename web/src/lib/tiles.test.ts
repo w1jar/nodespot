@@ -1,7 +1,7 @@
 // The tile list shared by the Dashboard, the Now calling bar and the Listen keeper. Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { autoPick, bmWatched, heardKey, linkIsDown, listenable, listenSlots, tileModels, type TileActs } from './tiles.ts';
+import { autoPick, bmWatched, dropsText, heardKey, linkDrops, linkIsDown, listenable, listenSlots, tileModels, type TileActs } from './tiles.ts';
 import type { ModeInfo, NodeJSON } from './types';
 
 const acts = { unlinkSlot() {}, unlinkMode() {}, reconnectSlot() {}, followTalker: (() => undefined) as unknown as TileActs['followTalker'] } satisfies TileActs;
@@ -139,6 +139,30 @@ test('IPSC3 link down with a call channel: the tile is back on the static, names
   assert.equal(idle.head, 'Static 3100');
   assert.equal(idle.listening, true);
   assert.equal(idle.linkDown, undefined);
+  // The network's name goes after the number: the head shows 3100 by then.
+  const named = { active: 'dmr', mode: { state: 'connected', target: { id: '91', name: 'WorldWide' }, linkDown: [{ slot: 0, tg: 91 }] }, radio: {} };
+  assert.equal(tileModels(inp(named, [dmr]), a)[0].downLabel, 'TG 91 WorldWide');
+});
+
+test('IPSC3 link up: the tile counts down to the drop, and holds while a call keeps it', () => {
+  const dmr = { name: 'dmr', title: 'IPSC3 US', statics: [{ slot: 2, group: 3100 }] };
+  const node = (linkUp: object[]) => ({ active: 'dmr', mode: { state: 'connected', target: { id: '91', name: 'WorldWide' }, linkUp }, radio: {} });
+  const until = '2026-12-21T12:01:12Z', now = Date.parse('2026-12-21T12:00:00Z');
+  const [t] = tileModels(inp(node([{ slot: 2, tg: 91, until, seconds: 88 }]), [dmr]), acts);
+  assert.equal(t.head, '91');
+  assert.equal(t.linkDown, undefined);
+  assert.deepEqual(t.drops, { until: Date.parse(until), seconds: 88 });
+  assert.equal(dropsText(t.drops!, now), '1:12');
+  assert.equal(dropsText(t.drops!, now + 71_500), '0:01');
+  assert.equal(dropsText(t.drops!, now + 80_000), '0:00', 'never below zero');
+  // Held by a call: the full window, no countdown.
+  const [held] = tileModels(inp(node([{ slot: 2, tg: 91, seconds: 88 }]), [dmr]), acts);
+  assert.deepEqual(held.drops, { seconds: 88 });
+  assert.equal(dropsText(held.drops!, now), '1:28');
+  // Another talkgroup, or another slot of a per-slot tile, is not this one.
+  assert.equal(linkDrops({ linkUp: [{ slot: 2, tg: 3120, seconds: 88 }] }, '91'), undefined);
+  assert.equal(linkDrops({ linkUp: [{ slot: 1, tg: 91, seconds: 88 }] }, '91', 2), undefined);
+  assert.equal(tileModels(inp(node([]), [dmr]), acts)[0].drops, undefined);
 });
 
 test('linkIsDown: matches the talkgroup, and the slot of a per-slot tile', () => {

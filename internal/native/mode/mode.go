@@ -224,6 +224,9 @@ type Status struct {
 	// talkgroup). The tune is kept: the next key-up on it, or tuning it
 	// again, links it again.
 	LinkDown []LinkDown `json:"linkDown,omitempty"`
+	// LinkUp: IPSC3 only. The tuned dynamic talkgroups whose link on the
+	// server is up, and when it drops unless someone talks on it.
+	LinkUp []LinkUp `json:"linkUp,omitempty"`
 	// Talker is who is talking now; with two calls at once (one per slot,
 	// Talkers) the one that started last.
 	Talker *Talker `json:"talker,omitempty"`
@@ -258,6 +261,17 @@ type Status struct {
 type LinkDown struct {
 	Slot int    `json:"slot"`
 	TG   uint32 `json:"tg"`
+}
+
+// LinkUp is a tuned talkgroup linked on an IPSC3 server: TG on timeslot
+// Slot (as in LinkDown). Until is when the link drops with no more voice on
+// it; zero while a call holds it (voice in the last moment, or our own
+// transmission). Seconds is the whole window a voice gives it.
+type LinkUp struct {
+	Slot    int       `json:"slot"`
+	TG      uint32    `json:"tg"`
+	Until   time.Time `json:"until,omitzero"`
+	Seconds int       `json:"seconds"`
 }
 
 // SlotStatus is one slot of a DMR mode that runs on both slots of a duplex

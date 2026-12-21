@@ -66,6 +66,9 @@ export interface ModeStatus {
   /** IPSC3: the tuned dynamic talkgroups whose link on the server is down (timed out with no voice, or taken by another talkgroup). The tune is kept:
    * a key-up on it, or tuning it again, links it again. `slot` is the timeslot, 0 for the mode's default one. */
   linkDown?: { slot: number; tg: number }[];
+  /** IPSC3: the tuned dynamic talkgroups linked on the server (`slot` as in `linkDown`): `until` (RFC 3339) is when the link drops with no more voice on it,
+   * absent while a call holds it; `seconds` is the whole window a voice gives it. */
+  linkUp?: { slot: number; tg: number; until?: string; seconds: number }[];
   inbound?: Inbound;
   /** The echo test's last level report. */
   levels?: EchoReport;

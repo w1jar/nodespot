@@ -25,9 +25,11 @@ export interface Model {
   tuned?: boolean;
   /** The id of the target linked on this slot, for the highlighted favorite. */
   cur?: string;
-  /** IPSC3: the tuned talkgroup's link on the server is down (timed out). The tune is kept: a key-up links it again, and so does `relink`. `downLabel` names it ("TG 91").
+  /** IPSC3: the tuned talkgroup's link on the server is down (timed out). The tune is kept: a key-up links it again, and so does `relink`. `downLabel` names it with its number, as the tile head shows the call channel by then: "TG 91 WorldWide" (the favorite's label or the network's name), else "TG 91".
    * When the slot has statics (the server's call channel) the server sends those again, so the line reads them (Listening) and the timed-out talkgroup is only named below. */
   linkDown?: boolean; downLabel?: string; relink?: () => void;
+  /** IPSC3: the tuned talkgroup's link is up; it drops at `until` (ms) with no more voice on it, or `seconds` after the call that holds it now (no `until`). */
+  drops?: { until?: number; seconds: number };
   /** The tile reads "Not connected": its talker row is hidden (its space is kept) and Listen stops. */
   idle?: boolean;
   /** Duplex: the mode uses the other slot only. */
@@ -59,6 +61,20 @@ export function linkIsDown(st: Pick<ModeStatus, 'linkDown'> | undefined, id: str
   return !!id && (st?.linkDown ?? []).some((d) => String(d.tg) === id.trim() && (!slot || !d.slot || d.slot === slot));
 }
 
+/** When the IPSC3 link of the tuned target `id` drops (ModeStatus.linkUp), as Model.drops; undefined when it has none. `slot` as in linkIsDown. */
+export function linkDrops(st: Pick<ModeStatus, 'linkUp'> | undefined, id: string | undefined, slot = 0): Model['drops'] {
+  const u = id ? (st?.linkUp ?? []).find((d) => String(d.tg) === id.trim() && (!slot || !d.slot || d.slot === slot)) : undefined;
+  if (!u) return undefined;
+  const until = u.until ? Date.parse(u.until) : NaN;
+  return Number.isNaN(until) ? { seconds: u.seconds } : { until, seconds: u.seconds };
+}
+
+/** "1:12": the time left of a link that drops (Model.drops) at `nowMs`. */
+export function dropsText(d: NonNullable<Model['drops']>, nowMs: number): string {
+  const left = d.until === undefined ? d.seconds : Math.max(0, Math.ceil((d.until - nowMs) / 1000));
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}
+
 export function tileModels(inp: TileInput, acts: TileActs): Model[] {
   const { node, modes, nowcalling } = inp;
   const favorites = orderFavorites(inp.favorites, inp.staticOrder);
@@ -81,9 +97,18 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
   };
   /** How a timed-out tune is named: "TG 91". */
   const downName = (t: Target): string => (/^\d+$/.test(t.id.trim()) ? `TG ${t.id.trim()}` : targetText(t));
+  /** Its name on the tile's line: the favorite's label or the network's name ("WorldWide"), else "TG 91". */
+  const downLine = (mode: string, t: Target, slot: number): string => {
+    const name = favLabel(mode, t, slot) || (t.name && t.name !== t.id ? t.name : '');
+    return /^\d+$/.test(t.id.trim()) && name ? `${downName(t)} ${name}` : downName(t);
+  };
   /** The link-down fields of a tile whose tune `t` (on `slot`, 0: the mode's own) has lost its IPSC3 link: Relink tunes it again, which links it. */
-  const down = (st: Pick<ModeStatus, 'linkDown'> | undefined, mode: string, t: Target | undefined, slot: number): Pick<Model, 'linkDown' | 'downLabel' | 'relink'> =>
-    t && linkIsDown(st, t.id, slot) ? { linkDown: true, downLabel: downName(t), relink: () => reconnectSlot(mode, t, slot || (t.slot ?? 0)) } : {};
+  const down = (st: Pick<ModeStatus, 'linkDown' | 'linkUp'> | undefined, mode: string, t: Target | undefined, slot: number): Pick<Model, 'linkDown' | 'downLabel' | 'relink' | 'drops'> => {
+    if (!t) return {};
+    if (linkIsDown(st, t.id, slot)) return { linkDown: true, downLabel: downLine(mode, t, slot), relink: () => reconnectSlot(mode, t, slot || (t.slot ?? 0)) };
+    const d = linkDrops(st, t.id, slot);
+    return d ? { drops: d } : {};
+  };
   /** IPSC3: the tune `t` has lost its link and the slot has statics `tgs` (the server's call channel, which the server sends again): the line reads the statics. */
   const lapsed = (st: Pick<ModeStatus, 'linkDown'> | undefined, t: Target | undefined, slot: number, tgs: number[]): boolean => !!t && tgs.length > 0 && linkIsDown(st, t.id, slot);
   /** The X of a lapsed tune: it ends the tune, so the slot stays on its statics. */

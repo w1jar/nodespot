@@ -229,6 +229,14 @@ type Camper interface {
 	Camp(slot int) (tg uint32, live bool)
 }
 
+// CampClock is a Camper that tells when a link lapses.
+type CampClock interface {
+	// CampUntil is the talkgroup linked on slot (0: none), when the client
+	// takes its link as lapsed unless more voice comes, and the whole
+	// window a voice gives it.
+	CampUntil(slot int) (tg uint32, until time.Time, window time.Duration)
+}
+
 // Factory builds a network from its config.
 type Factory func(cfg ctl.NetConfig, id ctl.Identity) (Network, error)
 

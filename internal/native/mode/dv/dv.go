@@ -211,6 +211,7 @@ type Mode struct {
 	campAt   time.Time
 	campNote string
 	linkDown []mode.LinkDown
+	linkUp   []mode.LinkUp
 }
 
 // rxState is one received network call.
@@ -1540,6 +1541,9 @@ func (m *Mode) Status() mode.Status {
 	m.mu.Lock()
 	if len(m.linkDown) > 0 {
 		st.LinkDown = append([]mode.LinkDown(nil), m.linkDown...)
+	}
+	if len(m.linkUp) > 0 {
+		st.LinkUp = append([]mode.LinkUp(nil), m.linkUp...)
 	}
 	m.mu.Unlock()
 	return st

@@ -281,6 +281,10 @@ func TestIPSC3ServerPromptKeepsNoLink(t *testing.T) {
 	keyUpDone(t, m, 0, 3120)
 	sendCallFrom(m, 2, 20, 3120, 3120, 3, true) // "now linked"
 	waitFor(t, "prompt", func() bool { return s.nEnd() == 1 })
+	_, until, window := n.CampUntil(2)
+	if window != 88*time.Second {
+		t.Errorf("window %v, want 88 s (90 s less the margin)", window)
+	}
 	clk.add(87 * time.Second)
 	sendCallFrom(m, 2, 21, 3120, 3120, 3, true) // "unlinked"
 	waitFor(t, "prompt", func() bool { return s.nEnd() == 2 })
@@ -292,6 +296,9 @@ func TestIPSC3ServerPromptKeepsNoLink(t *testing.T) {
 	waitFor(t, "call", func() bool { return s.nEnd() == 3 })
 	if _, live := n.Camp(2); !live {
 		t.Fatal("a call on the talkgroup did not bring the link back")
+	}
+	if tg, u, _ := n.CampUntil(2); tg != 3120 || !u.After(until) {
+		t.Errorf("CampUntil %d %v: the call did not move the drop time on from %v", tg, u, until)
 	}
 }
 

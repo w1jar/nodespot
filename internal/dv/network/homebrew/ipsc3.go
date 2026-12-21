@@ -86,6 +86,23 @@ func (n *Net) Camp(slot int) (tg uint32, live bool) {
 	return c.tg, c.tg != 0 && n.liveLocked(slot, c.tg)
 }
 
+// CampUntil is the talkgroup linked on slot, when the client takes its link
+// as lapsed (Camp's live turns false) and the window a voice gives it
+// (network.CampClock). tg is 0 without IPSC3 or a link.
+func (n *Net) CampUntil(slot int) (tg uint32, until time.Time, window time.Duration) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !n.ipsc3 {
+		return 0, time.Time{}, 0
+	}
+	c := n.camps[n.rxKey(slot)]
+	if c.tg == 0 {
+		return 0, time.Time{}, 0
+	}
+	window = n.campTimeoutLocked(c.tg) - campMargin
+	return c.tg, c.last.Add(window), window
+}
+
 func (n *Net) campTimeoutLocked(tg uint32) time.Duration {
 	if n.campTO != nil {
 		if d := n.campTO(tg); d > 0 {

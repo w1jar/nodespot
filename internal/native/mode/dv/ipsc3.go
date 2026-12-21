@@ -284,15 +284,22 @@ func (m *Mode) campCheck(now time.Time) {
 	}
 	sort.Ints(keys)
 	var downs []mode.LinkDown
-	if ok && m.loggedIn && !m.pending && m.tx == 0 {
+	var ups []mode.LinkUp
+	if ok && m.loggedIn && !m.pending {
 		for _, k := range keys {
-			if tg, slot, down := m.linkDownLocked(c, k); down {
-				downs = append(downs, mode.LinkDown{Slot: slot, TG: tg})
+			if m.tx == 0 {
+				if tg, slot, down := m.linkDownLocked(c, k); down {
+					downs = append(downs, mode.LinkDown{Slot: slot, TG: tg})
+					continue
+				}
+			}
+			if u, up := m.linkUpLocked(c, k, now); up {
+				ups = append(ups, u)
 			}
 		}
 	}
-	downsChanged := !slices.Equal(downs, m.linkDown)
-	m.linkDown = downs
+	changed := !slices.Equal(downs, m.linkDown) || !slices.EqualFunc(ups, m.linkUp, sameLinkUp)
+	m.linkDown, m.linkUp = downs, ups
 	prev := m.campNote
 	note := ""
 	if len(downs) > 0 {
@@ -301,7 +308,7 @@ func (m *Mode) campCheck(now time.Time) {
 	m.campNote = note
 	m.mu.Unlock()
 	if note == prev {
-		if downsChanged {
+		if changed {
 			st := m.Status()
 			m.Emit(mode.Event{Kind: mode.EventState, State: st.State, Text: st.Detail})
 		}
@@ -346,6 +353,41 @@ func (m *Mode) linkDownLocked(c network.Camper, k int) (tg uint32, slot int, dow
 		return nt.TG, slot, true
 	}
 	return 0, 0, false
+}
+
+// linkHold is how recent the last voice on a link must be for a call to
+// hold it: voice frames come every 60 ms, so a link refreshed this lately
+// is in a call. Its drop time is then not sent: it moves with each frame.
+const linkHold = 1500 * time.Millisecond
+
+// linkUpLocked is the link of the tune on rx index k (as linkDownLocked)
+// while it is up: when it drops with no more voice, or held by a call.
+func (m *Mode) linkUpLocked(c network.Camper, k int, now time.Time) (mode.LinkUp, bool) {
+	cc, ok := c.(network.CampClock)
+	if !ok {
+		return mode.LinkUp{}, false
+	}
+	nt, ok := m.tuneKeyLocked(k)
+	if !ok || nt.Private || mode.IPSC3Special(nt.TG) || m.staticsLocked().Has(nt.Slot, nt.TG) {
+		return mode.LinkUp{}, false
+	}
+	slot := nt.Slot
+	if k != 0 {
+		slot = k
+	}
+	tg, until, window := cc.CampUntil(slot)
+	if tg != nt.TG || !until.After(now) {
+		return mode.LinkUp{}, false
+	}
+	u := mode.LinkUp{Slot: slot, TG: tg, Seconds: int(window.Round(time.Second) / time.Second)}
+	if m.tx == 0 && until.Sub(now) <= window-linkHold {
+		u.Until = until.UTC().Truncate(time.Second)
+	}
+	return u, true
+}
+
+func sameLinkUp(a, b mode.LinkUp) bool {
+	return a.Slot == b.Slot && a.TG == b.TG && a.Seconds == b.Seconds && a.Until.Equal(b.Until)
 }
 
 // LinkDown reports whether target t is the mode's tune and an IPSC3
