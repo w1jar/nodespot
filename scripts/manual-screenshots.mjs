@@ -11,6 +11,7 @@
 //   node scripts/manual-screenshots.mjs parrot   (only the Parrot tile: mode-parrot)
 //   node scripts/manual-screenshots.mjs rxtune   (only the receive tuner: mmdvm-rxtune)
 //   node scripts/manual-screenshots.mjs ber      (only the live BER on the tile: mmdvm-ber)
+//   node scripts/manual-screenshots.mjs linkdown (only the IPSC3 tile whose link timed out: ipsc3-linkdown)
 //   node scripts/manual-screenshots.mjs v1717    (only the 1.7.17 pictures: display-card, nextion-pages, modes-add, connection-ipsc3, radio-interface)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
@@ -113,6 +114,20 @@ try {
     await save(section(p, 'HTTPS'), 'https');
     await p.context().close();
     if (process.argv[2] === 'https') throw ONLY_DONE;
+  }
+
+  // ---- An IPSC3 connection's tile while its talkgroup's link has timed out (MOCK_LINKDOWN): greyed, with the note and Relink.
+  if (!process.argv[2] || process.argv[2] === 'linkdown') {
+    const sl = await mock({ MOCK_LINKDOWN: '1' }); servers.push(sl);
+    const p = await newPage(browser, sl.url);
+    await sleep(1200); await login(p);
+    await go(p, sl.url, '/', 2500);
+    await p.waitForSelector('[data-testid=slot-link-down]', { timeout: 15000 });
+    await p.waitForFunction(() => !document.querySelector('[data-testid=slot-talker][data-live]'), null, { timeout: 40000 }); // between the mock's calls
+    await sleep(300);
+    await save(p.locator('[data-testid=slot-card]').first(), 'ipsc3-linkdown');
+    await p.context().close();
+    if (process.argv[2] === 'linkdown') throw ONLY_DONE;
   }
 
   // ---- 1.7.17 pictures: the Nextion display cards (MOCK_NEXTION), the Add mode picker and the IPSC3 connection form on an empty node
