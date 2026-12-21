@@ -620,6 +620,9 @@ func (m *hatMeter) run(ctx context.Context) {
 const (
 	hatProbeEvery   = time.Minute
 	hatProbeTimeout = time.Second
+	// hatChipWait is how long a probe waits for an AMBE chip to be opened
+	// and reset.
+	hatChipWait = 3 * time.Second
 )
 
 // probeVocoder decodes one silence frame to see whether the software vocoder
@@ -627,7 +630,13 @@ const (
 func (m *hatMeter) probeVocoder(ctx context.Context, now time.Time) {
 	m.probeAt = now
 	ok := false
-	if voc := m.e.vocoderFor(2); voc != nil {
+	if voc, _ := m.e.vocoderAt(2); voc != nil {
+		if w, ok := voc.(interface{ WaitReady(context.Context) error }); ok {
+			// An AMBE chip opens and resets in the background: wait for it.
+			wctx, cancel := context.WithTimeout(ctx, hatChipWait)
+			_ = w.WaitReady(wctx)
+			cancel()
+		}
 		pctx, cancel := context.WithTimeout(ctx, hatProbeTimeout)
 		_, err := voc.Decode(pctx, [vocoder.AMBEBytes]byte(dmr.SilenceAMBE))
 		cancel()
@@ -822,6 +831,10 @@ func (m *hatMeter) decode(ctx context.Context, slot int, b [vocoder.AMBEBytes]by
 	var none [vocoder.PCMSamples]int16
 	m.decWhy = ""
 	voc, key := m.e.vocoderAt(slot)
+	if m.e.useVoc2() && !m.e.chipShare(slot, now) {
+		m.decWhy = "pinned" // the AMBE chip codes the other timeslot's call
+		return none, false
+	}
 	bo := m.backoffFor(key)
 	if now.UnixNano() < bo.downUntil.Load() {
 		m.decWhy = "backoff"
@@ -1404,9 +1417,10 @@ func (e *Engine) leveledHat() bool {
 }
 
 // flushListen drops the hat's decoding backlog and Listen queue after a mode
-// or target change (hatMeter.flushListen); nothing without a hat level
-// check. Never blocks.
+// or target change (hatMeter.flushListen; nothing of it without a hat level
+// check), and the listen tap's queue (listentap.go). Never blocks.
 func (e *Engine) flushListen() {
+	e.flushTap()
 	if e.hatLvl != nil {
 		e.hatLvl.flushListen()
 	}

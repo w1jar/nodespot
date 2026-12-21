@@ -142,11 +142,12 @@ export function emptyListText(label: string | undefined, withLock: boolean): str
 /** TGIF keeps the last linked talkgroup of a slot until it is changed or unlinked (4000), with no timeout, so it is "Linked", not "Dynamic". */
 export const TGIF_LINKED = 'Linked';
 
-/** The badge of a row. Modes with statics: Static, or Dynamic (Linked on TGIF; none on BrandMeister, whose talkgroup shows plain). Others: only the linked row has one. */
-export function rowBadge(kind: RowKind, o: { statics: boolean; linked: boolean; bm: boolean; tgif?: boolean; detail?: string; state?: ModeState }): string {
+/** The badge of a row. Modes with statics: Static, or Dynamic (Linked on TGIF; none on BrandMeister, whose talkgroup shows plain). Others: only the linked row has one
+ * (Listen only for a D-Star reflector that lets the node listen only). */
+export function rowBadge(kind: RowKind, o: { statics: boolean; linked: boolean; bm: boolean; tgif?: boolean; detail?: string; state?: ModeState; receiveOnly?: boolean }): string {
   if (kind === 'static') return 'Static';
   if (o.statics) return o.bm ? '' : o.tgif ? TGIF_LINKED : 'Dynamic';
-  return o.linked ? (o.state === 'connecting' ? 'Connecting' : 'Connected') : '';
+  return o.linked ? (o.state === 'connecting' ? 'Connecting' : o.receiveOnly ? 'Listen only' : 'Connected') : '';
 }
 
 /** A row's slot as the list names it: TS1, TS2, or "Simplex" for BrandMeister's simplex slot (0), which a static left over from a

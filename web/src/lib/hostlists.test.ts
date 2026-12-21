@@ -69,13 +69,13 @@ const st: HostListsStatus = {
 
 test('rows: ASL nodes first, then the lists; a missing list is empty', () => {
   const rows = listRows(st);
-  assert.deepEqual(rows.map((r) => r.id), ['nodelist', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'bmtg', 'tgiftg', 'beacontg', 'ipsc3']);
+  assert.deepEqual(rows.map((r) => r.id), ['nodelist', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'dplus', 'dextra', 'dcs', 'bmtg', 'tgiftg', 'beacontg', 'ipsc3']);
   assert.equal(rows[0].error, 'no nodelist URL configured');
   assert.equal(rows[1].count, 4);
   assert.equal(rows[2].error, 'download failed: HTTP 503');
   assert.equal(rows[3].count, 0);
   assert.deepEqual(listRows(null), []);
-  assert.equal(listRows({ lists: {} }).length, 9);
+  assert.equal(listRows({ lists: {} }).length, 12);
 });
 
 test('update time and the wait for the next manual refresh', () => {

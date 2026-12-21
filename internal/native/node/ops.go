@@ -57,6 +57,8 @@ type Status struct {
 	// tuned, not the active mode), by name, each with its talker while a
 	// call is on it: the mode chips light up. Empty in Split.
 	Background []BackgroundStatus `json:"background,omitempty"`
+	// Vocoder is the AMBE vocoder: which one, and the chip's state.
+	Vocoder VocoderStatus `json:"vocoder,omitzero"`
 }
 
 // RadioStatus is the radio side.
@@ -275,6 +277,7 @@ func (e *Engine) Status() Status {
 		Configured:      e.cfg.Station.Callsign != "",
 		RestartRequired: e.wiringChanged(e.cfg.Station),
 	}
+	st.Vocoder = e.vocoderStatusLocked()
 	if e.hatLvl != nil && e.hatLvl.vocMissing.Load() {
 		st.Radio.VocoderMissing = true
 	}

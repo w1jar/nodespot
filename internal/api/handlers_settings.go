@@ -246,9 +246,15 @@ func (s *Server) handleAddedModesPut(w http.ResponseWriter, r *http.Request, u s
 	if s.d.HostLists != nil {
 		s.d.HostLists.PokeBeacon() // Beacon may have been added or removed
 	}
-	if cur, ok := s.nw.status(); ok {
+	if s.d.Node != nil {
+		// A mode taken off the row stops running in the background. Ask the node: the
+		// watched status can still lag a select made just before.
 		ctx, cancel := nodeCtx(r)
-		s.dropHiddenBackground(ctx, cur) // a mode taken off the row stops running in the background
+		if cur, err := s.d.Node.Status(ctx); err == nil {
+			s.dropHiddenBackground(ctx, cur)
+		} else if cur, ok := s.nw.status(); ok {
+			s.dropHiddenBackground(ctx, cur)
+		}
 		cancel()
 	}
 	s.audit(u, "modes.added", map[string]any{"addedModes": l})

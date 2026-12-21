@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 )
 
 // Max is the most items one list carries (the real lists hold roughly 1,300
@@ -27,6 +29,7 @@ var (
 	reYSFID = regexp.MustCompile(`^[0-9]{5}$`)
 	reRefl  = regexp.MustCompile(`^[0-9]{1,5}$`)
 	reM17   = regexp.MustCompile(`^M17-[A-Z0-9]{3}$`)
+	reDStar = regexp.MustCompile(`^(XRF|XLX|DCS|REF)[A-Z0-9]{3}$`)
 )
 
 // Item is one selectable entry. Value is what gets written: the master
@@ -179,8 +182,40 @@ func ParseM17(data []byte) []Item {
 	return out
 }
 
+// ParseDStar reads Pi-Star's DPlus_Hosts.txt, DExtra_Hosts.txt or
+// DCS_Hosts.txt: reflector (REF, XRF, XLX or DCS and three letters or
+// digits) and address, tab or space
+// separated, sometimes with a lock flag ("L") after. The files carry no port
+// (each protocol has its own) and no modules: the picker adds one.
+func ParseDStar(data []byte) []Item {
+	var out []Item
+	eachLine(data, func(l string) {
+		f := strings.Fields(l)
+		if len(f) < 2 || !reDStar.MatchString(f[0]) || !reHost.MatchString(f[1]) {
+			return
+		}
+		out = append(out, Item{Value: f[0], Name: f[0], Address: f[1]})
+	})
+	return out
+}
+
+// dstarItems keeps the items that belong in D-Star list mode: REF
+// reflectors in the DPlus list only, the others in the DExtra and DCS lists
+// only.
+func dstarItems(mode string, items []Item) []Item {
+	out := items[:0]
+	for _, it := range items {
+		if strings.HasPrefix(it.Value, "REF") == (mode == ModeDPlus) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
 func parse(mode string, data []byte) []Item {
 	switch mode {
+	case ModeDPlus, ModeDExtra, ModeDCS:
+		return dstarItems(mode, ParseDStar(data))
 	case "dmr":
 		return ParseDMR(data)
 	case "ysf":
@@ -325,6 +360,23 @@ func TGIFFromFile(dir, fallbackHost string, fallbackPort int) (string, int) {
 // node daemon uses it to resolve a reflector dialed from a DMR radio; it
 // only reads the files the web app keeps.
 func LookupFile(dir, mode, value string) (Item, bool) {
+	if mode == ModeDStar {
+		// "XRF757 B" or "XRF757": the reflector, from its list.
+		name := strings.ToUpper(strings.TrimSpace(value))
+		if t, err := dstar.ParseTarget(name); err == nil {
+			name = t.Reflector
+		}
+		data, err := readFile(filepath.Join(dir, files[dstarList(name)]))
+		if err != nil {
+			return Item{}, false
+		}
+		for _, it := range ParseDStar(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
+			if it.Value == name {
+				return it, true
+			}
+		}
+		return Item{}, false
+	}
 	if mode != "ysf" && mode != "nxdn" && mode != "p25" && mode != "m17" {
 		return Item{}, false
 	}
@@ -355,8 +407,23 @@ func LookupFile(dir, mode, value string) (Item, bool) {
 }
 
 // NamesFile lists the values (M17 designators like "M17-123") of the host
-// list file of mode in dir, or nil when it is missing or unreadable.
+// list file of mode in dir, or nil when it is missing or unreadable. For
+// "dstar" it lists all the D-Star lists.
 func NamesFile(dir, mode string) []string {
+	if mode == ModeDStar {
+		return append(append(NamesFile(dir, ModeDPlus), NamesFile(dir, ModeDExtra)...), NamesFile(dir, ModeDCS)...)
+	}
+	if mode == ModeDPlus || mode == ModeDExtra || mode == ModeDCS {
+		data, err := readFile(filepath.Join(dir, files[mode]))
+		if err != nil {
+			return nil
+		}
+		var out []string
+		for _, it := range parse(mode, bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
+			out = append(out, it.Value)
+		}
+		return out
+	}
 	if mode != "ysf" && mode != "nxdn" && mode != "p25" && mode != "m17" {
 		return nil
 	}

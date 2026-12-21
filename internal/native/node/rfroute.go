@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
@@ -28,6 +29,9 @@ func (e *Engine) dmrHat() bool {
 func (e *Engine) envFor(c *Config, name string) mode.Env {
 	env := e.env(c)
 	env.Title = c.ModeTitle(name)
+	if hw, ok := env.AMBE.(*ambe3000.Client); ok {
+		env.AMBE = modeAMBE{e: e, c: hw, name: name} // takes the pin in Split
+	}
 	env.RFBothSlots = e.bothSlots(c, name, env)
 	if env.RFBothSlots {
 		env.RFSlot = dv.OnlySlot(c.Modes[name])
@@ -188,8 +192,9 @@ func TranscodeWarning(name string) string {
 	return ""
 }
 
-// ambeVocoder is the software AMBE vocoder the bridge uses: Options.AMBE, or
-// one client shared by every bridge, at the configured address.
+// ambeVocoder is the AMBE vocoder the bridge uses: Options.AMBE, the AMBE
+// chip when one is configured, or one client of the software vocoder shared
+// by every bridge, at the configured address.
 func (e *Engine) ambeVocoder() vocoder.AMBE {
 	if e.o.AMBE != nil {
 		return e.o.AMBE
@@ -197,6 +202,9 @@ func (e *Engine) ambeVocoder() vocoder.AMBE {
 	e.mu.Lock()
 	a := e.cfg.Station.Advanced
 	e.mu.Unlock()
+	if hw := e.hwVocoder(a); hw != nil {
+		return hw
+	}
 	addr := a.MD380
 	if addr == "" {
 		addr = dv.DefaultMD380
@@ -215,9 +223,12 @@ func (e *Engine) ambeVocoder() vocoder.AMBE {
 // closeAMBE closes the vocoder client the engine made.
 func (e *Engine) closeAMBE() {
 	e.ambeMu.Lock()
-	own, own2 := e.ambeOwn, e.voc2.own
-	e.ambeOwn, e.voc2.own = nil, nil
+	own, own2, hw := e.ambeOwn, e.voc2.own, e.ambeHW
+	e.ambeOwn, e.voc2.own, e.ambeHW, e.pin = nil, nil, nil, vocPin{}
 	e.ambeMu.Unlock()
+	if hw != nil {
+		_ = hw.Close()
+	}
 	if own != nil {
 		_ = own.Close()
 	}

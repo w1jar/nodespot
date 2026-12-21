@@ -22,8 +22,10 @@ type p25Hat struct {
 	nac uint16
 	log *slog.Logger
 
-	rxOn  bool
-	rxSrc uint32
+	rxOn    bool
+	rxIdent bool    // rxCall is known (false: a call started as unit 0 to 0)
+	rxCall  p25Call // the units of the call on the air
+	hold    lateHold
 
 	lc    [p25air.LCLen]byte
 	voice [][11]byte
@@ -33,52 +35,171 @@ type p25Hat struct {
 func (p *p25Hat) codec() network.Codec { return network.CodecIMBE }
 func (p *p25Hat) size() int            { return p25.IMBELen }
 func (p *p25Hat) space(s Status) int   { return s.P25Space }
-func (p *p25Hat) rxReset()             { p.rxOn, p.rxSrc = false, 0 }
+func (p *p25Hat) rxReset() {
+	p.rxOn, p.rxIdent, p.rxCall = false, false, p25Call{}
+	p.hold.reset()
+}
 
+// p25Call is who a call is from and to. A link control that names another
+// call (a new caller, destination or call type) means the old call's
+// terminator was lost: it ends the old call and starts the new one.
+type p25Call struct {
+	src, dst uint32
+	priv     bool
+}
+
+func (c p25Call) header() network.CallHeader {
+	return network.CallHeader{Src: strconv.FormatUint(uint64(c.src), 10), SrcID: c.src, TG: c.dst, Private: c.priv}
+}
+
+// rx follows a received transmission. An LDU1 whose link control is a
+// voice call starts the call at once. An LDU1 without one (damaged, or
+// another format) is held (lateHold), with the LDUs after it, until an
+// LDU1 names the caller; the hold ends with the call starting from unit 0
+// to 0 when it runs out (p25LateHold) or the transmission ends (TDU, lost
+// signal, no frame for the receive timeout), and on its own when a header
+// data unit starts the next one (rxControl). An LDU2 with nothing before
+// it is ignored.
 func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 	if lost {
-		if p.rxOn {
-			o.end()
-		}
+		p.finish(o)
 		return
 	}
-	nac, duid, ok := p25air.ParseHeader(data)
-	if !ok || (p.nac != P25NACAny && nac != p.nac) {
+	p.hold.heard(o.at())
+	duid, ok := p.duid(data)
+	if !ok {
 		return
 	}
 	switch duid {
-	case p25air.DUIDTDU, p25air.DUIDTDULC:
-		if p.rxOn {
-			o.end()
-		}
+	case p25air.DUIDHDU, p25air.DUIDTDU, p25air.DUIDTDULC:
+		p.finish(o)
 	case p25air.DUIDLDU1, p25air.DUIDLDU2:
 		l, ok := p25air.DecodeLDU(data)
 		if !ok {
 			return
 		}
 		if duid == p25air.DUIDLDU1 {
-			var src, dst uint32
-			priv := false
-			if l.InfoOK {
-				dst = uint32(l.Info[3])<<16 | uint32(l.Info[4])<<8 | uint32(l.Info[5])
-				src = uint32(l.Info[6])<<16 | uint32(l.Info[7])<<8 | uint32(l.Info[8])
-				priv = l.Info[0]&0x3F == p25.LCFUnit
+			if src, dst, priv, known := voiceLC(l); known {
+				p.named(p25Call{src, dst, priv}, o)
 			}
-			if p.rxOn && l.InfoOK && src != p.rxSrc {
-				o.end()
-			}
-			if !p.rxOn {
-				o.start(network.CallHeader{Src: strconv.FormatUint(uint64(src), 10), SrcID: src, TG: dst, Private: priv})
-				p.rxOn, p.rxSrc = true, src
-			}
-		}
-		if !p.rxOn {
+		} else if !p.rxOn && !p.hold.on {
 			return // an LDU2 with no LDU1 before it
 		}
+		if p.rxOn {
+			for _, v := range l.Voice {
+				o.voice(v[:])
+			}
+			return
+		}
 		for _, v := range l.Voice {
-			o.voice(v[:])
+			p.hold.add(o.at(), v[:])
+		}
+		if p.hold.full() {
+			p.startAnon(o)
 		}
 	}
+}
+
+// rxControl handles a P25_HDR from the modem: a header data unit, which
+// starts a transmission, or a terminator (the firmware sends a TDU this
+// way). With the right NAC, either ends the transmission before it: a
+// held one goes out as a call from unit 0 on its own, never joined to the
+// call that follows. Anything else in it is ignored. One with another NAC
+// never gets here (foreign).
+func (p *p25Hat) rxControl(cmd byte, data []byte, o hatOut) {
+	if cmd != CmdP25Hdr {
+		return
+	}
+	p.hold.heard(o.at())
+	if duid, ok := p.duid(data); ok {
+		switch duid {
+		case p25air.DUIDHDU, p25air.DUIDTDU, p25air.DUIDTDULC:
+			p.finish(o)
+		}
+	}
+}
+
+// foreign reports whether a frame's NID decodes to another NAC
+// (hatForeign): another system's transmission, not activity of this one.
+// A frame whose NID does not decode is not foreign: it may be this
+// transmission's, damaged.
+func (p *p25Hat) foreign(data []byte) bool {
+	nac, _, ok := p25air.ParseHeader(data)
+	return ok && p.nac != P25NACAny && nac != p.nac
+}
+
+// duid reads a frame's NID: ok is false unless it decodes and its NAC is
+// the one received.
+func (p *p25Hat) duid(data []byte) (duid byte, ok bool) {
+	nac, duid, ok := p25air.ParseHeader(data)
+	return duid, ok && (p.nac == P25NACAny || nac == p.nac)
+}
+
+// named handles a voice call link control: it starts a held call with its
+// units, names a call started from unit 0, and ends a call with other
+// units (its terminator was lost) to start the new one.
+func (p *p25Hat) named(c p25Call, o hatOut) {
+	switch {
+	case p.hold.on:
+		p.hold.release(c.header(), o)
+	case !p.rxOn:
+		o.start(c.header())
+	case !p.rxIdent:
+		o.identify(c.header())
+	case c != p.rxCall:
+		o.end()
+		o.start(c.header())
+	default:
+		return
+	}
+	p.rxOn, p.rxIdent, p.rxCall = true, true, c
+}
+
+// startAnon starts a held call from unit 0 to 0.
+func (p *p25Hat) startAnon(o hatOut) {
+	p.hold.release(anonHeader, o)
+	p.rxOn, p.rxIdent, p.rxCall = true, false, p25Call{}
+}
+
+// finish ends the transmission: a held one goes out as a call from unit 0.
+func (p *p25Hat) finish(o hatOut) {
+	if p.hold.on {
+		p.startAnon(o)
+	}
+	if p.rxOn {
+		o.end()
+	}
+}
+
+func (p *p25Hat) tick(o hatOut) {
+	switch {
+	case p.hold.silent(o.at(), o.timeout()):
+		p.finish(o) // the transmission ended unheard
+	case p.hold.due(o.at(), p25LateHold):
+		p.startAnon(o)
+	}
+}
+
+// voiceLC reads the units of an LDU1's link control. known is false unless
+// the link control decoded and is a voice call format: a group voice
+// channel user (LCF 0x00, 16-bit talkgroup) or a unit to unit voice channel
+// user (LCF 0x03, 24-bit unit), compared as the whole first byte as
+// MMDVMHost does (CP25Data::decodeLDU1). Any other link control (a channel
+// grant, a protected one, a manufacturer's) says nothing about who is
+// talking: it neither starts a call with its units nor replaces the
+// caller.
+func voiceLC(l p25air.LDU) (src, dst uint32, priv, known bool) {
+	if !l.InfoOK {
+		return 0, 0, false, false
+	}
+	src = uint32(l.Info[6])<<16 | uint32(l.Info[7])<<8 | uint32(l.Info[8])
+	switch l.Info[0] {
+	case p25.LCFGroup:
+		return src, uint32(l.Info[4])<<8 | uint32(l.Info[5]), false, true
+	case p25.LCFUnit:
+		return src, uint32(l.Info[3])<<16 | uint32(l.Info[4])<<8 | uint32(l.Info[5]), true, true
+	}
+	return 0, 0, false, false
 }
 
 func (p *p25Hat) txStart(h network.CallHeader) [][]byte {

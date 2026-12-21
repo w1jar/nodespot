@@ -4,9 +4,11 @@ package network
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
@@ -19,7 +21,15 @@ const (
 	CodecAMBE Codec = iota
 	CodecIMBE
 	CodecC2 // Codec2 3200, 8 bytes per frame (M17)
+	// CodecDStar is a D-Star voice frame, 12 bytes: 9 bytes of AMBE (the
+	// older AMBE 2020 codec, which no vocoder of the node speaks) and 3 bytes
+	// of slow data, as on the air. It is only passed between a D-Star radio
+	// and a D-Star network, never decoded.
+	CodecDStar
 )
+
+// DStarFrameLen is the size of a CodecDStar frame.
+const DStarFrameLen = 12
 
 // VoiceFrame is one 20 ms codec frame.
 type VoiceFrame struct {
@@ -30,7 +40,7 @@ type VoiceFrame struct {
 	// frame to frame (YSF carries DN as AMBE and Voice FR as IMBE); on TX
 	// the bridge sets it to the network's Codec().
 	Codec Codec
-	Data  []byte // 7 (AMBE), 11 (IMBE) or 8 (Codec2) bytes, as Codec says
+	Data  []byte // 7 (AMBE), 11 (IMBE), 8 (Codec2) or 12 (D-Star) bytes, as Codec says
 	// GainDb asks a radio that can (the MMDVM driver, AMBE+2 only) to change
 	// the frame's level by this many dB on top of its own receive level:
 	// positive raises, negative lowers, 0 leaves it. Others ignore it.
@@ -65,6 +75,16 @@ type CallHeader struct {
 	// the node's own when the caller has none. 0 when there is none (YSF has
 	// no IDs) or for any other call.
 	OrigID uint32
+	// Suffix is the D-Star caller's 4-character MY suffix ("" when none).
+	Suffix string
+	// Keyed is when the radio keyed up an RF call whose header comes
+	// late: an MMDVM hat holds a transmission it joined late until it
+	// knows the caller (docs/MMDVM-NXDN.md). A mode whose link changed
+	// since (a tune, an unlink, a restart, another mode on the radio's
+	// slot) passes the call to no one (mode.ErrLinkChanged): speech held
+	// from before the change never reaches the new link. Zero for a
+	// header sent as the radio keyed up.
+	Keyed time.Time
 }
 
 // Callsign is the callsign of the caller to show: h.Src, or "" when Src is
@@ -108,6 +128,57 @@ type Network interface {
 // returns does not implement it.
 type Settler interface {
 	WaitTuned(ctx context.Context) error
+}
+
+// SessionTX is implemented by a network whose link is a session that ends
+// with every Tune and Unlink (D-Star, NXDN, P25), and on D-Star also when
+// the link is lost. A transmission belongs to the
+// session it was keyed in: Session names the current one when the call is
+// keyed, and StartTXIn starts h only while that session is still the
+// current one. Otherwise it sends nothing and returns ErrSessionEnded, so
+// audio coded after a retune (by a slow vocoder) never reaches the next
+// link. A session that is ending (its unlink sent) has ended for
+// StartTXIn. Session numbers are unique in the process: a network built
+// again never reuses one.
+type SessionTX interface {
+	Session() uint64
+	StartTXIn(session uint64, h CallHeader) error
+}
+
+// NextSession numbers a new link session (SessionTX). The numbers are
+// shared by every network in the process, so a transmission keyed on a
+// network that was replaced, or on another, never matches the new one.
+func NextSession() uint64 { return sessions.Add(1) }
+
+var sessions atomic.Uint64
+
+// ErrSessionEnded is StartTXIn's error for a transmission keyed in a link
+// session that has ended (SessionTX).
+var ErrSessionEnded = errors.New("network: the link the transmission was keyed on was retuned, unlinked or lost")
+
+// ErrReceiveOnly is StartTX's error on a link that lets the node receive
+// only (a D-Star REF login answered "OKRO"): nothing is sent.
+var ErrReceiveOnly = errors.New("network: the reflector lets this node receive only")
+
+// ErrNotLinked is StartTX's error, and TxReady's, while there is no link
+// up to transmit on: none tuned, still linking or logging in, refused, or
+// dropped by the reflector.
+var ErrNotLinked = errors.New("network: not linked")
+
+// TxReady is implemented by a network that can tell, before a transmission
+// is keyed, whether StartTX would take it now (D-Star): nil when the link
+// is up with write access, ErrReceiveOnly when it is up to receive only,
+// ErrNotLinked otherwise. A push-to-talk is refused at the key-up, before
+// any audio is coded.
+type TxReady interface {
+	TxReady() error
+}
+
+// ReceiveOnly is implemented by a network whose link can be receive-only
+// (D-Star): ReceiveOnly is true while the current link is up without
+// write access.
+type ReceiveOnly interface {
+	ReceiveOnly() bool
 }
 
 // Forgetter is implemented by a network that can drop its target without

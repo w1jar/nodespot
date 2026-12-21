@@ -158,6 +158,8 @@ test('modeTitle resolves a connection name from the registry', () => {
 });
 
 test('mode order and titles', () => {
+  assert.deepEqual(sortModes([{ name: 'beacon' }, { name: 'dstar' }, { name: 'm17' }, { name: 'nxdn' }]).map((m) => m.name), ['nxdn', 'm17', 'dstar', 'beacon']);
+  assert.equal(modeTitle('dstar'), 'D-Star');
   assert.deepEqual(sortModes([{ name: 'zzz' }, { name: 'ysf' }, { name: 'allstar' }, { name: 'aaa' }]).map((m) => m.name), ['allstar', 'ysf', 'aaa', 'zzz']);
   assert.equal(modeTitle('echolink'), 'EchoLink');
   assert.equal(modeTitle('abc'), 'ABC');
@@ -247,6 +249,21 @@ test('RF calls pass without a vocoder to the modes of the hat codec, and only th
   assert.equal(rfNotPassedText(mk('ysf'), 'mmdvm', 'nxdn'), '');
 });
 
+test('a D-Star hat: only the D-Star mode reaches the radio, and nothing needs the vocoder', () => {
+  assert.deepEqual([...mmdvmDirectModes('dstar')], ['dstar']);
+  assert.deepEqual([...mmdvmVocoderModes('dstar')], []);
+  assert.deepEqual(needing('dstar'), []);
+  const mk = (name: string): ModeInfo => ({ name, title: name, configured: true, active: false });
+  assert.equal(rfNotPassedText(mk('dstar'), 'mmdvm', 'dstar'), '');
+  for (const n of ['bm', 'ysf', 'm17', 'allstar']) assert.equal(rfNotPassedText(mk(n), 'mmdvm', 'dstar'), 'RF calls not passed in this preview', n);
+  for (const hat of [undefined, 'dmr', 'ysf', 'nxdn', 'p25']) {
+    assert.ok(!mmdvmDirectModes(hat).includes('dstar'), String(hat));
+    assert.ok(!mmdvmWouldNeedVocoder('dstar', hat), String(hat));
+    assert.equal(rfNotPassedText(mk('dstar'), 'mmdvm', hat), 'RF calls not passed in this preview', String(hat));
+  }
+  assert.doesNotMatch(vocoderInstallText('mmdvm', 'dstar'), /D-Star/);
+});
+
 test('vocoderBusy: while the install job runs', () => {
   const v = { installed: false, active: false, needed: [], supported: true };
   assert.equal(vocoderBusy({ ...v, job: 'running' }), true);
@@ -257,7 +274,7 @@ test('vocoderBusy: while the install job runs', () => {
 
 // ---- The Modes page helpers.
 import { addedModeNames, rowModes, notAddedModes, withAdded, pickerModes, orderModes } from './modes.ts';
-import { CONFIRM_MS, pendingOutcome, pickerKind, m17Tune, m17Split, m17Pick, targetValue, modeChip, favoritesInOrder, findFavorite, favoriteBlock, defaultFavName, validFavName, favoriteActive, pinnedFavorites, hasTarget, M17_MODULES } from './modes.ts';
+import { CONFIRM_MS, pendingOutcome, pickerKind, m17Tune, m17Split, m17Pick, dstarTune, dstarSplit, dstarPick, reflectorPick, hasModule, DSTAR_MODULES, targetValue, modeChip, favoritesInOrder, findFavorite, favoriteBlock, defaultFavName, validFavName, favoriteActive, pinnedFavorites, hasTarget, M17_MODULES } from './modes.ts';
 
 const fav = (id: number, mode: string, target: string, over: Partial<Favorite> = {}): Favorite => ({ id, mode, target, label: target, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...over });
 
@@ -298,6 +315,37 @@ test('the M17 target joins the reflector and the module', () => {
   assert.equal(m17Pick('junk', 'D'), null);
   assert.equal(m17Pick('M17-XXXX', 'D'), null);
   assert.equal(targetValue('m17', 'M17-XXX', 'D'), 'M17-XXX D');
+});
+
+test('the D-Star target joins the reflector and the module; junk gives nothing', () => {
+  assert.equal(DSTAR_MODULES.length, 26);
+  assert.equal(dstarTune('xrf757', 'a'), 'XRF757 A');
+  assert.equal(dstarTune(' dcs001  c ', 'A'), 'DCS001 C');
+  assert.equal(dstarTune('XRF757A', 'B'), 'XRF757 A');
+  assert.equal(dstarTune('XLX307', 'D'), 'XLX307 D');
+  assert.equal(dstarTune('REF050', 'C'), 'REF050 C');
+  assert.equal(dstarTune('REF050 C', 'A'), 'REF050 C');
+  assert.equal(dstarTune('ref050c', 'A'), 'REF050 C');
+  assert.equal(dstarTune('REF05', 'C'), '');
+  assert.equal(dstarTune('XRF75', 'C'), '');
+  assert.equal(dstarTune('nonsense', 'C'), '');
+  assert.deepEqual(dstarSplit('XRF757 A'), { reflector: 'XRF757', module: 'A' });
+  assert.deepEqual(dstarSplit('dcs001c'), { reflector: 'DCS001', module: 'C' });
+  assert.equal(dstarSplit('XRF757'), null);
+  assert.deepEqual(dstarSplit('REF050 C'), { reflector: 'REF050', module: 'C' });
+  assert.deepEqual(dstarPick('xrf757', 'D'), { reflector: 'XRF757', module: 'D' });
+  assert.deepEqual(dstarPick('XLX307 B', 'D'), { reflector: 'XLX307', module: 'B' });
+  assert.deepEqual(dstarPick('REF050', 'C'), { reflector: 'REF050', module: 'C' });
+  assert.equal(dstarPick('junk', 'D'), null);
+  assert.equal(targetValue('dstar', 'XRF757', 'D'), 'XRF757 D');
+  assert.equal(targetValue('dstar', 'REF050', 'C'), 'REF050 C');
+  assert.equal(targetValue('dstar', 'REF050 C', 'A'), 'REF050 C');
+  assert.equal(targetValue('dstar', 'REF050C', 'A'), 'REF050 C');
+  assert.deepEqual(reflectorPick('dstar', 'DCS001', 'C'), { reflector: 'DCS001', module: 'C' });
+  assert.deepEqual(reflectorPick('m17', 'M17-XXX', 'C'), { reflector: 'M17-XXX', module: 'C' });
+  assert.equal(reflectorPick('ysf', 'YSF-TEST', 'C'), null);
+  assert.equal(hasModule('dstar') && hasModule('m17') && !hasModule('ysf'), true);
+  assert.equal(favoriteActive({ mode: 'dstar', target: 'XRF757 A' }, 'dstar', { id: 'XRF757' }), true);
   assert.equal(targetValue('bm', ' 91 ', 'D'), '91');
 });
 
@@ -626,4 +674,14 @@ test('orderModes: listed modes first in the listed order, the rest in the built-
   assert.deepEqual(names(orderModes(l, [...base].reverse())), [...base].reverse());
   assert.deepEqual(names(pickerModes([{ name: 'bm', configured: true }, { name: 'nxdn', configured: true }], ['bm', 'nxdn'], [], ['nxdn'])), ['nxdn', 'bm'], 'the pickers use the order');
   assert.equal(l.length, 4, 'the input is not changed');
+});
+
+test('needsVocoder: never with an AMBE chip configured or noVocoder', () => {
+  const ambe: ModeInfo = { name: 'ysf', title: 'YSF', configured: true, active: false, needsAmbe: true };
+  const off = { installed: false, active: false, needed: ['ysf'], supported: true };
+  assert.equal(needsVocoder(ambe, off, undefined, { kind: 'usb' }), false);
+  assert.equal(needsVocoder(ambe, off, undefined, { kind: 'server' }), false);
+  assert.equal(needsVocoder(ambe, off, undefined, { kind: '', noVocoder: true }), false);
+  assert.equal(needsVocoder(ambe, off, undefined, { kind: '' }), true);
+  assert.equal(needsVocoder(ambe, off, undefined, undefined), true);
 });

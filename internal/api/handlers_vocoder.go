@@ -40,6 +40,24 @@ func (s *Server) vocoderRoutes() {
 	m := s.mux
 	m.HandleFunc("GET /api/vocoder", s.authed(s.handleVocoderGet))
 	m.HandleFunc("POST /api/vocoder/install", s.authed(s.handleVocoderInstall))
+	m.HandleFunc("POST /api/vocoder/release", s.authed(s.handleVocoderRelease))
+}
+
+// handleVocoderRelease frees the AMBE chip's pin to a timeslot (Split or a
+// duplex hat) and answers the node's status.
+func (s *Server) handleVocoderRelease(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.ReleaseVocoder(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	s.audit(u, "vocoder.release", nil)
+	writeJSON(w, 200, st)
 }
 
 // vocoderHost returns the helper as a VocoderHost or answers 503.

@@ -1,8 +1,11 @@
 package node
 
 import (
+	"errors"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
@@ -17,8 +20,10 @@ import (
 // time, and every way the browser can go away ends the transmission: the
 // audio socket closing (WebRelease), no frame for webDeadMan, the transmit
 // timeout, a mode switch, a local station on the radio, and the engine
-// stopping. A DMR, YSF, NXDN, P25 or M17 transmission also ends when its slot
-// is retuned since the keyup, or its AMBE vocoder stops answering.
+// stopping. A DMR, YSF or M17 transmission also ends when its slot is
+// retuned since the keyup, a D-Star, NXDN or P25 one when its link is
+// retuned or unlinked, and one coded with AMBE when its vocoder stops answering or the
+// chip is taken by the other timeslot.
 
 // Browser transmission states (WebState.PTT).
 const (
@@ -32,13 +37,15 @@ const (
 
 // Why a browser transmission was refused or ended (WebState.Why).
 const (
-	WebWhyRF      = "rf"      // the radio is receiving a local station
-	WebWhyNet     = "net"     // a network caller is talking
-	WebWhyVocoder = "vocoder" // the software AMBE vocoder is missing
-	WebWhyMode    = "mode"    // no mode (or no link) on that slot, or it changed
-	WebWhyTarget  = "target"  // the slot has no selected talkgroup or target (statics only)
-	WebWhyTone    = "tone"    // a test tone, guided test, auto-set or sample runs
-	WebWhyOther   = "other"   // another browser talks, no audio arrived, a bad slot
+	WebWhyRF      = "rf"       // the radio is receiving a local station
+	WebWhyNet     = "net"      // a network caller is talking
+	WebWhyVocoder = "vocoder"  // the software AMBE vocoder is missing, or the mode's chip (D-Star), the chip does not code it or went down
+	WebWhyPinned  = "pinned"   // the AMBE-3000 chip is pinned to the other timeslot
+	WebWhyMode    = "mode"     // no mode (or no link up) on that slot, or it changed (or was retuned, unlinked or lost its link under a D-Star call)
+	WebWhyRO      = "readonly" // the reflector lets the node receive only (a D-Star REF login answered OKRO)
+	WebWhyTarget  = "target"   // the slot has no selected talkgroup or target (statics only)
+	WebWhyTone    = "tone"     // a test tone, guided test, auto-set or sample runs
+	WebWhyOther   = "other"    // another browser talks, no audio arrived, a bad slot
 )
 
 // WebState is what the node tells a browser about its transmission: the JSON
@@ -89,6 +96,11 @@ type webTx struct {
 	left               int       // the Left last told
 	talk               string    // the mode the talker is shown on ("" none)
 	talkSlot, heardKey int       // the talker's slot and its last-heard slot key
+	// session is the mode's link session at the key-up, when its network
+	// has them (bound; linkSessioner: D-Star, NXDN, P25): the transmission goes to
+	// that link or nowhere.
+	session uint64
+	bound   bool
 	// agc levels the browser's audio to the mode's network target, as the
 	// radio's audio is (radioAGC); fresh for every transmission.
 	agc audio.AGC
@@ -104,6 +116,37 @@ type webSender interface {
 	EndSlotTx()
 }
 
+// txRefuser is a mode whose vocoder can refuse its transmission in progress
+// (dv.Mode): the AMBE-3000 chip taken by the other timeslot after the key-up
+// was let through, or a rate the chip does not code. The transmission ended
+// there, and the browser's ends with it.
+type txRefuser interface {
+	TxRefused() error
+}
+
+var _ txRefuser = (*dv.Mode)(nil)
+
+// linkSessioner is a mode whose network has link sessions (dv.Mode on
+// D-Star, NXDN and P25, network.SessionTX). The browser's transmission belongs to the
+// session current at its key-up and to the target it keyed up on: it ends
+// (mode) when a retune, an unlink or a lost link (D-Star) ends that session,
+// with the audio still buffered here, and its frames are sent for that
+// session and that target (SendSlotInTo), so none reaches the next link. The
+// target is checked as well because a retune that fails leaves the old
+// session current while the mode is already on the new target: the
+// transmission ends there too, and nothing more goes to the link it was
+// taken off.
+type linkSessioner interface {
+	LinkSession() (uint64, bool)
+	SendSlotInTo(slot int, session uint64, dest mode.Target, f audio.Frame) bool
+}
+
+// txReadier is a mode whose network tells whether a transmission could
+// start now (dv.Mode on D-Star, network.TxReady).
+type txReadier interface {
+	TxReady() error
+}
+
 // webDestSender is a webSender that sends a slot's audio only while the slot
 // is still on the target the transmission keyed up on, and reports false,
 // sending nothing, once it is not (dv.Mode.SendSlotTo): a retune or an
@@ -113,6 +156,13 @@ type webDestSender interface {
 	SendSlotTo(slot int, dest mode.Target, f audio.Frame) bool
 }
 
+// tuneReadier is a mode that publishes a target before its network is tuned
+// to it (dv.Mode): TuneReady is false while the tune is under way and after
+// it failed, and the browser's key-up is refused (mode).
+type tuneReadier interface {
+	TuneReady(slot int) bool
+}
+
 // vocoderDowner is a mode whose AMBE vocoder can stop answering (dv.Mode): a
 // transmission would carry no speech.
 type vocoderDowner interface {
@@ -120,8 +170,11 @@ type vocoderDowner interface {
 }
 
 var (
+	_ linkSessioner = (*dv.Mode)(nil)
+	_ txReadier     = (*dv.Mode)(nil)
 	_ webDestSender = (*dv.Mode)(nil)
 	_ vocoderDowner = (*dv.Mode)(nil)
+	_ tuneReadier   = (*dv.Mode)(nil)
 )
 
 // hangTargeter is a mode with a call hang (dv.Mode): the talkgroup a keyup on
@@ -132,7 +185,7 @@ type hangTargeter interface {
 
 // webSend sends frame f of transmission w to its mode, and reports false,
 // sending nothing, when the mode's slot is no longer on the target w keyed up
-// on (webDestSender).
+// on (webDestSender, linkSessioner).
 func (e *Engine) webSend(w *webTx, f audio.Frame) bool {
 	in, slot := w.in, w.slot
 	if e.parrotRadio(in.name) {
@@ -143,6 +196,9 @@ func (e *Engine) webSend(w *webTx, f audio.Frame) bool {
 		}
 		return true
 	}
+	if s, ok := in.m.(linkSessioner); ok && w.bound && w.dest != nil {
+		return s.SendSlotInTo(slot, w.session, *w.dest, f)
+	}
 	if s, ok := in.m.(webDestSender); ok && w.dest != nil {
 		return s.SendSlotTo(slot, *w.dest, f)
 	}
@@ -152,6 +208,20 @@ func (e *Engine) webSend(w *webTx, f audio.Frame) bool {
 	}
 	in.m.Send(f)
 	return true
+}
+
+// webSessionLocked reports whether the link session w was keyed in is
+// still its mode's (true without sessions). Called with mu.
+func webSessionLocked(w *webTx) bool {
+	if !w.bound {
+		return true
+	}
+	ls, ok := w.in.m.(linkSessioner)
+	if !ok {
+		return false
+	}
+	s, ok := ls.LinkSession()
+	return ok && s == w.session
 }
 
 func (e *Engine) webEndTx(in *instance) {
@@ -270,6 +340,24 @@ func webSlots(in *instance, slot int) (talker, heard int) {
 	return int(in.slot.Load()), -1
 }
 
+// webChipSlot is the timeslot a browser transmission of in from slot codes
+// on, for the AMBE chip's pin (chipPinnedAwayLocked): on a mode with a call
+// per slot (Duplex on a duplex hat), the tile's slot, or keyed from no tile
+// the slot of the mode's target; 0 on any other mode, whose pin is the slot
+// it is selected on in Split.
+func webChipSlot(in *instance, slot int, st mode.Status) int {
+	if _, per := perSlot(in); !per {
+		return 0
+	}
+	if slot == 1 || slot == 2 {
+		return slot
+	}
+	if st.Target != nil {
+		return st.Target.Slot
+	}
+	return 0
+}
+
 // webTestBusyLocked reports whether something the operator started plays or
 // measures now: the test tone, the guided test, the receive auto-set or the
 // hat's sample. Called with mu.
@@ -356,7 +444,28 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	}
 	if v, ok := in.m.(vocoderDowner); ok && v.VocoderDown() ||
 		e.hatLvl != nil && e.hatLvl.vocMissing.Load() && (ambeMode(in.name) || e.parrotRadio(in.name)) {
+		e.kickChip() // a chip plugged back in is found by the next try
 		return refuse(WebDenied, WebWhyVocoder, "")
+	}
+	// A mode that cannot code the browser's audio at all: D-Star with no
+	// AMBE-3000 chip (the software vocoder does not code D-Star).
+	if c, ok := in.m.(interface{ CanCode() bool }); ok && !c.CanCode() {
+		return refuse(WebDenied, WebWhyVocoder, "")
+	}
+	if e.chipPinnedAwayLocked(in, webChipSlot(in, slot, st)) {
+		return refuse(WebDenied, WebWhyPinned, "")
+	}
+	if r, ok := in.m.(txReadier); ok {
+		// D-Star: only a link that is up with write access takes it. Not
+		// linked (linking, logging in, refused, dropped by the reflector)
+		// is "mode"; a receive-only link (a REF login answered OKRO) is
+		// "readonly".
+		switch err := r.TxReady(); {
+		case errors.Is(err, network.ErrReceiveOnly):
+			return refuse(WebDenied, WebWhyRO, "")
+		case err != nil:
+			return refuse(WebDenied, WebWhyMode, "")
+		}
 	}
 	tgt := st.Target
 	if per {
@@ -376,11 +485,22 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		}
 		return refuse(WebDenied, WebWhyMode, "")
 	}
+	if r, ok := in.m.(tuneReadier); ok && !r.TuneReady(slot) {
+		// The network has not taken the target shown (a tune under way,
+		// or one that failed and left it on the old link): a key-up now
+		// would talk to a link the node no longer reports.
+		return refuse(WebDenied, WebWhyMode, "")
+	}
 	left := int(e.params.txTimeout / time.Second)
 	*w = webTx{owner: o, slot: slot, in: in, q: make([]audio.Frame, 0, webQueueCap), left: left, agc: *audio.NewAGC()}
+	if ls, ok := in.m.(linkSessioner); ok {
+		w.session, w.bound = ls.LinkSession() // D-Star, NXDN, P25: the link it is keyed on
+	}
 	if _, ok := in.m.(webDestSender); ok && !e.parrotRadio(in.name) {
 		// The audio goes only to the target keyed up on: a retune before
-		// it has all gone ends the transmission (stepWeb).
+		// it has all gone ends the transmission (stepWeb), a failed one
+		// too. D-Star, NXDN and P25 are also bound to their link session
+		// (above), and their target's reflector address is checked too.
 		d := *tgt
 		w.dest = &d
 	}
@@ -464,7 +584,8 @@ func (e *Engine) webEndLocked(now time.Time, state, why string) {
 }
 
 // stepWeb runs one 20 ms frame of the browser transmission: it ends it on a
-// mode change, a local station (rfActive, or an RF call on the hat), the
+// mode change, a retune or an unlink of the D-Star link it was keyed on
+// (linkSessioner), a local station (rfActive, or an RF call on the hat), the
 // transmit timeout or webDeadMan without audio, and otherwise sends one frame
 // (silence when none is queued) to the mode, after the radio to network AGC
 // (p.rxAGC of the mode's path, when the radio AGC is on). Nothing goes to the radio. It
@@ -484,6 +605,13 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 	rfm, _ := e.webHatSlotsLocked(w.in, w.slot)
 	switch {
 	case e.webTargetLocked(w.slot) != w.in:
+		e.webEndLocked(now, WebEnded, WebWhyMode)
+		return false
+	case !webSessionLocked(w):
+		// Retuned, unlinked or the link lost since the key-up (D-Star),
+		// even before its first frame went out, and even when the link
+		// came back: its buffered audio is for the old link.
+		e.logf(now, "web push-to-talk: ended: %s was retuned or unlinked, or lost its link", w.in.name)
 		e.webEndLocked(now, WebEnded, WebWhyMode)
 		return false
 	case rfActive || e.webHat.Load()&rfm != 0:
@@ -506,6 +634,22 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 		e.logf(now, "web push-to-talk: ended: the AMBE vocoder stopped answering")
 		e.webEndLocked(now, WebEnded, WebWhyVocoder)
 		return false
+	}
+	if r, ok := w.in.m.(txRefuser); ok && w.sent {
+		if err := r.TxRefused(); err != nil {
+			why := WebWhyVocoder
+			switch {
+			case errors.Is(err, vocoder.ErrPinned):
+				why = WebWhyPinned
+			case errors.Is(err, network.ErrSessionEnded):
+				why = WebWhyMode // retuned or unlinked under it
+			case errors.Is(err, network.ErrReceiveOnly):
+				why = WebWhyRO // relinked receive-only under it
+			}
+			e.logf(now, "web push-to-talk: ended: %v", err)
+			e.webEndLocked(now, WebEnded, why)
+			return false
+		}
 	}
 	if left := int((timeout - now.Sub(w.keyAt) + time.Second - 1) / time.Second); left != w.left {
 		// Once a second: the countdown, and whether the mode is still linked.

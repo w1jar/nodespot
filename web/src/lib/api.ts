@@ -147,6 +147,8 @@ export const api = {
   modes: () => req<ModeInfo[]>('GET', '/modes'),
   saveMode: (mode: string, s: ModeSettings) => req<ModeInfo[]>('PUT', `/modes/${q(mode)}`, s),
   deleteMode: (mode: string) => req<void>('DELETE', `/modes/${q(mode)}`),
+  /** Frees the chip's pinned timeslot. */
+  releaseVocoder: () => req<NodeJSON>('POST', '/vocoder/release'),
   vocoder: () => req<Vocoder>('GET', '/vocoder'),
   installVocoder: () => req<Vocoder>('POST', '/vocoder/install'),
   station: () => req<Station>('GET', '/station'),

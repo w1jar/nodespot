@@ -12,7 +12,7 @@
   import { toastError } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
-  import { pinnedFavorites, rowModes, modeTitle, stateText } from '../lib/modes';
+  import { hasModule, pinnedFavorites, rowModes, modeTitle, stateText } from '../lib/modes';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import { tgName } from '../lib/hostlists';
     import { hangText, rowIsTarget, staticsHead, tileState } from '../lib/tglist';
@@ -38,7 +38,7 @@
   import { onDestroy, untrack } from 'svelte';
   import StaticsTitle from './StaticsTitle.svelte';
   import { listen, pttArmed, toggleListen } from '../lib/listen.svelte';
-  import { hearText, NOVOC_TEXT } from '../lib/listen';
+  import { hearText, novocPopover } from '../lib/listen';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
   import { loadHttps, mic, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
   import { MIC_HREF } from '../lib/tuning';
@@ -66,6 +66,7 @@
   // Hear in browser: the control in the talker row. One tile at a time.
   // On a DMR, YSF or NXDN hat without the software vocoder digital voice cannot be played; the control stays and explains it (same install action as the vocoder banner).
   const noVoc = $derived(!!node?.radio.vocoderMissing);
+  const pop = $derived(novocPopover(node?.vocoder, vocoder.status?.supported !== false));
   let warnOpen = $state(false);
   let pastCall = $state(''), pastOpen = $state(false); // the call whose past QSOs the dialog lists
   async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
@@ -302,8 +303,8 @@
               <p class="line-clamp-2 break-words text-sm text-warn" data-testid="slot-link-down">{c.downLabel} · link dropped · <button type="button" class="font-semibold underline underline-offset-2 hover:text-fg disabled:opacity-50" disabled={!!slotUi.busy} data-testid="slot-relink" title="Link {c.cur}{where} again" aria-label="Link {c.cur}{where} again" onclick={c.relink}>Relink {c.cur}</button></p>
             {:else if c.fit && !ts}
               <p class="text-sm text-muted"><span class="text-xs text-muted" data-testid="slot-state-text" data-state="static">Static</span></p>
-            {:else if name || ts || c.drops}
-              <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{name}{#if ts}{#if name}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-state-text" data-state={ts.accent ? 'hang-connect' : ts.text === 'receiving' ? 'receiving' : 'hang'}>{#if name}·{' '}{/if}<span class="tabular-nums {ts.accent ? 'font-semibold text-accent' : ''}">{ts.text}</span></span>{/if}{#if c.drops}{#if name || ts}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-link-drops">{#if name || ts}·{' '}{/if}drops in <span class="tabular-nums">{dropsText(c.drops, nowMs)}</span></span>{/if}</p>
+            {:else if name || ts || c.drops || c.listenOnly}
+              <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{name}{#if ts}{#if name}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-state-text" data-state={ts.accent ? 'hang-connect' : ts.text === 'receiving' ? 'receiving' : 'hang'}>{#if name}·{' '}{/if}<span class="tabular-nums {ts.accent ? 'font-semibold text-accent' : ''}">{ts.text}</span></span>{/if}{#if c.drops}{#if name || ts}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-link-drops">{#if name || ts}·{' '}{/if}drops in <span class="tabular-nums">{dropsText(c.drops, nowMs)}</span></span>{/if}{#if c.listenOnly}{#if name || ts || c.drops}{' '}{/if}<span class="text-xs text-warn" data-testid="slot-listen-only" title="The reflector lets this node listen only: push-to-talk is refused">{#if name || ts || c.drops}·{' '}{/if}listen only</span>{/if}</p>
             {/if}
           </div>
         </div>
@@ -326,8 +327,8 @@
           </button>
           {#if noVoc && warnOpen}
             <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-sm shadow-lg" role="group" aria-label="Digital voice needs the vocoder" data-testid="slot-hear-novoc">
-              <p>{NOVOC_TEXT}</p>
-              {#if vocoder.status?.supported !== false}
+              <p>{pop.text}</p>
+              {#if pop.install}
                 <button type="button" class="btn btn-primary mt-2 min-h-11" disabled={vocoder.status?.job === 'running'} data-testid="slot-hear-install" onclick={installVoc}>{vocoder.status?.job === 'running' ? 'Installing…' : 'Install the vocoder'}</button>
               {/if}
             </div>
@@ -400,7 +401,7 @@
     <div class="mt-2 flex items-start gap-2">
       <div class="hidden min-w-0 flex-1 flex-wrap gap-2 sm:flex" role="group" aria-label="Channels{where}" data-testid="slot-favorites">
         {#each own as f (f.id)}
-          {@const on = !!c.cur && rowIsTarget(f.target, c.cur, c.mode === 'm17')}
+          {@const on = !!c.cur && rowIsTarget(f.target, c.cur, hasModule(c.mode))}
           {@const fd = favDot(f, { cur: c.cur, tx: c.live === 'remote', statics: c.statics, liveTg: c.liveTg, hang: c.hang, nowMs })}
           {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav', false, on && c.live === 'remote', fd.linked, fd.tx, fd.hang ? hangText(c.hang, nowMs) : '')}
         {/each}

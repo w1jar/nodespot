@@ -24,17 +24,27 @@ const radioIDCSV = `RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY
 1234578,N3CALL,Jamie,Example,Anytown,Ohio,United States
 `
 
+// nxdnCSV is the same for radioid.net's NXDN list (nxdn.csv).
+const nxdnCSV = `RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY
+1201,N0NXDN,Taylor,Example,Springfield,Illinois,United States
+1202,N1NXDN,Morgan,Example,Anytown,Ohio,United States
+`
+
 type radioIDTransport struct{}
 
 func (radioIDTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	body := radioIDCSV
+	if strings.HasSuffix(r.URL.Path, "/nxdn.csv") {
+		body = nxdnCSV
+	}
 	h := http.Header{}
 	h.Set("ETag", `"demo"`)
 	return &http.Response{StatusCode: 200, Status: "200 OK", Header: h, Request: r, ProtoMajor: 1, ProtoMinor: 1,
-		ContentLength: int64(len(radioIDCSV)), Body: io.NopCloser(strings.NewReader(radioIDCSV))}, nil
+		ContentLength: int64(len(body)), Body: io.NopCloser(strings.NewReader(body))}, nil
 }
 
-// RadioIDClient is an HTTP client that answers the radioid.net download with
-// the placeholder list, so the demo needs no network.
+// RadioIDClient is an HTTP client that answers the radioid.net downloads with
+// the placeholder lists, so the demo needs no network.
 func RadioIDClient() *http.Client {
 	return &http.Client{Transport: radioIDTransport{}, Timeout: 10 * time.Second}
 }

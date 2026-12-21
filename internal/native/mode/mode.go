@@ -32,6 +32,7 @@ const (
 	P25      = "p25"
 	NXDN     = "nxdn"
 	M17      = "m17"
+	DStar    = "dstar"    // D-Star reflectors (DExtra, DCS); needs a D-Star hat
 	EchoTest = "echotest" // local echo test, no network
 	// RFOnly is the pseudo mode name of an RF call heard while no mode is
 	// selected: it is shown (Via "rf", Talker.NoMode) and nothing is passed
@@ -41,10 +42,10 @@ const (
 
 // Target is where a mode connects: a node number (AllStar), a callsign,
 // conference or node number (EchoLink), a talkgroup (BM, DMR, P25, NXDN), a
-// reflector (YSF) or a reflector and module (M17, "M17-XXX B"). Each mode's
-// Spec says what ID means for it. Host and Port name a reflector directly
-// when the mode needs an address and its reflector list does not have the
-// ID.
+// reflector (YSF) or a reflector and module (M17, "M17-XXX B"; D-Star,
+// "XRF757 B"). Each mode's Spec says what ID means for it. Host and Port
+// name a reflector directly when the mode needs an address and its reflector
+// list does not have the ID.
 type Target struct {
 	ID      string `json:"id"`
 	Name    string `json:"name,omitempty"`
@@ -215,6 +216,9 @@ type Status struct {
 	// to the directory").
 	Detail string `json:"detail,omitempty"`
 	Error  string `json:"error,omitempty"` // why the last attempt failed
+	// ReceiveOnly: the link is up but the reflector lets the node listen
+	// only (a D-Star REF login answered "OKRO"); push-to-talk is refused.
+	ReceiveOnly bool `json:"receiveOnly,omitempty"`
 	// Note is a remark that is not an error: a call the mode did not pass
 	// on and why ("TG 91 is static on TS1; not sent on TS2"). The mode
 	// clears it on the next call or tune that goes through.

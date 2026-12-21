@@ -9,11 +9,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/ctl"
 )
 
 func fixture(t *testing.T, name string) []byte {
@@ -42,6 +45,15 @@ func TestParse(t *testing.T) {
 	}
 	if m := ParseM17(fixture(t, "M17_Hosts.txt")); len(m) != 2 || m[0].Value != "M17-XXX" || m[0].Address != "m17-xxx.example.net" || m[0].Port != 17000 || m[1].Value != "M17-A1B" || m[1].Port != 17001 {
 		t.Fatalf("m17: %+v", m)
+	}
+	if x := parse(ModeDExtra, fixture(t, "DExtra_Hosts.txt")); len(x) != 2 || x[0].Value != "XRF000" || x[1].Address != "xrf757.example.net" || x[1].Port != 0 {
+		t.Fatalf("dextra: %+v", x)
+	}
+	if d := parse(ModeDCS, fixture(t, "DCS_Hosts.txt")); len(d) != 3 || d[1].Address != "192.0.2.51" || d[2].Value != "XLX307" {
+		t.Fatalf("dcs: %+v", d)
+	}
+	if r := parse(ModeDPlus, fixture(t, "DPlus_Hosts.txt")); len(r) != 2 || r[0].Value != "REF001" || r[1].Value != "REF050" || r[1].Address != "ref050.example.net" || r[1].Port != 0 {
+		t.Fatalf("dplus: %+v", r)
 	}
 	if got := parse("dmr", []byte("\xef\xbb\xbf")); len(got) != 0 {
 		t.Fatal(got)
@@ -129,6 +141,33 @@ func TestRefreshResolveAndKeep(t *testing.T) {
 			t.Fatalf("m17 %q resolved", v)
 		}
 	}
+	for v, want := range map[string]ctl.Target{
+		"XRF757 C": {Room: "XRF757 C", Name: "XRF757", Host: "xrf757.example.net", Port: 30001},
+		"dcs001b":  {Room: "DCS001 B", Name: "DCS001", Host: "192.0.2.50", Port: 30051},
+		"XLX307 D": {Room: "XLX307 D", Name: "XLX307", Host: "xlx307.example.net", Port: 30001},
+		"REF050 C": {Room: "REF050 C", Name: "REF050", Host: "ref050.example.net", Port: 20001},
+		"REF050C":  {Room: "REF050 C", Name: "REF050", Host: "ref050.example.net", Port: 20001},
+		"ref050 c": {Room: "REF050 C", Name: "REF050", Host: "ref050.example.net", Port: 20001},
+	} {
+		if tg, ok := m.Resolve("DSTAR", v); !ok || tg != want {
+			t.Fatalf("dstar %q: %+v %v", v, tg, ok)
+		}
+	}
+	// XRF001 is only in the DPlus fixture, where it does not belong; the
+	// DPlus list takes upper case names only, as the others do
+	for _, v := range []string{"XRF757", "XRF999 A", "DCS001 1", "REF050", "REF999 C", "XRF001 A", "REF002 A"} {
+		if _, ok := m.Resolve("dstar", v); ok {
+			t.Fatalf("dstar %q resolved", v)
+		}
+	}
+	if tg, ok := m.Resolve("dstar", "REF001 A"); !ok || tg.Host != "192.0.2.60" {
+		t.Fatalf("REF001 from the DPlus list, not the DExtra one: %+v %v", tg, ok)
+	}
+	for v, want := range map[string]string{"REF050 C": ModeDPlus, "REF050": ModeDPlus, "XRF757 A": ModeDExtra, "XLX307 D": ModeDCS, "DCS001 C": ModeDCS} {
+		if got := ListOf("dstar", v); got != want {
+			t.Fatalf("ListOf(dstar, %q) = %q, want %q", v, got, want)
+		}
+	}
 	if _, ok := m.Resolve("dmr", "192.0.2.10"); ok {
 		t.Fatal("dmr is not resolved here")
 	}
@@ -187,7 +226,7 @@ func TestLoadAndConditional(t *testing.T) {
 	if err := m2.refresh(context.Background(), false); err != nil {
 		t.Fatal(err)
 	}
-	if atomic.LoadInt32(&s.cond) != 5 {
+	if atomic.LoadInt32(&s.cond) != int32(len(Modes)) {
 		t.Fatalf("conditional hits: %d", s.cond)
 	}
 	if _, err := m2.Get("bogus"); err == nil {
@@ -455,7 +494,21 @@ func TestLookupFile(t *testing.T) {
 			t.Fatalf("m17 %q %+v %v", v, it, ok)
 		}
 	}
-	for _, c := range [][2]string{{"ysf", "54321"}, {"nxdn", "0"}, {"p25", "10"}, {"m17", "M17-124 A"}, {"m17", ""}} {
+	if err := os.WriteFile(filepath.Join(dir, files[ModeDExtra]), []byte("XRF757\txrf757.example.net\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, files[ModeDCS]), []byte("DCS001\t192.0.2.50\tL\nXLX307\t192.0.2.51\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for v, addr := range map[string]string{"XRF757 B": "xrf757.example.net", "xrf757": "xrf757.example.net", "DCS001C": "192.0.2.50", "XLX307 A": "192.0.2.51"} {
+		if it, ok := LookupFile(dir, ModeDStar, v); !ok || it.Address != addr {
+			t.Fatalf("dstar %q %+v %v", v, it, ok)
+		}
+	}
+	if n := NamesFile(dir, ModeDStar); !reflect.DeepEqual(n, []string{"XRF757", "DCS001", "XLX307"}) {
+		t.Fatalf("dstar names %v", n)
+	}
+	for _, c := range [][2]string{{"ysf", "54321"}, {"nxdn", "0"}, {"p25", "10"}, {"m17", "M17-124 A"}, {"m17", ""}, {"dstar", "XRF001 A"}, {"dstar", "DCS002"}} {
 		if _, ok := LookupFile(dir, c[0], c[1]); ok {
 			t.Errorf("%v found", c)
 		}

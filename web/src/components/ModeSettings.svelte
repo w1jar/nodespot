@@ -87,7 +87,7 @@
 
   // The software AMBE vocoder (AMBE modes): installing is a helper job, the page above polls until it ends.
   let vocBusy = $state(false);
-  const vocNeeded = $derived(needsVocoder(info, vocoder, preset));
+  const vocNeeded = $derived(needsVocoder(info, vocoder, preset, app.node?.vocoder));
   async function installVocoder() {
     if (vocBusy) return;
     vocBusy = true;

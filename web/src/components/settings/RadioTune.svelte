@@ -14,6 +14,7 @@
   import RadioPicker from '../RadioPicker.svelte';
   import K4H818Card from './K4H818Card.svelte';
   import RadioTimers from './RadioTimers.svelte';
+  import VocoderCard from './VocoderCard.svelte';
   import SwitchRow from './SwitchRow.svelte';
   import ModemCard from './ModemCard.svelte';
   import DialPlanCard from './DialPlanCard.svelte';
@@ -122,7 +123,8 @@
       <select id="rt-mm-hat" class="input" bind:value={mf.hatMode} data-testid="mm-hat">
         {#each MMDVM_HAT_MODES as h (h.value)}<option value={h.value} disabled={!hatSelectable(h.value, mf.experimental) && h.value !== mf.hatMode}>{hatLabel(h)}</option>{/each}
       </select>
-      <p class="mt-1 text-xs text-muted">The hat runs one mode, in simplex. YSF, NXDN and P25 are implemented but not tested on the air.</p>
+      <p class="mt-1 text-xs text-muted">The hat runs one mode, in simplex. D-Star, YSF, NXDN and P25 are implemented but not tested on the air.</p>
+      <label class="mt-2 flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.experimental} onchange={() => { if (!mf.experimental && !hatSelectable(mf.hatMode, false)) mf.hatMode = 'dmr'; }} data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">Lets you choose D-Star, YSF, NXDN or P25. Not tested on the air; they only receive (calls from your radio go to the network, nothing is sent back to it).</span></span></label>
     </div>
     {#if mf.hatMode === 'p25'}
     <div>
@@ -258,5 +260,6 @@
 
 <Confirm bind:open={askSplit} title={TIMESLOTS_CONFIRM_TITLE} message={TIMESLOTS_CONFIRM} confirmLabel="Switch" onconfirm={commit} />
 <RadioTimers onsaved={load} />
+<VocoderCard />
 
 <p class="mt-4 text-xs text-muted">Receive and transmit levels, the test tone and the AGC are on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>

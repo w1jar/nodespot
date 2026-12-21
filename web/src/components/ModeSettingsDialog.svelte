@@ -45,7 +45,7 @@
   const voc = $derived(vocoder.status);
   const preset = $derived(app.node?.radio.preset);
   const hat = $derived(app.node?.radio.hatMode);
-  const vocNeeded = $derived(needsVocoder(info, voc, preset));
+  const vocNeeded = $derived(needsVocoder(info, voc, preset, app.node?.vocoder));
 </script>
 
 <Dialog bind:open={modeSettings.open} title="{title} settings" sheet xl testid="mode-settings-dialog">

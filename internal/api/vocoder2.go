@@ -21,8 +21,11 @@ type Vocoder2Host interface {
 const vocoder2Timeout = 30 * time.Second
 
 // wantVocoder2 reports whether the second copy should run for st: in Split,
-// or on a duplex hat (two timeslots, each decoded by its own copy).
-func wantVocoder2(st node.Status) bool { return st.Split || st.Radio.Duplex }
+// or on a duplex hat (two timeslots, each decoded by its own copy), with the
+// software vocoder (an AMBE chip replaces it).
+func wantVocoder2(st node.Status) bool {
+	return (st.Split || st.Radio.Duplex) && st.Vocoder.Kind == node.VocoderSoftware
+}
 
 // trackVocoder2 follows whether the second copy is wanted (wantVocoder2) in
 // every status the server takes in (a station save, a config reload or

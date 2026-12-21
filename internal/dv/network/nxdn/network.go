@@ -89,11 +89,12 @@ type Net struct {
 	rx       rxCall
 	tx       txCall
 	nextCall uint64
+	session  uint64 // the link session (network.SessionTX): new with every Tune, Unlink and Run's end
 }
 
 // New builds the client from its config.
 func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
-	n := &Net{cfg: cfg, listen: "0.0.0.0:0", now: time.Now, login: ctl.LoginOff, nextCall: callIDBase}
+	n := &Net{cfg: cfg, listen: "0.0.0.0:0", now: time.Now, login: ctl.LoginOff, nextCall: callIDBase, session: network.NextSession()}
 	call := strings.ToUpper(strings.TrimSpace(id.Callsign))
 	if call == "" {
 		return nil, errors.New("nxdn: identity callsign is required")
@@ -268,6 +269,7 @@ loop:
 	}
 	n.endRxLocked(&ev)
 	n.tx = txCall{}
+	n.session = network.NextSession()
 	n.running = false
 	n.conn = nil
 	n.mu.Unlock()
@@ -495,6 +497,7 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	}
 	n.endRxLocked(&ev)
 	n.tx = txCall{}
+	n.session = network.NextSession()
 	n.linked, n.tg, n.addr = true, tg, addr
 	n.lastRx = time.Time{}
 	n.login, n.detail = "", "" // force the pending event
@@ -517,6 +520,7 @@ func (n *Net) Unlink(ctx context.Context) error {
 	n.linked = false
 	n.endRxLocked(&ev)
 	n.tx = txCall{}
+	n.session = network.NextSession()
 	n.loginLocked(&ev, ctl.LoginOff, "")
 	n.mu.Unlock()
 	ev.run()
@@ -525,10 +529,37 @@ func (n *Net) Unlink(ctx context.Context) error {
 
 // ---- transmit ----
 
+var _ network.SessionTX = (*Net)(nil)
+
+// Session is the link session (network.SessionTX): it changes with every
+// Tune and Unlink, and when Run ends.
+func (n *Net) Session() uint64 {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.session
+}
+
+// StartTXIn is StartTX for a transmission keyed in session
+// (network.SessionTX): once that session has ended it sends nothing and
+// returns network.ErrSessionEnded, so audio queued before a retune never
+// reaches the next reflector.
+func (n *Net) StartTXIn(session uint64, h network.CallHeader) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if session != n.session {
+		return network.ErrSessionEnded
+	}
+	return n.startTXLocked(h)
+}
+
 // StartTX sends the call header (VCALL). It needs a link and nxdn_id.
 func (n *Net) StartTX(h network.CallHeader) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	return n.startTXLocked(h)
+}
+
+func (n *Net) startTXLocked(h network.CallHeader) error {
 	switch {
 	case !n.linked:
 		return errors.New("nxdn: not linked to a reflector")

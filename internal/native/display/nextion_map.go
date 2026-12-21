@@ -87,26 +87,32 @@ var DefaultNextionPages = map[string]NextionPage{
 }
 
 // DefaultNextionPagesFor is the default map of layout. The L2 layout has
-// DMR boxes for the talker alias (t9, t8 on TS1); the L3 layout also has
+// DMR boxes for the talker alias (t9, t8 on TS1); the L3 layouts also have
 // DMR boxes for the caller's details (t13 callsign, t14 first name, t19 on
 // TS1, t15 city, t16 state, t17 country, t202 the country's code, t11 the
 // talk group's name) and NXDN boxes for the callsign (t18) and name (t19).
+// N5NZZ's layout has the L3 boxes but no callsign box (t2, the caller line,
+// shows it) and no TS1 boxes, so a TS1 call takes the TS2 boxes.
 func DefaultNextionPagesFor(layout string) map[string]NextionPage {
 	out := make(map[string]NextionPage, len(DefaultNextionPages))
 	for k, p := range DefaultNextionPages {
 		out[k] = p
 	}
-	if layout != LayoutL2 && layout != LayoutL3 {
+	if layout != LayoutL2 && !IsL3(layout) {
 		return out
 	}
 	dmr := out[NxDMR]
 	dmr.Alias, dmr.Alias1 = "t9", "t8"
-	if layout == LayoutL3 {
+	if IsL3(layout) {
 		dmr.Callsign, dmr.First, dmr.First1 = "t13", "t14", "t19"
 		dmr.City, dmr.State, dmr.Country, dmr.CountryCode, dmr.TGName = "t15", "t16", "t17", "t202", "t11"
 		nxdn := out[NxNXDN]
 		nxdn.Callsign, nxdn.Name = "t18", "t19"
 		out[NxNXDN] = nxdn
+	}
+	if layout == LayoutN5NZZ {
+		dmr.Callsign = ""
+		dmr.Caller1, dmr.First1, dmr.Dest1, dmr.Alias1 = "", "", "", ""
 	}
 	out[NxDMR] = dmr
 	return out

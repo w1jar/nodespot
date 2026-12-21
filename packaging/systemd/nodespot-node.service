@@ -42,6 +42,9 @@ DevicePolicy=closed
 DeviceAllow=char-alsa rw
 DeviceAllow=char-hidraw rw
 DeviceAllow=char-ttyUSB rw
+# A USB serial port of the CDC-ACM kind: an AMBE vocoder stick that is not
+# FTDI (the ThumbDV and DV3000U are, ttyUSB).
+DeviceAllow=char-ttyACM rw
 # The Pi's UARTs: the PL011 (ttyAMA, major 204; on a Pi 5 the header UART is
 # ttyAMA0 and the debug UART ttyAMA10, both covered) and the mini UART, ttyS0
 # (major 4, minor 64). ttyS0 is named alone because major 4 also holds the

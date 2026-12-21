@@ -293,6 +293,14 @@ func (c *Client) RadioLevels(ctx context.Context) (radio.Levels, error) {
 	return out, err
 }
 
+// ReleaseVocoder frees the AMBE chip's pin to a timeslot and returns the
+// status.
+func (c *Client) ReleaseVocoder(ctx context.Context) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpVocoderFree, nil, &out)
+	return out, err
+}
+
 // HatForget empties the DMR leveler's station memory and returns the radio
 // level check's new state.
 func (c *Client) HatForget(ctx context.Context) (HatLevel, error) {

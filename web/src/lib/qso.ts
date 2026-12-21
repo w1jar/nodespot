@@ -129,7 +129,8 @@ export function qsoFromCaller(c: Caller, d: QsoDefaults | null, now = new Date()
   // AllStar: the node number, then the node's description (often the owner's or a hub's name) in parentheses.
   else if (allstar) { const n = (target || (c.node ?? '').trim()), desc = (c.targetName ?? '').trim(); if (n) q.link = (desc ? `${n} (${desc})` : n).slice(0, 64); }
   else if (target) q.link = target;
-  if (c.dmrId && !own) q.dmrId = c.dmrId;
+  // On NXDN the ID is an NXDN ID, not a DMR ID.
+  if (c.dmrId && !own && c.kind !== 'nxdn') q.dmrId = c.dmrId;
   return withDefaults(q, d);
 }
 /** The ADIF bands with their edges in MHz (inclusive), the same table as internal/qsolog/adif.go. */

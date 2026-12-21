@@ -352,7 +352,29 @@ type Advanced struct {
 	// MD380 is the md380-emu address for AMBE (default 127.0.0.1:2470).
 	MD380          string `json:"md380,omitempty"`
 	MD380TimeoutMS int    `json:"md380TimeoutMs,omitempty"`
+	// Vocoder is what codes AMBE: "" is the software vocoder (md380-emu at
+	// MD380), VocoderUSB an AMBE-3000 stick (ThumbDV, DV3000U) on
+	// AMBEDevice at AMBEBaud (default 460800), VocoderServer an AMBEserver
+	// at AMBEServer (host or host:port, port 2460 by default). With either
+	// AMBE chip the software vocoder is never used.
+	Vocoder    string `json:"vocoder,omitempty"`
+	AMBEDevice string `json:"ambeDevice,omitempty"`
+	AMBEBaud   int    `json:"ambeBaud,omitempty"`
+	AMBEServer string `json:"ambeServer,omitempty"`
+	// NoVocoder is the owner's word that no vocoder will be installed: the
+	// web stops suggesting one. What needs a vocoder still does not work.
+	NoVocoder bool `json:"noVocoder,omitempty"`
 }
+
+// Vocoder kinds (Advanced.Vocoder).
+const (
+	VocoderSoftware = ""
+	VocoderUSB      = "usb"
+	VocoderServer   = "server"
+)
+
+// AMBEBauds are the serial speeds an AMBE-3000 stick may be set to.
+var AMBEBauds = []int{230400, 460800, 921600}
 
 // Defaults.
 const (
@@ -780,6 +802,8 @@ func (c *Config) Validate() error {
 	if a.TxOnDelayMS != nil && (*a.TxOnDelayMS < 0 || *a.TxOnDelayMS > MaxTxOnDelayMS) {
 		errs = append(errs, fmt.Errorf("audio: key-up delay must be 0 to %d ms", MaxTxOnDelayMS))
 	}
+	errs = append(errs, a.checkVocoder()...)
+	errs = append(errs, c.checkAMBEPorts()...)
 	errs = append(errs, c.checkConnections()...)
 	if st.Active != nil {
 		if _, ok := c.Spec(st.Active.Mode); !ok {

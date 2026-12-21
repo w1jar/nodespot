@@ -338,3 +338,145 @@ func TestReaderLoadsInBackground(t *testing.T) {
 		t.Error("missing file")
 	}
 }
+
+// The NXDN list is downloaded next to the DMR list, under the same switch,
+// and NXDN IDs are looked up only there.
+func TestNXDNList(t *testing.T) {
+	const nxdn = Header + "\n" + "2,N7NXDN,Pat,Example,Anytown,Ohio,United States\n" + "1234567,N8NXDN,Kim,Example,Anytown,Ohio,United States\n"
+	dmr := httptest.NewServer(&srv{body: sample, etag: `"d"`})
+	defer dmr.Close()
+	nx := &srv{body: nxdn, etag: `"n"`}
+	nts := httptest.NewServer(nx)
+	defer nts.Close()
+	dir := t.TempDir()
+	st := memSettings{}
+	g := New(Options{Dir: dir, URL: dmr.URL, NXDNURL: nts.URL, Client: dmr.Client(), Settings: st})
+	wait := func() {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for g.Status().Busy && time.Now().Before(deadline) {
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	if err := g.DownloadAsync(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	wait()
+	if s := g.Status(); s.Entries != 5 || s.NXDNEntries != 2 || s.Error != "" {
+		t.Fatalf("status = %+v", s)
+	}
+	if u, ok := g.ByNXDNID(2); !ok || u.Callsign != "N7NXDN" {
+		t.Fatalf("ByNXDNID(2) = %+v %v", u, ok)
+	}
+	if _, ok := g.ByID(2); ok {
+		t.Fatal("an NXDN ID found in the DMR list")
+	}
+	if u, ok := g.ByNXDNID(1234567); !ok || u.Callsign != "N8NXDN" {
+		t.Fatalf("ByNXDNID(1234567) = %+v %v", u, ok)
+	}
+	if u, _ := g.ByID(1234567); u.Callsign != "N0CALL" {
+		t.Fatalf("ByID(1234567) = %+v", u)
+	}
+	fi, err := os.Stat(filepath.Join(dir, NXDNFileName))
+	if err != nil || fi.Mode().Perm() != 0o644 {
+		t.Fatalf("nxdn.csv: %v %v", fi, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, NXDNFileName+".meta")); err != nil {
+		t.Fatal(err)
+	}
+
+	// a new process loads both
+	g2 := New(Options{Dir: dir, URL: dmr.URL, NXDNURL: nts.URL})
+	g2.Load()
+	if _, ok := g2.ByNXDNID(2); !ok {
+		t.Fatal("NXDN list not loaded from disk")
+	}
+
+	// off drops both, on loads both
+	if err := g.SetEnabled(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := g.ByNXDNID(2); ok || g.Status().NXDNEntries != 0 {
+		t.Fatal("NXDN lookup while off")
+	}
+	if err := g.SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := g.ByNXDNID(2); !ok {
+		t.Fatal("NXDN list not loaded after on")
+	}
+
+	// an NXDN error shows when the DMR list has none; the old list stays
+	nx.body, nx.etag = "<html>nope</html>\n", `"n2"`
+	if err := g.DownloadAsync(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	wait()
+	if s := g.Status(); !strings.HasPrefix(s.Error, "NXDN list: ") || s.NXDNEntries != 2 {
+		t.Fatalf("status after a bad NXDN list = %+v", s)
+	}
+
+	// another DMR URL alone: no NXDN list; the defaults: radioid.net's
+	if g := New(Options{Dir: dir, URL: dmr.URL}); g.nx != nil {
+		t.Fatal("NXDN list with only a DMR URL")
+	}
+	if g := New(Options{Dir: dir}); g.nx == nil || g.nx.o.URL != NXDNURL || g.o.URL != DefaultURL {
+		t.Fatalf("default URLs: %+v", g.nx)
+	}
+}
+
+// After an upgrade user.csv is there and fresh but nxdn.csv is not: Run
+// fetches the NXDN list at once, without waiting for the first check, leaves
+// the fresh DMR list alone, and tries again soon when the first try fails.
+func TestRunFetchesMissingNXDNList(t *testing.T) {
+	const nxdn = Header + "\n" + "2,N7NXDN,Pat,Example,Anytown,Ohio,United States\n"
+	dmr := &srv{body: sample, etag: `"d"`}
+	dts := httptest.NewServer(dmr)
+	defer dts.Close()
+	nx := &srv{body: nxdn, etag: `"n"`}
+	var fail atomic.Int32
+	fail.Store(1)
+	nts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fail.Add(-1) >= 0 {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		nx.ServeHTTP(w, r)
+	}))
+	defer nts.Close()
+	old := retryMissing
+	retryMissing = 50 * time.Millisecond
+	defer func() { retryMissing = old }()
+
+	dir := t.TempDir()
+	o := Options{Dir: dir, URL: dts.URL, NXDNURL: nts.URL, Settings: memSettings{}, FirstDelay: time.Hour}
+	// the DMR list only, as before the upgrade
+	if err := New(o).Download(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	hits := dmr.hits.Load()
+
+	g := New(o)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() { g.Run(ctx); close(done) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, ok := g.ByNXDNID(2); ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("NXDN list not fetched: %+v", g.Status())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if g.Missing() {
+		t.Fatal("still missing")
+	}
+	if n := dmr.hits.Load(); n != hits {
+		t.Fatalf("fresh DMR list fetched again: %d hits, want %d", n, hits)
+	}
+	cancel()
+	<-done
+}

@@ -1,24 +1,27 @@
 <script lang="ts">
-  // The Nextion map: the page of the screen's layout and the text box of each field of a call, for each mode.
-  // Saved in station.display.nextion.pages, only the rows that differ from the layout's defaults. The card starts from the
-  // station as saved now and changes only the pages, so the rest of the display settings are kept.
+  // The Nextion map: the screen's layout, and the page and the text box of each field of a call, for each mode.
+  // Saved in station.display.nextion.layout and .pages (only the rows that differ from the layout's defaults). The card starts
+  // from the station as saved now and changes only those two, so the rest of the display settings are kept.
+  import { untrack } from 'svelte';
   import { api } from '../../lib/api';
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import {
-    NEXTION_FIELDS, NEXTION_MAP_MODES, nextionPageError, nextionPagesConfig, nextionPagesDirty, nextionPagesError, nextionPagesForm, withNextionPages,
+    NEXTION_FIELDS, NEXTION_LAYOUTS, NEXTION_MAP_MODES, nextionLayoutOf, nextionPageError, nextionPagesConfig, nextionPagesDirty, nextionPagesError, nextionPagesForm, relayoutPages, withNextionPages,
   } from '../../lib/display';
   import type { NextionField, NextionPagesForm } from '../../lib/display';
   import type { NextionPage } from '../../lib/types';
 
   let saved = $state<Record<string, NextionPage> | undefined>(undefined), loaded = $state(false), nextionOn = $state(false);
-  let layout = $state('standard');
+  let { onlayout }: { onlayout?: (layout: string) => void } = $props(); // told the saved layout after each load
+  let savedLayout = $state('standard'), layout = $state('standard');
   let f = $state<NextionPagesForm>(nextionPagesForm(undefined));
   let busy = $state(false);
   let mode = $state('dstar'); // the mode shown
 
   const err = $derived(nextionPagesError(f));
-  const dirty = $derived(loaded && nextionPagesDirty(saved, f, layout));
+  const dirty = $derived(loaded && (layout !== savedLayout || nextionPagesDirty(saved, f, layout)));
+  const layoutHelp = $derived(NEXTION_LAYOUTS.find((c) => c.value === layout)?.help ?? '');
   const defaults = $derived(nextionPagesForm(undefined, layout));
   const rowDefault = (k: string) => JSON.stringify(f[k]) === JSON.stringify(defaults[k]);
   const shownMode = $derived(NEXTION_MAP_MODES.find((m) => m.key === mode) ?? NEXTION_MAP_MODES[0]);
@@ -33,17 +36,23 @@
     { label: 'TS1 (the second slot of a duplex hat)', fields: byKey(['caller1', 'first1', 'dest1', 'alias1']), dmr: true },
   ];
   const shown = (fd: Fd, mode: string) => mode === 'dmr' || !('ts1' in fd);
-  const LAYOUT_NAMES: Record<string, string> = { standard: 'standard', l2: 'L2', l3: 'L3' };
 
   async function load() {
     try {
       const st = await api.station();
-      layout = st.display?.nextion?.layout || 'standard';
+      savedLayout = layout = nextionLayoutOf(st.display?.nextion?.layout);
       saved = st.display?.nextion?.pages; f = nextionPagesForm(saved, layout); loaded = true;
+      onlayout?.(savedLayout);
       nextionOn = st.display?.type === 'nextion' && !!st.display?.enabled;
     } catch (e) { toastError(e); }
   }
-  $effect(() => { load(); });
+  // untrack: the parent's callback must not make this effect run again.
+  $effect(() => { untrack(load); });
+
+  function chooseLayout(next: string) {
+    f = relayoutPages(f, layout, next);
+    layout = next;
+  }
 
   async function save(ev: Event) {
     ev.preventDefault();
@@ -51,8 +60,8 @@
     busy = true;
     try {
       const fresh = await api.station();
-      await api.saveStation(withNextionPages(fresh, nextionPagesConfig(f, fresh.display?.nextion?.layout || 'standard')));
-      await refreshNode(); await load(); toast('Nextion pages saved');
+      await api.saveStation(withNextionPages(fresh, nextionPagesConfig(f, layout), layout));
+      await refreshNode(); await load(); toast('Nextion layout and pages saved');
     } catch (e) { toastError(e); } finally { busy = false; }
   }
   const resetAll = () => { f = nextionPagesForm(undefined, layout); };
@@ -64,11 +73,16 @@
     <h2 class="text-base font-semibold">Nextion pages</h2>
     {#if dirty}<span class="badge" role="status">Unsaved changes</span>{/if}
   </div>
-  <p class="text-xs text-muted">The calls of each mode go to a page of the screen's layout, and each field of the call to a text box on it (t0, t1, ...). Leave a box empty when the page has none for that field. The M17, ASL and ECL pages are in layouts that have them; with a layout that does not, point those modes at another page, such as YSF. The defaults shown are those of the {LAYOUT_NAMES[layout] ?? layout} layout chosen above.</p>
+  <p class="text-xs text-muted">The calls of each mode go to a page of the screen's layout, and each field of the call to a text box on it (t0, t1, ...). Leave a box empty when the page has none for that field. The M17, ASL and ECL pages are in layouts that have them; with a layout that does not, point those modes at another page, such as YSF. The defaults shown are those of the layout chosen here.</p>
   {#if loaded && !nextionOn}<p class="text-xs text-muted" data-testid="nx-pages-note">These are used when a Nextion screen is turned on in the display settings above.</p>{/if}
 
   {#if loaded}
     <form class="space-y-4" onsubmit={save}>
+      <div>
+        <label class="label" for="nx-layout">Layout</label>
+        <select id="nx-layout" class="input" value={layout} onchange={(e) => chooseLayout(e.currentTarget.value)} data-testid="nx-layout">{#each NEXTION_LAYOUTS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select>
+        <p class="mt-1 text-xs text-muted">The layout must be the one flashed on the screen. {layoutHelp}</p>
+      </div>
       <div class="flex flex-wrap gap-2" role="group" aria-label="Mode" data-testid="nx-modes">
         {#each NEXTION_MAP_MODES as m (m.key)}
           {@const bad = !!nextionPageError(m.key, f[m.key])}
@@ -111,7 +125,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <button class="btn btn-primary btn-sm" type="submit" disabled={busy || !dirty || !!err} data-testid="nx-pages-save">{busy ? 'Saving…' : 'Save'}</button>
-        <button class="btn btn-sm btn-bad-outline" type="button" disabled={busy || !dirty} onclick={() => { f = nextionPagesForm(saved, layout); }}>Revert</button>
+        <button class="btn btn-sm btn-bad-outline" type="button" disabled={busy || !dirty} onclick={() => { layout = savedLayout; f = nextionPagesForm(saved, savedLayout); }}>Revert</button>
         <button class="btn btn-sm btn-accent-outline" type="button" disabled={busy} onclick={resetAll} data-testid="nx-pages-reset">Reset to defaults</button>
       </div>
       <p class="text-xs text-muted">Reset to defaults fills every mode with the defaults (a dot marks a mode that differs); it is saved only when you press Save. Applies at once, no restart.</p>

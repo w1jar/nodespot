@@ -32,7 +32,7 @@ const modemTXDelay = 100 * time.Millisecond
 // sent over the hat.
 func modemSettings(m node.MMDVMSettings, log *slog.Logger) mmdvm.Settings {
 	rx, tx, receive := m.ModemFreq()
-	// Only the DMR hat transmits: the YSF, NXDN and P25 hat modes keep
+	// Only the DMR hat transmits: the D-Star, YSF, NXDN and P25 hat modes keep
 	// transmit inhibited (TXOff says "hatmode").
 	transmit := receive && m.Transmits()
 	s := mmdvm.Settings{
@@ -71,11 +71,15 @@ func startModem(ctx context.Context, cfg *node.Config, m node.MMDVMSettings, log
 	log = log.With("radio", "mmdvm")
 	adv := cfg.Station.Advanced
 	ms := modemSettings(m, log)
+	ms.Callsign = cfg.Station.Callsign
 	ms.TXTimeout = adv.TxTimeout() + node.ModemTXTimeoutMargin
 	d := mmdvm.New(ms)
 	codec := network.CodecAMBE
-	if m.HatMode == node.HatP25 {
+	switch m.HatMode {
+	case node.HatP25:
 		codec = network.CodecIMBE
+	case node.HatDStar:
+		codec = network.CodecDStar // passed through to a D-Star reflector, never decoded
 	}
 	ep := rf.New(d, rf.Config{Hang: adv.Hang(), TXTimeout: adv.TxTimeout(), ReceiveOnly: !ms.AllowTX, Codec: codec, Logger: log})
 	ep.SetOutLevel(m.OutLevelDb)
