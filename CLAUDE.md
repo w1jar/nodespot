@@ -16,6 +16,10 @@ Fixes for an older version go on a release line `release/X.Y`: see "Release line
 
 `.claude/hooks/branch-guard.py` blocks other pushes and commits on `claude/*`, `main` or `release/*`; if it blocks you, move to the right branch, don't work around it.
 
+## Tests
+
+Run Go tests without `-race` (`go test ./...`, `make test`), here and in CI. Use `-race` (`make test-race`) only when the owner asks for it.
+
 ## Session start
 
 At the start of a session, read HANDOVER.md and STATE.md from `origin/claude/state` (`git fetch origin claude/state`, then `git show FETCH_HEAD:HANDOVER.md` and `git show FETCH_HEAD:STATE.md`). Keep STATE.md there up to date without being asked: whenever something relevant happens (a merge, a push of notable work, a release decision, a new open question), update it and push to `claude/state`.
