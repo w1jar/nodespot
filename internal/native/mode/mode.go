@@ -13,6 +13,7 @@ package mode
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -218,6 +219,14 @@ type Status struct {
 	// on and why ("TG 91 is static on TS1; not sent on TS2"). The mode
 	// clears it on the next call or tune that goes through.
 	Note string `json:"note,omitempty"`
+	// LinkDown: IPSC3 only. The tuned dynamic talkgroups whose link on the
+	// server is down (timed out with no voice, or taken by another
+	// talkgroup). The tune is kept: the next key-up on it, or tuning it
+	// again, links it again.
+	LinkDown []LinkDown `json:"linkDown,omitempty"`
+	// LinkUp: IPSC3 only. The tuned dynamic talkgroups whose link on the
+	// server is up, and when it drops unless someone talks on it.
+	LinkUp []LinkUp `json:"linkUp,omitempty"`
 	// Talker is who is talking now; with two calls at once (one per slot,
 	// Talkers) the one that started last.
 	Talker *Talker `json:"talker,omitempty"`
@@ -245,6 +254,24 @@ type Status struct {
 	Links []string `json:"links,omitempty"`
 	// Levels: the level report of the last recording (echo test only).
 	Levels *audio.Report `json:"levels,omitempty"`
+}
+
+// LinkDown is a tuned talkgroup whose link on an IPSC3 server is down: TG
+// on timeslot Slot (1 or 2; 0 is the mode's default timeslot).
+type LinkDown struct {
+	Slot int    `json:"slot"`
+	TG   uint32 `json:"tg"`
+}
+
+// LinkUp is a tuned talkgroup linked on an IPSC3 server: TG on timeslot
+// Slot (as in LinkDown). Until is when the link drops with no more voice on
+// it; zero while a call holds it (voice in the last moment, or our own
+// transmission). Seconds is the whole window a voice gives it.
+type LinkUp struct {
+	Slot    int       `json:"slot"`
+	TG      uint32    `json:"tg"`
+	Until   time.Time `json:"until,omitzero"`
+	Seconds int       `json:"seconds"`
 }
 
 // SlotStatus is one slot of a DMR mode that runs on both slots of a duplex
@@ -352,4 +379,20 @@ type Muter interface {
 // goroutine until ctx ends (the settings changed or the node stops).
 type Background interface {
 	RunBackground(ctx context.Context)
+}
+
+// NamesPerson reports whether a talker of mode m with callsign call is the
+// person speaking, so the callsign's owner may be named from a callsign list
+// (radioid.net, hamdb.org). An AllStar node is usually a hub under someone's
+// callsign and the echo test is no one. On EchoLink only a plain callsign is
+// one person (on a PC or a phone): a link (-L), a repeater (-R) or a
+// conference (*NAME*) carries whoever talks through it, not its owner.
+func NamesPerson(m, call string) bool {
+	switch m {
+	case AllStar, EchoTest:
+		return false
+	case EchoLink:
+		return call != "" && !strings.ContainsAny(call, "-*/ ")
+	}
+	return true
 }

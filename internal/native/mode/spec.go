@@ -61,8 +61,8 @@ type Field struct {
 	// suffix replaces StationSuffix while the select holds such an option.
 	StationSuffixFrom string `json:"stationSuffixFrom,omitempty"`
 	// HostList names a host list (GET /api/hostlists?mode=<HostList>) the
-	// UI offers as a picker for this text field: HostListBM or
-	// HostListDMROther. A pick fills the field with the list entry's host
+	// UI offers as a picker for this text field: HostListBM,
+	// HostListDMROther or HostListIPSC3. A pick fills the field with the list entry's host
 	// (host:port when the list gives a port); the UI also keeps an
 	// "Other..." choice to type a value. The saved value is always plain
 	// text, so the field works the same without the list.
@@ -103,8 +103,9 @@ func BMConnection(env Env, s Settings) string {
 
 // Host lists a Field can be picked from (Field.HostList).
 const (
-	HostListBM       = "bm"        // BrandMeister masters of the DMR list
-	HostListDMROther = "dmr-other" // the DMR list without BrandMeister and TGIF
+	HostListBM       = "bm"            // BrandMeister masters of the DMR list
+	HostListDMROther = "dmr-other"     // the DMR list without BrandMeister, TGIF and the IPSC3 servers
+	HostListIPSC3    = "ipsc3-masters" // the IPSC3 servers' addresses (an IPSC3 connection)
 )
 
 // Station values a Field can fall back to (Field.StationDefault).
@@ -252,6 +253,21 @@ type Env struct {
 	// from the downloaded talkgroup lists: "World-wide" for 91. Empty: the
 	// list does not know it. Nil: no lists.
 	TGName func(network, tg string) string
+	// IPSC3 finds the IPSC3 server at a master address (host name or IP, as
+	// typed): the downloaded directory and talkgroup lists, else the built-in
+	// servers (KnownIPSC3, no talkgroups). Nil: only the built-in servers.
+	IPSC3 func(host string) (IPSC3Server, bool)
+}
+
+// IPSC3Server finds the IPSC3 server at host through e.IPSC3, else among the
+// built-in servers.
+func (e Env) IPSC3Server(host string) (IPSC3Server, bool) {
+	if e.IPSC3 != nil {
+		if s, ok := e.IPSC3(host); ok {
+			return s, true
+		}
+	}
+	return KnownIPSC3Server(host)
 }
 
 // Hat is what a Homebrew master is told about the node's MMDVM hat in the

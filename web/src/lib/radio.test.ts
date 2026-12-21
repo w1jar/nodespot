@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, SA818_32BIT_NOTE, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP, pihatSteps, portName, hasK4H818, isK4H818Board, K4H818_RESETS } from './radio.ts';
+import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, sa818PortError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, SA818_32BIT_NOTE, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP, pihatSteps, portName, hasK4H818, isK4H818Board, K4H818_RESETS } from './radio.ts';
 import type { RadioInterface, RadioPreset, Station } from './types.ts';
 
 const base = { audio: false, pttPin: 0, pttActiveLow: false, cos: 'none', cosActiveLow: false, ctcss: 'none', ctcssActiveLow: false, sa818: false };
@@ -242,4 +242,10 @@ test('K4H818 boards resolve their port and reset method', () => {
   assert.equal(isK4H818Board('k4h818-pihat'), true); assert.equal(isK4H818Board('shari-pihat'), false);
   assert.deepEqual(groupPresets(k).map((g) => g.group), ['SA818 radio board', '', 'K4H818 (Experimental)']);
   assert.ok(K4H818_RESETS.some((r) => r.value === 'gpio19'));
+});
+
+test('sa818PortError mirrors the node rule', () => {
+  for (const ok of ['', 'auto', 'USB', 'uart', '/dev/ttyUSB1', '/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0']) assert.equal(sa818PortError(ok), '', ok);
+  assert.equal(sa818PortError(undefined), '');
+  for (const bad of ['ttyUSB1', '/dev/../etc/passwd', '/dev/ttyUSB1/', '/dev//ttyUSB1', '/dev/./ttyUSB1', '/dev/' + 'a'.repeat(60)]) assert.notEqual(sa818PortError(bad), '', bad);
 });

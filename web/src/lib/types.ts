@@ -63,6 +63,12 @@ export interface ModeStatus {
   detail?: string; error?: string; /** A remark that is not an error, such as a call the mode did not pass on and why. */ note?: string; talker?: Talker; registration?: Registration; refusedOut?: RefusedOut; link?: LinkStats; links?: string[];
   /** The call hang of a DMR mode with statics while nothing is tuned (with a tune per slot, in `slots`). */
   hang?: Hang;
+  /** IPSC3: the tuned dynamic talkgroups whose link on the server is down (timed out with no voice, or taken by another talkgroup). The tune is kept:
+   * a key-up on it, or tuning it again, links it again. `slot` is the timeslot, 0 for the mode's default one. */
+  linkDown?: { slot: number; tg: number }[];
+  /** IPSC3: the tuned dynamic talkgroups linked on the server (`slot` as in `linkDown`): `until` (RFC 3339) is when the link drops with no more voice on it,
+   * absent while a call holds it; `seconds` is the whole window a voice gives it. */
+  linkUp?: { slot: number; tg: number; until?: string; seconds: number }[];
   inbound?: Inbound;
   /** The echo test's last level report. */
   levels?: EchoReport;
@@ -240,8 +246,9 @@ export interface ModeField {
   stationSuffix?: string;
   /** The key of a select field whose chosen option, ending in a suffix in parentheses ("Repeater (-R)"), replaces stationSuffix. */
   stationSuffixFrom?: string;
-  /** A text field the UI offers a host list picker for: "bm" (BrandMeister masters) or "dmr-other" (other Homebrew masters). The saved value stays plain text. */
-  hostList?: 'bm' | 'dmr-other';
+  /** A text field the UI offers a host list picker for: "bm" (BrandMeister masters), "dmr-other" (the DMR+ masters: other Homebrew masters, no IPSC3 server)
+   * or "ipsc3-masters" (the IPSC3 servers, for an IPSC3 connection). The saved value stays plain text. */
+  hostList?: 'bm' | 'dmr-other' | 'ipsc3-masters';
   /** Matters only when an MMDVM hat is fitted (ModeInfo.hat): the form hides it otherwise. */
   hatOnly?: boolean;
   /** Kept by the node and shown by its own card (the BrandMeister API key): the settings form leaves it out. */
@@ -265,8 +272,9 @@ export interface ModeInfo {
   connection?: string;
   /** The kind of mode: "dmr" for every DMR+ connection, else the name itself. */
   base?: string;
-  /** Set for a DMR+ connection (title is its name). Absent for every built-in mode. */
-  conn?: { name: string; preset?: string; hosts?: string[] };
+  /** Set for a DMR+ connection (title is its name). Absent for every built-in mode. master is the preset ID of the IPSC3 server it logs in to
+   * (absent for any other master): a node has one connection per IPSC3 server. */
+  conn?: { name: string; preset?: string; hosts?: string[]; master?: string };
   fields?: ModeField[]; settings?: ModeSettings; secretsSet?: Record<string, boolean>;
   /** Ready to use: every required value is set on the mode or comes from the station. The echo test is always ready. */
   configured: boolean;
@@ -310,7 +318,8 @@ export interface ModeInfo {
 /** A user-defined DMR+ connection: id is "dmr" (the first) or "dmr:" and a short ID; it never changes with the name. */
 export interface Connection { id: string; name: string; preset?: string }
 /** GET /api/connections/presets: a starting point for a new connection. */
-export interface ConnectionPreset { id: string; name: string; hosts?: string[]; hostList?: string; port?: number }
+/** GET /api/connections/presets: kind is the Add mode entry it belongs to ("dmrplus", "freestar" or "ipsc3"). */
+export interface ConnectionPreset { id: string; kind?: 'dmrplus' | 'freestar' | 'ipsc3'; name: string; hosts?: string[]; hostList?: string; port?: number }
 
 /** GET /api/vocoder and POST /api/vocoder/install. */
 export interface Vocoder {
@@ -495,7 +504,17 @@ export interface NextionConfig {
   layout?: string;
   /** 0 to 100: during a call, and while idle. */
   brightness?: number; idleBrightness?: number;
+  /** 1 to 600 (default 20): how long "Listening" stays after a call. */
+  hangSeconds?: number;
   clock?: boolean;
+  /** Where each mode's calls go on the screen, keyed by mode (dstar, dmr, ysf, p25, nxdn, m17, allstar, echolink, other). A mode absent here uses the default; a row is taken whole. */
+  pages?: Record<string, NextionPage>;
+}
+/** One mode's page on a Nextion screen: the page name and the text boxes (t0, t1, ...) for each field. Empty means the page has no such box. The TS1 boxes (…1) are DMR's alone. */
+export interface NextionPage {
+  page: string; caller: string; callsign?: string; name?: string; first?: string; place?: string;
+  city?: string; state?: string; country?: string; countryCode?: string; dest?: string; tgName?: string; mode?: string;
+  alias?: string; caller1?: string; first1?: string; dest1?: string; alias1?: string;
 }
 /** The display (station.display): the small I2C OLED or a Nextion screen. Unset values take the defaults: off, an OLED, ssd1306, bus 1, address 0x3c, medium brightness, no idle dimming. */
 export interface DisplayConfig {
@@ -611,8 +630,13 @@ export interface Heard {
   /** Received quality of an RF call on the hat, as fractions (0.008 is 0.8 %). */ ber?: number; loss?: number;
 }
 
+/** One talkgroup of an IPSC3 server (GET /api/ipsc3). */
+export interface IPSC3Talkgroup { tg: number; name?: string; slot?: number; /** The server's call channel: sent without a link. */ static?: boolean; /** Can be heard, not talked on. */ listenOnly?: boolean; /** Seconds a linked talkgroup stays with no voice on it (absent: unknown). */ campTimeout?: number }
+/** An IPSC3 server (GET /api/ipsc3): `hosts` are the names and addresses it is reached at, `talkgroups` are empty until the list is downloaded. */
+export interface IPSC3Server { id: string; name: string; hosts: string[]; talkgroups?: IPSC3Talkgroup[] }
 /** A reflector or master of GET /api/hostlists. */
-export interface HostItem { value: string; name: string; detail?: string; address: string; port: number; password?: string }
+/** One entry of a host list. `aliases` are other hosts of the same master (the IPSC3 servers), so a saved address on one of them is this entry. */
+export interface HostItem { value: string; name: string; detail?: string; address: string; port: number; password?: string; aliases?: string[] }
 export interface HostList { mode: string; items: HostItem[]; truncated?: boolean; etag: string }
 /** One downloaded list in GET /api/hostlists/status: dmr, ysf, p25, nxdn or m17. */
 export interface HostListState { entries: number; updated?: string; checked?: string; error?: string }

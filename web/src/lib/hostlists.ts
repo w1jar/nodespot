@@ -4,10 +4,12 @@ import type { HostItem, HostListsStatus } from './types';
 /** The value of a master dropdown's "Other…" entry: the address is typed instead of picked. */
 export const MASTER_OTHER = '__other__';
 
-type Kind = 'bm' | 'dmr-other';
+/** The master lists: BrandMeister, the DMR+ masters (the rest of the DMR list without the IPSC3 servers) and the IPSC3 servers (an IPSC3 connection). */
+export type MasterKind = 'bm' | 'dmr-other' | 'ipsc3-masters';
+type Kind = MasterKind;
 
 /** The port a master without one in its address uses: BrandMeister 54006 (the list's port is the Homebrew one and is not used), the others 62031. */
-export const DEFAULT_PORT: Record<Kind, number> = { bm: 54006, 'dmr-other': 62031 };
+export const DEFAULT_PORT: Record<Kind, number> = { bm: 54006, 'dmr-other': 62031, 'ipsc3-masters': 62031 };
 
 /** A saved "host" or "host:port" split up; port 0 when there is none. */
 export function splitAddress(address: string): { host: string; port: number } {
@@ -17,27 +19,38 @@ export function splitAddress(address: string): { host: string; port: number } {
   return { host: a, port: 0 };
 }
 
-/** The dropdown choice for a saved address: '' when none is saved, the list entry (its value) the address names, else "Other…". */
-export function masterChoice(kind: Kind, address: string, items: readonly HostItem[]): string {
-  const a = address.trim();
-  if (a === '') return '';
-  const s = splitAddress(a);
+/** The list entry a saved address is exactly: its host and port (the default port when it has none). */
+function exactHit(kind: Kind, address: string, items: readonly HostItem[]): HostItem | undefined {
+  const s = splitAddress(address.trim());
   const port = s.port || DEFAULT_PORT[kind];
   // BrandMeister entries carry no usable port: only the engine's 54006 selects one.
-  const hit = items.find((it) => (it.address || it.value).toLowerCase() === s.host.toLowerCase() && port === (kind === 'bm' ? DEFAULT_PORT.bm : it.port || DEFAULT_PORT[kind]));
-  return hit ? hit.value : MASTER_OTHER;
+  return items.find((it) => (it.address || it.value).toLowerCase() === s.host.toLowerCase() && port === (kind === 'bm' ? DEFAULT_PORT.bm : it.port || DEFAULT_PORT[kind]));
+}
+
+/** The IPSC3 server entry a saved address is another address of: its host at another port, or one of its aliases (an IPSC3 server is the same
+ * server at any of them). None for the other lists. */
+function sameServer(kind: Kind, address: string, items: readonly HostItem[]): HostItem | undefined {
+  if (kind !== 'ipsc3-masters') return undefined;
+  const h = splitAddress(address.trim()).host.toLowerCase().replace(/\.$/, '');
+  return items.find((it) => (it.address || it.value).toLowerCase() === h || (it.aliases ?? []).some((x) => x.toLowerCase() === h));
+}
+
+/** The dropdown choice for a saved address: '' when none is saved, the list entry (its value) the address names, else "Other…". */
+export function masterChoice(kind: Kind, address: string, items: readonly HostItem[]): string {
+  if (address.trim() === '') return '';
+  return (exactHit(kind, address, items) ?? sameServer(kind, address, items))?.value ?? MASTER_OTHER;
 }
 
 /** What picking an entry writes into the address field: BrandMeister the host alone, the others host:port when the list gives a port. */
 export function masterAddress(kind: Kind, it: HostItem): string {
   const host = it.address || it.value;
-  return kind === 'dmr-other' && it.port > 0 ? `${host}:${it.port}` : host;
+  return kind !== 'bm' && it.port > 0 ? `${host}:${it.port}` : host;
 }
 
 /** The field changes of picking an entry: the address, and the list's password when the form has a password field that is empty with none saved (never for BrandMeister). */
 export function masterPick(kind: Kind, it: HostItem, draft: Record<string, string>, passwordSaved: boolean): Record<string, string> {
   const out: Record<string, string> = { address: masterAddress(kind, it) };
-  if (kind === 'dmr-other' && it.password && 'password' in draft && (draft.password ?? '') === '' && !passwordSaved) out.password = it.password;
+  if (kind !== 'bm' && it.password && 'password' in draft && (draft.password ?? '') === '' && !passwordSaved) out.password = it.password;
   return out;
 }
 
@@ -69,13 +82,14 @@ export function masterSearch(opts: readonly MasterOption[], text: string, limit 
   }).slice(0, limit);
 }
 
-/** The line under a master combobox: which list entry the saved address is, that it is used as typed, or nothing when empty. */
+/** The line under a master combobox: which list entry the saved address is (or which IPSC3 server it is another address of), that it is used
+ * as typed, or nothing when empty. */
 export function masterHint(kind: Kind, address: string, items: readonly HostItem[]): string {
-  const c = masterChoice(kind, address, items);
-  if (c === '') return '';
-  if (c === MASTER_OTHER) return 'Not in the list: used as typed.';
-  const it = items.find((x) => x.value === c);
-  return it ? `From the list: ${masterLabel(kind, it)}` : '';
+  if (address.trim() === '') return '';
+  const it = exactHit(kind, address, items);
+  if (it) return `From the list: ${masterLabel(kind, it)}`;
+  const same = sameServer(kind, address, items);
+  return same ? `${same.name}, at another of its addresses.` : 'Not in the list: used as typed.';
 }
 
 /** The note under a target search whose list is empty: the list has not been downloaded. */
@@ -91,7 +105,7 @@ export function masterListNote(kind: Kind): string {
 
 export interface ListRow { id: string; label: string; count: number; updated: string; error: string }
 
-const ROWS: [string, string][] = [['dmr', 'DMR masters'], ['ysf', 'YSF reflectors'], ['p25', 'P25 talkgroups'], ['nxdn', 'NXDN talkgroups'], ['m17', 'M17 reflectors'], ['bmtg', 'BrandMeister talkgroup names'], ['tgiftg', 'TGIF talkgroup names'], ['beacontg', 'Beacon rooms']];
+const ROWS: [string, string][] = [['dmr', 'DMR masters'], ['ysf', 'YSF reflectors'], ['p25', 'P25 talkgroups'], ['nxdn', 'NXDN talkgroups'], ['m17', 'M17 reflectors'], ['bmtg', 'BrandMeister talkgroup names'], ['tgiftg', 'TGIF talkgroup names'], ['beacontg', 'Beacon rooms'], ['ipsc3', 'IPSC3 servers and talkgroups']];
 
 /** The rows of the Host lists card, AllStar nodes first. A list that was never fetched has no update time. */
 export function listRows(st: HostListsStatus | null): ListRow[] {

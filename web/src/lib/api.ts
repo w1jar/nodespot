@@ -2,7 +2,7 @@ import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
   AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, RXTune, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
-  UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
+  UserListStatus, IPSC3Server, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
 import type { HttpsStatus, WebPortStatus } from './svcweb';
 import { tuneLeaveRequest } from './tuning';
@@ -227,6 +227,7 @@ export const api = {
   testTone: (seconds?: number) => req<NodeJSON>('POST', '/radio/tone', seconds ? { seconds } : undefined),
   stopTestTone: () => req<NodeJSON>('DELETE', '/radio/tone'),
   hostLists: (mode: string) => req<HostList>('GET', `/hostlists?mode=${q(mode)}`),
+  ipsc3: () => req<{ servers: IPSC3Server[] }>('GET', '/ipsc3'),
   hostListsStatus: () => req<HostListsStatus>('GET', '/hostlists/status'),
   refreshHostLists: () => req<HostListsStatus>('POST', '/hostlists/refresh'),
   nodeService: () => req<NodeService>('GET', '/system/node-service'),

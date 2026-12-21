@@ -1,14 +1,14 @@
 <script lang="ts">
   // The display: the small I2C OLED many MMDVM hats carry (128x64, SSD1306 or SH1106), or a Nextion serial screen.
   // Saved in station.display with its own Save: the node applies a save at once, with no restart (only turning I2C on needs a reboot).
-  // The card starts from the station as saved now and changes only `display`, so the other Radio settings are kept.
+  // The card starts from the station as saved now and changes only `display`, so the other settings are kept; the Nextion pages (the card below it) are carried over.
   import { api } from '../../lib/api';
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import {
     DISPLAY_ADDRESSES, DISPLAY_BRIGHTNESS, DISPLAY_CONTROLLERS, DISPLAY_IDLE_ACTIONS, DISPLAY_TYPES, MAX_DISPLAY_BUS, MAX_IDLE_MINUTES,
     NEXTION_BAUDS, NEXTION_LAYOUTS, NEXTION_MODEM_PORT, NEXTION_PORTS,
-    displayConfig, displayDirty, displayError, displayForm, displayStatusLine, i2cPrepareText, withDisplay,
+    displayConfig, displayDirty, displayError, displayForm, displayStatusLine, i2cPrepareText, keepNextionPages, withDisplay,
   } from '../../lib/display';
   import type { DisplayForm } from '../../lib/display';
   import type { DisplayConfig, DisplayStatus, I2CDeviceCheck, I2CPrepareResult } from '../../lib/types';
@@ -50,7 +50,7 @@
     busy = 'save';
     try {
       const fresh = await api.station();
-      await api.saveStation(withDisplay(fresh, displayConfig(f)));
+      await api.saveStation(withDisplay(fresh, keepNextionPages(displayConfig(f), fresh.display)));
       await refreshNode(); await load(); onsaved?.(); toast('Display settings saved');
     } catch (e) { toastError(e); } finally { busy = ''; }
   }
@@ -117,6 +117,13 @@
           </div>
         </div>
         <p class="-mt-2 text-xs text-muted">The layout must be the one you flashed on the screen. {layout?.help ?? ''} Brightness is used during a call, idle brightness while nothing is happening.</p>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label class="label" for="dp-nhang">Listening hang (seconds)</label>
+            <input id="dp-nhang" class="input tabular-nums" type="number" inputmode="numeric" min="1" max="600" step="1" bind:value={f.nextion.hangSeconds} placeholder="20" />
+          </div>
+        </div>
+        <p class="-mt-2 text-xs text-muted">How long the call stays on the screen with "Listening" after it ends, before the idle page. The layout's own scripts (last heard lines, flags) act on the "Listening". It only changes the screen, never the radio.</p>
         <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={f.nextion.clock} />Show the date and time when idle</label>
         {:else}
         <div class="grid gap-3 sm:grid-cols-3">

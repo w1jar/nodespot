@@ -3,6 +3,32 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.17] - 2026-12-21
+
+### Added
+
+- IPSC3 connections (VKDMR, IPSC3 ZL, UK, US and FreeDMR-UK).
+- FreeSTAR connection in Add mode.
+- Display tab under Settings > Station, where you set which Nextion page and boxes each mode uses.
+- Nextion: a setting for how long "Listening" stays on the screen.
+- SHARI: you can choose the SA818 serial port.
+- Status display: name and location for YSF, P25, NXDN, M17 and EchoLink callers, from the hamdb.org cache.
+- Nextion: the talker alias can go on any mode's page.
+
+### Changed
+
+- Nextion: "Listening" now stays 20 s after a call (was 2 s).
+- Nextion: M17, AllStar and EchoLink calls go to their own pages (M17, ASL, ECL). If your layout has no such pages, set those modes to YSF in Nextion pages.
+- Nextion: P25 and NXDN show the talk group.
+- Nextion: names are no longer cut short; the screen's box sets the length.
+- EchoLink links and AllStar nodes are no longer looked up as if they were people.
+
+### Fixed
+
+- AllStar status display shows the node's callsign instead of its number twice.
+- DMR on duplex hats: a key-up on a slot with nothing tuned no longer uses the other slot's talk group.
+- Nextion, AllStar and EchoLink: the first-name box no longer shows the callsign.
+
 ## [1.7.16] - 2026-12-19
 
 ### Added

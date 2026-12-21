@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/w1jar/nodespot/internal/hostlists"
+	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
 // baseSetting is a Settings that points the downloader at a test server.
@@ -24,7 +26,7 @@ func (b baseSetting) GetSetting(k string) (string, error) {
 }
 
 const (
-	dmrFile = "# test\nBM_3104_United_States 192.0.2.10 passw0rd 62031\nBM_2001_Test_Land 192.0.2.11 passw0rd 62031\nTGIF_Network 192.0.2.12 passw0rd 62031\nOther_Master 192.0.2.13 secret 55555\n"
+	dmrFile = "# test\nBM_3104_United_States 192.0.2.10 passw0rd 62031\nBM_2001_Test_Land 192.0.2.11 passw0rd 62031\nTGIF_Network 192.0.2.12 passw0rd 62031\nOther_Master 192.0.2.13 secret 55555\nIPSC3_US 62.146.230.148 passw0rd 55555\nIPSC3_UK uk.ipsc3.net passw0rd 62031\n"
 	ysfFile = "00001;Test Room;Test;192.0.2.20;42000;000\n"
 )
 
@@ -65,7 +67,7 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/hostlists/status", nil, &st); c != 200 {
 		t.Fatalf("status: %d", c)
 	}
-	if len(st.Lists) != 8 || st.Lists["dmr"].Entries != 0 || st.Nodelist == nil || st.Nodelist.Count != 4 {
+	if len(st.Lists) != 9 || st.Lists["dmr"].Entries != 0 || st.Nodelist == nil || st.Nodelist.Count != 4 {
 		t.Fatalf("status before: %+v nodelist %+v", st, st.Nodelist)
 	}
 
@@ -79,7 +81,7 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 	if c := e.do("admin", "POST", "/api/hostlists/refresh", nil, &st); c != 200 {
 		t.Fatalf("refresh: %d", c)
 	}
-	if st.Lists["dmr"].Entries != 4 || st.Lists["ysf"].Entries != 1 || st.Lists["dmr"].Updated == "" || st.Lists["p25"].Error == "" {
+	if st.Lists["dmr"].Entries != 6 || st.Lists["ysf"].Entries != 1 || st.Lists["dmr"].Updated == "" || st.Lists["p25"].Error == "" {
 		t.Fatalf("status after: %+v", st.Lists)
 	}
 	if st.NextManual == "" || st.Nodelist == nil || st.Nodelist.Error == nil || !strings.Contains(*st.Nodelist.Error, "URL") {
@@ -99,6 +101,30 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 	}
 	if c := e.do("admin", "GET", "/api/hostlists?mode=dmr-other", nil, &other); c != 200 || len(other.Items) != 1 || other.Items[0].Value != "192.0.2.13" || other.Items[0].Port != 55555 || other.Items[0].Password != "secret" {
 		t.Fatalf("other: %d %+v", c, other)
+	}
+
+	// The IPSC3 servers are picked in an IPSC3 connection: built in, one per
+	// server at its default address (host:port when the port is not 62031),
+	// with its other hosts as aliases.
+	var ipsc3 hostlists.List
+	if c := e.do("admin", "GET", "/api/hostlists?mode=ipsc3-masters", nil, &ipsc3); c != 200 || len(ipsc3.Items) != 5 {
+		t.Fatalf("ipsc3-masters: %d %+v", c, ipsc3)
+	}
+	if it := ipsc3.Items[0]; it.Name != "VKDMR" || it.Value != "ipsc3.vkdmr.com:55555" || it.Address != "ipsc3.vkdmr.com" || it.Port != 55555 || !slices.Equal(it.Aliases, []string{"44.136.160.146"}) {
+		t.Errorf("first: %+v", it)
+	}
+	if it := ipsc3.Items[3]; it.Name != "IPSC3 US" || it.Value != "us.ipsc3.net" || it.Port != 0 || !slices.Equal(it.Aliases, []string{"62.146.230.148"}) {
+		t.Errorf("us: %+v", it)
+	}
+}
+
+// The IPSC3 master list needs no download.
+func TestIPSC3MastersWithoutHostLists(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	var l hostlists.List
+	if c := e.do("admin", "GET", "/api/hostlists?mode=ipsc3-masters", nil, &l); c != 200 || len(l.Items) == 0 {
+		t.Fatalf("ipsc3-masters: %d %+v", c, l)
 	}
 }
 
@@ -163,5 +189,27 @@ func TestConnectWithEmptyHostList(t *testing.T) {
 	}
 	if c := e.do("admin", "POST", "/api/connect", map[string]string{"target": "00001"}, &n); c != 200 {
 		t.Fatalf("connect after download: %d", c)
+	}
+}
+
+// GET /api/ipsc3 lists the built-in servers when nothing is downloaded, and
+// needs a login.
+func TestIPSC3Endpoint(t *testing.T) {
+	t.Parallel()
+	for _, e := range []*env{hostListsEnv(t, false), newEnv(t, opts{})} {
+		var out struct {
+			Servers []struct {
+				ID    string   `json:"id"`
+				Name  string   `json:"name"`
+				Hosts []string `json:"hosts"`
+			} `json:"servers"`
+		}
+		if c := e.do("admin", "GET", "/api/ipsc3", nil, &out); c != 200 {
+			t.Fatalf("ipsc3: %d", c)
+		}
+		if len(out.Servers) != len(mode.KnownIPSC3) || out.Servers[0].ID != "ipsc3-vkdmr" || out.Servers[0].Name != "VKDMR" || len(out.Servers[0].Hosts) != 2 {
+			t.Fatalf("servers %+v", out.Servers)
+		}
+		expectErr(t, e, "", "GET", "/api/ipsc3", nil, 401, "unauthorized")
 	}
 }

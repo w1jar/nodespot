@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
@@ -199,6 +201,17 @@ type Mode struct {
 	netCalls    [8]idPair
 	netCallN    int
 	noTuneNoted bool
+	// ipsc3 is set for a DMR+ connection to an IPSC3 server (ipsc3.go),
+	// srv is what is known of the server, looked up again now and then
+	// (srvAt); campAt, campNote and linkDown are campCheck's last look,
+	// the note it set and the tunes whose link is down.
+	ipsc3    bool
+	srv      atomic.Pointer[mode.IPSC3Server]
+	srvAt    time.Time
+	campAt   time.Time
+	campNote string
+	linkDown []mode.LinkDown
+	linkUp   []mode.LinkUp
 }
 
 // rxState is one received network call.
@@ -297,6 +310,10 @@ func New(name string, env mode.Env, s mode.Settings, opt Options) (*Mode, error)
 		netEv: make(chan netEvent, 512), enc: make(chan job, 64), dec: make(chan job, 64),
 		frameC: make(chan mode.FrameEvent, 256)}
 	m.dynamic = d.homebrewBM(env, s) || d.bmMaster(env, s)
+	if srv, ok := d.ipsc3(env, s); ok {
+		m.ipsc3 = true
+		m.srv.Store(&srv)
+	}
 	m.perSlot = env.RFBothSlots && env.RFSlot == 0 && d.login && d.target == targetTG
 	title := d.title
 	if env.Title != "" && mode.IsDMRPlus(name) {
@@ -350,6 +367,7 @@ func (m *Mode) Start(context.Context) error {
 		ss.OnUnwanted(m.unwanted)
 		ss.SetStatics(m.staticsLocked())
 	}
+	m.campTimeouts(n)
 	// A call with speech on a tuned static (any TGIF tune) restarts its hold.
 	if st, ok := n.(network.SpeechTeller); ok {
 		st.OnSpeechCall(func(slot int, tg uint32) { m.heardSpeech(n, slot, tg) })
@@ -394,6 +412,11 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		t.Slot = m.env.RFSlot // one slot only: a target's own slot does not count
 	}
 	if m.perSlot && t.Slot != 1 && t.Slot != 2 {
+		if tg, err := strconv.ParseUint(strings.TrimSpace(t.ID), 10, 32); err == nil && m.ipsc3Slot(uint32(tg)) != 0 {
+			t.Slot = m.ipsc3Slot(uint32(tg)) // IPSC3: the talkgroup's own slot
+		}
+	}
+	if m.perSlot && t.Slot != 1 && t.Slot != 2 {
 		// No slot named: the slot tuned last, else TS2.
 		m.mu.Lock()
 		t.Slot = 2
@@ -408,6 +431,9 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	}
 	if _, msg := m.slotBlock(nt.TG, nt.Private, nt.Slot); msg != "" && m.d.target == targetTG {
 		return &mode.SlotBlockedError{Msg: msg}
+	}
+	if msg := m.ipsc3Refuse(nt.TG, nt.Private); msg != "" {
+		return fmt.Errorf("%s: %s", m.d.title, msg)
 	}
 	if t.Name == "" {
 		t.Name = nt.Name
@@ -439,6 +465,11 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.SetTarget(&tt)
 	m.SetNote("")
 	if !in {
+		if m.clientRelinks(n) {
+			// IPSC3: the client sends it after the login (relink); it
+			// sends nothing before.
+			_ = n.Tune(ctx, nt)
+		}
 		m.SetState(mode.StateConnecting, "waiting for login", "")
 		return nil
 	}
@@ -446,9 +477,26 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 }
 
 func (m *Mode) tune(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target) error {
+	return m.tuneWith(ctx, n, t, nt, n.Tune)
+}
+
+// clientRelinks reports whether the client n sends every slot's tune after
+// a login itself (IPSC3): onLogin then only reports the tunes as linked.
+// One sender per login, so a tune at the login is keyed once, and a
+// talkgroup a tune made during the login replaced is not keyed at all. A
+// tune made while the mode is not logged in is given to the client at once.
+func (m *Mode) clientRelinks(n network.Network) bool {
+	_, ok := n.(network.Camper)
+	return ok && m.ipsc3
+}
+
+// tuned is tuneWith for a tune the client sends itself (clientRelinks).
+func tuned(context.Context, ctl.Target) error { return nil }
+
+func (m *Mode) tuneWith(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target, tune func(context.Context, ctl.Target) error) error {
 	m.settleDrop(nt.Slot)
 	m.SetState(mode.StateConnecting, "linking to "+m.describe(t), "")
-	if err := n.Tune(ctx, nt); err != nil {
+	if err := tune(ctx, nt); err != nil {
 		msg := fmt.Sprintf("link to %s: %v", m.describe(t), err)
 		m.SetState(mode.StateError, "", msg)
 		return fmt.Errorf("%s: %w", m.d.title, err)
@@ -476,6 +524,9 @@ func describe(t mode.Target) string {
 // tgName is the name the talkgroup lists give tg on this mode's network (the
 // BrandMeister, TGIF and Beacon modes only); "" when unknown.
 func (m *Mode) tgName(tg string) string {
+	if n, err := strconv.ParseUint(tg, 10, 32); err == nil && m.ipsc3 {
+		return m.ipsc3TGName(uint32(n))
+	}
 	if m.env.TGName == nil || (m.d.name != mode.BM && m.d.name != mode.TGIF && m.d.name != mode.Beacon) {
 		return ""
 	}
@@ -1253,10 +1304,17 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 			}
 			m.unlinkIdleSlots(n)
 			if tgt != nil && pending {
-				for _, st := range m.otherTunes() {
-					_ = m.tune(ctx, n, st.t, st.nt)
+				again := func(t mode.Target, nt ctl.Target) {
+					if m.clientRelinks(n) {
+						_ = m.tuneWith(ctx, n, t, nt, tuned)
+					} else {
+						_ = m.tune(ctx, n, t, nt)
+					}
 				}
-				_ = m.tune(ctx, n, *tgt, nt)
+				for _, st := range m.otherTunes() {
+					again(st.t, st.nt)
+				}
+				again(*tgt, nt)
 			} else if tgt == nil {
 				m.SetState(mode.StateReady, detail, "")
 			}
@@ -1407,6 +1465,8 @@ func (m *Mode) housekeeping() {
 	}
 	lapsed := m.lapsedLocked(now)
 	m.mu.Unlock()
+	m.refreshServer(now)
+	m.campCheck(now)
 	for _, k := range rxStale {
 		m.endRXKey(k, true)
 	}
@@ -1478,6 +1538,14 @@ func (m *Mode) Status() mode.Status {
 		m.mu.Unlock()
 		st.Hang = m.hangInfo(st, slot)
 	}
+	m.mu.Lock()
+	if len(m.linkDown) > 0 {
+		st.LinkDown = append([]mode.LinkDown(nil), m.linkDown...)
+	}
+	if len(m.linkUp) > 0 {
+		st.LinkUp = append([]mode.LinkUp(nil), m.linkUp...)
+	}
+	m.mu.Unlock()
 	return st
 }
 
@@ -1608,6 +1676,11 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 		// the mode pending; the header job waits for it, see rfRetune.)
 		m.mu.Unlock()
 		return ErrNotLinked
+	case h.TG == 0 && m.rxKey(h.Slot) != 0 && !m.tunedKeyLocked(m.rxKey(h.Slot)):
+		// A slot with nothing tuned has no destination; the other slot's
+		// tune is not this one's.
+		m.mu.Unlock()
+		return ErrNotLinked
 	case m.target == nil && m.d.login && !m.loggedIn:
 		m.mu.Unlock()
 		return ErrNotLoggedIn
@@ -1675,7 +1748,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 // a tune from the UI), and a call to TG 4000, group or private, unlinks,
 // through Disconnect, and is not passed on (ErrCallConsumed). It does nothing
 // for any other private call (the parrot, TG 9990, included), a mode that is not logged in, or while a
-// network call is being received: SendHeader then works as before.
+// network call is being received (on IPSC3 the unlink excepted): SendHeader then works as before.
 //
 // The tune is done when it returns: BrandMeister's CANCELLING and
 // SUBSCRIPTION are written before the voice header is queued, on one
@@ -1687,17 +1760,28 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 	if !m.d.login || h.TG == 0 || h.TG == parrotTG {
 		return false, nil
 	}
-	if h.Private && h.TG != unlinkTG {
+	if h.Private && !m.isUnlinkTG(h.TG) {
 		return false, nil // a private call retunes nothing; only the unlink is the node's
+	}
+	if msg := m.ipsc3Refuse(h.TG, h.Private); msg != "" && !m.isUnlinkTG(h.TG) {
+		// Not passed on: the server would only answer "not a valid talkgroup".
+		// TG 4000 is not on the server's list but unlinks, as on DMR+.
+		m.env.Logger().Info(m.d.name+": "+msg, "src", h.SrcID)
+		m.SetNote(msg)
+		return false, mode.ErrCallConsumed
 	}
 	if m.d.name == mode.Beacon && h.TG == ctl.BeaconTalkTG && !h.Private {
 		return false, nil // TG 9 is where a Beacon node talks: the room stays as it is
 	}
 	slotted := m.rxKey(h.Slot) != 0 // a tune per slot: only the call's slot counts
+	unlink := m.isUnlinkTG(h.TG)
 	m.mu.Lock()
 	// A Beacon room is busy with someone else's speech nearly all the time, so a radio's key-up on another
 	// room's number dials it even while a call is received (the local call wins; Connect cuts the received one).
-	if m.n == nil || m.pending || !m.loggedIn || (m.rx[m.rxKey(h.Slot)].on && m.d.name != mode.Beacon) {
+	// On IPSC3 an unlink unlinks then too: the server does not know TG 4000, so passed on it would only be
+	// answered "not a valid talkgroup" (elsewhere the master unlinks on 4000 itself). On a hat this is a
+	// network call not on the air yet: once it is, the RF endpoint refuses every key-up as busy.
+	if m.n == nil || m.pending || !m.loggedIn || (m.rx[m.rxKey(h.Slot)].on && m.d.name != mode.Beacon && !(unlink && m.ipsc3)) {
 		m.mu.Unlock()
 		return false, nil
 	}
@@ -1719,9 +1803,9 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 		rslot = h.Slot
 	}
 
-	if h.TG == unlinkTG {
+	if unlink {
 		if from != nil {
-			log.Info(m.d.name+": unlinked from RF (TG 4000)", "from", fromName(from))
+			log.Info(m.d.name+": unlinked from RF (TG "+strconv.FormatUint(uint64(h.TG), 10)+")", "from", fromName(from))
 			if err := m.DisconnectSlot(context.Background(), rslot); err != nil {
 				return false, err
 			}

@@ -3,7 +3,7 @@
 import { effectiveSlot, favoritesInOrder, modeTitle, perSlotActive, slotLocal, slotViews, targetTag, targetText } from './modes.ts';
 import { canReconnect, modeStatics, orderFavorites, orderTgs, rowIsTarget, slotLine, staticsFit, staticsKnown, targetParts, type SlotLine, type StaticsFit } from './tglist.ts';
 import { duplexFavorites, duplexSlotTiles, isSplit, singleModeSlot, slotCards, splitFavorites, usesSlotText } from './hatsplit.ts';
-import type { BMState, Hang, Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, Talker, Target } from './types';
+import type { BMState, Hang, Favorite, ModeInfo, ModeState, ModeStatus, NodeJSON, NowCall, NowCalling, Talker, Target } from './types';
 import type { followTalker } from './callsheet.svelte';
 
 /** The `rx` field of a DMR tile with statics or a connected talkgroup: the talkgroup of the network call playing now (a talker from the network whose target is all digits; not our own radio's call). */
@@ -25,6 +25,11 @@ export interface Model {
   tuned?: boolean;
   /** The id of the target linked on this slot, for the highlighted favorite. */
   cur?: string;
+  /** IPSC3: the tuned talkgroup's link on the server is down (timed out). The tune is kept: a key-up links it again, and so does `relink`. `downLabel` names it with its number, as the tile head shows the call channel by then: "TG 91 WorldWide" (the favorite's label or the network's name), else "TG 91".
+   * When the slot has statics (the server's call channel) the server sends those again, so the line reads them (Listening) and the timed-out talkgroup is only named below. */
+  linkDown?: boolean; downLabel?: string; relink?: () => void;
+  /** IPSC3: the tuned talkgroup's link is up; it drops at `until` (ms) with no more voice on it, or `seconds` after the call that holds it now (no `until`). */
+  drops?: { until?: number; seconds: number };
   /** The tile reads "Not connected": its talker row is hidden (its space is kept) and Listen stops. */
   idle?: boolean;
   /** Duplex: the mode uses the other slot only. */
@@ -51,6 +56,25 @@ export function bmWatched(node: NodeJSON | null | undefined, modes: ModeInfo[]):
   return isSplit(node) ? slotCards(node, modes).some((c) => c.mode === 'bm' && c.info?.connection === 'homebrew') : active === 'bm' && modeInfo?.connection === 'homebrew';
 }
 
+/** Whether the tuned target `id` has its IPSC3 link down (ModeStatus.linkDown); `slot` is a per-slot tile's timeslot, 0 to match any. */
+export function linkIsDown(st: Pick<ModeStatus, 'linkDown'> | undefined, id: string | undefined, slot = 0): boolean {
+  return !!id && (st?.linkDown ?? []).some((d) => String(d.tg) === id.trim() && (!slot || !d.slot || d.slot === slot));
+}
+
+/** When the IPSC3 link of the tuned target `id` drops (ModeStatus.linkUp), as Model.drops; undefined when it has none. `slot` as in linkIsDown. */
+export function linkDrops(st: Pick<ModeStatus, 'linkUp'> | undefined, id: string | undefined, slot = 0): Model['drops'] {
+  const u = id ? (st?.linkUp ?? []).find((d) => String(d.tg) === id.trim() && (!slot || !d.slot || d.slot === slot)) : undefined;
+  if (!u) return undefined;
+  const until = u.until ? Date.parse(u.until) : NaN;
+  return Number.isNaN(until) ? { seconds: u.seconds } : { until, seconds: u.seconds };
+}
+
+/** "1:12": the time left of a link that drops (Model.drops) at `nowMs`. */
+export function dropsText(d: NonNullable<Model['drops']>, nowMs: number): string {
+  const left = d.until === undefined ? d.seconds : Math.max(0, Math.ceil((d.until - nowMs) / 1000));
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}
+
 export function tileModels(inp: TileInput, acts: TileActs): Model[] {
   const { node, modes, nowcalling } = inp;
   const favorites = orderFavorites(inp.favorites, inp.staticOrder);
@@ -71,6 +95,24 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
     const fs = favorites.filter((f) => f.mode === mode && rowIsTarget(f.target, t.id, mode === 'm17'));
     return (fs.find((f) => effectiveSlot(f.slot) === slot) ?? fs[0])?.label ?? '';
   };
+  /** How a timed-out tune is named: "TG 91". */
+  const downName = (t: Target): string => (/^\d+$/.test(t.id.trim()) ? `TG ${t.id.trim()}` : targetText(t));
+  /** Its name on the tile's line: the favorite's label or the network's name ("WorldWide"), else "TG 91". */
+  const downLine = (mode: string, t: Target, slot: number): string => {
+    const name = favLabel(mode, t, slot) || (t.name && t.name !== t.id ? t.name : '');
+    return /^\d+$/.test(t.id.trim()) && name ? `${downName(t)} ${name}` : downName(t);
+  };
+  /** The link-down fields of a tile whose tune `t` (on `slot`, 0: the mode's own) has lost its IPSC3 link: Relink tunes it again, which links it. */
+  const down = (st: Pick<ModeStatus, 'linkDown' | 'linkUp'> | undefined, mode: string, t: Target | undefined, slot: number): Pick<Model, 'linkDown' | 'downLabel' | 'relink' | 'drops'> => {
+    if (!t) return {};
+    if (linkIsDown(st, t.id, slot)) return { linkDown: true, downLabel: downLine(mode, t, slot), relink: () => reconnectSlot(mode, t, slot || (t.slot ?? 0)) };
+    const d = linkDrops(st, t.id, slot);
+    return d ? { drops: d } : {};
+  };
+  /** IPSC3: the tune `t` has lost its link and the slot has statics `tgs` (the server's call channel, which the server sends again): the line reads the statics. */
+  const lapsed = (st: Pick<ModeStatus, 'linkDown'> | undefined, t: Target | undefined, slot: number, tgs: number[]): boolean => !!t && tgs.length > 0 && linkIsDown(st, t.id, slot);
+  /** The X of a lapsed tune: it ends the tune, so the slot stays on its statics. */
+  const unlinkLapsed = (t: Target, fn: () => void): Pick<Model, 'unlink'> => ({ unlink: { label: `Disconnect ${downName(t)}`, fn } });
   const parts = (mode: string, slot: number, t: Target | undefined, line: SlotLine | undefined, detail: string | undefined) => ({ ...targetParts(t, { line, detail, bm: mode === 'bm', label: favLabel(mode, t, slot) }), fit: undefined as StaticsFit | undefined });
     if (split) {
       return slotCards(node, modes).map((c) => {
@@ -85,6 +127,7 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
         return {
           slot: c.slot, mode: c.mode, state: st?.state, info: c.info,
           head: p.head || 'No target', name: p.name, badge: p.badge, others: p.others, fit: p.fit, mono: !!p.head, listening: !!showLine && bmLine.listening, ...(showLine && bmLine.listening && st?.hang ? { hang: st.hang } : {}), ...rxOf(!!showLine, st?.talker), tuned: bmLine?.kind === 'tuned', cur: linked ? st?.target?.id : undefined,
+          ...down(st, c.mode, linked ? st?.target : undefined, 0),
           ...(linked && (!bmLine || bmLine.disconnect) ? { unlink: { label: bmLine?.disconnect ?? 'Disconnect', fn: () => unlinkSlot(c.slot) } } : {}),
           talker: st?.talker, local: st?.talker?.via === 'rf', get: st?.talker ? followTalker(st.talker, c.mode, false, () => ours) : undefined, localTx: false,
           live: st?.talker ? (st.talker.via === 'rf' ? 'local' : 'remote') : undefined,
@@ -99,7 +142,8 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
       const base = { slot: 0, mode: active, state: active ? st?.state : undefined, info: modeInfo, mono: false, listening: false, local: false, localTx: false, favs: [] } satisfies Model;
       if (!active) return [base];
       const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
-      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked ? st?.target : undefined, last: modeInfo?.last, state: st?.state }) : undefined;
+      const gone = linked && lapsed(st, st?.target, 0, staticTgs(0));
+      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked && !gone ? st?.target : undefined, last: modeInfo?.last, state: st?.state }) : undefined;
       const showSingle = !!single && single.kind !== 'idle';
       const t = st?.talker;
       const localTx = !!node?.radio.rxActive;
@@ -108,7 +152,8 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
       return [{
         ...base, favs: favoritesInOrder(favorites, active), head: p.head || (active === 'echotest' ? (st?.state === 'connected' ? 'Ready to record' : 'Not running') : 'Not connected'), idle: !p.head && active !== 'echotest', name: active === 'echotest' && !p.head ? 'Key up, talk, unkey: it plays you back' : p.name, badge: p.badge, others: p.others, fit: p.fit,
         cur: linked ? st?.target?.id : undefined, mono: !!p.head, listening: !!single?.listening, ...(single?.listening && st?.hang ? { hang: st.hang } : {}), ...rxOf(showSingle, st?.talker), tuned: single?.kind === 'tuned',
-        ...(showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
+        ...down(st, active, linked ? st?.target : undefined, 0),
+        ...(gone && st?.target ? unlinkLapsed(st.target, unlinkMode) : showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
         ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, reTarget.slot ?? 0) } } : {}),
         talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : nowcalling?.current,
         live: localTx ? 'local' : t || nowcalling?.current ? 'remote' : undefined,
@@ -127,15 +172,17 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
       if (perSlot) {
         const v = views[slot - 1];
         const r = v.linked;
-        const ln = known ? slotLine({ slot: 0, statics: staticTgs(slot), tuned: r?.target, last: v.last, state: st?.state }) : undefined;
+        const gone = lapsed(st, r?.target, slot, staticTgs(slot));
+        const ln = known ? slotLine({ slot: 0, statics: staticTgs(slot), tuned: gone ? undefined : r?.target, last: v.last, state: st?.state }) : undefined;
         const sr = r ?? st?.slots?.find((x) => x.slot === slot);
         const shown = !!r || ln?.kind === 'statics';
-        const reTarget = ln ? ln.reconnect : v.last && canReconnect(v.last, statics, slot) ? v.last : undefined;
+        const reTarget = gone ? undefined : ln ? ln.reconnect : v.last && canReconnect(v.last, statics, slot) ? v.last : undefined;
         const p = shown ? (ln?.kind === 'statics' ? { head: ln.text, fit: staticsFit(ln), name: '', badge: '', others: '' } : parts(active, slot, r?.target, ln, r?.detail)) : { head: 'Not connected', name: v.last ? `Last: ${targetTag(info) === 'TG' ? 'TG ' : ''}${targetText(v.last)}` : '', badge: '', others: '', fit: undefined as StaticsFit | undefined };
         return {
           ...base, favs, idle: !shown, head: p.head, name: p.name, badge: p.badge, others: p.others, fit: p.fit, cur: r?.target?.id,
           mono: shown, listening: !!ln?.listening, ...(ln?.listening && sr?.hang ? { hang: sr.hang } : {}), ...rxOf(!!ln && ln.kind !== 'idle', sr?.talker), tuned: ln?.kind === 'tuned',
-          ...(r && (!ln || ln.disconnect) ? { unlink: { label: ln?.disconnect ?? 'Disconnect', fn: () => unlinkSlot(slot) } } : {}),
+          ...down(st, active, r?.target, slot),
+          ...(gone && r?.target ? unlinkLapsed(r.target, () => unlinkSlot(slot)) : r && (!ln || ln.disconnect) ? { unlink: { label: ln?.disconnect ?? 'Disconnect', fn: () => unlinkSlot(slot) } } : {}),
           ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, slot) } } : {}),
           talker: sr?.talker, local: !!sr && slotLocal(sr), get: sr?.talker ? followTalker(sr.talker, active, true, talkersNow) : undefined,
           live: sr?.talker ? (slotLocal(sr) ? 'local' : 'remote') : undefined,
@@ -144,14 +191,16 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
       }
       if (slot !== only) return { ...base, uses: usesSlotText(modeTitle(active, modes), only) };
       const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
-      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked ? st?.target : undefined, last: info?.last, state: st?.state }) : undefined;
+      const gone = linked && lapsed(st, st?.target, 0, staticTgs(0));
+      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked && !gone ? st?.target : undefined, last: info?.last, state: st?.state }) : undefined;
       const showSingle = !!single && single.kind !== 'idle';
       const t = st?.talker;
       const p = showSingle && single.kind === 'statics' ? { head: single.text, fit: staticsFit(single), name: '', badge: '', others: '' } : parts(active, slot, st?.target, single, st?.detail);
       return {
         ...base, favs, head: p.head || 'No target', name: p.name, badge: p.badge, others: p.others, fit: p.fit, cur: linked ? st?.target?.id : undefined,
+        ...down(st, active, linked ? st?.target : undefined, 0),
         mono: !!p.head, listening: !!single?.listening, ...(single?.listening && st?.hang ? { hang: st.hang } : {}), ...rxOf(showSingle, st?.talker), tuned: single?.kind === 'tuned',
-        ...(showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
+        ...(gone && st?.target ? unlinkLapsed(st.target, unlinkMode) : showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
         talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : nowcalling?.current,
         live: localTx ? 'local' : t || nowcalling?.current ? 'remote' : undefined,
         statics: staticTgs(0), liveTg: t ? t.target : nowcalling?.current?.target,
@@ -168,7 +217,8 @@ export const listenSlots = (models: Pick<Model, 'slot' | 'mode' | 'idle' | 'uses
 /** What changes under Listen on the heard tile (mode or target) and ends it; null when that tile is gone. */
 export function heardKey(models: Pick<Model, 'slot' | 'mode' | 'cur' | 'head'>[], slot: number): string | null {
   const m = models.find((x) => x.slot === slot);
-  return m ? `${m.mode}|${m.cur ?? ''}|${m.head ?? ''}` : null;
+  // With a target the head is not part of it: a tune whose IPSC3 link times out keeps its target while the head reads the call channel ("Static 3100").
+  return m ? `${m.mode}|${m.cur ?? ''}|${m.cur ? '' : m.head ?? ''}` : null;
 }
 
 /** The tile Auto Listen binds: the `bound` slot while that tile is still listenable (it stays, whatever else is live); else the only listenable tile, else the first listenable tile with a call in progress; -1 when none. */

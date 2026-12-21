@@ -14,6 +14,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/nodelist"
 	"github.com/w1jar/nodespot/internal/placename"
 	"github.com/w1jar/nodespot/internal/radioid"
 )
@@ -36,6 +37,10 @@ const (
 	DefaultNextionLayout         = display.LayoutStandard
 	DefaultNextionBrightness     = 50
 	DefaultNextionIdleBrightness = 20
+	// DefaultNextionHangSeconds is how long "Listening" stays after a call.
+	DefaultNextionHangSeconds = int(display.DefaultNextionHang / time.Second)
+	// MaxNextionHangSeconds is ten minutes.
+	MaxNextionHangSeconds = 600
 )
 
 // DisplayTypes are the accepted display types.
@@ -71,6 +76,14 @@ type NextionConfig struct {
 	IdleBrightness *int `json:"idleBrightness,omitempty"`
 	// Clock shows the date and time on the idle page (default on).
 	Clock *bool `json:"clock,omitempty"`
+	// HangSeconds is how long a call's page shows "Listening" after the
+	// call, before the idle page: 1 to 600 (default 20). It only changes the
+	// screen, never the radio.
+	HangSeconds *int `json:"hangSeconds,omitempty"`
+	// Pages is the owner's map of the modes' pages and boxes, by mode key
+	// (dstar, dmr, ysf, p25, nxdn, m17, allstar, echolink, other); a mode
+	// not in it takes the layout's default (display.DefaultNextionPagesFor). Each row is taken whole.
+	Pages map[string]display.NextionPage `json:"pages,omitempty"`
 }
 
 // DisplayConfig is the display: a small I2C OLED (128x64, SSD1306 or SH1106)
@@ -162,6 +175,7 @@ func (n *NextionConfig) Resolved() display.NextionConfig {
 	out := display.NextionConfig{
 		Baud: display.DefaultNextionBaud, Layout: DefaultNextionLayout,
 		Brightness: DefaultNextionBrightness, IdleBrightness: DefaultNextionIdleBrightness, Clock: true,
+		Hang: time.Duration(DefaultNextionHangSeconds) * time.Second,
 	}
 	if n == nil {
 		return out
@@ -182,7 +196,23 @@ func (n *NextionConfig) Resolved() display.NextionConfig {
 	if n.Clock != nil {
 		out.Clock = *n.Clock
 	}
+	if validNextionHang(n.HangSeconds) && n.HangSeconds != nil {
+		out.Hang = time.Duration(*n.HangSeconds) * time.Second
+	}
+	for k, p := range n.Pages {
+		if p.Check(k) != nil {
+			continue
+		}
+		if out.Pages == nil {
+			out.Pages = map[string]display.NextionPage{}
+		}
+		out.Pages[k] = p
+	}
 	return out
+}
+
+func validNextionHang(s *int) bool {
+	return s == nil || (*s >= 1 && *s <= MaxNextionHangSeconds)
 }
 
 func validNextionBaud(b int) bool {
@@ -303,8 +333,23 @@ func (n *NextionConfig) validate(d *DisplayConfig, rc *RadioConfig) []error {
 			errs = append(errs, fmt.Errorf("display: Nextion %s must be 0 to 100", name))
 		}
 	}
+	if !validNextionHang(n.HangSeconds) {
+		errs = append(errs, fmt.Errorf("display: Nextion hang must be 1 to %d seconds", MaxNextionHangSeconds))
+	}
 	if n.Port != "" && n.Port != display.PortModem && (!filepath.IsAbs(n.Port) || filepath.Clean(n.Port) != n.Port || filepath.Dir(n.Port) != "/dev") {
 		errs = append(errs, fmt.Errorf("display: Nextion port %q must be %q or a serial device in /dev, such as /dev/ttyAMA0", n.Port, display.PortModem))
+	}
+	for _, k := range display.NextionMapModes {
+		if p, ok := n.Pages[k]; ok {
+			if err := p.Check(k); err != nil {
+				errs = append(errs, fmt.Errorf("display: Nextion map: %w", err))
+			}
+		}
+	}
+	for k, p := range n.Pages {
+		if _, ok := display.DefaultNextionPages[k]; !ok {
+			errs = append(errs, fmt.Errorf("display: Nextion map: %w", p.Check(k)))
+		}
 	}
 	if !d.Enabled || d.Type != display.TypeNextion {
 		return errs
@@ -318,8 +363,28 @@ func (n *NextionConfig) validate(d *DisplayConfig, rc *RadioConfig) []error {
 		}
 	case rc != nil && rc.Preset == string(radio.PresetMMDVM) && sameSerial(n.Port, rc.MMDVM.Resolved().Device):
 		errs = append(errs, fmt.Errorf("display: the Nextion port %s is the MMDVM modem's port; use \"modem\" for a screen on the hat, or another port", n.Port))
+	case rc != nil && moduleSerial(rc) != "" && sameSerial(n.Port, moduleSerial(rc)):
+		// The radio module would be sent screen text, and the screen the
+		// module's programming commands.
+		errs = append(errs, fmt.Errorf("display: the Nextion port %s is the radio module's serial port; use another port for the screen", n.Port))
 	}
 	return errs
+}
+
+// moduleSerial is the serial device the radio module (SA818 or K4H818) is
+// set to by hand, or "" when the preset picks it or the radio has none.
+func moduleSerial(rc *RadioConfig) string {
+	var p string
+	switch radio.Canonical(radio.Preset(rc.Preset)) {
+	case "", radio.PresetSHARIUSB, radio.PresetSHARIPiHat, radio.PresetSA818:
+		p = rc.SA818Port
+	case radio.PresetK4H818USB, radio.PresetK4H818PiHat:
+		p = rc.K4H818.port()
+	}
+	if !strings.HasPrefix(p, "/dev/") {
+		return "" // auto, usb or uart: the node finds the device
+	}
+	return p
 }
 
 // DisplaySource adapts the engine to the display package. ip gives the
@@ -369,6 +434,57 @@ func RadioIDLookup(l interface {
 	}
 }
 
+// HamDBLookup is the Lookup of the web app's hamdb.org cache, by callsign:
+// it names callers the radioid.net list does not know (most YSF, P25, NXDN,
+// M17 and EchoLink callers have no DMR ID). It only finds what the web app
+// has already asked hamdb.org about.
+func HamDBLookup(l interface {
+	Lookup(string) (hamdb.Info, bool)
+}) Lookup {
+	return func(_ uint32, call string) (Person, bool) {
+		call = strings.ToUpper(baseCall(strings.TrimSpace(call)))
+		if call == "" {
+			return Person{}, false
+		}
+		in, ok := l.Lookup(call)
+		if !ok {
+			return Person{}, false
+		}
+		p := Person{Callsign: call, Name: strings.TrimSpace(in.Name), Place: in.Place(),
+			First: strings.TrimSpace(in.First), City: strings.TrimSpace(in.City), State: strings.TrimSpace(in.State),
+			Country: placename.Country(in.Country), CountryCode: placename.Code3(in.Country, in.State)}
+		if placename.Code(in.Country, "") == "US" {
+			p.State = placename.StateName(p.State)
+		}
+		return p, true
+	}
+}
+
+// Lookups asks each lookup in turn (nil ones are skipped) and returns the
+// first answer; nil when there is none to ask.
+func Lookups(ls ...Lookup) Lookup {
+	var use []Lookup
+	for _, l := range ls {
+		if l != nil {
+			use = append(use, l)
+		}
+	}
+	switch len(use) {
+	case 0:
+		return nil
+	case 1:
+		return use[0]
+	}
+	return func(id uint32, call string) (Person, bool) {
+		for _, l := range use {
+			if p, ok := l(id, call); ok {
+				return p, true
+			}
+		}
+		return Person{}, false
+	}
+}
+
 // baseCall strips a portable or SSID part ("/P", "-7") from a callsign.
 func baseCall(call string) string {
 	if i := strings.IndexAny(call, "-/ "); i > 0 {
@@ -377,16 +493,39 @@ func baseCall(call string) string {
 	return call
 }
 
-// DisplaySourceWith returns the display source of e that names callers with look
-// (nil: callers show as the network sent them).
-func (e *Engine) DisplaySourceWith(ip func() string, look Lookup) display.Source {
-	return &displaySource{e: e, ip: ip, look: look}
+// NodeLookup finds an AllStar node: its callsign, its description (as Name)
+// and its location (as Place). Like Lookup it must answer from memory.
+type NodeLookup func(node string) (Person, bool)
+
+// AllStarLookup is the NodeLookup of an AllStar node list, the one the web
+// app shows nodes with.
+func AllStarLookup(l interface {
+	Lookup(string) (nodelist.Info, bool)
+}) NodeLookup {
+	return func(node string) (Person, bool) {
+		in, ok := l.Lookup(node)
+		if !ok {
+			return Person{}, false
+		}
+		call := in.Callsign
+		if f := strings.Fields(call); len(f) > 0 {
+			call = f[0]
+		}
+		return Person{Callsign: call, Name: in.Description, Place: in.Location}, call != "" || in.Description != ""
+	}
+}
+
+// DisplaySourceWith returns the display source of e that names callers with
+// look and AllStar nodes with nodes (nil: as the network sent them).
+func (e *Engine) DisplaySourceWith(ip func() string, look Lookup, nodes NodeLookup) display.Source {
+	return &displaySource{e: e, ip: ip, look: look, nodes: nodes}
 }
 
 type displaySource struct {
-	e    *Engine
-	ip   func() string
-	look Lookup
+	e     *Engine
+	ip    func() string
+	look  Lookup
+	nodes NodeLookup
 }
 
 func (s *displaySource) Config() display.Config {
@@ -467,6 +606,10 @@ func (s *displaySource) Snapshot() display.Snapshot {
 // whether the DMR hat is on both timeslots.
 func (s *displaySource) call(modeName, title string, t mode.Talker, target *mode.Target) *display.Call {
 	c := callFrom(modeName, title, t, target, s.look)
+	c.Station = !mode.NamesPerson(modeName, t.Callsign)
+	if modeName == mode.AllStar {
+		nodeCall(c, t, s.nodes)
+	}
 	if isDMRMode(modeName) {
 		c.BothSlots = s.e.duplexHat()
 		if c.TG > 0 && s.e.o.TGName != nil {
@@ -474,6 +617,54 @@ func (s *displaySource) call(modeName, title string, t mode.Talker, target *mode
 		}
 	}
 	return c
+}
+
+// nextionKind is the Nextion map's key for a mode, "" for one the screen
+// tells by its title.
+func nextionKind(m string) string {
+	switch {
+	case isDMRMode(m):
+		return display.NxDMR
+	case m == mode.YSF:
+		return display.NxYSF
+	case m == mode.P25:
+		return display.NxP25
+	case m == mode.NXDN:
+		return display.NxNXDN
+	case m == mode.M17:
+		return display.NxM17
+	case m == mode.AllStar:
+		return display.NxAllStar
+	case m == mode.EchoLink:
+		return display.NxEchoLink
+	case m == mode.EchoTest:
+		return display.NxOther
+	}
+	return ""
+}
+
+// nodeCall names an AllStar call from the node list. The node only knows
+// which linked node keyed up, not who spoke, so the talker is the node's
+// number: the caller line gets the node's callsign instead, and the name and
+// place boxes its description and location (the node's listing, not a
+// person). The destination keeps the number.
+func nodeCall(c *display.Call, t mode.Talker, nodes NodeLookup) {
+	if nodes == nil || t.Callsign == "" {
+		return
+	}
+	p, ok := nodes(t.Callsign)
+	if !ok {
+		return
+	}
+	if p.Callsign != "" {
+		c.Callsign = p.Callsign
+	}
+	if c.Name == "" || c.Name == t.Callsign {
+		c.Name = p.Name
+	}
+	if c.Place == "" {
+		c.Place = p.Place
+	}
 }
 
 func isDMRMode(m string) bool {
@@ -496,10 +687,15 @@ func tgNumber(id string) int {
 func callFrom(modeName, title string, t mode.Talker, target *mode.Target, look Lookup) *display.Call {
 	c := &display.Call{
 		Callsign: t.Callsign, Name: t.Name, Place: t.Place, Slot: t.Slot,
-		TX: t.Via != "rf", Since: t.Since, Mode: title,
+		TX: t.Via != "rf", Since: t.Since, Mode: title, Kind: nextionKind(modeName),
+		Dest: t.Target,
 	}
-	// AllStar nodes and the echo test are not people; they are left as sent.
-	if look != nil && modeName != mode.AllStar && modeName != mode.EchoTest && (t.ID != 0 || t.Callsign != "") {
+	if c.Dest == "" && target != nil {
+		c.Dest = target.ID
+	}
+	// An AllStar node, the echo test and an EchoLink link, repeater or
+	// conference are not the person speaking; they are left as sent.
+	if look != nil && mode.NamesPerson(modeName, t.Callsign) && (t.ID != 0 || t.Callsign != "") {
 		if p, ok := look(t.ID, t.Callsign); ok {
 			if c.Callsign == "" {
 				c.Callsign = p.Callsign

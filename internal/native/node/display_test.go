@@ -3,34 +3,37 @@ package node
 import (
 	"errors"
 	"github.com/w1jar/nodespot/internal/radioid"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/nodelist"
 )
 
 func TestDisplayConfigDefaults(t *testing.T) {
 	var nilCfg *DisplayConfig
 	want := display.Config{Type: "oled", Controller: "ssd1306", Bus: 1, Address: 0x3c, Contrast: display.ContrastMedium,
-		Nextion: display.NextionConfig{Baud: 9600, Layout: "standard", Brightness: 50, IdleBrightness: 20, Clock: true}}
-	if got := nilCfg.Resolved(); got != want {
+		Nextion: display.NextionConfig{Baud: 9600, Layout: "standard", Brightness: 50, IdleBrightness: 20, Clock: true, Hang: 20 * time.Second}}
+	if got := nilCfg.Resolved(); !reflect.DeepEqual(got, want) {
 		t.Errorf("nil: %+v", got)
 	}
-	if got := (&DisplayConfig{}).Resolved(); got != want {
+	if got := (&DisplayConfig{}).Resolved(); !reflect.DeepEqual(got, want) {
 		t.Errorf("empty: %+v", got)
 	}
 	got := (&DisplayConfig{Enabled: true, Controller: "sh1106", Bus: ip(0), Address: "0x3d", Rotate180: true,
 		Brightness: "high", Invert: true, IdleMinutes: 10, IdleAction: "blank"}).Resolved()
 	w := display.Config{Enabled: true, Type: "oled", Nextion: want.Nextion, Controller: "sh1106", Bus: 0, Address: 0x3d, Rotate180: true, Invert: true,
 		Contrast: display.ContrastHigh, IdleAfter: 10 * time.Minute, IdleBlank: true}
-	if got != w {
+	if !reflect.DeepEqual(got, w) {
 		t.Errorf("set: %+v", got)
 	}
 	// A bad value never reaches the hardware.
 	bad := (&DisplayConfig{Controller: "x", Bus: ip(99), Address: "0x10", Brightness: "z", IdleMinutes: -3}).Resolved()
-	if bad != want {
+	if !reflect.DeepEqual(bad, want) {
 		t.Errorf("bad values: %+v", bad)
 	}
 }
@@ -170,15 +173,61 @@ func TestCachedIP(t *testing.T) {
 
 func TestNextionResolved(t *testing.T) {
 	d := &DisplayConfig{Enabled: true, Type: "nextion", Nextion: &NextionConfig{
-		Port: " /dev/ttyUSB0 ", Baud: 115200, Layout: "L2", Brightness: ip(70), IdleBrightness: ip(0), Clock: bp(false)}}
+		Port: " /dev/ttyUSB0 ", Baud: 115200, Layout: "L2", Brightness: ip(70), IdleBrightness: ip(0), Clock: bp(false), HangSeconds: ip(45)}}
 	got := d.Resolved()
-	w := display.NextionConfig{Port: "/dev/ttyUSB0", Baud: 115200, Layout: "l2", Brightness: 70, IdleBrightness: 0, Clock: false}
-	if got.Type != "nextion" || got.Nextion != w || !got.Enabled {
+	w := display.NextionConfig{Port: "/dev/ttyUSB0", Baud: 115200, Layout: "l2", Brightness: 70, IdleBrightness: 0, Clock: false, Hang: 45 * time.Second}
+	if got.Type != "nextion" || !reflect.DeepEqual(got.Nextion, w) || !got.Enabled {
 		t.Errorf("got %+v", got)
 	}
-	bad := (&NextionConfig{Baud: 5, Layout: "x", Brightness: ip(101), IdleBrightness: ip(-1)}).Resolved()
-	if bad != (&NextionConfig{}).Resolved() {
+	bad := (&NextionConfig{Baud: 5, Layout: "x", Brightness: ip(101), IdleBrightness: ip(-1), HangSeconds: ip(0),
+		Pages: map[string]display.NextionPage{"ysf": {Page: "YSF"}, "fm": {Page: "FM", Caller: "t0"}}}).Resolved()
+	if !reflect.DeepEqual(bad, (&NextionConfig{}).Resolved()) {
 		t.Errorf("bad values reach the screen: %+v", bad)
+	}
+}
+
+// TestNextionPages: the owner's rows reach the screen whole; a bad row is
+// refused by Validate and left out by Resolved.
+func TestNextionPages(t *testing.T) {
+	row := display.NextionPage{Page: "Link", Caller: "t5", Dest: "t6"}
+	got := (&NextionConfig{Pages: map[string]display.NextionPage{"echolink": row, "m17": {Page: "M 17", Caller: "t0"}}}).Resolved()
+	if !reflect.DeepEqual(got.Pages, map[string]display.NextionPage{"echolink": row}) {
+		t.Errorf("pages: %+v", got.Pages)
+	}
+	for _, c := range []struct {
+		pages map[string]display.NextionPage
+		want  string
+	}{
+		{map[string]display.NextionPage{"echolink": row}, ""},
+		{map[string]display.NextionPage{"m17": {Page: "M17", Caller: `t0.txt`}}, "m17: caller box"},
+		{map[string]display.NextionPage{"fm": row}, `unknown mode "fm"`},
+	} {
+		d := &DisplayConfig{Nextion: &NextionConfig{Pages: c.pages}}
+		errs := d.Nextion.validate(d, nil)
+		switch {
+		case c.want == "" && len(errs) > 0:
+			t.Errorf("%v: %v", c.pages, errs)
+		case c.want != "" && (len(errs) != 1 || !strings.Contains(errs[0].Error(), c.want)):
+			t.Errorf("%v: %v, want %q", c.pages, errs, c.want)
+		}
+	}
+}
+
+// TestNextionKind: a call carries its mode's key and destination.
+func TestNextionKind(t *testing.T) {
+	for m, want := range map[string]string{mode.BM: "dmr", mode.TGIF: "dmr", "dmr:abc": "dmr", mode.AllStar: "allstar",
+		mode.EchoLink: "echolink", mode.M17: "m17", mode.EchoTest: "other", mode.RFOnly: ""} {
+		if got := nextionKind(m); got != want {
+			t.Errorf("%s: %q, want %q", m, got, want)
+		}
+	}
+	c := callFrom(mode.AllStar, "AllStar", mode.Talker{Callsign: "2000"}, &mode.Target{ID: "2001"}, nil)
+	if c.Kind != "allstar" || c.Dest != "2001" {
+		t.Errorf("allstar: %+v", c)
+	}
+	c = callFrom(mode.P25, "P25", mode.Talker{Callsign: "N0CALL", Target: "10200"}, &mode.Target{ID: "91"}, nil)
+	if c.Kind != "p25" || c.Dest != "10200" {
+		t.Errorf("p25: %+v", c)
 	}
 }
 
@@ -213,6 +262,8 @@ func TestNextionValidate(t *testing.T) {
 	}{
 		{nx("/dev/ttyUSB0"), ""}, {nx("/dev/ttyAMA0"), "shari"}, {nx("modem"), "mmdvm"},
 		{&DisplayConfig{Type: "nextion"}, ""}, // off: nothing to check yet
+		{&DisplayConfig{Enabled: true, Type: "nextion", Nextion: &NextionConfig{Port: "/dev/ttyUSB0", HangSeconds: ip(1)}}, ""},
+		{&DisplayConfig{Enabled: true, Type: "nextion", Nextion: &NextionConfig{Port: "/dev/ttyUSB0", HangSeconds: ip(600)}}, ""},
 	} {
 		if err := check(ok.d, ok.preset, ""); err != nil {
 			t.Errorf("%+v: %v", ok.d.Nextion, err)
@@ -233,6 +284,8 @@ func TestNextionValidate(t *testing.T) {
 		"layout":     {&DisplayConfig{Type: "nextion", Nextion: &NextionConfig{Layout: "zz"}}, "", "", "layout"},
 		"brightness": {&DisplayConfig{Type: "nextion", Nextion: &NextionConfig{Brightness: ip(101)}}, "", "", "0 to 100"},
 		"type":       {&DisplayConfig{Type: "lcd"}, "", "", "type"},
+		"hang 0":     {&DisplayConfig{Type: "nextion", Nextion: &NextionConfig{HangSeconds: ip(0)}}, "", "", "1 to 600 seconds"},
+		"hang 601":   {&DisplayConfig{Type: "nextion", Nextion: &NextionConfig{HangSeconds: ip(601)}}, "", "", "1 to 600 seconds"},
 	} {
 		err := check(c.d, c.preset, c.dv)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -295,9 +348,65 @@ func TestDisplayCallResolvesCaller(t *testing.T) {
 	}
 }
 
+// fakeHamDB is a hamdb.org cache of one person (made-up data).
+type fakeHamDB struct{ asked *[]string }
+
+func (f fakeHamDB) Lookup(call string) (hamdb.Info, bool) {
+	if f.asked != nil {
+		*f.asked = append(*f.asked, call)
+	}
+	if call == "N4CALL" {
+		return hamdb.Info{First: "Kim", Name: "Kim Example", City: "Shelbyville", State: "IL", Country: "United States"}, true
+	}
+	return hamdb.Info{}, false
+}
+
+func TestDisplayCallFromHamDB(t *testing.T) {
+	var asked []string
+	look := Lookups(RadioIDLookup(fakeList{}), nil, HamDBLookup(fakeHamDB{&asked}))
+	// The radioid.net list first.
+	c := callFrom(mode.TGIF, "TGIF", mode.Talker{Callsign: "N2CALL"}, nil, look)
+	if c.Name != "Sam" {
+		t.Errorf("radioid first %+v", c)
+	}
+	// A callsign it does not know comes from the hamdb.org cache, with the
+	// portable part cut.
+	c = callFrom(mode.YSF, "YSF", mode.Talker{Callsign: "n4call/p"}, nil, look)
+	if c.Callsign != "n4call/p" || c.Name != "Kim Example" || c.First != "Kim" || c.Place != "Shelbyville, IL" ||
+		c.City != "Shelbyville" || c.State != "Illinois" || c.Country != "United States" || c.CountryCode != "USA" {
+		t.Errorf("hamdb %+v", c)
+	}
+	// A plain EchoLink callsign is one person and is named.
+	c = callFrom(mode.EchoLink, "EchoLink", mode.Talker{Callsign: "N4CALL"}, nil, look)
+	if c.Name != "Kim Example" {
+		t.Errorf("echolink user %+v", c)
+	}
+	// An EchoLink link, repeater or conference and an AllStar node are not
+	// the person speaking: nothing is looked up.
+	asked = nil
+	for _, tk := range []struct{ m, call string }{
+		{mode.EchoLink, "N4CALL-L"}, {mode.EchoLink, "N4CALL-R"}, {mode.EchoLink, "*EXAMPLE*"}, {mode.AllStar, "N4CALL"},
+	} {
+		c = callFrom(tk.m, "", mode.Talker{Callsign: tk.call}, nil, look)
+		if c.Name != "" || c.Place != "" || c.City != "" || c.Callsign != tk.call {
+			t.Errorf("%s %s named %+v", tk.m, tk.call, c)
+		}
+	}
+	if len(asked) != 0 {
+		t.Errorf("asked %v", asked)
+	}
+	// A DMR ID alone is not a callsign: hamdb.org is not asked.
+	if _, ok := HamDBLookup(fakeHamDB{&asked})(1234567, ""); ok || len(asked) != 0 {
+		t.Errorf("an ID was asked: %v", asked)
+	}
+	if Lookups(nil, nil) != nil {
+		t.Error("Lookups of nothing is not nil")
+	}
+}
+
 func TestDisplaySourceResolvesTalker(t *testing.T) {
 	g := newRig(t, quietConfig())
-	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}))
+	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}), nil)
 	g.sel(mode.BM, &mode.Target{ID: "91", Slot: 2})
 	g.fake(mode.BM).KeyTalker(mode.Talker{ID: 1234567, Target: "91", Since: g.clock()})
 	s := src.Snapshot()
@@ -329,7 +438,7 @@ func TestDisplaySourceTGNameAndSlots(t *testing.T) {
 		}
 		return ""
 	}
-	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}))
+	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}), nil)
 	g.sel(mode.BM, &mode.Target{ID: "91", Slot: 1})
 	g.fake(mode.BM).KeyTalker(mode.Talker{ID: 1234567, Target: "91", Since: g.clock()})
 	s := src.Snapshot()
@@ -345,11 +454,98 @@ func TestDisplaySourceTGNameAndSlots(t *testing.T) {
 func TestDisplayBothSlots(t *testing.T) {
 	for _, duplex := range []bool{true, false} {
 		r := newDropRig(t, duplex, "")
-		src := r.e.DisplaySourceWith(func() string { return "192.0.2.7" }, nil)
+		src := r.e.DisplaySourceWith(func() string { return "192.0.2.7" }, nil, nil)
 		r.fake.KeyTalker(mode.Talker{Callsign: "N0CALL", Target: "91", Slot: 1, Since: time.Now()})
 		s := src.Snapshot()
 		if s.Call == nil || s.Call.BothSlots != duplex {
 			t.Errorf("duplex %v: call %+v", duplex, s.Call)
+		}
+	}
+}
+
+// TestNextionNotOnModulePort: a Nextion port that is the radio module's
+// hand-set serial port is refused; the module's automatic choices and other
+// radios are not checked.
+func TestNextionNotOnModulePort(t *testing.T) {
+	check := func(preset, sa818Port, k4Port string) error {
+		c := quietConfig()
+		c.Station.Display = &DisplayConfig{Enabled: true, Type: "nextion", Nextion: &NextionConfig{Port: "/dev/ttyUSB1"}}
+		c.Station.Radio.Preset = preset
+		c.Station.Radio.SA818Port = sa818Port
+		if k4Port != "" {
+			c.Station.Radio.K4H818 = &K4H818Config{Port: k4Port}
+		}
+		c.Normalize()
+		return c.Validate()
+	}
+	for _, p := range []string{"", "shari", "shari-usb", "shari-pihat", "sa818"} {
+		if err := check(p, "/dev/ttyUSB1", ""); err == nil || !strings.Contains(err.Error(), "radio module's serial port") {
+			t.Errorf("%q: error %v", p, err)
+		}
+	}
+	if err := check("k4h818-usb", "", "/dev/ttyUSB1"); err == nil || !strings.Contains(err.Error(), "radio module's serial port") {
+		t.Errorf("k4h818-usb: error %v", err)
+	}
+	for _, c := range []struct{ preset, sa, k4 string }{
+		{"shari-usb", "/dev/ttyUSB0", ""}, {"shari-usb", "usb", ""}, {"shari-pihat", "uart", ""}, {"", "auto", ""},
+		{"uri", "/dev/ttyUSB1", ""}, {"none", "/dev/ttyUSB1", ""}, {"k4h818-usb", "/dev/ttyUSB1", "usb"},
+	} {
+		if err := check(c.preset, c.sa, c.k4); err != nil && strings.Contains(err.Error(), "radio module's serial port") {
+			t.Errorf("%+v: refused: %v", c, err)
+		}
+	}
+}
+
+// fakeNodes is an AllStar node list of one hub (made-up data).
+type fakeNodes struct{}
+
+func (fakeNodes) Lookup(node string) (nodelist.Info, bool) {
+	if node == "2000" {
+		return nodelist.Info{Node: node, Callsign: "N0CALL Pat", Description: "Example Hub", Location: "Springfield, IL"}, true
+	}
+	return nodelist.Info{}, false
+}
+
+func TestDisplayAllStarNode(t *testing.T) {
+	s := &displaySource{look: RadioIDLookup(fakeList{}), nodes: AllStarLookup(fakeNodes{})}
+	// The node only knows which node keyed up: the caller line gets the
+	// node's callsign, the name and place its description and location.
+	c := s.call(mode.AllStar, "AllStar", mode.Talker{Callsign: "2000", Name: "2000", Target: "2000"}, nil)
+	if c.Callsign != "N0CALL" || c.Name != "Example Hub" || c.Place != "Springfield, IL" || c.First != "" || c.City != "" {
+		t.Errorf("known node %+v", c)
+	}
+	// A name the target already had (a favorite's label) is kept.
+	c = s.call(mode.AllStar, "AllStar", mode.Talker{Callsign: "2000", Name: "Net hub", Target: "2000"}, nil)
+	if c.Callsign != "N0CALL" || c.Name != "Net hub" {
+		t.Errorf("labelled node %+v", c)
+	}
+	// A node the list does not have, or no list: the number, as before.
+	c = s.call(mode.AllStar, "AllStar", mode.Talker{Callsign: "29999", Target: "29999"}, nil)
+	if c.Callsign != "29999" || c.Name != "" {
+		t.Errorf("unknown node %+v", c)
+	}
+	s.nodes = nil
+	c = s.call(mode.AllStar, "AllStar", mode.Talker{Callsign: "2000", Target: "2000"}, nil)
+	if c.Callsign != "2000" || c.Name != "" {
+		t.Errorf("no list %+v", c)
+	}
+	// Other modes are not looked up in the node list.
+	s.nodes = AllStarLookup(fakeNodes{})
+	c = s.call(mode.EchoLink, "EchoLink", mode.Talker{Callsign: "2000", Target: "2000"}, nil)
+	if c.Callsign != "2000" {
+		t.Errorf("echolink %+v", c)
+	}
+	// A station's name gives the screen no first name: an AllStar node and
+	// an EchoLink link or conference are stations, a plain callsign is not.
+	for _, tc := range []struct {
+		mode, call string
+		station    bool
+	}{
+		{mode.AllStar, "2000", true}, {mode.EchoLink, "N0CALL-L", true}, {mode.EchoLink, "*EXAMPLE*", true},
+		{mode.EchoLink, "N0CALL", false}, {mode.YSF, "N0CALL", false},
+	} {
+		if c = s.call(tc.mode, tc.mode, mode.Talker{Callsign: tc.call, Target: "1"}, nil); c.Station != tc.station {
+			t.Errorf("%s %s: station %v", tc.mode, tc.call, c.Station)
 		}
 	}
 }

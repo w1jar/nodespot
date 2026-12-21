@@ -32,6 +32,13 @@ func (n *Net) handleDMRD(p []byte) {
 		n.mu.Unlock()
 		return
 	}
+	if !d.Private && d.Src != d.Dst {
+		// IPSC3: the server still sends it, so it is linked. Not the
+		// server's own prompts ("91 now linked", "91 unlinked"), which
+		// come from the talkgroup's number: the one at the link's timeout
+		// would restart it.
+		n.voiceLocked(d.Slot, d.Dst)
+	}
 	if n.mode == ctl.ModeDMR && n.statics.Known {
 		// the statics are known: a group call plays only when its
 		// talkgroup is tuned or static on its slot
@@ -190,7 +197,7 @@ func (n *Net) dropUntunedLocked(d dmrd) bool {
 	if n.dualSlot && (d.Slot == 1 || d.Slot == 2) && n.slotT[d.Slot] != nil {
 		t = n.slotT[d.Slot]
 	}
-	if n.mode != ctl.ModeDMR || t == nil || t.Private || t.TG == 0 {
+	if n.mode != ctl.ModeDMR || t == nil || t.Private || t.TG == 0 || n.lapsedLocked(d.Slot, t) {
 		return false
 	}
 	return !d.Private && d.Dst != t.TG
@@ -331,8 +338,8 @@ func (n *Net) tunedLocked(slot int) uint32 {
 			t = n.target
 		}
 	}
-	if t == nil || t.Private {
-		return 0
+	if t == nil || t.Private || n.lapsedLocked(slot, t) {
+		return 0 // IPSC3: a lapsed link plays what the server sends
 	}
 	return t.TG
 }
@@ -455,12 +462,39 @@ func (n *Net) newTXLocked(call uint64, src, dst uint32, private bool) *txState {
 		tx: dmr.NewTX(dmr.TXConfig{Src: src, Dst: dst, Private: private, CC: uint8(n.cc & 15)})}
 }
 
-// StartTX sends the voice LC header(s) and opens a new stream.
+// StartTX sends the voice LC header(s) and opens a new stream. On IPSC3 a
+// group call to a talkgroup that is not linked is preceded by a link key-up
+// and LinkGap (ipsc3.go): it returns after them.
 func (n *Net) StartTX(h network.CallHeader) error {
+	if n.ipsc3 {
+		// A key-up on its way (a tune's link) ends first: two streams
+		// would share the sequence counter.
+		n.kcMu.Lock()
+		n.kcMu.Unlock()
+	}
 	n.mu.Lock()
 	if err := n.failIfNotReady(); err != nil {
 		n.mu.Unlock()
 		return err
+	}
+	if tg, slot := n.txDstLocked(h); n.ipsc3 {
+		if tg != 0 && n.claimLocked(slot, tg) {
+			n.mu.Unlock()
+			n.logf("TG %d not linked on TS%d: linking it before the call", tg, slot)
+			if err := n.kerchunkTo(tg, slot, false); err != nil {
+				return err
+			}
+			n.mu.Lock()
+		}
+		if gap := n.keyGapLocked(slot); gap > 0 {
+			n.mu.Unlock()
+			time.Sleep(gap)
+			n.mu.Lock()
+		}
+		if err := n.failIfNotReady(); err != nil {
+			n.mu.Unlock()
+			return err
+		}
 	}
 	src := h.SrcID
 	if src == 0 {
@@ -488,6 +522,7 @@ func (n *Net) StartTX(h network.CallHeader) error {
 	}
 	n.txCall = tx
 	slot := tx.slot
+	n.keyedLocked(slot, dst, private)
 	fs := tx.tx.Start()
 	tx.frames, tx.start = len(fs), time.Now()
 	n.mu.Unlock()
@@ -528,8 +563,32 @@ func (n *Net) EndTX(call uint64) error {
 	fs := tx.tx.End()
 	tx.frames += len(fs)
 	slot := tx.slot
+	if !tx.private {
+		n.voiceLocked(slot, tx.dst) // IPSC3: the link's idle time counts from here
+	}
 	n.mu.Unlock()
 	n.trace("beacon tx end slot=%d src=%d dst=%d frames=%d duration=%s", slot, tx.src, tx.dst, tx.frames,
 		time.Since(tx.start).Round(time.Millisecond))
 	return n.sendFrames(*tx, slot, fs)
+}
+
+// txDstLocked is the group talkgroup and slot a call with header h goes to,
+// as StartTX picks them; tg is 0 for a private call or no talkgroup.
+func (n *Net) txDstLocked(h network.CallHeader) (tg uint32, slot int) {
+	t := n.target
+	if n.dualSlot && (h.Slot == 1 || h.Slot == 2) && n.slotT[h.Slot] != nil {
+		t = n.slotT[h.Slot]
+	}
+	dst, private := h.TG, h.Private
+	if dst == 0 && t != nil {
+		dst, private = t.TG, t.Private
+	}
+	slot = n.slot
+	if n.dualSlot && (h.Slot == 1 || h.Slot == 2) {
+		slot = h.Slot
+	}
+	if private {
+		return 0, slot
+	}
+	return dst, slot
 }

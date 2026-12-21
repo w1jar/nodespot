@@ -183,6 +183,8 @@ func (m *Mode) staticsLocked() network.Statics {
 		st.Slot[slot] = append(st.Slot[slot], tg)
 	}
 	switch {
+	case m.ipsc3:
+		return m.ipsc3Statics() // the server's call channel; the settings' statics are not sent
 	case m.d.hasStatics():
 		l := StaticsOf(m.s)
 		if len(l) == 0 {

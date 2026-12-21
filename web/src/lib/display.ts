@@ -1,6 +1,6 @@
 // The display (station.display): a small I2C OLED or a Nextion screen: the settings form, what to save, and the words for its status. Pure functions;
 // DisplayCard.svelte uses them.
-import type { DisplayConfig, DisplayStatus, I2CDeviceCheck, I2CPrepareResult, NextionConfig, Station } from './types';
+import type { DisplayConfig, DisplayStatus, I2CDeviceCheck, I2CPrepareResult, NextionConfig, NextionPage, Station } from './types';
 
 export interface Choice { value: string; label: string; help?: string }
 
@@ -30,13 +30,14 @@ export const NEXTION_MODEM_PORT = 'modem';
 export const DEFAULT_NEXTION_BAUD = 9600;
 export const DEFAULT_NEXTION_BRIGHTNESS = 50;
 export const DEFAULT_NEXTION_IDLE_BRIGHTNESS = 20;
+export const DEFAULT_NEXTION_HANG_SECONDS = 20;
 export const DEFAULT_DISPLAY_BUS = 1;
 export const MAX_DISPLAY_BUS = 31;
 export const MAX_IDLE_MINUTES = 1440;
 
 /** The settings as the form edits them: every field has a value; bus and idle minutes are empty while typing. */
 export interface NextionForm {
-  port: string; baud: number; layout: string; brightness: number | ''; idleBrightness: number | ''; clock: boolean;
+  port: string; baud: number; layout: string; brightness: number | ''; idleBrightness: number | ''; hangSeconds: number | ''; clock: boolean;
 }
 export interface DisplayForm {
   type: string; nextion: NextionForm;
@@ -58,6 +59,7 @@ export function nextionForm(n: NextionConfig | undefined): NextionForm {
     layout: oneOf(n?.layout, values(NEXTION_LAYOUTS), 'standard'),
     brightness: n?.brightness ?? DEFAULT_NEXTION_BRIGHTNESS,
     idleBrightness: n?.idleBrightness ?? DEFAULT_NEXTION_IDLE_BRIGHTNESS,
+    hangSeconds: n?.hangSeconds ?? DEFAULT_NEXTION_HANG_SECONDS,
     clock: n?.clock ?? true,
   };
 }
@@ -100,6 +102,7 @@ export function nextionError(f: DisplayForm): string {
   for (const [name, v] of [['brightness', n.brightness], ['idle brightness', n.idleBrightness]] as const) {
     if (v !== '' && (!Number.isInteger(v) || v < 0 || v > 100)) return `The ${name} must be a whole number from 0 to 100.`;
   }
+  if (n.hangSeconds !== '' && (!Number.isInteger(n.hangSeconds) || n.hangSeconds < 1 || n.hangSeconds > 600)) return 'The listening hang must be a whole number of seconds from 1 to 600.';
   return '';
 }
 
@@ -111,6 +114,7 @@ export function nextionConfig(n: NextionForm): NextionConfig | undefined {
   if (n.layout !== 'standard') c.layout = n.layout;
   if (n.brightness !== '' && n.brightness !== DEFAULT_NEXTION_BRIGHTNESS) c.brightness = n.brightness;
   if (n.idleBrightness !== '' && n.idleBrightness !== DEFAULT_NEXTION_IDLE_BRIGHTNESS) c.idleBrightness = n.idleBrightness;
+  if (n.hangSeconds !== '' && n.hangSeconds !== DEFAULT_NEXTION_HANG_SECONDS) c.hangSeconds = n.hangSeconds;
   if (!n.clock) c.clock = false;
   return Object.keys(c).length ? c : undefined;
 }
@@ -142,6 +146,141 @@ export function displayDirty(saved: DisplayConfig | undefined, f: DisplayForm): 
 export function withDisplay(st: Station, c: DisplayConfig | undefined): Station {
   const { display: _d, ...rest } = st;
   return c ? { ...rest, display: c } : rest;
+}
+
+/** The saved display with the Nextion pages of `from` carried over: the Screen card does not edit them, so saving it keeps them. */
+export function keepNextionPages(c: DisplayConfig | undefined, from: DisplayConfig | undefined): DisplayConfig | undefined {
+  const pages = from?.nextion?.pages;
+  if (!pages || !Object.keys(pages).length) return c;
+  return { ...c, nextion: { ...c?.nextion, pages } };
+}
+
+// ---- The Nextion map: which page and boxes each mode's calls go to (station.display.nextion.pages). ----
+
+export const NEXTION_MAP_MODES: { key: string; label: string }[] = [
+  { key: 'dstar', label: 'D-Star' }, { key: 'dmr', label: 'DMR' }, { key: 'ysf', label: 'YSF' },
+  { key: 'p25', label: 'P25' }, { key: 'nxdn', label: 'NXDN' }, { key: 'm17', label: 'M17' },
+  { key: 'allstar', label: 'AllStar' }, { key: 'echolink', label: 'EchoLink' }, { key: 'other', label: 'Other modes' },
+];
+/** The defaults of the standard layout; see defaultNextionPages for the L2 and L3 layouts' extra boxes. Mirrors the node. */
+export const DEFAULT_NEXTION_PAGES: Record<string, NextionPage> = {
+  dstar: { page: 'DStar', caller: 't0' },
+  dmr: { page: 'DMR', caller: 't2', dest: 't3', caller1: 't0', dest1: 't1' },
+  ysf: { page: 'YSF', caller: 't0' },
+  p25: { page: 'P25', caller: 't0', dest: 't1' },
+  nxdn: { page: 'NXDN', caller: 't0', dest: 't1' },
+  m17: { page: 'M17', caller: 't0', dest: 't1' },
+  allstar: { page: 'ASL', caller: 't0', dest: 't1' },
+  echolink: { page: 'ECL', caller: 't0', dest: 't1' },
+  other: { page: 'YSF', caller: 't0', mode: 't1' },
+};
+
+/** The default pages of a layout: L2 adds DMR's talker alias boxes, L3 also DMR's caller details and NXDN's callsign and name. */
+export function defaultNextionPages(layout: string | undefined): Record<string, NextionPage> {
+  const out: Record<string, NextionPage> = {};
+  for (const [k, p] of Object.entries(DEFAULT_NEXTION_PAGES)) out[k] = { ...p };
+  if (layout !== 'l2' && layout !== 'l3') return out;
+  out.dmr = { ...out.dmr, alias: 't9', alias1: 't8' };
+  if (layout === 'l3') {
+    out.dmr = { ...out.dmr, callsign: 't13', first: 't14', first1: 't19', city: 't15', state: 't16', country: 't17', countryCode: 't202', tgName: 't11' };
+    out.nxdn = { ...out.nxdn, callsign: 't18', name: 't19' };
+  }
+  return out;
+}
+export const NEXTION_MAX_NAME = 29;
+
+/** The fields of a row, in the order the node writes them, with their labels. ts1 is DMR's alone; the talker alias goes on any mode's page. */
+export const NEXTION_FIELDS = [
+  { key: 'caller', label: 'Caller line', help: 'R N0CALL' }, { key: 'callsign', label: 'Callsign', help: 'N0CALL' },
+  { key: 'name', label: 'Name', help: 'Pat Doe' }, { key: 'first', label: 'First name', help: 'Pat' },
+  { key: 'place', label: 'Address', help: 'City, ST' }, { key: 'city', label: 'City', help: 'Springfield' },
+  { key: 'state', label: 'State', help: 'Illinois' }, { key: 'country', label: 'Country', help: 'United States' },
+  { key: 'countryCode', label: 'Country code', help: 'USA' }, { key: 'dest', label: 'Destination', help: 'TG91, node' },
+  { key: 'tgName', label: 'Talk group name', help: 'Worldwide' }, { key: 'mode', label: 'Mode name', help: 'EchoLink' },
+  { key: 'alias', label: 'Talker alias', help: 'R N0CALL Pat' },
+  { key: 'caller1', label: 'Caller line', help: '', ts1: true }, { key: 'first1', label: 'First name', help: '', ts1: true },
+  { key: 'dest1', label: 'Destination', help: '', ts1: true }, { key: 'alias1', label: 'Talker alias', help: '', ts1: true },
+] as const satisfies readonly { key: keyof NextionPage; label: string; help: string; ts1?: boolean }[];
+
+export type NextionField = (typeof NEXTION_FIELDS)[number]['key'];
+/** A row of the form: every field a string, empty for "no such box". */
+export type NextionPageForm = { page: string } & Record<NextionField, string>;
+export type NextionPagesForm = Record<string, NextionPageForm>;
+
+const pageRow = (p: NextionPage | undefined): NextionPageForm => {
+  const r = { page: (p?.page ?? '').trim() } as NextionPageForm;
+  for (const f of NEXTION_FIELDS) r[f.key] = (p?.[f.key] ?? '').trim();
+  return r;
+};
+
+/** The form for the saved pages: every mode, the saved row where there is one (taken whole), else the layout's default. */
+export function nextionPagesForm(saved: Record<string, NextionPage> | undefined, layout?: string): NextionPagesForm {
+  const d = defaultNextionPages(layout), f: NextionPagesForm = {};
+  for (const m of NEXTION_MAP_MODES) f[m.key] = pageRow(saved?.[m.key] ?? d[m.key]);
+  return f;
+}
+
+const fieldName = (f: (typeof NEXTION_FIELDS)[number]) => ('ts1' in f ? `TS1 ${f.label}` : f.label).toLowerCase();
+
+/** What is wrong with one mode's row, in plain words (the first problem, named by the mode); empty when it can be saved. Mirrors the node's check. */
+export function nextionPageError(key: string, row: NextionPageForm | undefined): string {
+  const p = pageRow(row), l = NEXTION_MAP_MODES.find((m) => m.key === key)?.label ?? key;
+  if (!p.page) return `${l}: the page is missing.`;
+  if (p.page.length > NEXTION_MAX_NAME || !/^[A-Za-z0-9_]+$/.test(p.page)) return `${l}: the page "${p.page}" must be up to ${NEXTION_MAX_NAME} letters, digits or _.`;
+  if (!p.caller) return `${l}: the caller line box is missing.`;
+  if (key !== 'dmr' && (p.caller1 || p.first1 || p.dest1 || p.alias1)) return `${l}: only DMR has the TS1 boxes.`;
+  if (!p.caller1 && (p.first1 || p.dest1 || p.alias1)) return `${l}: the TS1 boxes need a TS1 caller line box.`;
+  const seen = new Map<string, string>();
+  for (const fd of NEXTION_FIELDS) {
+    const box = p[fd.key];
+    if (!box) continue;
+    if (box.length > NEXTION_MAX_NAME || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(box)) return `${l}: the ${fieldName(fd)} box "${box}" must be up to ${NEXTION_MAX_NAME} letters, digits or _, starting with a letter.`;
+    const other = seen.get(box);
+    if (other) return `${l}: the box ${box} is both the ${other} and the ${fieldName(fd)} box.`;
+    seen.set(box, fieldName(fd));
+  }
+  return '';
+}
+
+/** What is wrong with the pages (the first mode's problem); empty when they can be saved. */
+export function nextionPagesError(f: NextionPagesForm): string {
+  for (const m of NEXTION_MAP_MODES) {
+    const e = nextionPageError(m.key, f[m.key]);
+    if (e) return e;
+  }
+  return '';
+}
+
+/** A row as saved: page and caller always, the other boxes only when set (as the node omits empty ones). */
+function pageSaved(row: NextionPageForm): NextionPage {
+  const p = pageRow(row);
+  const r: NextionPage = { page: p.page, caller: p.caller };
+  for (const f of NEXTION_FIELDS) if (f.key !== 'caller' && p[f.key]) r[f.key] = p[f.key];
+  return r;
+}
+
+/** The pages to save: only the rows that differ from the layout's default. Undefined when none does. */
+export function nextionPagesConfig(f: NextionPagesForm, layout?: string): Record<string, NextionPage> | undefined {
+  const d = defaultNextionPages(layout), out: Record<string, NextionPage> = {};
+  for (const m of NEXTION_MAP_MODES) {
+    const row = pageSaved(f[m.key] ?? pageRow(undefined));
+    if (JSON.stringify(row) !== JSON.stringify(pageSaved(pageRow(d[m.key])))) out[m.key] = row;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** True when the form differs from the saved pages. */
+export function nextionPagesDirty(saved: Record<string, NextionPage> | undefined, f: NextionPagesForm, layout?: string): boolean {
+  return JSON.stringify(nextionPagesConfig(nextionPagesForm(saved, layout), layout) ?? null) !== JSON.stringify(nextionPagesConfig(f, layout) ?? null);
+}
+
+/** The station with the Nextion pages set to `pages` (removed when undefined); the rest of the display is kept, and empty objects are not left behind. */
+export function withNextionPages(st: Station, pages: Record<string, NextionPage> | undefined): Station {
+  const d: DisplayConfig = { ...(st.display ?? {}) };
+  const { pages: _p, ...nx } = d.nextion ?? {};
+  const n: NextionConfig = pages ? { ...nx, pages } : nx;
+  if (Object.keys(n).length) d.nextion = n; else delete d.nextion;
+  return withDisplay(st, Object.keys(d).length ? d : undefined);
 }
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'muted';

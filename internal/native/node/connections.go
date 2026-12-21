@@ -158,6 +158,10 @@ type ConnInfo struct {
 	// Hosts are the masters of the connection's preset to pick from (empty
 	// for a preset that uses the DMR+ host list).
 	Hosts []string `json:"hosts,omitempty"`
+	// Master is the preset ID of the IPSC3 server the connection logs in
+	// to, by its master address ("" for any other): a node has one
+	// connection per IPSC3 server.
+	Master string `json:"master,omitempty"`
 }
 
 func connInfo(c *Config, id string) *ConnInfo {
@@ -169,7 +173,58 @@ func connInfo(c *Config, id string) *ConnInfo {
 	if p, ok := dv.PresetByID(cn.Preset); ok {
 		out.Hosts = p.Hosts
 	}
+	if m, ok := dv.IPSC3Master(c.connAddress(cn)); ok {
+		out.Master = m.ID
+	}
 	return out
+}
+
+// connAddress is the master address connection cn logs in to: its saved
+// one, else the one its preset starts with (settings not saved yet).
+func (c *Config) connAddress(cn mode.Connection) string {
+	if a := c.Modes[cn.ID].Values[dv.KeyAddress]; a != "" {
+		return a
+	}
+	if p, ok := dv.PresetByID(cn.Preset); ok {
+		return p.PresetAddress()
+	}
+	return ""
+}
+
+// ErrIPSC3Master is returned for a second connection to an IPSC3 server.
+var ErrIPSC3Master = errors.New("one connection per IPSC3 server")
+
+// checkIPSC3Master refuses address for connection id (skip "" for a new
+// one) when it is an IPSC3 server another connection already logs in to.
+func (c *Config) checkIPSC3Master(id, address string) error {
+	m, ok := dv.IPSC3Master(address)
+	if !ok {
+		return nil
+	}
+	for _, cn := range c.Connections {
+		if cn.ID == id {
+			continue
+		}
+		if o, ok := dv.IPSC3Master(c.connAddress(cn)); ok && o.ID == m.ID {
+			return fmt.Errorf("%w: %s already has the connection %q", ErrIPSC3Master, m.Name, cn.Name)
+		}
+	}
+	return nil
+}
+
+// checkIPSC3Move refuses the new master address of connection cn when it
+// moves cn to an IPSC3 server another connection logs in to. Staying on its
+// own server is always allowed, so a config that already has two
+// connections to one server can still be edited.
+func (c *Config) checkIPSC3Move(cn mode.Connection, address string) error {
+	m, ok := dv.IPSC3Master(address)
+	if !ok {
+		return nil
+	}
+	if o, ok := dv.IPSC3Master(c.connAddress(cn)); ok && o.ID == m.ID {
+		return nil
+	}
+	return c.checkIPSC3Master(cn.ID, address)
 }
 
 // MaxConnections is the most DMR+ connections a node holds.
@@ -215,6 +270,9 @@ func (e *Engine) AddConnection(presetID, name string) (mode.Connection, error) {
 	e.mu.Unlock()
 	if len(c.Connections) >= MaxConnections {
 		return mode.Connection{}, fmt.Errorf("at most %d connections", MaxConnections)
+	}
+	if err := c.checkIPSC3Master("", p.PresetAddress()); err != nil {
+		return mode.Connection{}, err
 	}
 	if strings.TrimSpace(name) == "" {
 		name = p.Name

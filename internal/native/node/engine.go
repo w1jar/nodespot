@@ -70,6 +70,9 @@ type Options struct {
 	// TGName names a BrandMeister or TGIF talkgroup from the downloaded
 	// talkgroup lists (see mode.Env). Nil: no names.
 	TGName func(network, tg string) string
+	// IPSC3 finds the IPSC3 server at a master address from the downloaded
+	// IPSC3 list (see mode.Env). Nil: only the built-in servers.
+	IPSC3 func(host string) (mode.IPSC3Server, bool)
 	// BMAPI is the BrandMeister API client of the BrandMeister card (default:
 	// the real API, with the User-Agent "nodespot/dev").
 	BMAPI *bmapi.Client
@@ -416,6 +419,7 @@ func (e *Engine) env(c *Config) mode.Env {
 		IsBMMaster:     e.o.IsBMMaster,
 		BMDropDynamics: e.bmDropNetSlot,
 		TGName:         e.o.TGName,
+		IPSC3:          e.o.IPSC3,
 		Callsign:       c.Station.Callsign,
 		Version:        e.o.Version,
 		DMRID:          c.Station.DMRID,
@@ -895,7 +899,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 	// its chip, a pin or favorite of the same target) is left as it is or
 	// only becomes active: dialing again would drop the link. A link that
 	// dropped or failed is dialed again.
-	if t != nil && !((wasBG || old == in) && linkedTo(in.m.Status(), t)) {
+	if t != nil && !((wasBG || old == in) && linkedTo(in.m.Status(), t) && !linkDown(in.m, t)) {
 		if explicit && old == in {
 			e.bmBeforeTune(ctx, in, t)
 		}

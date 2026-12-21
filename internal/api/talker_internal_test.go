@@ -132,6 +132,23 @@ func TestEnrichCountry(t *testing.T) {
 	if c.CC != "PR" {
 		t.Errorf("now calling, hamdb: %+v", c)
 	}
+	// An EchoLink link, repeater or conference is not the person speaking:
+	// its owner is not named. A plain EchoLink callsign is one person.
+	for _, call := range []string{"N3CALL-L", "N3CALL-R", "*EXAMPLE*"} {
+		c = &nowcalling.Call{Kind: mode.EchoLink, Call: call}
+		s.ncResolve(c)
+		if c.Name != "" || c.CC != "" {
+			t.Errorf("now calling, echolink %s: %+v", call, c)
+		}
+		if tk = s.enrichTalker(mode.EchoLink, &mode.Talker{Callsign: call}); tk.Name != "" || tk.CC != "" {
+			t.Errorf("echolink talker %s: %+v", call, tk)
+		}
+	}
+	c = &nowcalling.Call{Kind: mode.EchoLink, Call: "N3CALL"}
+	s.ncResolve(c)
+	if c.Name != "Pat Example" || c.CC != "PR" {
+		t.Errorf("now calling, echolink user: %+v", c)
+	}
 	l := []mode.Heard{{Mode: mode.BM, ID: 1234568}}
 	s.enrichHeard(l)
 	if l[0].Country != "Germany" || l[0].CC != "DE" {
