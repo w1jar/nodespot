@@ -2,6 +2,8 @@ package mode
 
 import (
 	"errors"
+	"fmt"
+
 	"github.com/w1jar/nodespot/internal/native/audio"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
@@ -63,6 +65,12 @@ type FrameMode interface {
 // for itself and passes nothing on (an RF call to the unlink talkgroup).
 // It is not a failure: the caller drops the call's frames quietly.
 var ErrCallConsumed = errors.New("mode: call consumed, not passed on")
+
+// ErrLinkChanged is returned by SendHeader for an RF call keyed up before
+// the mode's link last changed (network.CallHeader.Keyed): it goes to the
+// link it was keyed on or nowhere. Like ErrCallConsumed (which it wraps)
+// it is not a failure, and the call's frames are dropped quietly.
+var ErrLinkChanged = fmt.Errorf("mode: the link changed after the radio keyed up: %w", ErrCallConsumed)
 
 // Retuner is a Mode that can change its own target, as when an RF call
 // keys a talkgroup other than the tuned one. The node sets the callback

@@ -24,8 +24,11 @@ type nxdnHat struct {
 	ran int
 	log *slog.Logger
 
-	rxOn  bool
-	rxSrc uint16
+	rxOn    bool
+	rxIdent bool     // rxCall is known (false: a call started as unit 0 to 0)
+	rxCall  nxdnCall // the units of the call on the air
+	hold    lateHold // voice of a transmission with no caller yet
+	sacch   sacchCall
 
 	l3  air.Layer3
 	pos int
@@ -35,7 +38,26 @@ type nxdnHat struct {
 func (n *nxdnHat) codec() network.Codec { return network.CodecAMBE }
 func (n *nxdnHat) size() int            { return 7 }
 func (n *nxdnHat) space(s Status) int   { return s.NXDNSpace }
-func (n *nxdnHat) rxReset()             { n.rxOn, n.rxSrc = false, 0 }
+func (n *nxdnHat) rxReset() {
+	n.rxOn, n.rxIdent, n.rxCall = false, false, nxdnCall{}
+	n.hold.reset()
+	n.sacch.reset()
+}
+
+// nxdnCall is who a call is from and to. A VCALL that names another call (a
+// new caller, destination or call type) means the old call's TX release was
+// lost: it ends the old call and starts the new one.
+type nxdnCall struct {
+	src, dst uint16
+	group    bool
+}
+
+func nxdnCallOf(l3 air.Layer3) nxdnCall { return nxdnCall{l3.Src(), l3.Dst(), l3.IsGroup()} }
+
+func (c nxdnCall) header() network.CallHeader {
+	return network.CallHeader{Src: strconv.Itoa(int(c.src)), SrcID: uint32(c.src),
+		TG: uint32(c.dst), Private: !c.group}
+}
 
 func getBitN(p []byte, i int) bool { return p[i>>3]&(0x80>>uint(i&7)) != 0 }
 func setBitN(p []byte, i int, b bool) {
@@ -148,54 +170,146 @@ func payloadToRF(p [air.PayloadLen]byte) []byte {
 	return fr
 }
 
+// rx follows a received transmission. A call header starts the call at
+// once, as does a voice frame whose stolen FACCH1 is a VCALL. A voice frame
+// with neither is held (lateHold) until a VCALL names the caller: in a
+// FACCH1, or assembled from the SACCH of a whole superframe. The hold ends
+// with the call starting from unit 0 to 0 when it runs out
+// (nxdnLateHold), or the transmission ends (TX release, lost signal, no
+// frame for the receive timeout), or a call header shows a new
+// transmission began; the held voice is never given to a call that header
+// starts.
 func (n *nxdnHat) rx(data []byte, lost bool, o hatOut) {
 	if lost {
-		if n.rxOn {
-			o.end()
-		}
+		n.finish(o)
 		return
 	}
+	n.hold.heard(o.at())
 	if len(data) != air.FrameBytes {
+		n.sacch.reset()
 		return
 	}
 	p, ok := rfToPayload(data)
 	if !ok {
+		// A frame that does not decode may be a part of the SACCH that
+		// was lost: the parts after it are not joined to those before.
+		n.sacch.reset()
 		return
 	}
 	pr, err := air.ParsePayload(p[:])
 	if err != nil {
+		n.sacch.reset()
 		return
-	}
-	startCall := func(src, dst uint16, group bool) {
-		o.start(network.CallHeader{Src: strconv.Itoa(int(src)), SrcID: uint32(src),
-			TG: uint32(dst), Private: !group})
-		n.rxOn, n.rxSrc = true, src
-	}
-	voice := func() {
-		for _, f := range pr.Frames {
-			o.voice(f[:])
-		}
 	}
 	switch pr.Kind {
 	case air.KindVCall:
-		if n.rxOn && n.rxSrc != pr.L3.Src() {
-			o.end()
-		}
-		if !n.rxOn {
-			startCall(pr.L3.Src(), pr.L3.Dst(), pr.L3.IsGroup())
-		}
+		n.sacch.reset()
+		n.header(nxdnCallOf(pr.L3), o)
 	case air.KindVoice:
-		if !n.rxOn {
-			// Late entry: the source is in the SACCH superframe, which
-			// is not assembled here; the call starts with unit 0.
-			startCall(0, 0, true)
+		sl3, sok := n.sacch.add(o.at(), pr.SACCH, pr.SACCHOK)
+		switch {
+		case pr.HasL3 && pr.L3.Type() == air.MsgVCall:
+			// A FACCH1 (CRC-12): the voice of the other half still goes out.
+			n.named(nxdnCallOf(pr.L3), true, o)
+		case sok && !n.rxIdent:
+			// The SACCH's CRC-6 is too weak to end a call on: it only
+			// names a call that has no caller yet.
+			n.named(nxdnCallOf(sl3), false, o)
 		}
-		voice()
+		n.play(pr.Frames, o)
 	case air.KindTxRel:
-		if n.rxOn {
-			voice()
-			o.end()
+		if n.hold.on || n.rxOn {
+			n.play(pr.Frames, o)
+			n.finish(o)
 		}
+	default:
+		n.sacch.reset()
+	}
+}
+
+// header handles a call header: a new transmission. A held one goes out as
+// its own call from unit 0 first, and so does the end of a call started
+// from unit 0; a call with known units goes on if the header is its own
+// (a repeated header) and ends if not.
+func (n *nxdnHat) header(c nxdnCall, o hatOut) {
+	switch {
+	case n.hold.on:
+		n.hold.release(anonHeader, o)
+		o.end()
+	case n.rxOn && (!n.rxIdent || c != n.rxCall):
+		o.end()
+	}
+	if !n.rxOn {
+		n.startCall(c, o)
+	}
+}
+
+// named handles a VCALL inside a transmission (FACCH1 or SACCH): it starts
+// a held call with its units, or names a call started from unit 0. split
+// says whether another call's VCALL ends the running call (FACCH1 only).
+func (n *nxdnHat) named(c nxdnCall, split bool, o hatOut) {
+	switch {
+	case n.hold.on:
+		n.hold.release(c.header(), o)
+		n.rxOn, n.rxIdent, n.rxCall = true, true, c
+	case !n.rxOn:
+		n.startCall(c, o)
+	case !n.rxIdent:
+		o.identify(c.header())
+		n.rxIdent, n.rxCall = true, c
+	case split && c != n.rxCall:
+		o.end()
+		n.startCall(c, o)
+	}
+}
+
+func (n *nxdnHat) startCall(c nxdnCall, o hatOut) {
+	o.start(c.header())
+	n.rxOn, n.rxIdent, n.rxCall = true, true, c
+}
+
+// play sends voice frames, or holds them while the caller is not known.
+func (n *nxdnHat) play(frames [][7]byte, o hatOut) {
+	if n.rxOn {
+		for _, f := range frames {
+			o.voice(f[:])
+		}
+		return
+	}
+	for _, f := range frames {
+		n.hold.add(o.at(), f[:])
+	}
+	if len(frames) == 0 {
+		n.hold.add(o.at())
+	}
+	if n.hold.full() {
+		n.startAnon(o)
+	}
+}
+
+// startAnon starts a held call from unit 0 to 0.
+func (n *nxdnHat) startAnon(o hatOut) {
+	n.hold.release(anonHeader, o)
+	n.rxOn, n.rxIdent, n.rxCall = true, false, nxdnCall{}
+}
+
+// finish ends the transmission: a held one goes out as a call from unit 0.
+func (n *nxdnHat) finish(o hatOut) {
+	if n.hold.on {
+		n.startAnon(o)
+	}
+	if n.rxOn {
+		o.end()
+	}
+	n.sacch.reset()
+}
+
+func (n *nxdnHat) tick(o hatOut) {
+	switch {
+	case n.hold.silent(o.at(), o.timeout()):
+		n.finish(o) // the transmission ended unheard
+	case n.hold.due(o.at(), nxdnLateHold):
+		n.startAnon(o)
 	}
 }
 

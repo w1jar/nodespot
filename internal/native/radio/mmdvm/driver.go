@@ -142,8 +142,9 @@ type Settings struct {
 	// node's software refuses these modes unless experimental modes are
 	// switched on (they have never been on the air).
 	Hat byte
-	// P25NAC is the P25 network access code (default 0x293; 0xF7E receives
-	// any). NXDNRAN is the NXDN radio access number, 0 to 63.
+	// P25NAC is the P25 network access code, used as given: 0 is a real
+	// NAC, not "unset" (the node config fills in DefaultP25NAC, 0x293,
+	// when none is set; 0xF7E receives any). NXDNRAN is the NXDN radio access number, 0 to 63.
 	P25NAC  uint16
 	NXDNRAN int
 	// Callsign is the station callsign. The D-Star hat takes only calls
@@ -241,10 +242,7 @@ func (s *Settings) defaults() {
 		s.Modem.Duplex = false
 		s.Modem.Modes.DMR = false
 	}
-	if s.P25NAC == 0 {
-		s.P25NAC = DefaultP25NAC
-	}
-	s.P25NAC &= 0xFFF
+	s.P25NAC &= 0xFFF // 0 is a real NAC: the caller fills in DefaultP25NAC
 	s.NXDNRAN &= 0x3F
 	s.Modem.InitialMode = ModeIdle
 	if s.DetectOnly {
@@ -2114,6 +2112,13 @@ func (d *Driver) endRXLocked(i int) {
 func (d *Driver) checkRXTimeout(now time.Time) {
 	d.rxMu.Lock()
 	defer d.rxMu.Unlock()
+	// A hat holding voice for late entry starts the call when the hold
+	// runs out, and ends it at once when its frames stopped for longer
+	// than the receive timeout. That comes first, so a held call started
+	// at the end of its hold times out in the same check.
+	if t, ok := d.hat.(hatTicker); ok {
+		t.tick(hatRX{d: d, now: now})
+	}
 	for i := range d.rx {
 		if d.rx[i].active && now.Sub(d.rx[i].last) > d.s.RXTimeout {
 			d.endRXLocked(i)

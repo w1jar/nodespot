@@ -3,17 +3,35 @@ package mmdvm
 import (
 	"log/slog"
 	"sync/atomic"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
 )
 
 // hatOut is what a hat translator reports for a received call.
 type hatOut interface {
-	// start begins a call (ending one that is open).
+	// start begins a call (ending one that is open); startAt begins it as
+	// of since, the time of its first frame (a call held for late entry).
 	start(h network.CallHeader)
+	startAt(h network.CallHeader, since time.Time)
+	// identify gives the open call the units it was missing (a call started
+	// as unit 0 to 0, identified later in the same transmission): the call
+	// keeps its number and voice, and no new header goes to the network.
+	identify(h network.CallHeader)
 	voice(data []byte)
 	end()
 	open() bool
+	// at is the time of the frame (or timer check) being handled.
+	at() time.Time
+	// timeout is the receive timeout: silence that ends a transmission.
+	timeout() time.Duration
+}
+
+// hatTicker is a hat translator that holds received voice for late entry
+// and must be told when time passes: on every timer check and before each
+// received frame (hold expiry, and silence that ends a held transmission).
+type hatTicker interface {
+	tick(o hatOut)
 }
 
 // hatCodec translates between the modem's air frames and the network's
@@ -39,6 +57,13 @@ type hatCodec interface {
 // lost (D-Star's header and end of transmission).
 type hatControl interface {
 	rxControl(cmd byte, data []byte, o hatOut)
+}
+
+// hatForeign is a hat translator that can tell a frame of another station
+// (P25: another NAC). Such a frame is dropped before anything else: it
+// neither keeps a received call open nor extends a hold.
+type hatForeign interface {
+	foreign(data []byte) bool
 }
 
 // newHat returns the translator of a hat mode, nil for DMR.

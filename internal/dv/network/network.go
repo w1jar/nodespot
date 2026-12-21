@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
@@ -76,6 +77,14 @@ type CallHeader struct {
 	OrigID uint32
 	// Suffix is the D-Star caller's 4-character MY suffix ("" when none).
 	Suffix string
+	// Keyed is when the radio keyed up an RF call whose header comes
+	// late: an MMDVM hat holds a transmission it joined late until it
+	// knows the caller (docs/MMDVM-NXDN.md). A mode whose link changed
+	// since (a tune, an unlink, a restart, another mode on the radio's
+	// slot) passes the call to no one (mode.ErrLinkChanged): speech held
+	// from before the change never reaches the new link. Zero for a
+	// header sent as the radio keyed up.
+	Keyed time.Time
 }
 
 // Callsign is the callsign of the caller to show: h.Src, or "" when Src is
@@ -122,7 +131,8 @@ type Settler interface {
 }
 
 // SessionTX is implemented by a network whose link is a session that ends
-// with every Tune and Unlink, and when the link is lost (D-Star). A transmission belongs to the
+// with every Tune and Unlink (D-Star, NXDN, P25), and on D-Star also when
+// the link is lost. A transmission belongs to the
 // session it was keyed in: Session names the current one when the call is
 // keyed, and StartTXIn starts h only while that session is still the
 // current one. Otherwise it sends nothing and returns ErrSessionEnded, so
@@ -134,6 +144,13 @@ type SessionTX interface {
 	Session() uint64
 	StartTXIn(session uint64, h CallHeader) error
 }
+
+// NextSession numbers a new link session (SessionTX). The numbers are
+// shared by every network in the process, so a transmission keyed on a
+// network that was replaced, or on another, never matches the new one.
+func NextSession() uint64 { return sessions.Add(1) }
+
+var sessions atomic.Uint64
 
 // ErrSessionEnded is StartTXIn's error for a transmission keyed in a link
 // session that has ended (SessionTX).

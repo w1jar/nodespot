@@ -490,3 +490,64 @@ func TestDStarQueuedHatCallAfterRetune(t *testing.T) {
 		t.Fatalf("the radio's call on B: headers %+v, %d frames", h, len(fr))
 	}
 }
+
+// Review 7 on fd47cdc: a retune that fails (here, a bad port) leaves the
+// network's link session as it was but the mode on its new target. The
+// browser's push-to-talk keyed on A checks both (SendSlotInTo): its frames
+// are dropped and it is told to end, and none reaches A. The same holds for
+// a failed retune to A's own name on another address.
+func TestDStarSendSlotInToFailedRetune(t *testing.T) {
+	for _, bad := range []mode.Target{
+		{ID: "xrf757 b", Host: "127.0.0.1", Port: 65536},
+		{ID: "xrf757 a", Host: "127.0.0.1", Port: 65536},
+	} {
+		t.Run(bad.ID, func(t *testing.T) {
+			chip, c := startChip(t, 0)
+			m, r := startDStarXRF(t, c)
+			sess, ok := m.LinkSession()
+			if !ok {
+				t.Fatal("D-Star has no link sessions")
+			}
+			dest := *m.Status().Target
+			if err := m.Connect(context.Background(), bad); err == nil {
+				t.Fatal("the bad retune worked")
+			}
+			if s, _ := m.LinkSession(); s != sess {
+				t.Fatalf("session %d changed to %d with a failed retune", sess, s)
+			}
+			f := speech()
+			for i := 0; i < 3; i++ {
+				if m.SendSlotInTo(0, sess, dest, f) {
+					t.Fatalf("frame %d accepted after the failed retune to %+v", i, bad)
+				}
+			}
+			m.EndSlotTx()
+			time.Sleep(200 * time.Millisecond)
+			if n := chip.Encodes.Load(); n != 0 {
+				t.Fatalf("%d frames coded", n)
+			}
+			if h, fr, e := r.sent('A'); len(h)+len(fr)+e != 0 {
+				t.Fatalf("A got the call: %d headers, %d frames, %d ends", len(h), len(fr), e)
+			}
+		})
+	}
+}
+
+// SendSlotInTo on the link and target keyed on sends as SendSlotIn does.
+func TestDStarSendSlotInToSame(t *testing.T) {
+	_, c := startChip(t, 0)
+	m, r := startDStarXRF(t, c)
+	sess, _ := m.LinkSession()
+	dest := *m.Status().Target
+	f := speech()
+	for i := 0; i < 3; i++ {
+		if !m.SendSlotInTo(0, sess, dest, f) {
+			t.Fatalf("frame %d refused on its own link", i)
+		}
+	}
+	m.EndSlotTx()
+	waitFor(t, "A's call", func() bool { _, _, e := r.sent('A'); return e == 1 })
+	if h, fr, _ := r.sent('A'); len(h) == 0 || len(fr) != 3 {
+		t.Fatalf("A's call: %d headers, %d frames", len(h), len(fr))
+	}
+}
