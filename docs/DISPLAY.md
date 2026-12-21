@@ -131,7 +131,7 @@ Which page of the layout each mode's calls go to, and which text box gets each f
 
 - **Caller:** the caller line ("R N0CALL"), the callsign alone, the name ("Pat Doe") and the first name ("Pat").
 - **Address:** the address on one line ("City, ST", as the network or the lists give it), and the city, state, country and the country's three letter code ("USA") apart. With no city, state or country known, the city box gets the address the network sent, when there is no address box.
-- **Call:** the destination (the talk group as `TG91`, the AllStar node, the EchoLink node or the reflector), the talk group's name from the talkgroup lists, the mode's name (for a page shared by several modes, such as "EchoLink"), and for DMR the talker alias.
+- **Call:** the destination (the talk group as `TG91`, the AllStar node, the EchoLink node or the reflector), the talk group's name from the talkgroup lists, the mode's name (for a page shared by several modes, such as "EchoLink"), and the talker alias ("N N0CALL Pat", see below). The stock layouts have a talker alias box only on the DMR page; on another mode's page it is empty by default, for a layout that adds one.
 
 DMR also has TS1 boxes (a duplex hat's second slot): caller line, first name, destination and talker alias; with no TS1 caller line box, a TS1 call uses the TS2 boxes. Leave a box empty when the page has none. A layout without M17, ASL and ECL pages can point those modes at another page, such as `YSF`. Each mode has its own Reset, and **Reset to defaults** resets them all; both are saved when you press Save.
 
@@ -163,9 +163,9 @@ Only the rows that differ from the defaults are saved, in `station.display.nexti
 }
 ```
 
-Fields of a row: `page` (the layout's page name), `caller` (the caller line, "R N0CALL" from the radio or "N N0CALL" from the network), `callsign`, `name`, `first` (the first name), `place` (the address on one line), `city`, `state`, `country`, `countryCode`, `dest` (the destination), `tgName` (the talk group's name), `mode` (the mode's name), and for DMR `alias` (the talker alias) and the TS1 boxes `caller1`, `first1`, `dest1` and `alias1`. `page` and `caller` are required; page and box names are 1 to 29 letters, digits or `_`, and box names start with a letter; a box can be used once in a row; only DMR has the alias and TS1 boxes, and the TS1 boxes need `caller1`. The node refuses a save with a row that breaks these rules. Every box of the row is written with each call, empty when the field is not known, so nothing of the call before stays.
+Fields of a row: `page` (the layout's page name), `caller` (the caller line, "R N0CALL" from the radio or "N N0CALL" from the network), `callsign`, `name`, `first` (the first name), `place` (the address on one line), `city`, `state`, `country`, `countryCode`, `dest` (the destination), `tgName` (the talk group's name), `mode` (the mode's name), `alias` (the talker alias, any mode), and for DMR the TS1 boxes `caller1`, `first1`, `dest1` and `alias1`. `page` and `caller` are required; page and box names are 1 to 29 letters, digits or `_`, and box names start with a letter; a box can be used once in a row; only DMR has the TS1 boxes, and they need `caller1`. The node refuses a save with a row that breaks these rules. Every box of the row is written with each call, empty when the field is not known, so nothing of the call before stays.
 
-The L3 status numbers are sent only on the MMDVMHost layouts' own pages (`DStar`, `DMR`, `YSF`, `P25`, `NXDN`), not on pages you point a mode at. On the `l2` layout the talker alias box also gets its color and font size.
+The L3 status numbers are sent only on the MMDVMHost layouts' own pages (`DStar`, `DMR`, `YSF`, `P25`, `NXDN`), not on pages you point a mode at. On the `l2` layout the DMR page's talker alias box also gets its color and font size; a talker alias box on another mode's page gets the text alone.
 
 ### Through the modem
 
@@ -173,7 +173,7 @@ The hat's serial port is reached with the MMDVM `SERIAL_DATA` command (`0x80`): 
 
 ### Not done
 
-- The DMR talker alias (the text the caller's radio sends): it is not decoded, so the alias boxes show the direction letter and a space, then the callsign and the caller's first name from the RadioID list (or the hamdb.org cache) when known.
+- The DMR talker alias (the text the caller's radio sends): it is not decoded, so the alias boxes show the direction letter and a space, then the callsign and the caller's first name from the RadioID list (or the hamdb.org cache) when known. An AllStar node and an EchoLink link or conference are stations, not a person: their name (the node's listing, a favorite's label) gives no first name, so their alias is the callsign alone and the first name box stays empty.
 - The other pages and fields of the layouts: FM, POCSAG, last heard lists, menus, the modes and networks indicators, disk free, CPU temperature and load, sleep, the screen's own clock, the buttons (the commands the L2 and L3 layouts send, which start with `0x2A`).
 - The L3 layout waits for the screen's reply after each click, so its script sees the fields before the next change. Replies are off here, so a quick succession of calls can overwrite fields before the script has run.
 

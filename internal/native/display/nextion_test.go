@@ -179,6 +179,33 @@ func TestNxIdleAndCall(t *testing.T) {
 	}
 }
 
+// TestNxAliasOtherModes: a talker alias box on another mode's page gets the
+// same text as on DMR, without DMR's color and font; a station's name (an
+// AllStar node, an EchoLink link) gives no first name.
+func TestNxAliasOtherModes(t *testing.T) {
+	c := nxCfg().Nextion
+	c.Layout = LayoutL2
+	c.Pages = map[string]NextionPage{
+		NxYSF:     {Page: "YSF", Caller: "t0", Dest: "t1", Alias: "t9"},
+		NxAllStar: {Page: "ASL", Caller: "t0", Dest: "t1", First: "t4", Alias: "t9"},
+	}
+	p := nxCall(c, Call{Kind: NxYSF, TX: true, Callsign: "N0CALL", Name: "Pat Doe", Dest: "AMERICA"})
+	got := nxTexts(p)
+	if !contains(got, `t9.txt="N N0CALL Pat"`) || contains(got, "t9.font=4") || contains(got, "t9.pco=1024") {
+		t.Errorf("ysf alias: %q", got)
+	}
+	p = nxCall(c, Call{Kind: NxAllStar, TX: true, Callsign: "N0CALL", Name: "N0CALL Example Hub", Station: true, Dest: "2000"})
+	got = nxTexts(p)
+	if !contains(got, `t9.txt="N N0CALL"`) || !contains(got, `t4.txt=""`) {
+		t.Errorf("allstar alias and first name: %q", got)
+	}
+	// A first name a person lookup found is kept.
+	p = nxCall(c, Call{Kind: NxAllStar, TX: true, Callsign: "N0CALL", Name: "Example Hub", First: "Pat", Station: true, Dest: "2000"})
+	if got = nxTexts(p); !contains(got, `t9.txt="N N0CALL Pat"`) {
+		t.Errorf("allstar with a first name: %q", got)
+	}
+}
+
 // TestNxAliasName: the alias box has the callsign and the caller's first name
 // when known, in both layouts that have the box.
 func TestNxAliasName(t *testing.T) {
@@ -1015,7 +1042,7 @@ func TestNextionPageCheck(t *testing.T) {
 		t.Errorf("page 9: %v", err)
 	}
 	for _, p := range []NextionPage{
-		{Page: "YSF", Caller: "t0", Alias: "t9"},
+		{Page: "YSF", Caller: "t0", Alias: "t0"},
 		{Page: "YSF", Caller: "t0", First1: "t9"},
 		{Page: "YSF", Caller: "t0", Country: "t1", CountryCode: "t1"},
 		{Page: "YSF", Caller: "t0", TGName: "t 1"},
@@ -1023,6 +1050,9 @@ func TestNextionPageCheck(t *testing.T) {
 		if err := p.Check(NxYSF); err == nil {
 			t.Errorf("ysf %+v: no error", p)
 		}
+	}
+	if err := (NextionPage{Page: "YSF", Caller: "t0", Alias: "t9"}).Check(NxYSF); err != nil {
+		t.Errorf("a talker alias box on YSF: %v", err)
 	}
 	if err := (NextionPage{Page: "DMR", Caller: "t2", Alias1: "t8"}).Check(NxDMR); err == nil {
 		t.Error("a TS1 alias with no TS1 caller is taken")

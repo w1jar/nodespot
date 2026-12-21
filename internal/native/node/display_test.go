@@ -535,4 +535,17 @@ func TestDisplayAllStarNode(t *testing.T) {
 	if c.Callsign != "2000" {
 		t.Errorf("echolink %+v", c)
 	}
+	// A station's name gives the screen no first name: an AllStar node and
+	// an EchoLink link or conference are stations, a plain callsign is not.
+	for _, tc := range []struct {
+		mode, call string
+		station    bool
+	}{
+		{mode.AllStar, "2000", true}, {mode.EchoLink, "N0CALL-L", true}, {mode.EchoLink, "*EXAMPLE*", true},
+		{mode.EchoLink, "N0CALL", false}, {mode.YSF, "N0CALL", false},
+	} {
+		if c = s.call(tc.mode, tc.mode, mode.Talker{Callsign: tc.call, Target: "1"}, nil); c.Station != tc.station {
+			t.Errorf("%s %s: station %v", tc.mode, tc.call, c.Station)
+		}
+	}
 }

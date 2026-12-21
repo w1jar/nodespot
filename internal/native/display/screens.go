@@ -29,6 +29,10 @@ type Call struct {
 	// they are, each "" when unknown (the Nextion L3 layout has a box for
 	// each). CountryCode is the country's ISO 3166-1 alpha-3 code ("USA").
 	First, City, State, Country, CountryCode string
+	// Station is set when Name is a station's, not a person's: an AllStar
+	// node's listing or link name, an EchoLink link or conference. No first
+	// name is taken from it.
+	Station bool
 	// TGName is the talk group's name from the talkgroup lists, "" when
 	// unknown.
 	TGName string

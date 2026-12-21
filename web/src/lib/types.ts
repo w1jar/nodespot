@@ -501,7 +501,7 @@ export interface NextionConfig {
   /** Where each mode's calls go on the screen, keyed by mode (dstar, dmr, ysf, p25, nxdn, m17, allstar, echolink, other). A mode absent here uses the default; a row is taken whole. */
   pages?: Record<string, NextionPage>;
 }
-/** One mode's page on a Nextion screen: the page name and the text boxes (t0, t1, ...) for each field. Empty means the page has no such box. alias and the TS1 boxes (…1) are DMR's alone. */
+/** One mode's page on a Nextion screen: the page name and the text boxes (t0, t1, ...) for each field. Empty means the page has no such box. The TS1 boxes (…1) are DMR's alone. */
 export interface NextionPage {
   page: string; caller: string; callsign?: string; name?: string; first?: string; place?: string;
   city?: string; state?: string; country?: string; countryCode?: string; dest?: string; tgName?: string; mode?: string;

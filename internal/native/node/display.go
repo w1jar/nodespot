@@ -606,6 +606,7 @@ func (s *displaySource) Snapshot() display.Snapshot {
 // whether the DMR hat is on both timeslots.
 func (s *displaySource) call(modeName, title string, t mode.Talker, target *mode.Target) *display.Call {
 	c := callFrom(modeName, title, t, target, s.look)
+	c.Station = !mode.NamesPerson(modeName, t.Callsign)
 	if modeName == mode.AllStar {
 		nodeCall(c, t, s.nodes)
 	}

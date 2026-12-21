@@ -189,7 +189,7 @@ export function defaultNextionPages(layout: string | undefined): Record<string, 
 }
 export const NEXTION_MAX_NAME = 29;
 
-/** The fields of a row, in the order the node writes them, with their labels. ts1 and alias are DMR's alone. */
+/** The fields of a row, in the order the node writes them, with their labels. ts1 is DMR's alone; the talker alias goes on any mode's page. */
 export const NEXTION_FIELDS = [
   { key: 'caller', label: 'Caller line', help: 'R N0CALL' }, { key: 'callsign', label: 'Callsign', help: 'N0CALL' },
   { key: 'name', label: 'Name', help: 'Pat Doe' }, { key: 'first', label: 'First name', help: 'Pat' },
@@ -197,10 +197,10 @@ export const NEXTION_FIELDS = [
   { key: 'state', label: 'State', help: 'Illinois' }, { key: 'country', label: 'Country', help: 'United States' },
   { key: 'countryCode', label: 'Country code', help: 'USA' }, { key: 'dest', label: 'Destination', help: 'TG91, node' },
   { key: 'tgName', label: 'Talk group name', help: 'Worldwide' }, { key: 'mode', label: 'Mode name', help: 'EchoLink' },
-  { key: 'alias', label: 'Talker alias', help: 'R N0CALL Pat', dmr: true },
+  { key: 'alias', label: 'Talker alias', help: 'R N0CALL Pat' },
   { key: 'caller1', label: 'Caller line', help: '', ts1: true }, { key: 'first1', label: 'First name', help: '', ts1: true },
   { key: 'dest1', label: 'Destination', help: '', ts1: true }, { key: 'alias1', label: 'Talker alias', help: '', ts1: true },
-] as const satisfies readonly { key: keyof NextionPage; label: string; help: string; dmr?: boolean; ts1?: boolean }[];
+] as const satisfies readonly { key: keyof NextionPage; label: string; help: string; ts1?: boolean }[];
 
 export type NextionField = (typeof NEXTION_FIELDS)[number]['key'];
 /** A row of the form: every field a string, empty for "no such box". */
@@ -228,7 +228,7 @@ export function nextionPageError(key: string, row: NextionPageForm | undefined):
   if (!p.page) return `${l}: the page is missing.`;
   if (p.page.length > NEXTION_MAX_NAME || !/^[A-Za-z0-9_]+$/.test(p.page)) return `${l}: the page "${p.page}" must be up to ${NEXTION_MAX_NAME} letters, digits or _.`;
   if (!p.caller) return `${l}: the caller line box is missing.`;
-  if (key !== 'dmr' && (p.caller1 || p.first1 || p.dest1 || p.alias1 || p.alias)) return `${l}: only DMR has the talker alias and TS1 boxes.`;
+  if (key !== 'dmr' && (p.caller1 || p.first1 || p.dest1 || p.alias1)) return `${l}: only DMR has the TS1 boxes.`;
   if (!p.caller1 && (p.first1 || p.dest1 || p.alias1)) return `${l}: the TS1 boxes need a TS1 caller line box.`;
   const seen = new Map<string, string>();
   for (const fd of NEXTION_FIELDS) {

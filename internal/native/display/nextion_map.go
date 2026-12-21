@@ -59,7 +59,8 @@ type NextionPage struct {
 	TGName string `json:"tgName,omitempty"`
 	// Mode is the box for the mode's name ("EchoLink" on a shared page).
 	Mode string `json:"mode,omitempty"`
-	// Alias is DMR's box for the talker alias on TS2, "R N0CALL Pat".
+	// Alias is the box for the talker alias, "R N0CALL Pat": DMR's on TS2,
+	// and any other mode's page that has one (none by default).
 	Alias string `json:"alias,omitempty"`
 	// Caller1, First1, Dest1 and Alias1 are DMR's boxes for TS1. With no
 	// Caller1 a TS1 call takes the TS2 boxes.
@@ -115,7 +116,7 @@ func DefaultNextionPagesFor(layout string) map[string]NextionPage {
 // messages and its box.
 type nxField struct{ key, what, box string }
 
-// fields are the row's fields, caller first. Only DMR has the TS1 and alias
+// fields are the row's fields, caller first. Only DMR has the TS1
 // fields.
 func (p NextionPage) fields() []nxField {
 	return []nxField{
@@ -152,8 +153,8 @@ func (p NextionPage) Check(key string) error {
 	if p.Caller == "" {
 		return fmt.Errorf("%s: the caller box is missing", key)
 	}
-	if key != NxDMR && (p.Caller1 != "" || p.First1 != "" || p.Dest1 != "" || p.Alias1 != "" || p.Alias != "") {
-		return fmt.Errorf("%s: only DMR has the talker alias and TS1 boxes", key)
+	if key != NxDMR && (p.Caller1 != "" || p.First1 != "" || p.Dest1 != "" || p.Alias1 != "") {
+		return fmt.Errorf("%s: only DMR has the TS1 boxes", key)
 	}
 	if p.Caller1 == "" && (p.First1 != "" || p.Dest1 != "" || p.Alias1 != "") {
 		return fmt.Errorf("%s: the TS1 boxes need a TS1 caller box", key)
