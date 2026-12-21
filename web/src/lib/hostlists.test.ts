@@ -143,3 +143,12 @@ test('talkgroup search: digits match the number start, exact first; words match 
   assert.equal(v('').length, tgs.length);
   assert.equal(tgSearch(tgs, '', 2).length, 2);
 });
+
+test('IPSC3 masters: the server name with the address, host:port when the port is not 62031', () => {
+  const items: HostItem[] = [{ value: 'us.ipsc3.net', name: 'IPSC3 US', address: 'us.ipsc3.net', port: 0 }, { value: 'us.ipsc3.net:55555', name: 'IPSC3 US', address: 'us.ipsc3.net', port: 55555 }];
+  const opts = masterOptions('ipsc3-masters', items);
+  assert.deepEqual(opts.map((o) => [o.value, o.name]), [['us.ipsc3.net', 'IPSC3 US (us.ipsc3.net)'], ['us.ipsc3.net:55555', 'IPSC3 US (us.ipsc3.net:55555)']]);
+  assert.equal(masterChoice('ipsc3-masters', 'us.ipsc3.net:55555', items), 'us.ipsc3.net:55555');
+  assert.equal(masterHint('ipsc3-masters', 'us.ipsc3.net:55555', items), 'From the list: IPSC3 US (us.ipsc3.net:55555)');
+  assert.equal(masterHint('ipsc3-masters', 'us.ipsc3.net', items), 'From the list: IPSC3 US (us.ipsc3.net)');
+});

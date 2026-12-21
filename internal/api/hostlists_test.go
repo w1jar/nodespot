@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,7 +26,7 @@ func (b baseSetting) GetSetting(k string) (string, error) {
 }
 
 const (
-	dmrFile = "# test\nBM_3104_United_States 192.0.2.10 passw0rd 62031\nBM_2001_Test_Land 192.0.2.11 passw0rd 62031\nTGIF_Network 192.0.2.12 passw0rd 62031\nOther_Master 192.0.2.13 secret 55555\n"
+	dmrFile = "# test\nBM_3104_United_States 192.0.2.10 passw0rd 62031\nBM_2001_Test_Land 192.0.2.11 passw0rd 62031\nTGIF_Network 192.0.2.12 passw0rd 62031\nOther_Master 192.0.2.13 secret 55555\nIPSC3_US 62.146.230.148 passw0rd 55555\nIPSC3_UK uk.ipsc3.net passw0rd 62031\n"
 	ysfFile = "00001;Test Room;Test;192.0.2.20;42000;000\n"
 )
 
@@ -80,7 +81,7 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 	if c := e.do("admin", "POST", "/api/hostlists/refresh", nil, &st); c != 200 {
 		t.Fatalf("refresh: %d", c)
 	}
-	if st.Lists["dmr"].Entries != 4 || st.Lists["ysf"].Entries != 1 || st.Lists["dmr"].Updated == "" || st.Lists["p25"].Error == "" {
+	if st.Lists["dmr"].Entries != 6 || st.Lists["ysf"].Entries != 1 || st.Lists["dmr"].Updated == "" || st.Lists["p25"].Error == "" {
 		t.Fatalf("status after: %+v", st.Lists)
 	}
 	if st.NextManual == "" || st.Nodelist == nil || st.Nodelist.Error == nil || !strings.Contains(*st.Nodelist.Error, "URL") {
@@ -100,6 +101,30 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 	}
 	if c := e.do("admin", "GET", "/api/hostlists?mode=dmr-other", nil, &other); c != 200 || len(other.Items) != 1 || other.Items[0].Value != "192.0.2.13" || other.Items[0].Port != 55555 || other.Items[0].Password != "secret" {
 		t.Fatalf("other: %d %+v", c, other)
+	}
+
+	// The IPSC3 servers are picked in an IPSC3 connection: built in, by name,
+	// the default address first, the port when it is not 62031.
+	var ipsc3 hostlists.List
+	if c := e.do("admin", "GET", "/api/hostlists?mode=ipsc3-masters", nil, &ipsc3); c != 200 || len(ipsc3.Items) < 5 {
+		t.Fatalf("ipsc3-masters: %d %+v", c, ipsc3)
+	}
+	if it := ipsc3.Items[0]; it.Name != "VKDMR" || it.Value != "ipsc3.vkdmr.com:55555" || it.Address != "ipsc3.vkdmr.com" || it.Port != 55555 {
+		t.Errorf("first: %+v", it)
+	}
+	us := slices.IndexFunc(ipsc3.Items, func(it hostlists.Item) bool { return it.Value == "us.ipsc3.net" })
+	if us < 0 || ipsc3.Items[us].Name != "IPSC3 US" || ipsc3.Items[us].Port != 0 || ipsc3.Items[us+1].Value != "us.ipsc3.net:55555" {
+		t.Errorf("us: %+v", ipsc3.Items)
+	}
+}
+
+// The IPSC3 master list needs no download.
+func TestIPSC3MastersWithoutHostLists(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	var l hostlists.List
+	if c := e.do("admin", "GET", "/api/hostlists?mode=ipsc3-masters", nil, &l); c != 200 || len(l.Items) == 0 {
+		t.Fatalf("ipsc3-masters: %d %+v", c, l)
 	}
 }
 

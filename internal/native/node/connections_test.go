@@ -212,6 +212,23 @@ func TestOneConnectionPerIPSC3Master(t *testing.T) {
 	}
 }
 
+// An IPSC3 connection's master is picked from the IPSC3 servers, a DMR+
+// connection's from the DMR+ masters.
+func TestIPSC3ConnectionMasterList(t *testing.T) {
+	e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{Split: true}, nil, twoConnections("m.example.net", "us.ipsc3.net"))
+	lists := map[string]string{}
+	for _, mi := range e.Modes() {
+		for _, f := range mi.Fields {
+			if f.Key == dv.KeyAddress {
+				lists[mi.Name] = f.HostList
+			}
+		}
+	}
+	if lists[connA] != mode.HostListDMROther || lists[connB] != mode.HostListIPSC3 {
+		t.Errorf("master lists %v", lists)
+	}
+}
+
 // A config that already has two connections to one IPSC3 server loads, and
 // either can still be edited on that server; only new duplicates are refused.
 func TestIPSC3DuplicateConfigLoads(t *testing.T) {

@@ -4,10 +4,12 @@ import type { HostItem, HostListsStatus } from './types';
 /** The value of a master dropdown's "Other…" entry: the address is typed instead of picked. */
 export const MASTER_OTHER = '__other__';
 
-type Kind = 'bm' | 'dmr-other';
+/** The master lists: BrandMeister, the DMR+ masters (the rest of the DMR list without the IPSC3 servers) and the IPSC3 servers (an IPSC3 connection). */
+export type MasterKind = 'bm' | 'dmr-other' | 'ipsc3-masters';
+type Kind = MasterKind;
 
 /** The port a master without one in its address uses: BrandMeister 54006 (the list's port is the Homebrew one and is not used), the others 62031. */
-export const DEFAULT_PORT: Record<Kind, number> = { bm: 54006, 'dmr-other': 62031 };
+export const DEFAULT_PORT: Record<Kind, number> = { bm: 54006, 'dmr-other': 62031, 'ipsc3-masters': 62031 };
 
 /** A saved "host" or "host:port" split up; port 0 when there is none. */
 export function splitAddress(address: string): { host: string; port: number } {
@@ -31,13 +33,13 @@ export function masterChoice(kind: Kind, address: string, items: readonly HostIt
 /** What picking an entry writes into the address field: BrandMeister the host alone, the others host:port when the list gives a port. */
 export function masterAddress(kind: Kind, it: HostItem): string {
   const host = it.address || it.value;
-  return kind === 'dmr-other' && it.port > 0 ? `${host}:${it.port}` : host;
+  return kind !== 'bm' && it.port > 0 ? `${host}:${it.port}` : host;
 }
 
 /** The field changes of picking an entry: the address, and the list's password when the form has a password field that is empty with none saved (never for BrandMeister). */
 export function masterPick(kind: Kind, it: HostItem, draft: Record<string, string>, passwordSaved: boolean): Record<string, string> {
   const out: Record<string, string> = { address: masterAddress(kind, it) };
-  if (kind === 'dmr-other' && it.password && 'password' in draft && (draft.password ?? '') === '' && !passwordSaved) out.password = it.password;
+  if (kind !== 'bm' && it.password && 'password' in draft && (draft.password ?? '') === '' && !passwordSaved) out.password = it.password;
   return out;
 }
 

@@ -4,14 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/nodelist"
 	"github.com/w1jar/nodespot/internal/store"
@@ -925,16 +928,21 @@ func (s *Server) handleIPSC3(w http.ResponseWriter, r *http.Request, _ store.Use
 }
 
 // handleHostLists serves a host list for the pickers: ?mode=dmr, ysf, p25,
-// nxdn, m17, bm (the BrandMeister masters of the DMR list) or dmr-other
-// (the rest of it, without BrandMeister and TGIF).
+// nxdn, m17, bm (the BrandMeister masters of the DMR list), dmr-other (the
+// rest of it, without BrandMeister, TGIF and the IPSC3 servers: the DMR+
+// masters) or ipsc3-masters (the IPSC3 servers' addresses, built in).
 func (s *Server) handleHostLists(w http.ResponseWriter, r *http.Request, _ store.User) {
 	m := strings.ToLower(r.URL.Query().Get("mode"))
+	if m == mode.HostListIPSC3 {
+		s.writeHostList(w, r, m, hostlists.List{Mode: m, Items: ipsc3Masters(), ETag: "1"})
+		return
+	}
 	bm, other := m == "bm", m == "dmr-other"
 	if bm || other {
 		m = "dmr"
 	}
 	if !hostlists.ValidMode(m) || m == hostlists.ModeIPSC3 {
-		writeErr(w, http.StatusBadRequest, "bad_request", "mode must be dmr, ysf, p25, nxdn, m17, bm or dmr-other")
+		writeErr(w, http.StatusBadRequest, "bad_request", "mode must be dmr, ysf, p25, nxdn, m17, bm, dmr-other or ipsc3-masters")
 		return
 	}
 	if s.d.HostLists == nil {
@@ -951,9 +959,15 @@ func (s *Server) handleHostLists(w http.ResponseWriter, r *http.Request, _ store
 		m = "bm"
 	}
 	if other {
-		l = hostlists.List{Mode: "dmr-other", Items: hostlists.OtherDMRMasters(l.Items), ETag: l.ETag}
+		l = hostlists.List{Mode: "dmr-other", Items: notIPSC3(hostlists.OtherDMRMasters(l.Items), s.ipsc3Servers()), ETag: l.ETag}
 		m = "dmr-other"
 	}
+	s.writeHostList(w, r, m, l)
+}
+
+// writeHostList answers a host list with its ETag, or 304 when the client
+// has it.
+func (s *Server) writeHostList(w http.ResponseWriter, r *http.Request, m string, l hostlists.List) {
 	tag := `"` + m + "-" + l.ETag + `"`
 	w.Header().Set("ETag", tag)
 	w.Header().Set("Cache-Control", "private, max-age=300")
@@ -962,6 +976,37 @@ func (s *Server) handleHostLists(w http.ResponseWriter, r *http.Request, _ store
 		return
 	}
 	writeJSON(w, 200, l)
+}
+
+// ipsc3Masters are the IPSC3 servers' addresses as master list entries: the
+// picker of an IPSC3 connection. Value is host:port when the port is not
+// 62031, so each entry has its own.
+func ipsc3Masters() []hostlists.Item {
+	out := []hostlists.Item{}
+	for _, a := range dv.IPSC3Addresses() {
+		v := a.Host
+		if a.Port != 0 {
+			v = net.JoinHostPort(a.Host, strconv.Itoa(a.Port))
+		}
+		out = append(out, hostlists.Item{Value: v, Name: a.Name, Address: a.Host, Port: a.Port})
+	}
+	return out
+}
+
+// notIPSC3 drops the masters that are an IPSC3 server's address: those are
+// picked in an IPSC3 connection, not a DMR+ one.
+func notIPSC3(items []hostlists.Item, servers []mode.IPSC3Server) []hostlists.Item {
+	out := items[:0:0]
+	for _, it := range items {
+		host := it.Address
+		if host == "" {
+			host = it.Value
+		}
+		if !slices.ContainsFunc(servers, func(v mode.IPSC3Server) bool { return v.HasHost(host) }) {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 // hostListsStatus is the state of every downloaded list: the hotspot host

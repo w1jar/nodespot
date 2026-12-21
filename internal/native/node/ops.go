@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -506,9 +507,11 @@ func (e *Engine) Modes() []ModeInfo {
 		}
 		if mode.IsDMRPlus(sp.Name) {
 			ds := dmrStatics(e.bothSlots(cfg, sp.Name, env), s)
-			if srv, ok := dv.IPSC3Of(sp.Name, env, s); ok {
-				// IPSC3: the server's call channel is the static.
+			if srv, ok := dv.IPSC3Of(sp.Name, env, shown); ok {
+				// IPSC3: the server's call channel is the static, and the
+				// master is picked from the IPSC3 servers.
 				ds.Statics = dv.IPSC3Statics(srv, ds.Duplex)
+				mi.Fields = ipsc3Fields(mi.Fields)
 			}
 			mi.Statics, mi.StaticsDuplex = ds.Statics, ds.Duplex
 		}
@@ -1191,4 +1194,16 @@ func lastSlotsOf(tu Tune) []mode.Target {
 		return nil
 	}
 	return mergeSlots(tu.Slots, nil)
+}
+
+// ipsc3Fields are the fields of an IPSC3 connection: the master picker
+// offers the IPSC3 servers in place of the DMR+ masters.
+func ipsc3Fields(fs []mode.Field) []mode.Field {
+	out := slices.Clone(fs)
+	for i := range out {
+		if out[i].HostList == mode.HostListDMROther {
+			out[i].HostList = mode.HostListIPSC3
+		}
+	}
+	return out
 }

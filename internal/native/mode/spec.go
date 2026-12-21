@@ -61,8 +61,8 @@ type Field struct {
 	// suffix replaces StationSuffix while the select holds such an option.
 	StationSuffixFrom string `json:"stationSuffixFrom,omitempty"`
 	// HostList names a host list (GET /api/hostlists?mode=<HostList>) the
-	// UI offers as a picker for this text field: HostListBM or
-	// HostListDMROther. A pick fills the field with the list entry's host
+	// UI offers as a picker for this text field: HostListBM,
+	// HostListDMROther or HostListIPSC3. A pick fills the field with the list entry's host
 	// (host:port when the list gives a port); the UI also keeps an
 	// "Other..." choice to type a value. The saved value is always plain
 	// text, so the field works the same without the list.
@@ -103,8 +103,9 @@ func BMConnection(env Env, s Settings) string {
 
 // Host lists a Field can be picked from (Field.HostList).
 const (
-	HostListBM       = "bm"        // BrandMeister masters of the DMR list
-	HostListDMROther = "dmr-other" // the DMR list without BrandMeister and TGIF
+	HostListBM       = "bm"            // BrandMeister masters of the DMR list
+	HostListDMROther = "dmr-other"     // the DMR list without BrandMeister, TGIF and the IPSC3 servers
+	HostListIPSC3    = "ipsc3-masters" // the IPSC3 servers' addresses (an IPSC3 connection)
 )
 
 // Station values a Field can fall back to (Field.StationDefault).

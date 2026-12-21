@@ -2,6 +2,7 @@ package dv
 
 import (
 	"net"
+	"strconv"
 	"strings"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -111,6 +112,37 @@ func (p Preset) Settings() mode.Settings {
 func ipsc3Preset(id, name string, port int, hosts ...string) Preset {
 	return Preset{ID: id, Kind: KindIPSC3, Name: name, Port: port, Hosts: hosts,
 		Values: map[string]string{KeyAddress: hosts[0], KeyPassword: "passw0rd", KeyServer: ServerIPSC3}}
+}
+
+// IPSC3Address is one address of an IPSC3 server: Name is the server's
+// preset name, Host the host name or address, Port 0 for 62031.
+type IPSC3Address struct {
+	Name string
+	Host string
+	Port int
+}
+
+// IPSC3Addresses are the addresses of every IPSC3 server preset, in preset
+// order, each server's default first: the master picker of an IPSC3
+// connection.
+func IPSC3Addresses() []IPSC3Address {
+	var out []IPSC3Address
+	for _, p := range presets {
+		if p.Kind != KindIPSC3 {
+			continue
+		}
+		for _, h := range p.Hosts {
+			a := IPSC3Address{Name: p.Name, Host: h}
+			if host, port, err := net.SplitHostPort(h); err == nil {
+				a.Host = host
+				if n, err := strconv.Atoi(port); err == nil && n != 62031 {
+					a.Port = n
+				}
+			}
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // IPSC3Master is the IPSC3 server preset whose master address is address,

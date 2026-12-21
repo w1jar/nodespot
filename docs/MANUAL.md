@@ -885,13 +885,16 @@ A node has **one connection per IPSC3 server**. A server that already has one is
 How an IPSC3 connection differs from DMR+:
 
 - **Linking.** The server routes a talkgroup only after a key-up on it has linked it. **nodespot** sends that short key-up for you when you tune a talkgroup, and again before you talk when the server has dropped the link, so talkgroups work as on DMR+. One talkgroup is linked at a time.
-- **No relinking on its own.** The server drops a link after some time without voice on the talkgroup, yours or anyone's (90 s on most servers, 30 s on ZL). The node does not relink in the background, because each link plays the server's "linked" announcement. When the link drops, the server sends you its call channel again, and so the tile is back on it (**Static 3100**, listening) and says which talkgroup timed out: "TG 91 timed out: talk or tap Relink to link it again". The tune is kept: your next key-up links it again, or tap **Relink** (or tune the talkgroup again). The X next to Relink ends the tune, and the tile stays on the call channel.
+- **No relinking on its own.** The server drops a link after some time without voice on the talkgroup, yours or anyone's (90 s on most servers, 30 s on ZL). The node does not relink in the background, because each link plays the server's "linked" announcement. While a talkgroup is linked, the tile counts down to the drop under it ("WorldWide · drops in 1:12"); the count starts again from the server's timeout after each call, and stands still while someone talks. When the link drops, the server sends you its call channel again, and so the tile is back on it (**3100**, listening) with a yellow line that says which talkgroup dropped: "TG 91 WorldWide · link dropped · **Relink 91**". The tune is kept: your next key-up links it again, or tap **Relink 91** (or tune the talkgroup again). The X ends the tune, and the tile stays on the call channel.
 - **Call channel.** Each network has one talkgroup that needs no link, on timeslot 2 (505 on VKDMR, 530 on ZL, 235 on UK, 3100 on US, 2350 on FreeDMR-UK). It shows as a static talkgroup, in the tuner and on the tile, whenever no other talkgroup is linked; static talkgroups of your own are not used on IPSC3.
 - **Unlink** with TG 400 (4000 from the radio works too).
 - **Talkgroups.** The tuner names the server's talkgroups and refuses one the server does not have.
+- **Master server.** In an IPSC3 connection's settings the **Master server** list holds only the IPSC3 servers (each server's addresses, such as `us.ipsc3.net` and `us.ipsc3.net:55555`). A DMR+ connection's list leaves the IPSC3 servers out.
 - A connection is taken as IPSC3 when its master is one of these servers. For an IPSC3 server the node does not know, set the advanced **Server software** setting to **IPSC3**.
 
-![IPSC3 tile with a timed-out link](images/manual/ipsc3-linkdown.png)
+![IPSC3 tile counting down to the drop](images/manual/ipsc3-linkup.png)
+
+![IPSC3 tile after the link dropped](images/manual/ipsc3-linkdown.png)
 
 ### Beacon (QSO One)
 

@@ -246,8 +246,9 @@ export interface ModeField {
   stationSuffix?: string;
   /** The key of a select field whose chosen option, ending in a suffix in parentheses ("Repeater (-R)"), replaces stationSuffix. */
   stationSuffixFrom?: string;
-  /** A text field the UI offers a host list picker for: "bm" (BrandMeister masters) or "dmr-other" (other Homebrew masters). The saved value stays plain text. */
-  hostList?: 'bm' | 'dmr-other';
+  /** A text field the UI offers a host list picker for: "bm" (BrandMeister masters), "dmr-other" (the DMR+ masters: other Homebrew masters, no IPSC3 server)
+   * or "ipsc3-masters" (the IPSC3 servers, for an IPSC3 connection). The saved value stays plain text. */
+  hostList?: 'bm' | 'dmr-other' | 'ipsc3-masters';
   /** Matters only when an MMDVM hat is fitted (ModeInfo.hat): the form hides it otherwise. */
   hatOnly?: boolean;
   /** Kept by the node and shown by its own card (the BrandMeister API key): the settings form leaves it out. */

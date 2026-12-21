@@ -17,7 +17,7 @@ const byNode = new Map(NODES.map((n) => [n.node, n]));
 const allstarInfo = (n: string) => byNode.get(n) ?? null;
 
 // ---- Modes. Fields are what the settings forms draw; secrets are never returned, only whether they are set.
-type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other'; writeOnly?: boolean };
+type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other' | 'ipsc3-masters'; writeOnly?: boolean };
 interface ModeDef { name: string; title: string; targetLabel: string; targetHelp: string; needsHost?: boolean; fields: Field[]; targets: string[] }
 const cs = (suffix?: string, required = true): Field => ({ key: 'callsign', label: suffix ? 'EchoLink callsign' : 'Callsign', kind: 'text', required, stationDefault: 'callsign', ...(suffix ? { stationSuffix: suffix, stationSuffixFrom: 'nodetype' } : {}), ...(required ? {} : { advanced: true }) });
 const pw = (key: string, label: string, required = true): Field => ({ key, label, kind: 'password', secret: true, required });
@@ -94,6 +94,7 @@ let hostListsNext = 0;
 const HOSTS_ALL: Record<string, HostRow[]> = {
   bm: [{ value: 'bm-master1.example.net', name: '2001 – Test Land', address: 'bm-master1.example.net', port: 0 }, { value: 'bm-master2.example.net', name: '3104 – United States', address: 'bm-master2.example.net', port: 0 }, { value: 'bm-master3.example.net', name: '3102 – Example Region', address: 'bm-master3.example.net', port: 0 }].sort((a, b) => parseInt(a.name) - parseInt(b.name)),
   'dmr-other': [{ value: '192.0.2.10', name: 'Test master', address: '192.0.2.10', port: 62031, password: 'passw0rd' }, { value: 'dmr2.example.net', name: 'Second master', detail: 'ID 1234', address: 'dmr2.example.net', port: 55555, password: 'secret' }],
+  'ipsc3-masters': [{ value: 'ipsc3.example.net', name: 'IPSC3 Example', address: 'ipsc3.example.net', port: 0 }, { value: 'ipsc3.example.net:55555', name: 'IPSC3 Example', address: 'ipsc3.example.net', port: 55555 }],
   ysf: [{ value: 'YSF-TEST', name: 'Test reflector', detail: 'Placeholder', address: 'ysf1.example.net', port: 42000 }, { value: 'YSF-DEMO', name: 'Demo reflector', address: 'ysf2.example.net', port: 42000 }],
   p25: [{ value: '10100', name: 'Test talkgroup', address: 'p25.example.net', port: 41000 }],
   nxdn: [{ value: '65000', name: 'Test talkgroup', address: 'nxdn.example.net', port: 41400 }],
@@ -236,6 +237,8 @@ let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle'
 // MOCK_LINKDOWN=1: an IPSC3 tile whose TG 91 link timed out; MOCK_LINKDOWN=up: the same link up, counting down to the drop.
 const linkMock = process.env.MOCK_LINKDOWN ?? '';
 const linkDownMock = linkMock === '1', linkUpMock = linkMock === 'up';
+// With it the dmr connection is an IPSC3 one: its master is picked from the IPSC3 servers, as the node gives it.
+if (linkMock) { const d = MODES.find((x) => x.name === 'dmr'); for (const f of d?.fields ?? []) if (f.hostList === 'dmr-other') f.hostList = 'ipsc3-masters'; }
 if (linkMock) { active = 'dmr'; target = '91'; const d = MODES.find((x) => x.name === 'dmr'); if (d) d.title = 'IPSC3 US'; }
 // One mode runs in the background (the default, non-hat mock): BrandMeister stays connected on TG 91 (its pin lights up) while AllStar is active; N1CALL talks on it for 6 s of every 30 s.
 const bgMode = () => (!hat && !split && active !== 'bm' && active !== 'echotest' ? 'bm' : '');
