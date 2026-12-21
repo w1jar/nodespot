@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.7.17
+For nodespot 1.7.18
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -20,6 +20,7 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
    - [Analog radio (SA818 / SHARI)](#analog-radio-sa818--shari)
    - [MMDVM hat](#mmdvm-hat)
    - [Status display (OLED or Nextion)](#status-display-oled-or-nextion)
+   - [Caller names](#caller-names)
 6. [The modes](#the-modes)
 7. [Mode announcements](#mode-announcements)
 8. [Favorites and schedules](#favorites-and-schedules)
@@ -715,16 +716,19 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
 2. **OLED:** pick the **Chip**, SSD1306 (0.96") or SH1106 (1.3"); if the picture is shifted or garbled, switch the chip. **Address** is 0x3c on most screens (0x3d on some) and the **I2C bus** is 1. **Prepare I2C** turns on the Pi's I2C bus; the Pi needs one reboot after it (the card says so). **Brightness**, **Rotate 180 degrees** and **Invert** set the picture. **Idle after (minutes)** and **Then** dim or blank the screen after a quiet time (0 keeps it as it is); a call wakes it.
 3. **Nextion:** flash a layout on the screen first (a `.tft` file on a microSD card; **nodespot** ships none, the layouts are in the MMDVM-Display project on GitHub). Then set:
    - **Port:** `modem` sends through the MMDVM hat's own Nextion header; otherwise a serial port of the Pi or a USB serial adapter, such as `/dev/ttyAMA0` or `/dev/ttyUSB0`. It must not be the MMDVM modem's own port or the SA818's port: saving is refused then.
-   - **Speed (baud):** 9600 unless the layout was made for another speed.
-   - **Layout:** the one you flashed: **Standard**, **L2** (also shows the caller's name) or **L3** (for DIY screens: the caller's details and the status numbers their scripts use).
+   - **Speed (baud):** 9600 unless the layout was made for another speed. With the **ON7LDS L3 HS** layout it is fixed at 115200 (on the `modem` port the hat's own speed applies).
+   - The **layout** you flashed is picked in the **Nextion pages** card below (see **Nextion pages**).
    - **Brightness** during a call and **Idle brightness** while nothing happens (0 to 100).
    - **Listening hang (seconds):** when a call ends, the screen shows "Listening" in the call's box for this long (20 s by default, 1 to 600) before the idle page, as hotspot software does. The layout's own scripts (last heard lines, flags) act on it. It only changes the screen and never keys the radio.
    - **Show the date and time when idle.**
 4. Press **Save**. The change applies at once. **Show test message** (Nextion) or **Show test pattern** (OLED) shows a test for about 10 seconds; the display must be on and saved first. **Revert** drops unsaved changes.
 
-**Who the caller is.** A DMR call usually carries only a DMR ID: the display looks it up in the radioid.net list the web app downloads, as **Now calling** does. A caller that list does not know (most YSF, P25, NXDN, M17 and EchoLink callers) gets the name and place from the hamdb.org answers the web app keeps, when **Look up callsigns on hamdb.org** is on. An AllStar call shows the keyed node's callsign, with its description and location as the name and place; the destination is the node number. An EchoLink link (`-L`), repeater (`-R`) or conference is not named after its owner, since whoever talks through it is someone else. On a Nextion screen each text is sent whole (up to 64 characters), and the layout's box cuts it at its own length, so a longer or two-line box shows more.
+**Who the caller is.** A DMR call usually carries only a DMR ID, and an NXDN call only an NXDN ID: the display looks them up in the radioid.net lists the web app downloads (see [Caller names](#caller-names)), as **Now calling** does. A caller those lists do not know (most YSF, P25, M17 and EchoLink callers) gets the name and place from the hamdb.org answers the web app keeps, when **Look up callsigns on hamdb.org** is on. An AllStar call shows the keyed node's callsign, with its description and location as the name and place; the destination is the node number. An EchoLink link (`-L`), repeater (`-R`) or conference is not named after its owner, since whoever talks through it is someone else. On a Nextion screen each text is sent whole (up to 64 characters), and the layout's box cuts it at its own length, so a longer or two-line box shows more.
 
-**Nextion pages.** The **Nextion pages** card, under the display card, says which page of the layout each mode's calls go to and which text box gets each field of the call. Its defaults are the boxes of the layout chosen in the display card, so you only need it for a layout of your own or one that differs from the stock ones.
+**Nextion pages.** The **Nextion pages** card, under the display card, picks the layout and says which page of it each mode's calls go to and which text box gets each field of the call.
+
+- **Layout** at the top of the card: the one you flashed, by its Pi-Star name. **G4KLX** is the standard layout. **ON7LDS L2** also shows the caller's name. **ON7LDS L3** is for DIY screens: the caller's details and the status numbers their scripts use. **ON7LDS L3 HS** is L3 at 115200 baud. **N5NZZ** is an L3 screen with its own boxes (on DMR the caller in `t2`, the country code in `t202`, and no TS1 boxes).
+- The boxes below default to the chosen layout's. Picking another layout puts its defaults in; nothing is saved until you press **Save**, which saves the layout and the boxes together. You only change boxes for a layout of your own or one that differs from the stock ones.
 
 ![The Nextion pages card, DMR](images/manual/nextion-pages.png)
 
@@ -732,6 +736,17 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
 - For the mode, set the **page** and the box of each field, in groups: **Caller** (the caller line such as "N N0CALL", the callsign, the name, the first name), **Address** (the address on one line, or the city, state, country and its three letter code apart) and **Call** (the destination, the talkgroup's name, the mode's name and the talker alias, "N N0CALL Pat"). DMR also has the boxes of TS1, a duplex hat's other timeslot.
 - Leave a box empty when the page has none; only the page and the caller line box are required. A layout without the `M17`, `ASL` and `ECL` pages can send those modes to another page, such as `YSF`.
 - Each mode has its own **Reset**, and **Reset to defaults** resets them all. Press **Save**; the change applies at once. A box name the screen cannot take, or one box used for two fields, is refused with the reason.
+
+### Caller names
+
+**Now calling**, the status display and the QSO log name a caller from two lists **nodespot** downloads from radioid.net: one of DMR IDs and one of NXDN IDs. They are on **Settings, Station, Caller lookup**.
+
+![Settings, Station, Caller lookup: the radioid.net user list](images/manual/userlist.png)
+
+- The switch of the **radioid.net user list** card turns both lists on or off (on by default). Off, a DMR or NXDN caller that sends only its ID shows as that number.
+- A list that is not on the node yet is downloaded as soon as **nodespot** starts or the switch is turned on; if that fails it is tried again a few minutes later. After that both lists are checked once a day.
+- The card shows how many **DMR IDs** and **NXDN IDs** the lists hold and when they were last updated. **Download now** fetches both at once.
+- **Look up callsigns on hamdb.org** names the YSF, P25, M17 and EchoLink callers the radioid.net lists do not know; see the note on the card about what it sends.
 
 ## The modes
 
