@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.18] - 2026-12-21
+
+### Fixed
+- DMR network modes: a talkgroup chosen just as the login finished could show the mode as Ready with no talkgroup, although it was tuned.
+
 ## [1.7.17] - 2026-12-21
 
 ### Added
