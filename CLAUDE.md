@@ -20,6 +20,8 @@ Fixes for an older version go on a release line `release/X.Y`: see "Release line
 
 Run Go tests without `-race` (`go test ./...`, `make test`), here and in CI. Use `-race` (`make test-race`) only when the owner asks for it.
 
+CI on a merge into `main` or `release/X.Y` runs nothing again when the merge has the same files as the PR's head and CI passed on that head (`.github/ci-already-tested.sh`). So before opening a PR, merge the base into the `try/` branch if the base has moved, and let that run pass.
+
 ## Tests
 
 Run Go tests without `-race` (`go test ./...`, `make test`), here and in CI. Use `-race` (`make test-race`) only when the owner asks for it.
