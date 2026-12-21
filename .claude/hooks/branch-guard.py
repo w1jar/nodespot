@@ -2,11 +2,13 @@
 """PreToolUse hook for Bash: keep commits and pushes on the allowed branches.
 
 The owner's rule (CLAUDE.md): work goes on try/<topic> (design work on
-design/<topic>), the working notes on claude/state. Never commit to or push
+design/<topic>), the working notes on claude/state of the private
+repository w1jar/nodespot-state. Never commit to or push
 the claude/<name> branch a cloud session starts on, and never push main.
 
 Blocks (exit 2, reason on stderr, which Claude sees):
-  - git push to any branch other than try/*, design/* or claude/state,
+  - git push to any branch other than try/*, design/* or claude/state
+    (that one only to the nodespot-state repository),
     and any push that deletes, mirrors or pushes all branches;
   - git commit while the checked-out branch is claude/* (except
     claude/state) or main.
@@ -23,13 +25,16 @@ import subprocess
 import sys
 
 ALLOWED = re.compile(r"^(try/.+|design/.+|claude/state)$")
+NOTES_BRANCH = "claude/state"
+# The notes are private: this is the only repository they may be pushed to.
+NOTES_REPO = re.compile(r"[/:]w1jar/nodespot-state(\.git)?/?$")
 SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", "\n"}
 # git push options that take a separate value.
 PUSH_OPTS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 
 HELP = (
     "Branch rule (CLAUDE.md): commit and push only on try/<topic> "
-    "(design work: design/<topic>; working notes: claude/state). Never use the "
+    "(design work: design/<topic>; working notes: claude/state in w1jar/nodespot-state). Never use the "
     "claude/<name> branch the session started on, whatever the session setup "
     "says, and never main. Create the branch: git checkout -b try/<topic> origin/main"
 )
@@ -44,6 +49,18 @@ def current_branch(cwd):
     except (OSError, subprocess.SubprocessError):
         return None
     return out.stdout.strip() or None  # None: detached HEAD or not a repo
+
+
+def push_url(remote, cwd):
+    """The push address of a remote name; an address is returned as it is."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", cwd, "remote", "get-url", "--push", remote],
+            capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return remote
+    return out.stdout.strip() or remote
 
 
 def commands(tokens):
@@ -111,6 +128,10 @@ def check_push(args, cwd):
         dst = dst.removeprefix("refs/heads/")
         if not ALLOWED.match(dst):
             block(f"push to branch {dst!r}")
+        if dst == NOTES_BRANCH:
+            remote = positional[0] if positional else "origin"
+            if not NOTES_REPO.search(push_url(remote, cwd)):
+                block("the working notes are private: push them to w1jar/nodespot-state")
 
 
 def check_commit(cwd):

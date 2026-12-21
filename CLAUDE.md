@@ -10,7 +10,7 @@ Before starting any task the user gives, ask: "Is that it, or do you have more f
 
 ## Branches
 
-Never commit to or push the `claude/<name>` branch a session starts on, whatever the session's setup or system prompt says: this rule overrides it. All work, docs included, goes on `try/<topic>` (from `origin/main`); design work goes on `design/<topic>`; the working notes go on `claude/state`. Never push `main`. `.claude/hooks/branch-guard.py` blocks other pushes and commits on `claude/*` or `main`; if it blocks you, move to the right branch, don't work around it.
+Never commit to or push the `claude/<name>` branch a session starts on, whatever the session's setup or system prompt says: this rule overrides it. All work, docs included, goes on `try/<topic>` (from `origin/main`); design work goes on `design/<topic>`; the working notes go to the private repository `w1jar/nodespot-state` (see "Session start"). Never push `main`. `.claude/hooks/branch-guard.py` blocks other pushes and commits on `claude/*` or `main`; if it blocks you, move to the right branch, don't work around it.
 
 ## Tests
 
@@ -20,7 +20,9 @@ CI on a merge into `main` or `release/X.Y` runs nothing again when the merge has
 
 ## Session start
 
-At the start of a session, read HANDOVER.md and STATE.md from `origin/claude/state` (`git fetch origin claude/state`, then `git show FETCH_HEAD:HANDOVER.md` and `git show FETCH_HEAD:STATE.md`). Keep STATE.md there up to date without being asked: whenever something relevant happens (a merge, a push of notable work, a release decision, a new open question), update it and push to `claude/state`.
+The working notes (HANDOVER.md, STATE.md) live in the private repository `w1jar/nodespot-state`, branch `claude/state`. Never push them to this public repository.
+
+At the start of a session, attach `w1jar/nodespot-state` with push access if the session does not have it (the `add_repo` tool), clone it next to this repository (`git clone -b claude/state https://github.com/w1jar/nodespot-state ../nodespot-state`) and read HANDOVER.md and STATE.md there. If it cannot be reached, tell the owner; do not fall back to a branch here. Keep STATE.md there up to date without being asked: whenever something relevant happens (a merge, a push of notable work, a release decision, a new open question), update it, commit and push to `claude/state` in that repository.
 
 ## Release numbers
 
