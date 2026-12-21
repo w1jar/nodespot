@@ -17,7 +17,7 @@ const byNode = new Map(NODES.map((n) => [n.node, n]));
 const allstarInfo = (n: string) => byNode.get(n) ?? null;
 
 // ---- Modes. Fields are what the settings forms draw; secrets are never returned, only whether they are set.
-type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other'; writeOnly?: boolean };
+type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other' | 'ipsc3-masters'; writeOnly?: boolean };
 interface ModeDef { name: string; title: string; targetLabel: string; targetHelp: string; needsHost?: boolean; fields: Field[]; targets: string[] }
 const cs = (suffix?: string, required = true): Field => ({ key: 'callsign', label: suffix ? 'EchoLink callsign' : 'Callsign', kind: 'text', required, stationDefault: 'callsign', ...(suffix ? { stationSuffix: suffix, stationSuffixFrom: 'nodetype' } : {}), ...(required ? {} : { advanced: true }) });
 const pw = (key: string, label: string, required = true): Field => ({ key, label, kind: 'password', secret: true, required });
@@ -89,13 +89,14 @@ const HAT_RADIO: Record<string, string> = { allstar: 'DMR, via vocoder', echolin
 // As the node does: in Split each mode logs in as a simplex hotspot on its one timeslot, so no mode has both slots.
 const bothSlots = (name: string) => !split && station.radio.preset === 'mmdvm' && ['bm', 'tgif', 'dmr'].includes(name);
 
-type HostRow = { value: string; name: string; detail?: string; address: string; port: number; password?: string };
+type HostRow = { value: string; name: string; detail?: string; address: string; port: number; password?: string; aliases?: string[] };
 // MOCK_NO_HOSTLISTS=1: nothing downloaded yet (the pickers show their notes, the refresh fills the lists in).
 let hostListsLoaded = process.env.MOCK_NO_HOSTLISTS !== '1';
 let hostListsNext = 0;
 const HOSTS_ALL: Record<string, HostRow[]> = {
   bm: [{ value: 'bm-master1.example.net', name: '2001 – Test Land', address: 'bm-master1.example.net', port: 0 }, { value: 'bm-master2.example.net', name: '3104 – United States', address: 'bm-master2.example.net', port: 0 }, { value: 'bm-master3.example.net', name: '3102 – Example Region', address: 'bm-master3.example.net', port: 0 }].sort((a, b) => parseInt(a.name) - parseInt(b.name)),
   'dmr-other': [{ value: '192.0.2.10', name: 'Test master', address: '192.0.2.10', port: 62031, password: 'passw0rd' }, { value: 'dmr2.example.net', name: 'Second master', detail: 'ID 1234', address: 'dmr2.example.net', port: 55555, password: 'secret' }],
+  'ipsc3-masters': [{ value: 'ipsc3.example.net:55555', name: 'IPSC3 Example', address: 'ipsc3.example.net', port: 55555, aliases: ['192.0.2.46'] }, { value: 'ipsc3-us.example.net', name: 'IPSC3 US Example', address: 'ipsc3-us.example.net', port: 0, aliases: ['192.0.2.48'] }],
   ysf: [{ value: 'YSF-TEST', name: 'Test reflector', detail: 'Placeholder', address: 'ysf1.example.net', port: 42000 }, { value: 'YSF-DEMO', name: 'Demo reflector', address: 'ysf2.example.net', port: 42000 }],
   p25: [{ value: '10100', name: 'Test talkgroup', address: 'p25.example.net', port: 41000 }],
   nxdn: [{ value: '65000', name: 'Test talkgroup', address: 'nxdn.example.net', port: 41400 }],
@@ -130,6 +131,8 @@ function programSA818() {
   programmedFilters = pf;
   programmedSA818 = { squelch: r.squelch ?? 4, volume: r.sa818Volume ?? 8, ...(typeof r.sa818Tail === 'boolean' ? { tail: r.sa818Tail } : {}), filters: pf, at: pf.at };
 }
+// MOCK_NEXTION=1: the display is an enabled Nextion screen on a USB serial adapter (L3 layout), for the pictures of the display card.
+if (process.env.MOCK_NEXTION === '1') station.display = { enabled: true, type: 'nextion', nextion: { port: '/dev/ttyUSB0', baud: 115200, layout: 'l3', brightness: 50, idleBrightness: 20, hangSeconds: 20, clock: true } };
 let stationSet = process.env.MOCK_STATION_SETUP !== '1';
 if (!stationSet) { station.callsign = ''; delete station.dmrId; }
 const radioPresent = process.env.MOCK_NO_RADIO !== '1';
@@ -235,6 +238,13 @@ const mockModem = () => {
 };
 const started = new Date(Date.now() - 5 * 3600e3).toISOString();
 let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
+// MOCK_LINKDOWN=1: the DMR mode stands in for an IPSC3 connection ("IPSC3 US") tuned to TG 517, whose link on the server has timed out (linkDown).
+// MOCK_LINKDOWN=1: an IPSC3 tile whose TG 91 link timed out; MOCK_LINKDOWN=up: the same link up, counting down to the drop.
+const linkMock = process.env.MOCK_LINKDOWN ?? '';
+const linkDownMock = linkMock === '1', linkUpMock = linkMock === 'up';
+// With it the dmr connection is an IPSC3 one: its master is picked from the IPSC3 servers, as the node gives it.
+if (linkMock) { const d = MODES.find((x) => x.name === 'dmr'); for (const f of d?.fields ?? []) if (f.hostList === 'dmr-other') f.hostList = 'ipsc3-masters'; }
+if (linkMock) { active = 'dmr'; target = '91'; const d = MODES.find((x) => x.name === 'dmr'); if (d) d.title = 'IPSC3 US'; }
 // One mode runs in the background (the default, non-hat mock): BrandMeister stays connected on TG 91 (its pin lights up) while AllStar is active; N1CALL talks on it for 6 s of every 30 s.
 const bgMode = () => (!hat && !split && active !== 'bm' && active !== 'echotest' ? 'bm' : '');
 let bgTalking = false;
@@ -511,9 +521,11 @@ function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
   return {
     mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state,
-    ...(on && target ? { target: { id: target, ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
+    ...(on && target ? { target: { id: target, ...(linkMock && name === 'dmr' ? { name: 'WorldWide' } : {}), ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
     ...(on && hat && !split && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, ...(dup[h.slot] ? { target: { id: dup[h.slot], slot: h.slot } } : {}), state: state === 'idle' || !dup[h.slot] ? 'ready' : state, ...(talker && h.slot === 2 && dup[2] ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), target: dup[2], ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}) })) } : {}),
     ...(on && talker ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), ...(target ? { target } : {}), ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}),
+    ...(on && linkDownMock && name === 'dmr' && target ? { linkDown: [{ slot: 0, tg: Number(target) }] } : {}),
+    ...(on && linkUpMock && name === 'dmr' && target ? { linkUp: [{ slot: 2, tg: Number(target), until: iso(now() + 72e3), seconds: 88 }] } : {}),
     ...(on && name === 'allstar' && target ? { link: { rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
     ...(name === 'allstar' || name === 'echolink' ? { registration: { registered: isConfigured(d), ready: isConfigured(d), dnsOk: true, publicIp: '203.0.113.7', lastSuccess: iso(now() - 600e3) } } : {}),
   };
@@ -523,6 +535,7 @@ const modeList = () => MODES.map((d) => ({
   fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {},
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
   ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name] } : {}),
+  ...(linkMock && d.name === 'dmr' ? { statics: [{ slot: 2, group: 3100 }] } : {}), // the IPSC3 server's call channel
   ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),
   ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.unlinked ? { unlinked: true } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, ...(d.name === bgMode() ? { background: true } : {}), status: d.name === bgMode() ? bgStatus(d.name) : split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),
 }));
@@ -747,6 +760,18 @@ export function mockApi(): Plugin {
           staticsNote: 'BrandMeister moved 2 statics to the simplex slot: TG 91 (TS1), TG 3100 (TS2).' });
         if (p === '/bm' && m === 'GET' && hat) return json(res, 200, { deviceId: 123456701, duplex: true, simplexSlot: 0, keySet: true, fetchedAt: iso(now()), info: { id: 123456701, callsign: 'N0CALL', status: 'Connected', master: 'bm-master2.example.net' },
           subscriptions: hatSlots.filter((h) => (h.kind === 'static' && !bmStatics.length) || (h.kind === 'dynamic' && !!dup[h.slot])).map((h) => ({ slot: h.slot, talkgroup: +(h.kind === 'dynamic' ? dup[h.slot] : h.tg), kind: h.kind, ...(h.kind === 'dynamic' ? { expiresAt: iso(now() + 14 * 60e3) } : {}) })).concat(bmStatics) });
+        // The presets of the Add mode forms (internal/native/mode/dv/presets.go).
+        if (p === '/connections/presets' && m === 'GET') return json(res, 200, [
+          { id: 'freestar', kind: 'freestar', name: 'FreeSTAR', port: 62031 },
+          { id: 'ipsc2', kind: 'dmrplus', name: 'DMR+ IPSC2', port: 62031, hostList: 'dmr-other' },
+          { id: 'ipsc3-vkdmr', kind: 'ipsc3', name: 'VKDMR', port: 55555, hosts: ['vkdmr.ipsc3.example.net'] },
+          { id: 'ipsc3-zl', kind: 'ipsc3', name: 'IPSC3 ZL', port: 55555, hosts: ['zl.ipsc3.example.net'] },
+          { id: 'ipsc3-uk', kind: 'ipsc3', name: 'IPSC3 UK', port: 62031, hosts: ['uk.ipsc3.example.net'] },
+          { id: 'ipsc3-us', kind: 'ipsc3', name: 'IPSC3 US', port: 62031, hosts: ['us.ipsc3.example.net'] },
+          { id: 'ipsc3-freedmr-uk', kind: 'ipsc3', name: 'FreeDMR-UK IPSC3', port: 62031, hosts: ['freedmr-uk.ipsc3.example.net'] },
+          { id: 'custom', kind: 'dmrplus', name: 'Custom', hostList: 'dmr-other' },
+        ]);
+        if (p === '/connections' && m === 'POST') return json(res, 201, { id: 'dmr:k3x9q2', name: String(body.name || 'Connection') });
         if (p === '/modes' && m === 'GET') return json(res, 200, modeList());
         if ((mm = /^\/modes\/([a-z0-9]+)$/.exec(p)) && (m === 'PUT' || m === 'DELETE')) {
           const d = defOf(mm[1]); if (!d) return err(res, 404, 'unknown mode', 'not_found');
@@ -988,7 +1013,7 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
         }
         if (p === '/display' && m === 'GET') {
           const d: Record<string, any> = (station as Record<string, any>).display ?? {};
-          return json(res, 200, { enabled: !!d.enabled, running: !!d.enabled, type: d.type ?? 'oled', mode: 'idle', ...(d.type === 'nextion' ? { port: d.nextion?.port ?? '', baud: d.nextion?.baud ?? 9600, layout: d.nextion?.layout ?? 'standard', nextion: { port: d.nextion?.port ?? '', modem: d.nextion?.port === 'modem', exists: true, hatPresent: true } } : {}) });
+          return json(res, 200, { enabled: !!d.enabled, running: !!d.enabled, found: !!d.enabled && d.type === 'nextion', testing: false, type: d.type ?? 'oled', mode: 'idle', ...(d.type === 'nextion' ? { port: d.nextion?.port ?? '', baud: d.nextion?.baud ?? 9600, layout: d.nextion?.layout ?? 'standard', nextion: { port: d.nextion?.port ?? '', modem: d.nextion?.port === 'modem', exists: true, hatPresent: true } } : {}) });
         }
         if (p === '/display/test' && m === 'POST') {
           return json(res, 200, { ok: true, seconds: 10 });
@@ -1033,7 +1058,7 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           if (!items) return err(res, 503, 'no_list: the list is not available on this node yet', 'hostlists_unavailable');
           return json(res, 200, { mode, items, etag: 'mock' });
         }
-        if (p === '/ipsc3' && m === 'GET') return json(res, 200, { servers: [{ id: 'ipsc3-vkdmr', name: 'VKDMR', hosts: ['ipsc3.vkdmr.com', '44.136.160.146'], talkgroups: [{ tg: 1, name: 'World Wide', slot: 1, campTimeout: 90 }, { tg: 5, name: 'News Broadcast', slot: 1, campTimeout: 300 }, { tg: 505, name: 'Example Call Channel', slot: 2, static: true, campTimeout: 90 }, { tg: 530, name: 'Example Listen Only', slot: 1, listenOnly: true, campTimeout: 90 }] }] });
+        if (p === '/ipsc3' && m === 'GET') return json(res, 200, { servers: [{ id: 'ipsc3-vkdmr', name: 'VKDMR', hosts: ['vkdmr.ipsc3.example.net'], talkgroups: [{ tg: 1, name: 'World Wide', slot: 1, campTimeout: 90 }, { tg: 5, name: 'News Broadcast', slot: 1, campTimeout: 300 }, { tg: 505, name: 'Example Call Channel', slot: 2, static: true, campTimeout: 90 }, { tg: 530, name: 'Example Listen Only', slot: 1, listenOnly: true, campTimeout: 90 }] }] });
         if (p === '/hostlists/status' && m === 'GET') return json(res, 200, hostListsStatus());
         if (p === '/hostlists/refresh' && m === 'POST') {
           if (hostListsNext > Date.now()) return err(res, 409, 'the lists were refreshed a moment ago', 'hostlists_busy');

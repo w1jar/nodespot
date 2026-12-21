@@ -143,3 +143,18 @@ test('talkgroup search: digits match the number start, exact first; words match 
   assert.equal(v('').length, tgs.length);
   assert.equal(tgSearch(tgs, '', 2).length, 2);
 });
+
+test('IPSC3 masters: one per server, host:port when the port is not 62031; another address of a server is that server', () => {
+  const items: HostItem[] = [{ value: 'vk.example.net:55555', name: 'VKDMR', address: 'vk.example.net', port: 55555, aliases: ['192.0.2.46'] }, { value: 'us.example.net', name: 'IPSC3 US', address: 'us.example.net', port: 0, aliases: ['192.0.2.48'] }];
+  const opts = masterOptions('ipsc3-masters', items);
+  assert.deepEqual(opts.map((o) => [o.value, o.name]), [['vk.example.net:55555', 'VKDMR (vk.example.net:55555)'], ['us.example.net', 'IPSC3 US (us.example.net)']]);
+  assert.equal(masterChoice('ipsc3-masters', 'us.example.net', items), 'us.example.net');
+  assert.equal(masterHint('ipsc3-masters', 'us.example.net', items), 'From the list: IPSC3 US (us.example.net)');
+  // The server's other port and its other addresses are the same server.
+  assert.equal(masterChoice('ipsc3-masters', 'us.example.net:55555', items), 'us.example.net');
+  assert.equal(masterHint('ipsc3-masters', 'us.example.net:55555', items), 'IPSC3 US, at another of its addresses.');
+  assert.equal(masterHint('ipsc3-masters', '192.0.2.46:55555', items), 'VKDMR, at another of its addresses.');
+  assert.equal(masterHint('ipsc3-masters', '192.0.2.99', items), 'Not in the list: used as typed.');
+  // Only IPSC3 servers: a DMR+ master at another port is another master.
+  assert.equal(masterChoice('dmr-other', 'us.example.net:55555', items), MASTER_OTHER);
+});

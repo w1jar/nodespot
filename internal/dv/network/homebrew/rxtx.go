@@ -32,8 +32,12 @@ func (n *Net) handleDMRD(p []byte) {
 		n.mu.Unlock()
 		return
 	}
-	if !d.Private {
-		n.voiceLocked(d.Slot, d.Dst) // IPSC3: the server still sends it, so it is linked
+	if !d.Private && d.Src != d.Dst {
+		// IPSC3: the server still sends it, so it is linked. Not the
+		// server's own prompts ("91 now linked", "91 unlinked"), which
+		// come from the talkgroup's number: the one at the link's timeout
+		// would restart it.
+		n.voiceLocked(d.Slot, d.Dst)
 	}
 	if n.mode == ctl.ModeDMR && n.statics.Known {
 		// the statics are known: a group call plays only when its

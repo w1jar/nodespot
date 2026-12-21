@@ -3,6 +3,8 @@ package dv
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -96,6 +98,33 @@ func (d def) ipsc3(env mode.Env, s mode.Settings) (mode.IPSC3Server, bool) {
 		return mode.IPSC3Server{Name: host, Hosts: []string{host}}, true
 	}
 	return mode.IPSC3Server{}, false
+}
+
+// IPSC3Of is the IPSC3 server the DMR+ connection name, with settings s,
+// logs in to (false: none, or not a DMR+ connection), as a running mode
+// decides it.
+func IPSC3Of(name string, env mode.Env, s mode.Settings) (mode.IPSC3Server, bool) {
+	d, ok := lookupDef(name)
+	if !ok {
+		return mode.IPSC3Server{}, false
+	}
+	return d.ipsc3(env, s)
+}
+
+// IPSC3Statics are the call channels of srv as statics: each on its own slot
+// on a duplex hat (TS2 when the list gives none), else on TS2 (the server
+// sends a simplex hotspot everything on TS2). The saved statics of the
+// connection are not used: IPSC3 ignores them.
+func IPSC3Statics(srv mode.IPSC3Server, duplex bool) []Static {
+	var out []Static
+	for _, t := range srv.Statics() {
+		slot := 2
+		if duplex && t.Slot == 1 {
+			slot = 1
+		}
+		out = append(out, Static{Slot: slot, TG: int(t.TG)})
+	}
+	return SortStatics(out)
 }
 
 // IsIPSC3 reports whether the mode logs in to an IPSC3 server.
@@ -231,8 +260,9 @@ func LinkLapsedNote(tg uint32) string {
 }
 
 // campCheck is housekeeping's look at the links of an IPSC3 mode, once a
-// second: the note says when the tuned talkgroup's link has lapsed, and goes
-// when it is up again.
+// second: the status lists the tunes whose link is down (LinkDown) and the
+// note says when the tuned talkgroup's link has lapsed; both go when it is
+// up again.
 func (m *Mode) campCheck(now time.Time) {
 	if !m.ipsc3 {
 		return
@@ -252,23 +282,36 @@ func (m *Mode) campCheck(now time.Time) {
 	} else if m.target != nil {
 		keys = append(keys, 0)
 	}
-	var lapsed uint32
-	if ok && m.loggedIn && !m.pending && m.tx == 0 {
+	sort.Ints(keys)
+	var downs []mode.LinkDown
+	var ups []mode.LinkUp
+	if ok && m.loggedIn && !m.pending {
 		for _, k := range keys {
-			if tg, down := m.linkDownLocked(c, k); down {
-				lapsed = tg
-				break
+			if m.tx == 0 {
+				if tg, slot, down := m.linkDownLocked(c, k); down {
+					downs = append(downs, mode.LinkDown{Slot: slot, TG: tg})
+					continue
+				}
+			}
+			if u, up := m.linkUpLocked(c, k, now); up {
+				ups = append(ups, u)
 			}
 		}
 	}
+	changed := !slices.Equal(downs, m.linkDown) || !slices.EqualFunc(ups, m.linkUp, sameLinkUp)
+	m.linkDown, m.linkUp = downs, ups
 	prev := m.campNote
 	note := ""
-	if lapsed != 0 {
-		note = LinkLapsedNote(lapsed)
+	if len(downs) > 0 {
+		note = LinkLapsedNote(downs[0].TG)
 	}
 	m.campNote = note
 	m.mu.Unlock()
 	if note == prev {
+		if changed {
+			st := m.Status()
+			m.Emit(mode.Event{Kind: mode.EventState, State: st.State, Text: st.Detail})
+		}
 		return
 	}
 	if note != "" {
@@ -295,20 +338,56 @@ func (m *Mode) campTimeouts(n network.Network) {
 
 // linkDownLocked reports whether the tune on rx index k (0: the mode's one
 // tune) is a dynamic talkgroup the server has no link to now, as far as the
-// client c knows: the link lapsed, or another talkgroup took it.
-func (m *Mode) linkDownLocked(c network.Camper, k int) (tg uint32, down bool) {
+// client c knows: the link lapsed, or another talkgroup took it. slot is
+// the tune's timeslot.
+func (m *Mode) linkDownLocked(c network.Camper, k int) (tg uint32, slot int, down bool) {
 	nt, ok := m.tuneKeyLocked(k)
 	if !ok || nt.Private || mode.IPSC3Special(nt.TG) || m.staticsLocked().Has(nt.Slot, nt.TG) {
-		return 0, false
+		return 0, 0, false
+	}
+	slot = nt.Slot
+	if k != 0 {
+		slot = k
+	}
+	if ctg, live := c.Camp(slot); ctg != nt.TG || !live {
+		return nt.TG, slot, true
+	}
+	return 0, 0, false
+}
+
+// linkHold is how recent the last voice on a link must be for a call to
+// hold it: voice frames come every 60 ms, so a link refreshed this lately
+// is in a call. Its drop time is then not sent: it moves with each frame.
+const linkHold = 1500 * time.Millisecond
+
+// linkUpLocked is the link of the tune on rx index k (as linkDownLocked)
+// while it is up: when it drops with no more voice, or held by a call.
+func (m *Mode) linkUpLocked(c network.Camper, k int, now time.Time) (mode.LinkUp, bool) {
+	cc, ok := c.(network.CampClock)
+	if !ok {
+		return mode.LinkUp{}, false
+	}
+	nt, ok := m.tuneKeyLocked(k)
+	if !ok || nt.Private || mode.IPSC3Special(nt.TG) || m.staticsLocked().Has(nt.Slot, nt.TG) {
+		return mode.LinkUp{}, false
 	}
 	slot := nt.Slot
 	if k != 0 {
 		slot = k
 	}
-	if ctg, live := c.Camp(slot); ctg != nt.TG || !live {
-		return nt.TG, true
+	tg, until, window := cc.CampUntil(slot)
+	if tg != nt.TG || !until.After(now) {
+		return mode.LinkUp{}, false
 	}
-	return 0, false
+	u := mode.LinkUp{Slot: slot, TG: tg, Seconds: int(window.Round(time.Second) / time.Second)}
+	if m.tx == 0 && until.Sub(now) <= window-linkHold {
+		u.Until = until.UTC().Truncate(time.Second)
+	}
+	return u, true
+}
+
+func sameLinkUp(a, b mode.LinkUp) bool {
+	return a.Slot == b.Slot && a.TG == b.TG && a.Seconds == b.Seconds && a.Until.Equal(b.Until)
 }
 
 // LinkDown reports whether target t is the mode's tune and an IPSC3
@@ -329,6 +408,6 @@ func (m *Mode) LinkDown(t mode.Target) bool {
 	if m.perSlot {
 		k = t.Slot
 	}
-	tg, down := m.linkDownLocked(c, k)
+	tg, _, down := m.linkDownLocked(c, k)
 	return down && strconv.FormatUint(uint64(tg), 10) == strings.TrimSpace(t.ID)
 }

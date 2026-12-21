@@ -44,7 +44,7 @@
   import { MIC_HREF } from '../lib/tuning';
   import { rfPct } from '../lib/mmdvm';
   import { tiles } from '../lib/tiles.svelte';
-  import type { Model } from '../lib/tiles';
+  import { dropsText, type Model } from '../lib/tiles';
   import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
   import { releaseAfterPointer } from '../lib/focusmode';
   import EchoCodec from './EchoCodec.svelte';
@@ -140,8 +140,8 @@
   const active = $derived(node?.active ?? '');
   const halves = $derived(slotHalves(app.nowcalling));
   const models = $derived(tiles.list);
-  let nowMs = $state(Date.now()); // ticks each second while a tile shows a call hang: the status is pushed on changes only
-  const hanging = $derived(models.some((m) => !!m.hang));
+  let nowMs = $state(Date.now()); // ticks each second while a tile shows a call hang or an IPSC3 link counting down to its drop: the status is pushed on changes only
+  const hanging = $derived(models.some((m) => !!m.hang || m.drops?.until !== undefined)); // an IPSC3 link's "drops in 1:12" counts down too
   $effect(() => {
     if (!hanging) return;
     nowMs = Date.now();
@@ -268,7 +268,7 @@
   {@const call = callOf(c)}
   {@const timer = cardTimer(call, clock.now)}
   {@const webTx = ptt.keyed && ptt.slot === c.slot}
-  {@const tone = webTx ? 'rx' : tileTone({ mode: c.mode, state: c.state, live: c.live, linked: !!c.cur || c.listening || (c.mode === 'echotest' && c.state === 'connected') })}
+  {@const tone = webTx ? 'rx' : tileTone({ mode: c.mode, state: c.state, live: c.live, linked: (!!c.cur && !c.linkDown) || c.listening || (c.mode === 'echotest' && c.state === 'connected') })}
   {@const pa = pttOf(c)}
   {@const where = c.slot ? ` on ${tsName(c.slot)}` : ''}
   {@const last = lastOf(c)}
@@ -297,12 +297,16 @@
       {@const name = ts?.tg !== undefined ? tgLabelOf(c, ts.tg) : c.name}
       <div class="flex items-start gap-1" data-testid="slot-card-target" title={c.others ? `${c.head} ${c.name} · ${c.others}` : undefined}>
         <div class="min-h-[2.8125rem] min-w-0 flex-1">
-          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}" title={c.fit && ts?.tg === undefined ? `Static ${staticsHead(c.fit, Infinity)}` : undefined}>{#if ts?.tg !== undefined}{ts.tg}{:else if c.fit}<StaticsTitle fit={c.fit} />{:else}{c.head}{/if}</p>
-          {#if c.fit && !ts}
-            <p class="text-sm text-muted"><span class="text-xs text-muted" data-testid="slot-state-text" data-state="static">Static</span></p>
-          {:else if name || ts}
-            <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{name}{#if ts}{#if name}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-state-text" data-state={ts.accent ? 'hang-connect' : ts.text === 'receiving' ? 'receiving' : 'hang'}>{#if name}·{' '}{/if}<span class="tabular-nums {ts.accent ? 'font-semibold text-accent' : ''}">{ts.text}</span></span>{/if}</p>
-          {/if}
+          <div data-testid="slot-target-text" data-link-down={c.linkDown ? 'true' : undefined}>
+            <p class="truncate {c.linkDown && !c.fit ? 'opacity-50' : ''} {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}" title={c.fit && ts?.tg === undefined ? `Static ${staticsHead(c.fit, Infinity)}` : undefined}>{#if ts?.tg !== undefined}{ts.tg}{:else if c.fit}<StaticsTitle fit={c.fit} />{:else}{c.head}{/if}</p>
+            {#if c.linkDown}
+              <p class="line-clamp-2 break-words text-sm text-warn" data-testid="slot-link-down">{c.downLabel} · link dropped · <button type="button" class="font-semibold underline underline-offset-2 hover:text-fg disabled:opacity-50" disabled={!!slotUi.busy} data-testid="slot-relink" title="Link {c.cur}{where} again" aria-label="Link {c.cur}{where} again" onclick={c.relink}>Relink {c.cur}</button></p>
+            {:else if c.fit && !ts}
+              <p class="text-sm text-muted"><span class="text-xs text-muted" data-testid="slot-state-text" data-state="static">Static</span></p>
+            {:else if name || ts || c.drops}
+              <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{name}{#if ts}{#if name}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-state-text" data-state={ts.accent ? 'hang-connect' : ts.text === 'receiving' ? 'receiving' : 'hang'}>{#if name}·{' '}{/if}<span class="tabular-nums {ts.accent ? 'font-semibold text-accent' : ''}">{ts.text}</span></span>{/if}{#if c.drops}{#if name || ts}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-link-drops">{#if name || ts}·{' '}{/if}drops in <span class="tabular-nums">{dropsText(c.drops, nowMs)}</span></span>{/if}</p>
+            {/if}
+          </div>
         </div>
         {#if c.unlink}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}

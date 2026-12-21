@@ -38,24 +38,27 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- Nextion screen: a **Listening hang (seconds)** setting in the display settings (`hangSeconds`, 1 to 600). It sets how long a call stays on the screen with "Listening" after it ends, before the idle page.
-- SHARI and other SA818 boards: the **SA818 serial port** setting (Settings, Station, Radio) is now shown for the SHARI USB and SHARI PiHat too, not only the generic SA818 board, and **Other device…** takes a device path such as `/dev/ttyUSB1`, for a node where the automatic choice finds the wrong serial adapter. A Nextion screen on the same port as the radio module is refused.
-- Settings, Station now has a **Display** tab, after Audio. It has the display card that was under Station > Radio and, under it, a new **Nextion pages** card: a button for each mode (D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and the other modes) shows the page of the Nextion layout its calls go to and the text box for each field of the call: the caller line, the callsign, the name and first name, the address and the city, state, country and country code, the destination, the talk group name, the mode name, and for DMR the talker alias and the TS1 boxes. The defaults are the boxes nodespot already used for the chosen layout. Each mode has its own Reset, and **Reset to defaults** resets them all. Only modes that differ from the defaults are saved (`station.display.nextion.pages`).
-- Status display: a caller the radioid.net list does not know (most YSF, P25, NXDN, M17 and EchoLink callers) now gets the name, first name, city, state and country from the hamdb.org callsign cache the web app keeps, the same answers Now calling shows. The node only reads the cache (`-hamdb`, on by default) and never asks hamdb.org itself; an answer that arrives during a call shows within about 10 s. With "Look up callsigns on hamdb.org" off, the display names no one from it.
-- DMR+ connections: IPSC3 servers (VKDMR, IPSC3 ZL, UK, US and FreeDMR-UK), with a preset for each in **Add mode**. A connection is IPSC3 when its master is a known IPSC3 server, or when the new advanced *Server software* setting says so. The node links a talkgroup for you with a short key-up when you tune it, and again before you talk on it when the server has dropped the link, so talkgroups work as on DMR+. It never relinks on its own, so the server's "linked" announcement is not repeated; the card says when a link has timed out. Each network's call channel (505 on VKDMR) shows as a static talkgroup, TG 400 unlinks, and the tuner names the server's talkgroups and refuses one the server does not have. The server list and talkgroups come from the IPSC3 directory, downloaded with the host lists, and are served at `GET /api/ipsc3`. The IPSC3 login options ForceDMO, TalkerAlias, ScanInclude and ScanExclude can be typed in *Extra network options*; the dashboard token has its own advanced setting, *IPSC3 dashboard token*, kept secret like a password (write-only, left out of backups without passwords, redacted in the log); a token already typed in *Extra network options* is moved to it. TG 777 (scan) is not supported yet. See docs/DV.md, "IPSC3 servers".
+- IPSC3 connections (VKDMR, IPSC3 ZL, UK, US and FreeDMR-UK).
+- FreeSTAR connection in Add mode.
+- Display tab under Settings > Station, where you set which Nextion page and boxes each mode uses.
+- Nextion: a setting for how long "Listening" stays on the screen.
+- SHARI: you can choose the SA818 serial port.
+- Status display: name and location for YSF, P25, NXDN, M17 and EchoLink callers, from the hamdb.org cache.
+- Nextion: the talker alias can go on any mode's page.
 
 ### Changed
 
-- Nextion screen: "Listening" now stays 20 s after a call by default, as MMDVMHost's hang does, instead of 2 s. A layout's own scripts (last heard lines, flags) have more time to act on it. It still only changes the screen and never keys the radio.
-- Nextion screen: M17, AllStar and EchoLink calls now go to their own `M17`, `ASL` and `ECL` pages (`t0` the caller, `t1` the destination: the reflector, the AllStar node or the EchoLink node), as in layouts that have those pages. Before, they used the `YSF` page with the mode's name in `t1`. With a layout that has no such pages, point those modes at `YSF` in **Nextion pages** (Settings, Station, Display).
-- Nextion screen: P25 and NXDN calls now show the talk group in `t1` ("TG10200"). Before, the box was left empty.
-- Nextion screen: a text box is now sent its whole text, up to 64 characters, and the layout's box cuts it at its own length. Before, nodespot cut the name at 24 characters, the callsign at 10 and other fields at 12 to 24, so a layout with a longer or two-line box still showed only that much.
-- An EchoLink link (`-L`), repeater (`-R`) or conference (`*NAME*`) is no longer named after its owner in Now calling, Last heard, the talker and the status display: whoever talks through it is someone else. A plain EchoLink callsign (one person on a PC or a phone) is still looked up. An AllStar node is not looked up as a person either; the status display shows the node's own listing (see Fixed).
+- Nextion: "Listening" now stays 20 s after a call (was 2 s).
+- Nextion: M17, AllStar and EchoLink calls go to their own pages (M17, ASL, ECL). If your layout has no such pages, set those modes to YSF in Nextion pages.
+- Nextion: P25 and NXDN show the talk group.
+- Nextion: names are no longer cut short; the screen's box sets the length.
+- EchoLink links and AllStar nodes are no longer looked up as if they were people.
 
 ### Fixed
 
-- Status display, AllStar: a call now shows the keyed node's callsign (from the AllStar node list the web app downloads) on the caller line, and its description and location as the name and place. Before, the caller line and the destination both showed the node number. The destination stays the node number. The node reads the list (`-astdb`) and never downloads it.
-- DMR networks on a duplex hat: a key-up with no talkgroup on a slot with nothing tuned is refused. Before, it went out on that slot with the other slot's talkgroup.
+- AllStar status display shows the node's callsign instead of its number twice.
+- DMR on duplex hats: a key-up on a slot with nothing tuned no longer uses the other slot's talk group.
+- Nextion, AllStar and EchoLink: the first-name box no longer shows the callsign.
 
 ## [1.7.16] - 2026-12-19
 

@@ -39,7 +39,7 @@ The VK and ZL addresses are HAMNET (44/8); the node knows a server by its host n
 
 ## Owner decisions
 
-1. **Several named connections.** IPSC3 servers are DMR+ connections like any other, with a preset for each server, so an operator can add several and name them (16 connections at most, as for DMR+).
+1. **Several named connections, one per server.** IPSC3 servers are DMR+ connections like any other, added with **IPSC3 connection** in **Add mode**, which picks the server, so an operator can add several and name them (16 connections at most, as for DMR+). A node never has two connections to the same IPSC3 server: the picker greys out a server that has one, and the node refuses a second one when it is added or when a connection's master is changed to that server's address (any of its host names or addresses, any port).
 2. **Linking is done by the node, so everything works as on DMR+.** The node sends the link key-up itself. It does not wait for the server's "now linked" announcement, which would add too much delay before the operator talks.
 3. **No background relinking.** Each link replays "now linked", so the node never relinks on a timer to keep a link up.
 4. **TG 777 scan is left for later**, and so are `ScanInclude` and `ScanExclude`.

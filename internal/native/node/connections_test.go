@@ -169,3 +169,79 @@ func TestDialPlanDynamicConnections(t *testing.T) {
 		t.Errorf("9020 -> %q %v", n, ok)
 	}
 }
+
+// One connection per IPSC3 server: a second one is refused when added and
+// when a connection's address is changed to another's server, by any of
+// the server's addresses.
+func TestOneConnectionPerIPSC3Master(t *testing.T) {
+	e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{Split: true}, nil, twoConnections("m.example.net", "uk.ipsc3.net:55555"))
+	if _, err := e.AddConnection(dv.PresetIPSC3UK, ""); !errors.Is(err, ErrIPSC3Master) || !strings.Contains(err.Error(), `IPSC3 UK already has the connection "FreeSTAR"`) {
+		t.Fatalf("second UK: %v", err)
+	}
+	zl, err := e.AddConnection(dv.PresetIPSC3ZL, "")
+	if err != nil {
+		t.Fatalf("ZL: %v", err)
+	}
+	if _, err := e.AddConnection(dv.PresetIPSC3ZL, "ZL again"); !errors.Is(err, ErrIPSC3Master) {
+		t.Errorf("second ZL: %v", err)
+	}
+	if ci := connInfo(e.Config(), connB); ci == nil || ci.Master != dv.PresetIPSC3UK {
+		t.Errorf("conn info %+v", ci)
+	}
+	if ci := connInfo(e.Config(), connA); ci == nil || ci.Master != "" {
+		t.Errorf("conn info %+v", ci)
+	}
+	// connA moving to the UK server (another of its addresses) is refused;
+	// connB keeps its own server on another port, and connA may use VKDMR.
+	save := func(id, addr string) error {
+		s := e.Config().Modes[id]
+		s.Values = map[string]string{dv.KeyDMRID: "1234567", dv.KeyPassword: "x", dv.KeyAddress: addr}
+		return e.SaveMode(id, s)
+	}
+	if err := save(connA, "172.237.116.153:55555"); !errors.Is(err, ErrIPSC3Master) {
+		t.Errorf("connA to UK: %v", err)
+	}
+	if err := save(connA, "zl.ipsc3.net"); !errors.Is(err, ErrIPSC3Master) || !strings.Contains(err.Error(), zl.Name) {
+		t.Errorf("connA to ZL: %v", err)
+	}
+	if err := save(connB, "uk.ipsc3.net"); err != nil {
+		t.Errorf("connB on its own server: %v", err)
+	}
+	if err := save(connA, "ipsc3.vkdmr.com:55555"); err != nil {
+		t.Errorf("connA to VKDMR: %v", err)
+	}
+}
+
+// An IPSC3 connection's master is picked from the IPSC3 servers, a DMR+
+// connection's from the DMR+ masters.
+func TestIPSC3ConnectionMasterList(t *testing.T) {
+	e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{Split: true}, nil, twoConnections("m.example.net", "us.ipsc3.net"))
+	lists := map[string]string{}
+	for _, mi := range e.Modes() {
+		for _, f := range mi.Fields {
+			if f.Key == dv.KeyAddress {
+				lists[mi.Name] = f.HostList
+			}
+		}
+	}
+	if lists[connA] != mode.HostListDMROther || lists[connB] != mode.HostListIPSC3 {
+		t.Errorf("master lists %v", lists)
+	}
+}
+
+// A config that already has two connections to one IPSC3 server loads, and
+// either can still be edited on that server; only new duplicates are refused.
+func TestIPSC3DuplicateConfigLoads(t *testing.T) {
+	e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{Split: true}, nil, twoConnections("uk.ipsc3.net", "uk.ipsc3.net:55555"))
+	if len(e.Config().Connections) != 2 {
+		t.Fatalf("connections %+v", e.Config().Connections)
+	}
+	s := e.Config().Modes[connB]
+	s.Values = map[string]string{dv.KeyDMRID: "1234567", dv.KeyPassword: "y", dv.KeyAddress: "172.237.116.153:55555"}
+	if err := e.SaveMode(connB, s); err != nil {
+		t.Errorf("edit on its own server: %v", err)
+	}
+	if _, err := e.AddConnection(dv.PresetIPSC3UK, "third"); !errors.Is(err, ErrIPSC3Master) {
+		t.Errorf("third UK: %v", err)
+	}
+}

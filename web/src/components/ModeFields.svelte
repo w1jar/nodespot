@@ -5,7 +5,7 @@
   import { app } from '../lib/store.svelte';
   import { isSplit } from '../lib/hatsplit';
   import { asText, callsignWarning, fieldApplies, fieldShown, optionText, splitSlotNote, stationHint, stationValue, visibleFields, type StationValues } from '../lib/modes';
-  import { masterHint, masterListNote, masterOptions, masterPick, masterSearch, type MasterOption } from '../lib/hostlists';
+  import { masterHint, masterListNote, masterOptions, masterPick, masterSearch, type MasterKind, type MasterOption } from '../lib/hostlists';
   import NodePicker from './NodePicker.svelte';
   import type { HostItem, ModeInfo } from '../lib/types';
   import Confirm from './Confirm.svelte';
@@ -37,7 +37,7 @@
     }
   });
   function pickMaster(f: (typeof fields)[number], o: MasterOption) {
-    const ch = masterPick(f.hostList as 'bm' | 'dmr-other', o.item, draft, !!mode.secretsSet?.password);
+    const ch = masterPick(f.hostList as MasterKind, o.item, draft, !!mode.secretsSet?.password);
     draft[f.key] = ch.address;
     if (ch.password !== undefined) draft.password = ch.password;
   }
@@ -71,7 +71,7 @@
       {:else if (f.kind === 'password' || f.secret)}
         <input id={id(f.key)} class="input" type="password" autocomplete="new-password" bind:value={draft[f.key]} placeholder={mode.secretsSet?.[f.key] ? 'set' : ''} required={f.required && !mode.secretsSet?.[f.key]} />
       {:else if f.hostList && lists[f.hostList]?.length}
-        {@const kind = f.hostList as 'bm' | 'dmr-other'}
+        {@const kind = f.hostList as MasterKind}
         {@const items = lists[f.hostList] ?? []}
         {@const opts = masterOptions(kind, items)}
         {@const hint = masterHint(kind, draft[f.key] ?? '', items)}

@@ -25,14 +25,14 @@
 
   type Fd = (typeof NEXTION_FIELDS)[number];
   const byKey = (keys: NextionField[]) => keys.map((k) => NEXTION_FIELDS.find((x) => x.key === k) as Fd);
-  // The fields in groups, as the form shows them. Only DMR has the talker alias and the TS1 group.
+  // The fields in groups, as the form shows them. Only DMR has the TS1 group; the talker alias is on every mode.
   const GROUPS: { label: string; fields: Fd[]; dmr?: boolean }[] = [
     { label: 'Caller', fields: byKey(['caller', 'callsign', 'name', 'first']) },
     { label: 'Address', fields: byKey(['place', 'city', 'state', 'country', 'countryCode']) },
     { label: 'Call', fields: byKey(['dest', 'tgName', 'mode', 'alias']) },
     { label: 'TS1 (the second slot of a duplex hat)', fields: byKey(['caller1', 'first1', 'dest1', 'alias1']), dmr: true },
   ];
-  const shown = (fd: Fd, mode: string) => mode === 'dmr' || !('dmr' in fd || 'ts1' in fd);
+  const shown = (fd: Fd, mode: string) => mode === 'dmr' || !('ts1' in fd);
   const LAYOUT_NAMES: Record<string, string> = { standard: 'standard', l2: 'L2', l3: 'L3' };
 
   async function load() {

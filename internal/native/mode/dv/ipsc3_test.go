@@ -127,6 +127,7 @@ type campNet struct {
 	live    bool
 	statics network.Statics
 	to      func(uint32) time.Duration
+	until   time.Time // CampUntil's drop time; zero: CampUntil reports no link
 }
 
 func (n *campNet) SetCampTimeouts(f func(uint32) time.Duration) { n.mu.Lock(); n.to = f; n.mu.Unlock() }
@@ -135,6 +136,15 @@ func (n *campNet) Camp(slot int) (uint32, bool) {
 	defer n.mu.Unlock()
 	return n.camp[slot], n.live
 }
+func (n *campNet) CampUntil(slot int) (uint32, time.Time, time.Duration) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.until.IsZero() {
+		return 0, time.Time{}, 0
+	}
+	return n.camp[slot], n.until, 88 * time.Second
+}
+func (n *campNet) setUntil(u time.Time)          { n.mu.Lock(); n.until = u; n.mu.Unlock() }
 func (n *campNet) setLive(v bool)                { n.mu.Lock(); n.live = v; n.mu.Unlock() }
 func (n *campNet) SetStatics(st network.Statics) { n.mu.Lock(); n.statics = st; n.mu.Unlock() }
 func (n *campNet) OnUnwanted(func(int, uint32))  {}
@@ -271,8 +281,14 @@ func TestIPSC3LinkLapsedNote(t *testing.T) {
 	waitFor(t, "connected", func() bool { return m.Status().State == mode.StateConnected })
 	n.setLive(false)
 	waitFor(t, "lapsed note", func() bool { return m.Status().Note == LinkLapsedNote(3120) })
+	if ld := m.Status().LinkDown; len(ld) != 1 || ld[0].TG != 3120 || ld[0].Slot != 0 {
+		t.Errorf("linkDown %+v, want TG 3120 on the default slot", ld)
+	}
 	n.setLive(true)
 	waitFor(t, "note gone", func() bool { return m.Status().Note == "" })
+	if ld := m.Status().LinkDown; ld != nil {
+		t.Errorf("linkDown %+v after the relink", ld)
+	}
 	if got := targetID(m); got != "3120" {
 		t.Errorf("target %q: the tune lapsed with its link", got)
 	}
@@ -326,5 +342,61 @@ func TestIPSC3TalkgroupSlot(t *testing.T) {
 	}
 	if tu := recvT(t, n.tunes, "tune"); tu.Slot != 2 {
 		t.Errorf("tune %+v: the slot asked for was not kept", tu)
+	}
+}
+
+// The mode list gives an IPSC3 connection the server's call channel as its
+// static (not the saved statics, which IPSC3 ignores): TS2 on a simplex hat,
+// its own slot on a duplex one. A plain DMR+ master is no IPSC3 server.
+func TestIPSC3StaticsOf(t *testing.T) {
+	env := mode.Env{IPSC3: func(host string) (mode.IPSC3Server, bool) {
+		if host != "us.ipsc3.net" {
+			return mode.IPSC3Server{}, false
+		}
+		return mode.IPSC3Server{ID: "ipsc3-us", Hosts: []string{"us.ipsc3.net"}, Talkgroups: []mode.IPSC3Talkgroup{{TG: 91, Slot: 1}, {TG: 3100, Slot: 1, Static: true}}}, true
+	}}
+	s := mode.Settings{Values: map[string]string{KeyDMRID: "1234567", KeyAddress: "us.ipsc3.net:62031", KeyStatics: "2:3120"}}
+	srv, ok := IPSC3Of("dmr:us", env, s)
+	if !ok {
+		t.Fatal("no IPSC3 server for us.ipsc3.net")
+	}
+	if got := IPSC3Statics(srv, false); len(got) != 1 || got[0] != (Static{Slot: 2, TG: 3100}) {
+		t.Errorf("simplex statics %v, want TG 3100 on TS2", got)
+	}
+	if got := IPSC3Statics(srv, true); len(got) != 1 || got[0] != (Static{Slot: 1, TG: 3100}) {
+		t.Errorf("duplex statics %v, want TG 3100 on TS1", got)
+	}
+	s.Values[KeyAddress] = "192.0.2.10:62031"
+	if _, ok := IPSC3Of("dmr:us", env, s); ok {
+		t.Error("a plain DMR+ master is taken for IPSC3")
+	}
+}
+
+// A linked talkgroup's status says when its link drops: not while a call
+// holds it (voice in the last moment), the drop time once the call is over,
+// nothing once it is down.
+func TestIPSC3LinkUp(t *testing.T) {
+	m, n, _ := startIPSC3Mode(t, ipsc3Env(testIPSC3), ipsc3Vals(nil))
+	if err := m.Connect(context.Background(), mode.Target{ID: "3120"}); err != nil {
+		t.Fatal(err)
+	}
+	recvT(t, n.tunes, "tune")
+	waitFor(t, "connected", func() bool { return m.Status().State == mode.StateConnected })
+	now := time.Now()
+	n.setUntil(now.Add(90 * time.Second)) // voice at the check
+	m.campCheck(now.Add(2 * time.Second))
+	if lu := m.Status().LinkUp; len(lu) != 1 || lu[0].TG != 3120 || !lu[0].Until.IsZero() || lu[0].Seconds != 88 {
+		t.Fatalf("linkUp %+v during a call, want TG 3120 held, 88 s", lu)
+	}
+	until := now.Add(60 * time.Second)
+	n.setUntil(until)
+	m.campCheck(now.Add(4 * time.Second))
+	if lu := m.Status().LinkUp; len(lu) != 1 || !lu[0].Until.Equal(until.UTC().Truncate(time.Second)) {
+		t.Fatalf("linkUp %+v after the call, want until %v", lu, until)
+	}
+	n.setLive(false)
+	m.campCheck(now.Add(6 * time.Second))
+	if st := m.Status(); st.LinkUp != nil || len(st.LinkDown) != 1 {
+		t.Errorf("down link: linkUp %+v, linkDown %+v", st.LinkUp, st.LinkDown)
 	}
 }

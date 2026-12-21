@@ -166,8 +166,9 @@ test('Nextion pages: each rule', () => {
   assert.match(bad((f) => { f.p25.dest = 'a b'; }), /destination box/);
   assert.match(bad((f) => { f.p25.name = 'n'.repeat(30); }), /name box/);
   assert.match(bad((f) => { f.allstar.dest = 't0'; }), /AllStar: the box t0 is both the caller line and the destination box/);
-  assert.match(bad((f) => { f.nxdn.caller1 = 't5'; }), /only DMR has the talker alias and TS1/);
-  assert.match(bad((f) => { f.ysf.alias = 't5'; }), /only DMR/);
+  assert.match(bad((f) => { f.nxdn.caller1 = 't5'; }), /only DMR has the TS1/);
+  assert.equal(bad((f) => { f.ysf.alias = 't5'; f.allstar.alias = 't3'; }), ''); // the talker alias goes on any mode's page
+  assert.match(bad((f) => { f.ysf.alias = 't0'; }), /YSF: the box t0 is both/);
   assert.match(bad((f) => { f.p25.countryCode = 't 2'; }), /country code box/);
   assert.match(bad((f) => { f.dmr.caller1 = ''; f.dmr.dest1 = ''; f.dmr.alias1 = 't8'; }), /need a TS1 caller line/);
   assert.match(bad((f) => { f.dmr.caller1 = ''; }), /need a TS1 caller line/);

@@ -267,6 +267,41 @@ func TestIPSC3RelinkAfterLogin(t *testing.T) {
 	}
 }
 
+// The server's own prompts come from the talkgroup's number ("3120 now
+// linked", "3120 unlinked") and do not keep the link: the one it plays when
+// the link times out must not restart the link's timer. A call from someone
+// else on the talkgroup does.
+func TestIPSC3ServerPromptKeepsNoLink(t *testing.T) {
+	m := newMaster(t)
+	n, s, clk := startIPSC3(t, m, nil)
+	n.SetCampTimeouts(func(uint32) time.Duration { return 90 * time.Second })
+	if err := n.Tune(context.Background(), ctl.Target{TG: 3120}); err != nil {
+		t.Fatal(err)
+	}
+	keyUpDone(t, m, 0, 3120)
+	sendCallFrom(m, 2, 20, 3120, 3120, 3, true) // "now linked"
+	waitFor(t, "prompt", func() bool { return s.nEnd() == 1 })
+	_, until, window := n.CampUntil(2)
+	if window != 88*time.Second {
+		t.Errorf("window %v, want 88 s (90 s less the margin)", window)
+	}
+	clk.add(87 * time.Second)
+	sendCallFrom(m, 2, 21, 3120, 3120, 3, true) // "unlinked"
+	waitFor(t, "prompt", func() bool { return s.nEnd() == 2 })
+	clk.add(2 * time.Second)
+	if _, live := n.Camp(2); live {
+		t.Fatal("the server's prompt kept the link")
+	}
+	sendCall(m, 2, 22, 3120, 3, true)
+	waitFor(t, "call", func() bool { return s.nEnd() == 3 })
+	if _, live := n.Camp(2); !live {
+		t.Fatal("a call on the talkgroup did not bring the link back")
+	}
+	if tg, u, _ := n.CampUntil(2); tg != 3120 || !u.After(until) {
+		t.Errorf("CampUntil %d %v: the call did not move the drop time on from %v", tg, u, until)
+	}
+}
+
 // The server's link timeout of a talkgroup is used when told.
 func TestIPSC3CampTimeouts(t *testing.T) {
 	m := newMaster(t)

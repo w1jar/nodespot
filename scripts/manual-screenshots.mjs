@@ -11,6 +11,8 @@
 //   node scripts/manual-screenshots.mjs parrot   (only the Parrot tile: mode-parrot)
 //   node scripts/manual-screenshots.mjs rxtune   (only the receive tuner: mmdvm-rxtune)
 //   node scripts/manual-screenshots.mjs ber      (only the live BER on the tile: mmdvm-ber)
+//   node scripts/manual-screenshots.mjs linkdown (only the IPSC3 tile: ipsc3-linkup, ipsc3-linkdown)
+//   node scripts/manual-screenshots.mjs v1717    (only the 1.7.17 pictures: display-card, nextion-pages, modes-add, connection-ipsc3, radio-interface)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 2000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -104,7 +106,7 @@ const browser = await chromium.launch();
 const servers = [];
 try {
   // ---- Secure page (Settings, System): the HTTPS card with the certificate's fingerprint (placeholder data from the mock).
-  {
+  if (!process.argv[2] || process.argv[2] === 'https') {
     const sp = await mock(); servers.push(sp);
     const p = await newPage(browser, sp.url);
     await sleep(1200); await login(p);
@@ -112,6 +114,62 @@ try {
     await save(section(p, 'HTTPS'), 'https');
     await p.context().close();
     if (process.argv[2] === 'https') throw ONLY_DONE;
+  }
+
+  // ---- An IPSC3 connection's tile (MOCK_LINKDOWN): counting down to the link's drop (=up), and after it dropped (=1): the call channel with
+  // the yellow "link dropped · Relink 91" line.
+  if (!process.argv[2] || process.argv[2] === 'linkdown') {
+    for (const [env, sel, name] of [['up', 'slot-link-drops', 'ipsc3-linkup'], ['1', 'slot-link-down', 'ipsc3-linkdown']]) {
+      const sl = await mock({ MOCK_LINKDOWN: env }); servers.push(sl);
+      const p = await newPage(browser, sl.url);
+      await sleep(1200); await login(p);
+      await go(p, sl.url, '/', 2500);
+      await p.waitForSelector(`[data-testid=${sel}]`, { timeout: 15000 });
+      await p.waitForFunction(() => !document.querySelector('[data-testid=slot-talker][data-live]'), null, { timeout: 40000 }); // between the mock's calls
+      await sleep(300);
+      await save(p.locator('[data-testid=slot-card]').first(), name);
+      await p.context().close();
+    }
+    if (process.argv[2] === 'linkdown') throw ONLY_DONE;
+  }
+
+  // ---- 1.7.17 pictures: the Nextion display cards (MOCK_NEXTION), the Add mode picker and the IPSC3 connection form on an empty node
+  // (MOCK_EMPTY), and the radio Interface card, which now has the SA818 serial port.
+  if (process.argv[2] === 'v1717') {
+    const sn = await mock({ MOCK_NEXTION: '1' }); servers.push(sn);
+    let p = await newPage(browser, sn.url);
+    await sleep(1200); await login(p);
+    await go(p, sn.url, '/settings/station/display', 2500);
+    await p.waitForSelector('[data-testid=nextion-pages-card] [data-testid=nx-mode-btn-dmr]', { timeout: 15000 });
+    await save(p.locator('[data-testid=display-card]'), 'display-card');
+    await p.click('[data-testid=nx-mode-btn-dmr]');
+    await sleep(500);
+    await save(p.locator('[data-testid=nextion-pages-card]'), 'nextion-pages');
+    await go(p, sn.url, '/settings/station/radio');
+    await p.waitForSelector('text=SA818 serial port', { timeout: 15000 });
+    await p.locator('select:has(option[value=other])').selectOption(''); // the automatic port, not saved (the mock's saved path is an odd one)
+    await sleep(400);
+    await save(section(p, 'Interface'), 'radio-interface');
+    await p.context().close();
+
+    const se = await mock({ MOCK_EMPTY: '1' }); servers.push(se);
+    p = await newPage(browser, se.url, 1280, 1100);
+    await sleep(1200); await login(p);
+    await go(p, se.url, '/', 2500);
+    await p.click('[data-testid=slot-stop]');
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForSelector('[data-testid=modes-empty]', { timeout: 15000 });
+    await p.click('[data-testid=add-mode]');
+    await p.waitForSelector('dialog[data-testid=add-mode-dialog][open]');
+    await sleep(500);
+    await save(p.locator('dialog[data-testid=add-mode-dialog]'), 'modes-add');
+    await p.click('[data-testid=add-mode-ipsc3]');
+    await p.waitForSelector('[data-testid=add-connection-form] option', { state: 'attached', timeout: 15000 });
+    await sleep(500);
+    console.log('IPSC3 options:', JSON.stringify(await p.$$eval('#ac-preset option', (o) => o.map((x) => ({ text: x.textContent.trim(), disabled: x.disabled })))));
+    await save(p.locator('[data-testid=add-connection-form]'), 'connection-ipsc3');
+    await p.context().close();
+    throw ONLY_DONE;
   }
 
   // ---- Beacon set up (MOCK_BEACON): its tuner, with the room list's names and places.

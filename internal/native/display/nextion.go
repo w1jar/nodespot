@@ -294,7 +294,13 @@ func nxFields(c NextionConfig, m NextionPage, call Call, kind, dir, line string,
 		if f := nxText(nxFirst(call), nxMaxText); f != "" {
 			text += " " + f
 		}
-		out = append(out, nxAlias(c, alias, dir, text, act("alias", alias))...)
+		if kind != NxDMR {
+			// Another mode's page: the same text, without the DMR box's
+			// color and font, which MMDVMHost sets only on DMR.
+			out = append(out, nxSet(alias, dir+" "+text, act("alias", alias)))
+		} else {
+			out = append(out, nxAlias(c, alias, dir, text, act("alias", alias))...)
+		}
 	}
 	return out
 }
@@ -465,10 +471,13 @@ func nxFresh(c NextionConfig, call Call, sent map[string]string) map[string]stri
 }
 
 // nxFirst is the caller's first name: the list's, or the first word of the
-// name the network sent.
+// name the network sent (not of a station's name, see Call.Station).
 func nxFirst(call Call) string {
 	if call.First != "" {
 		return call.First
+	}
+	if call.Station {
+		return "" // a node's or link's name: its first word is no first name
 	}
 	if f := strings.Fields(call.Name); len(f) > 0 {
 		return f[0]
