@@ -524,6 +524,7 @@ const modeList = () => MODES.map((d) => ({
   fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {},
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
   ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name] } : {}),
+  ...(linkDownMock && d.name === 'dmr' ? { statics: [{ slot: 2, group: 3100 }] } : {}), // the IPSC3 server's call channel
   ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),
   ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.unlinked ? { unlinked: true } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, ...(d.name === bgMode() ? { background: true } : {}), status: d.name === bgMode() ? bgStatus(d.name) : split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),
 }));

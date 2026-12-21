@@ -526,7 +526,12 @@ func ambe(i byte) dmr.AMBE { return dmr.AMBE{i, i + 1, i + 2, i + 3, i + 4, i + 
 
 // sendCall plays a call from the master towards the client.
 func sendCall(m *fakeMaster, slot int, stream uint32, tg uint32, nframes int, terminate bool) {
-	tx := dmr.NewTX(dmr.TXConfig{Src: 1234567, Dst: tg, CC: 1})
+	sendCallFrom(m, slot, stream, 1234567, tg, nframes, terminate)
+}
+
+// sendCallFrom is sendCall from source ID src.
+func sendCallFrom(m *fakeMaster, slot int, stream, src, tg uint32, nframes int, terminate bool) {
+	tx := dmr.NewTX(dmr.TXConfig{Src: src, Dst: tg, CC: 1})
 	var fs []dmr.TXFrame
 	fs = append(fs, tx.Start()...)
 	for i := 0; i < nframes; i++ {
@@ -536,7 +541,7 @@ func sendCall(m *fakeMaster, slot int, stream uint32, tg uint32, nframes int, te
 		fs = append(fs, tx.End()...)
 	}
 	for i, f := range fs {
-		d := dmrd{Seq: byte(i), Src: 1234567, Dst: tg, Repeater: testRID, Slot: slot, FrameTyp: int(f.FrameType),
+		d := dmrd{Seq: byte(i), Src: src, Dst: tg, Repeater: testRID, Slot: slot, FrameTyp: int(f.FrameType),
 			DType: int(f.DTypeVSeq), Stream: stream, Payload: f.Burst}
 		m.reply(d.marshal())
 	}

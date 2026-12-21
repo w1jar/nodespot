@@ -334,3 +334,30 @@ func TestIPSC3TalkgroupSlot(t *testing.T) {
 		t.Errorf("tune %+v: the slot asked for was not kept", tu)
 	}
 }
+
+// The mode list gives an IPSC3 connection the server's call channel as its
+// static (not the saved statics, which IPSC3 ignores): TS2 on a simplex hat,
+// its own slot on a duplex one. A plain DMR+ master is no IPSC3 server.
+func TestIPSC3StaticsOf(t *testing.T) {
+	env := mode.Env{IPSC3: func(host string) (mode.IPSC3Server, bool) {
+		if host != "us.ipsc3.net" {
+			return mode.IPSC3Server{}, false
+		}
+		return mode.IPSC3Server{ID: "ipsc3-us", Hosts: []string{"us.ipsc3.net"}, Talkgroups: []mode.IPSC3Talkgroup{{TG: 91, Slot: 1}, {TG: 3100, Slot: 1, Static: true}}}, true
+	}}
+	s := mode.Settings{Values: map[string]string{KeyDMRID: "1234567", KeyAddress: "us.ipsc3.net:62031", KeyStatics: "2:3120"}}
+	srv, ok := IPSC3Of("dmr:us", env, s)
+	if !ok {
+		t.Fatal("no IPSC3 server for us.ipsc3.net")
+	}
+	if got := IPSC3Statics(srv, false); len(got) != 1 || got[0] != (Static{Slot: 2, TG: 3100}) {
+		t.Errorf("simplex statics %v, want TG 3100 on TS2", got)
+	}
+	if got := IPSC3Statics(srv, true); len(got) != 1 || got[0] != (Static{Slot: 1, TG: 3100}) {
+		t.Errorf("duplex statics %v, want TG 3100 on TS1", got)
+	}
+	s.Values[KeyAddress] = "192.0.2.10:62031"
+	if _, ok := IPSC3Of("dmr:us", env, s); ok {
+		t.Error("a plain DMR+ master is taken for IPSC3")
+	}
+}

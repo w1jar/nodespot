@@ -100,6 +100,33 @@ func (d def) ipsc3(env mode.Env, s mode.Settings) (mode.IPSC3Server, bool) {
 	return mode.IPSC3Server{}, false
 }
 
+// IPSC3Of is the IPSC3 server the DMR+ connection name, with settings s,
+// logs in to (false: none, or not a DMR+ connection), as a running mode
+// decides it.
+func IPSC3Of(name string, env mode.Env, s mode.Settings) (mode.IPSC3Server, bool) {
+	d, ok := lookupDef(name)
+	if !ok {
+		return mode.IPSC3Server{}, false
+	}
+	return d.ipsc3(env, s)
+}
+
+// IPSC3Statics are the call channels of srv as statics: each on its own slot
+// on a duplex hat (TS2 when the list gives none), else on TS2 (the server
+// sends a simplex hotspot everything on TS2). The saved statics of the
+// connection are not used: IPSC3 ignores them.
+func IPSC3Statics(srv mode.IPSC3Server, duplex bool) []Static {
+	var out []Static
+	for _, t := range srv.Statics() {
+		slot := 2
+		if duplex && t.Slot == 1 {
+			slot = 1
+		}
+		out = append(out, Static{Slot: slot, TG: int(t.TG)})
+	}
+	return SortStatics(out)
+}
+
 // IsIPSC3 reports whether the mode logs in to an IPSC3 server.
 func (m *Mode) IsIPSC3() bool { return m.ipsc3 }
 

@@ -506,6 +506,10 @@ func (e *Engine) Modes() []ModeInfo {
 		}
 		if mode.IsDMRPlus(sp.Name) {
 			ds := dmrStatics(e.bothSlots(cfg, sp.Name, env), s)
+			if srv, ok := dv.IPSC3Of(sp.Name, env, s); ok {
+				// IPSC3: the server's call channel is the static.
+				ds.Statics = dv.IPSC3Statics(srv, ds.Duplex)
+			}
 			mi.Statics, mi.StaticsDuplex = ds.Statics, ds.Duplex
 		}
 		mi.Configured = len(mi.Missing) == 0 && mi.Error == ""

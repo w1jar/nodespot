@@ -33,7 +33,7 @@ test('listenable: needs a mode, not idle, not the other slot\'s tile', () => {
 
 test('heardKey follows mode and target of the heard tile; null when it is gone', () => {
   const a = [{ slot: 1 as const, mode: 'bm', cur: '91', head: 'TG 91' }, { slot: 2 as const, mode: 'bm', cur: '9', head: 'TG 9' }];
-  assert.equal(heardKey(a, 1), 'bm|91|TG 91');
+  assert.equal(heardKey(a, 1), 'bm|91|');
   assert.notEqual(heardKey(a, 1), heardKey([{ ...a[0], cur: '92', head: 'TG 92' }], 1));
   assert.equal(heardKey(a, 0), null);
   assert.equal(heardKey(a, -1), null);
@@ -110,6 +110,35 @@ test('IPSC3 link down: the tuned talkgroup is marked and Relink tunes it again o
   assert.deepEqual(calls, [['dmr', '3120', 2]]);
   // Another talkgroup's link is not this tile's.
   assert.equal(tileModels(inp(node([{ slot: 0, tg: 91 }]), [dmr]), a)[0].linkDown, undefined);
+});
+
+test('IPSC3 link down with a call channel: the tile is back on the static, names the timed-out talkgroup and keeps Relink and X', () => {
+  const dmr = { name: 'dmr', title: 'IPSC3 US', statics: [{ slot: 2, group: 3100 }] };
+  const unlinked: string[] = [];
+  const a = { ...acts, unlinkMode() { unlinked.push('mode'); } } satisfies TileActs;
+  const node = (linkDown?: object[]) => ({ active: 'dmr', mode: { state: 'connected', target: { id: '91' }, ...(linkDown ? { linkDown } : {}) }, radio: {} });
+  const [up] = tileModels(inp(node(), [dmr]), a);
+  assert.equal(up.head, '91');
+  assert.equal(up.listening, false);
+  const [down] = tileModels(inp(node([{ slot: 0, tg: 91 }]), [dmr]), a);
+  assert.equal(down.head, 'Static 3100');
+  assert.ok(down.fit, 'the head is the statics line');
+  assert.equal(down.listening, true);
+  assert.equal(down.linkDown, true);
+  assert.equal(down.downLabel, 'TG 91');
+  assert.equal(down.cur, '91', 'the tune is kept');
+  assert.ok(down.relink);
+  assert.equal(down.reconnect, undefined);
+  assert.equal(down.unlink?.label, 'Disconnect TG 91');
+  down.unlink?.fn();
+  assert.deepEqual(unlinked, ['mode']);
+  // Listen goes on: the heard tile's key does not change when the link times out.
+  assert.equal(heardKey([up], 0), heardKey([down], 0));
+  // Unlinked: the call channel, listening, no timed-out talkgroup.
+  const [idle] = tileModels(inp({ active: 'dmr', mode: { state: 'connected' }, radio: {} }, [dmr]), a);
+  assert.equal(idle.head, 'Static 3100');
+  assert.equal(idle.listening, true);
+  assert.equal(idle.linkDown, undefined);
 });
 
 test('linkIsDown: matches the talkgroup, and the slot of a per-slot tile', () => {
