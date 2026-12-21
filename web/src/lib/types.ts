@@ -621,6 +621,10 @@ export interface Heard {
   /** Received quality of an RF call on the hat, as fractions (0.008 is 0.8 %). */ ber?: number; loss?: number;
 }
 
+/** One talkgroup of an IPSC3 server (GET /api/ipsc3). */
+export interface IPSC3Talkgroup { tg: number; name?: string; slot?: number; /** The server's call channel: sent without a link. */ static?: boolean; /** Can be heard, not talked on. */ listenOnly?: boolean; /** Seconds a linked talkgroup stays with no voice on it (absent: unknown). */ campTimeout?: number }
+/** An IPSC3 server (GET /api/ipsc3): `hosts` are the names and addresses it is reached at, `talkgroups` are empty until the list is downloaded. */
+export interface IPSC3Server { id: string; name: string; hosts: string[]; talkgroups?: IPSC3Talkgroup[] }
 /** A reflector or master of GET /api/hostlists. */
 export interface HostItem { value: string; name: string; detail?: string; address: string; port: number; password?: string }
 export interface HostList { mode: string; items: HostItem[]; truncated?: boolean; etag: string }

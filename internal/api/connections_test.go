@@ -19,8 +19,17 @@ func TestConnectionsCRUD(t *testing.T) {
 	e := newEnv(t, opts{nodeCfg: cfg, schedules: true})
 
 	var presets []map[string]any
-	if c := e.do("admin", "GET", "/api/connections/presets", nil, &presets); c != 200 || len(presets) != 3 || presets[0]["id"] != "freestar" {
+	if c := e.do("admin", "GET", "/api/connections/presets", nil, &presets); c != 200 || len(presets) != 8 || presets[0]["id"] != "freestar" || presets[len(presets)-1]["id"] != "custom" {
 		t.Fatalf("presets: %d %v", c, presets)
+	}
+	ids := map[string]bool{}
+	for _, p := range presets {
+		ids[p["id"].(string)] = true
+	}
+	for _, id := range []string{"ipsc2", "ipsc3-vkdmr", "ipsc3-zl", "ipsc3-uk", "ipsc3-us", "ipsc3-freedmr-uk"} {
+		if !ids[id] {
+			t.Fatalf("presets: no %s in %v", id, presets)
+		}
 	}
 	var modes []node.ModeInfo
 	e.do("admin", "GET", "/api/modes", nil, &modes)

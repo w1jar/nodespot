@@ -66,6 +66,7 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("DELETE /api/radio/tone", s.authed(s.handleTestToneStop))
 	m.HandleFunc("GET /api/hostlists", s.authed(s.handleHostLists))
 	m.HandleFunc("GET /api/hostlists/status", s.authed(s.handleHostListsStatus))
+	m.HandleFunc("GET /api/ipsc3", s.authed(s.handleIPSC3))
 	m.HandleFunc("POST /api/hostlists/refresh", s.authed(s.handleHostListsRefresh))
 }
 
@@ -895,6 +896,34 @@ func (s *Server) handleTestToneStop(w http.ResponseWriter, r *http.Request, _ st
 	writeJSON(w, 200, s.nodeJSON())
 }
 
+// ipsc3Servers are the downloaded IPSC3 servers, then the built-in ones the
+// download does not have (without talkgroups).
+func (s *Server) ipsc3Servers() []mode.IPSC3Server {
+	var out []mode.IPSC3Server
+	if s.d.HostLists != nil {
+		out = s.d.HostLists.IPSC3Servers()
+	}
+	have := map[string]bool{}
+	for _, v := range out {
+		have[v.ID] = true
+	}
+	for _, k := range mode.KnownIPSC3 {
+		if !have[k.ID] {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// handleIPSC3 serves the IPSC3 servers with their talkgroups (GET
+// /api/ipsc3), for the talkgroup picker of a DMR+ connection to one.
+func (s *Server) handleIPSC3(w http.ResponseWriter, r *http.Request, _ store.User) {
+	w.Header().Set("Cache-Control", "private, max-age=300")
+	writeJSON(w, 200, struct {
+		Servers []mode.IPSC3Server `json:"servers"`
+	}{s.ipsc3Servers()})
+}
+
 // handleHostLists serves a host list for the pickers: ?mode=dmr, ysf, p25,
 // nxdn, m17, bm (the BrandMeister masters of the DMR list) or dmr-other
 // (the rest of it, without BrandMeister and TGIF).
@@ -904,7 +933,7 @@ func (s *Server) handleHostLists(w http.ResponseWriter, r *http.Request, _ store
 	if bm || other {
 		m = "dmr"
 	}
-	if !hostlists.ValidMode(m) {
+	if !hostlists.ValidMode(m) || m == hostlists.ModeIPSC3 {
 		writeErr(w, http.StatusBadRequest, "bad_request", "mode must be dmr, ysf, p25, nxdn, m17, bm or dmr-other")
 		return
 	}

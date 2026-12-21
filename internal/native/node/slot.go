@@ -42,7 +42,19 @@ func (e *Engine) withSlot(in *instance, t *mode.Target) *mode.Target {
 	case in.env.RFSlot == 1 || in.env.RFSlot == 2:
 		c.Slot = in.env.RFSlot // Timeslots: one slot only
 	case c.Slot != 1 && c.Slot != 2:
+		if ts, ok := in.m.(targetSlotter); ok {
+			if s := ts.TargetSlot(c.ID); s == 1 || s == 2 {
+				c.Slot = s // the talkgroup's own slot (IPSC3)
+				break
+			}
+		}
 		c.Slot = e.defaultSlot(in.name)
 	}
 	return &c
+}
+
+// targetSlotter is a mode that knows the slot a target belongs on (dv.Mode
+// on IPSC3: the server's list gives each talkgroup its slot).
+type targetSlotter interface {
+	TargetSlot(id string) int
 }
