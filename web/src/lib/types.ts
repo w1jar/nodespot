@@ -500,7 +500,7 @@ export interface NextionConfig {
   /** "modem" (the MMDVM hat's own port, through the modem driver) or a serial device such as /dev/ttyAMA0. */
   port?: string;
   baud?: number;
-  /** "standard", "l2" or "l3": the layout flashed on the screen. */
+  /** "standard" (G4KLX), "l2", "l3", "l3hs" (L3 at 115200 baud whatever `baud` says) or "n5nzz": the layout flashed on the screen. */
   layout?: string;
   /** 0 to 100: during a call, and while idle. */
   brightness?: number; idleBrightness?: number;

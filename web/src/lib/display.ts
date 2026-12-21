@@ -1,5 +1,5 @@
 // The display (station.display): a small I2C OLED or a Nextion screen: the settings form, what to save, and the words for its status. Pure functions;
-// DisplayCard.svelte uses them.
+// DisplayCard.svelte and NextionPages.svelte use them.
 import type { DisplayConfig, DisplayStatus, I2CDeviceCheck, I2CPrepareResult, NextionConfig, NextionPage, Station } from './types';
 
 export interface Choice { value: string; label: string; help?: string }
@@ -20,10 +20,23 @@ export const DISPLAY_TYPES: Choice[] = [
   { value: 'nextion', label: 'Nextion screen (serial)', help: 'A color touch screen with a layout you flash yourself. Not tested on hardware yet.' },
 ];
 export const NEXTION_LAYOUTS: Choice[] = [
-  { value: 'standard', label: 'Standard' },
-  { value: 'l2', label: "L2 (shows the caller's name)", help: 'Also shows the caller name.' },
-  { value: 'l3', label: 'L3 (DIY screens)', help: 'Also shows the caller name, and sends the status numbers the DIY screens use.' },
+  { value: 'standard', label: 'G4KLX', help: "MMDVMHost's original layout." },
+  { value: 'l2', label: 'ON7LDS L2', help: "Also shows the caller's name (talker alias)." },
+  { value: 'l3', label: 'ON7LDS L3', help: "Also shows the caller's details, and sends the status numbers the screen's scripts use. Most DIY screens are made for it." },
+  { value: 'l3hs', label: 'ON7LDS L3 HS', help: 'The L3 layout at 115200 baud.' },
+  { value: 'n5nzz', label: 'N5NZZ', help: "N5NZZ's L3 screen." },
 ];
+/** The speed the L3 HS layout always runs at, whatever the baud setting. */
+export const NEXTION_L3HS_BAUD = 115200;
+/** True for the layouts driven as ON7LDS L3. */
+export const isL3 = (layout: string | undefined): boolean => layout === 'l3' || layout === 'l3hs' || layout === 'n5nzz';
+/** A saved layout as the node reads it (trimmed, lower case); 'standard' when unknown or unset. */
+export const nextionLayoutOf = (v: string | undefined): string => {
+  const t = (v ?? '').trim().toLowerCase();
+  return NEXTION_LAYOUTS.some((c) => c.value === t) ? t : 'standard';
+};
+/** A layout's name; the value itself when unknown. */
+export const nextionLayoutLabel = (value: string | undefined): string => NEXTION_LAYOUTS.find((c) => c.value === value)?.label ?? value ?? '';
 export const NEXTION_BAUDS = [2400, 4800, 9600, 19200, 38400, 57600, 115200];
 export const NEXTION_PORTS = ['/dev/ttyAMA0', '/dev/ttyS0', '/dev/serial0', '/dev/ttyUSB0'];
 export const NEXTION_MODEM_PORT = 'modem';
@@ -37,7 +50,7 @@ export const MAX_IDLE_MINUTES = 1440;
 
 /** The settings as the form edits them: every field has a value; bus and idle minutes are empty while typing. */
 export interface NextionForm {
-  port: string; baud: number; layout: string; brightness: number | ''; idleBrightness: number | ''; hangSeconds: number | ''; clock: boolean;
+  port: string; baud: number; brightness: number | ''; idleBrightness: number | ''; hangSeconds: number | ''; clock: boolean;
 }
 export interface DisplayForm {
   type: string; nextion: NextionForm;
@@ -56,7 +69,6 @@ export function nextionForm(n: NextionConfig | undefined): NextionForm {
   return {
     port: (n?.port ?? '').trim(),
     baud: NEXTION_BAUDS.includes(n?.baud ?? 0) ? n!.baud! : DEFAULT_NEXTION_BAUD,
-    layout: oneOf(n?.layout, values(NEXTION_LAYOUTS), 'standard'),
     brightness: n?.brightness ?? DEFAULT_NEXTION_BRIGHTNESS,
     idleBrightness: n?.idleBrightness ?? DEFAULT_NEXTION_IDLE_BRIGHTNESS,
     hangSeconds: n?.hangSeconds ?? DEFAULT_NEXTION_HANG_SECONDS,
@@ -98,7 +110,6 @@ export function nextionError(f: DisplayForm): string {
   if (f.enabled && !port) return 'Choose the port of the Nextion screen.';
   if (port && port !== NEXTION_MODEM_PORT && !/^\/dev\/[^/\s]+$/.test(port)) return `The port must be "${NEXTION_MODEM_PORT}" or a device in /dev, such as /dev/ttyAMA0.`;
   if (!NEXTION_BAUDS.includes(n.baud)) return 'Pick the speed of the screen (9600 unless you changed it).';
-  if (!values(NEXTION_LAYOUTS).includes(n.layout)) return 'Pick the layout flashed on the screen.';
   for (const [name, v] of [['brightness', n.brightness], ['idle brightness', n.idleBrightness]] as const) {
     if (v !== '' && (!Number.isInteger(v) || v < 0 || v > 100)) return `The ${name} must be a whole number from 0 to 100.`;
   }
@@ -111,7 +122,6 @@ export function nextionConfig(n: NextionForm): NextionConfig | undefined {
   const c: NextionConfig = {};
   if (n.port.trim()) c.port = n.port.trim();
   if (n.baud !== DEFAULT_NEXTION_BAUD) c.baud = n.baud;
-  if (n.layout !== 'standard') c.layout = n.layout;
   if (n.brightness !== '' && n.brightness !== DEFAULT_NEXTION_BRIGHTNESS) c.brightness = n.brightness;
   if (n.idleBrightness !== '' && n.idleBrightness !== DEFAULT_NEXTION_IDLE_BRIGHTNESS) c.idleBrightness = n.idleBrightness;
   if (n.hangSeconds !== '' && n.hangSeconds !== DEFAULT_NEXTION_HANG_SECONDS) c.hangSeconds = n.hangSeconds;
@@ -148,11 +158,13 @@ export function withDisplay(st: Station, c: DisplayConfig | undefined): Station 
   return c ? { ...rest, display: c } : rest;
 }
 
-/** The saved display with the Nextion pages of `from` carried over: the Screen card does not edit them, so saving it keeps them. */
-export function keepNextionPages(c: DisplayConfig | undefined, from: DisplayConfig | undefined): DisplayConfig | undefined {
-  const pages = from?.nextion?.pages;
-  if (!pages || !Object.keys(pages).length) return c;
-  return { ...c, nextion: { ...c?.nextion, pages } };
+/** The saved display with the Nextion layout and pages of `from` carried over: the Display card does not edit them, so saving it keeps them. */
+export function keepNextionMap(c: DisplayConfig | undefined, from: DisplayConfig | undefined): DisplayConfig | undefined {
+  const { layout, pages } = from?.nextion ?? {};
+  const keep: NextionConfig = {};
+  if (layout) keep.layout = layout;
+  if (pages && Object.keys(pages).length) keep.pages = pages;
+  return Object.keys(keep).length ? { ...c, nextion: { ...c?.nextion, ...keep } } : c;
 }
 
 // ---- The Nextion map: which page and boxes each mode's calls go to (station.display.nextion.pages). ----
@@ -162,7 +174,7 @@ export const NEXTION_MAP_MODES: { key: string; label: string }[] = [
   { key: 'p25', label: 'P25' }, { key: 'nxdn', label: 'NXDN' }, { key: 'm17', label: 'M17' },
   { key: 'allstar', label: 'AllStar' }, { key: 'echolink', label: 'EchoLink' }, { key: 'other', label: 'Other modes' },
 ];
-/** The defaults of the standard layout; see defaultNextionPages for the L2 and L3 layouts' extra boxes. Mirrors the node. */
+/** The defaults of the standard layout; see defaultNextionPages for the other layouts' boxes. Mirrors the node. */
 export const DEFAULT_NEXTION_PAGES: Record<string, NextionPage> = {
   dstar: { page: 'DStar', caller: 't0' },
   dmr: { page: 'DMR', caller: 't2', dest: 't3', caller1: 't0', dest1: 't1' },
@@ -175,15 +187,22 @@ export const DEFAULT_NEXTION_PAGES: Record<string, NextionPage> = {
   other: { page: 'YSF', caller: 't0', mode: 't1' },
 };
 
-/** The default pages of a layout: L2 adds DMR's talker alias boxes, L3 also DMR's caller details and NXDN's callsign and name. */
+/**
+ * The default pages of a layout: L2 adds DMR's talker alias boxes, L3 also DMR's caller details and NXDN's callsign and name.
+ * L3 HS is L3; N5NZZ is L3 without DMR's callsign and TS1 boxes. Mirrors the node.
+ */
 export function defaultNextionPages(layout: string | undefined): Record<string, NextionPage> {
   const out: Record<string, NextionPage> = {};
   for (const [k, p] of Object.entries(DEFAULT_NEXTION_PAGES)) out[k] = { ...p };
-  if (layout !== 'l2' && layout !== 'l3') return out;
+  if (layout !== 'l2' && !isL3(layout)) return out;
   out.dmr = { ...out.dmr, alias: 't9', alias1: 't8' };
-  if (layout === 'l3') {
+  if (isL3(layout)) {
     out.dmr = { ...out.dmr, callsign: 't13', first: 't14', first1: 't19', city: 't15', state: 't16', country: 't17', countryCode: 't202', tgName: 't11' };
     out.nxdn = { ...out.nxdn, callsign: 't18', name: 't19' };
+  }
+  if (layout === 'n5nzz') {
+    const { callsign: _c, caller1: _c1, first1: _f1, dest1: _d1, alias1: _a1, ...dmr } = out.dmr;
+    out.dmr = dmr;
   }
   return out;
 }
@@ -269,16 +288,28 @@ export function nextionPagesConfig(f: NextionPagesForm, layout?: string): Record
   return Object.keys(out).length ? out : undefined;
 }
 
+/** The form after changing layout: a row still at `from`'s default moves to `to`'s default; a row the owner changed is kept. */
+export function relayoutPages(f: NextionPagesForm, from: string | undefined, to: string | undefined): NextionPagesForm {
+  const a = defaultNextionPages(from), b = defaultNextionPages(to), out: NextionPagesForm = {};
+  for (const m of NEXTION_MAP_MODES) {
+    const row = f[m.key] ?? pageRow(undefined);
+    out[m.key] = JSON.stringify(pageSaved(row)) === JSON.stringify(pageSaved(pageRow(a[m.key]))) ? pageRow(b[m.key]) : { ...row };
+  }
+  return out;
+}
+
 /** True when the form differs from the saved pages. */
 export function nextionPagesDirty(saved: Record<string, NextionPage> | undefined, f: NextionPagesForm, layout?: string): boolean {
   return JSON.stringify(nextionPagesConfig(nextionPagesForm(saved, layout), layout) ?? null) !== JSON.stringify(nextionPagesConfig(f, layout) ?? null);
 }
 
-/** The station with the Nextion pages set to `pages` (removed when undefined); the rest of the display is kept, and empty objects are not left behind. */
-export function withNextionPages(st: Station, pages: Record<string, NextionPage> | undefined): Station {
+/** The station with the Nextion layout and pages set (removed when 'standard' or undefined); the rest of the display is kept, and empty objects are not left behind. */
+export function withNextionPages(st: Station, pages: Record<string, NextionPage> | undefined, layout: string | undefined): Station {
   const d: DisplayConfig = { ...(st.display ?? {}) };
-  const { pages: _p, ...nx } = d.nextion ?? {};
-  const n: NextionConfig = pages ? { ...nx, pages } : nx;
+  const { pages: _p, layout: _l, ...nx } = d.nextion ?? {};
+  const n: NextionConfig = nx;
+  if (layout && layout !== 'standard') n.layout = layout;
+  if (pages) n.pages = pages;
   if (Object.keys(n).length) d.nextion = n; else delete d.nextion;
   return withDisplay(st, Object.keys(d).length ? d : undefined);
 }
@@ -303,7 +334,7 @@ export function nextionStatusLine(s: DisplayStatus): StatusLine {
   if (!s.enabled) return { text: 'Off.', tone: 'muted' };
   if (s.found) {
     const speed = s.port === NEXTION_MODEM_PORT ? '' : ` at ${s.baud} baud`;
-    return { text: `Sending to ${port}${speed}, layout ${s.layout}.${s.testing ? ' Showing the test message.' : ''} The node cannot tell whether a screen is attached: use the test message.`, tone: 'ok' };
+    return { text: `Sending to ${port}${speed}, layout ${nextionLayoutLabel(s.layout)}.${s.testing ? ' Showing the test message.' : ''} The node cannot tell whether a screen is attached: use the test message.`, tone: 'ok' };
   }
   const why = s.nextion?.problem || s.error;
   return { text: `Cannot reach ${port}${why ? `: ${why}` : ''} The node tries again every 30 seconds.`, tone: 'warn' };

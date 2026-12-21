@@ -67,7 +67,8 @@ type NextionConfig struct {
 	Port string `json:"port,omitempty"`
 	// Baud is the screen's speed (default 9600). Not used with "modem".
 	Baud int `json:"baud,omitempty"`
-	// Layout is "standard" (default), "l2" or "l3": the layout
+	// Layout is "standard" (G4KLX, default), "l2", "l3", "l3hs" or
+	// "n5nzz" (Pi-Star's ON7LDS L2, L3, L3 HS, and N5NZZ's L3 layout): the layout
 	// flashed on the screen.
 	Layout string `json:"layout,omitempty"`
 	// Brightness (default 50) is used during a call and IdleBrightness
@@ -186,6 +187,10 @@ func (n *NextionConfig) Resolved() display.NextionConfig {
 	}
 	if l := strings.ToLower(strings.TrimSpace(n.Layout)); validNextionLayout(l) && l != "" {
 		out.Layout = l
+	}
+	if out.Layout == display.LayoutL3HS {
+		// L3 HS is L3 at 115200 baud, whatever the speed set.
+		out.Baud = display.NextionL3HSBaud
 	}
 	if n.Brightness != nil && *n.Brightness >= 0 && *n.Brightness <= 100 {
 		out.Brightness = *n.Brightness

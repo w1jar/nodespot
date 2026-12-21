@@ -5,6 +5,10 @@ Release notes are taken from the section of the tag being released
 
 ## [1.7.18] - 2026-12-21
 
+### Added
+
+- Nextion: the ON7LDS L3 HS and N5NZZ layouts; the layouts carry their Pi-Star names, and the layout is chosen in the Nextion pages card.
+
 ### Fixed
 
 - NXDN callers are named from radioid.net's NXDN ID list; their NXDN ID was looked up as a DMR ID, so they had no name or someone else's, and it went into the QSO's DMR ID.
