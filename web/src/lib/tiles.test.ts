@@ -174,3 +174,13 @@ test('linkIsDown: matches the talkgroup, and the slot of a per-slot tile', () =>
   assert.equal(linkIsDown(undefined, '3120'), false);
   assert.equal(linkIsDown(st, undefined), false);
 });
+
+test('a listen-only D-Star reflector marks the tile listen only, only while connected', () => {
+  const dstar = { name: 'dstar', title: 'D-Star' };
+  const node = (state: string, receiveOnly?: boolean) => ({ active: 'dstar', mode: { state, target: { id: 'REF001 C' }, ...(receiveOnly ? { receiveOnly } : {}) }, radio: {} });
+  assert.equal(tileModels(inp(node('connected', true), [dstar]), acts)[0].listenOnly, true);
+  assert.equal(tileModels(inp(node('connected'), [dstar]), acts)[0].listenOnly, undefined);
+  assert.equal(tileModels(inp(node('connecting', true), [dstar]), acts)[0].listenOnly, undefined);
+  const split = { split: true, radio: {}, slots: [{ slot: 1, active: 'dstar', mode: { state: 'connected', target: { id: 'REF001 C' }, receiveOnly: true } }, { slot: 2 }] };
+  assert.deepEqual(tileModels(inp(split, [dstar]), acts).map((m) => m.listenOnly), [true, undefined]);
+});

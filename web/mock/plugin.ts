@@ -238,6 +238,10 @@ const mockModem = () => {
 };
 const started = new Date(Date.now() - 5 * 3600e3).toISOString();
 let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
+// MOCK_DSTAR=1: D-Star is the active mode, linked to the made-up REF001 C with read/write access (the status detail "REF001 C · read/write", as the node reports it).
+// MOCK_DSTAR=ro: the same link, but the reflector lets the node listen only ("REF001 C · receive only", receiveOnly).
+const dstarRO = process.env.MOCK_DSTAR === 'ro';
+if (process.env.MOCK_DSTAR === '1' || dstarRO) { active = 'dstar'; target = 'REF001 C'; tunes.dstar = { target: 'REF001 C' }; }
 // MOCK_LINKDOWN=1: the DMR mode stands in for an IPSC3 connection ("IPSC3 US") tuned to TG 517, whose link on the server has timed out (linkDown).
 // MOCK_LINKDOWN=1: an IPSC3 tile whose TG 91 link timed out; MOCK_LINKDOWN=up: the same link up, counting down to the drop.
 const linkMock = process.env.MOCK_LINKDOWN ?? '';
@@ -520,7 +524,7 @@ function slotStatus(n: number) {
 function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
   return {
-    mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state,
+    mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state, ...(on && name === 'dstar' && target.startsWith('REF') ? { detail: target + (dstarRO ? ' · receive only' : ' · read/write'), ...(dstarRO && state === 'connected' ? { receiveOnly: true } : {}) } : {}),
     ...(on && target ? { target: { id: target, ...(linkMock && name === 'dmr' ? { name: 'WorldWide' } : {}), ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
     ...(on && hat && !split && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, ...(dup[h.slot] ? { target: { id: dup[h.slot], slot: h.slot } } : {}), state: state === 'idle' || !dup[h.slot] ? 'ready' : state, ...(talker && h.slot === 2 && dup[2] ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), target: dup[2], ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}) })) } : {}),
     ...(on && talker ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), ...(target ? { target } : {}), ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}),

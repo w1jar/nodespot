@@ -137,6 +137,12 @@ describe('rowBadge', () => {
     assert.equal(rowBadge('dynamic', { ...o, linked: true, state: 'connected' }), 'Connected');
     assert.equal(rowBadge('dynamic', { ...o, linked: true, state: 'connecting' }), 'Connecting');
   });
+  it('calls a listen-only D-Star reflector Listen only once it is connected', () => {
+    const o = { statics: false, linked: true, bm: false, receiveOnly: true };
+    assert.equal(rowBadge('dynamic', { ...o, state: 'connected' }), 'Listen only');
+    assert.equal(rowBadge('dynamic', { ...o, state: 'connecting' }), 'Connecting');
+    assert.equal(rowBadge('dynamic', { ...o, linked: false, state: 'connected' }), '');
+  });
 });
 
 describe('statics of a mode', () => {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -663,5 +664,50 @@ func TestDStarFramesOnly(t *testing.T) {
 	}
 	if len(voice) != 1 || !bytes.Equal(voice[0].Data, fr) || voice[0].Codec != network.CodecDStar {
 		t.Fatalf("voice %+v", voice)
+	}
+}
+
+// roNet is a fakeNet whose link can be receive only, like a D-Star REF
+// login answered "OKRO".
+type roNet struct {
+	*fakeNet
+	ro atomic.Bool
+}
+
+func (n *roNet) ReceiveOnly() bool { return n.ro.Load() }
+
+// The status says when a link lets the node listen only, and only while connected.
+func TestDStarReceiveOnlyStatus(t *testing.T) {
+	d, _ := lookupDef(mode.DStar)
+	s := mode.Settings{Values: map[string]string{"node_module": "c"}, Reflectors: reflectors}
+	fn := &roNet{fakeNet: &fakeNet{codec: network.CodecDStar, ran: make(chan struct{})}}
+	fn.ro.Store(true)
+	m, err := New(d.name, mode.Env{Callsign: "n0call"}, s, Options{
+		NewNetwork: func(ctl.NetConfig, ctl.Identity) (network.Network, error) { return fn, nil },
+		AMBE:       fakeAMBE{}, RxSilence: 80 * time.Millisecond, TxTimeout: time.Hour, Tick: 5 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Stop()
+	<-fn.ran
+	if err := m.Connect(context.Background(), mode.Target{ID: "ref050 c"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "tune", func() bool { tunes, _, _, _ := fn.snapshot(); return len(tunes) == 1 })
+	if st := m.Status(); st.ReceiveOnly {
+		t.Fatalf("receive only before the link is up: %+v", st)
+	}
+	fn.sink.Login(ctl.LoginOK, "linked")
+	waitFor(t, "connected", func() bool { return m.Status().State == mode.StateConnected })
+	if st := m.Status(); !st.ReceiveOnly {
+		t.Fatalf("receive-only link not reported: %+v", st)
+	}
+	fn.ro.Store(false)
+	if st := m.Status(); st.ReceiveOnly {
+		t.Fatalf("read/write link reported as receive only: %+v", st)
 	}
 }
