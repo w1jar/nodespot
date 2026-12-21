@@ -203,13 +203,14 @@ type Mode struct {
 	noTuneNoted bool
 	// ipsc3 is set for a DMR+ connection to an IPSC3 server (ipsc3.go),
 	// srv is what is known of the server, looked up again now and then
-	// (srvAt); campAt and campNote are campCheck's last look and the note
-	// it set.
+	// (srvAt); campAt, campNote and linkDown are campCheck's last look,
+	// the note it set and the tunes whose link is down.
 	ipsc3    bool
 	srv      atomic.Pointer[mode.IPSC3Server]
 	srvAt    time.Time
 	campAt   time.Time
 	campNote string
+	linkDown []mode.LinkDown
 }
 
 // rxState is one received network call.
@@ -1536,6 +1537,11 @@ func (m *Mode) Status() mode.Status {
 		m.mu.Unlock()
 		st.Hang = m.hangInfo(st, slot)
 	}
+	m.mu.Lock()
+	if len(m.linkDown) > 0 {
+		st.LinkDown = append([]mode.LinkDown(nil), m.linkDown...)
+	}
+	m.mu.Unlock()
 	return st
 }
 

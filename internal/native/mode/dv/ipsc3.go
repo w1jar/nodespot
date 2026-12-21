@@ -3,6 +3,8 @@ package dv
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -231,8 +233,9 @@ func LinkLapsedNote(tg uint32) string {
 }
 
 // campCheck is housekeeping's look at the links of an IPSC3 mode, once a
-// second: the note says when the tuned talkgroup's link has lapsed, and goes
-// when it is up again.
+// second: the status lists the tunes whose link is down (LinkDown) and the
+// note says when the tuned talkgroup's link has lapsed; both go when it is
+// up again.
 func (m *Mode) campCheck(now time.Time) {
 	if !m.ipsc3 {
 		return
@@ -252,23 +255,29 @@ func (m *Mode) campCheck(now time.Time) {
 	} else if m.target != nil {
 		keys = append(keys, 0)
 	}
-	var lapsed uint32
+	sort.Ints(keys)
+	var downs []mode.LinkDown
 	if ok && m.loggedIn && !m.pending && m.tx == 0 {
 		for _, k := range keys {
-			if tg, down := m.linkDownLocked(c, k); down {
-				lapsed = tg
-				break
+			if tg, slot, down := m.linkDownLocked(c, k); down {
+				downs = append(downs, mode.LinkDown{Slot: slot, TG: tg})
 			}
 		}
 	}
+	downsChanged := !slices.Equal(downs, m.linkDown)
+	m.linkDown = downs
 	prev := m.campNote
 	note := ""
-	if lapsed != 0 {
-		note = LinkLapsedNote(lapsed)
+	if len(downs) > 0 {
+		note = LinkLapsedNote(downs[0].TG)
 	}
 	m.campNote = note
 	m.mu.Unlock()
 	if note == prev {
+		if downsChanged {
+			st := m.Status()
+			m.Emit(mode.Event{Kind: mode.EventState, State: st.State, Text: st.Detail})
+		}
 		return
 	}
 	if note != "" {
@@ -295,20 +304,21 @@ func (m *Mode) campTimeouts(n network.Network) {
 
 // linkDownLocked reports whether the tune on rx index k (0: the mode's one
 // tune) is a dynamic talkgroup the server has no link to now, as far as the
-// client c knows: the link lapsed, or another talkgroup took it.
-func (m *Mode) linkDownLocked(c network.Camper, k int) (tg uint32, down bool) {
+// client c knows: the link lapsed, or another talkgroup took it. slot is
+// the tune's timeslot.
+func (m *Mode) linkDownLocked(c network.Camper, k int) (tg uint32, slot int, down bool) {
 	nt, ok := m.tuneKeyLocked(k)
 	if !ok || nt.Private || mode.IPSC3Special(nt.TG) || m.staticsLocked().Has(nt.Slot, nt.TG) {
-		return 0, false
+		return 0, 0, false
 	}
-	slot := nt.Slot
+	slot = nt.Slot
 	if k != 0 {
 		slot = k
 	}
 	if ctg, live := c.Camp(slot); ctg != nt.TG || !live {
-		return nt.TG, true
+		return nt.TG, slot, true
 	}
-	return 0, false
+	return 0, 0, false
 }
 
 // LinkDown reports whether target t is the mode's tune and an IPSC3
@@ -329,6 +339,6 @@ func (m *Mode) LinkDown(t mode.Target) bool {
 	if m.perSlot {
 		k = t.Slot
 	}
-	tg, down := m.linkDownLocked(c, k)
+	tg, _, down := m.linkDownLocked(c, k)
 	return down && strconv.FormatUint(uint64(tg), 10) == strings.TrimSpace(t.ID)
 }

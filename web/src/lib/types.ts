@@ -63,6 +63,9 @@ export interface ModeStatus {
   detail?: string; error?: string; /** A remark that is not an error, such as a call the mode did not pass on and why. */ note?: string; talker?: Talker; registration?: Registration; refusedOut?: RefusedOut; link?: LinkStats; links?: string[];
   /** The call hang of a DMR mode with statics while nothing is tuned (with a tune per slot, in `slots`). */
   hang?: Hang;
+  /** IPSC3: the tuned dynamic talkgroups whose link on the server is down (timed out with no voice, or taken by another talkgroup). The tune is kept:
+   * a key-up on it, or tuning it again, links it again. `slot` is the timeslot, 0 for the mode's default one. */
+  linkDown?: { slot: number; tg: number }[];
   inbound?: Inbound;
   /** The echo test's last level report. */
   levels?: EchoReport;

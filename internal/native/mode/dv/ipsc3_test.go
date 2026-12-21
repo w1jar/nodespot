@@ -271,8 +271,14 @@ func TestIPSC3LinkLapsedNote(t *testing.T) {
 	waitFor(t, "connected", func() bool { return m.Status().State == mode.StateConnected })
 	n.setLive(false)
 	waitFor(t, "lapsed note", func() bool { return m.Status().Note == LinkLapsedNote(3120) })
+	if ld := m.Status().LinkDown; len(ld) != 1 || ld[0].TG != 3120 || ld[0].Slot != 0 {
+		t.Errorf("linkDown %+v, want TG 3120 on the default slot", ld)
+	}
 	n.setLive(true)
 	waitFor(t, "note gone", func() bool { return m.Status().Note == "" })
+	if ld := m.Status().LinkDown; ld != nil {
+		t.Errorf("linkDown %+v after the relink", ld)
+	}
 	if got := targetID(m); got != "3120" {
 		t.Errorf("target %q: the tune lapsed with its link", got)
 	}

@@ -219,6 +219,11 @@ type Status struct {
 	// on and why ("TG 91 is static on TS1; not sent on TS2"). The mode
 	// clears it on the next call or tune that goes through.
 	Note string `json:"note,omitempty"`
+	// LinkDown: IPSC3 only. The tuned dynamic talkgroups whose link on the
+	// server is down (timed out with no voice, or taken by another
+	// talkgroup). The tune is kept: the next key-up on it, or tuning it
+	// again, links it again.
+	LinkDown []LinkDown `json:"linkDown,omitempty"`
 	// Talker is who is talking now; with two calls at once (one per slot,
 	// Talkers) the one that started last.
 	Talker *Talker `json:"talker,omitempty"`
@@ -246,6 +251,13 @@ type Status struct {
 	Links []string `json:"links,omitempty"`
 	// Levels: the level report of the last recording (echo test only).
 	Levels *audio.Report `json:"levels,omitempty"`
+}
+
+// LinkDown is a tuned talkgroup whose link on an IPSC3 server is down: TG
+// on timeslot Slot (1 or 2; 0 is the mode's default timeslot).
+type LinkDown struct {
+	Slot int    `json:"slot"`
+	TG   uint32 `json:"tg"`
 }
 
 // SlotStatus is one slot of a DMR mode that runs on both slots of a duplex

@@ -1,7 +1,7 @@
 // The tile list shared by the Dashboard, the Now calling bar and the Listen keeper. Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { autoPick, bmWatched, heardKey, listenable, listenSlots, tileModels, type TileActs } from './tiles.ts';
+import { autoPick, bmWatched, heardKey, linkIsDown, listenable, listenSlots, tileModels, type TileActs } from './tiles.ts';
 import type { ModeInfo, NodeJSON } from './types';
 
 const acts = { unlinkSlot() {}, unlinkMode() {}, reconnectSlot() {}, followTalker: (() => undefined) as unknown as TileActs['followTalker'] } satisfies TileActs;
@@ -93,4 +93,31 @@ test('the static order of the mode drives the statics title and list; unlisted o
   const t = tile({ dmr: [3181, 3100], bm: [3125] });
   assert.equal(t.head, 'Static 3181 · 3100 · 3125');
   assert.deepEqual(t.statics, [3181, 3100, 3125]);
+});
+
+test('IPSC3 link down: the tuned talkgroup is marked and Relink tunes it again on its slot', () => {
+  const dmr = { name: 'dmr', title: 'IPSC3 US' };
+  const calls: [string, string, number][] = [];
+  const a = { ...acts, reconnectSlot(mode: string, t: { id: string }, slot: number) { calls.push([mode, t.id, slot]); } } satisfies TileActs;
+  const node = (linkDown?: object[]) => ({ active: 'dmr', mode: { state: 'connected', target: { id: '3120', slot: 2 }, ...(linkDown ? { linkDown } : {}) }, radio: {} });
+  const [up] = tileModels(inp(node(), [dmr]), a);
+  assert.equal(up.linkDown, undefined);
+  assert.equal(up.relink, undefined);
+  const [down] = tileModels(inp(node([{ slot: 0, tg: 3120 }]), [dmr]), a);
+  assert.equal(down.linkDown, true);
+  assert.equal(down.cur, '3120', 'the tune is kept');
+  down.relink?.();
+  assert.deepEqual(calls, [['dmr', '3120', 2]]);
+  // Another talkgroup's link is not this tile's.
+  assert.equal(tileModels(inp(node([{ slot: 0, tg: 91 }]), [dmr]), a)[0].linkDown, undefined);
+});
+
+test('linkIsDown: matches the talkgroup, and the slot of a per-slot tile', () => {
+  const st = { linkDown: [{ slot: 1, tg: 3120 }] };
+  assert.equal(linkIsDown(st, '3120'), true);
+  assert.equal(linkIsDown(st, '3120', 1), true);
+  assert.equal(linkIsDown(st, '3120', 2), false);
+  assert.equal(linkIsDown(st, '91'), false);
+  assert.equal(linkIsDown(undefined, '3120'), false);
+  assert.equal(linkIsDown(st, undefined), false);
 });
