@@ -8,6 +8,7 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 
 - NXDN callers are named from radioid.net's NXDN ID list; their NXDN ID was looked up as a DMR ID, so they had no name or someone else's, and it went into the QSO's DMR ID.
+- A missing radioid.net list (the NXDN list after an upgrade) downloads as soon as nodespot starts, and is tried again within minutes when that fails; the user list card in Settings names both lists and shows how many NXDN IDs there are.
 
 ## [1.7.17] - 2026-12-21
 

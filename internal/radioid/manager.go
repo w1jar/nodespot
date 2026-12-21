@@ -38,6 +38,10 @@ const (
 	tick            = time.Hour
 )
 
+// retryMissing is the wait before another try at a list that is not on disk
+// (a var for the tests).
+var retryMissing = 5 * time.Minute
+
 // Settings is the part of the store the switch is kept in.
 type Settings interface {
 	GetSetting(k string) (string, error)
@@ -275,13 +279,21 @@ func (g *Manager) ByNXDNID(id uint32) (User, bool) {
 	return g.nx.index().ByID(id)
 }
 
-// Run loads the lists, then checks for newer ones every hour once the last
-// check of a list is a day old, until ctx is done.
+// Run loads the lists, fetches at once a list that is not on disk, then
+// checks for newer ones every hour once the last check of a list is a day
+// old, until ctx is done. A list still missing (its download failed) is
+// tried again after retryMissing, then after twice as long each time, up to
+// the hour.
 func (g *Manager) Run(ctx context.Context) {
 	g.Load()
+	g.fetch(ctx, (*Manager).missing)
 	d := g.o.FirstDelay
 	if d <= 0 {
 		d = firstDelay
+	}
+	retry := retryMissing
+	if g.Missing() && retry < d {
+		d, retry = retry, 2*retry
 	}
 	t := time.NewTimer(d)
 	defer t.Stop()
@@ -291,16 +303,53 @@ func (g *Manager) Run(ctx context.Context) {
 			return
 		case <-t.C:
 		}
-		for _, l := range []*Manager{g, g.nx} {
-			if l == nil || !l.due() {
-				continue
-			}
-			if err := l.Download(ctx, false); err != nil {
-				g.o.Logger.Printf("radioid: %s: %v", l.file, err)
-			}
+		g.fetch(ctx, (*Manager).due)
+		next := tick
+		if !g.Missing() {
+			retry = retryMissing
+		} else if retry < tick {
+			next, retry = retry, 2*retry
 		}
-		t.Reset(tick)
+		t.Reset(next)
 	}
+}
+
+// lists are the DMR list and, when there is one, the NXDN list.
+func (g *Manager) lists() []*Manager {
+	if g.nx == nil {
+		return []*Manager{g}
+	}
+	return []*Manager{g, g.nx}
+}
+
+// fetch downloads each list that want says should be, one after the other.
+func (g *Manager) fetch(ctx context.Context, want func(*Manager) bool) {
+	for _, l := range g.lists() {
+		if ctx.Err() != nil || !want(l) {
+			continue
+		}
+		if err := l.Download(ctx, false); err != nil && !errors.Is(err, ErrBusy) {
+			g.o.Logger.Printf("radioid: %s: %v", l.file, err)
+		}
+	}
+}
+
+// Missing reports whether the lists are on and one of them is not loaded
+// (no file yet, or an unusable one): switching on then fetches at once.
+func (g *Manager) Missing() bool {
+	for _, l := range g.lists() {
+		if l.missing() {
+			return true
+		}
+	}
+	return false
+}
+
+// missing reports whether the list is on but not loaded.
+func (g *Manager) missing() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.enabled && g.idx == nil
 }
 
 func (g *Manager) due() bool {
