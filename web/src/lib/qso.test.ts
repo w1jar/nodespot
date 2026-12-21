@@ -60,6 +60,11 @@ test('the window shows the newest open QSO', () => {
   assert.equal(newestOpen([q(5, '2026-12-09T12:00:00Z', '2026-12-09T12:01:00Z'), q(4, '2026-12-09T10:00:00Z')])?.id, 4);
 });
 
+test('an NXDN caller: the NXDN ID is not a DMR ID', () => {
+  const q = qsoFromCaller({ ...base, kind: 'nxdn', call: 'K1ABC', dmrId: '4321', target: '65000' }, defs);
+  assert.equal(q.call, 'K1ABC'); assert.equal(q.dmrId, undefined); assert.equal(q.mode, 'nxdn');
+});
+
 test('your own transmission starts with no call, name or DMR ID', () => {
   const own = { ...base, name: 'Pat', target: '91', start: '2026-12-09T14:30:05Z' };
   const check = (c: Partial<Caller>) => {

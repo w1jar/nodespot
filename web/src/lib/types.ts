@@ -500,7 +500,7 @@ export interface NextionConfig {
   /** "modem" (the MMDVM hat's own port, through the modem driver) or a serial device such as /dev/ttyAMA0. */
   port?: string;
   baud?: number;
-  /** "standard", "l2" or "l3": the layout flashed on the screen. */
+  /** "standard" (G4KLX), "l2", "l3", "l3hs" (L3 at 115200 baud whatever `baud` says) or "n5nzz": the layout flashed on the screen. */
   layout?: string;
   /** 0 to 100: during a call, and while idle. */
   brightness?: number; idleBrightness?: number;
@@ -773,7 +773,7 @@ export interface NowCalling { current: NowCall | null; recent: NowCall[];
 /** The hamdb.org callsign lookup: on by default (off only when turned off). `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
 export interface HamDBStatus { enabled: boolean; cached: number; today: number; dailyMax: number; pausedUntil?: string }
 /** The radioid.net user list. */
-export interface UserListStatus { enabled: boolean; entries: number; updated?: string; checked?: string; error?: string; busy?: boolean; size?: number }
+export interface UserListStatus { enabled: boolean; entries: number; nxdnEntries?: number; updated?: string; checked?: string; error?: string; busy?: boolean; size?: number }
 
 /** SSE "nodeevent": something a mode reported (a talker started or ended, a state change, an error, text). */
 export interface NodeEvent {

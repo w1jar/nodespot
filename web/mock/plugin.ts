@@ -585,7 +585,7 @@ const heardJSON = () => [...heard].sort((a, b) => b.start - a.start).map((h) => 
 const level = (on: boolean) => ({ RMSDb: on ? -24 + Math.random() * 6 : -60, PeakDb: on ? -12 + Math.random() * 4 : -55, Active: on, Clipped: 0, Frames: 480 });
 // The mock's sound chip has a microphone boost control.
 const radioLevels = () => ({ CaptureVolume: station.radio.rxVolume, PlaybackVolume: station.radio.txVolume, CaptureSteps: CAP_STEPS, CaptureStep: capStep(), CaptureDb: capDb(capStep()), PlaybackSteps: PLAY_STEPS, PlaybackStep: playStep(), PlaybackDb: playDb(playStep()), BoostAvailable: true, Boost: !!station.radio.rxBoost, Rx: level(cos), Tx: level(ptt), DroppedRx: 0, DroppedTx: 0, Xruns: 0 });
-let userList = { enabled: true, entries: 183204, updated: iso(now() - 86400e3), checked: iso(now() - 3600e3), size: 9.4e6, busy: false };
+let userList = { enabled: true, entries: 183204, nxdnEntries: 4812, updated: iso(now() - 86400e3), checked: iso(now() - 3600e3), size: 9.4e6, busy: false };
 let hamdb = { enabled: true, cached: 0, today: 0, dailyMax: 500 };
 
 let users = [{ id: 1, username: 'admin' }];
@@ -796,6 +796,7 @@ export function mockApi(): Plugin {
             station.callsign = String(body.callsign).toUpperCase();
             for (const [k] of ids) { if (body[k]) station[k] = Number(body[k]); else delete station[k]; }
             if (typeof body.singleMode === 'boolean') station.singleMode = body.singleMode; else delete station.singleMode; // unset: the board's default (off on 32-bit)
+            if (body.display) station.display = body.display; else delete station.display;
             if (body.radio) {
               for (const k of ['preset', 'pttGpio', 'pttActiveLow', 'cosSource', 'cosActiveLow', 'ctcssSource', 'ctcssActiveLow', 'sa818']) delete (station.radio as Record<string, unknown>)[k];
               const before = JSON.stringify([station.radio.frequencyMHz, station.radio.tone, station.radio.squelch, station.radio.narrow, station.radio.sa818Volume ?? 8, station.radio.sa818Tail, station.radio.sa818Filter]);

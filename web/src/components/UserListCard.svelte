@@ -11,8 +11,9 @@
   let st = $state<UserListStatus | null>(null), err = $state(''), busy = $state(false);
   const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'never');
   const fmtShort = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const summary = $derived(!st ? '' : !st.enabled ? 'Off' : st.busy ? 'Downloading…' : st.updated ? `${st.entries.toLocaleString()} ${st.entries === 1 ? 'entry' : 'entries'} · updated ${fmtShort(st.updated)}` : 'Not downloaded yet');
-  const HINT = 'Looks up the name and place of a talker for the Now Calling strip. Downloaded from radioid.net and checked daily.';
+  const ids = (n: number, what: string) => `${n.toLocaleString()} ${what} ${n === 1 ? 'ID' : 'IDs'}`;
+  const summary = $derived(!st ? '' : !st.enabled ? 'Off' : st.busy ? 'Downloading…' : st.updated ? `${ids(st.entries, 'DMR')} · ${ids(st.nxdnEntries ?? 0, 'NXDN')} · updated ${fmtShort(st.updated)}` : 'Not downloaded yet');
+  const HINT = 'Names callers on Now Calling, the display and in the QSO log, from two radioid.net lists: one of DMR IDs, one of NXDN IDs. Downloaded when missing and checked daily.';
 
   async function load() { try { st = await api.userList(); err = ''; } catch (e) { err = e instanceof Error ? e.message : String(e); } }
   onMount(load);
@@ -58,7 +59,8 @@
     <p class="text-xs text-muted">{HINT}</p>
     <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
       <dt class="text-muted">Status</dt><dd>{st.enabled ? (st.busy ? 'Downloading…' : 'On') : 'Off'}</dd>
-      <dt class="text-muted">Entries</dt><dd class="tabular-nums">{st.entries.toLocaleString()}</dd>
+      <dt class="text-muted">DMR IDs</dt><dd class="tabular-nums">{st.entries.toLocaleString()}</dd>
+      <dt class="text-muted">NXDN IDs</dt><dd class="tabular-nums">{(st.nxdnEntries ?? 0).toLocaleString()}</dd>
       <dt class="text-muted">Last updated</dt><dd>{fmt(st.updated)}</dd>
       {#if st.error}<dt class="text-muted">Last error</dt><dd class="break-words text-danger">{st.error}</dd>{/if}
     </dl>

@@ -5,7 +5,14 @@ Release notes are taken from the section of the tag being released
 
 ## [1.7.18] - 2026-12-21
 
+### Added
+
+- Nextion: the ON7LDS L3 HS and N5NZZ layouts; the layouts carry their Pi-Star names, and the layout is chosen in the Nextion pages card.
+
 ### Fixed
+
+- NXDN callers are named from radioid.net's NXDN ID list; their NXDN ID was looked up as a DMR ID, so they had no name or someone else's, and it went into the QSO's DMR ID.
+- A missing radioid.net list (the NXDN list after an upgrade) downloads as soon as nodespot starts, and is tried again within minutes when that fails; the user list card in Settings names both lists and shows how many NXDN IDs there are.
 - DMR network modes: a talkgroup chosen just as the login finished could show the mode as Ready with no talkgroup, although it was tuned.
 
 ## [1.7.17] - 2026-12-21
