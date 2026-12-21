@@ -424,3 +424,59 @@ func TestNXDNList(t *testing.T) {
 		t.Fatalf("default URLs: %+v", g.nx)
 	}
 }
+
+// After an upgrade user.csv is there and fresh but nxdn.csv is not: Run
+// fetches the NXDN list at once, without waiting for the first check, leaves
+// the fresh DMR list alone, and tries again soon when the first try fails.
+func TestRunFetchesMissingNXDNList(t *testing.T) {
+	const nxdn = Header + "\n" + "2,N7NXDN,Pat,Example,Anytown,Ohio,United States\n"
+	dmr := &srv{body: sample, etag: `"d"`}
+	dts := httptest.NewServer(dmr)
+	defer dts.Close()
+	nx := &srv{body: nxdn, etag: `"n"`}
+	var fail atomic.Int32
+	fail.Store(1)
+	nts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fail.Add(-1) >= 0 {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		nx.ServeHTTP(w, r)
+	}))
+	defer nts.Close()
+	old := retryMissing
+	retryMissing = 50 * time.Millisecond
+	defer func() { retryMissing = old }()
+
+	dir := t.TempDir()
+	o := Options{Dir: dir, URL: dts.URL, NXDNURL: nts.URL, Settings: memSettings{}, FirstDelay: time.Hour}
+	// the DMR list only, as before the upgrade
+	if err := New(o).Download(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	hits := dmr.hits.Load()
+
+	g := New(o)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() { g.Run(ctx); close(done) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, ok := g.ByNXDNID(2); ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("NXDN list not fetched: %+v", g.Status())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if g.Missing() {
+		t.Fatal("still missing")
+	}
+	if n := dmr.hits.Load(); n != hits {
+		t.Fatalf("fresh DMR list fetched again: %d hits, want %d", n, hits)
+	}
+	cancel()
+	<-done
+}

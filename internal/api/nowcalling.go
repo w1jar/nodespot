@@ -207,7 +207,7 @@ func (s *Server) handleUserListSet(w http.ResponseWriter, r *http.Request, u sto
 		return
 	}
 	s.audit(u, "dv.userlist", map[string]any{"enabled": *b.Enabled})
-	if *b.Enabled && s.d.RadioID.Status().Entries == 0 {
+	if *b.Enabled && s.d.RadioID.Missing() {
 		_ = s.d.RadioID.DownloadAsync(context.Background(), false)
 	}
 	writeJSON(w, 200, s.d.RadioID.Status())
