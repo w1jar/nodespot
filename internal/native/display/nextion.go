@@ -89,6 +89,13 @@ type nxPlan struct {
 	Cmds  []nxCmd
 }
 
+// nxMaxText is the most characters any box is sent. Each layout's box cuts
+// the text at its own length (its txt_maxl, set in the layout file), so
+// nodespot does not cut it shorter: a layout with a longer or two-line box
+// shows the whole text. The cap only keeps an instruction well inside the
+// screen's serial buffer.
+const nxMaxText = 64
+
 // nxText makes s safe inside quotes: the quote, the backslash, control bytes
 // and 0xFF (three of which would end the instruction) are dropped. It is cut
 // to max characters.
@@ -139,16 +146,16 @@ func nxIdle(c NextionConfig, s Snapshot, now time.Time) nxPlan {
 	// until it does.
 	p := nxPlan{Page: "MMDVM", Act: 1, Cmds: []nxCmd{
 		nxSet("t2", c.clockText(now), 0),
-		nxSet("t1", nxText(orDash(s.Status), 20), 11),
-		nxSet("t0", nxText(orDash(s.Callsign), 12), 0),
+		nxSet("t1", nxText(orDash(s.Status), nxMaxText), 11),
+		nxSet("t0", nxText(orDash(s.Callsign), nxMaxText), 0),
 	}}
 	if c.l3() {
-		p.Cmds = append(p.Cmds, nxSet("t4", nxText(orDash(s.Callsign), 12), 0), nxSet("t5", "", 17))
+		p.Cmds = append(p.Cmds, nxSet("t4", nxText(orDash(s.Callsign), nxMaxText), 0), nxSet("t5", "", 17))
 	} else {
 		p.Cmds = append(p.Cmds, nxSet("t20", "?", 17))
 	}
 	p.Cmds = append(p.Cmds,
-		nxSet("t3", nxText(ip, 20), 16),
+		nxSet("t3", nxText(ip, nxMaxText), 16),
 		nxSet("t21", "?", 0), nxSet("t22", "?", 0), nxProp("cpuload.val", 0),
 		nxSet("t30", "?", 20), nxSet("t32", "?", 21),
 		nxSet("t31", mode, 23))
@@ -171,7 +178,7 @@ func nxIdleMode(mode string, tg int) string {
 	}
 	suffix := fmt.Sprintf(" TG %d", tg)
 	room := nxPlaceLen - len(suffix)
-	name := nxText(mode, 64)
+	name := nxText(mode, nxMaxText)
 	if n := len([]rune(name)); n > room && name == "BrandMeister" {
 		name = "BM"
 	}
@@ -189,7 +196,7 @@ func nxTest(c NextionConfig, s Snapshot, now time.Time) nxPlan {
 		case "t1":
 			p.Cmds[i] = nxSet("t1", "Display test", 11)
 		case "t31":
-			p.Cmds[i] = nxSet("t31", nxText(fmt.Sprintf("%s %d baud", c.Layout, c.Baud), 24), 23)
+			p.Cmds[i] = nxSet("t31", nxText(fmt.Sprintf("%s %d baud", c.Layout, c.Baud), nxMaxText), 23)
 		}
 	}
 	return p
@@ -223,7 +230,7 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 	if call.TX {
 		dir = "N" // from the network
 	}
-	who := nxText(orDash(call.Callsign), 10)
+	who := nxText(orDash(call.Callsign), nxMaxText)
 	kind := nxKind(call)
 	m := c.page(kind)
 	if kind == NxDMR {
@@ -256,20 +263,20 @@ func nxFields(c NextionConfig, m NextionPage, call Call, kind, dir, line string,
 	if city == "" && state == "" && country == "" && m.Place == "" {
 		city = call.Place
 	}
-	who := nxText(orDash(call.Callsign), 10)
+	who := nxText(orDash(call.Callsign), nxMaxText)
 	var out []nxCmd
 	for _, f := range []struct{ field, box, text string }{
 		{"caller", caller, line},
 		{"callsign", m.Callsign, who},
-		{"name", m.Name, nxText(call.Name, 24)},
-		{"first", first, nxText(nxFirst(call), 16)},
-		{"city", m.City, nxText(city, 24)},
-		{"state", m.State, nxText(state, 24)},
-		{"tgName", m.TGName, nxText(call.TGName, 24)},
+		{"name", m.Name, nxText(call.Name, nxMaxText)},
+		{"first", first, nxText(nxFirst(call), nxMaxText)},
+		{"city", m.City, nxText(city, nxMaxText)},
+		{"state", m.State, nxText(state, nxMaxText)},
+		{"tgName", m.TGName, nxText(call.TGName, nxMaxText)},
 		{"countryCode", m.CountryCode, nxText(call.CountryCode, 3)},
-		{"country", m.Country, nxText(country, 24)},
-		{"place", m.Place, nxText(call.Place, 24)},
-		{"mode", m.Mode, nxText(call.Mode, 16)},
+		{"country", m.Country, nxText(country, nxMaxText)},
+		{"place", m.Place, nxText(call.Place, nxMaxText)},
+		{"mode", m.Mode, nxText(call.Mode, nxMaxText)},
 		{"dest", dest, nxDest(kind, call)},
 	} {
 		if f.box != "" {
@@ -284,7 +291,7 @@ func nxFields(c NextionConfig, m NextionPage, call Call, kind, dir, line string,
 		// The layout's own last heard line for the alias is taken from this
 		// box at "Listening".
 		text := who
-		if f := nxText(nxFirst(call), 12); f != "" {
+		if f := nxText(nxFirst(call), nxMaxText); f != "" {
 			text += " " + f
 		}
 		out = append(out, nxAlias(c, alias, dir, text, act("alias", alias))...)
@@ -306,7 +313,7 @@ func nxDest(kind string, call Call) string {
 			return "TG" + d
 		}
 	}
-	return nxText(d, 20)
+	return nxText(d, nxMaxText)
 }
 
 func nxHasKey(cmds []nxCmd, key string) bool {
@@ -345,7 +352,7 @@ func nxDMRCall(c NextionConfig, m NextionPage, call Call, dir, who string) nxPla
 	}
 	line := fmt.Sprintf("%d %s %s", slot, dir, who)
 	if first := nxFirst(call); c.l3() && first != "" {
-		line += " " + nxText(first, 12) // "2 N N0CALL Pat"
+		line += " " + nxText(first, nxMaxText) // "2 N N0CALL Pat"
 	}
 	p.Cmds = append(p.Cmds, nxFields(c, m, call, NxDMR, dir, line, slot, func(field, _ string) int { return act[field] })...)
 	return p

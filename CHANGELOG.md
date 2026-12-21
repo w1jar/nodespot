@@ -17,6 +17,7 @@ Release notes are taken from the section of the tag being released
 - Nextion screen: "Listening" now stays 20 s after a call by default, as MMDVMHost's hang does, instead of 2 s. A layout's own scripts (last heard lines, flags) have more time to act on it. It still only changes the screen and never keys the radio.
 - Nextion screen: M17, AllStar and EchoLink calls now go to their own `M17`, `ASL` and `ECL` pages (`t0` the caller, `t1` the destination: the reflector, the AllStar node or the EchoLink node), as in layouts that have those pages. Before, they used the `YSF` page with the mode's name in `t1`. With a layout that has no such pages, point those modes at `YSF` in **Nextion pages** (Settings, Station, Display).
 - Nextion screen: P25 and NXDN calls now show the talk group in `t1` ("TG10200"). Before, the box was left empty.
+- Nextion screen: a text box is now sent its whole text, up to 64 characters, and the layout's box cuts it at its own length. Before, nodespot cut the name at 24 characters, the callsign at 10 and other fields at 12 to 24, so a layout with a longer or two-line box still showed only that much.
 - An EchoLink link (`-L`), repeater (`-R`) or conference (`*NAME*`) is no longer named after its owner in Now calling, Last heard, the talker and the status display: whoever talks through it is someone else. A plain EchoLink callsign (one person on a PC or a phone) is still looked up. An AllStar node is not looked up as a person either; the status display shows the node's own listing (see Fixed).
 
 ### Fixed

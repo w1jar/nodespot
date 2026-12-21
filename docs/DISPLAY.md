@@ -100,7 +100,7 @@ Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file
 
 ### What is sent
 
-Every instruction ends with three `0xFF` bytes. When the connection opens **nodespot** sends an empty instruction, then `bkcmd=0` (no replies; whatever the screen sends is read and dropped), and for `l3` status 0.
+Every instruction ends with three `0xFF` bytes. Each text is sent whole, up to 64 characters (the country code, 3); the quote, the backslash and control characters are left out, since they would end the instruction. The layout's box cuts the text at its own length (its `txt_maxl`, set in the layout file), so a layout with a longer or two-line box shows more. When the connection opens **nodespot** sends an empty instruction, then `bkcmd=0` (no replies; whatever the screen sends is read and dropped), and for `l3` status 0.
 
 With the default [Nextion pages](#nextion-pages):
 

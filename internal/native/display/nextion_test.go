@@ -91,6 +91,32 @@ func TestNxText(t *testing.T) {
 	}
 }
 
+// TestNxLongText: a box is sent its text up to nxMaxText characters, so a
+// layout with a longer box (here a 50 character two-line Name box) shows
+// all of it; the layout's own box cuts the rest.
+func TestNxLongText(t *testing.T) {
+	c := nxCfg().Nextion
+	c.Pages = map[string]NextionPage{NxAllStar: {Page: "ASL", Caller: "t0", Dest: "t1", Name: "t3"}}
+	name := "WA2HKS Bflo The Mighty 444 and a second line"
+	p := nxCall(c, Call{Kind: NxAllStar, TX: true, Callsign: "N0CALL", Name: name, Dest: "2000"})
+	if !contains(nxTexts(p), `t3.txt="`+name+`"`) {
+		t.Errorf("long name cut: %q", nxTexts(p))
+	}
+	long := strings.Repeat("y", 80)
+	p = nxCall(c, Call{Kind: NxAllStar, TX: true, Callsign: "N0CALL", Name: long, Dest: "2000"})
+	if !contains(nxTexts(p), `t3.txt="`+long[:nxMaxText]+`"`) {
+		t.Errorf("not capped at %d: %q", nxMaxText, nxTexts(p))
+	}
+}
+
+func nxTexts(p nxPlan) []string {
+	var out []string
+	for _, k := range p.Cmds {
+		out = append(out, k.Text)
+	}
+	return out
+}
+
 func TestNxIdleAndCall(t *testing.T) {
 	c := nxCfg().Nextion
 	now := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
@@ -131,11 +157,11 @@ func TestNxIdleAndCall(t *testing.T) {
 			t.Errorf("%s: page %s, want %s", mode, p.Page, page)
 		}
 	}
-	// The alias box has the callsign and the first name, cut to 12 characters
-	// however long the name; the longer alias gets a smaller font in L2.
+	// The alias box has the callsign and the whole first name (the layout's
+	// box cuts it); the longer alias gets a smaller font in L2.
 	c.Layout = LayoutL2
 	p = nxCall(c, Call{Callsign: "N1CALL", Name: strings.Repeat("x", 18), Slot: 1, TG: 1, BothSlots: true})
-	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, `t8.txt="R N1CALL `+strings.Repeat("x", 12)+`"`) || !contains(cmds, "t8.font=2") {
+	if cmds, _, _ = nxBuild(c, p, 80, "", nil); !contains(cmds, `t8.txt="R N1CALL `+strings.Repeat("x", 18)+`"`) || !contains(cmds, "t8.font=1") {
 		t.Errorf("TS1 alias: %q", cmds)
 	}
 	if got := nxAlias(c, "t8", "N", strings.Repeat("x", 18), 0); got[1] != nxProp("t8.font", 2) {
@@ -168,7 +194,7 @@ func TestNxAliasName(t *testing.T) {
 			{"first name", Call{Callsign: "N0CALL", First: "Pat"}, "N N0CALL Pat"},
 			{"network name", Call{Callsign: "N0CALL", Name: "Pat Smith"}, "N N0CALL Pat"},
 			{"list wins", Call{Callsign: "N0CALL", First: "Pat", Name: "Kit Doe"}, "N N0CALL Pat"},
-			{"long first name", Call{Callsign: "N0CALL", First: "Bartholomew-Alexander"}, "N N0CALL Bartholomew-"},
+			{"long first name", Call{Callsign: "N0CALL", First: "Bartholomew-Alexander"}, "N N0CALL Bartholomew-Alexander"},
 		} {
 			tc.call.TX, tc.call.Slot = true, 2
 			cmds, _, _ := nxBuild(c, nxCall(c, tc.call), 80, "MMDVM", map[string]string{})
