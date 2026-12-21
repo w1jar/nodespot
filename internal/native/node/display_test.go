@@ -406,7 +406,7 @@ func TestDisplayCallFromHamDB(t *testing.T) {
 
 func TestDisplaySourceResolvesTalker(t *testing.T) {
 	g := newRig(t, quietConfig())
-	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}), nil)
+	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}), nil, nil)
 	g.sel(mode.BM, &mode.Target{ID: "91", Slot: 2})
 	g.fake(mode.BM).KeyTalker(mode.Talker{ID: 1234567, Target: "91", Since: g.clock()})
 	s := src.Snapshot()
@@ -438,7 +438,7 @@ func TestDisplaySourceTGNameAndSlots(t *testing.T) {
 		}
 		return ""
 	}
-	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}), nil)
+	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}), nil, nil)
 	g.sel(mode.BM, &mode.Target{ID: "91", Slot: 1})
 	g.fake(mode.BM).KeyTalker(mode.Talker{ID: 1234567, Target: "91", Since: g.clock()})
 	s := src.Snapshot()
@@ -454,7 +454,7 @@ func TestDisplaySourceTGNameAndSlots(t *testing.T) {
 func TestDisplayBothSlots(t *testing.T) {
 	for _, duplex := range []bool{true, false} {
 		r := newDropRig(t, duplex, "")
-		src := r.e.DisplaySourceWith(func() string { return "192.0.2.7" }, nil, nil)
+		src := r.e.DisplaySourceWith(func() string { return "192.0.2.7" }, nil, nil, nil)
 		r.fake.KeyTalker(mode.Talker{Callsign: "N0CALL", Target: "91", Slot: 1, Since: time.Now()})
 		s := src.Snapshot()
 		if s.Call == nil || s.Call.BothSlots != duplex {
@@ -547,5 +547,38 @@ func TestDisplayAllStarNode(t *testing.T) {
 		if c = s.call(tc.mode, tc.mode, mode.Talker{Callsign: tc.call, Target: "1"}, nil); c.Station != tc.station {
 			t.Errorf("%s %s: station %v", tc.mode, tc.call, c.Station)
 		}
+	}
+}
+
+type fakeNXDNList struct{}
+
+func (fakeNXDNList) ByID(id uint32) (radioid.User, bool) {
+	if id == 1234567 || id == 4321 {
+		return radioid.User{ID: id, Callsign: "N5NXDN", First: "Kim", Last: "Lee", City: "Anytown", State: "OH", Country: "United States"}, true
+	}
+	return radioid.User{}, false
+}
+
+func (fakeNXDNList) ByCallsign(string) (radioid.User, bool) { return radioid.User{}, false }
+
+// The NXDN mode names an ID from the NXDN list, never from the DMR list, and
+// a caller with a callsign by that callsign alone.
+func TestDisplayCallNXDN(t *testing.T) {
+	look := NXDNLookups(RadioIDLookup(fakeList{}), RadioIDLookup(fakeNXDNList{}))
+	if c := callFrom(mode.NXDN, "NXDN", mode.Talker{ID: 4321, Target: "65000"}, nil, look); c.Callsign != "N5NXDN" || c.Name != "Kim Lee" {
+		t.Errorf("NXDN ID: %+v", c)
+	}
+	// 1234567 is N1CALL in the DMR list: on NXDN it is the NXDN list's.
+	if c := callFrom(mode.NXDN, "NXDN", mode.Talker{ID: 1234567}, nil, look); c.Callsign != "N5NXDN" {
+		t.Errorf("NXDN ID also a DMR ID: %+v", c)
+	}
+	// A DMR radio on the NXDN mode: its callsign, with the node's DMR ID.
+	if c := callFrom(mode.NXDN, "NXDN", mode.Talker{ID: 4321, Callsign: "N2CALL"}, nil, look); c.Callsign != "N2CALL" || c.Name != "Sam" {
+		t.Errorf("NXDN callsign: %+v", c)
+	}
+	// No NXDN list: the number.
+	look = NXDNLookups(RadioIDLookup(fakeList{}), nil)
+	if c := callFrom(mode.NXDN, "NXDN", mode.Talker{ID: 1234567}, nil, look); c.Callsign != "1234567" || c.Name != "" {
+		t.Errorf("no NXDN list: %+v", c)
 	}
 }

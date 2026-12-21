@@ -773,7 +773,7 @@ export interface NowCalling { current: NowCall | null; recent: NowCall[];
 /** The hamdb.org callsign lookup: on by default (off only when turned off). `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
 export interface HamDBStatus { enabled: boolean; cached: number; today: number; dailyMax: number; pausedUntil?: string }
 /** The radioid.net user list. */
-export interface UserListStatus { enabled: boolean; entries: number; updated?: string; checked?: string; error?: string; busy?: boolean; size?: number }
+export interface UserListStatus { enabled: boolean; entries: number; nxdnEntries?: number; updated?: string; checked?: string; error?: string; busy?: boolean; size?: number }
 
 /** SSE "nodeevent": something a mode reported (a talker started or ended, a state change, an error, text). */
 export interface NodeEvent {

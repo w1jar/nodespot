@@ -155,3 +155,60 @@ func TestEnrichCountry(t *testing.T) {
 		t.Errorf("heard: %+v", l[0])
 	}
 }
+
+// NXDN IDs are looked up in the NXDN list, never in the DMR list (the same
+// number is someone else there); an NXDN call with a callsign is looked up
+// by callsign only.
+func TestEnrichNXDN(t *testing.T) {
+	dir := t.TempDir()
+	dmr := radioid.Header + "\n" +
+		"1234568,N1CALL,Sam,Example,Sampleburg,BY,Germany\n" +
+		"1234569,N2CALL,Kim,Example,Exampleton,ON,Canada\n"
+	nx := radioid.Header + "\n" +
+		"1234568,N5NXDN,Pat,Example,Anytown,Ohio,United States\n" +
+		"4321,N6NXDN,Lee,Example,Demoville,Texas,United States\n"
+	for name, body := range map[string]string{radioid.FileName: dmr, radioid.NXDNFileName: nx} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rid := radioid.New(radioid.Options{Dir: dir, Logger: log.New(io.Discard, "", 0)})
+	rid.Load()
+	s := &Server{d: Deps{RadioID: rid}}
+
+	if tk := s.enrichTalker(mode.NXDN, &mode.Talker{ID: 4321}); tk.Callsign != "N6NXDN" || tk.CC != "US" {
+		t.Errorf("NXDN ID: %+v", tk)
+	}
+	// The same number in both lists: the NXDN one.
+	if tk := s.enrichTalker(mode.NXDN, &mode.Talker{ID: 1234568}); tk.Callsign != "N5NXDN" {
+		t.Errorf("NXDN ID also a DMR ID: %+v", tk)
+	}
+	if tk := s.enrichTalker(mode.BM, &mode.Talker{ID: 1234568}); tk.Callsign != "N1CALL" {
+		t.Errorf("DMR ID: %+v", tk)
+	}
+	// A DMR radio on the NXDN mode: its callsign, with the node's DMR ID.
+	if tk := s.enrichTalker(mode.NXDN, &mode.Talker{ID: 4321, Callsign: "N2CALL"}); tk.Name != "Kim Example" || tk.CC != "CA" {
+		t.Errorf("NXDN callsign: %+v", tk)
+	}
+	// No callsign and an ID only the DMR list has: nothing.
+	if tk := s.enrichTalker(mode.NXDN, &mode.Talker{ID: 1234569}); tk.Callsign != "" {
+		t.Errorf("NXDN ID from the DMR list: %+v", tk)
+	}
+
+	heard := []mode.Heard{{Mode: mode.NXDN, ID: 4321}, {Mode: mode.DMR, ID: 4321}}
+	s.enrichHeard(heard)
+	if heard[0].Callsign != "N6NXDN" || heard[1].Callsign != "" {
+		t.Errorf("heard: %+v", heard)
+	}
+
+	c := &nowcalling.Call{Kind: mode.NXDN, DMRID: "4321"}
+	s.ncResolve(c)
+	if c.Call != "N6NXDN" || c.Name != "Lee Example" {
+		t.Errorf("now calling, NXDN ID: %+v", c)
+	}
+	c = &nowcalling.Call{Kind: mode.NXDN, Call: "N2CALL", DMRID: "1234568"}
+	s.ncResolve(c)
+	if c.Call != "N2CALL" || c.Name != "Kim Example" {
+		t.Errorf("now calling, NXDN callsign: %+v", c)
+	}
+}

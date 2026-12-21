@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -33,5 +34,14 @@ func TestRadioIDClient(t *testing.T) {
 	b, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK || len(b) == 0 {
 		t.Fatalf("%d %q", resp.StatusCode, b)
+	}
+	req, _ = http.NewRequestWithContext(context.Background(), http.MethodGet, "https://radioid.example.net/static/nxdn.csv", nil)
+	resp, err = RadioIDClient().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if b, _ = io.ReadAll(resp.Body); !strings.Contains(string(b), "N0NXDN") {
+		t.Fatalf("nxdn.csv: %q", b)
 	}
 }

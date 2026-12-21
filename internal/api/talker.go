@@ -6,14 +6,16 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/placename"
+	"github.com/w1jar/nodespot/internal/radioid"
 )
 
 // The talker of the node status (GET /api/node, the SSE event "node") and
 // the rows of the last-heard list (GET /api/heard) carry only what the
 // network sent: a BrandMeister call often has a DMR ID and nothing else.
 // The API fills in the callsign, name, place and country from the same lists as "Now
-// calling" (nowcalling.go, ncResolve): the radioid.net list by DMR ID, then
-// by callsign, then the cache of hamdb.org. Every lookup is local and never
+// calling" (nowcalling.go, ncResolve): the radioid.net list by DMR ID (on
+// NXDN its NXDN list by NXDN ID, see byID), then by callsign, then the cache
+// of hamdb.org. Every lookup is local and never
 // waits: the radioid.net index keeps a small cache of the IDs it read, and
 // a callsign hamdb.org has not answered yet is only queued. Only empty
 // fields are filled. AllStar (a node's callsign is not a person; a bare node
@@ -47,11 +49,11 @@ func placeText(city, state, country string) string {
 }
 
 // lookupPerson finds the person behind id or call ("" and 0 skip a key).
-func (s *Server) lookupPerson(id uint32, call string) (person, bool) {
+func (s *Server) lookupPerson(m string, id uint32, call string) (person, bool) {
 	call = baseCall(call)
 	if s.d.RadioID != nil {
 		if id != 0 {
-			if u, ok := s.d.RadioID.ByID(id); ok {
+			if u, ok := s.byID(m, id, call); ok {
 				return person{u.Callsign, u.Name(), placeText(u.City, u.State, u.Country), u.Country, placename.Code(u.Country, u.State)}, true
 			}
 		}
@@ -67,6 +69,20 @@ func (s *Server) lookupPerson(id uint32, call string) (person, bool) {
 		}
 	}
 	return person{}, false
+}
+
+// byID looks the ID of a call on mode m up: a DMR ID in the DMR list, an
+// NXDN ID in the NXDN list. An NXDN call with a callsign is not looked up by
+// ID: one from another mode (a DMR radio on the NXDN mode) carries the
+// node's own DMR ID, which names no one in the NXDN list.
+func (s *Server) byID(m string, id uint32, call string) (radioid.User, bool) {
+	if m != mode.NXDN {
+		return s.d.RadioID.ByID(id)
+	}
+	if call != "" {
+		return radioid.User{}, false
+	}
+	return s.d.RadioID.ByNXDNID(id)
 }
 
 // enrichable reports whether a call on mode m from call is looked up (see
@@ -127,7 +143,7 @@ func (s *Server) enrichTalker(m string, t *mode.Talker) *mode.Talker {
 	if t == nil || !enrichable(m, t.Callsign) || (t.Callsign != "" && t.Name != "" && t.Place != "" && t.CC != "") || (t.ID == 0 && t.Callsign == "") {
 		return t
 	}
-	p, ok := s.lookupPerson(t.ID, t.Callsign)
+	p, ok := s.lookupPerson(m, t.ID, t.Callsign)
 	if !ok {
 		return t
 	}
@@ -193,7 +209,7 @@ func (s *Server) enrichHeard(l []mode.Heard) {
 		if !enrichable(h.Mode, h.Callsign) || (h.Callsign != "" && h.Name != "" && h.Place != "" && h.CC != "") || (h.ID == 0 && h.Callsign == "") {
 			continue
 		}
-		if p, ok := s.lookupPerson(h.ID, h.Callsign); ok {
+		if p, ok := s.lookupPerson(h.Mode, h.ID, h.Callsign); ok {
 			p.fill(&h.Callsign, &h.Name, &h.Place, &h.Country, &h.CC)
 		}
 	}

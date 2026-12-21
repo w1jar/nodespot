@@ -63,7 +63,7 @@ func (s *Server) ncResolve(c *nowcalling.Call) {
 	var ok bool
 	if s.d.RadioID != nil {
 		if c.DMRID != "" {
-			u, ok = s.d.RadioID.ByID(parseID(c.DMRID))
+			u, ok = s.byID(c.Kind, parseID(c.DMRID), baseCall(c.Call))
 		}
 		if !ok && c.Call != "" {
 			u, ok = s.d.RadioID.ByCallsign(baseCall(c.Call))

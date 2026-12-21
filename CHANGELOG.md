@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.18] - 2026-12-21
+
+### Fixed
+
+- NXDN callers are named from radioid.net's NXDN ID list; their NXDN ID was looked up as a DMR ID, so they had no name or someone else's, and it went into the QSO's DMR ID.
+
 ## [1.7.17] - 2026-12-21
 
 ### Added

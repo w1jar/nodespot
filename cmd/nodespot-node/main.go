@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/signal"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"sync/atomic"
 	"syscall"
@@ -145,10 +146,13 @@ func run(args []string, stderr io.Writer) (code int) {
 	// Callers are named from the web app's radioid.net list, then from its
 	// hamdb.org cache, when this process can read them; both are read in the
 	// background, never on the render path.
-	var ridLook, hamLook node.Lookup
+	var ridLook, hamLook, nxdnLook node.Lookup
 	if *ridPath != "" {
 		rid := radioid.NewReader(*ridPath)
 		ridLook = node.RadioIDLookup(rid)
+		// NXDN IDs from radioid.net's NXDN list, which the web app keeps
+		// next to user.csv.
+		nxdnLook = node.RadioIDLookup(radioid.NewReader(filepath.Join(filepath.Dir(*ridPath), radioid.NXDNFileName)))
 		opts.CallerID = func(call string) uint32 {
 			if u, ok := rid.ByCallsign(call); ok {
 				return u.ID
@@ -230,7 +234,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	}
 	// The display (an I2C OLED or a Nextion screen) follows the saved settings live (switched off by
 	// default); a missing display is a status, never a failure.
-	disp := display.NewManager(e.DisplaySourceWith(node.CachedIP(node.LocalIP, 15*time.Second), look, nodes), func() display.ModemSerial { return hatSerial })
+	disp := display.NewManager(e.DisplaySourceWith(node.CachedIP(node.LocalIP, 15*time.Second), look, nxdnLook, nodes), func() display.ModemSerial { return hatSerial })
 	dctx, cancelDisplay := context.WithCancel(ctx)
 	displayDone := make(chan struct{})
 	go func() {
