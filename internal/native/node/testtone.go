@@ -63,7 +63,7 @@ func (e *Engine) TestTone(d time.Duration) error {
 	case s.cos || e.o.Radio.Carrier():
 		return ErrToneReceiving
 	}
-	if in := e.active; in != nil && (in.m.Talking() || len(in.m.Recv()) > 0) {
+	if in := e.active; in != nil && !offAir(in.m) && (in.m.Talking() || len(in.m.Recv()) > 0) {
 		return ErrToneTalking
 	}
 	n := int(d.Seconds() * audio.SampleRate)

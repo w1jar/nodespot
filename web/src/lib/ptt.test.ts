@@ -57,6 +57,7 @@ test('key and unkey messages', () => {
 test('state messages parse, and anything else is ignored', () => {
   assert.deepEqual(parseState('{"ptt":"tx","slot":1,"talker":"N0CALL","left":172}'), { ptt: 'tx', slot: 1, talker: 'N0CALL', left: 172 });
   assert.deepEqual(parseState('{"ptt":"denied","slot":2,"why":"vocoder"}'), { ptt: 'denied', slot: 2, why: 'vocoder' });
+  assert.deepEqual(parseState('{"ptt":"denied","slot":2,"why":"pinned"}'), { ptt: 'denied', slot: 2, why: 'pinned' });
   assert.equal(parseState('nope'), null);
   assert.equal(parseState('{"ptt":"weird"}'), null);
   assert.equal(parseState(new ArrayBuffer(4)), null);
@@ -78,6 +79,11 @@ test('availability: idle, busy, tx and unavailable', () => {
   assert.equal(availability({ ...ok, server: { ptt: 'tx', slot: 1, left: 100 } }).state, 'tx');
   assert.equal(availability({ ...ok, server: { ptt: 'busy', slot: 1, talker: 'Web' }, keyed: true }).talker, 'Web');
   assert.equal(availability({ ...ok, server: { ptt: 'denied', slot: 1, why: 'vocoder' } }).why, 'vocoder');
+  // The AMBE chip pinned to the other timeslot: its own reason, which says how to free it.
+  const pin = availability({ ...ok, server: { ptt: 'denied', slot: 2, why: 'pinned' } });
+  assert.equal(pin.why, 'pinned');
+  assert.equal(pin.state, 'unavailable');
+  assert.match(pin.reason ?? '', /pinned to the other timeslot/);
   assert.equal(availability({ ...ok, server: { ptt: 'timeout', slot: 1 }, keyed: true }).why, 'timeout');
 });
 test('availability: a plain http page says PTT needs HTTPS before anything else', () => {

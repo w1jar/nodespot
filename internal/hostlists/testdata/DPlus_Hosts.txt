@@ -1,0 +1,6 @@
+# DPlus_Hosts.txt (test fixture)
+REF001	192.0.2.60	L
+REF050	ref050.example.net
+REF12	192.0.2.61
+XRF001	192.0.2.62
+ref002	192.0.2.63

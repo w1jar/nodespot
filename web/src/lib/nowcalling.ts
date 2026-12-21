@@ -88,9 +88,10 @@ export function lookupCall(call: string | undefined): string {
   const c = (call ?? '').trim();
   return /[A-Za-z]/.test(c) && /\d/.test(c) ? qrzUrl(c) : '';
 }
+/** radioid.net's page of a DMR ID; '' on AllStar and EchoLink, and on NXDN, whose ID is an NXDN ID (radioid.net has no page for one). */
 export function radioidUrl(c: Pick<NowCall, 'kind' | 'dmrId'>): string {
   const id = (c.dmrId ?? '').trim();
-  return c.kind !== 'allstar' && c.kind !== 'echolink' && /^\d{1,9}$/.test(id) ? `https://radioid.net/database/view?id=${id}` : '';
+  return c.kind !== 'allstar' && c.kind !== 'echolink' && c.kind !== 'nxdn' && /^\d{1,9}$/.test(id) ? `https://radioid.net/database/view?id=${id}` : '';
 }
 
 /** "just now", "12 s ago", "5 min ago", "2 h ago", "3 d ago". */
@@ -270,7 +271,7 @@ export function callerAria(c: Caller): string {
   return `${callerTitle(c)}${s ? ` on ${s}` : ''}: details`;
 }
 
-const TARGET_LABEL: Record<string, string> = { bm: 'Talkgroup', dmr: 'Talkgroup', tgif: 'Talkgroup', beacon: 'Room', rf: 'Talkgroup', ysf: 'Reflector', p25: 'Reflector', nxdn: 'Reflector', m17: 'Reflector', allstar: 'Node' };
+const TARGET_LABEL: Record<string, string> = { bm: 'Talkgroup', dmr: 'Talkgroup', tgif: 'Talkgroup', beacon: 'Room', rf: 'Talkgroup', ysf: 'Reflector', p25: 'Reflector', nxdn: 'Reflector', m17: 'Reflector', dstar: 'Reflector', allstar: 'Node' };
 
 /** "May 3, 2026, 10:00:05 AM" in the viewer's locale. */
 export function whenText(iso: string | undefined): string {
@@ -284,7 +285,7 @@ export function callerRows(c: Caller, now: number, o: { ended?: boolean; fmt?: (
   const add = (label: string, value: string, note?: string) => { if (value) rows.push(note ? { label, value, note } : { label, value }); };
   add('Name', trim(c.name));
   add('Location', trim(c.place));
-  add('DMR ID', trim(c.dmrId));
+  add(c.kind === 'nxdn' ? 'NXDN ID' : 'DMR ID', trim(c.dmrId));
   add('Mode', c.kind ? modeTitle(c.kind) : '');
   add(TARGET_LABEL[c.kind] ?? 'Target', [targetPart(c as Pick<NowCall, 'kind' | 'target' | 'slot'>), trim(c.targetName)].filter(Boolean).join(' '));
   add('Timeslot', callerSlot(c));
@@ -297,7 +298,7 @@ export function callerRows(c: Caller, now: number, o: { ended?: boolean; fmt?: (
   return rows;
 }
 
-/** The lookup buttons of a caller: QRZ for a real-looking callsign, radioid.net for a DMR ID (not for AllStar or EchoLink). */
+/** The lookup buttons of a caller: QRZ for a real-looking callsign, radioid.net for a DMR ID (not for AllStar, EchoLink or NXDN). */
 export function callerLinks(c: Caller): { label: string; href: string }[] {
   const out: { label: string; href: string }[] = [];
   const q = lookupCall(c.call), r = radioidUrl({ kind: c.kind, dmrId: c.dmrId });

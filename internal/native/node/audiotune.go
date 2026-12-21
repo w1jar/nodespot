@@ -445,7 +445,7 @@ func measureRows(ctx context.Context, take []audio.Frame, c tuneMeasureCfg) []Tu
 		case !okBefore:
 			r.Note = "There was no speech to measure."
 		case len(coded) < len(pre) || failed > tuneVocoderMaxFailed:
-			r.Note = "Not available: the software AMBE vocoder is not answering."
+			r.Note = "Not available: the AMBE vocoder is not answering."
 		}
 		if r.Note != "" {
 			rows = append(rows, r)
@@ -1064,7 +1064,7 @@ func (e *Engine) tuneReferenceCoded(codec string) ([]audio.Frame, error) {
 	defer cancel()
 	coded, failed := echotest.CodeFramesLimit(ctx, codec, e.ambeVocoder(), base, tuneVocoderMaxFailed)
 	if len(coded) < len(base) || failed > tuneVocoderMaxFailed {
-		return nil, errors.New("the software AMBE vocoder is not answering, so this path cannot be played")
+		return nil, errors.New("the AMBE vocoder is not answering, so this path cannot be played")
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()

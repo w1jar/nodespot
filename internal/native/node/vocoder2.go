@@ -30,17 +30,28 @@ type voc2State struct {
 func (e *Engine) useVoc2() bool { return e.duplexHat() || e.splitOn() }
 
 // vocoderFor is the vocoder client for calls on slot: in Split or on a
-// duplex hat, TS1 uses the second copy when it runs; every other call uses
-// the shared client.
+// duplex hat, TS1 uses the second copy when it runs, and the AMBE chip is
+// pinned to the timeslot whose call uses it (pinnedAMBE); every other call
+// uses the shared client.
 func (e *Engine) vocoderFor(slot int) vocoder.AMBE {
+	if hw := e.hwOf(); hw != nil {
+		if e.useVoc2() {
+			return pinnedAMBE{e: e, c: hw, slot: slot}
+		}
+		return hw
+	}
 	v, _ := e.vocoderAt(slot)
 	return v
 }
 
-// vocoderAt is vocoderFor with the key of the client picked: "" for the
-// shared one, else the second copy's address. The hat leveler keeps one
-// backoff per key.
+// vocoderAt is the vocoder client for calls on slot, with its key: "" for
+// the shared one, else the second copy's address. The hat leveler keeps one
+// backoff per key. The AMBE chip is returned as it is, without taking the
+// pin: the leveler only measures, so it asks pinTake first and never takes it.
 func (e *Engine) vocoderAt(slot int) (vocoder.AMBE, string) {
+	if hw := e.hwOf(); hw != nil {
+		return hw, ""
+	}
 	if e.o.AMBE != nil || slot != 1 || !e.useVoc2() {
 		return e.ambeVocoder(), ""
 	}
@@ -91,7 +102,7 @@ func (e *Engine) vocoderKey(slot int) string {
 	}
 	e.ambeMu.Lock()
 	defer e.ambeMu.Unlock()
-	if e.voc2.own == nil {
+	if e.voc2.own == nil || e.ambeHW != nil {
 		return ""
 	}
 	return e.voc2.addr

@@ -30,6 +30,15 @@ var ErrDown = errors.New("vocoder: the software AMBE vocoder is down")
 // EncodeChecked tells that silence from a coded frame.
 var ErrTimeout = errors.New("vocoder: the software AMBE vocoder did not answer in time")
 
+// ErrPinned is returned (with silence) for a frame of one timeslot while the
+// one-channel AMBE chip is pinned to the other timeslot's conversation.
+var ErrPinned = errors.New("vocoder: the AMBE vocoder is in use on the other timeslot")
+
+// ErrUnsupported is returned for a frame the vocoder cannot code at all: an
+// AMBE-3000 chip that refuses the D-Star rate. Unlike a timeout it says
+// nothing of the link, and the frames that follow fail the same way.
+var ErrUnsupported = errors.New("vocoder: the AMBE vocoder does not code this")
+
 // MD380 is a client of md380-emu's headerless UDP protocol: encode is 320
 // bytes (160 s16 LE samples) out and 7 bytes in; decode is 7 out and 320 in.
 //

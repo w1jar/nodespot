@@ -141,7 +141,9 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"p25 refused", MMDVMConfig{HatMode: "p25"}, "not tested yet"},
 		{"ysf experimental", MMDVMConfig{HatMode: "ysf", ExperimentalModes: true, Duplex: bp(false)}, ""},
 		{"p25 experimental", MMDVMConfig{HatMode: "p25", ExperimentalModes: true}, ""},
-		{"unknown hat", MMDVMConfig{HatMode: "dstar", ExperimentalModes: true}, "hat mode"},
+		{"unknown hat", MMDVMConfig{HatMode: "pocsag", ExperimentalModes: true}, "hat mode"},
+		{"dstar hat", MMDVMConfig{HatMode: HatDStar, ExperimentalModes: true}, ""},
+		{"dstar hat not experimental", MMDVMConfig{HatMode: HatDStar}, "xperimental"},
 		{"nac", MMDVMConfig{P25NAC: ip(4096)}, "NAC"},
 		{"ran", MMDVMConfig{NXDNRAN: ip(64)}, "RAN"},
 		{"call gap set", MMDVMConfig{CallGapMs: ip(0), RadioDelayMs: ip(3000)}, ""},
@@ -220,6 +222,7 @@ func TestMMDVMTXOff(t *testing.T) {
 		{"hold", MMDVMConfig{RXFreqHz: 441000000, TXHold: true}, st, TXOffHold},
 		{"power 0", MMDVMConfig{RXFreqHz: 441000000, RFPower: &zero}, st, TXOffPower0},
 		{"hat mode", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatP25, ExperimentalModes: true}, st, TXOffHatMode},
+		{"dstar hat receive only", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatDStar, ExperimentalModes: true}, st, TXOffHatMode},
 	} {
 		if got := tc.m.ResolvedFor(tc.st).TXOff; got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
@@ -411,6 +414,17 @@ func TestMMDVMHatResolved(t *testing.T) {
 	}
 	if (&MMDVMConfig{}).Resolved().ExperimentalModes {
 		t.Error("experimental modes are on by default")
+	}
+	// An omitted NAC is the default; an explicit 0 is kept.
+	if n := (&MMDVMConfig{}).Resolved().P25NAC; n != DefaultP25NAC {
+		t.Errorf("omitted NAC: %#x", n)
+	}
+	if n := (&MMDVMConfig{P25NAC: ip(0)}).Resolved().P25NAC; n != 0 {
+		t.Errorf("explicit NAC 0 resolved to %#x", n)
+	}
+	var c MMDVMConfig
+	if err := json.Unmarshal([]byte(`{"p25Nac":0}`), &c); err != nil || c.P25NAC == nil || c.Resolved().P25NAC != 0 {
+		t.Errorf("NAC 0 from JSON: %v %+v", err, c.P25NAC)
 	}
 }
 

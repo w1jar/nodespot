@@ -217,6 +217,7 @@ func (m *Mode) releaseTune(k int) {
 			rest = &st
 			rt := st.t
 			m.target, m.nt = &rt, st.nt
+			m.tuneSt, m.tuneGen = st.st, st.gen
 		} else {
 			m.target, m.tunes = nil, nil
 		}

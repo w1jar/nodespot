@@ -21,7 +21,7 @@
   const c = $derived(split ? modeChip(m, m.active ? m.name : '', m.status?.state) : modeChip(m, active, app.node?.mode?.state));
   const preset = $derived(app.node?.radio.preset);
   const rf = $derived(rfNotPassedText(m, preset, app.node?.radio.hatMode));
-  const voc = $derived(needsVocoder(m, vocoder.status, preset));
+  const voc = $derived(needsVocoder(m, vocoder.status, preset, app.node?.vocoder));
 </script>
 
 <button type="button" class="btn min-w-0 gap-1.5 !px-2.5 {wide ? 'w-full !min-h-12 justify-start text-left' : '!min-h-10 grow sm:grow-0'} {pressed ? 'border-accent bg-accent/10 ring-1 ring-accent' : ''}" aria-pressed={pressed} data-mode={m.name} data-active={on} data-testid={testid}

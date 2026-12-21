@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -1006,6 +1007,41 @@ func TestNextionPagesFor(t *testing.T) {
 	}
 	if DefaultNextionPages[NxDMR].Alias != "" {
 		t.Error("the defaults were changed")
+	}
+	l3 := DefaultNextionPagesFor(LayoutL3)
+	if !reflect.DeepEqual(DefaultNextionPagesFor(LayoutL3HS), l3) {
+		t.Error("L3 HS defaults differ from L3's")
+	}
+	// N5NZZ: t2 callsign, t14 first name, t15 city, t16 state, t17
+	// country, t202 country code, t9 alias, t3 talk group, t11 its name.
+	n5 := DefaultNextionPagesFor(LayoutN5NZZ)
+	want := NextionPage{Page: "DMR", Caller: "t2", Dest: "t3", Alias: "t9", First: "t14", City: "t15", State: "t16",
+		Country: "t17", CountryCode: "t202", TGName: "t11"}
+	if n5[NxDMR] != want {
+		t.Errorf("N5NZZ DMR:\n got %+v\nwant %+v", n5[NxDMR], want)
+	}
+	if n5[NxNXDN] != l3[NxNXDN] || n5[NxYSF] != l3[NxYSF] {
+		t.Errorf("N5NZZ other pages: %+v", n5)
+	}
+}
+
+// TestNextionL3Family: L3 HS and N5NZZ are driven as L3: the status
+// numbers, and the first name on the caller line.
+func TestNextionL3Family(t *testing.T) {
+	for _, l := range []string{LayoutL3, LayoutL3HS, LayoutN5NZZ} {
+		if !IsL3(l) {
+			t.Errorf("%s is not L3", l)
+		}
+		c := NextionConfig{Layout: l}
+		p := nxCall(c, Call{Callsign: "N1CALL", First: "Pat", TG: 91, Slot: 2, TX: true})
+		if p.Act != 3 || !nxHasKey(p.Cmds, "t2") || p.Cmds[0].Text != `t2.txt="2 N N1CALL Pat"` || p.Cmds[0].Act != 70 {
+			t.Errorf("%s call: %+v", l, p)
+		}
+	}
+	for _, l := range []string{LayoutStandard, LayoutL2, ""} {
+		if IsL3(l) {
+			t.Errorf("%q is L3", l)
+		}
 	}
 }
 

@@ -28,13 +28,13 @@ configure_user() {
 		fi
 	fi
 	# 0751: other users may open a file here by name but not list the
-	# directory. Only the public radioid.net list (user.csv, 0644), the
+	# directory. Only the public radioid.net lists (user.csv and nxdn.csv, 0644), the
 	# hamdb.org callsign cache (hamdb-cache.json, 0644) and the AllStar node
 	# list (astdb.txt, 0644) are meant for that: nodespot-node reads them to
 	# show callers on the status display. The database and every other file
 	# stay 0600/0640.
 	install -d -m 0751 -o nodespot -g nodespot "$DATADIR"
-	for f in "$DATADIR/user.csv" "$DATADIR/user.csv.meta" "$DATADIR/hamdb-cache.json" "$DATADIR/astdb.txt"; do
+	for f in "$DATADIR/user.csv" "$DATADIR/user.csv.meta" "$DATADIR/nxdn.csv" "$DATADIR/hamdb-cache.json" "$DATADIR/astdb.txt"; do
 		[ -f "$f" ] && chmod 0644 "$f"
 	done
 	# The host lists folder: nodespot-node reads the lists in it. Older

@@ -427,7 +427,7 @@ func TestParrotVocoderFailureFallsBack(t *testing.T) {
 				}
 			}
 		}
-		if n := strings.Count(logs.String(), "software AMBE vocoder failed"); n != 1 {
+		if n := strings.Count(logs.String(), "the AMBE vocoder failed"); n != 1 {
 			t.Errorf("%s: %d warnings, want 1:\n%s", name, n, logs.String())
 		}
 	}

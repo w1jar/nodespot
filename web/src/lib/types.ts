@@ -70,6 +70,8 @@ export interface ModeStatus {
    * absent while a call holds it; `seconds` is the whole window a voice gives it. */
   linkUp?: { slot: number; tg: number; until?: string; seconds: number }[];
   inbound?: Inbound;
+  /** D-Star REF: the link is up but the reflector lets the node listen only (push-to-talk is refused). */
+  receiveOnly?: boolean;
   /** The echo test's last level report. */
   levels?: EchoReport;
   /** A DMR mode that holds a talkgroup per slot (duplex hat, Timeslots Both): both slots, ordered by slot. `target` is the one tuned last. */
@@ -187,8 +189,21 @@ export interface AutosetStatus {
 /** A mode running in the background (connected and tuned, not the active mode): its talker while a call is on it. */
 export interface BackgroundMode { mode: string; state: string; talker?: Talker; target?: Target; slots?: SlotStatus[] }
 
+/** The AMBE vocoder as the node runs it (experimental): the software one (kind empty) or a DVSI AMBE-3000 chip on a USB stick or an AMBEserver. */
+export interface NodeVocoder {
+  kind?: '' | 'usb' | 'server'; where?: string;
+  /** From the chip after its reset (AMBE3000R) and its firmware version. */
+  chip?: string; version?: string;
+  /** The chip is not answering. */
+  down?: boolean;
+  /** The chip's one channel follows the conversation: pinned to this timeslot (1 or 2) until pinnedUntil, or until released. */
+  pinnedSlot?: number; pinnedUntil?: string;
+  /** The owner never installs a vocoder: the install prompts stay hidden. */
+  noVocoder?: boolean;
+}
 export interface NodeJSON {
   callsign?: string; started: string;
+  vocoder?: NodeVocoder;
   /** The modes running in the background; absent when none (always in Split). */
   background?: BackgroundMode[];
   /** Only in the answer of POST /api/disconnect: a remark on the disconnect (BrandMeister would not remove a static talkgroup). */
@@ -339,6 +354,8 @@ export interface StationId {
 }
 /** station.advanced: timers and AGC. Unset or 0 is the node's default. Unknown keys (such as `md380`, and others) survive a save. */
 export interface StationAdvanced {
+  /** The vocoder: absent or "" the software one, "usb" an AMBE-3000 stick (ambeDevice, ambeBaud), "server" an AMBEserver (ambeServer, port 2460 by default). noVocoder hides the install prompts. */
+  vocoder?: '' | 'usb' | 'server'; ambeDevice?: string; ambeBaud?: number; ambeServer?: string; noVocoder?: boolean;
   hangMs?: number; txTimeoutS?: number;
   /** AGC: radioAgc is radio to network, modeAgc network to radio; both on by default. Targets -40 to -6 dBFS; when set, used in every mode, unset the node picks by mode. */
   modeAgc?: boolean; radioAgc?: boolean; rxAgcTargetDb?: number; txAgcTargetDb?: number; agcMaxDb?: number;
@@ -500,7 +517,7 @@ export interface NextionConfig {
   /** "modem" (the MMDVM hat's own port, through the modem driver) or a serial device such as /dev/ttyAMA0. */
   port?: string;
   baud?: number;
-  /** "standard", "l2" or "l3": the layout flashed on the screen. */
+  /** "standard" (G4KLX), "l2", "l3", "l3hs" (L3 at 115200 baud whatever `baud` says) or "n5nzz": the layout flashed on the screen. */
   layout?: string;
   /** 0 to 100: during a call, and while idle. */
   brightness?: number; idleBrightness?: number;
@@ -638,7 +655,7 @@ export interface IPSC3Server { id: string; name: string; hosts: string[]; talkgr
 /** One entry of a host list. `aliases` are other hosts of the same master (the IPSC3 servers), so a saved address on one of them is this entry. */
 export interface HostItem { value: string; name: string; detail?: string; address: string; port: number; password?: string; aliases?: string[] }
 export interface HostList { mode: string; items: HostItem[]; truncated?: boolean; etag: string }
-/** One downloaded list in GET /api/hostlists/status: dmr, ysf, p25, nxdn or m17. */
+/** One downloaded list in GET /api/hostlists/status: dmr, ysf, p25, nxdn, m17, dplus, dextra or dcs. */
 export interface HostListState { entries: number; updated?: string; checked?: string; error?: string }
 /** The AllStar node list in GET /api/hostlists/status. */
 export interface NodelistState { count: number; updated: string | null; source: string; error: string | null; busy?: boolean }
@@ -773,11 +790,11 @@ export interface NowCalling { current: NowCall | null; recent: NowCall[];
 /** The hamdb.org callsign lookup: on by default (off only when turned off). `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
 export interface HamDBStatus { enabled: boolean; cached: number; today: number; dailyMax: number; pausedUntil?: string }
 /** The radioid.net user list. */
-export interface UserListStatus { enabled: boolean; entries: number; updated?: string; checked?: string; error?: string; busy?: boolean; size?: number }
+export interface UserListStatus { enabled: boolean; entries: number; nxdnEntries?: number; updated?: string; checked?: string; error?: string; busy?: boolean; size?: number }
 
 /** SSE "nodeevent": something a mode reported (a talker started or ended, a state change, an error, text). */
 export interface NodeEvent {
-  kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text' | 'tgif' | 'config' | 'rfquality'; mode: string; at: string;
+  kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text' | 'tgif' | 'config' | 'rfquality' | 'vocoder'; mode: string; at: string;
   talker?: Talker; state?: ModeState; target?: Target; text?: string; error?: string;
 }
 

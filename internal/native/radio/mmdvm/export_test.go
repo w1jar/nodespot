@@ -23,3 +23,6 @@ var (
 	RFToPayload = rfToPayload
 	PayloadToRF = payloadToRF
 )
+
+// HatRXFrame exposes hatRXFrame to the tests.
+var HatRXFrame = hatRXFrame

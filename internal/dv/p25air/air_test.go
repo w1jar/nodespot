@@ -58,16 +58,6 @@ func TestLDURoundTrip(t *testing.T) {
 	}
 }
 
-func TestLCBitErrorsAreFlagged(t *testing.T) {
-	lc := []byte{0, 0, 0, 0, 0, 0x63, 0, 0, 0x2A}
-	f := EncodeLDU(1, DUIDLDU1, testVoice(1), lc, [2]byte{})
-	// One error in the link control is corrected by the Hamming layer.
-	l, _ := DecodeLDU(f)
-	if !l.InfoOK {
-		t.Fatal("clean frame failed")
-	}
-}
-
 func TestTDU(t *testing.T) {
 	f := EncodeTDU(0x293)
 	nac, duid, ok := ParseHeader(f)

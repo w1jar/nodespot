@@ -2,6 +2,9 @@ package mode
 
 import (
 	"errors"
+	"fmt"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
 )
@@ -63,6 +66,12 @@ type FrameMode interface {
 // It is not a failure: the caller drops the call's frames quietly.
 var ErrCallConsumed = errors.New("mode: call consumed, not passed on")
 
+// ErrLinkChanged is returned by SendHeader for an RF call keyed up before
+// the mode's link last changed (network.CallHeader.Keyed): it goes to the
+// link it was keyed on or nowhere. Like ErrCallConsumed (which it wraps)
+// it is not a failure, and the call's frames are dropped quietly.
+var ErrLinkChanged = fmt.Errorf("mode: the link changed after the radio keyed up: %w", ErrCallConsumed)
+
 // Retuner is a Mode that can change its own target, as when an RF call
 // keys a talkgroup other than the tuned one. The node sets the callback
 // so that such a change is remembered like one made from the UI.
@@ -93,3 +102,25 @@ type OpenStarter interface{ StartsOpen() bool }
 type SlotBlockedError struct{ Msg string }
 
 func (e *SlotBlockedError) Error() string { return e.Msg }
+
+// ListenTapper is a FrameMode that decodes its calls for the browser's Listen
+// only: D-Star on an AMBE-3000 chip, whose audio never reaches the node's
+// analog radio (OffAir), and whose radio side, when a D-Star hat plays the
+// frames, has no decoded copy to tap (the hat's leveler decodes only DMR, YSF
+// and NXDN). The decoded audio never goes to Recv, which is what an analog
+// radio would transmit.
+type ListenTapper interface {
+	// SetListenTap sets where the decoded audio of a call (the FrameEvent.Call
+	// id) goes, and want, which says whether anybody listens: with nobody,
+	// nothing is decoded and the vocoder is left alone. tap must not block.
+	// Nil tap: no decoding.
+	SetListenTap(tap func(call uint64, f *audio.Frame), want func() bool)
+}
+
+// OffAir is a mode whose audio never reaches the node's analog radio, and
+// which never gets the radio's: D-Star (docs/MMDVM-DSTAR.md), which only a
+// D-Star radio (a hat, as coded frames) and the browser's Listen and
+// push-to-talk reach. Its calls do not key the transmitter.
+type OffAir interface {
+	OffAir() bool
+}

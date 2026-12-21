@@ -1,0 +1,7 @@
+# DExtra_Hosts.txt (test fixture)
+# File updated on Friday 1st of January 2026
+XRF000	192.0.2.40
+XRF757	xrf757.example.net
+XRF12	192.0.2.41
+REF001	192.0.2.42
+xrf001	192.0.2.43

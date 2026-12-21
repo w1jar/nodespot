@@ -42,6 +42,7 @@ type Node interface {
 	RadioLevels(ctx context.Context) (radio.Levels, error)
 	InputLevel(ctx context.Context) (node.InputLevel, error)
 	HatForget(ctx context.Context) (node.HatLevel, error)
+	ReleaseVocoder(ctx context.Context) (node.Status, error)
 	HatSample(ctx context.Context, stop bool) (node.HatLevel, error)
 	RadioTune(ctx context.Context, rx, tx *float64, boost *bool) (radio.Levels, error)
 	AutosetRx(ctx context.Context, cancel bool) (node.AutosetStatus, error)

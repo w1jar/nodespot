@@ -284,7 +284,7 @@ type Net struct {
 	target  *ctl.Target
 	tg      uint32
 	addr    *net.UDPAddr
-	gen     uint64
+	gen     uint64 // the link session (network.SessionTX): new with every target, unlink and Run's end
 	login   ctl.LoginState
 	detail  string
 	linked  bool
@@ -313,6 +313,7 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 		rxTO:     optMS(cfg, OptRxTimeoutMS, DefaultRxTimeout),
 		tick:     optMS(cfg, OptTickMS, DefaultTick),
 		login:    ctl.LoginOff,
+		gen:      network.NextSession(),
 	}, nil
 }
 
@@ -459,7 +460,7 @@ func (n *Net) setTarget(t ctl.Target, tg uint32, now time.Time) {
 	n.dropLink()
 	tt := t
 	n.target, n.tg = &tt, tg
-	n.gen++
+	n.gen = network.NextSession()
 	n.backoff = n.poll
 	n.next = now
 	n.since = now
@@ -475,7 +476,7 @@ func (n *Net) dropLink() {
 	n.endRX()
 	n.tx = nil
 	n.target, n.addr, n.linked, n.lost = nil, nil, false, false
-	n.gen++
+	n.gen = network.NextSession()
 }
 
 // Tune links to t.
@@ -640,10 +641,38 @@ func (n *Net) endRX() {
 
 // ---- TX ----
 
+var _ network.SessionTX = (*Net)(nil)
+
+// Session is the link session (network.SessionTX): it changes with every
+// Tune and Unlink, and when Run ends.
+func (n *Net) Session() uint64 {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.gen
+}
+
+// StartTXIn is StartTX for a transmission keyed in session
+// (network.SessionTX): once that session has ended it sends nothing and
+// returns network.ErrSessionEnded, so audio queued before a retune never
+// reaches the next reflector.
+func (n *Net) StartTXIn(session uint64, h network.CallHeader) error {
+	n.mu.Lock()
+	defer n.unlock()
+	if session != n.gen {
+		return network.ErrSessionEnded
+	}
+	return n.startTX(h)
+}
+
 // StartTX begins a transmission; the LC goes out with the voice records.
 func (n *Net) StartTX(h network.CallHeader) error {
 	n.mu.Lock()
 	defer n.unlock()
+	return n.startTX(h)
+}
+
+// startTX (mu held) is StartTX.
+func (n *Net) startTX(h network.CallHeader) error {
 	if n.addr == nil || n.conn == nil {
 		return errors.New("p25: not linked")
 	}

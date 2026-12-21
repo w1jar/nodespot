@@ -8,23 +8,25 @@ and [MMDVM-P25.md](MMDVM-P25.md).
 
 ## How to turn it on
 
-YSF is refused unless the experimental setting is on. It is named
-`experimentalModes` in `station.radio.mmdvm` of `node.json`, defaults to off,
-and has no switch in the web UI on purpose: the UI shows "YSF (Not tested yet)"
-as a disabled choice. To try it, stop the node, edit `node.json`:
+In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
+**Experimental modes** under **Hat mode**, choose **YSF** and press **Save**.
+The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
+(default off); without it the hat mode shows "YSF (Not tested yet)" as a
+disabled choice. Unticking it switches the hat back to DMR. The same in
+`node.json`:
 
 ```json
 "mmdvm": { "hatMode": "ysf", "experimentalModes": true, "rxFreqHz": 441000000 }
 ```
 
-then start the node. The backend refuses `hatMode: "ysf"` on save without
+The backend refuses `hatMode: "ysf"` on save without
 `experimentalModes`, and a node that loads such a file anyway runs DMR.
 
 ## What was built
 
 | Piece | Where |
 |---|---|
-| Commands `YSF_DATA` 0x10, `YSF_LOST` 0x11, SET_CONFIG mode bit 0x04, SET_MODE 3, free-space field of GET_STATUS, low-deviation flag | `internal/native/radio/mmdvm/command.go`, `hatframes.go` |
+| Commands `YSF_DATA` 0x20, `YSF_LOST` 0x21, SET_CONFIG mode bit 0x04, SET_MODE 3, free-space field of GET_STATUS, low-deviation flag | `internal/native/radio/mmdvm/command.go`, `hatframes.go` |
 | Air frame to network voice and back | `internal/native/radio/mmdvm/hat_ysf.go`, using `internal/dv/ysf` |
 | Hat frames to the RF endpoint and the YSF client | `hatrx.go`, `internal/native/rf` (`Config.Codec`), `Engine.syncRF` |
 | Fake modem with YSF | `internal/native/radio/mmdvm/fake` |
@@ -35,10 +37,18 @@ projects.
 ## Implementation choices and the reason for each
 
 1. **The host builds the whole 120-byte air frame; the modem only modulates.**
-   `YSF_DATA` carries sync (5 bytes), FICH (25 bytes) and the 90-byte payload,
-   with no control byte. Reason: the modem firmware does no YSF framing for
-   transmit, and the repo already has the encoders (`internal/dv/ysf`) that the
-   network client uses, so one code path serves both.
+   `YSF_DATA` carries sync (5 bytes), FICH (25 bytes) and the 90-byte payload.
+   Reason: the modem firmware does no YSF framing for transmit, and the repo
+   already has the encoders (`internal/dv/ysf`) that the network client uses, so
+   one code path serves both. **Received** frames come in the firmware's layout:
+   one byte in front (1 when the modem found the sync, 0 when it did not) and,
+   on firmware built to send RSSI, two RSSI bytes after the frame. The driver
+   strips both where the frame comes in (`hatRXFrame` in `hatrx.go`) and drops a
+   frame of any other length. On transmit the frame goes out with a 0 byte in
+   front, 121 bytes in all, as MMDVMHost sends it: MMDVM_HS (`CYSFTX::writeData`)
+   skips that byte and refuses any other length. Before 1.8.0 it was sent
+   without the byte, which the firmware would have refused. The mode does not
+   transmit (receive only, below).
 2. **Only DN (V/D mode 2, AMBE+2) voice is carried.** A DN frame holds five AMBE
    frames, which is what the YSF network client sends and receives
    (`CodecAMBE`, 7 bytes). Reason: the node's RF path moves one codec per radio
@@ -61,9 +71,16 @@ projects.
    low-deviation bit of the FICH is not set. Reason: these are the values the
    network client already puts in its frames; the bit belongs to the radio's own
    deviation setting and is unverified.
-7. **A damaged FICH inside a call is treated as a DN communications frame.**
-   Reason: the FICH has Golay protection; a call that has started is far more
-   likely to be DN than anything else, and dropping the frame would cut audio.
+7. **A frame whose FICH does not decode is taken as DN only when the call's
+   last good communications frame was DN and the frame itself looks like DN**:
+   its data channel passes its CRC, or at most a third of the repetition
+   triplets of its five voice channels disagree (a DN frame with 5% bit errors
+   disagrees in about 14%, a VW frame read as DN in about 75%). Otherwise it is
+   dropped (after a VW or data frame, before any communications frame, or when
+   the radio has just switched from DN to VW). Reason: dropping a DN frame for
+   a damaged FICH would cut audio, but taking a VW frame as DN would send VW
+   bits to the network as AMBE, which is noise. Before 1.8.0 every such frame
+   was taken as DN.
 8. **A hat mode runs simplex, enables only its own mode in SET_CONFIG and sets
    it with SET_MODE.** Reason: a dual-chip hat needs the chip set to one mode;
    enabling other modes lets the firmware switch away mid-call. The abort path
@@ -84,6 +101,15 @@ projects.
   with the right source and the exact AMBE bytes; `YSF_LOST` ends a call.
 - VW: frames are dropped, counted, logged once per call, and DN after them still
   passes.
+- A frame with a damaged FICH: in a DN call it passes as DN, also with 5% bit
+  errors in its payload; in a VW-only call, after a VW frame, before any
+  communications frame, or as the first VW frames after DN it gives no voice;
+  after a VW to DN change it passes again (`TestYSFRXLostFICH`).
+- The serial layout: literal wire bytes (`E0 7C 20 01`, then `00` frames, and
+  `E0 7E` with two RSSI bytes; `E0 03 21` for lost) give one call
+  (`TestHatRXWireYSF`), and every layout of lead byte and RSSI is tested for the
+  other RX tests. On transmit each `YSF_DATA` is 121 bytes starting with 0
+  (`TestHatTXWire`).
 - TX: network AMBE frames come out as header, communications frames with five
   AMBE each (padded with silence), terminator; every frame decodes with the repo's
   own decoder.
@@ -95,11 +121,11 @@ only prove the encoder and decoder agree with each other.
 
 ## Not verified (assumptions that need the air)
 
-- The command bytes 0x10 and 0x11, the mode bit 0x04, SET_MODE 3 and the space
-  field position were written from memory of the protocol, not checked against a
-  modem. The first test is whether the modem ACKs SET_MODE 3 and reports YSF.
-- That the modem wants the sync bytes in `YSF_DATA` (it is assumed to take the
-  frame as built, 120 bytes).
+- The command bytes 0x20 and 0x21 (before 1.8.0 they were wrongly 0x10 and
+  0x11, D-Star's), the mode bit 0x04, SET_MODE 3 and the space field position
+  follow MMDVMHost's command table but are not checked against a modem. The first test is whether the modem ACKs SET_MODE 3 and reports YSF.
+- The serial layout in both directions (choice 1) is taken from the MMDVM_HS
+  and MMDVMHost sources (`CYSFRX`, `CYSFTX`, `CYSFControl`), not from a modem.
 - That a real radio's FICH, CSD and DN frames decode the way the generated ones
   do (bit order and interleave come from the repo's network-side code).
 - The RX offset and deviation needed for a clean decode.

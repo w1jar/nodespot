@@ -308,7 +308,7 @@ func (r *NextionRunner) connect(cfg Config) error {
 		return err
 	}
 	start := []string{"bkcmd=0"}
-	if n.Layout == LayoutL3 {
+	if n.l3() {
 		start = append(start, nxAct(0)...)
 	}
 	for i, b := range nxPack(start) {

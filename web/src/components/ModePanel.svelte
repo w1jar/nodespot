@@ -9,8 +9,8 @@
   import { settings } from '../lib/settings.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import {
-    CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, hasSlots, perSlotActive, slotViews, slotFor, favoritesInOrder, hasTarget, linkedTargets, m17Pick, modeTitle,
-    needsVocoder, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, targetBody, targetPlaceholder, targetValue,
+    CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, hasSlots, perSlotActive, slotViews, slotFor, favoritesInOrder, hasTarget, linkedTargets, reflectorPick, hasModule, modeTitle,
+    needsVocoder, pendingOutcome, pickerKind, recentTargets, M17_MODULES, DSTAR_MODULES, sortModes, targetBody, targetPlaceholder, targetValue,
     isAnalogRadio, targetLabel, targetTag,
   } from '../lib/modes';
   import { hostSlot, isSplit, slotChoice, stopSlot, tsName, type SlotNumber, type SlotOption } from '../lib/hatsplit';
@@ -35,7 +35,7 @@
   import FavoriteDialog from './FavoriteDialog.svelte';
   import Confirm from './Confirm.svelte';
   import NodePicker from './NodePicker.svelte';
-  import { emptyListNote, tgLabel, tgName, tgSearch } from '../lib/hostlists';
+  import { emptyListNote, hostListModes, tgLabel, tgName, tgSearch } from '../lib/hostlists';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import { ipsc3Lists, loadIPSC3 } from '../lib/ipsc3.svelte';
   import { ipsc3Items, ipsc3Label, ipsc3Note, ipsc3Server, ipsc3Statics, ipsc3TagOf } from '../lib/ipsc3';
@@ -109,7 +109,9 @@
     const m = sel;
     if (kind !== 'hosts' || tried.has(m)) return;
     tried.add(m);
-    api.hostLists(m).then((h) => { hostLists[m] = h; }).catch(() => { hostLists[m] = { mode: m, items: [], etag: '' }; });
+    // D-Star's reflectors come from three lists (DPlus, DExtra and DCS); a list that fails counts as empty, so the others still fill the picker.
+    Promise.all(hostListModes(m).map((l) => api.hostLists(l).then((h) => h.items ?? []).catch(() => [] as HostItem[])))
+      .then((parts) => { hostLists[m] = { mode: m, items: parts.flat(), etag: '' }; });
   });
   const hosts = $derived(hostLists[sel]?.items ?? []);
   // BrandMeister and TGIF: the talkgroup list names the numbers; a bare number is accepted without it.
@@ -118,14 +120,14 @@
   $effect(() => { if (kind === 'talkgroups') pickedName = tgName(tgs, text); });
   function pickHost(o: HostItem) {
     pickedName = o.name;
-    const s = sel === 'm17' ? m17Pick(o.value, module) : null;
+    const s = reflectorPick(sel, o.value, module);
     if (s) { text = s.reflector; module = s.module; }
   }
   function pickTG(o: HostItem) { pickedName = o.name; }
   function pickNode(i: NodeInfo) { pickedName = i.callsign || ''; }
   function pickEcho(e: EchoStation) { pickedName = e.location || ''; }
   /** A warning toast when an AMBE mode was just selected and the vocoder is missing or installing. */
-  function noVoiceWarning() { if (needsVocoder(info, voc, preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); }
+  function noVoiceWarning() { if (needsVocoder(info, voc, preset, app.node?.vocoder)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); }
   // Split: a mode not running always asks which slot to run on; one already on a slot goes there.
   let pickOpen = $state(false), pickOptions = $state<SlotOption[]>([]), pickThen = $state<((n: SlotNumber) => unknown) | null>(null);
   function inSlot(then: (n: SlotNumber) => unknown) {
@@ -137,7 +139,7 @@
   }
   const done = (ok: boolean) => { if (ok) onconnected?.(); };
   const connect = (t = value, name = pickedName, sl: number | undefined = slot) => {
-    if (!t) { toast(sel === 'm17' ? 'Enter a reflector such as M17-XXX' : 'Enter a target', 'error'); return; }
+    if (!t) { toast(sel === 'm17' ? 'Enter a reflector such as M17-XXX' : sel === 'dstar' ? 'Enter a reflector such as REF001' : 'Enter a target', 'error'); return; }
     if (hatSplit) return inSlot((n) => run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), slot: n })); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t} on ${tsName(n)}`, sel).then(done));
     const s = slotFor(info, sl); // a single-slot connection sends none
     return run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), ...(s ? { slot: s } : {}) })); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t}${s ? ` on TS${s}` : ''}`, sel).then(done);
@@ -210,7 +212,7 @@
   const lockShown = $derived(sel === 'bm' ? bmTrack : sel === 'tgif' ? !!tgifSt?.tokenSet : dmrStaticAvailable(info) && !ipsc3);
   const linkedNow = $derived(isActive && (st?.state === 'connected' || st?.state === 'connecting') ? linkedTargets(st).filter((t) => !t.incoming && !t.app && !t.private) : []);
   const draftOk = $derived(!!value && (isTG || sel === 'beacon' ? /^\d+$/.test(value) : !!pickedName || kind !== 'nodes'));
-  const rows = $derived(mergeRows(favs, statics, { slotted: rowsSlot, singleSlot, m17: sel === 'm17', staticOrder: settings.staticOrder?.[sel], tgOrder: withStatics }, [
+  const rows = $derived(mergeRows(favs, statics, { slotted: rowsSlot, singleSlot, m17: hasModule(sel), staticOrder: settings.staticOrder?.[sel], tgOrder: withStatics }, [
     ...linkedNow.map((t) => ({ target: t.id, slot: t.slot, ...(t.name && t.name !== t.id ? { name: t.name } : {}) })),
     ...(draftOk ? [{ target: value, slot, name: pickedName, draft: true }] : []),
   ]));
@@ -218,7 +220,7 @@
   const split = $derived(splitBySlot(rows));
   const shown = $derived(rowsSlot ? (slot === 1 ? split.ts1 : split.ts2) : rows);
   /** The linked target each row is: one row per link, so a link never has two Disconnect buttons. */
-  const linkMap = $derived(linkedRows(rows, linkedNow, { slotted: rowsSlot, m17: sel === 'm17' }));
+  const linkMap = $derived(linkedRows(rows, linkedNow, { slotted: rowsSlot, m17: hasModule(sel) }));
   const linkKeys = $derived(new Map([...linkMap].map(([r, t]) => [r.key, t] as const)));
   const rowLinked = (r: ListRow): Target | undefined => linkMap.get(r) ?? linkKeys.get(r.key);
   $effect(() => {
@@ -230,13 +232,13 @@
   const modeRuns = $derived(isActive || !!bgSt);
   /** A background mode's tuned target(s), for the dots only (its rows keep their Connect buttons: a tap switches to the mode). */
   const bgLinked = $derived(bgSt ? (bgSt.slots?.length ? bgSt.slots.flatMap((x) => (x.target ? [{ id: x.target.id, slot: x.slot }] : [])) : bgSt.target ? [{ id: bgSt.target.id, slot: 0 }] : []) : []);
-  const bgLinks = (r: ListRow): boolean => bgLinked.some((t) => rowIsTarget(r.target, t.id, sel === 'm17') && (!rowsSlot || !t.slot || t.slot === r.slot));
+  const bgLinks = (r: ListRow): boolean => bgLinked.some((t) => rowIsTarget(r.target, t.id, hasModule(sel)) && (!rowsSlot || !t.slot || t.slot === r.slot));
   /** The dot of a favorite row, by our own node: green when linked or a static of the running mode, red while a network call comes through our node on it (the tuned target's, or the static's own talkgroup). */
   const rowDot = (r: ListRow, lk: Target | undefined) => {
     const ds = bgSt ?? st;
     const on = !!lk || bgLinks(r);
     const t = rowsSlot ? (ds?.slots?.find((x) => x.slot === r.slot)?.talker ?? (ds?.talker && (!ds.talker.slot || ds.talker.slot === r.slot) ? ds.talker : undefined)) : (ds?.talker ?? ds?.slots?.find((x) => x.talker)?.talker);
-    const call = !!t && !t.via && (t.target ? rowIsTarget(r.target, t.target, sel === 'm17') : on);
+    const call = !!t && !t.via && (t.target ? rowIsTarget(r.target, t.target, hasModule(sel)) : on);
     return favStatusDot(on || (modeRuns && r.kind === 'static'), call);
   };
   const rowTag = (r: ListRow) => (isTG ? `TG ${r.target}` : r.target);
@@ -246,7 +248,7 @@
   const rowDetail = (r: ListRow) => (rowsSlot ? views.find((v) => v.slot === r.slot)?.linked?.detail : st?.detail);
   /** Why BrandMeister does not send the static of a row (it is on a slot the login type does not use), or ''. */
   const rowWrong = (r: ListRow) => (sel === 'bm' && r.kind === 'static' ? wrongSlotText(bmSt, bmSt?.subscriptions.find((s) => s.kind === 'static' && s.talkgroup === r.tg && s.slot === r.apiSlot)) : '');
-  const rowBadgeText = (r: ListRow) => rowBadge(r.kind, { statics: withStatics && known, linked: !!rowLinked(r), bm: sel === 'bm', tgif: sel === 'tgif', detail: rowDetail(r), state: st?.state });
+  const rowBadgeText = (r: ListRow) => rowBadge(r.kind, { statics: withStatics && known, linked: !!rowLinked(r), bm: sel === 'bm', tgif: sel === 'tgif', detail: rowDetail(r), state: st?.state, receiveOnly: !!st?.receiveOnly });
   /** Why the lock of a row is off, or '' when it can be pressed. */
   function lockOff(r: ListRow): string {
     if (!r.tg) return 'Only a talkgroup number can be static';
@@ -456,15 +458,15 @@
                       <input id="mtarget" class="input font-mono !min-h-11 !pl-9" bind:value={text} autocomplete="off" inputmode="text" placeholder={targetPlaceholder(info)} />
                     {/if}
                   </div>
-                  {#if sel === 'm17'}
-                    <select class="input !min-h-11 !w-auto" bind:value={module} disabled={busy} aria-label="Module" title="The module (room) of the reflector" data-testid="m17-module">
-                      {#each M17_MODULES as x (x)}<option value={x}>Module {x}</option>{/each}
+                  {#if hasModule(sel)}
+                    <select class="input !min-h-11 !w-auto" bind:value={module} disabled={busy} aria-label="Module" title="The module (room) of the reflector" data-testid="{sel}-module">
+                      {#each (sel === 'dstar' ? DSTAR_MODULES : M17_MODULES) as x (x)}<option value={x}>Module {x}</option>{/each}
                     </select>
                   {/if}
                   <button class="btn btn-primary !min-h-11 grow sm:grow-0" disabled={busy || !value}><Plug size={14} aria-hidden="true" />Connect</button>
                 </div>
                 {#if kind === 'hosts' && hostLists[sel] && !hostLists[sel].items.length}
-                  <p class="text-xs text-warn" role="status" data-testid="hosts-empty">{emptyListNote(sel, sel.toUpperCase())}{' '}<a class="underline" href="#/settings/station/hostlists">Open it</a></p>
+                  <p class="text-xs text-warn" role="status" data-testid="hosts-empty">{emptyListNote(sel, title)}{' '}<a class="underline" href="#/settings/station/hostlists">Open it</a></p>
                 {/if}
                 {#if info.targetHelp}<p class="text-xs text-muted">{info.targetHelp}{#if !isActive}{' '}Connecting makes {title} the active mode.{/if}</p>{/if}
               </form>
@@ -500,7 +502,7 @@
                                 <span class="shrink-0 font-mono text-sm">{r.target}</span>
                                 <span class="min-w-0 flex-1 basis-0 truncate text-xs text-muted" title={shownName !== r.target ? shownName : undefined} data-testid="row-name">{shownName !== r.target ? shownName : ''}</span>
                                 {#if f?.pinned}<Pin size={12} class="shrink-0 sm:hidden fill-accent text-accent" role="img" aria-label="Pinned to the dashboard" data-testid="row-pinned" />{/if}
-                                {#if badge}<span class="badge {r.kind === 'static' ? BADGE.static : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
+                                {#if badge}<span class="badge {r.kind === 'static' ? BADGE.static : badge === 'Listen only' ? 'border-warn text-warn' : lk ? 'text-ok' : ''}" data-testid="row-badge" title={badge === 'Listen only' ? 'The reflector lets this node listen only: push-to-talk is refused' : undefined}>{badge}</span>{/if}
                                 {#if rowWrong(r)}<span class="badge border-warn text-warn" data-testid="row-wrong-slot" title={rowWrong(r)}>Not delivered</span><span class="w-full text-xs text-warn" data-testid="row-wrong-slot-note">{rowWrong(r)}</span>{/if}
                                 <!-- On a phone the row actions live in one menu, so the name keeps the room; from sm up they are icons. Connect / Disconnect stays visible. -->
                                 <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 [&>*]:shrink-0">

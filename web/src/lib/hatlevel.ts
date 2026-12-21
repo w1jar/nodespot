@@ -8,7 +8,7 @@ export const HAT_NOTE = "Other stations are the calls you hear from the DMR netw
 export const HAT_LEVELER_LABEL = 'Level incoming network calls';
 export const HAT_LEVELER_HELP = "Evens out loud and quiet stations on BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN, and limits sudden loud words. Your own calls, parrots and the echo talkgroup are skipped.";
 /** Under the leveler switch when the node has no software vocoder: the leveler is off. */
-export const HAT_LEVELER_NO_VOCODER = 'Needs the software vocoder.';
+export const HAT_LEVELER_NO_VOCODER = 'Needs a vocoder.';
 /** The leveler's target loudness (mmdvm.levelerTargetDb): how loud incoming network calls are made. Not the check's target. */
 export const HAT_TARGET_LABEL = 'Target loudness';
 export const HAT_TARGET_HELP = 'Louder makes the radio louder, but loud stations get limited harder.';
@@ -32,7 +32,7 @@ export const HAT_MEMORY_LABEL = "Remember each station's level";
 export const HAT_MEMORY_HELP = 'A station heard before is leveled from its first frame, and holds that level for the call. What it keeps is the level measured from the decoded audio. It is kept in memory only (up to 500 stations) and forgotten at a restart.';
 export const HAT_OUT_LABEL = 'Outgoing level';
 export const HAT_OUT_HELP = 'Shifts your own DMR, YSF and NXDN transmissions by a fixed amount. Transcoded modes are not changed.';
-export const HAT_VOCODER_DOWN = 'The software AMBE vocoder is not answering, so the level check is paused. It tries again in a little while.';
+export const HAT_VOCODER_DOWN = 'The AMBE vocoder is not answering, so the level check is paused. It tries again in a little while.';
 /** The status when the vocoder failed or fell behind on a call: it played at the gain it had, and nothing was remembered. */
 export const HAT_LEVELER_FAILED = 'Leveler: the vocoder failed, the last call was not leveled';
 /** "Leveler: the vocoder failed, the last call was not leveled (3 min ago, 1234567)". The caller is left out when unknown; `reason` is the node's wording. */

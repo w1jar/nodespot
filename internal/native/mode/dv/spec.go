@@ -15,11 +15,13 @@ import (
 	"unicode"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/tgifapi"
 
 	// The networks register themselves with internal/dv/network.
 	_ "github.com/w1jar/nodespot/internal/dv/network/bm"
+	_ "github.com/w1jar/nodespot/internal/dv/network/dstar"
 	_ "github.com/w1jar/nodespot/internal/dv/network/homebrew"
 	_ "github.com/w1jar/nodespot/internal/dv/network/m17"
 	_ "github.com/w1jar/nodespot/internal/dv/network/nxdn"
@@ -70,6 +72,7 @@ const (
 	targetTG        targetKind = iota // a talkgroup number
 	targetReflector                   // a reflector name, resolved through Settings.Reflectors or host:port
 	targetM17                         // "M17-XXX B": reflector and module
+	targetDStar                       // "XRF757 B": D-Star reflector and module
 )
 
 // def is one DV mode.
@@ -356,6 +359,20 @@ var defs = []def{
 			mode.RadioSlotField(),
 		},
 		legacy: []string{KeyAddress},
+	},
+	{
+		// D-Star passes the radio's frames through as they are: there is no
+		// software D-Star vocoder, so without an AMBE-3000 chip it works
+		// only with a D-Star hat and only between the radio and the
+		// reflector. With a chip the browser's Listen and PTT work too.
+		name: mode.DStar, title: "D-Star", ctlMode: ctl.ModeDStar, target: targetDStar, needsHost: true,
+		label: "Reflector", help: `A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.`,
+		fields: []mode.Field{
+			callsignField(true),
+			advanced("node_module", "Node module", mode.FieldText, "B",
+				"The letter after your callsign on the reflector, as in N0CALL B."),
+			optionsField,
+		},
 	},
 }
 
@@ -859,7 +876,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 	if err != nil {
 		return ctl.NetConfig{}, ctl.Identity{}, err
 	}
-	if d.ctlMode == ctl.ModeYSF || d.ctlMode == ctl.ModeM17 || d.ctlMode == ctl.ModeNXDN || d.ctlMode == ctl.ModeP25 {
+	if d.ctlMode == ctl.ModeYSF || d.ctlMode == ctl.ModeM17 || d.ctlMode == ctl.ModeNXDN || d.ctlMode == ctl.ModeP25 || d.ctlMode == ctl.ModeDStar {
 		if id.Callsign == "" {
 			return ctl.NetConfig{}, ctl.Identity{}, errors.New("set the station callsign or this mode's callsign")
 		}
@@ -962,6 +979,15 @@ func (d def) netTarget(s mode.Settings, cfg ctl.NetConfig, t mode.Target) (ctl.T
 			if r, ok := s.Reflector(strings.Fields(id + " ")[0]); ok && id != "" {
 				nt.Host, nt.Port = r.Host, r.Port
 			}
+		} else if d.target == targetDStar {
+			if dt, err := dstar.ParseTarget(id); err == nil {
+				if r, ok := s.Reflector(dt.Reflector); ok {
+					nt.Host, nt.Port = r.Host, r.Port
+					if nt.Name == "" {
+						nt.Name = r.Name
+					}
+				}
+			}
 		}
 	}
 	switch d.target {
@@ -995,6 +1021,19 @@ func (d def) netTarget(s mode.Settings, cfg ctl.NetConfig, t mode.Target) (ctl.T
 			return ctl.Target{}, fmt.Errorf(`%q is not a reflector and module such as "M17-XXX B"`, t.ID)
 		}
 		nt.Room = f[0] + " " + f[1]
+	case targetDStar:
+		dt, err := dstar.ParseTarget(id)
+		if err != nil {
+			if errors.Is(err, dstar.ErrNoModule) {
+				u := strings.ToUpper(id)
+				return ctl.Target{}, fmt.Errorf(`%s needs a module: add its letter, such as "%s C"`, u, u)
+			}
+			return ctl.Target{}, fmt.Errorf(`%q is not a reflector and module such as "XRF757 A" or "REF001 C"`, t.ID)
+		}
+		if nt.Host == "" {
+			return ctl.Target{}, fmt.Errorf("reflector %s has no address: add it to the reflector list, or wait for the D-Star host lists to download", dt.Reflector)
+		}
+		nt.Room = dt.String()
 	}
 	return nt, nil
 }

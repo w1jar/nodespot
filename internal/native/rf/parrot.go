@@ -374,7 +374,7 @@ func (p *Parrot) encode(ctx context.Context, gen uint64, pcm []audio.Frame) {
 	if err != nil {
 		p.resetLocked()
 		p.mu.Unlock()
-		p.log.Warn("rf: software AMBE vocoder failed; the Parrot cannot play back the browser's audio (is the vocoder installed and running?)", "err", err)
+		p.log.Warn("rf: the AMBE vocoder failed; the Parrot cannot play back the browser's audio (is the vocoder installed and running, or the AMBE chip answering?)", "err", err)
 		p.show([]func(shower){status(echotest.ReadyText(p.c.Codec))})
 		return
 	}
@@ -420,7 +420,7 @@ func (p *Parrot) transcode(ctx context.Context, gen uint64, rec [][]byte) {
 	}
 	if err != nil {
 		if !p.warned {
-			p.log.Warn("rf: software AMBE vocoder failed; the Parrot plays back as recorded (is the vocoder installed and running?)",
+			p.log.Warn("rf: the AMBE vocoder failed; the Parrot plays back as recorded (is the vocoder installed and running, or the AMBE chip answering?)",
 				"codec", p.c.Codec, "err", err)
 		}
 		p.warned = true

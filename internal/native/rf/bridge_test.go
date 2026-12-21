@@ -3,6 +3,7 @@ package rf
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"sync"
 	"testing"
@@ -303,6 +304,32 @@ func TestBridgeVocoderFailure(t *testing.T) {
 	waitFor(t, "silence", func() bool { _, _, _, ends := r.m.Counts(); return len(r.m.Sent()) == 1 && ends == 1 })
 	if f := r.m.Sent()[0]; f[0] != 0 {
 		t.Errorf("sample %d", f[0])
+	}
+}
+
+// A frame the pinned chip will not decode (it codes the other timeslot's
+// call) is not sent: the mode is not keyed with dead air.
+func TestBridgePinnedNotSent(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	r.voc.mu.Lock()
+	r.voc.err = fmt.Errorf("decode: %w", vocoder.ErrPinned)
+	r.voc.mu.Unlock()
+	if err := r.b.SendHeader(network.CallHeader{TG: 1999}); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		_ = r.b.SendFrame(network.VoiceFrame{Data: []byte{5, 0, 0, 0, 0, 0, 0}})
+	}
+	_ = r.b.EndFrames()
+	waitFor(t, "end", func() bool { _, _, _, ends := r.m.Counts(); return ends >= 1 })
+	r.voc.mu.Lock()
+	dec := r.voc.dec
+	r.voc.mu.Unlock()
+	if dec != 3 {
+		t.Errorf("decodes %d, want 3", dec)
+	}
+	if n := len(r.m.Sent()); n != 0 {
+		t.Errorf("%d frames sent to the mode, want none", n)
 	}
 }
 

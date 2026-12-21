@@ -58,18 +58,19 @@ const (
 	AirStepMs           = 50
 )
 
-// Hat modes: the mode the modem runs besides (instead of) DMR. YSF, NXDN
-// and P25 are implemented but untested on the air, so they are refused
+// Hat modes: the mode the modem runs besides (instead of) DMR. D-Star, YSF,
+// NXDN and P25 are implemented but untested on the air, so they are refused
 // unless MMDVMConfig.ExperimentalModes is on.
 const (
-	HatDMR  = "dmr"
-	HatYSF  = "ysf"
-	HatNXDN = "nxdn"
-	HatP25  = "p25"
+	HatDMR   = "dmr"
+	HatDStar = "dstar"
+	HatYSF   = "ysf"
+	HatNXDN  = "nxdn"
+	HatP25   = "p25"
 )
 
-// HatModes are the accepted hatMode values; the last three are untested.
-var HatModes = []string{HatDMR, HatYSF, HatNXDN, HatP25}
+// HatModes are the accepted hatMode values; all but DMR are untested.
+var HatModes = []string{HatDMR, HatDStar, HatYSF, HatNXDN, HatP25}
 
 // MMDVMBauds are the UART speeds MMDVM boards use.
 var MMDVMBauds = []int{38400, 57600, 115200, 230400, 460800}
@@ -164,7 +165,7 @@ type MMDVMConfig struct {
 	// HatMode is the mode the modem runs: "dmr" (default), or "ysf",
 	// "nxdn" or "p25". A hat runs one of them in simplex.
 	HatMode string `json:"hatMode,omitempty"`
-	// ExperimentalModes allows the untested hat modes (ysf, nxdn, p25).
+	// ExperimentalModes allows the untested hat modes (dstar, ysf, nxdn, p25).
 	// Off by default; with it off the backend refuses them on save and
 	// the node runs DMR whatever is stored.
 	ExperimentalModes bool `json:"experimentalModes,omitempty"`
@@ -337,7 +338,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 
 // The reasons the hat does not transmit (MMDVMSettings.TXOff).
 const (
-	TXOffHatMode  = "hatmode" // YSF, NXDN and P25 hat modes never transmit
+	TXOffHatMode  = "hatmode" // D-Star, YSF, NXDN and P25 hat modes never transmit
 	TXOffNoFreq   = "nofreq"  // no receive frequency (or one the modem would refuse)
 	TXOffCallsign = "nocallsign"
 	TXOffDMRID    = "nodmrid"
@@ -396,6 +397,8 @@ const DefaultP25NAC = 0x293
 // HatByte is the modem mode of the hat mode.
 func (s MMDVMSettings) HatByte() byte {
 	switch s.HatMode {
+	case HatDStar:
+		return mmdvm.ModeDStar
 	case HatYSF:
 		return mmdvm.ModeYSF
 	case HatNXDN:
@@ -409,6 +412,8 @@ func (s MMDVMSettings) HatByte() byte {
 // RFFrames says what RF voice frames the modem carries, for the notes.
 func (s MMDVMSettings) RFFrames() string {
 	switch s.HatMode {
+	case HatDStar:
+		return "D-Star (AMBE)"
 	case HatYSF:
 		return "YSF DN (AMBE+2)"
 	case HatNXDN:

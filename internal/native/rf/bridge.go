@@ -2,6 +2,7 @@ package rf
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -288,8 +289,15 @@ func (b *Bridge) vocoderFailed(op string, err error) {
 	b.voc++
 	n := b.voc
 	b.mu.Unlock()
+	if errors.Is(err, vocoder.ErrPinned) {
+		if n == 1 || n%100 == 0 {
+			b.log.Info("rf: the AMBE vocoder is pinned to the other timeslot; the frame is not sent",
+				"mode", b.c.Mode.Name(), "op", op, "frames", n)
+		}
+		return
+	}
 	if n == 1 || n%100 == 0 {
-		b.log.Warn("rf: software AMBE vocoder failed; the frame is replaced by silence (is the vocoder installed and running?)",
+		b.log.Warn("rf: the AMBE vocoder failed; the frame is replaced by silence (is the vocoder installed and running, or the AMBE chip answering?)",
 			"mode", b.c.Mode.Name(), "op", op, "failures", n, "err", err)
 	}
 }
@@ -323,6 +331,11 @@ func (b *Bridge) txPump(ctx context.Context) {
 				return
 			}
 			b.vocoderFailed("decode", err)
+			if errors.Is(err, vocoder.ErrPinned) {
+				// The chip codes the other timeslot's call: this one is not
+				// sent, rather than keying the network with dead air.
+				continue
+			}
 			pcm = [vocoder.PCMSamples]int16{}
 		}
 		if now := b.c.Now(); next.After(now) {
@@ -425,8 +438,8 @@ func (b *Bridge) rxPump(ctx context.Context) {
 					failed++
 					if failed >= StartFailLimit {
 						b.vocoderFailed("encode", firstErr)
-						b.log.Warn("rf: the software AMBE vocoder is not answering; the call from "+b.c.Mode.Name()+
-							" is not passed to the radio (is the vocoder installed and running?)",
+						b.log.Warn("rf: the AMBE vocoder is not answering; the call from "+b.c.Mode.Name()+
+							" is not passed to the radio (is the vocoder installed and running, or the AMBE chip answering?)",
 							"mode", b.c.Mode.Name(), "err", firstErr)
 						abandoned, pending = true, nil
 						continue

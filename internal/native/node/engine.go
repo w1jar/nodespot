@@ -16,6 +16,7 @@ import (
 	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
@@ -216,13 +217,16 @@ type Engine struct {
 	annTokens   func(tokens []string) // tests: sees the words of every announcement
 	annSkipOnce sync.Once             // the "no way to speak on this hat" log line
 	ambeMu      sync.Mutex
-	ambeOwn     *vocoder.MD380 // the vocoder client the engine made (see ambeVocoder)
-	voc2        voc2State      // the second copy's client in Split or on a duplex hat (vocoder2.go), under ambeMu
+	ambeOwn     *vocoder.MD380   // the vocoder client the engine made (see ambeVocoder)
+	ambeHW      *ambe3000.Client // the AMBE chip's client (vocoderhw.go), under ambeMu
+	pin         vocPin           // the timeslot the chip is pinned to, under ambeMu
+	voc2        voc2State        // the second copy's client in Split or on a duplex hat (vocoder2.go), under ambeMu
 	since       time.Time
 	info        radio.Info
 	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
 	sx          simplex
 	listen      ListenHub     // the tap of what the node hears (listen.go); its own lock, safe under mu
+	tap         modeTap       // a mode's own decode for the listeners (listentap.go)
 	hatID       hatCWID       // the hat's CW ID timer (hatcwid.go)
 	web         webTx         // the browser's push-to-talk (webtx.go)
 	webHat      atomic.Uint32 // the hat's slot calls for webtx, as stepHat last read them (webHatSnap)
@@ -311,6 +315,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		t.SetTalkHandler(e.rfOnlyEvent)
 	}
 	e.syncListenEmph()
+	e.tap.pace = newListenPacer(&e.listen, e.log)
 	e.initHatMeter()
 	e.initAir()
 	e.publishDial(cfg)
@@ -349,6 +354,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	e.startRXTuneLimit()
 	e.migrate()
 	e.startHatMeter()
+	e.startTap()
 	e.startListenCapture()
 	e.startAir()
 	e.startHatCWID()
@@ -428,11 +434,24 @@ func (e *Engine) env(c *Config) mode.Env {
 		Now:            e.o.Now,
 		MD380:          md,
 		MD380Timeout:   time.Duration(a.MD380TimeoutMS) * time.Millisecond,
+		AMBE:           e.envAMBE(a),
 	}
 }
 
+// envAMBE is the AMBE chip's client for the modes, nil with the software
+// vocoder (each mode then makes its own client of md380-emu).
+func (e *Engine) envAMBE(a Advanced) vocoder.AMBE {
+	if e.o.AMBE != nil {
+		return nil
+	}
+	if hw := e.hwVocoder(a); hw != nil {
+		return hw
+	}
+	return nil
+}
+
 func sameEnv(a, b mode.Env) bool {
-	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 &&
+	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 && a.AMBE == b.AMBE &&
 		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots && a.RFSlot == b.RFSlot && a.RFSplit == b.RFSplit && a.ESSID == b.ESSID && a.Hat == b.Hat
 }
 
@@ -561,6 +580,7 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	ctx, cancel := context.WithCancel(e.ctx)
 	in := &instance{name: n, m: m, settings: s, env: env, cancel: cancel, done: make(chan struct{})}
 	e.modes[n] = in
+	e.setListenTap(in)
 	if r, ok := m.(mode.SlotRetuner); ok {
 		r.OnSlotRetune(func(slot int, t *mode.Target) { go e.retunedSlot(in, slot, t) })
 	} else if r, ok := m.(mode.Retuner); ok {

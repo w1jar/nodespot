@@ -13,6 +13,8 @@
 //   node scripts/manual-screenshots.mjs ber      (only the live BER on the tile: mmdvm-ber)
 //   node scripts/manual-screenshots.mjs linkdown (only the IPSC3 tile: ipsc3-linkup, ipsc3-linkdown)
 //   node scripts/manual-screenshots.mjs v1717    (only the 1.7.17 pictures: display-card, nextion-pages, modes-add, connection-ipsc3, radio-interface)
+//   node scripts/manual-screenshots.mjs v180     (only the 1.8.0 pictures: vocoder-card, vocoder-card-usb, mode-dstar)
+//   node scripts/manual-screenshots.mjs v1718    (only the 1.7.18 pictures: display-card, nextion-pages, userlist)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 2000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -133,6 +135,25 @@ try {
     if (process.argv[2] === 'linkdown') throw ONLY_DONE;
   }
 
+  // ---- 1.7.18 pictures: the Nextion display cards (MOCK_NEXTION; the layout is now picked in the pages card) and the radioid.net
+  // user list card (Settings, Station, Caller lookup) with its DMR and NXDN ID counts.
+  if (process.argv[2] === 'v1718') {
+    const sn = await mock({ MOCK_NEXTION: '1' }); servers.push(sn);
+    const p = await newPage(browser, sn.url);
+    await sleep(1200); await login(p);
+    await go(p, sn.url, '/settings/station/display', 2500);
+    await p.waitForSelector('[data-testid=nextion-pages-card] [data-testid=nx-mode-btn-dmr]', { timeout: 15000 });
+    await save(p.locator('[data-testid=display-card]'), 'display-card');
+    await p.click('[data-testid=nx-mode-btn-dmr]');
+    await sleep(500);
+    await save(p.locator('[data-testid=nextion-pages-card]'), 'nextion-pages');
+    await go(p, sn.url, '/settings/station/lookup');
+    await p.waitForSelector('section[aria-label="radioid.net user list"] dl', { timeout: 15000 });
+    await save(section(p, 'radioid.net user list'), 'userlist');
+    await p.context().close();
+    throw ONLY_DONE;
+  }
+
   // ---- 1.7.17 pictures: the Nextion display cards (MOCK_NEXTION), the Add mode picker and the IPSC3 connection form on an empty node
   // (MOCK_EMPTY), and the radio Interface card, which now has the SA818 serial port.
   if (process.argv[2] === 'v1717') {
@@ -168,6 +189,36 @@ try {
     await sleep(500);
     console.log('IPSC3 options:', JSON.stringify(await p.$$eval('#ac-preset option', (o) => o.map((x) => ({ text: x.textContent.trim(), disabled: x.disabled })))));
     await save(p.locator('[data-testid=add-connection-form]'), 'connection-ipsc3');
+    await p.context().close();
+    throw ONLY_DONE;
+  }
+
+  // ---- 1.8.0 pictures: the AMBE vocoder card in Settings, Station, Radio (as it is by default, and with an AMBE-3000 stick set, MOCK_AMBE=usb),
+  // and the D-Star tuner linked to a made-up REF reflector (MOCK_DSTAR).
+  if (process.argv[2] === 'v180') {
+    const sv = await mock(); servers.push(sv);
+    let p = await newPage(browser, sv.url);
+    await sleep(1200); await login(p);
+    await go(p, sv.url, '/settings/station/radio', 2500);
+    await p.waitForSelector('[data-testid=vocoder-card]', { timeout: 15000 });
+    await save(section(p, 'AMBE vocoder'), 'vocoder-card');
+    await p.context().close();
+
+    const su = await mock({ MOCK_AMBE: 'usb' }); servers.push(su);
+    p = await newPage(browser, su.url);
+    await sleep(1200); await login(p);
+    await go(p, su.url, '/settings/station/radio', 2500);
+    await p.waitForSelector('[data-testid=vocoder-status]', { timeout: 15000 });
+    await save(section(p, 'AMBE vocoder'), 'vocoder-card-usb');
+    await p.context().close();
+
+    const sd = await mock({ MOCK_DSTAR: '1', MOCK_TUNED: '1' }); servers.push(sd);
+    p = await newPage(browser, sd.url);
+    await sleep(1200); await login(p);
+    await go(p, sd.url, '/?panel=dstar', 2500);
+    await p.waitForSelector('dialog[data-testid=tuner][open]', { timeout: 15000 });
+    await sleep(500);
+    await save(p.locator('dialog[data-testid=tuner]'), 'mode-dstar');
     await p.context().close();
     throw ONLY_DONE;
   }

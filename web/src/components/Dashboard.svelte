@@ -17,6 +17,7 @@
   import SlotCards from './SlotCards.svelte';
   import StatusBar from './StatusBar.svelte';
   import Notice from './Notice.svelte';
+  import Pin from '@lucide/svelte/icons/pin';
   import VocoderBanner from './VocoderBanner.svelte';
   import HeardList from './HeardList.svelte';
   import HatHint from './HatHint.svelte';
@@ -71,6 +72,13 @@
     slotUi.busy = 'tunecancel';
     try { await api.tuneCancel(); await refreshNode(); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
+  // The AMBE chip has one channel: in Split or on a duplex hat it is pinned to the timeslot of the conversation until released.
+  const pinned = $derived(node?.vocoder?.pinnedSlot === 1 || node?.vocoder?.pinnedSlot === 2 ? node.vocoder.pinnedSlot : 0);
+  async function releaseVoc() {
+    if (slotUi.busy) return;
+    slotUi.busy = 'vocrelease';
+    try { app.node = await api.releaseVocoder(); app.stateAt = Date.now(); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
+  }
   const ACT = 'inline-flex min-h-11 items-center px-2 font-semibold underline-offset-2 hover:underline';
 </script>
 
@@ -79,7 +87,7 @@
     <p class="py-10 text-center text-sm text-muted" role="status">Loading node status…</p>
   {:else}
     <StatusBar />
-    {#if tuneRunning || tuneBanner || shownAlerts.length}
+    {#if tuneRunning || tuneBanner || shownAlerts.length || pinned}
       <div class="space-y-1.5" data-testid="alerts">
         {#each shownAlerts as a (a.key)}
           <Notice tone="danger" role="alert" testid="alert" clamp={a.text} ondismiss={() => hideAlert(a)} dismissLabel="Hide this alert">
@@ -88,6 +96,13 @@
             {#snippet action()}<a class="{ACT} text-danger" href={'#' + a.href}>{a.act}</a>{/snippet}
           </Notice>
         {/each}
+        {#if pinned}
+          <Notice label="Vocoder pinned" testid="vocoder-pinned">
+            {#snippet icon()}<Pin size={16} />{/snippet}
+            Vocoder is pinned to TS{pinned}
+            {#snippet action()}<button type="button" class="{ACT} text-warn" disabled={!!slotUi.busy} data-testid="vocoder-release" onclick={releaseVoc}>{slotUi.busy === 'vocrelease' ? 'Releasing…' : 'Release'}</button>{/snippet}
+          </Notice>
+        {/if}
         {#if tuneRunning}
           <Notice label="Guided audio test" testid="tune-running">
             {#snippet icon()}<SlidersHorizontal size={16} />{/snippet}
