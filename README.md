@@ -282,7 +282,8 @@ Requirements: Go (version in `go.mod`), Node 22 and npm for the web UI, `make`. 
 ```sh
 make web         # build the web UI into internal/webui/dist
 make build       # bin/nodespot for this machine
-make test        # go test -race ./...
+make test        # go test ./...
+make test-race   # go test -race ./... (slower; on request)
 make demo        # simulated node, no Asterisk needed; login demo / demo
 make debs        # dist/nodespot_<version>_{arm64,amd64}.deb
 make print-version
