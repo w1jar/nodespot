@@ -36,6 +36,7 @@ import (
 	_ "github.com/w1jar/nodespot/internal/native/mode/all"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/nodelist"
 	"github.com/w1jar/nodespot/internal/radioid"
 	"github.com/w1jar/nodespot/internal/tgifapi"
 	"github.com/w1jar/nodespot/internal/useragent"
@@ -65,6 +66,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	cfgPath := fs.String("config", node.DefaultConfigPath, "config file")
 	sock := fs.String("socket", node.DefaultSocket, "control socket")
 	audioSock := fs.String("audio-socket", "", "audio socket for listening in the browser (default: audio.sock next to the control socket)")
+	astPath := fs.String("astdb", "/var/lib/nodespot/"+nodelist.FileName, "AllStar node list the web app downloads, read-only, to show a node's callsign on the display (\"\": off)")
 	ridPath := fs.String("radioid", "/var/lib/nodespot/"+radioid.FileName, "radioid.net user list the web app downloads, read-only, to name callers on the display (\"\": off)")
 	hlDir := fs.String("hostlists", "/var/lib/nodespot/hostlists", "DMR, YSF and NXDN host lists the web app downloads, read-only, to tell BrandMeister masters apart and to find a reflector dialed from a DMR radio (\"\": off)")
 	stateDir := fs.String("state", "/var/lib/nodespot-node", "directory for the node's own state: nothing is kept there now; at start the node deletes the old level review recordings it finds (\"\": none)")
@@ -152,6 +154,12 @@ func run(args []string, stderr io.Writer) (code int) {
 			return 0
 		}
 	}
+	// AllStar nodes are named from the web app's node list, looked up one
+	// node at a time in the background.
+	var nodes node.NodeLookup
+	if *astPath != "" {
+		nodes = node.AllStarLookup(nodelist.NewReader(*astPath))
+	}
 	opts.BMAPI = bmapi.New(version)
 	opts.TGIFAPI = tgifapi.New(version)
 	if *hlDir != "" {
@@ -213,7 +221,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	}
 	// The display (an I2C OLED or a Nextion screen) follows the saved settings live (switched off by
 	// default); a missing display is a status, never a failure.
-	disp := display.NewManager(e.DisplaySourceWith(node.CachedIP(node.LocalIP, 15*time.Second), look), func() display.ModemSerial { return hatSerial })
+	disp := display.NewManager(e.DisplaySourceWith(node.CachedIP(node.LocalIP, 15*time.Second), look, nodes), func() display.ModemSerial { return hatSerial })
 	dctx, cancelDisplay := context.WithCancel(ctx)
 	displayDone := make(chan struct{})
 	go func() {

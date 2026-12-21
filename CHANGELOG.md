@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.17] - 2026-12-21
+
+### Fixed
+
+- Status display, AllStar: a call now shows the keyed node's callsign (from the AllStar node list the web app downloads) on the caller line, and its description and location as the name and place. Before, the caller line and the destination both showed the node number. The destination stays the node number. The node reads the list (`-astdb`) and never downloads it.
+
 ## [1.7.16] - 2026-12-19
 
 ### Added
