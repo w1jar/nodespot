@@ -142,11 +142,7 @@ type Mode struct {
 	target   *mode.Target
 	nt       ctl.Target
 	pending  bool // target set, Tune not yet done (waiting for login)
-	// unsent marks, by rxKey, a tune the operator asked for while the mode
-	// was not logged in: it was never sent, so the login sends it as a new
-	// tune, not as the tune again of one sent before (tuneAgain).
-	unsent map[int]bool
-	nextID uint64
+	nextID   uint64
 
 	// perSlot: a DMR mode on both slots of a duplex hat (Env.RFBothSlots,
 	// no Timeslots limit) keeps one tune per slot in tunes; target and nt
@@ -460,10 +456,6 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	if !in {
 		m.loginAt = m.Now()
 	}
-	if m.unsent == nil {
-		m.unsent = map[int]bool{}
-	}
-	m.unsent[m.rxKey(nt.Slot)] = !in
 	m.holdLocked(nt.Slot)
 	m.mu.Unlock()
 	m.noteTune(nt.Slot)
@@ -471,10 +463,9 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.SetTarget(&tt)
 	m.SetNote("")
 	if !in {
-		if _, ok := n.(network.Camper); ok && m.ipsc3 && !nt.Private {
-			// IPSC3: the client learns the new target now (it sends nothing
-			// before the login), so after the login it does not link the
-			// one this tune replaced; onLogin sends this one.
+		if m.clientRelinks(n) {
+			// IPSC3: the client sends it after the login (relink); it
+			// sends nothing before.
 			_ = n.Tune(ctx, nt)
 		}
 		m.SetState(mode.StateConnecting, "waiting for login", "")
@@ -487,16 +478,18 @@ func (m *Mode) tune(ctx context.Context, n network.Network, t mode.Target, nt ct
 	return m.tuneWith(ctx, n, t, nt, n.Tune)
 }
 
-// tuneAgain is tune after a new login. On IPSC3 the client does not link a
-// talkgroup whose link has lapsed again (Camper.Retune): the node never
-// relinks by itself, so the server's "now linked" is heard only after the
-// operator's own tune or key-up.
-func (m *Mode) tuneAgain(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target) error {
-	if c, ok := n.(network.Camper); ok && m.ipsc3 {
-		return m.tuneWith(ctx, n, t, nt, c.Retune)
-	}
-	return m.tune(ctx, n, t, nt)
+// clientRelinks reports whether the client n sends every slot's tune after
+// a login itself (IPSC3): onLogin then only reports the tunes as linked.
+// One sender per login, so a tune at the login is keyed once, and a
+// talkgroup a tune made during the login replaced is not keyed at all. A
+// tune made while the mode is not logged in is given to the client at once.
+func (m *Mode) clientRelinks(n network.Network) bool {
+	_, ok := n.(network.Camper)
+	return ok && m.ipsc3
 }
+
+// tuned is tuneWith for a tune the client sends itself (clientRelinks).
+func tuned(context.Context, ctl.Target) error { return nil }
 
 func (m *Mode) tuneWith(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target, tune func(context.Context, ctl.Target) error) error {
 	m.settleDrop(nt.Slot)
@@ -1303,21 +1296,17 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 			m.mu.Lock()
 			first := !m.loggedIn
 			m.loggedIn, m.pending = true, false
-			unsent := m.unsent
-			m.unsent = nil
 			m.mu.Unlock()
 			if first {
 				m.env.Logger().Info(m.d.name + ": logged in")
 			}
 			m.unlinkIdleSlots(n)
 			if tgt != nil && pending {
-				// A tune asked for during the login is the operator's own
-				// and is sent as one; a tune sent before is sent again.
 				again := func(t mode.Target, nt ctl.Target) {
-					if unsent[m.rxKey(nt.Slot)] {
-						_ = m.tune(ctx, n, t, nt)
+					if m.clientRelinks(n) {
+						_ = m.tuneWith(ctx, n, t, nt, tuned)
 					} else {
-						_ = m.tuneAgain(ctx, n, t, nt)
+						_ = m.tune(ctx, n, t, nt)
 					}
 				}
 				for _, st := range m.otherTunes() {

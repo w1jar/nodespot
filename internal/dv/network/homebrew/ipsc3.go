@@ -51,10 +51,12 @@ const (
 )
 
 // campState is the talkgroup linked on an rx index and when voice was last
-// sent or heard on it (or the link key-up was sent).
+// sent or heard on it (or the link key-up was sent), and on which login
+// (Net.loginN).
 type campState struct {
-	tg   uint32
-	last time.Time
+	tg    uint32
+	last  time.Time
+	login uint64
 }
 
 func (n *Net) clock() time.Time {
@@ -118,7 +120,7 @@ func (n *Net) claimLocked(slot int, tg uint32) bool {
 	if !n.ipsc3 || !n.needsLinkLocked(slot, tg) || n.liveLocked(slot, tg) {
 		return false
 	}
-	n.camps[n.rxKey(slot)] = campState{tg: tg, last: n.clock()}
+	n.camps[n.rxKey(slot)] = campState{tg: tg, last: n.clock(), login: n.loginN}
 	return true
 }
 
@@ -135,9 +137,9 @@ func (n *Net) keyedLocked(slot int, tg uint32, private bool) {
 	case private || tg == n.unlinkTG || tg == ipsc3ScanTG:
 		n.camps[k] = campState{}
 	case n.camps[k].tg == tg:
-		n.camps[k].last = n.clock()
+		n.camps[k].last, n.camps[k].login = n.clock(), n.loginN
 	case n.needsLinkLocked(slot, tg):
-		n.camps[k] = campState{tg: tg, last: n.clock()}
+		n.camps[k] = campState{tg: tg, last: n.clock(), login: n.loginN}
 	}
 }
 
@@ -148,7 +150,7 @@ func (n *Net) voiceLocked(slot int, tg uint32) {
 		return
 	}
 	if c := &n.camps[n.rxKey(slot)]; c.tg == tg {
-		c.last = n.clock()
+		c.last, c.login = n.clock(), n.loginN
 	}
 }
 
@@ -189,4 +191,30 @@ func (n *Net) keyGapLocked(slot int) time.Duration {
 		return 0
 	}
 	return n.linkGap - n.clock().Sub(end)
+}
+
+// ipsc3TGLocked is the talkgroup a tune to tg on slot keys (0: none), for
+// Tune and for relink() of a tune made at the login. Another talkgroup
+// simply replaces the link, no new login. A talkgroup linked already is not
+// linked again (no second "now linked"); the call channel ends a link on
+// its slot, which the server would otherwise play instead of it. Of the
+// server's own talkgroups only the unlink and scan are keyed; parrot and
+// data would only get a key-up back. A tune that links counts as linked from
+// now (claimLocked).
+func (n *Net) ipsc3TGLocked(slot int, tg uint32) uint32 {
+	switch {
+	case n.statics.Has(slot, tg):
+		if c := n.camps[n.rxKey(slot)]; c.tg != 0 && n.liveLocked(slot, c.tg) {
+			return n.unlinkTG
+		}
+		return 0
+	case !n.needsLinkLocked(slot, tg):
+		if tg == n.unlinkTG || tg == ipsc3ScanTG {
+			return tg
+		}
+		return 0
+	case !n.claimLocked(slot, tg):
+		return 0 // linked already
+	}
+	return tg
 }

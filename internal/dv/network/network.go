@@ -227,10 +227,6 @@ type Camper interface {
 	// Camp is the talkgroup linked on slot (0: none) and whether its link
 	// is still up as far as the client knows.
 	Camp(slot int) (tg uint32, live bool)
-	// Retune is Tune of the same target again after a new login: a
-	// talkgroup whose link has lapsed is not linked again (the master
-	// would announce the link of a talkgroup the operator left).
-	Retune(ctx context.Context, t ctl.Target) error
 }
 
 // Factory builds a network from its config.
