@@ -184,6 +184,15 @@ func TestNextionResolved(t *testing.T) {
 	if !reflect.DeepEqual(bad, (&NextionConfig{}).Resolved()) {
 		t.Errorf("bad values reach the screen: %+v", bad)
 	}
+	// L3 HS is L3 at 115200 baud, whatever the speed set.
+	for _, b := range []int{0, 9600, 115200} {
+		if hs := (&NextionConfig{Baud: b, Layout: "l3hs"}).Resolved(); hs.Layout != display.LayoutL3HS || hs.Baud != 115200 {
+			t.Errorf("L3 HS at %d: %+v", b, hs)
+		}
+	}
+	if n := (&NextionConfig{Layout: "N5NZZ"}).Resolved(); n.Layout != display.LayoutN5NZZ || n.Baud != 9600 {
+		t.Errorf("N5NZZ: %+v", n)
+	}
 }
 
 // TestNextionPages: the owner's rows reach the screen whole; a bad row is

@@ -84,23 +84,25 @@ Two ways:
 
 ### Flash a layout
 
-The screen shows nothing useful until a layout is flashed with a `.tft` file. **nodespot** ships none. The layouts are in the Nextion layout folders in the github.com/g4klx/MMDVM-Display repository: the standard ones, and the L2 and L3 ones (each with `.HMI` sources and compiled `.tft` files per screen size; the folder readmes describe them). Hotspot users know the last two as the L2 and L3 layouts.
+The screen shows nothing useful until a layout is flashed with a `.tft` file. **nodespot** ships none. The layouts are in the Nextion layout folders in the github.com/g4klx/MMDVM-Display repository: the standard ones, and the L2 and L3 ones (each with `.HMI` sources and compiled `.tft` files per screen size; the folder readmes describe them). Hotspot users know them by their Pi-Star names: G4KLX (the standard one), ON7LDS L2 and ON7LDS L3. Most screens made by others (DIY screens, such as N5NZZ's) are made for the L3 layout.
 
-Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file), power the screen with the card in it and wait for "update successful", then remove the card and power it again. Pick the **same layout** in the card.
+Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file), power the screen with the card in it and wait for "update successful", then remove the card and power it again. Pick the **same layout** in the **Nextion pages** card.
 
 ### Settings
 
 - **Port** and **speed**. Default 9600 baud, which is the default of the MMDVM-Display program too. A layout flashed to run at another speed (the layout readmes say how to set one, for example 115200) needs the same speed here. Not used for `modem`: the hat's port has its own speed.
-- **Layout:** `standard` (default), `l2` or `l3`.
-  - `standard`: the call page boxes of every mode.
-  - `l2`: also has the talker alias box of a DMR call, in green. It shows "N N0CALL Pat": the callsign and the first name when known (see the DMR row below).
-  - `l3`: for DIY screens. Also shows the caller's details (first name, city, state, country and its three letter code) and the talk group's name, and after each change stores a status number in `MMDVM.status` and clicks the hidden button `S0` (`click S0,1`) so the screen's own script can act on it, as the layout's readme describes.
+- **Layout**, in the **Nextion pages** card, named as Pi-Star names it (its value in `layout` in brackets):
+  - **G4KLX** (`standard`, default): the call page boxes of every mode.
+  - **ON7LDS L2** (`l2`): also has the talker alias box of a DMR call, in green. It shows "N N0CALL Pat": the callsign and the first name when known (see the DMR row below).
+  - **ON7LDS L3** (`l3`): for DIY screens. Also shows the caller's details (first name, city, state, country and its three letter code) and the talk group's name, and after each change stores a status number in `MMDVM.status` and clicks the hidden button `S0` (`click S0,1`) so the screen's own script can act on it, as the layout's readme describes.
+  - **ON7LDS L3 HS** (`l3hs`): the L3 layout at 115200 baud. The port always runs at 115200, whatever the speed set; the layout must be flashed to run at 115200 too.
+  - **N5NZZ** (`n5nzz`): N5NZZ's screen, an L3 layout, driven as L3. Its DMR page has no callsign box of its own (the caller line `t2` shows it) and no TS1 boxes, so a TS1 call uses the TS2 boxes. Add the TS1 boxes in the pages card if your copy of the layout has them.
 - **Brightness** (0 to 100, the `dim=` instruction) during a call and **idle brightness** while nothing happens. With brightness 0 no `dim` instruction is sent and the screen keeps its own.
 - **Clock:** show the date and time when idle.
 
 ### What is sent
 
-Every instruction ends with three `0xFF` bytes. Each text is sent whole, up to 64 characters (the country code, 3); the quote, the backslash and control characters are left out, since they would end the instruction. The layout's box cuts the text at its own length (its `txt_maxl`, set in the layout file), so a layout with a longer or two-line box shows more. When the connection opens **nodespot** sends an empty instruction, then `bkcmd=0` (no replies; whatever the screen sends is read and dropped), and for `l3` status 0.
+Every instruction ends with three `0xFF` bytes. Each text is sent whole, up to 64 characters (the country code, 3); the quote, the backslash and control characters are left out, since they would end the instruction. The layout's box cuts the text at its own length (its `txt_maxl`, set in the layout file), so a layout with a longer or two-line box shows more. When the connection opens **nodespot** sends an empty instruction, then `bkcmd=0` (no replies; whatever the screen sends is read and dropped), and for the L3 layouts (`l3`, `l3hs`, `n5nzz`) status 0. Below, `l3` stands for all three L3 layouts.
 
 With the default [Nextion pages](#nextion-pages):
 
@@ -135,12 +137,12 @@ Which page of the layout each mode's calls go to, and which text box gets each f
 
 DMR also has TS1 boxes (a duplex hat's second slot): caller line, first name, destination and talker alias; with no TS1 caller line box, a TS1 call uses the TS2 boxes. Leave a box empty when the page has none. A layout without M17, ASL and ECL pages can point those modes at another page, such as `YSF`. Each mode has its own Reset, and **Reset to defaults** resets them all; both are saved when you press Save.
 
-The defaults depend on the layout chosen in the display card:
+The layout is chosen at the top of the card. The defaults depend on it; changing it moves the modes still on their defaults to the new layout's, and keeps the ones you changed. In the table, `l3` stands for the three L3 layouts:
 
 | Mode | Page | Caller line | Destination | Other |
 | --- | --- | --- | --- | --- |
 | D-Star | `DStar` | `t0` | | |
-| DMR | `DMR` | `t2` | `t3` | TS1: caller line `t0`, destination `t1`. `l2` and `l3`: talker alias `t9` (TS1 `t8`). `l3`: callsign `t13`, first name `t14` (TS1 `t19`), city `t15`, state `t16`, country `t17`, country code `t202`, talk group name `t11` |
+| DMR | `DMR` | `t2` | `t3` | TS1: caller line `t0`, destination `t1`. `l2` and `l3`: talker alias `t9` (TS1 `t8`). `l3`: callsign `t13`, first name `t14` (TS1 `t19`), city `t15`, state `t16`, country `t17`, country code `t202`, talk group name `t11`. `n5nzz`: the same without the callsign box `t13` and the TS1 boxes |
 | YSF | `YSF` | `t0` | | |
 | P25 | `P25` | `t0` | `t1` | |
 | NXDN | `NXDN` | `t0` | `t1` | `l3`: callsign `t18`, name `t19` |

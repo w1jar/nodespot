@@ -15,22 +15,40 @@ import (
 // folders in the github.com/g4klx/MMDVM-Display repository); the code that
 // sends them is written here.
 
-// Layouts.
+// Layouts, named as Pi-Star names them (its ScreenLayout setting).
 const (
-	// LayoutStandard is the basic layout.
+	// LayoutStandard is G4KLX's layout, MMDVMHost's own.
 	LayoutStandard = "standard"
-	// LayoutL2 is the L2 layout: the same boxes, and boxes for the talker
-	// alias (the caller's name) on the DMR page, with its own color and font.
+	// LayoutL2 is ON7LDS's L2 layout: the same boxes, and boxes for the
+	// talker alias (the caller's name) on the DMR page, with its own color
+	// and font.
 	LayoutL2 = "l2"
-	// LayoutL3 is the L3 layout for DIY screens: the same boxes and the alias
-	// box, and the screen's own script is run after each change: a status
-	// number is stored in MMDVM.status and a touch press of the hidden button
-	// S0 is clicked.
+	// LayoutL3 is ON7LDS's L3 layout, which most DIY screens are made for:
+	// the same boxes, the alias box and the caller's details, and the
+	// screen's own script is run after each change: a status number is
+	// stored in MMDVM.status and a touch press of the hidden button S0 is
+	// clicked.
 	LayoutL3 = "l3"
+	// LayoutL3HS is ON7LDS's L3 layout at 115200 baud (Pi-Star's "L3 HS"):
+	// the screen is driven as L3, and its port is always at
+	// NextionL3HSBaud, whatever baud is set.
+	LayoutL3HS = "l3hs"
+	// LayoutN5NZZ is N5NZZ's screen, an L3 layout: driven as L3, with its
+	// own default boxes (see DefaultNextionPagesFor).
+	LayoutN5NZZ = "n5nzz"
 )
 
 // NextionLayouts are the layouts understood.
-var NextionLayouts = []string{LayoutStandard, LayoutL2, LayoutL3}
+var NextionLayouts = []string{LayoutStandard, LayoutL2, LayoutL3, LayoutL3HS, LayoutN5NZZ}
+
+// NextionL3HSBaud is the speed of the L3 HS layout.
+const NextionL3HSBaud = 115200
+
+// IsL3 reports whether layout is driven as ON7LDS's L3: L3, L3 HS and the
+// layouts made for L3.
+func IsL3(layout string) bool {
+	return layout == LayoutL3 || layout == LayoutL3HS || layout == LayoutN5NZZ
+}
 
 // NextionBauds are the speeds a Nextion screen is set to.
 var NextionBauds = []int{2400, 4800, 9600, 19200, 38400, 57600, 115200}
@@ -124,7 +142,7 @@ func nxProp(key string, val int) nxCmd {
 	return nxCmd{Key: key, Text: fmt.Sprintf("%s=%d", key, val)}
 }
 
-func (c NextionConfig) l3() bool { return c.Layout == LayoutL3 }
+func (c NextionConfig) l3() bool { return IsL3(c.Layout) }
 
 func (c NextionConfig) clockText(now time.Time) string {
 	if !c.Clock {

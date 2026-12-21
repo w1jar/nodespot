@@ -1,19 +1,20 @@
 <script lang="ts">
   // The display: the small I2C OLED many MMDVM hats carry (128x64, SSD1306 or SH1106), or a Nextion serial screen.
   // Saved in station.display with its own Save: the node applies a save at once, with no restart (only turning I2C on needs a reboot).
-  // The card starts from the station as saved now and changes only `display`, so the other settings are kept; the Nextion pages (the card below it) are carried over.
+  // The card starts from the station as saved now and changes only `display`, so the other settings are kept; the Nextion layout and pages (the card below it) are carried over.
   import { api } from '../../lib/api';
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import {
     DISPLAY_ADDRESSES, DISPLAY_BRIGHTNESS, DISPLAY_CONTROLLERS, DISPLAY_IDLE_ACTIONS, DISPLAY_TYPES, MAX_DISPLAY_BUS, MAX_IDLE_MINUTES,
-    NEXTION_BAUDS, NEXTION_LAYOUTS, NEXTION_MODEM_PORT, NEXTION_PORTS,
-    displayConfig, displayDirty, displayError, displayForm, displayStatusLine, i2cPrepareText, keepNextionPages, withDisplay,
+    NEXTION_BAUDS, NEXTION_L3HS_BAUD, NEXTION_MODEM_PORT, NEXTION_PORTS,
+    displayConfig, displayDirty, displayError, displayForm, displayStatusLine, i2cPrepareText, keepNextionMap, withDisplay,
   } from '../../lib/display';
   import type { DisplayForm } from '../../lib/display';
   import type { DisplayConfig, DisplayStatus, I2CDeviceCheck, I2CPrepareResult } from '../../lib/types';
 
-  let { onsaved }: { onsaved?: () => void } = $props();
+  // `layout` is the saved Nextion layout, chosen in the Nextion pages card.
+  let { onsaved, layout }: { onsaved?: () => void; layout?: string } = $props();
   const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
   let saved = $state<DisplayConfig | undefined>(undefined), loaded = $state(false), mmdvm = $state(false);
   let f = $state<DisplayForm>(displayForm(undefined));
@@ -25,7 +26,7 @@
   const reboot = $derived(!!prep?.rebootNeeded || !!bus?.rebootNeeded);
   const chip = $derived(DISPLAY_CONTROLLERS.find((c) => c.value === f.controller));
   const nextion = $derived(f.type === 'nextion');
-  const layout = $derived(NEXTION_LAYOUTS.find((c) => c.value === f.nextion.layout));
+  const highSpeed = $derived(layout === 'l3hs' && f.nextion.port !== NEXTION_MODEM_PORT);
   const ports = $derived(mmdvm ? [NEXTION_MODEM_PORT, ...NEXTION_PORTS] : NEXTION_PORTS);
 
   async function load() {
@@ -50,7 +51,7 @@
     busy = 'save';
     try {
       const fresh = await api.station();
-      await api.saveStation(withDisplay(fresh, keepNextionPages(displayConfig(f), fresh.display)));
+      await api.saveStation(withDisplay(fresh, keepNextionMap(displayConfig(f), fresh.display)));
       await refreshNode(); await load(); onsaved?.(); toast('Display settings saved');
     } catch (e) { toastError(e); } finally { busy = ''; }
   }
@@ -96,17 +97,18 @@
           </div>
           <div>
             <label class="label" for="dp-baud">Speed (baud)</label>
-            <select id="dp-baud" class="input tabular-nums" bind:value={f.nextion.baud} disabled={f.nextion.port === NEXTION_MODEM_PORT}>{#each NEXTION_BAUDS as b (b)}<option value={b}>{b}</option>{/each}</select>
+            {#if highSpeed}
+              <select id="dp-baud" class="input tabular-nums" value={NEXTION_L3HS_BAUD} disabled><option value={NEXTION_L3HS_BAUD}>{NEXTION_L3HS_BAUD}</option></select>
+              <p class="mt-1 text-xs text-muted">The L3 HS layout always runs at {NEXTION_L3HS_BAUD} baud.</p>
+            {:else}
+              <select id="dp-baud" class="input tabular-nums" bind:value={f.nextion.baud} disabled={f.nextion.port === NEXTION_MODEM_PORT}>{#each NEXTION_BAUDS as b (b)}<option value={b}>{b}</option>{/each}</select>
+            {/if}
           </div>
         </div>
         <p class="-mt-2 text-xs text-muted">
           {#if mmdvm}<span class="font-mono">modem</span> sends through the MMDVM hat's own serial port (the header the screen plugs into). {/if}A port of the Pi or a USB serial adapter is a device such as <span class="font-mono">/dev/ttyAMA0</span> or <span class="font-mono">/dev/ttyUSB0</span>; it must not be the modem's own port.
         </p>
         <div class="grid gap-3 sm:grid-cols-3">
-          <div>
-            <label class="label" for="dp-layout">Layout</label>
-            <select id="dp-layout" class="input" bind:value={f.nextion.layout}>{#each NEXTION_LAYOUTS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select>
-          </div>
           <div>
             <label class="label" for="dp-nb">Brightness (0-100)</label>
             <input id="dp-nb" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="100" step="1" bind:value={f.nextion.brightness} placeholder="50" />
@@ -115,15 +117,12 @@
             <label class="label" for="dp-nib">Idle brightness (0-100)</label>
             <input id="dp-nib" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="100" step="1" bind:value={f.nextion.idleBrightness} placeholder="20" />
           </div>
-        </div>
-        <p class="-mt-2 text-xs text-muted">The layout must be the one you flashed on the screen. {layout?.help ?? ''} Brightness is used during a call, idle brightness while nothing is happening.</p>
-        <div class="grid gap-3 sm:grid-cols-3">
           <div>
             <label class="label" for="dp-nhang">Listening hang (seconds)</label>
             <input id="dp-nhang" class="input tabular-nums" type="number" inputmode="numeric" min="1" max="600" step="1" bind:value={f.nextion.hangSeconds} placeholder="20" />
           </div>
         </div>
-        <p class="-mt-2 text-xs text-muted">How long the call stays on the screen with "Listening" after it ends, before the idle page. The layout's own scripts (last heard lines, flags) act on the "Listening". It only changes the screen, never the radio.</p>
+        <p class="-mt-2 text-xs text-muted">Brightness is used during a call, idle brightness while nothing is happening. The listening hang is how long the call stays on the screen with "Listening" after it ends, before the idle page. The layout's own scripts (last heard lines, flags) act on the "Listening". It only changes the screen, never the radio.</p>
         <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={f.nextion.clock} />Show the date and time when idle</label>
         {:else}
         <div class="grid gap-3 sm:grid-cols-3">
@@ -174,7 +173,7 @@
           {#if !nextion}<button class="btn btn-sm btn-accent-outline" type="button" disabled={!!busy || !bus} onclick={prepare} data-testid="display-prepare">{busy === 'prepare' ? 'Preparing…' : 'Prepare I2C'}</button>{/if}
         </div>
         {#if nextion}
-          <p class="text-xs text-muted">The test message needs the screen to be on and saved. If the screen shows nothing or the wrong things, check the speed and that the layout matches the one flashed.</p>
+          <p class="text-xs text-muted">The test message needs the screen to be on and saved. If the screen shows nothing or the wrong things, check the speed and that the layout in the Nextion pages card matches the one flashed.</p>
         {:else}
           <p class="text-xs text-muted">If the picture is shifted or garbled, switch the chip. The test pattern needs the display to be on and saved. Prepare I2C turns the Pi's I2C bus on and loads its driver at boot; it changes nothing when that is done, and a reboot is needed once.</p>
         {/if}
