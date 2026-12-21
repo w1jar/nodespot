@@ -1,0 +1,281 @@
+{
+ "schema": "master-ipsc.servers.v1",
+ "servers": [
+  {
+   "id": "ipsc3-vkdmr",
+   "hostname": "ipsc3.vkdmr.com",
+   "country": "AU",
+   "api_url": "https://ipsc3.vkdmr.com/api/ipsc3view",
+   "status": "ok",
+   "mmdvm": [
+    {
+     "address": "ipsc3.vkdmr.com",
+     "port": 55555,
+     "dmr_id": 5050,
+     "password": "passw0rd",
+     "label": "DMR+_IPSC3-VKDMR",
+     "primary": true
+    }
+   ],
+   "special_talkgroups": [
+    {
+     "enabled": true,
+     "slot": 1,
+     "tg": 777,
+     "type": "scan"
+    },
+    {
+     "enabled": true,
+     "tg": 400,
+     "type": "hangup"
+    },
+    {
+     "enabled": true,
+     "slots": [
+      1,
+      2
+     ],
+     "tg": 9998,
+     "type": "data"
+    },
+    {
+     "enabled": true,
+     "slots": [
+      1,
+      2
+     ],
+     "tg": 9990,
+     "type": "parrot"
+    }
+   ],
+   "talkgroups": [
+    {
+     "tg": 505,
+     "name": "VKDMR Call Channel",
+     "slot": 2,
+     "static": true,
+     "dynamic": false,
+     "mode": "static",
+     "restrictions": [
+      "trunk_limited"
+     ],
+     "trunks": [
+      "IPSC3-MASTER"
+     ]
+    },
+    {
+     "tg": 530,
+     "name": "NZ Call Channel DMR ID 530xxxx ONLY",
+     "slot": 1,
+     "static": false,
+     "dynamic": true,
+     "mode": "dynamic",
+     "restrictions": [
+      "listen_only",
+      "one_way"
+     ],
+     "trunks": []
+    },
+    {
+     "tg": 1,
+     "name": "World Wide",
+     "slot": 1,
+     "static": false,
+     "dynamic": true,
+     "mode": "dynamic",
+     "restrictions": [
+      "trunk_limited"
+     ],
+     "trunks": [
+      "IPSC-MASTER-VK"
+     ]
+    },
+    {
+     "tg": 5,
+     "name": "News Broadcast",
+     "slot": 1,
+     "static": false,
+     "dynamic": true,
+     "mode": "dynamic",
+     "restrictions": [
+      "local_only",
+      "trunk_limited"
+     ],
+     "trunks": [
+      "IPSC3-MASTER"
+     ]
+    },
+    {
+     "tg": 53,
+     "name": "Chat",
+     "slot": 1,
+     "static": false,
+     "dynamic": true,
+     "mode": "dynamic",
+     "restrictions": [],
+     "trunks": []
+    }
+   ]
+  },
+  {
+   "id": "ipsc3-uk",
+   "hostname": "uk.ipsc3.net",
+   "country": "GB",
+   "api_url": "https://uk.ipsc3.net/api/ipsc3view",
+   "status": "ok",
+   "mmdvm": [
+    {
+     "address": "uk.ipsc3.net",
+     "port": 62031,
+     "dmr_id": 2350,
+     "password": "passw0rd",
+     "label": "DMR+_IPSC3-UK",
+     "primary": true
+    },
+    {
+     "address": "uk.ipsc3.net",
+     "port": 55555,
+     "dmr_id": 2350,
+     "password": "passw0rd",
+     "label": "DMR+_IPSC3-UK-55555",
+     "primary": false
+    }
+   ],
+   "special_talkgroups": [
+    {
+     "enabled": true,
+     "slot": 1,
+     "tg": 777,
+     "type": "scan"
+    },
+    {
+     "enabled": true,
+     "tg": 400,
+     "type": "hangup"
+    },
+    {
+     "enabled": true,
+     "slots": [
+      1,
+      2
+     ],
+     "tg": 9998,
+     "type": "data"
+    },
+    {
+     "enabled": true,
+     "slots": [
+      1,
+      2
+     ],
+     "tg": 9990,
+     "type": "parrot"
+    }
+   ],
+   "talkgroups": [
+    {
+     "tg": 235,
+     "name": "United Kingdom",
+     "slot": 2,
+     "static": true,
+     "dynamic": false,
+     "mode": "static",
+     "restrictions": [
+      "local_only",
+      "trunk_limited"
+     ],
+     "trunks": [
+      "BM2343",
+      "IPSC3-MASTER"
+     ]
+    },
+    {
+     "tg": 31672,
+     "name": "Pi-Star Multi Reflector",
+     "slot": 1,
+     "static": false,
+     "dynamic": true,
+     "mode": "dynamic",
+     "restrictions": [
+      "listen_only",
+      "one_way",
+      "local_only",
+      "trunk_limited"
+     ],
+     "trunks": [
+      "OZ-Reflector"
+     ]
+    },
+    {
+     "tg": 5,
+     "name": "News Broadcast",
+     "slot": 1,
+     "static": false,
+     "dynamic": true,
+     "mode": "dynamic",
+     "restrictions": [
+      "local_only",
+      "trunk_limited"
+     ],
+     "trunks": [
+      "IPSC3-MASTER"
+     ]
+    },
+    {
+     "tg": 92,
+     "name": "Europe",
+     "slot": 1,
+     "static": false,
+     "dynamic": true,
+     "mode": "dynamic",
+     "restrictions": [
+      "local_only",
+      "trunk_limited"
+     ],
+     "trunks": [
+      "IPSC3-MASTER"
+     ]
+    },
+    {
+     "tg": 202,
+     "name": "Greece (FreeDMR)",
+     "slot": 1,
+     "static": false,
+     "dynamic": true,
+     "mode": "dynamic",
+     "restrictions": [
+      "local_only",
+      "trunk_limited"
+     ],
+     "trunks": [
+      "BM2343",
+      "IPSC3-UK",
+      "OZ-DMR"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ipsc3-newnet",
+   "hostname": "New.Example.org",
+   "mmdvm": [
+    {
+     "address": "192.0.2.7"
+    }
+   ],
+   "talkgroups": [
+    {
+     "tg": 9,
+     "name": "Local",
+     "slot": 2,
+     "static": false,
+     "restrictions": []
+    },
+    {
+     "tg": 0,
+     "name": "bad"
+    }
+   ]
+  }
+ ]
+}

@@ -216,6 +216,19 @@ type HangAirer interface {
 	HangAired(call uint64, at time.Time)
 }
 
+// Camper is implemented by a network whose master links a dynamic
+// talkgroup only for a while after the last voice on it (IPSC3: the
+// "camp"). The client keys up once to link a talkgroup whose link has
+// lapsed before the call itself, so the call is not lost.
+type Camper interface {
+	// SetCampTimeouts gives the link timeout of each talkgroup: f returns
+	// 0 for one it does not know (the client's default is used).
+	SetCampTimeouts(f func(tg uint32) time.Duration)
+	// Camp is the talkgroup linked on slot (0: none) and whether its link
+	// is still up as far as the client knows.
+	Camp(slot int) (tg uint32, live bool)
+}
+
 // Factory builds a network from its config.
 type Factory func(cfg ctl.NetConfig, id ctl.Identity) (Network, error)
 

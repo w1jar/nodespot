@@ -1,0 +1,45 @@
+{
+ "version": "1.0.36",
+ "talkgroups": [
+  {
+   "talkgroup": 1,
+   "name": "World Wide",
+   "default_slot": 1,
+   "routing_mode": "dynamic",
+   "camp_timeout_seconds": 90,
+   "listen_only": false
+  },
+  {
+   "talkgroup": 5,
+   "name": "News Broadcast",
+   "default_slot": 1,
+   "routing_mode": "dynamic",
+   "camp_timeout_seconds": 300,
+   "listen_only": false
+  },
+  {
+   "talkgroup": 53,
+   "name": "Chat",
+   "default_slot": 1,
+   "routing_mode": "dynamic",
+   "camp_timeout_seconds": 90,
+   "listen_only": false
+  },
+  {
+   "talkgroup": 505,
+   "name": "VKDMR Call Channel",
+   "default_slot": 2,
+   "routing_mode": "static",
+   "camp_timeout_seconds": 90,
+   "listen_only": false
+  },
+  {
+   "talkgroup": 530,
+   "name": "NZ Call Channel DMR ID 530xxxx ONLY",
+   "default_slot": 1,
+   "routing_mode": "dynamic",
+   "camp_timeout_seconds": 90,
+   "listen_only": true
+  }
+ ]
+}
