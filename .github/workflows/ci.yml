@@ -26,67 +26,10 @@ permissions:
   contents: read
   actions: read # ci-already-tested.sh reads earlier CI runs
 
-# Two parallel jobs: "test" (checks and tests) and "build" (the debs, so they are
-# available as soon as they are built, without waiting for the slow race tests).
+# One job, "build": quick checks (gofmt, go vet, svelte-check) and the debs. The
+# unit tests (go test, npm test) do not run in CI: they run before each push
+# (owner, 2026-12-21).
 jobs:
-  test:
-    # Own branches are covered by their push run; pull_request only for forks.
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0 # full history (and tags), for the package version
-          filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
-      # A merge into main or a release line whose files CI already passed on the
-      # merged branch runs nothing more (see the script); the job still passes.
-      - name: Already tested?
-        id: tested
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: .github/ci-already-tested.sh
-      - uses: actions/setup-go@v6
-        if: steps.tested.outputs.same != 'true'
-        with:
-          go-version-file: go.mod
-          cache: false
-      # The key changes every commit so each run saves a fresh cache and the next restores the newest (setup-go's own cache is keyed on go.sum only and goes stale). Each job has its own prefix: race and normal builds fill different build-cache entries, and two saves of one key would collide.
-      - name: Go build and module cache
-        if: steps.tested.outputs.same != 'true'
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: go-test-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
-          restore-keys: |
-            go-test-${{ runner.os }}-${{ hashFiles('go.sum') }}-
-            go-test-${{ runner.os }}-
-            go-${{ runner.os }}-
-      - uses: actions/setup-node@v5
-        if: steps.tested.outputs.same != 'true'
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: gofmt
-        if: steps.tested.outputs.same != 'true'
-        run: test -z "$(gofmt -l .)"
-      - name: go vet
-        if: steps.tested.outputs.same != 'true'
-        run: go vet ./...
-      - name: web check and test
-        if: steps.tested.outputs.same != 'true'
-        run: |
-          cd web
-          npm ci
-          npm run check
-          npm test
-      # No -race: the owner runs it on request (make test-race).
-      - name: go test
-        if: steps.tested.outputs.same != 'true'
-        run: go test ./...
-
   build:
     # Own branches are covered by their push run; pull_request only for forks.
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name != github.repository
@@ -108,7 +51,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # The key changes every commit so each run saves a fresh cache and the next restores the newest (setup-go's own cache is keyed on go.sum only and goes stale). Each job has its own prefix: race and normal builds fill different build-cache entries, and two saves of one key would collide.
+      # The key changes every commit so each run saves a fresh cache and the next restores the newest (setup-go's own cache is keyed on go.sum only and goes stale).
       - name: Go build and module cache
         if: steps.tested.outputs.same != 'true'
         uses: actions/cache@v5
@@ -127,6 +70,15 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: gofmt
+        if: steps.tested.outputs.same != 'true'
+        run: test -z "$(gofmt -l .)"
+      - name: go vet
+        if: steps.tested.outputs.same != 'true'
+        run: go vet ./...
+      - name: svelte-check
+        if: steps.tested.outputs.same != 'true'
+        run: cd web && npm ci && npm run check
       # "make debs" runs "npm ci" and builds the embedded web UI itself.
       - name: Build debs (arm64, amd64, armhf; nothing is published)
         if: steps.tested.outputs.same != 'true'

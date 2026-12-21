@@ -14,7 +14,7 @@ Never commit to or push the `claude/<name>` branch a session starts on, whatever
 
 ## Tests
 
-Run Go tests without `-race` (`go test ./...`, `make test`), here and in CI. Use `-race` (`make test-race`) only when the owner asks for it.
+CI and the release workflow do not run the unit tests (owner, 2026-12-21): they run only gofmt, go vet, svelte-check and the deb build. So before every push of code, run `go vet ./...` and `go test ./...` (`make test`), and for web changes `npm test` and `npm run check` in `web/`, and say in the report that they passed. Run Go tests without `-race`; use `-race` (`make test-race`) only when the owner asks for it.
 
 CI on a merge into `main` or `release/X.Y` runs nothing again when the merge has the same files as the PR's head and CI passed on that head (`.github/ci-already-tested.sh`). So before opening a PR, merge the base into the `try/` branch if the base has moved, and let that run pass.
 

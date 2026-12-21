@@ -3,9 +3,9 @@
 # already tested? It is when the commit is a merge whose files are exactly
 # those of the branch it merged (its second parent: the PR's head, which was
 # up to date with the base) and a CI run of a push (or a manual run) passed on
-# that head. The jobs then stop after this check and report success, so the
-# merge costs no second run; release.yml still finds a passed "test" job on
-# the commit, and dev-build.yml builds the debs itself when the run has none.
+# that head. The build job then stops after this check and reports success,
+# so the merge costs no second run; dev-build.yml builds the debs itself when
+# the run has none.
 # Writes same=true or same=false to $GITHUB_OUTPUT. Needs GH_TOKEN with
 # actions: read, and the history checked out (both parents).
 set -euo pipefail
