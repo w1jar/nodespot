@@ -41,6 +41,9 @@ type Item struct {
 	// Password is the login password the DMR host list carries for the master
 	// (a shared public value such as passw0rd); empty for other lists.
 	Password string `json:"password,omitempty"`
+	// Aliases are other hosts of the same master (the IPSC3 servers: host
+	// names and addresses), so a saved address on one of them is this entry.
+	Aliases []string `json:"aliases,omitempty"`
 }
 
 // List is one list as served. ETag is a hash of the file content.

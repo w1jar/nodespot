@@ -19,15 +19,26 @@ export function splitAddress(address: string): { host: string; port: number } {
   return { host: a, port: 0 };
 }
 
-/** The dropdown choice for a saved address: '' when none is saved, the list entry (its value) the address names, else "Other…". */
-export function masterChoice(kind: Kind, address: string, items: readonly HostItem[]): string {
-  const a = address.trim();
-  if (a === '') return '';
-  const s = splitAddress(a);
+/** The list entry a saved address is exactly: its host and port (the default port when it has none). */
+function exactHit(kind: Kind, address: string, items: readonly HostItem[]): HostItem | undefined {
+  const s = splitAddress(address.trim());
   const port = s.port || DEFAULT_PORT[kind];
   // BrandMeister entries carry no usable port: only the engine's 54006 selects one.
-  const hit = items.find((it) => (it.address || it.value).toLowerCase() === s.host.toLowerCase() && port === (kind === 'bm' ? DEFAULT_PORT.bm : it.port || DEFAULT_PORT[kind]));
-  return hit ? hit.value : MASTER_OTHER;
+  return items.find((it) => (it.address || it.value).toLowerCase() === s.host.toLowerCase() && port === (kind === 'bm' ? DEFAULT_PORT.bm : it.port || DEFAULT_PORT[kind]));
+}
+
+/** The IPSC3 server entry a saved address is another address of: its host at another port, or one of its aliases (an IPSC3 server is the same
+ * server at any of them). None for the other lists. */
+function sameServer(kind: Kind, address: string, items: readonly HostItem[]): HostItem | undefined {
+  if (kind !== 'ipsc3-masters') return undefined;
+  const h = splitAddress(address.trim()).host.toLowerCase().replace(/\.$/, '');
+  return items.find((it) => (it.address || it.value).toLowerCase() === h || (it.aliases ?? []).some((x) => x.toLowerCase() === h));
+}
+
+/** The dropdown choice for a saved address: '' when none is saved, the list entry (its value) the address names, else "Other…". */
+export function masterChoice(kind: Kind, address: string, items: readonly HostItem[]): string {
+  if (address.trim() === '') return '';
+  return (exactHit(kind, address, items) ?? sameServer(kind, address, items))?.value ?? MASTER_OTHER;
 }
 
 /** What picking an entry writes into the address field: BrandMeister the host alone, the others host:port when the list gives a port. */
@@ -71,13 +82,14 @@ export function masterSearch(opts: readonly MasterOption[], text: string, limit 
   }).slice(0, limit);
 }
 
-/** The line under a master combobox: which list entry the saved address is, that it is used as typed, or nothing when empty. */
+/** The line under a master combobox: which list entry the saved address is (or which IPSC3 server it is another address of), that it is used
+ * as typed, or nothing when empty. */
 export function masterHint(kind: Kind, address: string, items: readonly HostItem[]): string {
-  const c = masterChoice(kind, address, items);
-  if (c === '') return '';
-  if (c === MASTER_OTHER) return 'Not in the list: used as typed.';
-  const it = items.find((x) => x.value === c);
-  return it ? `From the list: ${masterLabel(kind, it)}` : '';
+  if (address.trim() === '') return '';
+  const it = exactHit(kind, address, items);
+  if (it) return `From the list: ${masterLabel(kind, it)}`;
+  const same = sameServer(kind, address, items);
+  return same ? `${same.name}, at another of its addresses.` : 'Not in the list: used as typed.';
 }
 
 /** The note under a target search whose list is empty: the list has not been downloaded. */

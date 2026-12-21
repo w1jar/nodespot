@@ -978,9 +978,10 @@ func (s *Server) writeHostList(w http.ResponseWriter, r *http.Request, m string,
 	writeJSON(w, 200, l)
 }
 
-// ipsc3Masters are the IPSC3 servers' addresses as master list entries: the
-// picker of an IPSC3 connection. Value is host:port when the port is not
-// 62031, so each entry has its own.
+// ipsc3Masters are the IPSC3 servers as master list entries, one per
+// server at its default address: the picker of an IPSC3 connection. Value
+// is host:port when the port is not 62031; Aliases are the server's other
+// hosts.
 func ipsc3Masters() []hostlists.Item {
 	out := []hostlists.Item{}
 	for _, a := range dv.IPSC3Addresses() {
@@ -988,7 +989,7 @@ func ipsc3Masters() []hostlists.Item {
 		if a.Port != 0 {
 			v = net.JoinHostPort(a.Host, strconv.Itoa(a.Port))
 		}
-		out = append(out, hostlists.Item{Value: v, Name: a.Name, Address: a.Host, Port: a.Port})
+		out = append(out, hostlists.Item{Value: v, Name: a.Name, Address: a.Host, Port: a.Port, Aliases: a.Others})
 	}
 	return out
 }

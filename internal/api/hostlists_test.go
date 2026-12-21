@@ -103,18 +103,18 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 		t.Fatalf("other: %d %+v", c, other)
 	}
 
-	// The IPSC3 servers are picked in an IPSC3 connection: built in, by name,
-	// the default address first, the port when it is not 62031.
+	// The IPSC3 servers are picked in an IPSC3 connection: built in, one per
+	// server at its default address (host:port when the port is not 62031),
+	// with its other hosts as aliases.
 	var ipsc3 hostlists.List
-	if c := e.do("admin", "GET", "/api/hostlists?mode=ipsc3-masters", nil, &ipsc3); c != 200 || len(ipsc3.Items) < 5 {
+	if c := e.do("admin", "GET", "/api/hostlists?mode=ipsc3-masters", nil, &ipsc3); c != 200 || len(ipsc3.Items) != 5 {
 		t.Fatalf("ipsc3-masters: %d %+v", c, ipsc3)
 	}
-	if it := ipsc3.Items[0]; it.Name != "VKDMR" || it.Value != "ipsc3.vkdmr.com:55555" || it.Address != "ipsc3.vkdmr.com" || it.Port != 55555 {
+	if it := ipsc3.Items[0]; it.Name != "VKDMR" || it.Value != "ipsc3.vkdmr.com:55555" || it.Address != "ipsc3.vkdmr.com" || it.Port != 55555 || !slices.Equal(it.Aliases, []string{"44.136.160.146"}) {
 		t.Errorf("first: %+v", it)
 	}
-	us := slices.IndexFunc(ipsc3.Items, func(it hostlists.Item) bool { return it.Value == "us.ipsc3.net" })
-	if us < 0 || ipsc3.Items[us].Name != "IPSC3 US" || ipsc3.Items[us].Port != 0 || ipsc3.Items[us+1].Value != "us.ipsc3.net:55555" {
-		t.Errorf("us: %+v", ipsc3.Items)
+	if it := ipsc3.Items[3]; it.Name != "IPSC3 US" || it.Value != "us.ipsc3.net" || it.Port != 0 || !slices.Equal(it.Aliases, []string{"62.146.230.148"}) {
+		t.Errorf("us: %+v", it)
 	}
 }
 

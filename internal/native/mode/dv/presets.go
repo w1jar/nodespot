@@ -2,6 +2,7 @@ package dv
 
 import (
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -114,33 +115,38 @@ func ipsc3Preset(id, name string, port int, hosts ...string) Preset {
 		Values: map[string]string{KeyAddress: hosts[0], KeyPassword: "passw0rd", KeyServer: ServerIPSC3}}
 }
 
-// IPSC3Address is one address of an IPSC3 server: Name is the server's
-// preset name, Host the host name or address, Port 0 for 62031.
+// IPSC3Address is an IPSC3 server's address for the master picker: Name is
+// the server's preset name, Host and Port its default address (Port 0 for
+// 62031), Others the hosts of its other addresses, which are the same
+// server.
 type IPSC3Address struct {
-	Name string
-	Host string
-	Port int
+	Name   string
+	Host   string
+	Port   int
+	Others []string
 }
 
-// IPSC3Addresses are the addresses of every IPSC3 server preset, in preset
-// order, each server's default first: the master picker of an IPSC3
-// connection.
+// IPSC3Addresses are the IPSC3 server presets, one per server, in preset
+// order: the master picker of an IPSC3 connection.
 func IPSC3Addresses() []IPSC3Address {
 	var out []IPSC3Address
 	for _, p := range presets {
-		if p.Kind != KindIPSC3 {
+		if p.Kind != KindIPSC3 || len(p.Hosts) == 0 {
 			continue
 		}
-		for _, h := range p.Hosts {
-			a := IPSC3Address{Name: p.Name, Host: h}
-			if host, port, err := net.SplitHostPort(h); err == nil {
-				a.Host = host
-				if n, err := strconv.Atoi(port); err == nil && n != 62031 {
-					a.Port = n
-				}
+		a := IPSC3Address{Name: p.Name, Host: p.Hosts[0]}
+		if host, port, err := net.SplitHostPort(a.Host); err == nil {
+			a.Host = host
+			if n, err := strconv.Atoi(port); err == nil && n != 62031 {
+				a.Port = n
 			}
-			out = append(out, a)
 		}
+		for _, h := range p.Hosts[1:] {
+			if h = presetHost(h); h != presetHost(a.Host) && !slices.Contains(a.Others, h) {
+				a.Others = append(a.Others, h)
+			}
+		}
+		out = append(out, a)
 	}
 	return out
 }

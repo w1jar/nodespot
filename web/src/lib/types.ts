@@ -635,7 +635,8 @@ export interface IPSC3Talkgroup { tg: number; name?: string; slot?: number; /** 
 /** An IPSC3 server (GET /api/ipsc3): `hosts` are the names and addresses it is reached at, `talkgroups` are empty until the list is downloaded. */
 export interface IPSC3Server { id: string; name: string; hosts: string[]; talkgroups?: IPSC3Talkgroup[] }
 /** A reflector or master of GET /api/hostlists. */
-export interface HostItem { value: string; name: string; detail?: string; address: string; port: number; password?: string }
+/** One entry of a host list. `aliases` are other hosts of the same master (the IPSC3 servers), so a saved address on one of them is this entry. */
+export interface HostItem { value: string; name: string; detail?: string; address: string; port: number; password?: string; aliases?: string[] }
 export interface HostList { mode: string; items: HostItem[]; truncated?: boolean; etag: string }
 /** One downloaded list in GET /api/hostlists/status: dmr, ysf, p25, nxdn or m17. */
 export interface HostListState { entries: number; updated?: string; checked?: string; error?: string }

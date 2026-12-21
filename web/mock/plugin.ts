@@ -87,14 +87,14 @@ const HAT_RADIO: Record<string, string> = { allstar: 'DMR, via vocoder', echolin
 // As the node does: in Split each mode logs in as a simplex hotspot on its one timeslot, so no mode has both slots.
 const bothSlots = (name: string) => !split && station.radio.preset === 'mmdvm' && ['bm', 'tgif', 'dmr'].includes(name);
 
-type HostRow = { value: string; name: string; detail?: string; address: string; port: number; password?: string };
+type HostRow = { value: string; name: string; detail?: string; address: string; port: number; password?: string; aliases?: string[] };
 // MOCK_NO_HOSTLISTS=1: nothing downloaded yet (the pickers show their notes, the refresh fills the lists in).
 let hostListsLoaded = process.env.MOCK_NO_HOSTLISTS !== '1';
 let hostListsNext = 0;
 const HOSTS_ALL: Record<string, HostRow[]> = {
   bm: [{ value: 'bm-master1.example.net', name: '2001 – Test Land', address: 'bm-master1.example.net', port: 0 }, { value: 'bm-master2.example.net', name: '3104 – United States', address: 'bm-master2.example.net', port: 0 }, { value: 'bm-master3.example.net', name: '3102 – Example Region', address: 'bm-master3.example.net', port: 0 }].sort((a, b) => parseInt(a.name) - parseInt(b.name)),
   'dmr-other': [{ value: '192.0.2.10', name: 'Test master', address: '192.0.2.10', port: 62031, password: 'passw0rd' }, { value: 'dmr2.example.net', name: 'Second master', detail: 'ID 1234', address: 'dmr2.example.net', port: 55555, password: 'secret' }],
-  'ipsc3-masters': [{ value: 'ipsc3.example.net', name: 'IPSC3 Example', address: 'ipsc3.example.net', port: 0 }, { value: 'ipsc3.example.net:55555', name: 'IPSC3 Example', address: 'ipsc3.example.net', port: 55555 }],
+  'ipsc3-masters': [{ value: 'ipsc3.example.net:55555', name: 'IPSC3 Example', address: 'ipsc3.example.net', port: 55555, aliases: ['192.0.2.46'] }, { value: 'ipsc3-us.example.net', name: 'IPSC3 US Example', address: 'ipsc3-us.example.net', port: 0, aliases: ['192.0.2.48'] }],
   ysf: [{ value: 'YSF-TEST', name: 'Test reflector', detail: 'Placeholder', address: 'ysf1.example.net', port: 42000 }, { value: 'YSF-DEMO', name: 'Demo reflector', address: 'ysf2.example.net', port: 42000 }],
   p25: [{ value: '10100', name: 'Test talkgroup', address: 'p25.example.net', port: 41000 }],
   nxdn: [{ value: '65000', name: 'Test talkgroup', address: 'nxdn.example.net', port: 41400 }],
