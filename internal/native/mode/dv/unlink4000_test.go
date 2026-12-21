@@ -334,3 +334,49 @@ func TestTGIFDuplexLoginLogsAndReachesTS2(t *testing.T) {
 type writerFunc func([]byte) (int, error)
 
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+// gateNet is a puNet whose calls to TG 4000 wait until let is closed: in
+// says one has started, out that it has returned.
+type gateNet struct {
+	*puNet
+	in, out chan struct{}
+	let     chan struct{}
+}
+
+func (n *gateNet) UnlinkIdle(ctx context.Context, slot int) error {
+	n.in <- struct{}{}
+	<-n.let
+	defer func() { n.out <- struct{}{} }()
+	return n.puNet.UnlinkIdle(ctx, slot)
+}
+
+// A tune made while the login is still being handled (its call to TG 4000
+// is under way) keeps its status: the login does not set Ready over it.
+func TestTuneDuringLoginKeepsStatus(t *testing.T) {
+	n := &gateNet{puNet: &puNet{chanNet: newChanNet(network.CodecAMBE)},
+		in: make(chan struct{}, 4), out: make(chan struct{}, 4), let: make(chan struct{})}
+	m, err := New(mode.TGIF, mode.Env{Callsign: "N0CALL", DMRID: 1234567}, mode.Settings{Values: base[mode.TGIF]}, Options{
+		NewNetwork: func(ctl.NetConfig, ctl.Identity) (network.Network, error) { return n, nil },
+		AMBE:       noAMBE{t}, TxTimeout: time.Hour, RxSilence: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Stop() })
+	sink := recvT(t, n.ran, "network run")
+	sink.Login(ctl.LoginOK, "")
+	recvT(t, n.in, "call to TG 4000")
+	if err := m.Connect(context.Background(), mode.Target{ID: "3100"}); err != nil {
+		t.Fatal(err)
+	}
+	recvT(t, n.tunes, "tune")
+	close(n.let)
+	recvT(t, n.out, "call to TG 4000 done")
+	time.Sleep(100 * time.Millisecond) // the rest of the login handling
+	if st := m.Status(); st.State != mode.StateConnected || st.Detail != "TG 3100" {
+		t.Errorf("status %s %q, want connected %q", st.State, st.Detail, "TG 3100")
+	}
+}
