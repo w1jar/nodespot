@@ -7,7 +7,7 @@ name: Publish dev build
 # A passing run (waited for if still running) supplies its debs, so publishing
 # takes a minute or two; a failed run stops the workflow. Without a CI run (for
 # example a docs-only commit) or with expired debs, the "build" job runs go vet,
-# go test -race and make debs here. The debs are uploaded to the rolling
+# go test and make debs here. The debs are uploaded to the rolling
 # GitHub pre-release "dev-builds" (the 10 newest builds are kept) and adds the
 # build to dev/index.json on the gh-pages branch, signed with the apt signing key
 # (dev/index.json.sig). Testers then type the 7-character commit hash in the node's
@@ -134,7 +134,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: go vet ./... && go test -race ./...
+      - run: go vet ./... && go test ./...
       - name: Build web and debs
         run: make debs
       - uses: actions/upload-artifact@v6

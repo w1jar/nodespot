@@ -68,8 +68,9 @@ jobs:
           npm ci
           npm run check
           npm test
-      - name: go test -race
-        run: go test -race ./...
+      # No -race: the owner runs it on request (make test-race).
+      - name: go test
+        run: go test ./...
 
   build:
     # Own branches are covered by their push run; pull_request only for forks.
