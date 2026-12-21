@@ -70,6 +70,8 @@ export interface ModeStatus {
    * absent while a call holds it; `seconds` is the whole window a voice gives it. */
   linkUp?: { slot: number; tg: number; until?: string; seconds: number }[];
   inbound?: Inbound;
+  /** D-Star REF: the link is up but the reflector lets the node listen only (push-to-talk is refused). */
+  receiveOnly?: boolean;
   /** The echo test's last level report. */
   levels?: EchoReport;
   /** A DMR mode that holds a talkgroup per slot (duplex hat, Timeslots Both): both slots, ordered by slot. `target` is the one tuned last. */

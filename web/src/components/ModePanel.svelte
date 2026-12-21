@@ -248,7 +248,7 @@
   const rowDetail = (r: ListRow) => (rowsSlot ? views.find((v) => v.slot === r.slot)?.linked?.detail : st?.detail);
   /** Why BrandMeister does not send the static of a row (it is on a slot the login type does not use), or ''. */
   const rowWrong = (r: ListRow) => (sel === 'bm' && r.kind === 'static' ? wrongSlotText(bmSt, bmSt?.subscriptions.find((s) => s.kind === 'static' && s.talkgroup === r.tg && s.slot === r.apiSlot)) : '');
-  const rowBadgeText = (r: ListRow) => rowBadge(r.kind, { statics: withStatics && known, linked: !!rowLinked(r), bm: sel === 'bm', tgif: sel === 'tgif', detail: rowDetail(r), state: st?.state });
+  const rowBadgeText = (r: ListRow) => rowBadge(r.kind, { statics: withStatics && known, linked: !!rowLinked(r), bm: sel === 'bm', tgif: sel === 'tgif', detail: rowDetail(r), state: st?.state, receiveOnly: !!st?.receiveOnly });
   /** Why the lock of a row is off, or '' when it can be pressed. */
   function lockOff(r: ListRow): string {
     if (!r.tg) return 'Only a talkgroup number can be static';
@@ -502,7 +502,7 @@
                                 <span class="shrink-0 font-mono text-sm">{r.target}</span>
                                 <span class="min-w-0 flex-1 basis-0 truncate text-xs text-muted" title={shownName !== r.target ? shownName : undefined} data-testid="row-name">{shownName !== r.target ? shownName : ''}</span>
                                 {#if f?.pinned}<Pin size={12} class="shrink-0 sm:hidden fill-accent text-accent" role="img" aria-label="Pinned to the dashboard" data-testid="row-pinned" />{/if}
-                                {#if badge}<span class="badge {r.kind === 'static' ? BADGE.static : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
+                                {#if badge}<span class="badge {r.kind === 'static' ? BADGE.static : badge === 'Listen only' ? 'border-warn text-warn' : lk ? 'text-ok' : ''}" data-testid="row-badge" title={badge === 'Listen only' ? 'The reflector lets this node listen only: push-to-talk is refused' : undefined}>{badge}</span>{/if}
                                 {#if rowWrong(r)}<span class="badge border-warn text-warn" data-testid="row-wrong-slot" title={rowWrong(r)}>Not delivered</span><span class="w-full text-xs text-warn" data-testid="row-wrong-slot-note">{rowWrong(r)}</span>{/if}
                                 <!-- On a phone the row actions live in one menu, so the name keeps the room; from sm up they are icons. Connect / Disconnect stays visible. -->
                                 <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 [&>*]:shrink-0">

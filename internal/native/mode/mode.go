@@ -216,6 +216,9 @@ type Status struct {
 	// to the directory").
 	Detail string `json:"detail,omitempty"`
 	Error  string `json:"error,omitempty"` // why the last attempt failed
+	// ReceiveOnly: the link is up but the reflector lets the node listen
+	// only (a D-Star REF login answered "OKRO"); push-to-talk is refused.
+	ReceiveOnly bool `json:"receiveOnly,omitempty"`
 	// Note is a remark that is not an error: a call the mode did not pass
 	// on and why ("TG 91 is static on TS1; not sent on TS2"). The mode
 	// clears it on the next call or tune that goes through.

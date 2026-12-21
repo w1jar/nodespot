@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.7.17
+For nodespot 1.8.0
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -654,7 +654,7 @@ A high BER from a handheld near the hat usually means the **Receive offset** is 
 
 #### The software AMBE vocoder on a hat
 
-DMR carries voice in a format called AMBE. When the hat is on DMR and you use BrandMeister, TGIF or DMR+, the voice goes straight through and needs no vocoder. A mode that carries ordinary audio needs the **software AMBE vocoder** to turn the radio's AMBE into audio and back: **ASL**, **EchoLink**, **P25** and **M17**. With the vocoder you can reach these from a DMR radio. Install it as described in [The software AMBE vocoder](#the-software-ambe-vocoder). Until you do, those modes show **Needs vocoder** on the **Connections** page and in the tuner and no voice passes.
+DMR carries voice in a format called AMBE. When the hat is on DMR and you use BrandMeister, TGIF or DMR+, the voice goes straight through and needs no vocoder. A mode that carries ordinary audio needs the **software AMBE vocoder** to turn the radio's AMBE into audio and back: **ASL**, **EchoLink**, **P25** and **M17**. With the vocoder you can reach these from a DMR radio. Install it as described in [The software AMBE vocoder](#the-software-ambe-vocoder), or use an AMBE-3000 chip instead (see [An AMBE-3000 chip](#an-ambe-3000-chip-experimental)). Until you do, those modes show **Needs vocoder** on the **Connections** page and in the tuner and no voice passes.
 
 #### The DMR dial plan
 
@@ -794,6 +794,31 @@ BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN carry voice in a fo
 3. When it finishes, all of those modes lose their **Needs vocoder** tag.
 
 You only do this once. (You can also install it during the install by running the installer with `NODESPOT_VOCODER=1`: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh`.) On an analog radio, P25 and M17 do not need it. On an MMDVM hat, a DMR radio needs it for ASL, EchoLink, P25 and M17; see [MMDVM hat](#mmdvm-hat).
+
+**Never suggest installing a vocoder.** If you do not want the software vocoder, open **Settings, Station, Radio** and find the **AMBE vocoder** card. With **Software (md380-emu)** chosen it has a switch **Never suggest installing a vocoder**. Turn it on and press **Save**: the install prompts go away. It only hides the prompts. Everything that needs a vocoder (**Listen** in the browser, the hat leveler and the bridges between modes) still does not work without one. Turn the switch off again to get the prompts back.
+
+![Settings, Radio, the AMBE vocoder card](images/manual/vocoder-card.png)
+
+### An AMBE-3000 chip (experimental)
+
+Instead of the software vocoder you can use a DVSI AMBE-3000 chip. It is experimental and has been tested only against an emulator, not yet with a real chip. The chip replaces the software vocoder for everything that used it: the DMR, YSF and NXDN modes, **Listen** and push-to-talk in the browser, and the bridges between modes. You can use either of these:
+
+- **AMBE USB stick**: a stick such as the ThumbDV or the DV3000U, plugged into the Pi.
+- **AMBEserver**: an AMBEserver program on another computer on your network.
+
+To set it up, open **Settings, Station, Radio** and find the **AMBE vocoder** card. Under **Vocoder** pick one of the three choices (**Software (md380-emu)**, **AMBE USB stick** or **AMBEserver**), then:
+
+1. For a stick, enter the **Device** (for example `/dev/ttyUSB0`) and pick the **Speed (baud)**. 460800 is the default and is right for a ThumbDV. If the stick does not answer, try 230400; 921600 can also be chosen.
+2. For an AMBEserver, enter its address in **AMBEserver address**: a host such as `192.0.2.10`, or `192.0.2.10:2460`. The port is 2460 when you leave it out.
+3. Press **Save**. The node applies it at once. The card then shows **Chip:** with the chip's name and firmware version, or **Not answering** if it does not answer.
+
+![The AMBE vocoder card with a USB stick](images/manual/vocoder-card-usb.png)
+
+A chip that stops answering is tried again by itself, so a stick that you plug back in works again without a restart. A transmission does not start on voice the chip did not answer in time, and a transmission in progress ends if the chip goes down.
+
+**One channel.** The chip can work for only one conversation at a time. With a single timeslot (Simplex) this makes no difference. In **Split** timeslots, or on a duplex hat, the chip follows the conversation: the timeslot that uses it first keeps it until 15 minutes after its last use, and the other timeslot has no vocoder meanwhile. The Dashboard then shows **Vocoder is pinned to TS2** (or TS1) with a **Release** button; press it to give the chip to the other timeslot at once. Push-to-talk in the browser on a timeslot's tile counts as that timeslot's conversation, and is refused while the chip is pinned to the other timeslot.
+
+**D-Star.** The chip also codes D-Star voice, and it switches between DMR and D-Star by itself as needed. See [D-Star](#d-star).
 
 ### ASL (AllStarLink)
 
@@ -972,7 +997,26 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 
 ### D-Star
 
-D-Star links a D-Star radio on an MMDVM hat in the D-Star hat mode (see [Hat mode and transmit](#hat-mode-and-transmit)) to an XRF, XLX or DCS reflector. It is not tested yet. The radio's voice passes through as it is, with no vocoder, so nothing but a D-Star radio reaches it, and for now it only sends your radio's calls to the reflector. Open its settings, check **Callsign**, press **Save**, then pick a reflector from the list (or type one, such as `XRF757`) with a module and press **Connect**. REF reflectors are not supported yet. Set your radio's RPT1 to your callsign and module B (`N0CALL  B`), RPT2 to the same with G, and UR to `CQCQCQ`; link and unlink from the web app, not with UR commands.
+D-Star is experimental and has not been tested on the air or against a real reflector. It links your node to a D-Star reflector: **REF** (DPlus), **XRF** and **XLX** (DExtra) and **DCS**.
+
+1. Open the settings of **D-Star** (Dashboard, **Edit modes** in the mode row, its gear). Check **Callsign** and press **Save**.
+2. In the input row, type a reflector and module, such as `REF001C`, `REF001 C` or `XRF757 A`, or pick one from the list. Choose the module next to the box and press **Connect**.
+
+![D-Star linked to a REF reflector](images/manual/mode-dstar.png)
+
+The list holds the DExtra, DCS and DPlus (REF) reflectors. If it is empty, it has not downloaded yet: open **Settings, Station, Host lists** and press **Refresh**.
+
+**REF reflectors.** The node logs in to the reflector by itself; you need no separate login program. The reflector's answer decides what you can do:
+
+- A normal login gives read and write access: you hear the reflector's calls and can talk to it.
+- If the reflector lets the node in to listen only, you hear its calls but cannot send. The Dashboard tile says **listen only** under the reflector, and its row in the **Connect D-Star** window has a **Listen only** badge. Push-to-talk says "The reflector lets this node listen only" and nothing goes out.
+- If the reflector refuses the login (busy, failed), the node stays unlinked and shows the reason.
+
+Most REF reflectors want your callsign registered for D-Star. If the login is refused, check that first. Only the calls of the module you linked to are played and passed on.
+
+**Without an AMBE-3000 chip**, D-Star works only between a D-Star radio on an MMDVM hat set to D-Star (see [Hat mode and transmit](#hat-mode-and-transmit)) and the reflector. The radio's voice passes through as it is, with no vocoder, so nothing but a D-Star radio reaches it. For now only your radio's calls go to the reflector; the reflector's calls are not sent to the radio. Set your radio's RPT1 to your callsign and module B (`N0CALL  B`), RPT2 to the same with G, and UR to `CQCQCQ`; link and unlink from the web app, not with UR commands. Push-to-talk in the browser is refused, with a message about the missing vocoder.
+
+**With an AMBE-3000 chip** (see [An AMBE-3000 chip](#an-ambe-3000-chip-experimental)), D-Star also works from the browser: **Listen** plays the reflector's calls and push-to-talk talks to the reflector. Push-to-talk is refused while the link is not up (still linking, or refused) and while the chip is pinned to the other timeslot. A call goes only to the reflector module you keyed up on: if you retune or unlink during the call, it ends. A call also ends when the link is lost. D-Star never plays on or keys an analog radio, and an analog radio's audio never goes to a reflector.
 
 ## Mode announcements
 
@@ -1238,6 +1282,9 @@ Check, in order: the radio's channel uses the same **color code** as the hat (de
 **I hear nothing from the network on my radio (MMDVM hat).**
 The hat must transmit: the callsign, DMR ID and frequencies set in **Settings, Station, Radio**, **RF power** above 0, and no restore hold (press **Save** after a restore), or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need the software vocoder. On a duplex hat the radio must be on a slot the mode is linked to.
 
+**My AMBE-3000 chip does not work.**
+Open **Settings, Station, Radio** and look at the **AMBE vocoder** card: it shows **Chip:** and the chip's name, or **Not answering**. For a stick, check the **Device** and try the other **Speed (baud)** (230400 for a stick that does not answer at 460800). For an AMBEserver, check its address and that port 2460 is reachable. The node's log has lines that start with "AMBE vocoder" (ready, takes the D-Star rate, call summary, timeouts). See "How do I read the node's log?" below, and include them when you ask for help.
+
 **A mode says "Needs vocoder" on my hat.**
 ASL, EchoLink, P25 and M17 need the software AMBE vocoder to reach a DMR radio. Install it from the mode's settings. See [The software AMBE vocoder on a hat](#the-software-ambe-vocoder-on-a-hat).
 
@@ -1254,7 +1301,7 @@ On the Pi run:
 journalctl -u nodespot-node --since "10 min ago"
 ```
 
-Lines such as "mode switch refused for ID" or "software AMBE vocoder is not answering" usually name the problem. Include them when you ask for help.
+Lines such as "mode switch refused for ID", "software AMBE vocoder is not answering" or "AMBE vocoder answer timed out" (a chip) usually name the problem. Include them when you ask for help.
 
 **There is no radio audio on my old Pi Zero W.**
 Radio audio is not supported on 32-bit boards. Use a Raspberry Pi Zero 2 W or newer with the 64-bit system.

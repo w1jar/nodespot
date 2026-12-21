@@ -1953,6 +1953,9 @@ func (m *Mode) Status() mode.Status {
 		m.mu.Unlock()
 		st.Hang = m.hangInfo(st, slot)
 	}
+	if st.State == mode.StateConnected && m.ReceiveOnly() {
+		st.ReceiveOnly = true
+	}
 	m.mu.Lock()
 	if len(m.linkDown) > 0 {
 		st.LinkDown = append([]mode.LinkDown(nil), m.linkDown...)
