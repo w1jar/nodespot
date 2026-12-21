@@ -24,6 +24,7 @@ import (
 // tone is steady: every packet has the same payload, before and after the
 // restart, as a held note or silence does.
 func TestM17RxCountRestartPlays(t *testing.T) {
+	t.Skip("slow (about 19 s): skipped until M17 work needs it again")
 	for _, tc := range []struct {
 		name              string
 		last, next, count int

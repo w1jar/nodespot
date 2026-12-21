@@ -1316,7 +1316,14 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 				}
 				again(*tgt, nt)
 			} else if tgt == nil {
-				m.SetState(mode.StateReady, detail, "")
+				// Ready only while still nothing is tuned: a Connect since
+				// the read above has set its own state. Under mu, which
+				// Connect holds to set its target, so the two cannot cross.
+				m.mu.Lock()
+				if m.target == nil {
+					m.SetState(mode.StateReady, detail, "")
+				}
+				m.mu.Unlock()
 			}
 			return
 		}
