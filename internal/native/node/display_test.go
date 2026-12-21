@@ -11,6 +11,7 @@ import (
 	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/nodelist"
 )
 
 func TestDisplayConfigDefaults(t *testing.T) {
@@ -405,7 +406,7 @@ func TestDisplayCallFromHamDB(t *testing.T) {
 
 func TestDisplaySourceResolvesTalker(t *testing.T) {
 	g := newRig(t, quietConfig())
-	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}))
+	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}), nil)
 	g.sel(mode.BM, &mode.Target{ID: "91", Slot: 2})
 	g.fake(mode.BM).KeyTalker(mode.Talker{ID: 1234567, Target: "91", Since: g.clock()})
 	s := src.Snapshot()
@@ -437,7 +438,7 @@ func TestDisplaySourceTGNameAndSlots(t *testing.T) {
 		}
 		return ""
 	}
-	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}))
+	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}), nil)
 	g.sel(mode.BM, &mode.Target{ID: "91", Slot: 1})
 	g.fake(mode.BM).KeyTalker(mode.Talker{ID: 1234567, Target: "91", Since: g.clock()})
 	s := src.Snapshot()
@@ -453,7 +454,7 @@ func TestDisplaySourceTGNameAndSlots(t *testing.T) {
 func TestDisplayBothSlots(t *testing.T) {
 	for _, duplex := range []bool{true, false} {
 		r := newDropRig(t, duplex, "")
-		src := r.e.DisplaySourceWith(func() string { return "192.0.2.7" }, nil)
+		src := r.e.DisplaySourceWith(func() string { return "192.0.2.7" }, nil, nil)
 		r.fake.KeyTalker(mode.Talker{Callsign: "N0CALL", Target: "91", Slot: 1, Since: time.Now()})
 		s := src.Snapshot()
 		if s.Call == nil || s.Call.BothSlots != duplex {
@@ -492,5 +493,46 @@ func TestNextionNotOnModulePort(t *testing.T) {
 		if err := check(c.preset, c.sa, c.k4); err != nil && strings.Contains(err.Error(), "radio module's serial port") {
 			t.Errorf("%+v: refused: %v", c, err)
 		}
+	}
+}
+
+// fakeNodes is an AllStar node list of one hub (made-up data).
+type fakeNodes struct{}
+
+func (fakeNodes) Lookup(node string) (nodelist.Info, bool) {
+	if node == "2000" {
+		return nodelist.Info{Node: node, Callsign: "N0CALL Pat", Description: "Example Hub", Location: "Springfield, IL"}, true
+	}
+	return nodelist.Info{}, false
+}
+
+func TestDisplayAllStarNode(t *testing.T) {
+	s := &displaySource{look: RadioIDLookup(fakeList{}), nodes: AllStarLookup(fakeNodes{})}
+	// The node only knows which node keyed up: the caller line gets the
+	// node's callsign, the name and place its description and location.
+	c := s.call(mode.AllStar, "AllStar", mode.Talker{Callsign: "2000", Name: "2000", Target: "2000"}, nil)
+	if c.Callsign != "N0CALL" || c.Name != "Example Hub" || c.Place != "Springfield, IL" || c.First != "" || c.City != "" {
+		t.Errorf("known node %+v", c)
+	}
+	// A name the target already had (a favorite's label) is kept.
+	c = s.call(mode.AllStar, "AllStar", mode.Talker{Callsign: "2000", Name: "Net hub", Target: "2000"}, nil)
+	if c.Callsign != "N0CALL" || c.Name != "Net hub" {
+		t.Errorf("labelled node %+v", c)
+	}
+	// A node the list does not have, or no list: the number, as before.
+	c = s.call(mode.AllStar, "AllStar", mode.Talker{Callsign: "29999", Target: "29999"}, nil)
+	if c.Callsign != "29999" || c.Name != "" {
+		t.Errorf("unknown node %+v", c)
+	}
+	s.nodes = nil
+	c = s.call(mode.AllStar, "AllStar", mode.Talker{Callsign: "2000", Target: "2000"}, nil)
+	if c.Callsign != "2000" || c.Name != "" {
+		t.Errorf("no list %+v", c)
+	}
+	// Other modes are not looked up in the node list.
+	s.nodes = AllStarLookup(fakeNodes{})
+	c = s.call(mode.EchoLink, "EchoLink", mode.Talker{Callsign: "2000", Target: "2000"}, nil)
+	if c.Callsign != "2000" {
+		t.Errorf("echolink %+v", c)
 	}
 }

@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.7.17] - 2026-12-20
+## [1.7.17] - 2026-12-21
 
 ### Added
 
@@ -17,7 +17,11 @@ Release notes are taken from the section of the tag being released
 - Nextion screen: "Listening" now stays 20 s after a call by default, as MMDVMHost's hang does, instead of 2 s. A layout's own scripts (last heard lines, flags) have more time to act on it. It still only changes the screen and never keys the radio.
 - Nextion screen: M17, AllStar and EchoLink calls now go to their own `M17`, `ASL` and `ECL` pages (`t0` the caller, `t1` the destination: the reflector, the AllStar node or the EchoLink node), as in layouts that have those pages. Before, they used the `YSF` page with the mode's name in `t1`. With a layout that has no such pages, point those modes at `YSF` in **Nextion pages** (Settings, Station, Display).
 - Nextion screen: P25 and NXDN calls now show the talk group in `t1` ("TG10200"). Before, the box was left empty.
-- An EchoLink link (`-L`), repeater (`-R`) or conference (`*NAME*`) is no longer named after its owner in Now calling, Last heard, the talker and the status display: whoever talks through it is someone else. A plain EchoLink callsign (one person on a PC or a phone) is still looked up. AllStar nodes stay unnamed, as before.
+- An EchoLink link (`-L`), repeater (`-R`) or conference (`*NAME*`) is no longer named after its owner in Now calling, Last heard, the talker and the status display: whoever talks through it is someone else. A plain EchoLink callsign (one person on a PC or a phone) is still looked up. An AllStar node is not looked up as a person either; the status display shows the node's own listing (see Fixed).
+
+### Fixed
+
+- Status display, AllStar: a call now shows the keyed node's callsign (from the AllStar node list the web app downloads) on the caller line, and its description and location as the name and place. Before, the caller line and the destination both showed the node number. The destination stays the node number. The node reads the list (`-astdb`) and never downloads it.
 
 ## [1.7.16] - 2026-12-19
 

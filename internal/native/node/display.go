@@ -14,6 +14,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/nodelist"
 	"github.com/w1jar/nodespot/internal/placename"
 	"github.com/w1jar/nodespot/internal/radioid"
 )
@@ -492,16 +493,39 @@ func baseCall(call string) string {
 	return call
 }
 
-// DisplaySourceWith returns the display source of e that names callers with look
-// (nil: callers show as the network sent them).
-func (e *Engine) DisplaySourceWith(ip func() string, look Lookup) display.Source {
-	return &displaySource{e: e, ip: ip, look: look}
+// NodeLookup finds an AllStar node: its callsign, its description (as Name)
+// and its location (as Place). Like Lookup it must answer from memory.
+type NodeLookup func(node string) (Person, bool)
+
+// AllStarLookup is the NodeLookup of an AllStar node list, the one the web
+// app shows nodes with.
+func AllStarLookup(l interface {
+	Lookup(string) (nodelist.Info, bool)
+}) NodeLookup {
+	return func(node string) (Person, bool) {
+		in, ok := l.Lookup(node)
+		if !ok {
+			return Person{}, false
+		}
+		call := in.Callsign
+		if f := strings.Fields(call); len(f) > 0 {
+			call = f[0]
+		}
+		return Person{Callsign: call, Name: in.Description, Place: in.Location}, call != "" || in.Description != ""
+	}
+}
+
+// DisplaySourceWith returns the display source of e that names callers with
+// look and AllStar nodes with nodes (nil: as the network sent them).
+func (e *Engine) DisplaySourceWith(ip func() string, look Lookup, nodes NodeLookup) display.Source {
+	return &displaySource{e: e, ip: ip, look: look, nodes: nodes}
 }
 
 type displaySource struct {
-	e    *Engine
-	ip   func() string
-	look Lookup
+	e     *Engine
+	ip    func() string
+	look  Lookup
+	nodes NodeLookup
 }
 
 func (s *displaySource) Config() display.Config {
@@ -582,6 +606,9 @@ func (s *displaySource) Snapshot() display.Snapshot {
 // whether the DMR hat is on both timeslots.
 func (s *displaySource) call(modeName, title string, t mode.Talker, target *mode.Target) *display.Call {
 	c := callFrom(modeName, title, t, target, s.look)
+	if modeName == mode.AllStar {
+		nodeCall(c, t, s.nodes)
+	}
 	if isDMRMode(modeName) {
 		c.BothSlots = s.e.duplexHat()
 		if c.TG > 0 && s.e.o.TGName != nil {
@@ -613,6 +640,30 @@ func nextionKind(m string) string {
 		return display.NxOther
 	}
 	return ""
+}
+
+// nodeCall names an AllStar call from the node list. The node only knows
+// which linked node keyed up, not who spoke, so the talker is the node's
+// number: the caller line gets the node's callsign instead, and the name and
+// place boxes its description and location (the node's listing, not a
+// person). The destination keeps the number.
+func nodeCall(c *display.Call, t mode.Talker, nodes NodeLookup) {
+	if nodes == nil || t.Callsign == "" {
+		return
+	}
+	p, ok := nodes(t.Callsign)
+	if !ok {
+		return
+	}
+	if p.Callsign != "" {
+		c.Callsign = p.Callsign
+	}
+	if c.Name == "" || c.Name == t.Callsign {
+		c.Name = p.Name
+	}
+	if c.Place == "" {
+		c.Place = p.Place
+	}
 }
 
 func isDMRMode(m string) bool {
