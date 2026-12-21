@@ -59,6 +59,7 @@
     <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
       <dt class="text-muted">Status</dt><dd>{st.enabled ? (st.busy ? 'Downloading…' : 'On') : 'Off'}</dd>
       <dt class="text-muted">Entries</dt><dd class="tabular-nums">{st.entries.toLocaleString()}</dd>
+      {#if st.nxdnEntries}<dt class="text-muted">NXDN IDs</dt><dd class="tabular-nums">{st.nxdnEntries.toLocaleString()}</dd>{/if}
       <dt class="text-muted">Last updated</dt><dd>{fmt(st.updated)}</dd>
       {#if st.error}<dt class="text-muted">Last error</dt><dd class="break-words text-danger">{st.error}</dd>{/if}
     </dl>

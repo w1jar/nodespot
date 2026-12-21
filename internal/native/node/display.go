@@ -516,16 +516,40 @@ func AllStarLookup(l interface {
 }
 
 // DisplaySourceWith returns the display source of e that names callers with
-// look and AllStar nodes with nodes (nil: as the network sent them).
-func (e *Engine) DisplaySourceWith(ip func() string, look Lookup, nodes NodeLookup) display.Source {
-	return &displaySource{e: e, ip: ip, look: look, nodes: nodes}
+// look, NXDN IDs with nxdn (radioid.net's NXDN list) and AllStar nodes with
+// nodes (nil: as the network sent them).
+func (e *Engine) DisplaySourceWith(ip func() string, look, nxdn Lookup, nodes NodeLookup) display.Source {
+	return &displaySource{e: e, ip: ip, look: look, nxdn: NXDNLookups(look, nxdn), nodes: nodes}
 }
 
 type displaySource struct {
 	e     *Engine
 	ip    func() string
 	look  Lookup
+	nxdn  Lookup // the NXDN mode's (NXDNLookups)
 	nodes NodeLookup
+}
+
+// NXDNLookups is the Lookup of the NXDN mode: a caller with a callsign by
+// that callsign alone with look (one from another mode, a DMR radio on the
+// NXDN mode, carries the node's own DMR ID, which is no one's NXDN ID), one
+// with only an ID by that ID in the NXDN list nxdn. An NXDN ID is never
+// looked up in the DMR list: the same number is someone else there.
+func NXDNLookups(look, nxdn Lookup) Lookup {
+	if look == nil && nxdn == nil {
+		return nil
+	}
+	return func(id uint32, call string) (Person, bool) {
+		switch {
+		case call != "":
+			if look != nil {
+				return look(0, call)
+			}
+		case id != 0 && nxdn != nil:
+			return nxdn(id, "")
+		}
+		return Person{}, false
+	}
 }
 
 func (s *displaySource) Config() display.Config {
@@ -605,7 +629,11 @@ func (s *displaySource) Snapshot() display.Snapshot {
 // call is callFrom with what the engine knows: the talk group's name, and
 // whether the DMR hat is on both timeslots.
 func (s *displaySource) call(modeName, title string, t mode.Talker, target *mode.Target) *display.Call {
-	c := callFrom(modeName, title, t, target, s.look)
+	look := s.look
+	if modeName == mode.NXDN {
+		look = s.nxdn
+	}
+	c := callFrom(modeName, title, t, target, look)
 	c.Station = !mode.NamesPerson(modeName, t.Callsign)
 	if modeName == mode.AllStar {
 		nodeCall(c, t, s.nodes)

@@ -63,6 +63,7 @@ test('links', () => {
   assert.equal(radioidUrl(base), 'https://radioid.net/database/view?id=1234567');
   assert.equal(radioidUrl({ kind: 'allstar', dmrId: '1234567' }), '');
   assert.equal(radioidUrl({ kind: 'bm', dmrId: 'x' }), '');
+  assert.equal(radioidUrl({ kind: 'nxdn', dmrId: '4321' }), '');
 });
 
 test('time text', () => {
@@ -173,6 +174,12 @@ test('sheet rows: everything known, in order', () => {
   assert.equal(val(rows, 'Via'), 'RF');
   assert.equal(val(rows, 'Duration'), '12 s');
   assert.equal(rows.find((r) => r.label === 'When')?.note, undefined);
+});
+
+test('sheet rows: an NXDN ID is labelled as one', () => {
+  const rows = callerRows({ kind: 'nxdn', call: 'N0CALL', dmrId: '4321', slots: false, active: false }, NOW, { fmt });
+  assert.equal(val(rows, 'NXDN ID'), '4321');
+  assert.equal(val(rows, 'DMR ID'), undefined);
 });
 
 test('sheet rows: unknown fields are left out', () => {
