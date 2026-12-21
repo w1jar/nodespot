@@ -16,6 +16,8 @@ Never commit to or push the `claude/<name>` branch a session starts on, whatever
 
 Run Go tests without `-race` (`go test ./...`, `make test`), here and in CI. Use `-race` (`make test-race`) only when the owner asks for it.
 
+CI on a merge into `main` or `release/X.Y` runs nothing again when the merge has the same files as the PR's head and CI passed on that head (`.github/ci-already-tested.sh`). So before opening a PR, merge the base into the `try/` branch if the base has moved, and let that run pass.
+
 ## Session start
 
 At the start of a session, read HANDOVER.md and STATE.md from `origin/claude/state` (`git fetch origin claude/state`, then `git show FETCH_HEAD:HANDOVER.md` and `git show FETCH_HEAD:STATE.md`). Keep STATE.md there up to date without being asked: whenever something relevant happens (a merge, a push of notable work, a release decision, a new open question), update it and push to `claude/state`.

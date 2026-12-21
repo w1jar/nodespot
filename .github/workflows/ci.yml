@@ -24,6 +24,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read # ci-already-tested.sh reads earlier CI runs
 
 # Two parallel jobs: "test" (checks and tests) and "build" (the debs, so they are
 # available as soon as they are built, without waiting for the slow race tests).
@@ -37,12 +38,21 @@ jobs:
         with:
           fetch-depth: 0 # full history (and tags), for the package version
           filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
+      # A merge into main or a release line whose files CI already passed on the
+      # merged branch runs nothing more (see the script); the job still passes.
+      - name: Already tested?
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/ci-already-tested.sh
       - uses: actions/setup-go@v6
+        if: steps.tested.outputs.same != 'true'
         with:
           go-version-file: go.mod
           cache: false
       # The key changes every commit so each run saves a fresh cache and the next restores the newest (setup-go's own cache is keyed on go.sum only and goes stale). Each job has its own prefix: race and normal builds fill different build-cache entries, and two saves of one key would collide.
       - name: Go build and module cache
+        if: steps.tested.outputs.same != 'true'
         uses: actions/cache@v5
         with:
           path: |
@@ -54,15 +64,19 @@ jobs:
             go-test-${{ runner.os }}-
             go-${{ runner.os }}-
       - uses: actions/setup-node@v5
+        if: steps.tested.outputs.same != 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: gofmt
+        if: steps.tested.outputs.same != 'true'
         run: test -z "$(gofmt -l .)"
       - name: go vet
+        if: steps.tested.outputs.same != 'true'
         run: go vet ./...
       - name: web check and test
+        if: steps.tested.outputs.same != 'true'
         run: |
           cd web
           npm ci
@@ -70,6 +84,7 @@ jobs:
           npm test
       # No -race: the owner runs it on request (make test-race).
       - name: go test
+        if: steps.tested.outputs.same != 'true'
         run: go test ./...
 
   build:
@@ -81,12 +96,21 @@ jobs:
         with:
           fetch-depth: 0 # full history (and tags), for the package version
           filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
+      # A merge into main or a release line whose files CI already passed on the
+      # merged branch runs nothing more (see the script); the job still passes.
+      - name: Already tested?
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/ci-already-tested.sh
       - uses: actions/setup-go@v6
+        if: steps.tested.outputs.same != 'true'
         with:
           go-version-file: go.mod
           cache: false
       # The key changes every commit so each run saves a fresh cache and the next restores the newest (setup-go's own cache is keyed on go.sum only and goes stale). Each job has its own prefix: race and normal builds fill different build-cache entries, and two saves of one key would collide.
       - name: Go build and module cache
+        if: steps.tested.outputs.same != 'true'
         uses: actions/cache@v5
         with:
           path: |
@@ -98,14 +122,17 @@ jobs:
             go-build-${{ runner.os }}-
             go-${{ runner.os }}-
       - uses: actions/setup-node@v5
+        if: steps.tested.outputs.same != 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
       # "make debs" runs "npm ci" and builds the embedded web UI itself.
       - name: Build debs (arm64, amd64, armhf; nothing is published)
+        if: steps.tested.outputs.same != 'true'
         run: make debs
       - name: Package contents
+        if: steps.tested.outputs.same != 'true'
         run: |
           for f in dist/*.deb; do dpkg-deb -I "$f" | head -12; dpkg-deb -c "$f"; done
           for f in dist/*.deb; do
@@ -114,9 +141,11 @@ jobs:
             done
           done
       - name: Artifact name
+        if: steps.tested.outputs.same != 'true'
         id: art
         run: echo "name=debs-${GITHUB_REF_NAME//\//-}-$(make -s print-version)" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6
+        if: steps.tested.outputs.same != 'true'
         with:
           name: ${{ steps.art.outputs.name }}
           path: dist/*.deb
