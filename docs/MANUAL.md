@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.7.3
+For nodespot 1.7.17
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -19,6 +19,7 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 5. [Radio setup](#radio-setup)
    - [Analog radio (SA818 / SHARI)](#analog-radio-sa818--shari)
    - [MMDVM hat](#mmdvm-hat)
+   - [Status display (OLED or Nextion)](#status-display-oled-or-nextion)
 6. [The modes](#the-modes)
 7. [Mode announcements](#mode-announcements)
 8. [Favorites and schedules](#favorites-and-schedules)
@@ -354,6 +355,8 @@ The PiHat's radio module talks to the Pi's own serial port. The Pi normally uses
 ![The PiHat card, after the first step](images/manual/pihat-serial-restart.png)
 
 If something goes wrong, open **Details** in the card. It lists the port and what is using it. **Check again** tests the port once more.
+
+**SA818 serial port.** The SHARI USB, the SHARI PiHat and the generic SA818 board have an **SA818 serial port** list under the **Radio interface** list: the port the radio module is programmed on. Leave it on **Board default** (**Automatic** for the generic board). Pick another port only when the automatic choice finds the wrong one, for example with two USB serial adapters; **Other device…** takes a device path such as `/dev/ttyUSB1`. The card says which port is in use. A Nextion screen (see [Status display](#status-display-oled-or-nextion)) cannot be on the same port.
 
 #### URI-type interfaces
 
@@ -702,13 +705,41 @@ There is no dial prefix. A group call to a number links that target (unless it i
 
 Saving the card takes effect at once; you do not restart the node.
 
+### Status display (OLED or Nextion)
+
+A small screen can show the node's state: a 128x64 I2C OLED (the little screen on many MMDVM hats) or a Nextion serial touch screen. When idle it shows your callsign, the time, the mode and the node's IP address; during a call, the caller's callsign, name and place, the talkgroup or link, and whether the call comes from the radio or the network. The settings are on **Settings, Station, Display** (the tab after **Audio**). The Nextion screen has not been tested on hardware yet; the card says so. Wiring and the details of each layout are in `docs/DISPLAY.md`.
+
+![Settings, Station, Display: a Nextion screen](images/manual/display-card.png)
+
+1. Tick **Use the display** (off by default) and pick the **Kind of display**.
+2. **OLED:** pick the **Chip**, SSD1306 (0.96") or SH1106 (1.3"); if the picture is shifted or garbled, switch the chip. **Address** is 0x3c on most screens (0x3d on some) and the **I2C bus** is 1. **Prepare I2C** turns on the Pi's I2C bus; the Pi needs one reboot after it (the card says so). **Brightness**, **Rotate 180 degrees** and **Invert** set the picture. **Idle after (minutes)** and **Then** dim or blank the screen after a quiet time (0 keeps it as it is); a call wakes it.
+3. **Nextion:** flash a layout on the screen first (a `.tft` file on a microSD card; **nodespot** ships none, the layouts are in the MMDVM-Display project on GitHub). Then set:
+   - **Port:** `modem` sends through the MMDVM hat's own Nextion header; otherwise a serial port of the Pi or a USB serial adapter, such as `/dev/ttyAMA0` or `/dev/ttyUSB0`. It must not be the MMDVM modem's own port or the SA818's port: saving is refused then.
+   - **Speed (baud):** 9600 unless the layout was made for another speed.
+   - **Layout:** the one you flashed: **Standard**, **L2** (also shows the caller's name) or **L3** (for DIY screens: the caller's details and the status numbers their scripts use).
+   - **Brightness** during a call and **Idle brightness** while nothing happens (0 to 100).
+   - **Listening hang (seconds):** when a call ends, the screen shows "Listening" in the call's box for this long (20 s by default, 1 to 600) before the idle page, as hotspot software does. The layout's own scripts (last heard lines, flags) act on it. It only changes the screen and never keys the radio.
+   - **Show the date and time when idle.**
+4. Press **Save**. The change applies at once. **Show test message** (Nextion) or **Show test pattern** (OLED) shows a test for about 10 seconds; the display must be on and saved first. **Revert** drops unsaved changes.
+
+**Who the caller is.** A DMR call usually carries only a DMR ID: the display looks it up in the radioid.net list the web app downloads, as **Now calling** does. A caller that list does not know (most YSF, P25, NXDN, M17 and EchoLink callers) gets the name and place from the hamdb.org answers the web app keeps, when **Look up callsigns on hamdb.org** is on. An AllStar call shows the keyed node's callsign, with its description and location as the name and place; the destination is the node number. An EchoLink link (`-L`), repeater (`-R`) or conference is not named after its owner, since whoever talks through it is someone else. On a Nextion screen each text is sent whole (up to 64 characters), and the layout's box cuts it at its own length, so a longer or two-line box shows more.
+
+**Nextion pages.** The **Nextion pages** card, under the display card, says which page of the layout each mode's calls go to and which text box gets each field of the call. Its defaults are the boxes of the layout chosen in the display card, so you only need it for a layout of your own or one that differs from the stock ones.
+
+![The Nextion pages card, DMR](images/manual/nextion-pages.png)
+
+- The row of buttons picks the mode: D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and **Other modes** (the echo test and anything else). A dot marks a mode changed from the defaults, and a red button a mode with a problem.
+- For the mode, set the **page** and the box of each field, in groups: **Caller** (the caller line such as "N N0CALL", the callsign, the name, the first name), **Address** (the address on one line, or the city, state, country and its three letter code apart) and **Call** (the destination, the talkgroup's name, the mode's name and the talker alias, "N N0CALL Pat"). DMR also has the boxes of TS1, a duplex hat's other timeslot.
+- Leave a box empty when the page has none; only the page and the caller line box are required. A layout without the `M17`, `ASL` and `ECL` pages can send those modes to another page, such as `YSF`.
+- Each mode has its own **Reset**, and **Reset to defaults** resets them all. Press **Save**; the change applies at once. A box name the screen cannot take, or one box used for two fields, is refused with the reason.
+
 ## The modes
 
 **nodespot** has one radio and works in **one active mode at a time**: ASL, EchoLink, BrandMeister, TGIF, Beacon, DMR (other master), YSF, P25, NXDN, M17 or Parrot. Whatever mode is active, its audio goes out on the radio. Networks are never bridged to each other.
 
 **Background modes.** A mode you switch away from is not stopped: it stays connected to its target in the **background**, so you can see where the action is. Only the active mode plays audio, goes out on the radio, takes push-to-talk and uses the vocoder; the voice of a background mode is dropped without being decoded. Its chip in the mode row has a green status dot, which pulses red while someone talks on it, and its calls are listed in **Last heard** with the mode's name. A tap on the chip makes it the active mode again, still linked (it does not dial its target again, and neither does a tap on a pin or favorite of the target a mode is already linked to); if a call is going on there, you hear it from that moment. To turn a mode off, make it active and press the power button on the tile: the first mode in the row that runs in the background then becomes the active mode, still linked (with none, no mode is active). Removing the active mode in **Edit modes** does the same, and removing a mode that runs in the background stops it (a mode that is not in the row never runs in the background). After an upgrade only the active mode is on; the others join the background once you have switched to them and away. After a restart every background mode connects again and the active mode becomes active again. **Parrot** always stops when you switch away from it. In **Split** timeslots there are no background modes: a switch stops the old mode as before. To turn background modes off, go to **Settings, Station, Radio** and, in the **Interface** card, switch off **Keep modes running in the background**, then press **Save**: the node then runs one mode at a time, as before 1.6.0. Switching stops the old mode, saving the setting stops every background mode, and none start at boot. Connecting a mode in the background keeps its login on the network: two modes on the same DMR network with the same hotspot ID will fight over it, and a talkgroup a network drops after a while without traffic is dropped in the background too.
 
-**DMR+ connections.** DMR+ is a list of connections you name yourself. On the Dashboard press **Edit modes** in the mode row, then **+ Add mode** and **DMR+ connection**, pick a preset or fill in the master, and give it a name (for example "Home DMR+"). Each connection is its own mode with its own password, options, static talkgroups and favorites, and appears on the Dashboard, in mode switching and in the dial plan (the first keeps 9003, new ones get 9011 and up). For FreeSTAR (FreeDMR / SystemX **Options format**), static talkgroups work through the Talkgroups list or `TS1=`/`TS2=` in the options; FreeSTAR Selfcare passwords (`PASS=`) are not supported. Open a connection's settings to **Rename** it. Removing a connection from the row (X, then **Remove and clear settings**) deletes it with its favorites and disables its schedules; plain **Remove** only takes it off the row. BrandMeister, TGIF and Beacon stay single modes.
+**DMR+ connections.** DMR+ is a list of connections you name yourself. On the Dashboard press **Edit modes** in the mode row, then **+ Add mode** and one of the three connection entries: **DMR+ connection** (start from *DMR+ IPSC2* or *Custom* and fill in the master), **FreeSTAR connection** or **IPSC3 connection** (pick the server, see [IPSC3 servers](#dmr-brandmeister-tgif-and-dmr-other-master)), and give it a name (for example "Home DMR+"; left empty, the preset's name is used). Each connection is its own mode with its own password, options, static talkgroups and favorites, and appears on the Dashboard, in mode switching and in the dial plan (the first keeps 9003, new ones get 9011 and up). For FreeSTAR (FreeDMR / SystemX **Options format**), static talkgroups work through the Talkgroups list or `TS1=`/`TS2=` in the options; FreeSTAR Selfcare passwords (`PASS=`) are not supported. Open a connection's settings to **Rename** it. Removing a connection from the row (X, then **Remove and clear settings**) deletes it with its favorites and disables its schedules; plain **Remove** only takes it off the row. BrandMeister, TGIF and Beacon stay single modes.
 
 The Dashboard's **mode row** has a button for each mode you added; the running one is highlighted, a mode in the background has a green dot, and a mode's dot pulses red while it transmits (a background mode's during a call). A mode that is on and connected but has nothing to listen to (no target tuned and no static talkgroups) has a pale green dot. A tap on a button switches to that mode. A mode marked **Set up** still needs its settings (a tap opens them). A mode marked **Needs vocoder** needs the software AMBE vocoder (see below). **Now calling** shows only the callers of the active mode (calls heard on a background mode are in **Last heard**). On an MMDVM hat, **Now calling** and **Last heard** show the callsign of your radio, marked "via RF", when you talk. The last cell, the blue **✎ Edit modes** button, opens the Modes popup.
 
@@ -718,7 +749,7 @@ The row lists only the modes you added, so it holds what you use. On a new node 
 
 ![A new node: the mode row is empty](images/manual/modes-empty.png)
 
-Press **+ Add mode**. The list holds the modes that are not in the row yet (a mode that still needs its settings says **Needs setup**) and **DMR+ connection**, for another DMR+ login. Pick one: it joins the row and its settings popup opens right away.
+Press **+ Add mode**. The list holds the modes that are not in the row yet (a mode that still needs its settings says **Set up**) and, at the end, **DMR+ connection**, **FreeSTAR connection** and **IPSC3 connection**, each for another DMR+ login (see **DMR+ connections** above). Pick one: it joins the row and its settings popup opens right away (a connection asks for its preset and name first).
 
 ![Add mode](images/manual/modes-add.png)
 
@@ -841,6 +872,24 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 *Without an API key: TG 91 is still on TS1, so BrandMeister does not send it.*
 
 **TGIF:** enter your **DMR ID** and the **Hotspot password**, press **Save**, then connect to a talkgroup the same way.
+
+**IPSC3 servers** (VKDMR, ZL, UK, US and FreeDMR-UK). IPSC3 is the DMR server that replaces DMR+ IPSC2 on the VKDMR network and its sister networks. Each IPSC3 server is a DMR+ connection of its own:
+
+1. On the Dashboard press **Edit modes**, **+ Add mode** and **IPSC3 connection**.
+2. Pick the server: **VKDMR**, **IPSC3 ZL**, **IPSC3 UK**, **IPSC3 US** or **FreeDMR-UK**. The connection is named after it unless you type a name. Press **Add**; its settings open (the password is `passw0rd`, as on DMR+).
+
+![Add mode, IPSC3 connection](images/manual/connection-ipsc3.png)
+
+A node has **one connection per IPSC3 server**. A server that already has one is greyed out in the list ("already added"), and the node refuses a second connection to it, also when you change another connection's master to one of that server's addresses (any host name, IP address or port of the server counts). A node that already had two connections to one server keeps them, and both can still be edited.
+
+How an IPSC3 connection differs from DMR+:
+
+- **Linking.** The server routes a talkgroup only after a key-up on it has linked it. **nodespot** sends that short key-up for you when you tune a talkgroup, and again before you talk when the server has dropped the link, so talkgroups work as on DMR+. One talkgroup is linked at a time.
+- **No relinking on its own.** The server drops a link after some time without voice (90 s on most servers, 30 s on ZL). The node does not relink in the background, because each link plays the server's "linked" announcement: the tile says the link timed out, and your next key-up (or tuning the talkgroup again) links it again.
+- **Call channel.** Each network has one talkgroup that needs no link, on timeslot 2 (505 on VKDMR, 530 on ZL, 235 on UK, 3100 on US, 2350 on FreeDMR-UK). It shows as a static talkgroup; static talkgroups of your own are not used on IPSC3.
+- **Unlink** with TG 400 (4000 from the radio works too).
+- **Talkgroups.** The tuner names the server's talkgroups and refuses one the server does not have.
+- A connection is taken as IPSC3 when its master is one of these servers. For an IPSC3 server the node does not know, set the advanced **Server software** setting to **IPSC3**.
 
 ### Beacon (QSO One)
 

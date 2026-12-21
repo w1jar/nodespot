@@ -125,6 +125,8 @@ function programSA818() {
   programmedFilters = pf;
   programmedSA818 = { squelch: r.squelch ?? 4, volume: r.sa818Volume ?? 8, ...(typeof r.sa818Tail === 'boolean' ? { tail: r.sa818Tail } : {}), filters: pf, at: pf.at };
 }
+// MOCK_NEXTION=1: the display is an enabled Nextion screen on a USB serial adapter (L3 layout), for the pictures of the display card.
+if (process.env.MOCK_NEXTION === '1') station.display = { enabled: true, type: 'nextion', nextion: { port: '/dev/ttyUSB0', baud: 115200, layout: 'l3', brightness: 50, idleBrightness: 20, hangSeconds: 20, clock: true } };
 let stationSet = process.env.MOCK_STATION_SETUP !== '1';
 if (!stationSet) { station.callsign = ''; delete station.dmrId; }
 const radioPresent = process.env.MOCK_NO_RADIO !== '1';
@@ -742,6 +744,18 @@ export function mockApi(): Plugin {
           staticsNote: 'BrandMeister moved 2 statics to the simplex slot: TG 91 (TS1), TG 3100 (TS2).' });
         if (p === '/bm' && m === 'GET' && hat) return json(res, 200, { deviceId: 123456701, duplex: true, simplexSlot: 0, keySet: true, fetchedAt: iso(now()), info: { id: 123456701, callsign: 'N0CALL', status: 'Connected', master: 'bm-master2.example.net' },
           subscriptions: hatSlots.filter((h) => (h.kind === 'static' && !bmStatics.length) || (h.kind === 'dynamic' && !!dup[h.slot])).map((h) => ({ slot: h.slot, talkgroup: +(h.kind === 'dynamic' ? dup[h.slot] : h.tg), kind: h.kind, ...(h.kind === 'dynamic' ? { expiresAt: iso(now() + 14 * 60e3) } : {}) })).concat(bmStatics) });
+        // The presets of the Add mode forms (internal/native/mode/dv/presets.go).
+        if (p === '/connections/presets' && m === 'GET') return json(res, 200, [
+          { id: 'freestar', kind: 'freestar', name: 'FreeSTAR', port: 62031 },
+          { id: 'ipsc2', kind: 'dmrplus', name: 'DMR+ IPSC2', port: 62031, hostList: 'dmr-other' },
+          { id: 'ipsc3-vkdmr', kind: 'ipsc3', name: 'VKDMR', port: 55555, hosts: ['vkdmr.ipsc3.example.net'] },
+          { id: 'ipsc3-zl', kind: 'ipsc3', name: 'IPSC3 ZL', port: 55555, hosts: ['zl.ipsc3.example.net'] },
+          { id: 'ipsc3-uk', kind: 'ipsc3', name: 'IPSC3 UK', port: 62031, hosts: ['uk.ipsc3.example.net'] },
+          { id: 'ipsc3-us', kind: 'ipsc3', name: 'IPSC3 US', port: 62031, hosts: ['us.ipsc3.example.net'] },
+          { id: 'ipsc3-freedmr-uk', kind: 'ipsc3', name: 'FreeDMR-UK IPSC3', port: 62031, hosts: ['freedmr-uk.ipsc3.example.net'] },
+          { id: 'custom', kind: 'dmrplus', name: 'Custom', hostList: 'dmr-other' },
+        ]);
+        if (p === '/connections' && m === 'POST') return json(res, 201, { id: 'dmr:k3x9q2', name: String(body.name || 'Connection') });
         if (p === '/modes' && m === 'GET') return json(res, 200, modeList());
         if ((mm = /^\/modes\/([a-z0-9]+)$/.exec(p)) && (m === 'PUT' || m === 'DELETE')) {
           const d = defOf(mm[1]); if (!d) return err(res, 404, 'unknown mode', 'not_found');
@@ -983,7 +997,7 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
         }
         if (p === '/display' && m === 'GET') {
           const d: Record<string, any> = (station as Record<string, any>).display ?? {};
-          return json(res, 200, { enabled: !!d.enabled, running: !!d.enabled, type: d.type ?? 'oled', mode: 'idle', ...(d.type === 'nextion' ? { port: d.nextion?.port ?? '', baud: d.nextion?.baud ?? 9600, layout: d.nextion?.layout ?? 'standard', nextion: { port: d.nextion?.port ?? '', modem: d.nextion?.port === 'modem', exists: true, hatPresent: true } } : {}) });
+          return json(res, 200, { enabled: !!d.enabled, running: !!d.enabled, found: !!d.enabled && d.type === 'nextion', testing: false, type: d.type ?? 'oled', mode: 'idle', ...(d.type === 'nextion' ? { port: d.nextion?.port ?? '', baud: d.nextion?.baud ?? 9600, layout: d.nextion?.layout ?? 'standard', nextion: { port: d.nextion?.port ?? '', modem: d.nextion?.port === 'modem', exists: true, hatPresent: true } } : {}) });
         }
         if (p === '/display/test' && m === 'POST') {
           return json(res, 200, { ok: true, seconds: 10 });
@@ -1028,7 +1042,7 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           if (!items) return err(res, 503, 'no_list: the list is not available on this node yet', 'hostlists_unavailable');
           return json(res, 200, { mode, items, etag: 'mock' });
         }
-        if (p === '/ipsc3' && m === 'GET') return json(res, 200, { servers: [{ id: 'ipsc3-vkdmr', name: 'VKDMR', hosts: ['ipsc3.vkdmr.com', '44.136.160.146'], talkgroups: [{ tg: 1, name: 'World Wide', slot: 1, campTimeout: 90 }, { tg: 5, name: 'News Broadcast', slot: 1, campTimeout: 300 }, { tg: 505, name: 'Example Call Channel', slot: 2, static: true, campTimeout: 90 }, { tg: 530, name: 'Example Listen Only', slot: 1, listenOnly: true, campTimeout: 90 }] }] });
+        if (p === '/ipsc3' && m === 'GET') return json(res, 200, { servers: [{ id: 'ipsc3-vkdmr', name: 'VKDMR', hosts: ['vkdmr.ipsc3.example.net'], talkgroups: [{ tg: 1, name: 'World Wide', slot: 1, campTimeout: 90 }, { tg: 5, name: 'News Broadcast', slot: 1, campTimeout: 300 }, { tg: 505, name: 'Example Call Channel', slot: 2, static: true, campTimeout: 90 }, { tg: 530, name: 'Example Listen Only', slot: 1, listenOnly: true, campTimeout: 90 }] }] });
         if (p === '/hostlists/status' && m === 'GET') return json(res, 200, hostListsStatus());
         if (p === '/hostlists/refresh' && m === 'POST') {
           if (hostListsNext > Date.now()) return err(res, 409, 'the lists were refreshed a moment ago', 'hostlists_busy');
