@@ -709,6 +709,11 @@ func (e *Engine) SaveMode(n string, upd mode.Settings) error {
 	if err := e.checkSameNetworkOnSave(c, n, s); err != nil {
 		return err
 	}
+	if cn, isConn := c.Connection(n); isConn {
+		if err := c.checkIPSC3Move(cn, s.Values[dv.KeyAddress]); err != nil {
+			return err
+		}
+	}
 	c.Modes[n] = s
 	return e.commit(c, true)
 }
