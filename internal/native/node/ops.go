@@ -400,15 +400,17 @@ type ModeInfo struct {
 	// used on the mode, else 2). Both are empty for every other mode.
 	Slots []int `json:"slots,omitempty"`
 	Slot  int   `json:"slot,omitempty"`
-	// Radio says how a DMR radio on the hat reaches the mode, when it is
-	// not as it is: "DMR" for Parrot on a DMR hat (the frames are recorded
-	// and replayed as they came, with no vocoder; with another codec than
-	// plain it is "DMR, via vocoder", a transcoding test); "DMR, repacked" for YSF
-	// and NXDN on a DMR hat (a DMR call goes to the linked reflector and back, with no vocoder). Empty
-	// for every other mode.
-	// "DMR, via vocoder" for ASL and EchoLink, and "DMR, transcoded" for P25
-	// and M17: the radio's AMBE is decoded to audio with the software AMBE
-	// vocoder and the mode's audio is encoded back (see rf.Bridge).
+	// Radio says how the hat's radio reaches the mode, when it is not as it
+	// is; empty for every other mode. On a DMR hat: "DMR, repacked" for YSF
+	// and NXDN (a DMR call goes to the linked reflector and back, with no
+	// vocoder); "DMR, via vocoder" for ASL and EchoLink, and "DMR,
+	// transcoded" for P25 and M17 (the radio's AMBE is decoded to audio with
+	// the software AMBE vocoder and the mode's audio is encoded back, see
+	// rf.Bridge). For Parrot on any hat it is the hat's name ("DMR", "YSF",
+	// "NXDN", "P25", "D-Star"): the frames are recorded and replayed as they
+	// came. With another codec than plain, a transcoding test, it ends in
+	// ", via vocoder" (it needs the AMBE vocoder) or ", transcoded" (P25,
+	// whose IMBE does not).
 	Radio string `json:"radio,omitempty"`
 	// RadioWarning is the quality warning for a DMR radio on a mode that
 	// codes the audio again (P25, M17).

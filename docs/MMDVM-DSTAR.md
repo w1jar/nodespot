@@ -35,8 +35,8 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   data, 12 bytes every 20 ms) go to the reflector as they are, and the other
   way. **nodespot** has no software D-Star vocoder, so the D-Star mode needs
   no vocoder and cannot reach anything but a D-Star radio: no AllStar,
-  EchoLink, parrot or other mode reaches D-Star, and D-Star reaches no other
-  radio.
+  EchoLink or other mode reaches D-Star, and D-Star reaches no other radio. The
+  exception is the Parrot, which replays the radio's own frames as they came.
 - **With an AMBE-3000 chip** (the experimental AMBE vocoder setting: a USB
   stick or an AMBEserver) the D-Star mode also codes audio: the browser's
   Listen plays the reflector's calls, and the browser's PTT sends D-Star

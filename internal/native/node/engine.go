@@ -145,7 +145,7 @@ type instance struct {
 	cancel context.CancelFunc
 	done   chan struct{} // closed when the event pump and background work end
 	// parrotRF is the Parrot's wrapper for a DMR radio (rf.Parrot), when the
-	// mode is the Parrot on a DMR hat: the browser's push-to-talk goes to it.
+	// mode is the Parrot on a hat: the browser's push-to-talk goes to it.
 	parrotRF atomic.Pointer[rf.Parrot]
 	// bg says the mode runs in the background: started and tuned, not
 	// selected, its received audio dropped (background.go). Read without locks.

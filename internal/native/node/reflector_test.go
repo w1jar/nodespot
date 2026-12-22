@@ -53,7 +53,8 @@ func TestReflectorSimplexSlot(t *testing.T) {
 	}
 }
 
-// A YSF hat carries YSF natively: nothing is wrapped and Radio is empty.
+// A YSF hat carries YSF natively: nothing is wrapped and Radio is empty (but
+// for the Parrot, which names the hat).
 func TestReflectorNotOnNativeHat(t *testing.T) {
 	e, rfl, _ := slotEngine(t, []int{2}, &MMDVMConfig{HatMode: HatYSF, ExperimentalModes: true}, nil)
 	if e.reflectorRadio(mode.YSF) {
@@ -61,7 +62,7 @@ func TestReflectorNotOnNativeHat(t *testing.T) {
 	}
 	_ = rfl
 	for _, mi := range e.Modes() {
-		if mi.Radio != "" {
+		if mi.Radio != "" && mi.Name != mode.EchoTest {
 			t.Errorf("%s: Radio %q", mi.Name, mi.Radio)
 		}
 	}

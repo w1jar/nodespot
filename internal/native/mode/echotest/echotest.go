@@ -136,7 +136,7 @@ func (m *Mode) Start(context.Context) error {
 
 func (m *Mode) codecNote() string { return CodecNote(m.codec) }
 
-// The status phrases of the echo test. The Parrot on a DMR hat (rf.Parrot)
+// The status phrases of the echo test. The Parrot on a hat (rf.Parrot)
 // uses them too, so both read the same.
 const (
 	// StatusRecording is the status while the radio's call is recorded.

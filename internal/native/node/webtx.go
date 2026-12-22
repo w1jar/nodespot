@@ -188,8 +188,8 @@ type hangTargeter interface {
 // on (webDestSender, linkSessioner).
 func (e *Engine) webSend(w *webTx, f audio.Frame) bool {
 	in, slot := w.in, w.slot
-	if e.parrotRadio(in.name) {
-		// The Parrot on a DMR hat: its playback is a DMR call (rf.Parrot),
+	if e.parrotAudio(in.name) {
+		// The Parrot on a hat: its playback is a call to the radio (rf.Parrot),
 		// and the mode's own audio path goes nowhere.
 		if p := in.parrotRF.Load(); p != nil {
 			p.SendAudio(e.webParrotSlot(in, slot), f)
@@ -225,7 +225,7 @@ func webSessionLocked(w *webTx) bool {
 }
 
 func (e *Engine) webEndTx(in *instance) {
-	if e.parrotRadio(in.name) {
+	if e.parrotAudio(in.name) {
 		if p := in.parrotRF.Load(); p != nil {
 			p.EndAudio()
 		}
@@ -238,7 +238,7 @@ func (e *Engine) webEndTx(in *instance) {
 	in.m.EndTx()
 }
 
-// webParrotSlot is the radio slot the Parrot on a DMR hat plays the browser's
+// webParrotSlot is the radio slot the Parrot on a hat plays the browser's
 // audio back on: the tile's timeslot, else the mode's slot.
 func (e *Engine) webParrotSlot(in *instance, slot int) int {
 	if slot == 1 || slot == 2 {
@@ -443,7 +443,7 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		return refuse(WebBusy, WebWhyNet, who)
 	}
 	if v, ok := in.m.(vocoderDowner); ok && v.VocoderDown() ||
-		e.hatLvl != nil && e.hatLvl.vocMissing.Load() && (ambeMode(in.name) || e.parrotRadio(in.name)) {
+		e.hatLvl != nil && e.hatLvl.vocMissing.Load() && (ambeMode(in.name) || e.parrotRadio(in.name) && e.airCodec() == network.CodecAMBE) {
 		e.kickChip() // a chip plugged back in is found by the next try
 		return refuse(WebDenied, WebWhyVocoder, "")
 	}

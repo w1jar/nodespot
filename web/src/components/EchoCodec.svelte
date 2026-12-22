@@ -11,7 +11,7 @@
   let { id = 'echo-codec' }: { id?: string } = $props();
   const info = $derived(app.modes.find((m) => m.name === 'echotest'));
   let busy = $state(false);
-  const codec = $derived(echoCodec(info));
+  const codec = $derived(echoCodec(info, app.node?.radio.preset, app.node?.radio.hatMode));
   const options = $derived(echoCodecOptions(app.node?.radio.preset, app.node?.radio.hatMode));
   const ambeNote = $derived(codec !== 'plain' && needsVocoder(info, vocoder.status, app.node?.radio.preset, app.node?.vocoder));
   async function setCodec(ev: Event) {

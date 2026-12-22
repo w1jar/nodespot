@@ -247,6 +247,20 @@ func ysfDN(fn uint8, first int) []byte {
 	return fr
 }
 
+// ysfVD1 is ysfDN in V/D mode 1.
+func ysfVD1(fn uint8, first int) []byte {
+	fr := ysfFrame(ysf.FICommunications, fn, ysf.DTVDMode1)
+	var d [20]byte
+	copy(d[:], "ALL       N0CALL    ")
+	ysf.WriteVD1DCH(fr, d)
+	for j := 0; j < 5; j++ {
+		var a [ysf.AMBELen]byte
+		copy(a[:], ambeN(first+j))
+		ysf.WriteVD1VCH(fr, j, a)
+	}
+	return fr
+}
+
 func TestYSFRX(t *testing.T) { forRSSI(t, testYSFRX) }
 
 func testYSFRX(t *testing.T, l rxLayout) {
@@ -311,7 +325,7 @@ func TestYSFRXNoVoiceLogged(t *testing.T) {
 	head, term := ysfHeader(ysf.FIHeader, "N0CALL    "), ysfHeader(ysf.FITerminator, "N0CALL    ")
 	comm := func(dt uint8) []byte { return ysfFrame(ysf.FICommunications, 1, dt) }
 	bad := func() []byte { // no FICH, four sync bits wrong
-		fr := comm(ysf.DTVDMode1)
+		fr := comm(ysf.DTDataFRMode)
 		for i := 5; i < 30; i++ {
 			fr[i] ^= 0x5A
 		}
@@ -323,13 +337,13 @@ func TestYSFRXNoVoiceLogged(t *testing.T) {
 		frames [][]byte
 		want   []string // nil: nothing logged
 	}{
-		{"V/D mode 1", [][]byte{head, comm(ysf.DTVDMode1), comm(ysf.DTVDMode1), term},
-			[]string{"src=N0CALL", "frames=4", "headers=1", "terminators=1", "vdMode1=2", "syncBER=0.0%", "raw=\"" + hex.EncodeToString(head) + " "}},
-		{"data", [][]byte{head, comm(ysf.DTDataFRMode), term}, []string{"dataFR=1"}},
+		{"data call", [][]byte{head, comm(ysf.DTDataFRMode), comm(ysf.DTDataFRMode), term},
+			[]string{"src=N0CALL", "frames=4", "headers=1", "terminators=1", "dataFR=2", "syncBER=0.0%", "raw=\"" + hex.EncodeToString(head) + " "}},
 		{"unreadable", [][]byte{head, bad(), bad(), bad(), term}, []string{"unreadableFICH=3", "syncBER=6.0%", "worstSync=4/40"}},
 		{"unreadable, no header", [][]byte{bad(), bad()}, []string{"src=\"\"", "unreadableFICH=2"}},
 		{"headers only", [][]byte{head, head, head, head}, []string{"frames=4", "headers=4"}},
 		{"DN", [][]byte{head, bad(), ysfDN(0, 0), term}, nil},
+		{"V/D mode 1", [][]byte{head, bad(), ysfVD1(0, 0), term}, nil},
 		{"key-up", [][]byte{head, term}, nil},
 		{"VW", [][]byte{head, ysfVW(1), ysfVW(2), term}, nil},
 	} {
@@ -431,6 +445,20 @@ func TestYSFRXLostFICH(t *testing.T) {
 		{"DN then a VW frame with no FICH", func(t *testing.T) [][]byte {
 			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfDN(0, 0), noFICH(t, ysfVW(1)), noFICH(t, ysfVW(2)), ysfVW(3), ysfDN(4, 5)}
 		}, seq(0, 10)},
+		// The same for V/D mode 1, which has another layout than DN: a frame
+		// with no FICH is read as the mode of the last good one.
+		{"V/D mode 1 call", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfVD1(0, 0), noFICH(t, ysfVD1(1, 5)), ysfVD1(2, 10)}
+		}, seq(0, 15)},
+		{"V/D mode 1 then a VW and a DN frame with no FICH", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfVD1(0, 0), noFICH(t, ysfVW(1)), noFICH(t, ysfDN(2, 30)), ysfVD1(3, 5)}
+		}, seq(0, 10)},
+		{"V/D mode 1 then DN", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfVD1(0, 0), ysfDN(1, 5), noFICH(t, ysfDN(2, 10))}
+		}, seq(0, 15)},
+		{"V/D mode 1 with no FICH and payload bit errors", func(t *testing.T) [][]byte {
+			return [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfVD1(0, 0), noFICH(t, ysfFlip(ysfVD1(1, 5), 25))}
+		}, append(seq(0, 5), -1, -1, -1, -1, -1)},
 		// A DN frame with no FICH and 5% bit errors in its payload (its data
 		// channel fails) still passes; its voice is what the bit errors
 		// leave of it (-1: any frame).

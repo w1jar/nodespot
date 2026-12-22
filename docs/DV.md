@@ -44,7 +44,7 @@ Supported: Debian bookworm and trixie on amd64 and arm64. On a **32-bit (armhf) 
 | BrandMeister | `BM` | available | talkgroup (9990, the Parrot, is always a private call) | `4000` |
 | TGIF, DMR - Other | `TGIF`, `DMR` | available | talkgroup | `4000` |
 | Beacon (QSO One) | `BEACON` | available | room number (a talkgroup, 38001 to 40999) | `4000` |
-| YSF | `YSF` | available (DN, VW) | reflector id or `host:port` | `disconnect` |
+| YSF | `YSF` | available (DN, V/D mode 1, VW) | reflector id or `host:port` | `disconnect` |
 | P25 | `P25` | available | talkgroup | `9999` |
 | NXDN | `NXDN` | available | talkgroup | `9999` |
 
@@ -289,7 +289,7 @@ YSF is a native reflector client for System Fusion reflectors (YSFReflector styl
 
 - The card is enable/disable only: there is no address or port. Enable it, then tune a reflector on the dashboard, picked from the YSF list. Nothing is linked when the engine starts. An address or port stored by an earlier 2.0 build is ignored and dropped.
 - Under "advanced": the poll period, the link timeout and the call end timeout. How a DMR radio on an MMDVM hat links and unlinks a reflector (a group call to the reflector's number, so TG 12345 links reflector 12345, a group call to the talk-through talkgroup, default 7, which talks on what is linked, and a private call to the unlink talkgroup, default 4000) follows the node-wide DMR dial plan. See [MMDVM.md](MMDVM.md), "DMR dial plan".
-- Voice is received in **DN (V/D mode 2)** and in **Voice FR (VW)**; a call may use either. Your transmissions are always sent in DN. Wires-X is not supported.
+- Voice is received in **DN (V/D mode 2)**, in **V/D mode 1** and in **Voice FR (VW)**; a call may use any of them. Your transmissions are always sent in DN. Wires-X is not supported.
 - VW is IMBE-coded and decoded by the built-in pure-Go IMBE codec (see "Voice codecs"); DN uses the software AMBE vocoder.
 
 On the dashboard, choose YSF in the mode row, press Connect on the tile, pick a reflector from the list (or type a 5-digit id or `host:port`) and press Connect; unlink is `disconnect`. The card shows "Reflector not answering" (a warning) when the reflector has sent nothing back, not even a poll reply, for the link timeout (15 s by default), and clears it as soon as anything arrives.
@@ -329,7 +329,7 @@ To check your own level, tune the echo test (LOOP), transmit a few words, and re
 
 ## Voice codecs
 
-DMR, NXDN and YSF DN use AMBE+2 through the software AMBE vocoder; P25 and YSF Voice FR use IMBE, which the engine encodes and decodes itself in pure Go (no extra service). Every frame a network hands the bridge carries its codec, so one YSF call may be DN and the next VW. The bridge encodes your transmissions with the codec of the active network (P25: IMBE; everything else AMBE). A frame of the wrong length for its codec is dropped. IMBE is computed on the CPU of the node: a 20 ms frame (encode plus decode) takes well under a millisecond on a current x86 core. Measured on a Raspberry Pi 3B+ (arm64, Go build): encode plus decode about 2.4 ms per 20 ms frame (about 12% of one core), encode alone about 3.0 ms, decode alone about 0.85 ms, and barely changed (+3%) while also receiving DMR. The engine runs at most one IMBE encoder and one IMBE decoder at a time.
+DMR, NXDN and YSF DN and V/D mode 1 use AMBE+2 through the software AMBE vocoder; P25 and YSF Voice FR use IMBE, which the engine encodes and decodes itself in pure Go (no extra service). Every frame a network hands the bridge carries its codec, so one YSF call may be DN and the next VW. The bridge encodes your transmissions with the codec of the active network (P25: IMBE; everything else AMBE). A frame of the wrong length for its codec is dropped. IMBE is computed on the CPU of the node: a 20 ms frame (encode plus decode) takes well under a millisecond on a current x86 core. Measured on a Raspberry Pi 3B+ (arm64, Go build): encode plus decode about 2.4 ms per 20 ms frame (about 12% of one core), encode alone about 3.0 ms, decode alone about 0.85 ms, and barely changed (+3%) while also receiving DMR. The engine runs at most one IMBE encoder and one IMBE decoder at a time.
 
 Codec2 3200 (used by M17) is also built in, in pure Go with no extra service. It works on the same 8 kHz, 20 ms frames as the USRP side (8 bytes per frame), so the bridge needs no resampling. A network that carries Codec2 reports `CodecC2`; the bridge encodes your transmissions to it and decodes what it receives to the node's audio, one encoder and one decoder at a time. Frames pass through PCM, so a Codec2 network works with the same node audio as any other. Measured on a Raspberry Pi 3B+ (arm64, Go build): encode about 314 microseconds and decode about 394 microseconds per 20 ms frame, that is about 1.6% plus 2.0% of one core per stream. `nodespot-dv bench -codec codec2` measures it on your machine (the default `-codec ambe` measures the software AMBE vocoder).
 

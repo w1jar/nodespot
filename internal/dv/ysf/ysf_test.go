@@ -218,3 +218,59 @@ func TestGolayCorrectsThree(t *testing.T) {
 		}
 	}
 }
+
+// vd1Radio is a V/D mode 1 communications frame (FN 1, without its sync) as
+// an MMDVM hat received it from a DM-32UV with the Open25-DM32 firmware.
+const vd1Radio = "d471c9634d11e478d4f8f2bcac903b8e739377a50771e19307c5f1526874df2363c017607f1c88b94bc672650e0fc4afb9a85aba46921014beceace15066c1c1655e75a8f77fb81110f2c6ceace05066c1c1754f3def0e84251e499464ea9ac5766609c539971373f60dfbd5890193e8aae614650c853be3"
+
+func TestVD1RadioFrame(t *testing.T) {
+	fr := unhex(t, vd1Radio)
+	if len(fr) != FrameLen {
+		t.Fatalf("%d bytes", len(fr))
+	}
+	f, ok := DecodeFICH(fr)
+	if !ok || f.FI != FICommunications || f.FN != 1 || f.DT != DTVDMode1 {
+		t.Fatalf("FICH %+v ok %v", f, ok)
+	}
+	for j, want := range []string{"d81f44a7a48880", "f821a3120c2b00", "f821a312042e80", "f811a3124c2f80", "f819c01e048e80"} {
+		if a, errs := ReadVD1VCH(fr, j); hex.EncodeToString(a[:]) != want || errs != 0 {
+			t.Errorf("VCH %d: %x with %d errors, want %s", j, a, errs, want)
+		}
+	}
+	if d, ok := ReadVD1DCH(fr); !ok || string(d[:]) != strings.Repeat(" ", 20) {
+		t.Errorf("DCH %q ok %v", d, ok)
+	}
+}
+
+// What is written to a V/D mode 1 frame reads back, also with bit errors.
+func TestVD1RoundTrip(t *testing.T) {
+	fr := newFrame()
+	var d [20]byte
+	copy(d[:], "ALL       N0CALL    ")
+	WriteVD1DCH(fr, d)
+	var in [5][AMBELen]byte
+	for j := range in {
+		for i := range in[j] {
+			in[j][i] = byte(j*37 + i*11 + 5)
+		}
+		in[j][6] &= 0x80 // 49 bits
+		WriteVD1VCH(fr, j, in[j])
+	}
+	for _, flip := range []bool{false, true} {
+		if flip {
+			for j := range in {
+				fr[PayloadOff+j*18+2] ^= 0x10 // in the DCH
+				fr[PayloadOff+j*18+9] ^= 0x80 // the first voice bit, under the Golay code
+			}
+		}
+		if got, ok := ReadVD1DCH(fr); !ok || got != d {
+			t.Errorf("flip %v: DCH %q ok %v", flip, got, ok)
+		}
+		for j := range in {
+			a, errs := ReadVD1VCH(fr, j)
+			if a != in[j] || (errs != 0) != flip {
+				t.Errorf("flip %v: VCH %d %x with %d errors, want %x", flip, j, a, errs, in[j])
+			}
+		}
+	}
+}

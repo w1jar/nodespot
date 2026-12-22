@@ -7,7 +7,9 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 - D-Star for MMDVM hats (experimental, not tested on the air or against a real reflector). A new **D-Star** hat mode, available once **Experimental modes** is ticked, like the YSF, NXDN and P25 hat modes, and a **D-Star** mode that links a D-Star radio to XRF and XLX reflectors (DExtra) and DCS reflectors, for example `XRF757 A`. The radio's frames pass through as they are, with no vocoder, so without an AMBE-3000 chip D-Star reaches only D-Star radios. Calls go both ways between the radio and the reflector. Linking from the radio (UR commands) and late entry are not supported yet. See docs/MMDVM-DSTAR.md.
-- MMDVM hat: transmit in the D-Star, YSF, NXDN and P25 hat modes (experimental, not tested on the air)
+- MMDVM hat: transmit in the D-Star, YSF, NXDN and P25 hat modes (experimental; YSF tried on the air with one radio, the others not)
+- YSF: V/D mode 1 voice is received, from the radio on a YSF hat and from reflectors; the node still sends DN
+- Parrot on YSF, NXDN, P25 and D-Star hats: it plays back the radio's own frames, and the codec list fits the hat
 - MMDVM hat settings: an **Experimental modes** checkbox under **Hat mode** (off by default) makes the untested D-Star, YSF, NXDN and P25 hat modes selectable. Before, they could only be turned on by editing `node.json`.
 - Host lists: the Pi-Star DExtra and DCS reflector lists (`dextra`, `dcs`), downloaded like the others; the D-Star picker shows both.
 - D-Star: REF reflectors (DPlus, experimental, not tried against a real reflector). Type `REF001C` or `REF001 C`, or pick the reflector and module from the list; the node links straight to it, with no separate login program. A reflector that answers the login with receive only is listened to only: the Dashboard tile and the reflector's row in the tuner say **Listen only**, PTT says "The reflector lets this node listen only" and nothing goes out. A refused login (busy, failed) leaves the node unlinked with the reason. Only the linked module's calls are played and passed on. Most REF reflectors want the callsign registered for D-Star; the reflector's answer says whether this node may log in. The REF list is the Pi-Star `DPlus_Hosts.txt` (`dplus`), downloaded like the others; the D-Star picker shows it with the DExtra and DCS lists.
@@ -17,6 +19,8 @@ Release notes are taken from the section of the tag being released
 - A "Never suggest installing a vocoder" setting: the install prompts go away for good. What needs a vocoder still does not work without one.
 
 ### Fixed
+- MMDVM hat, YSF, NXDN, P25 and D-Star: the tile and Now calling stay on until the hat has finished playing a call
+- MMDVM hat, D-Star: network calls did not reach the radio
 - Removing a mode from the mode row right after switching modes could leave it running in the background.
 - MMDVM hat: the YSF and NXDN hat modes sent and expected the wrong command bytes (YSF used D-Star's, NXDN used YSF's), so they could not have worked with a real modem. Both modes are still experimental and untested on the air.
 - MMDVM hat: the YSF, NXDN and P25 hat modes dropped what the radio sent. The modem puts a byte in front of each received frame (and, when its firmware is built to send signal strength, two bytes after it), which the node did not expect. Both layouts are taken now. The modes are still experimental and untested on the air.

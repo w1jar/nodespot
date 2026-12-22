@@ -13,6 +13,10 @@ const (
 	parrotTG     = "10"
 )
 
+// ParrotTG is parrotTG as a number: where the Parrot plays the browser's audio
+// back on an NXDN or P25 hat until the radio has used a talkgroup.
+const ParrotTG = 10
+
 // IsParrotTarget reports whether target t of the mode called modeName is a
 // parrot: a target named like one, or a well-known parrot number. A parrot
 // plays your own call back by design.

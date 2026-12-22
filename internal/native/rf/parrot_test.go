@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"errors"
 	"log/slog"
+	"math"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
+	imbecodec "github.com/w1jar/nodespot/internal/dv/imbe"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -539,5 +542,163 @@ func TestParrotSendAudio(t *testing.T) {
 	q.wg.Wait()
 	if evs, _ := playAll(q, time.Now().Add(time.Minute), 100); len(evs) != 0 {
 		t.Fatalf("without a vocoder: %d events", len(evs))
+	}
+}
+
+// hatParrot is a Parrot for a radio that carries air, with a playback the
+// network would send from the node's callsign.
+func hatParrot(t *testing.T, air network.Codec, codec string, voc *fakeAMBE) (*Parrot, *modetest.Fake) {
+	t.Helper()
+	m := modetest.New(mode.EchoTest)
+	c := ParrotConfig{Mode: m, MaxFrames: 3000, Callsign: "PARROT", Src: "N0CALL", Air: air, Codec: codec,
+		WebTG: ParrotTG, FollowTG: true, Tick: -1}
+	if voc != nil {
+		c.AMBE = voc
+	}
+	p := NewParrot(c)
+	p.SetFrames(true)
+	t.Cleanup(func() { p.SetFrames(false) })
+	return p, m
+}
+
+func recordFrames(t *testing.T, p *Parrot, h network.CallHeader, frames [][]byte) {
+	t.Helper()
+	if err := p.SendHeader(h); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range frames {
+		if err := p.SendFrame(network.VoiceFrame{Codec: p.c.Air, Data: d}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := p.EndFrames(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Plain gives every hat its own frames back, and the playback comes from the
+// node's callsign with the radio's ID and talkgroup when it has no other ID.
+func TestParrotPassthroughPerHat(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		air   network.Codec
+		codec string // the setting; D-Star always plays back as received
+		frame func(int) []byte
+	}{
+		{"YSF", network.CodecAMBE, echotest.CodecPlain, func(i int) []byte { return ambeFrame(i).Data }},
+		{"P25", network.CodecIMBE, echotest.CodecPlain, imbe},
+		{"D-Star", network.CodecDStar, echotest.CodecGSM, dstarVoice},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			voc := &fakeAMBE{}
+			p, _ := hatParrot(t, c.air, c.codec, voc)
+			if got, ok := p.FrameCodec(); !ok || got != c.air {
+				t.Fatalf("codec %v %v", got, ok)
+			}
+			var in [][]byte
+			for i := range 6 {
+				in = append(in, c.frame(i))
+			}
+			recordFrames(t, p, network.CallHeader{Call: 3, Src: "N1CALL", Suffix: "HT", SrcID: 77, TG: 2002, Slot: 2}, in)
+			waitReady(t, p)
+			evs, _ := playAll(p, p.endAt, 20)
+			if len(evs) == 0 || evs[0].Kind != mode.FrameHeader || evs[len(evs)-1].Kind != mode.FrameEnd {
+				t.Fatalf("events %+v", evs)
+			}
+			if h := evs[0].Header; h.Src != "N0CALL" || h.Suffix != "" || h.SrcID != 77 || h.TG != 2002 || h.Slot != 2 {
+				t.Errorf("header %+v", h)
+			}
+			for _, ev := range evs {
+				if ev.Kind == mode.FrameVoice && ev.Frame.Codec != c.air {
+					t.Errorf("voice frame codec %v", ev.Frame.Codec)
+				}
+			}
+			if out := voiceData(evs); !reflect.DeepEqual(out, in) {
+				t.Errorf("played % X\nwant % X", out, in)
+			}
+			if voc.enc != 0 || voc.dec != 0 {
+				t.Errorf("the vocoder was used: %d, %d", voc.enc, voc.dec)
+			}
+		})
+	}
+}
+
+// On P25 the tests run on the built-in IMBE coder: only ambe takes the AMBE
+// vocoder, and without one it plays back as recorded.
+func TestParrotP25Codecs(t *testing.T) {
+	tone := make([]audio.Frame, 12)
+	for i := range tone {
+		for j := range tone[i] {
+			tone[i][j] = int16(6000 * math.Sin(2*math.Pi*440*float64(i*len(tone[i])+j)/audio.SampleRate))
+		}
+	}
+	enc := imbecodec.NewEncoder()
+	var in [][]byte
+	for i := range tone {
+		a := [vocoder.PCMSamples]int16(tone[i])
+		b := enc.Encode(&a)
+		in = append(in, b[:])
+	}
+	for _, c := range []struct {
+		codec   string
+		voc     bool
+		changed bool
+	}{
+		{echotest.CodecIMBE, false, true},
+		{echotest.CodecULaw, false, true},
+		{echotest.CodecAMBE, true, true},
+		{echotest.CodecAMBE, false, false},
+	} {
+		var voc *fakeAMBE
+		if c.voc {
+			voc = &fakeAMBE{}
+		}
+		p, _ := hatParrot(t, network.CodecIMBE, c.codec, voc)
+		recordFrames(t, p, network.CallHeader{Call: 1, SrcID: 77, TG: 2002, Slot: 2}, in)
+		waitReady(t, p)
+		evs, _ := playAll(p, p.endAt, 30)
+		out := voiceData(evs)
+		if len(out) != len(in) || len(out[0]) != len(in[0]) {
+			t.Fatalf("%s: %d frames", c.codec, len(out))
+		}
+		if changed := !reflect.DeepEqual(out, in); changed != c.changed {
+			t.Errorf("%s (vocoder %v): changed %v", c.codec, c.voc, changed)
+		}
+		if c.voc && (voc.enc == 0 || voc.dec == 0) {
+			t.Errorf("%s: the vocoder was not used", c.codec)
+		}
+	}
+}
+
+// The browser's audio on a hat that is not DMR plays back to the talkgroup
+// the radio last used, and to ParrotTG before that. P25 needs no vocoder for
+// it; a D-Star Parrot cannot code it.
+func TestParrotWebAudioPerHat(t *testing.T) {
+	play := func(p *Parrot) []mode.FrameEvent {
+		p.SendAudio(2, audio.Frame{1, 2, 3})
+		p.SendAudio(2, audio.Frame{4, 5, 6})
+		p.EndAudio()
+		if p.ph == parrotIdle {
+			return nil
+		}
+		waitReady(t, p)
+		evs, _ := playAll(p, p.endAt, 10)
+		return evs
+	}
+	p, _ := hatParrot(t, network.CodecIMBE, echotest.CodecPlain, nil)
+	evs := play(p)
+	if len(evs) != 4 || evs[0].Header.TG != ParrotTG || evs[0].Header.Src != "N0CALL" || len(evs[1].Frame.Data) != len(imbe(0)) {
+		t.Fatalf("P25: %+v", evs)
+	}
+	recordFrames(t, p, network.CallHeader{Call: 1, SrcID: 77, TG: 2002, Slot: 2}, [][]byte{imbe(1)})
+	playAll(p, p.endAt, 10)
+	recordFrames(t, p, network.CallHeader{Call: 2, SrcID: 77, TG: 99, Private: true, Slot: 2}, [][]byte{imbe(1)})
+	playAll(p, p.endAt, 10)
+	if evs := play(p); len(evs) != 4 || evs[0].Header.TG != 2002 {
+		t.Errorf("after a call to 2002: %+v", evs)
+	}
+	d, _ := hatParrot(t, network.CodecDStar, echotest.CodecPlain, &fakeAMBE{})
+	if evs := play(d); len(evs) != 0 {
+		t.Errorf("D-Star: %+v", evs)
 	}
 }
