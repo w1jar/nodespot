@@ -1,7 +1,10 @@
 package mmdvm
 
 import (
+	"encoding/hex"
+	"fmt"
 	"log/slog"
+	"math/bits"
 	"strings"
 	"sync/atomic"
 
@@ -31,6 +34,7 @@ type ysfHat struct {
 	// after a VW frame would send VW bits to the network as AMBE.
 	rxDT   uint8
 	rxDTOK bool
+	stat   ysfRXStat
 
 	src  string
 	buf  [][air.AMBELen]byte
@@ -40,7 +44,83 @@ type ysfHat struct {
 func (y *ysfHat) codec() network.Codec { return network.CodecAMBE }
 func (y *ysfHat) size() int            { return air.AMBELen }
 func (y *ysfHat) space(s Status) int   { return s.YSFSpace }
-func (y *ysfHat) rxReset()             { y.rxOn, y.vwLogged, y.rxDTOK = false, false, false }
+
+func (y *ysfHat) rxReset() {
+	y.report()
+	y.rxOn, y.vwLogged, y.rxDTOK = false, false, false
+}
+
+// ysfRawFrames is how many frames of a transmission are kept to be logged
+// when it gave no voice.
+const ysfRawFrames = 6
+
+// ysfRXStat is what a received transmission was made of, to tell in the log
+// why it gave no voice.
+type ysfRXStat struct {
+	src                           string
+	frames                        int
+	headers, terms, tests         int
+	dn, vw, vd1, data             int // communications frames with a good FICH
+	guessed                       int // FICH lost, taken as DN (looksDN)
+	badFICH                       int // FICH lost, dropped
+	syncErrs, syncWorst, syncBits int
+	raw                           []string
+}
+
+// count adds a frame to the statistics: ok is false when its FICH is lost,
+// taken whether it was carried as DN all the same.
+func (y *ysfHat) count(data []byte, f air.FICH, ok, taken bool) {
+	t := &y.stat
+	t.frames++
+	if len(t.raw) < ysfRawFrames {
+		t.raw = append(t.raw, hex.EncodeToString(data))
+	}
+	errs := 0
+	for i, b := range air.Sync {
+		errs += bits.OnesCount8(data[i] ^ b)
+	}
+	t.syncErrs += errs
+	t.syncBits += 8 * air.SyncLen
+	t.syncWorst = max(t.syncWorst, errs)
+	switch {
+	case !ok && taken:
+		t.guessed++
+	case !ok:
+		t.badFICH++
+	case f.FI == air.FIHeader:
+		t.headers++
+	case f.FI == air.FITerminator:
+		t.terms++
+	case f.FI == air.FITest:
+		t.tests++
+	case f.DT == air.DTVDMode2:
+		t.dn++
+	case f.DT == air.DTVoiceFRMode:
+		t.vw++
+	case f.DT == air.DTVDMode1:
+		t.vd1++
+	default:
+		t.data++
+	}
+}
+
+// report logs a transmission that ended without any voice for the node,
+// with its first frames, and forgets the statistics. A key-up too short for
+// voice (a header and a terminator) is not logged, nor is a VW call: rx has
+// logged that one.
+func (y *ysfHat) report() {
+	t := y.stat
+	y.stat = ysfRXStat{}
+	if t.dn+t.guessed > 0 || (t.badFICH+t.tests+t.vd1+t.data == 0 && t.headers < 3) {
+		return
+	}
+	y.log.Info("mmdvm: YSF transmission received without usable voice", "src", t.src,
+		"frames", t.frames, "headers", t.headers, "terminators", t.terms, "vdMode1", t.vd1,
+		"dataFR", t.data, "voiceFR", t.vw, "test", t.tests, "unreadableFICH", t.badFICH,
+		"syncBER", fmt.Sprintf("%.1f%%", 100*float64(t.syncErrs)/float64(t.syncBits)),
+		"worstSync", fmt.Sprintf("%d/%d", t.syncWorst, 8*air.SyncLen),
+		"raw", strings.Join(t.raw, " "))
+}
 
 func trimCS(b []byte) string { return strings.TrimRight(string(b), " \x00") }
 
@@ -56,6 +136,7 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		if y.rxOn {
 			o.end()
 		}
+		y.report() // frames that never opened a call
 		return
 	}
 	if len(data) != air.FrameLen {
@@ -68,6 +149,7 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		// only DN is carried. Anything else, or no good frame yet, is
 		// dropped: VW or data bits must not go out as AMBE.
 		if !y.rxOn || !y.rxDTOK || y.rxDT != air.DTVDMode2 || !looksDN(data) {
+			y.count(data, f, false, false)
 			return
 		}
 		f = air.FICH{FI: air.FICommunications, DT: air.DTVDMode2}
@@ -76,6 +158,7 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 	}
 	switch f.FI {
 	case air.FITerminator:
+		y.count(data, f, ok, false)
 		if y.rxOn {
 			o.end()
 		}
@@ -85,12 +168,24 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		if csd1, ok1, _, _ := air.ReadCSD(data); ok1 {
 			src = trimCS(csd1[10:])
 		}
+		var kept ysfRXStat
+		if y.rxOn && y.stat.headers == y.stat.frames {
+			// Nothing but headers so far: the next one restarts the call,
+			// but it is the same transmission.
+			kept, y.stat = y.stat, ysfRXStat{}
+		}
 		y.vwLogged, y.rxDTOK = false, false
 		o.start(network.CallHeader{Src: src})
 		y.rxOn = true
+		if kept.frames > 0 {
+			y.stat = kept
+		}
+		y.stat.src = src
+		y.count(data, f, ok, false)
 		return
 	case air.FICommunications:
 	default:
+		y.count(data, f, ok, false)
 		return
 	}
 	if !y.rxOn {
@@ -98,6 +193,7 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		o.start(network.CallHeader{})
 		y.rxOn = true
 	}
+	y.count(data, f, ok, true)
 	switch f.DT {
 	case air.DTVDMode2:
 		for j := 0; j < ysfVoicePer; j++ {

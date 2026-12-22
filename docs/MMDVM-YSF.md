@@ -59,6 +59,14 @@ projects.
    not flood the log. The call itself stays up, so DN frames that follow still
    pass. The other direction is guarded in the RF endpoint: a network voice frame
    whose codec is not the radio's is dropped and logged once per call.
+   A transmission that gives no voice for any other reason (V/D mode 1, data,
+   frames whose FICH does not decode, only headers) is logged once when it ends,
+   at Info: `mmdvm: YSF transmission received without usable voice`, with the
+   number of frames of each kind, the bit errors of the sync, and its first six
+   frames in hex, sync first (`TestYSFRXNoVoiceLogged`). The modem writes the
+   sync of the first frame itself and gives up on a sync with more than 4 of 40
+   bits wrong, so the sync figure never goes above 10%. Reason: the tile goes off
+   after a second while COS stays on, and nothing else says why.
 4. **A header frame starts the call, a terminator or YSF_LOST ends it.** The
    source callsign comes from the CSD1 field of the header (the second 10 bytes).
    Reason: that is where YSF puts it. A communications frame with no header
@@ -87,8 +95,8 @@ projects.
 9. **Transmit follows the same rules as DMR**: it is on once the callsign, DMR
    ID and frequencies are set and the RF power is above 0 (`AllowTX` in
    `cmd/nodespot-node/modem.go`). A call is cut after the TX timeout, and
-   dropped when the modem takes no frames for the stall timeout. Nothing here
-   has been on the air.
+   dropped when the modem takes no frames for the stall timeout. One radio (a
+   DM-32UV) has received it on the air; level and audio quality are not checked.
 10. **The transmit level is `txLevel` in `node.json`** (default 50). It is the
     deviation, not the power: 50 is the firmware's nominal deviation and 0 is a
     carrier with no modulation. `YSFLowDeviation` is a driver setting only; the
