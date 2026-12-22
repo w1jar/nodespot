@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.20] - 2026-12-22
+
+### Fixed
+
+- SHARI and other analog radios: spoken announcements and a recorded voice ID were quiet and muffled; they now sound as loud and clear as calls from the network
+
 ## [1.7.19] - 2026-12-22
 
 ### Added
