@@ -137,15 +137,21 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"leveler target too high", MMDVMConfig{LevelerTargetDb: ip(-29)}, "target loudness"},
 		{"dmr hat", MMDVMConfig{HatMode: "dmr"}, ""},
 		{"ysf hat", MMDVMConfig{HatMode: "ysf"}, ""},
-		{"nxdn refused", MMDVMConfig{HatMode: "nxdn"}, "not tested yet"},
+		{"nxdn hat", MMDVMConfig{HatMode: "nxdn"}, ""},
 		{"p25 hat", MMDVMConfig{HatMode: "p25"}, ""},
 		{"ysf experimental", MMDVMConfig{HatMode: "ysf", ExperimentalModes: true, Duplex: bp(false)}, ""},
 		{"p25 experimental", MMDVMConfig{HatMode: "p25", ExperimentalModes: true}, ""},
 		{"unknown hat", MMDVMConfig{HatMode: "pocsag", ExperimentalModes: true}, "hat mode"},
 		{"dstar hat", MMDVMConfig{HatMode: HatDStar, ExperimentalModes: true}, "D-Star hat mode is not available"},
-		{"nxdn hat not experimental", MMDVMConfig{HatMode: HatNXDN}, "xperimental"},
 		{"nac", MMDVMConfig{P25NAC: ip(4096)}, "NAC"},
 		{"ran", MMDVMConfig{NXDNRAN: ip(64)}, "RAN"},
+		{"nxdn offset", MMDVMConfig{NXDNRXOffsetHz: ip(-100000)}, ""},
+		{"nxdn offset too far", MMDVMConfig{NXDNRXOffsetHz: ip(100001)}, "NXDN receive offset"},
+		{"nxdn offset into a banned range", MMDVMConfig{HatMode: HatNXDN, ExperimentalModes: true, RXFreqHz: 438000100, NXDNRXOffsetHz: ip(-200)}, "435"},
+		{"dmr offset too far", MMDVMConfig{DMRRXOffsetHz: ip(-100001)}, "DMR receive offset"},
+		{"ysf offset too far", MMDVMConfig{YSFRXOffsetHz: ip(100001)}, "YSF receive offset"},
+		{"p25 offset too far", MMDVMConfig{P25RXOffsetHz: ip(100001)}, "P25 receive offset"},
+		{"nxdn offset unused in dmr", MMDVMConfig{RXFreqHz: 438000100, NXDNRXOffsetHz: ip(-200)}, ""},
 		{"call gap set", MMDVMConfig{CallGapMs: ip(0), RadioDelayMs: ip(3000)}, ""},
 		{"call gap max", MMDVMConfig{CallGapMs: ip(2000), RadioDelayMs: ip(0)}, ""},
 		{"call gap too long", MMDVMConfig{CallGapMs: ip(2050)}, "gap between calls"},
@@ -405,14 +411,12 @@ func TestModemInfoTransmit(t *testing.T) {
 	}
 }
 
-// An untested hat mode takes effect only with the experimental setting on,
-// whatever a stored or restored config says; YSF and P25 need no setting.
+// Every hat mode takes effect without the experimental setting.
 func TestMMDVMHatResolved(t *testing.T) {
-	if got := (&MMDVMConfig{HatMode: "nxdn"}).Resolved(); got.HatMode != HatDMR || got.HatByte() != 2 {
-		t.Errorf("nxdn without the experimental setting: %+v", got)
-	}
-	if got := (&MMDVMConfig{HatMode: "ysf"}).Resolved(); got.HatMode != HatYSF || got.HatByte() != 3 {
-		t.Errorf("ysf without the experimental setting: %+v", got)
+	for hat, b := range map[string]byte{HatDMR: 2, HatYSF: 3, HatP25: 4, HatNXDN: 5} {
+		if got := (&MMDVMConfig{HatMode: hat}).Resolved(); got.HatMode != hat || byte(got.HatByte()) != b {
+			t.Errorf("%s without the experimental setting: %+v", hat, got)
+		}
 	}
 	if got := (&MMDVMConfig{HatMode: "p25"}).Resolved(); got.HatMode != HatP25 || got.HatByte() != 4 {
 		t.Errorf("p25 without the experimental setting: %+v", got)
@@ -434,6 +438,41 @@ func TestMMDVMHatResolved(t *testing.T) {
 	var c MMDVMConfig
 	if err := json.Unmarshal([]byte(`{"p25Nac":0}`), &c); err != nil || c.P25NAC == nil || c.Resolved().P25NAC != 0 {
 		t.Errorf("NAC 0 from JSON: %v %+v", err, c.P25NAC)
+	}
+}
+
+// Each hat mode has its own receive offset, falls back to the shared one when
+// it is unset, and keeps an explicit 0. Transmit is not changed.
+func TestMMDVMHatRXOffsets(t *testing.T) {
+	const f = 441000000
+	all := MMDVMConfig{RXFreqHz: f, RXOffsetHz: 150, TXOffsetHz: -50,
+		DMRRXOffsetHz: ip(200), YSFRXOffsetHz: ip(300), NXDNRXOffsetHz: ip(500), P25RXOffsetHz: ip(0)}
+	for hat, own := range map[string]uint32{"": 200, HatDMR: 200, HatYSF: 300, HatNXDN: 500, HatP25: 0} {
+		m, shared := all, MMDVMConfig{RXFreqHz: f, RXOffsetHz: 150, TXOffsetHz: -50, HatMode: hat}
+		m.HatMode = hat
+		if rx, tx, ok := m.Resolved().ModemFreq(); rx != f+own || tx != f-50 || !ok {
+			t.Errorf("%q, own offset: ModemFreq = %d, %d, %v; want %d, %d", hat, rx, tx, ok, f+own, f-50)
+		}
+		if rx, tx, ok := shared.Resolved().ModemFreq(); rx != f+150 || tx != f-50 || !ok {
+			t.Errorf("%q, unset: ModemFreq = %d, %d, %v; want %d, %d", hat, rx, tx, ok, f+150, f-50)
+		}
+	}
+	var c MMDVMConfig
+	if err := json.Unmarshal([]byte(`{"dmrRxOffsetHz":0,"ysfRxOffsetHz":0,"nxdnRxOffsetHz":0,"p25RxOffsetHz":0}`), &c); err != nil ||
+		c.DMRRXOffsetHz == nil || c.YSFRXOffsetHz == nil || c.NXDNRXOffsetHz == nil || c.P25RXOffsetHz == nil {
+		t.Errorf("offsets of 0 from JSON: %v %+v", err, c)
+	}
+}
+
+// An offset measured in DMR is saved where DMR reads it.
+func TestSetDMRRXOffset(t *testing.T) {
+	m := MMDVMConfig{RXOffsetHz: 100}
+	if old := m.SetDMRRXOffset(300); old != 100 || m.RXOffsetHz != 300 || m.DMRRXOffsetHz != nil {
+		t.Errorf("no DMR offset: old %d, %+v", old, m)
+	}
+	m = MMDVMConfig{RXOffsetHz: 100, DMRRXOffsetHz: ip(-20)}
+	if old := m.SetDMRRXOffset(300); old != -20 || m.RXOffsetHz != 100 || *m.DMRRXOffsetHz != 300 {
+		t.Errorf("DMR offset: old %d, shared %d, dmr %d", old, m.RXOffsetHz, *m.DMRRXOffsetHz)
 	}
 }
 

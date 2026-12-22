@@ -48,6 +48,31 @@ func (r *runRig) run(t *testing.T) int {
 	return calib.Run(ctx, r.opts)
 }
 
+// Calibration measures DMR and starts from the offset DMR uses, whatever mode
+// the hat is set to and whatever offset that mode has.
+func TestRunUsesDMROffset(t *testing.T) {
+	for _, dmr := range []*int{nil, new(int)} {
+		want := 100 // the shared offset
+		if dmr != nil {
+			*dmr, want = -70, -70
+		}
+		nxdn := 500
+		r := newRun(t, func(c *node.Config) {
+			m := c.Station.Radio.MMDVM
+			m.HatMode, m.NXDNRXOffsetHz, m.DMRRXOffsetHz = node.HatNXDN, &nxdn, dmr
+		})
+		var got node.MMDVMSettings
+		settings := r.opts.Settings
+		r.opts.Settings = func(ms node.MMDVMSettings) mmdvm.Settings { got = ms; return settings(ms) }
+		r.opts.Yes, r.opts.In = true, strings.NewReader("q")
+		r.run(t)
+		rx, _, _ := got.ModemFreq()
+		if got.HatMode != node.HatDMR || int64(rx) != int64(got.RXFreqHz)+int64(want) || got.RXFreqHz == 0 {
+			t.Errorf("hat %q, receive %d; want dmr, %d%+d", got.HatMode, rx, got.RXFreqHz, want)
+		}
+	}
+}
+
 func TestRunRefusals(t *testing.T) {
 	cases := []struct {
 		name string
@@ -246,7 +271,7 @@ func TestRunSweepSavesCenter(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, r.out.String())
 	}
 	out := r.out.String()
-	for _, s := range []string{"[1/9] key up for about 3 s now (offset -900 Hz)", "suggested rxOffsetHz: ", "saved rxOffsetHz: +100 Hz -> "} {
+	for _, s := range []string{"[1/9] key up for about 3 s now (offset -900 Hz)", "suggested receive offset: ", "saved receive offset: +100 Hz -> "} {
 		if !strings.Contains(out, s) {
 			t.Errorf("output lacks %q:\n%s", s, out)
 		}
@@ -297,7 +322,7 @@ func TestRunSweepAsksBeforeSaving(t *testing.T) {
 	if code := r.run(t); code != 0 {
 		t.Fatalf("exit %d: %s", code, r.out.String())
 	}
-	if !strings.Contains(r.out.String(), "Save rxOffsetHz ") || !strings.Contains(r.out.String(), "not saved.") {
+	if !strings.Contains(r.out.String(), "Save receive offset ") || !strings.Contains(r.out.String(), "not saved.") {
 		t.Errorf("output %s", r.out.String())
 	}
 	if readFile(t, r.cfg) != before {
@@ -328,7 +353,7 @@ func TestRunSweepSoftStop(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, r.out.String())
 	}
 	o := r.out.String()
-	if !strings.Contains(o, "sweep ended early with 5 of 9 steps") || !strings.Contains(o, "suggested rxOffsetHz") {
+	if !strings.Contains(o, "sweep ended early with 5 of 9 steps") || !strings.Contains(o, "suggested receive offset") {
 		t.Errorf("output %s", o)
 	}
 }

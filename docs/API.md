@@ -625,7 +625,7 @@ DVSnapshot = {
 }
 ```
 
-SSE event `dv` carries the snapshot, sent only when it changed.
+The SSE event `dv` is no longer sent: the digital modes are in the `node` event.
 
 ### Now Calling and the radioid.net user list
 
@@ -713,10 +713,10 @@ Requires a session. Each message has an `event:` name and a JSON `data:` line. O
 
 | event | data |
 |---|---|
-| `hello` | `{"user": User, "version": str, "instance": str, "settings": Settings}` |
+| `hello` | `{"user": User, "version": str, "instance": str, "settings": Settings, "setupNeeded": bool}` |
 | `settings` | `Settings`: the app settings changed (the added modes, the mode order, the hidden modes) |
-| `nodes` | `[NodeStatus]`: full state (sent on connect and after AMI reconnects) |
-| `node` | `NodeStatus`: one node changed |
+| `node` | The node status, as `GET /api/node`: sent on connect and when it changes |
+| `nodeevent` | `{"kind", "at", "mode"?, "background"?, "on"?, "text"?}`: something the node reported. `kind` is `mode` (`mode` is `{"kind": "error"\|"text", "mode", "at", "text"?, "error"?, ...}`: a mode's error or message), `log` (a log line in `text`), `id` (a station ID), `config` (the node's settings changed), `tgif` (the TGIF statics changed: read them again) or `rfquality` (`text` is `call`: a hat call ended and its last-heard row has its BER). Not sent on connect. |
 | `system` | `System` (including `updateAvailable` / `updateVersion`) |
 | `updates` | Admin clients only: `{"nodespot": bool, "nodespotVersion": str, "os": n, "security": n, "reboot": bool}`: counts for the header badge, never package names. Sent on connect and whenever they change. |
 | `favorites` | `[Favorite]`: favorites changed (any client) |

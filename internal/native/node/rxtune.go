@@ -154,7 +154,7 @@ func (e *Engine) RXTune() RXTune {
 	}
 	if m := st.Radio.MMDVM; m != nil {
 		r := m.ResolvedFor(st)
-		t.SavedHz, t.RXFreqHz, t.ColorCode = r.RXOffsetHz, r.RXFreqHz, r.ColorCode
+		t.SavedHz, t.RXFreqHz, t.ColorCode = r.DMRRXOffsetHz, r.RXFreqHz, r.ColorCode
 	}
 	return t
 }
@@ -197,7 +197,7 @@ func (e *Engine) SaveRXTune(off int) error {
 		e.opMu.Unlock()
 		return errors.New("no MMDVM settings to save the offset in")
 	}
-	c.Station.Radio.MMDVM.RXOffsetHz = off
+	c.Station.Radio.MMDVM.SetDMRRXOffset(off)
 	c.Normalize()
 	err := c.Validate()
 	if err == nil {
@@ -207,7 +207,7 @@ func (e *Engine) SaveRXTune(off int) error {
 	if err != nil {
 		return err
 	}
-	e.logf(e.now(), "receive tuner: saved rxOffsetHz %d", off)
+	e.logf(e.now(), "receive tuner: saved receive offset %d Hz", off)
 	e.endRXTune()
 	return nil
 }

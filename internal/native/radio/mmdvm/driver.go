@@ -140,8 +140,7 @@ type Settings struct {
 	// Hat is the mode the hat runs: ModeDMR (the default), or ModeDStar,
 	// ModeYSF, ModeNXDN or ModeP25. A hat mode is simplex only, enables just that
 	// mode in SET_CONFIG and switches the modem to it at start-up. The
-	// node's software refuses D-Star, and NXDN unless experimental modes are
-	// switched on (neither has ever been on the air).
+	// node's software refuses D-Star.
 	Hat byte
 	// P25NAC is the P25 network access code, used as given: 0 is a real
 	// NAC, not "unset" (the node config fills in DefaultP25NAC, 0x293,

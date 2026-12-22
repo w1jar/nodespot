@@ -60,7 +60,7 @@ func TestStandaloneSweepNoSave(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, r.out.String())
 	}
 	out := r.out.String()
-	if !strings.Contains(out, "standalone: set the RX offset to ") || strings.Contains(out, "[y/N]") || strings.Contains(out, "saved rxOffsetHz") {
+	if !strings.Contains(out, "standalone: set the RX offset to ") || strings.Contains(out, "[y/N]") || strings.Contains(out, "saved receive offset") {
 		t.Errorf("output:\n%s", out)
 	}
 	noTX(t, r.m)

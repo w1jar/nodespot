@@ -13,7 +13,7 @@
 //   node scripts/manual-screenshots.mjs ber      (only the live BER on the tile: mmdvm-ber)
 //   node scripts/manual-screenshots.mjs linkdown (only the IPSC3 tile: ipsc3-linkup, ipsc3-linkdown)
 //   node scripts/manual-screenshots.mjs v1717    (only the 1.7.17 pictures: display-card, nextion-pages, modes-add, connection-ipsc3, radio-interface)
-//   node scripts/manual-screenshots.mjs v180     (only the 1.8.0 pictures: vocoder-card, vocoder-card-usb, mode-dstar)
+//   node scripts/manual-screenshots.mjs v180     (only the 1.8.0 picture: mode-dstar)
 //   node scripts/manual-screenshots.mjs v1718    (only the 1.7.18 pictures: display-card, nextion-pages, userlist)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
@@ -210,27 +210,10 @@ try {
     throw ONLY_DONE;
   }
 
-  // ---- 1.8.0 pictures: the AMBE vocoder card in Settings, Station, Radio (as it is by default, and with an AMBE-3000 stick set, MOCK_AMBE=usb),
-  // and the D-Star tuner linked to a made-up REF reflector (MOCK_DSTAR).
+  // ---- 1.8.0 picture: the D-Star tuner linked to a made-up REF reflector (MOCK_DSTAR).
   if (process.argv[2] === 'v180') {
-    const sv = await mock(); servers.push(sv);
-    let p = await newPage(browser, sv.url);
-    await sleep(1200); await login(p);
-    await go(p, sv.url, '/settings/station/radio', 2500);
-    await p.waitForSelector('[data-testid=vocoder-card]', { timeout: 15000 });
-    await save(section(p, 'AMBE vocoder'), 'vocoder-card');
-    await p.context().close();
-
-    const su = await mock({ MOCK_AMBE: 'usb' }); servers.push(su);
-    p = await newPage(browser, su.url);
-    await sleep(1200); await login(p);
-    await go(p, su.url, '/settings/station/radio', 2500);
-    await p.waitForSelector('[data-testid=vocoder-status]', { timeout: 15000 });
-    await save(section(p, 'AMBE vocoder'), 'vocoder-card-usb');
-    await p.context().close();
-
     const sd = await mock({ MOCK_DSTAR: '1', MOCK_TUNED: '1' }); servers.push(sd);
-    p = await newPage(browser, sd.url);
+    const p = await newPage(browser, sd.url);
     await sleep(1200); await login(p);
     await go(p, sd.url, '/?panel=dstar', 2500);
     await p.waitForSelector('dialog[data-testid=tuner][open]', { timeout: 15000 });
@@ -614,10 +597,11 @@ try {
   const mm = await mock(); servers.push(mm);
   page = await newPage(browser, mm.url);
   await sleep(1200); await login(page);
+  let ysf = false; // the card of a YSF hat instead (Wires-X)
   await page.route('**/api/dialplan', async (route) => {
     if (route.request().method() !== 'GET') return route.fulfill({ status: 200, json: {} });
     const rows = [['bm', 'BrandMeister', 9001, 0], ['tgif', 'TGIF', 9002, 0], ['dmr', 'DMR+', 9003, 0], ['ysf', 'YSF', 9004, 5], ['nxdn', 'NXDN', 9005, 5], ['p25', 'P25', 9006, 5], ['m17', 'M17', 9007, 5], ['allstar', 'ASL', 9008, 6], ['echolink', 'EchoLink', 9009, 6], ['beacon', 'Beacon', 9010, 0], ['echotest', 'Parrot', 9999, 0]];
-    return route.fulfill({ json: { plan: { switchIds: [1234568] }, modeSwitch: true, announce: true, unlinkTg: 4000, stationId: 1234567, dmr: true, analog: false,
+    return route.fulfill({ json: { plan: { switchIds: [1234568] }, modeSwitch: true, announce: true, unlinkTg: 4000, stationId: 1234567, dmr: !ysf, ysf, analog: false,
       modes: rows.map(([mode, title, code, digits]) => ({ mode, title, code, defaultCode: code, digits, prefix: 7 })) } });
   });
   await go(page, mm.url, '/settings/station/radio', 1500);
@@ -630,6 +614,9 @@ try {
   await save(section(page, 'Channel'), 'mmdvm-hat');
   await save(section(page, 'MMDVM modem'), 'mmdvm-modem');
   await save(page.locator('[data-testid=dialplan-card]'), 'dialplan-card');
+  ysf = true;
+  await page.reload(); await sleep(2500);
+  await save(page.locator('[data-testid=dialplan-card]'), 'wiresx-card');
   await page.context().close();
 
   // ---- The receive tuner (MOCK_HAT=1): Start, confirm, wait for the mock search to finish (about 25 s), then the tuner box

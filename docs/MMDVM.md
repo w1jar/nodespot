@@ -70,9 +70,9 @@ Status: **have** means **nodespot** already has it, **M*n*** is the milestone be
 | RF to Parrot, any hat mode | have (on NXDN and P25 hats not tested on the air): the radio's frames are recorded and replayed as they came, no vocoder (see "Hat radio to Parrot") |
 | DMR RF to YSF or NXDN through AMBE repack | M8 (done: see "DMR radio to a YSF or NXDN reflector") |
 | YSF on RF | have: used on the air with one radio |
-| NXDN on RF | have, experimental: not tested on the air |
-| P25 on RF | have: tried on the air with one radio (see MMDVM-P25.md, "Frequency error") |
-| YSF, NXDN and P25 RF to every other mode | have, experimental: not tested on the air but for a YSF radio on DMR networks (see "Other hats to every mode") |
+| NXDN on RF | have: one radio received on the air (see [MMDVM-NXDN.md](MMDVM-NXDN.md)) |
+| P25 on RF | have: tried on the air with one radio (see [MMDVM-P25.md](MMDVM-P25.md), "Frequency error") |
+| YSF, NXDN and P25 RF to every other mode | have: tried on the air with a YSF radio on DMR networks only (see "Other hats to every mode") |
 | M17 on RF | later |
 | D-Star on RF | off in 1.8 (see [MMDVM-DSTAR.md](MMDVM-DSTAR.md)) |
 | BrandMeister static talkgroups and API | later |
@@ -97,7 +97,7 @@ All of the first milestones (M1 to M6) can be tested with that set and a dummy l
 
 ### What can't be tested yet
 
-- NXDN, P25 and M17 on RF: there is no radio for them. The NXDN hat mode is implemented and software-tested but off by default and untested on the air; the YSF and P25 hat modes were tried with one radio; see [MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and [MMDVM-P25.md](MMDVM-P25.md).
+- M17 on RF, and most of the NXDN and P25 test plans: YSF, NXDN and P25 were tried with one radio each; see [MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and [MMDVM-P25.md](MMDVM-P25.md).
 - D-Star on RF: no D-Star radio. The D-Star hat mode is written and software-tested, but the node refuses it in 1.8; see [MMDVM-DSTAR.md](MMDVM-DSTAR.md).
 - A second simultaneous DMR station on the other slot: there is one handheld. M5 tests the second slot from the network side and by switching the radio between slots.
 - Other hat models, the full-size MMDVM board and other Pi models.
@@ -434,7 +434,7 @@ This section is about a DMR hat with ASL (native IAX2), EchoLink (the native cli
 
 ### Other hats to every mode
 
-An NXDN hat is experimental and not tested on the air, and a P25 hat was tried on P25 calls only; from a YSF hat, DMR networks were tried on the air. A YSF, NXDN or P25 hat reaches every mode except D-Star, the same two ways as a DMR hat: repacked when the voice frames are the same, as audio when they are not. The Modes card shows which ("YSF, repacked", "YSF, via vocoder", "YSF, transcoded").
+Tried on the air: DMR networks from a YSF hat. From NXDN and P25 hats, the other modes were not. A YSF, NXDN or P25 hat reaches every mode except D-Star, the same two ways as a DMR hat: repacked when the voice frames are the same, as audio when they are not. The Modes card shows which ("YSF, repacked", "YSF, via vocoder", "YSF, transcoded").
 
 | Mode | YSF hat | NXDN hat | P25 hat |
 |---|---|---|---|
@@ -690,7 +690,7 @@ Each milestone ends with a test on the owner's gear (Pi 3B+, the dual-slot hat, 
 - The modem card in Settings > Station > Radio.
 - **Test:** on the Pi 3B+: prepare, reboot, see the board name, firmware 1.6.1 and its protocol version, mode and flags in the UI. Record the serial stream as a fixture. This settles which hat it is and whether it speaks protocol 1 or 2.
 - **As built:**
-  - **Preset and config.** The radio preset `mmdvm` ("MMDVM hat (DMR mode only)") has its settings in `station.radio.mmdvm` (`internal/native/node/mmdvm.go`): `device` (`/dev/serial0`), `baud` (115200; 38400 to 460800), `duplex` (on), `rxFreqHz`, `txFreqHz` (100 to 1000 MHz when set), `rxOffsetHz`, `txOffsetHz` (±100 kHz), `rfPower` (0 to 100), `colorCode` (1), `txHold` (off; set by a restore) and `resetGpio` (optional, 0 to 1023). Any change to them, or to the preset, restarts the node daemon (the wiring-change path).
+  - **Preset and config.** The radio preset `mmdvm` ("MMDVM hat (DMR mode only)") has its settings in `station.radio.mmdvm` (`internal/native/node/mmdvm.go`): `device` (`/dev/serial0`), `baud` (115200; 38400 to 460800), `duplex` (on), `rxFreqHz`, `txFreqHz` (100 to 1000 MHz when set), `rxOffsetHz`, `txOffsetHz` (±100 kHz), `dmrRxOffsetHz`, `ysfRxOffsetHz`, `nxdnRxOffsetHz`, `p25RxOffsetHz` (±100 kHz; each replaces `rxOffsetHz` in its hat mode, unset uses `rxOffsetHz`), `rfPower` (0 to 100), `colorCode` (1), `txHold` (off; set by a restore) and `resetGpio` (optional, 0 to 1023). Any change to them, or to the preset, restarts the node daemon (the wiring-change path).
   - **Detection.** With the preset, `cmd/nodespot-node` (`modem.go`) builds the mmdvm driver with `DetectOnly` and an `rf.Endpoint` on it in place of the sound-chip path; the engine keeps the fake radio for audio. `DetectOnly` sends GET_VERSION (retrying until the hat answers) and then only GET_STATUS polls: no SET_FREQ, SET_CONFIG, SET_MODE or DMR frames, transmit stays inhibited whatever the settings say, and Abort sends nothing. The driver parses the description (`ParseBoard`: name, version, build date and tag, TCXO, RF chip, dual, GitID; duplex capable when dual, or a non-hotspot board with no RF chip named) and the status (state name, enabled modes, flags, rising-edge RX and TX overflow counts). `Reopen` closes the port and opens it again at once.
   - **Fixtures.** `internal/native/radio/mmdvm/testdata/hs-dual-v1.6.1-version.hex` (the captured GET_VERSION, author callsigns scrubbed, the unique ID replaced with zeros) and `hs-dual-v1.6.1-status.hex` (the exact GET_STATUS, idle, all modes enabled, the fixed 10 for slot 1 before any duplex config). The fake modem answers with this version and protocol 1 by default. A replay test checks that a detect-only driver on them sends nothing but GET_VERSION and GET_STATUS.
   - **Node and API.** Control ops `modem_status` and `modem_reset`; `GET /api/radio/modem`, `POST /api/radio/modem/reset`, `GET /api/radio/device-check` and `POST /api/radio/prepare` (see `docs/API.md`). The unique ID is never stored in the status, so neither the API nor the UI can show it.
@@ -734,11 +734,15 @@ The hat cannot hear a handheld in duplex until it transmits (see "Receive: duple
 
 Hotspot crystals drift, so a handheld on the exact channel can sound clean on one hat and break up on another.
 
+### Receive offset per mode
+
+A radio can be off frequency by another amount in each mode, so every hat mode can have its own receive offset, next to **Hat mode** (`dmrRxOffsetHz`, `ysfRxOffsetHz`, `nxdnRxOffsetHz`, `p25RxOffsetHz`). It is used instead of `rxOffsetHz` while the hat runs that mode; unset uses `rxOffsetHz`, and 0 means no offset. The transmit frequency does not change. The receive tuner and `nodespot-node calibrate` measure DMR: they start from the offset DMR uses and save to `dmrRxOffsetHz` when it is set, else to `rxOffsetHz`, which the modes without their own offset also use.
+
 ### The receive tuner (web app)
 
-Since 1.7.14 the web app finds `rxOffsetHz` without any step-by-step work (Settings › Radio, under the modem card; `GET`/`POST /api/radio/modem/rxtune`, control op `rx_tune`).
+Since 1.7.14 the web app finds the receive offset without any step-by-step work (Settings › Radio, under the modem card; `GET`/`POST /api/radio/modem/rxtune`, control op `rx_tune`).
 
-- **Tuning mode.** The modem belongs to the driver opened at start, and the RF endpoint cannot be stopped under a running engine, so the tuner restarts the node. Start writes `<StateDir>/rxtune` (an RFC 3339 time) and restarts (exit 75, as after a wiring change). At start the node takes the marker (it is deleted at once, so a crash comes back normal; one older than 2 minutes is ignored) and, on the `mmdvm` preset, opens a `calib.Session` instead of the driver: the station's modem settings with `TXOff` hold and the hat mode forced to DMR, so receive only, RF power 0, AllowTX off. The engine runs with no modem (`ModemInfo.tuning`), as just after switching to the preset. Save writes `rxOffsetHz` into the config and restarts; Close (discard) and the 15-minute limit restart without saving.
+- **Tuning mode.** The modem belongs to the driver opened at start, and the RF endpoint cannot be stopped under a running engine, so the tuner restarts the node. Start writes `<StateDir>/rxtune` (an RFC 3339 time) and restarts (exit 75, as after a wiring change). At start the node takes the marker (it is deleted at once, so a crash comes back normal; one older than 2 minutes is ignored) and, on the `mmdvm` preset, opens a `calib.Session` instead of the driver: the station's modem settings with `TXOff` hold and the hat mode forced to DMR, so receive only, RF power 0, AllowTX off. The engine runs with no modem (`ModemInfo.tuning`), as just after switching to the preset. Save writes the receive offset DMR uses into the config and restarts; Close (discard) and the 15-minute limit restart without saving.
 - **Search** (`calib.Auto`). The operator keys once and holds PTT for about 50 s. The range is fixed: -500 to +500 Hz around 0 in 50 Hz steps (`Span`, `Step`; 21 offsets, less any the frequency check refuses), whatever the saved offset, so every run covers the same ground and the progress is known. Owner's tests on 2026-12-18: searches that moved with the saved offset or stepped outward until the errors grew wandered (-25, +375 and +175 Hz on three runs); the fixed grid picks the same offset each time. Find: the grid nearest the saved offset first, 1.4 s on each, until a burst is heard (state `listening`). Then that offset is scored, then the rest from low to high. At each offset: `Retune`, ignore bursts for 200 ms (a burst read just after the retune may be from before it), then score 25 voice bursts (BER as below). The node log has a line per offset scored and per failed retune.
 - **Deaf or let go.** An offset with no burst within 1.2 s (after the 200 ms) is either too far off to decode or the operator let go. The tuner goes back to the offset that heard best and listens 1.2 s: a burst there means the handheld is still keyed, so the offset is recorded as deaf (BER 1, a × on the chart); none means the handheld stopped, and the tuner waits there (state `waiting`) for the next key-up and then measures the offset again. While it waits it retunes the hat to the same offset every 5 s, in case the modem stopped listening. A pause in the middle of an offset's 25 bursts is `waiting` too; the count carries on.
 - **Result.** `Analyze` over every scored offset, as for the sweep: the middle of the good run, `edge` (the good run reaches ±500 Hz: the command line can look further) and `flat`. The hat is left on the suggestion until Save or Close. Search again runs the same range again.
@@ -749,7 +753,7 @@ Since 1.7.14 the driver measures every DMR call it receives (`rfquality.go`), as
 
 ### The command line
 
-`nodespot-node calibrate` measures how many bit errors the modem corrects while a handheld talks, and helps pick the `rxOffsetHz` that gives the fewest. It only receives: RF power stays 0, simplex is forced, and nothing is sent to the network.
+`nodespot-node calibrate` measures how many bit errors the modem corrects while a handheld talks, and helps pick the receive offset that gives the fewest. It only receives: RF power stays 0, simplex is forced, and nothing is sent to the network.
 
 ```
 sudo nodespot-node calibrate [-sweep] [-from -2000 -to 2000 -step 250] [-config path] [-dev path] [-yes]
@@ -761,7 +765,7 @@ sudo nodespot-node calibrate -rxfreq 433500000 [-txfreq Hz] [-offset Hz] [-cc 1]
 - **Setup.** The `mmdvm` preset with a receive frequency (for example 433.500 MHz), a handheld on the hotspot channel with the same color code, slot 2. It must run as root because it stops `nodespot-node.service` (the node owns the serial port) and rewrites the config. The service is started again on exit, on every path except SIGKILL, and only if the command stopped it. The modem is put back to idle before the service starts.
 - **Manual mode** (default). Key up the handheld and watch the live BER (the last second), the call BER and the offset. Keys: `+` and `-` (or `=` and `_`) change the offset by 50 Hz, `]` and `[` by 500 Hz, `0` returns to the saved offset, `s` saves, `l` lists, `?` or `h` shows help, `q` or Ctrl-C quits. Each change retunes the modem at once.
 - **Sweep mode** (`-sweep`). The command steps the offset from `-from` to `-to` in `-step` Hz, asks you to key up for about 3 seconds at each point, and prints a table of BER, bursts and lost fraction. It then suggests an offset and asks whether to save it. With `-yes` the result is saved without a prompt, but only when the minimum is not at an edge of the sweep and the curve is not flat; otherwise nothing is saved. Ctrl-C once ends the sweep early and still shows the table and the prompt; a second Ctrl-C, SIGTERM or SIGHUP stops at once.
-- **Relative to the saved offset.** The sweep range is added to the offset already in the config (`rxOffsetHz`), so `-from -2000 -to 2000` covers 4 kHz around where you are. Points that the frequency check rejects (a banned range, a band edge) or that would put the offset beyond plus or minus 100000 Hz are skipped.
+- **Relative to the saved offset.** The sweep range is added to the offset DMR uses in the config (`dmrRxOffsetHz` when set, else `rxOffsetHz`), so `-from -2000 -to 2000` covers 4 kHz around where you are. Points that the frequency check rejects (a banned range, a band edge) or that would put the offset beyond plus or minus 100000 Hz are skipped.
 - **BER.** Corrected bit errors in the FEC-protected AMBE bits of each voice burst, divided by the bits checked: 141 per burst (3 frames of 24 + 23 protected bits). The 25 unprotected bits per frame are not counted. A frame whose first code word cannot be corrected counts as 10 errors, so the figure saturates and is a relative measure, not a true channel BER. A burst with 30 or more errors is unusable and a call that is mostly lost or unusable is not scored. Lost bursts are found from timestamp gaps (60 ms per burst). Calls shorter than the minimum are ignored.
 - **Suggestion.** The lowest-BER point, then its contiguous neighbors within max(1 percentage point, 25% of the minimum); the suggestion is the middle of that run, rounded away from zero. It is flagged "edge" when the run touches the end of the sweep (widen the range) and "flat" when every point is good (any offset in the range works; nothing to tune).
 - **Retune.** `mmdvm.Driver.Retune` sends SET_MODE idle, SET_FREQ (power 0, the new RX and the same TX offset), SET_CONFIG (the same simplex RX-only config as setup) and SET_MODE DMR inside the driver's session, without closing the port. Each must be ACKed; a NAK is reported and the driver stays up. SET_CONFIG is what reaches the chip; idle then DMR alone left the old frequency (BER stayed flat on a real hat), see "Retuning the radio".
@@ -790,7 +794,7 @@ Status: **built and tested on the owner's hat.** Everything below is also covere
 - **Contention.** As in "Routing and contention": an RF call wins over a network call that has not started, a network call on the air is not cut by RF on the same slot, and the loop guard and hang apply unchanged.
 - **Duplex.** The hat is set up in duplex (SET_CONFIG with the duplex bit). A duplex hat hears nothing but the radio's wake-up CSBK while idle; the driver answers the first burst it hears with SET_MODE DMR and DMR_START 1, then receives while the hat transmits its downlink, and stops the downlink after the hang. Simplex still works: a simplex hat is put in DMR mode at start-up, and transmits on its one slot without DMR_START.
 - **Defaults** (used only where a setting is unset; saved values are never overridden): duplex on, `txInvert` on, RF power 100, `rxLevel` and `txLevel` 50, 115200 baud, `/dev/serial0`. TX delay is 100 ms in transmit mode. `txInvert`, `rxLevel` and `txLevel` are set in `node.json` (0 to 100 for the levels); the settings page keeps them when it saves.
-- **Calibrate and TX.** Saving an RX offset changes `rxOffsetHz` only. The TX frequency stays the transmit frequency (receive frequency when unset) plus `txOffsetHz`, so a calibrated RX offset does not move the transmit frequency. There is no TX calibration.
+- **Calibrate and TX.** Saving an RX offset changes only the receive offset DMR uses. The TX frequency stays the transmit frequency (receive frequency when unset) plus `txOffsetHz`, so a calibrated RX offset does not move the transmit frequency. There is no TX calibration.
 
 Still to check on air:
 

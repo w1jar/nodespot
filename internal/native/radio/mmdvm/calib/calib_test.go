@@ -424,7 +424,7 @@ func TestManualKeys(t *testing.T) {
 	if len(savedAt) != 1 || savedAt[0] != 150 || saved != 150 {
 		t.Errorf("saved %v returned %d", savedAt, saved)
 	}
-	for _, s := range []string{"saved rxOffsetHz: +100 Hz -> +150 Hz", "Keys:", "offset +150 Hz"} {
+	for _, s := range []string{"saved receive offset: +100 Hz -> +150 Hz", "Keys:", "offset +150 Hz"} {
 		if !strings.Contains(out.String(), s) {
 			t.Errorf("output lacks %q:\n%q", s, out.String())
 		}

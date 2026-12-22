@@ -8,13 +8,12 @@
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { k4h818Body, k4h818Error } from '../../lib/k4h818';
   import { BG_32BIT_NOTE, hasSA818, hasK4H818, autoPreset, pinError, sa818PortError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
-  import { CWID_LEVEL_DEFAULT, CWID_LEVEL_HELP, AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
+  import { CWID_LEVEL_DEFAULT, CWID_LEVEL_HELP, AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, MMDVM_HAT_MODES, hatModeOf, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
     import type { ModemInfo, RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
   import K4H818Card from './K4H818Card.svelte';
   import RadioTimers from './RadioTimers.svelte';
-  import VocoderCard from './VocoderCard.svelte';
   import SwitchRow from './SwitchRow.svelte';
   import ModemCard from './ModemCard.svelte';
   import DialPlanCard from './DialPlanCard.svelte';
@@ -31,6 +30,7 @@
   // The MMDVM hat: its settings are edited in a form of their own (frequencies in MHz) and saved as radio.mmdvm.
   const mmdvm = $derived(isMMDVM(iface?.preset ?? st?.radio.preset));
   let mf = $state(mmdvmForm(undefined));
+  const hat = $derived(hatModeOf(mf.hatMode));
   // What the node says about the board (admin; an old node, a failure or no modem leaves it unknown).
   let modem = $state<ModemInfo | null>(null);
   async function load() {
@@ -121,10 +121,10 @@
     <div>
       <label class="label" for="rt-mm-hat">Hat mode</label>
       <select id="rt-mm-hat" class="input" bind:value={mf.hatMode} data-testid="mm-hat">
-        {#each MMDVM_HAT_MODES as h (h.value)}<option value={h.value} disabled={!hatSelectable(h.value, mf.experimental) && h.value !== mf.hatMode}>{hatLabel(h)}</option>{/each}
+        {#each MMDVM_HAT_MODES as h (h.value)}<option value={h.value}>{h.label}</option>{/each}
       </select>
-      <p class="mt-1 text-xs text-muted">The hat runs one mode, in simplex. NXDN is experimental. A radio of any of them reaches every mode except D-Star.</p>
-      <label class="mt-2 flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.experimental} onchange={() => { if (!mf.experimental && !hatSelectable(mf.hatMode, false)) mf.hatMode = 'dmr'; }} data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">Lets you choose NXDN, which is not tested on the air yet. It transmits network calls like DMR does: start at a low RF power into a dummy load.</span></span></label>
+      <p class="mt-1 text-xs text-muted">The hat runs one mode, in simplex. A radio of any of them reaches every mode except D-Star.</p>
+      <label class="mt-2 flex items-start gap-2 text-sm opacity-60"><input type="checkbox" class={chk} disabled data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">No hat mode needs this now. It is for D-Star, which is not available yet.</span></span></label>
     </div>
     {#if mf.hatMode === 'p25'}
     <div>
@@ -139,6 +139,11 @@
       <input id="rt-mm-ran" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="63" step="1" bind:value={mf.nxdnRan} placeholder="0" />
     </div>
     {/if}
+    <div>
+      <label class="label" for="rt-mm-hatoff">{hat.label} receive offset (Hz)</label>
+      <input id="rt-mm-hatoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf[hat.offset]} placeholder={String(mf.rxOffsetHz || 0)} data-testid="mm-hat-offset" />
+      <p class="mt-1 text-xs text-muted">Used in {hat.label} only. Empty uses the receive offset above.</p>
+    </div>
   </div>
   <p class="text-xs text-muted">The radio volume is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>
   <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. The hat transmits network calls once the callsign, DMR ID and frequencies are set, at the RF power below; test into a dummy load at a low power first, and only transmit where your license allows. After a restore the hat only listens until you press Save.</p>
@@ -261,6 +266,6 @@
 
 <Confirm bind:open={askSplit} title={TIMESLOTS_CONFIRM_TITLE} message={TIMESLOTS_CONFIRM} confirmLabel="Switch" onconfirm={commit} />
 <RadioTimers onsaved={load} />
-<VocoderCard />
+<!-- The AMBE vocoder card (VocoderCard.svelte) is hidden for now. The saved chip settings (station.advanced) still work. -->
 
 <p class="mt-4 text-xs text-muted">Receive and transmit levels, the test tone and the AGC are on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>

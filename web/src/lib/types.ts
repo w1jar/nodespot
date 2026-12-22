@@ -426,10 +426,12 @@ export interface MMDVMConfig {
   /** Set by a restore: the hat does not transmit until the radio settings are saved. The form never sends it, so a save from the Channel card clears it. */
   txHold?: boolean;
   txInvert?: boolean; rxLevel?: number; txLevel?: number;
-  /** The mode the hat runs: "dmr" (default), "ysf", "nxdn" or "p25". NXDN is not tested yet and is refused unless experimentalModes is on. */
+  /** The mode the hat runs: "dmr" (default), "ysf", "nxdn" or "p25". No mode needs experimentalModes now: it is kept for D-Star, and the form never sends it. */
   hatMode?: string; experimentalModes?: boolean;
   /** P25 network access code (0 to 4095, default 659) and NXDN radio access number (0 to 63, default 0). */
   p25Nac?: number; nxdnRan?: number;
+  /** The receive offset in Hz of each hat mode (unset: rxOffsetHz; 0 is no offset). */
+  dmrRxOffsetHz?: number; ysfRxOffsetHz?: number; nxdnRxOffsetHz?: number; p25RxOffsetHz?: number;
   /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, at once, mid-call included. */
   voiceLevelDb?: number;
   /** The DMR leveler: evens out the network calls sent to the hat (unset: on; false turns it off). Applied live, from the next call. */

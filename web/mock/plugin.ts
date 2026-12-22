@@ -206,7 +206,8 @@ let rxt: { t0: number; done?: boolean } | null = null;
 const rxtoff = () => rxt !== null && !rxt.done;
 const rxTune = () => {
   const mmdvm = (station.radio as Record<string, any>).preset === 'mmdvm';
-  const saved = Number((station.radio.mmdvm as Record<string, any> | undefined)?.rxOffsetHz ?? 0);
+  const mm = station.radio.mmdvm as Record<string, any> | undefined;
+  const saved = Number(mm?.dmrRxOffsetHz ?? mm?.rxOffsetHz ?? 0);
   const base = { offsetHz: saved, savedHz: saved, colorCode: 1, measured: 0, planned: RXT_OFFSETS.length, keyed: false };
   if (!mmdvm) return { ...base, active: false, unavailable: 'The radio preset is not an MMDVM hat.' };
   if (!rxt) return { ...base, active: false };
@@ -1012,7 +1013,8 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
             else if (a === 'discard') rxt = null;
             else if (a === 'save') {
               if (typeof body?.offsetHz !== 'number') return err(res, 400, 'offsetHz is required', 'bad_request');
-              station.radio.mmdvm = { ...((station.radio.mmdvm as Record<string, any> | undefined) ?? {}), rxOffsetHz: Math.round(body.offsetHz) } as any;
+              const mm = (station.radio.mmdvm as Record<string, any> | undefined) ?? {};
+              station.radio.mmdvm = { ...mm, [mm.dmrRxOffsetHz === undefined ? 'rxOffsetHz' : 'dmrRxOffsetHz']: Math.round(body.offsetHz) } as any;
               rxt = null;
             } else return err(res, 400, 'unknown action', 'bad_request');
           }

@@ -1,27 +1,43 @@
 # MMDVM hat: NXDN
 
-Status: implemented in software, **not tested on the air**, disabled by default.
+Status: no longer experimental (since 1.8.0). On the air, the hat
+has received one radio (see "Receive offset"); what is still open is under "Not
+verified".
 Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
 [MMDVM-P25.md](MMDVM-P25.md).
 
 An NXDN radio also reaches the other modes except D-Star: see "Other hats to every
 mode" in [MMDVM.md](MMDVM.md).
 
+**NXDN 4800 (6.25 kHz) only.** The MMDVM_HS firmware has no NXDN 9600 (12.5 kHz)
+mode, so set the radio's channel to 4800, also called NXDN48, 6.25 kHz or "very
+narrow". Some radios start on the other one: a DM-32UV on the Open25-DM32
+firmware sets new NXDN channels to 9600.
+
 ## How to turn it on
 
-In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
-**Experimental modes** under **Hat mode**, choose **NXDN** and press **Save**.
-The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
-(default off); without it the hat mode shows "NXDN (Not tested yet)" as a
-disabled choice. Unticking it switches the hat back to DMR. The same in
-`node.json`:
+In the web app: **Settings, Station, Radio**, MMDVM hat card, choose
+**NXDN** under **Hat mode** and press **Save**. The same in `node.json`:
 
 ```json
-"mmdvm": { "hatMode": "nxdn", "experimentalModes": true, "nxdnRan": 1, "rxFreqHz": 441000000 }
+"mmdvm": { "hatMode": "nxdn", "nxdnRan": 1, "rxFreqHz": 441000000 }
 ```
 
-The backend refuses `hatMode: "nxdn"` without the experimental setting, and a
-node that loads such a file anyway runs DMR.
+### Receive offset
+
+NXDN 4800 has narrow deviation (±1050 Hz at the outer symbols) and the firmware
+does not correct the frequency for it by default, so it takes less frequency
+error than DMR or YSF. A radio that works in those modes can be silent in NXDN:
+the hat's receive (COS) LED stays dark, and the node hears nothing. The LED
+lights on the NXDN sync word, before the RAN matters.
+
+**NXDN receive offset (Hz)**, next to **NXDN RAN** (`nxdnRxOffsetHz`), is used
+instead of **Receive offset** while the hat runs NXDN; every hat mode has one
+(see "Receive offset per mode" in [MMDVM.md](MMDVM.md)). The receive tuner and
+`nodespot-node calibrate` measure DMR only, so find this one by hand: change it
+in 100 Hz steps, key the radio at each, and use the middle of the range that
+works. First on-air result (2026-12-22, one DM-32UV on Open25-DM32): nothing
+at +150 Hz, received at +500 Hz.
 
 ## What was built
 
@@ -161,15 +177,14 @@ Equipment: the hat into a dummy load at the lowest power, one NXDN radio
 nearby on a UHF channel in the hat's band, and a spectrum display if available.
 Use placeholder IDs (unit 1997, group 2002) in shared logs.
 
-1. **Start-up.** Set `hatMode: "nxdn"`, `experimentalModes: true`, a receive
-   frequency and `nxdnRan: 1`. Start the node. Expected: no NAK on SET_CONFIG or
+1. **Start-up.** Set `hatMode: "nxdn"`, a receive frequency and `nxdnRan: 1`. Start the node. Expected: no NAK on SET_CONFIG or
    SET_MODE, modem state NXDN.
-2. **RX offset.** Key the radio (RAN 1, a known unit ID) repeatedly and sweep the
-   offset as in the YSF plan, noting where the voice call header decodes with a
+2. **RX offset.** Key the radio (RAN 1, a known unit ID) repeatedly and sweep
+   `nxdnRxOffsetHz` as in the YSF plan, noting where the voice call header decodes with a
    correct source. Choose the centre of the range. Record the range width.
-3. **Deviation.** Receive with the radio at 12.5 kHz and at 6.25 kHz (the
-   radio's channel setting, if it has both) and record which decodes cleanly. A
-   hat set for one NXDN bandwidth will not decode the other.
+3. **Rate and deviation.** The radio must be on 4800 / 6.25 kHz; the hat cannot
+   decode 9600 / 12.5 kHz. With a service monitor, check the radio's deviation:
+   ±1050 Hz at the outer symbols, ±350 Hz at the inner ones.
 4. **RAN.** Set the radio RAN to 1 (matching), then 2, then 0. Record whether
    each is heard. The node does not filter, so all should pass; a radio that
    needs a RAN match to open its own squelch will show it on transmit.
@@ -182,10 +197,9 @@ Use placeholder IDs (unit 1997, group 2002) in shared logs.
    listener). Expected: a call with unit 0 and audio; no crash.
 7. **TX.** Lowest RF power, `txLevel` at 50, into a dummy load, send a
    reflector call. The radio must show the call and play clear audio. Adjust
-   `txLevel` in steps with a service monitor and record the level for nominal deviation (2.8 kHz peak for 12.5 kHz is the usual target;
-   confirm against the radio's documentation). Record the TX offset by measuring
+   `txLevel` in steps with a service monitor and record the
+   level for nominal deviation (±1050 Hz at the outer symbols). Record the TX offset by measuring
    the carrier on a frequency counter.
 8. **Abort.** Stop the service mid-call; the transmitter must stop within a
    second and the next call must work.
-9. Record results here and remove the "Not tested yet" UI label only when steps
-   1 to 8 pass.
+9. Record results here.
