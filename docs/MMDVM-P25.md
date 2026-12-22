@@ -31,8 +31,9 @@ hundred Hz off may light nothing in nodespot although it hears the hat well.
 On the radio above, the P25 transmit carrier was about 500 Hz high, while its
 YSF was not. What worked: `P25 TX offset` at -500 Hz in the radio (Settings,
 Advanced in that firmware) and the hat's usual RX offset (150 Hz on that hat)
-in nodespot. If the radio has no such setting, change the RX offset in nodespot
-instead, by the same amount the other way (650 there); not both.
+in nodespot. If the radio has no such setting, set **P25 receive offset
+(Hz)** (`p25RxOffsetHz`) in nodespot instead, by the same amount the other way
+(650 there); not both. It is used in P25 only.
 
 The `nodespot-node` log tells what happens to a transmission that shows no
 call:
