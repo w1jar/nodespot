@@ -10,7 +10,7 @@ import (
 )
 
 func allWords() []string {
-	w := []string{WordLinkedTo, WordUnlinked, WordTalkgroup, WordReflector, WordNode, WordModule}
+	w := []string{WordLinkedTo, WordUnlinked, WordTalkgroup, WordReflector, WordNode, WordModule, WordNotLinked}
 	for c := '0'; c <= '9'; c++ {
 		w = append(w, string(c))
 	}
@@ -22,7 +22,7 @@ func allWords() []string {
 
 func TestEveryWordIsEmbedded(t *testing.T) {
 	useDir(t)
-	if len(allWords()) != 42 {
+	if len(allWords()) != 43 {
 		t.Fatal("word list")
 	}
 	for _, w := range allWords() {

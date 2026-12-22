@@ -44,7 +44,7 @@
   import { MIC_HREF } from '../lib/tuning';
   import { rfPct } from '../lib/mmdvm';
   import { tiles } from '../lib/tiles.svelte';
-  import { dropsText, type Model } from '../lib/tiles';
+  import { dropsText, localTxText, type Model } from '../lib/tiles';
   import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
   import { releaseAfterPointer } from '../lib/focusmode';
   import EchoCodec from './EchoCodec.svelte';
@@ -210,8 +210,8 @@
     untrack(() => openTuner(m, split ? (hostSlot(node, m) || sl) : sl));
   });
   $effect(() => { if (!tunerOpen && untrack(() => new URLSearchParams(router.query).has('panel'))) navigate('/'); });
-  const CHIP = { off: 'text-muted', idle: 'text-muted', linked: 'text-ok', busy: 'text-warn', tx: 'text-danger', rx: 'text-accent', error: 'text-danger' } as const;
-  const DOT = { off: 'bg-muted/50', idle: 'bg-muted/60', linked: 'bg-ok', busy: 'bg-warn animate-pulse', tx: 'bg-danger', rx: 'bg-accent', error: 'bg-danger' } as const;
+  const CHIP = { off: 'text-muted', idle: 'text-muted', linked: 'text-ok', busy: 'text-warn', tx: 'text-danger', rx: 'text-accent', nolink: 'text-warn', error: 'text-danger' } as const;
+  const DOT = { off: 'bg-muted/50', idle: 'bg-muted/60', linked: 'bg-ok', busy: 'bg-warn animate-pulse', tx: 'bg-danger', rx: 'bg-accent', nolink: 'bg-warn', error: 'bg-danger' } as const;
   // Room in the caller's row (truncate clips) for the caller button's hover highlight, which reaches past the text (CallerButton, PAD).
   const HOVER_ROOM = 'padding: 0.2em 0.25em; margin: -0.2em -0.25em';
   // The past-QSO badge is 0.7 of the callsign's size. Both offsets are in cap heights of its own (mono) font, so the digit
@@ -268,7 +268,8 @@
   {@const call = callOf(c)}
   {@const timer = cardTimer(call, clock.now)}
   {@const webTx = ptt.keyed && ptt.slot === c.slot}
-  {@const tone = webTx ? 'rx' : tileTone({ mode: c.mode, state: c.state, live: c.live, linked: (!!c.cur && !c.linkDown) || c.listening || (c.mode === 'echotest' && c.state === 'connected') })}
+  {@const tone = webTx ? 'rx' : tileTone({ mode: c.mode, state: c.state, live: c.live, linked: (!!c.cur && !c.linkDown) || c.listening || (c.mode === 'echotest' && c.state === 'connected'), notLinked: c.notLinked })}
+  {@const hidden = c.idle && !c.localTx /* the row says where a transmission goes, or that it goes nowhere */}
   {@const pa = pttOf(c)}
   {@const where = c.slot ? ` on ${tsName(c.slot)}` : ''}
   {@const last = lastOf(c)}
@@ -311,7 +312,7 @@
         {#if c.unlink}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
-      <div class="mt-2 flex min-h-[4.25rem] items-center gap-2 max-sm:flex-wrap max-sm:py-2 rounded-md {c.idle ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={c.idle ? 'true' : undefined} inert={c.idle}>
+      <div class="mt-2 flex min-h-[4.25rem] items-center gap-2 max-sm:flex-wrap max-sm:py-2 rounded-md {hidden ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : tone === 'nolink' ? 'bg-warn/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={hidden ? 'true' : undefined} inert={hidden}>
         <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-hear-wrap">
           <button type="button" class="relative grid size-11 shrink-0 place-items-center rounded transition-colors hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {hear ? 'text-accent' : 'text-fg'}"
             aria-pressed={hear} aria-label={hearLabel} title={hearLabel} data-testid="slot-hear" data-status={noVoc ? 'novocoder' : hear ? listen.status : 'off'}
@@ -358,7 +359,7 @@
         {:else if pa.state === 'unavailable' && ptt.slot === c.slot}
           <div class="min-w-0 flex-1" data-testid="ptt-denied"><p class="truncate text-xl font-semibold leading-tight">Not sent</p><p class="truncate text-sm text-muted">{pa.reason}</p></div>
         {:else if c.localTx}
-          <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Radio · sending to {title}</p></div>
+          <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="{c.notLinked ? 'text-sm font-semibold text-warn' : 'truncate text-sm text-muted'}" data-testid="local-tx-to">{localTxText(c, title)}</p></div>
         {:else if c.talker}{@const t = c.talker}
           <div class="min-w-0 flex-1"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span><Flag cc={t.cc} country={t.country} /></CallerButton>{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted" title={t.place}>{t.place}</span>{/if}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}

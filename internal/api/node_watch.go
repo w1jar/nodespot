@@ -468,7 +468,7 @@ func (s *Server) refreshModes(ctx context.Context) {
 // nodeEvent folds one event of the node's stream.
 func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 	switch ev.Kind {
-	case node.EventPTT, node.EventCOS, node.EventRx, node.EventTone:
+	case node.EventPTT, node.EventCOS, node.EventRx, node.EventNotLinked, node.EventTone:
 		if ev.On != nil {
 			s.nw.mu.Lock()
 			switch ev.Kind {
@@ -478,6 +478,8 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 				s.nw.st.Radio.COS = *ev.On
 			case node.EventTone:
 				s.nw.st.Radio.TestTone = *ev.On
+			case node.EventNotLinked:
+				s.nw.st.Radio.RxNotLinked = *ev.On
 			default:
 				// A local station's audio started or stopped going to
 				// the active mode: the Dashboard's own-transmission tile.

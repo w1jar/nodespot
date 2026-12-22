@@ -80,6 +80,9 @@ func TestOffAirModeNotOnAnalogRadio(t *testing.T) {
 		for range 10 {
 			g.r.Inject(frame(500))
 			g.step(1)
+			if st := g.e.Status().Radio; st.RxActive || st.RxNotLinked {
+				t.Fatalf("chip %v: the analog receiver shows on the tile with D-Star active", chip)
+			}
 		}
 		g.r.SetCarrier(false)
 		g.step(2)

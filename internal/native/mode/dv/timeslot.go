@@ -376,6 +376,24 @@ func (m *Mode) HangTarget(slot int) *mode.Target {
 	return m.hangTargetLocked(m.n, slot)
 }
 
+// TxLinked reports whether audio sent now goes anywhere: a DMR network that is
+// logged in has a talkgroup tuned, or one a keyup tunes (HangTarget); a
+// reflector is linked. The node warns a local station when it does not.
+func (m *Mode) TxLinked() bool {
+	state := m.Base.Status().State
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	switch {
+	case m.n == nil:
+		return false
+	case m.target == nil:
+		return m.hangTargetLocked(m.n, 0) != nil
+	case m.d.login:
+		return !m.pending
+	}
+	return state == mode.StateConnected // the network refuses a call before
+}
+
 // hangTargetLocked is HangTarget on network n. Called with mu.
 func (m *Mode) hangTargetLocked(n network.Network, slot int) *mode.Target {
 	if !m.arbitrates() || !m.loggedIn || m.pending {

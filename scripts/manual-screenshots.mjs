@@ -15,6 +15,7 @@
 //   node scripts/manual-screenshots.mjs v1717    (only the 1.7.17 pictures: display-card, nextion-pages, modes-add, connection-ipsc3, radio-interface)
 //   node scripts/manual-screenshots.mjs v180     (only the 1.8.0 pictures: vocoder-card, vocoder-card-usb, mode-dstar)
 //   node scripts/manual-screenshots.mjs v1718    (only the 1.7.18 pictures: display-card, nextion-pages, userlist)
+//   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 2000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -133,6 +134,22 @@ try {
       await p.context().close();
     }
     if (process.argv[2] === 'linkdown') throw ONLY_DONE;
+  }
+
+  // ---- The tile on an analog radio that transmits with nothing linked (MOCK_TALKER=local, then disconnected). The flash is frozen at its
+  // bright start.
+  if (!process.argv[2] || process.argv[2] === 'notlinked') {
+    const sl = await mock({ MOCK_TALKER: 'local', MOCK_TUNED: '1' }); servers.push(sl);
+    const p = await newPage(browser, sl.url, 1280, 940);
+    await sleep(1200); await login(p);
+    await go(p, sl.url, '/', 2000);
+    await p.locator('[data-testid=slot-unlink]').first().click();
+    await p.waitForSelector('.tile-nolink', { timeout: 15000 });
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await sleep(600);
+    await save(p.locator('.tile-nolink').first(), 'not-linked');
+    await p.context().close();
+    if (process.argv[2] === 'notlinked') throw ONLY_DONE;
   }
 
   // ---- 1.7.18 pictures: the Nextion display cards (MOCK_NEXTION; the layout is now picked in the pages card) and the radioid.net

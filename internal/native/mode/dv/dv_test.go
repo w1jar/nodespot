@@ -174,6 +174,9 @@ func TestEveryModeWithFakeNetwork(t *testing.T) {
 				t.Fatalf("Connect: %v", err)
 			}
 			if d.login {
+				if m.TxLinked() {
+					t.Fatal("TxLinked before login")
+				}
 				if st := m.Status(); st.State != mode.StateConnecting || st.Detail != "waiting for login" {
 					t.Fatalf("before login: %+v", st)
 				}
@@ -190,9 +193,13 @@ func TestEveryModeWithFakeNetwork(t *testing.T) {
 				t.Fatalf("tune\n got %+v\nwant %+v", tunes[0], tc.want)
 			}
 			if !d.login {
+				if m.TxLinked() {
+					t.Fatal("TxLinked before the reflector is linked")
+				}
 				fn.sink.Login(ctl.LoginOK, "linked")
 			}
 			waitFor(t, "connected", func() bool { return m.Status().State == mode.StateConnected })
+			waitFor(t, "ready to send", m.TxLinked)
 
 			// Receive one call.
 			fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", SrcID: 1234567, TG: tc.want.TG, Room: tc.want.Room})

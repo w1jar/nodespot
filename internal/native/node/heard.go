@@ -178,11 +178,14 @@ const (
 	EventCOS  EventKind = "cos"  // On: a local signal opened or closed the squelch
 	// EventRx: On: a local transmission started or stopped going to the
 	// active mode (Status.Radio.RxActive).
-	EventRx     EventKind = "rx"
-	EventSelect EventKind = "select" // Text: the active mode changed (empty: idle)
-	EventID     EventKind = "id"     // Text: the station ID started (why)
-	EventConfig EventKind = "config" // the config was saved or reloaded
-	EventLog    EventKind = "log"    // Text: a problem worth showing
+	EventRx EventKind = "rx"
+	// EventNotLinked: On: the local transmission started or stopped going
+	// nowhere, with nothing linked (Status.Radio.RxNotLinked).
+	EventNotLinked EventKind = "notlinked"
+	EventSelect    EventKind = "select" // Text: the active mode changed (empty: idle)
+	EventID        EventKind = "id"     // Text: the station ID started (why)
+	EventConfig    EventKind = "config" // the config was saved or reloaded
+	EventLog       EventKind = "log"    // Text: a problem worth showing
 	// EventTone: On: the transmit test tone started or ended (TestTone).
 	EventTone EventKind = "tone"
 	// EventLevel: a DMR radio on a hat finished a transmission that was

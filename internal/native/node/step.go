@@ -101,6 +101,12 @@ type simplex struct {
 	// (empty: none shown).
 	rfTalkMode string
 
+	// over is the local transmission in progress, and notLinked is set while
+	// it goes nowhere (see notlinked.go).
+	over      rfOver
+	notLinked bool
+	nlSaid    notLinkedLimit
+
 	netStart time.Time // the network started keying the transmitter
 	txLocked bool      // timed out: ignore the network until it stops
 
@@ -259,10 +265,18 @@ func (e *Engine) Step(now time.Time) {
 		mRF = nil
 	}
 	e.stepRF(now, mRF, rfActive)
-	if on := rfActive && !s.rfLocked && mRF != nil; on != s.rfOn {
+	on := rfActive && !s.rfLocked && mRF != nil
+	nowhere := on && e.goesNowhere(mRF)
+	if nowhere {
+		e.setNotLinked(true, now) // before EventRx, so nobody sees "sending" first
+	}
+	if on != s.rfOn {
 		s.rfOn = on
 		e.publishOn(EventRx, on, now)
 		e.localTalker(on, now)
+	}
+	if !nowhere {
+		e.setNotLinked(false, now)
 	}
 
 	// Network side: the active mode's audio for the radio.
@@ -493,12 +507,14 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 	if !rfActive || s.rfLocked {
 		e.drainRX(capt, now)
 		if !rfActive && !s.rfStart.IsZero() {
+			e.overEnd(now, m) // before endRF, which ends the measurements
 			e.endRF(now, m)
 		}
 		return
 	}
 	if s.rfStart.IsZero() {
 		s.rfStart = now
+		s.over = rfOver{start: now}
 		s.radioAGC.Reset()
 		s.rxAcc.Reset()
 		s.rxPL.Reset()
@@ -564,7 +580,7 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 			// A command in progress, or the rest of the tone that ended
 			// one: nothing goes out, and what is held (the first frames of
 			// the '*') is dropped.
-			s.rfHeld = 0
+			s.rfHeld, s.over.cmd = 0, true
 			if !muted && !soundFrame(&pre) {
 				s.rfCmdTail = false
 			}
@@ -578,7 +594,7 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 			if !soundFrame(&pre) {
 				continue // leading silence is not sent
 			}
-			s.rfSound = true
+			s.rfSound, s.over.sound = true, true
 		}
 		// Hold each frame for dtmf.MinFrames frames before it is sent.
 		if s.rfHeld == len(s.rfHold) {

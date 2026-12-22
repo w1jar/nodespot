@@ -21,6 +21,9 @@ const (
 	WordReflector = "reflector"
 	WordNode      = "node"
 	WordModule    = "module"
+	// WordNotLinked is a whole sentence: "Not linked, transmission was not
+	// sent".
+	WordNotLinked = "not_linked"
 	// WordM17 is the M17 mode clip ("M17"), the one the mode name uses, with
 	// its leading silence trimmed.
 	WordM17 = "m17"

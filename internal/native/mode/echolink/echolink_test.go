@@ -208,12 +208,18 @@ func TestPendingTargetAndAudio(t *testing.T) {
 	if st := m.Status(); st.State != mode.StateConnecting || st.Target.ID != "*EXAMPLE*" {
 		t.Fatalf("status before login %+v", st)
 	}
+	if m.TxLinked() {
+		t.Fatal("TxLinked before the station is connected")
+	}
 	close(g.open)
 	c := g.dir.conn(t, 1)
 	if c.st.Callsign != "*EXAMPLE*" {
 		t.Fatalf("called %q", c.st.Callsign)
 	}
 	waitFor(t, "connected", func() bool { return m.Status().State == mode.StateConnected })
+	if !m.TxLinked() {
+		t.Fatal("not TxLinked with a station connected")
+	}
 	c.events <- el.Event{Kind: el.EventPeer, Callsign: "*EXAMPLE*", Name: "Conference"}
 	c.events <- el.Event{Kind: el.EventTalkStart, Callsign: "N1CALL"}
 	var f el.Frame

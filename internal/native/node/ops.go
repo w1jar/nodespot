@@ -120,6 +120,9 @@ type RadioStatus struct {
 	// RxActive: a local station is transmitting into the receiver and its
 	// audio is being sent to the active mode.
 	RxActive bool `json:"rxActive,omitempty"`
+	// RxNotLinked: the local transmission in progress goes nowhere, as
+	// nothing is linked. Analog (sound-chip) radios only.
+	RxNotLinked bool `json:"rxNotLinked,omitempty"`
 	// NetDropped counts frames of the active mode's audio the node threw
 	// away instead of playing them: a local station was transmitting into
 	// the receiver (it has priority) or the transmit timeout had locked
@@ -266,7 +269,7 @@ func (e *Engine) Status() Status {
 			Level: e.inputLevelLocked(), LastRx: e.sx.lastRx,
 			Preset: string(e.info.Interface.Preset), Chip: e.info.Chip, USBID: e.info.USBID,
 			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818, HatMode: hat, Duplex: duplex,
-			RxActive: e.sx.rfOn, NetDropped: e.sx.netDropped, RxLocked: e.sx.rfLocked, TxLocked: e.sx.txLocked, PTTStuck: e.sx.pttStuck,
+			RxActive: e.sx.rfOn, RxNotLinked: e.sx.notLinked, NetDropped: e.sx.netDropped, RxLocked: e.sx.rfLocked, TxLocked: e.sx.txLocked, PTTStuck: e.sx.pttStuck,
 			TestTone:    e.sx.tone != nil,
 			NeedsTuning: needsTuning, HatTrend: e.hatTrendLocked(), TuneRunning: e.tuneOn(),
 		},

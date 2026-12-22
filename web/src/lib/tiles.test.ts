@@ -1,7 +1,7 @@
 // The tile list shared by the Dashboard, the Now calling bar and the Listen keeper. Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { autoPick, bmWatched, dropsText, heardKey, linkDrops, linkIsDown, listenable, listenSlots, tileModels, type TileActs } from './tiles.ts';
+import { autoPick, bmWatched, dropsText, heardKey, linkDrops, linkIsDown, listenable, listenSlots, localTxText, tileModels, type TileActs } from './tiles.ts';
 import type { ModeInfo, NodeJSON } from './types';
 
 const acts = { unlinkSlot() {}, unlinkMode() {}, reconnectSlot() {}, followTalker: (() => undefined) as unknown as TileActs['followTalker'] } satisfies TileActs;
@@ -183,4 +183,21 @@ test('a listen-only D-Star reflector marks the tile listen only, only while conn
   assert.equal(tileModels(inp(node('connecting', true), [dstar]), acts)[0].listenOnly, undefined);
   const split = { split: true, radio: {}, slots: [{ slot: 1, active: 'dstar', mode: { state: 'connected', target: { id: 'REF001 C' }, receiveOnly: true } }, { slot: 2 }] };
   assert.deepEqual(tileModels(inp(split, [dstar]), acts).map((m) => m.listenOnly), [true, undefined]);
+});
+
+test('local transmission: names where it goes, or says it went nowhere', () => {
+  const line = (mode: object, radio: object = {}, info: object = { name: 'bm', title: 'BrandMeister', targetLabel: 'Talkgroup' }) => {
+    const name = (info as { name: string }).name;
+    const [m] = tileModels(inp({ active: name, mode, radio: { rxActive: true, ...radio } }, [info]), acts);
+    return [!!m.notLinked, localTxText(m, (info as { title: string }).title)];
+  };
+  assert.deepEqual(line({ state: 'connected', target: { id: '3100' } }), [false, 'Radio · sending to TG 3100']);
+  assert.deepEqual(line({ state: 'connected', target: { id: '1999' } }, {}, { name: 'allstar', title: 'ASL' }), [false, 'Radio · sending to 1999']);
+  assert.deepEqual(line({ state: 'connected', target: { id: '2000', incoming: true } }, {}, { name: 'allstar', title: 'ASL' }), [false, 'Radio · sending to 2000']);
+  assert.deepEqual(line({ state: 'ready' }, { rxNotLinked: true }), [true, 'Not linked, transmission was not sent']);
+  // The Parrot links to nothing; a hat's radio chooses its own talkgroup.
+  assert.deepEqual(line({ state: 'connected' }, {}, { name: 'echotest', title: 'Parrot' }), [false, 'Radio · sending to Parrot']);
+  assert.deepEqual(line({ state: 'connected', target: { id: '3100' } }, { kind: 'mmdvm' }), [false, 'Radio · sending to BrandMeister']);
+  // The flag means nothing once the transmission is over.
+  assert.equal(tileModels(inp({ active: 'bm', mode: { state: 'ready' }, radio: { rxNotLinked: true } }, [{ name: 'bm', title: 'BrandMeister', targetLabel: 'Talkgroup' }]), acts)[0].notLinked, false);
 });

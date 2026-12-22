@@ -657,6 +657,14 @@ func (m *Mode) Send(f audio.Frame) {
 	l.Send(f)
 }
 
+// TxLinked reports whether audio sent now goes anywhere: a node is linked,
+// whichever side called.
+func (m *Mode) TxLinked() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.link != nil
+}
+
 // EndTx unkeys the link. Like Send it never blocks.
 func (m *Mode) EndTx() {
 	m.mu.Lock()

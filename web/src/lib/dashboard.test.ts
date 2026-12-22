@@ -95,6 +95,7 @@ test('tile tone', () => {
   assert.equal(tileTone({ mode: '', linked: false }), 'off');
   assert.equal(tileTone({ mode: 'bm', state: 'connected', linked: true, live: 'remote' }), 'tx');
   assert.equal(tileTone({ mode: 'bm', state: 'connected', linked: true, live: 'local' }), 'rx');
+  assert.equal(tileTone({ mode: 'bm', state: 'connected', linked: false, live: 'local', notLinked: true }), 'nolink');
   assert.equal(tileTone({ mode: 'bm', state: 'error', linked: false }), 'error');
   assert.equal(tileTone({ mode: 'bm', state: 'connecting', linked: true }), 'busy');
   assert.equal(tileTone({ mode: 'bm', state: 'connected', linked: true }), 'linked');
