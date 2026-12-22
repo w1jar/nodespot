@@ -469,28 +469,55 @@ func (v *airView) publishTalk(k mode.EventKind, c *airCall, at time.Time) {
 	v.e.hub.publish(Event{Kind: EventMode, At: at, Mode: &ev})
 }
 
-// ptt is the sound-chip radio's PTT: keyed, the network calls of the active
-// mode that are sending (or just ended) are on the air; unkeyed, none is.
+// ptt is the sound-chip radio's PTT: keyed, one waiting network call of the
+// active mode m is on the air (keyedLocked), and calls that ended before it
+// without keying the transmitter are only listed; unkeyed, none is.
 // It governs the air only when the sound chip does (gov is airPTT): on a
 // hat node the engine's own PTT follows the network's audio and unkeys when
 // the network ends the call, while the hat still plays it out; there only
 // the hat's AirOff ends a call. Called with the engine's mu (gov is
 // airGovLocked).
-func (v *airView) ptt(on bool, gov airGov, now time.Time) {
+func (v *airView) ptt(on bool, m string, gov airGov, now time.Time) {
 	if gov != airPTT {
 		return
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	var onAir *airCall // the one call the transmitter carries
+	if on {
+		onAir = v.keyedLocked(m, now)
+	}
 	for _, c := range v.calls {
 		switch {
 		case c.done:
-		case on && !c.aired && (c.ended.IsZero() || now.Sub(c.ended) < airPTTLate):
+		case c == onAir:
 			v.start(c, now)
+		case onAir != nil && !c.aired && c.mode == m && !c.ended.IsZero():
+			v.heard(c, false, now) // over before the transmitter keyed for onAir
 		case !on && c.aired:
 			v.end(c, now)
 		}
 	}
+}
+
+// keyedLocked is the waiting call of mode m that a keying transmitter
+// carries: the newest one still sending, else the newest that ended less
+// than airPTTLate ago (its audio plays late); nil when there is none.
+func (v *airView) keyedLocked(m string, now time.Time) *airCall {
+	var sending, late *airCall
+	for _, c := range v.calls {
+		switch {
+		case c.done || c.aired || c.mode != m:
+		case c.ended.IsZero():
+			sending = c
+		case now.Sub(c.ended) < airPTTLate:
+			late = c
+		}
+	}
+	if sending != nil {
+		return sending
+	}
+	return late
 }
 
 // tick lists the calls that never reached the air, ends the ones whose end

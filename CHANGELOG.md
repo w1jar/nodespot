@@ -34,6 +34,12 @@ Release notes are taken from the section of the tag being released
 - AMBE-3000 chip: a D-Star encode and decode starting together asked the chip for the D-Star rate twice; it is asked once per link.
 - AMBE-3000 chip: waiting for the chip to start could, rarely, report a chip that had just started as down.
 
+## [1.7.21] - 2026-12-22
+
+### Fixed
+
+- SHARI and other analog radios: the Dashboard tile could show a station that only kerchunked instead of the one talking
+
 ## [1.7.20] - 2026-12-22
 
 ### Fixed
