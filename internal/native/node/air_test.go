@@ -229,14 +229,14 @@ func TestAirNetEndBeforeAirOff(t *testing.T) {
 	r := newAirRig(t)
 	a := mode.Talker{Callsign: "N0CALL", ID: 1234567, Target: "91", Slot: 1, Since: r.at(0)}
 	r.talk(mode.EventTalkStart, mode.BM, 1, a, 0)
-	r.e.air.ptt(true, airHat, r.at(20))
+	r.e.air.ptt(true, mode.BM, airHat, r.at(20))
 	r.none()
 	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Slot: 1, Mode: mode.BM, Hdr: hdr(9, 1234567, 1), At: r.at(900)})
 	talkEvent(t, r.next(), mode.EventTalkStart)
 	if !r.talk(mode.EventTalkEnd, mode.BM, 1, a, 4000) {
 		t.Fatal("the network's end was passed on: it would end the talker early")
 	}
-	r.e.air.ptt(false, airHat, r.at(4010)) // the engine's PTT drops with the network
+	r.e.air.ptt(false, mode.BM, airHat, r.at(4010)) // the engine's PTT drops with the network
 	r.e.air.tick(r.at(4500))
 	r.none()
 	st := mode.Status{Talker: &a, Slots: []mode.SlotStatus{{Slot: 1, Talker: &a}, {Slot: 2}}}
@@ -277,24 +277,133 @@ func TestAirFollowsPTT(t *testing.T) {
 		t.Fatal("not taken")
 	}
 	r.none()
-	r.e.air.ptt(true, airPTT, r.at(80))
+	r.e.air.ptt(true, mode.EchoLink, airPTT, r.at(80))
 	if s := talkEvent(t, r.next(), mode.EventTalkStart); !s.Since.Equal(r.at(80)) {
 		t.Errorf("start %+v", s)
 	}
 	r.e.air.take(mode.EchoLink, -1, mode.Event{Kind: mode.EventTalkEnd, At: r.at(3000), Talker: &a}, airPTT, true, r.at(3000))
 	r.none() // the transmitter is still keyed
-	r.e.air.ptt(false, airPTT, r.at(4000))
+	r.e.air.ptt(false, mode.EchoLink, airPTT, r.at(4000))
 	talkEvent(t, r.next(), mode.EventTalkEnd)
 	if h := r.e.Heard(1); len(h) != 1 || !h[0].End.Equal(r.at(4000)) {
 		t.Fatalf("heard %+v", h)
 	}
 	// Keyed already (an ID), a new talker shows at once.
-	r.e.air.ptt(true, airPTT, r.at(5000))
+	r.e.air.ptt(true, mode.EchoLink, airPTT, r.at(5000))
 	b := mode.Talker{Callsign: "N1CALL", Since: r.at(5100)}
 	r.e.air.take(mode.EchoLink, -1, mode.Event{Kind: mode.EventTalkStart, Talker: &b}, airPTT, true, r.at(5100))
 	if s := talkEvent(t, r.next(), mode.EventTalkStart); s.Callsign != "N1CALL" {
 		t.Errorf("start %+v", s)
 	}
+}
+
+// analog hands the view a network talk event on a sound-chip radio.
+func (r *airRig) analog(kind mode.EventKind, m string, t mode.Talker, keyed bool, ms int) {
+	r.t.Helper()
+	if !r.e.air.take(m, -1, mode.Event{Kind: kind, Mode: m, At: r.at(ms), Talker: &t}, airPTT, keyed, r.at(ms)) {
+		r.t.Fatalf("%s of %s not taken", kind, t.Callsign)
+	}
+}
+
+// shown is the callsign mode m's status shows as talking, "" when none.
+func (r *airRig) shown(m string) string {
+	var st mode.Status
+	r.e.air.apply(m, airPTT, &st)
+	if st.Talker == nil {
+		return ""
+	}
+	return st.Talker.Callsign
+}
+
+// listed fails unless call is in the last-heard list once, as ended.
+func (r *airRig) listed(call string) {
+	r.t.Helper()
+	n := 0
+	for _, h := range r.e.Heard(0) {
+		if h.Callsign == call {
+			n++
+			if h.End.IsZero() {
+				r.t.Errorf("%s is still open in the last-heard list", call)
+			}
+		}
+	}
+	if n != 1 {
+		r.t.Errorf("%s is listed %d times", call, n)
+	}
+}
+
+// A kerchunk that never keyed the transmitter is not shown when the next
+// caller keys it: it is only listed.
+func TestAirPTTShowsTheCallerNotTheKerchunk(t *testing.T) {
+	r := newAirRig(t)
+	a := mode.Talker{Callsign: "N0CALL", ID: 1234567, Since: r.at(0)}
+	b := mode.Talker{Callsign: "N1CALL", ID: 1234568, Since: r.at(1000)}
+	r.analog(mode.EventTalkStart, mode.BM, a, false, 0)
+	r.analog(mode.EventTalkEnd, mode.BM, a, false, 200)
+	r.analog(mode.EventTalkStart, mode.BM, b, false, 1000)
+	r.none()
+	r.e.air.ptt(true, mode.BM, airPTT, r.at(1100))
+	if s := r.shown(mode.BM); s != "N1CALL" {
+		t.Errorf("shown %q", s)
+	}
+	if ev := r.next(); ev.Kind != EventHeard || ev.Heard == nil || ev.Heard.Callsign != "N0CALL" {
+		t.Fatalf("event %+v", ev)
+	}
+	if s := talkEvent(t, r.next(), mode.EventTalkStart); s.Callsign != "N1CALL" {
+		t.Errorf("start %+v", s)
+	}
+	r.none()
+	r.analog(mode.EventTalkEnd, mode.BM, b, true, 4000)
+	r.e.air.ptt(false, mode.BM, airPTT, r.at(4500))
+	if s := talkEvent(t, r.next(), mode.EventTalkEnd); s.Callsign != "N1CALL" {
+		t.Errorf("end %+v", s)
+	}
+	r.e.air.tick(r.at(10000))
+	r.none()
+	if s := r.shown(mode.BM); s != "" {
+		t.Errorf("shown %q after the unkey", s)
+	}
+	r.listed("N0CALL")
+	r.listed("N1CALL")
+}
+
+// With nobody sending, the call that ended less than airPTTLate ago is the
+// one on the air: its audio plays late.
+func TestAirPTTLateAudio(t *testing.T) {
+	late := int(airPTTLate / time.Millisecond)
+	for _, c := range []struct {
+		ms   int
+		want string
+	}{{late - 1, "N0CALL"}, {late, ""}} {
+		r := newAirRig(t)
+		a := mode.Talker{Callsign: "N0CALL", ID: 1234567, Since: r.at(0)}
+		r.analog(mode.EventTalkStart, mode.BM, a, false, 0)
+		r.analog(mode.EventTalkEnd, mode.BM, a, false, 200)
+		r.e.air.ptt(true, mode.BM, airPTT, r.at(200+c.ms))
+		if s := r.shown(mode.BM); s != c.want {
+			t.Errorf("keyed %d ms after the end: shown %q, want %q", c.ms, s, c.want)
+		}
+		r.e.air.ptt(false, mode.BM, airPTT, r.at(700+c.ms))
+		r.e.air.tick(r.at(10000))
+		r.listed("N0CALL")
+	}
+}
+
+// A call of the mode just left is not on the air when the active mode keys
+// the transmitter.
+func TestAirPTTOnlyTheActiveMode(t *testing.T) {
+	r := newAirRig(t)
+	a := mode.Talker{Callsign: "N0CALL", ID: 1234567, Since: r.at(0)}
+	r.analog(mode.EventTalkStart, mode.TGIF, a, false, 0)
+	r.analog(mode.EventTalkEnd, mode.TGIF, a, false, 200)
+	r.e.air.ptt(true, mode.BM, airPTT, r.at(1100))
+	r.none()
+	if s := r.shown(mode.TGIF); s != "" {
+		t.Errorf("shown %q", s)
+	}
+	r.e.air.ptt(false, mode.BM, airPTT, r.at(2000))
+	r.e.air.tick(r.at(10000))
+	r.listed("N0CALL")
 }
 
 // With nothing deciding the air, the network's talk events pass as before.
@@ -545,7 +654,7 @@ func TestAirResumedTakesNewTarget(t *testing.T) {
 	r := newAirRig(t)
 	a := mode.Talker{Callsign: "N0CALL", Target: "UFB", Since: r.at(0)}
 	r.e.air.take(mode.YSF, -1, mode.Event{Kind: mode.EventTalkStart, Talker: &a}, airPTT, false, r.at(0))
-	r.e.air.ptt(true, airPTT, r.at(80))
+	r.e.air.ptt(true, mode.YSF, airPTT, r.at(80))
 	talkEvent(t, r.next(), mode.EventTalkStart)
 	r.e.air.take(mode.YSF, -1, mode.Event{Kind: mode.EventTalkEnd, At: r.at(3000), Talker: &a}, airPTT, true, r.at(3000))
 	b := a

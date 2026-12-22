@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.21] - 2026-12-22
+
+### Fixed
+
+- SHARI and other analog radios: the Dashboard tile could show a station that only kerchunked instead of the one talking
+
 ## [1.7.20] - 2026-12-22
 
 ### Fixed
