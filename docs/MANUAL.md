@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.7.19
+For nodespot 1.7.20
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -1024,7 +1024,7 @@ Link announcements are for **analog (sound-chip) radios only**. On an MMDVM hat 
 ffmpeg -i say-tgif.wav -f s16le -ar 8000 -ac 1 /etc/nodespot/prompts/tgif.pcm
 ```
 
-The file names are `brandmeister.pcm`, `tgif.pcm`, `dmrplus.pcm`, `beacon.pcm`, `ysf.pcm`, `nxdn.pcm`, `p25.pcm`, `m17.pcm`, `allstar.pcm`, `echolink.pcm` and `parrot.pcm`. A missing or unreadable file is ignored and the built-in clip plays. You do not need to restart the node.
+The file names are `brandmeister.pcm`, `tgif.pcm`, `dmrplus.pcm`, `beacon.pcm`, `ysf.pcm`, `nxdn.pcm`, `p25.pcm`, `m17.pcm`, `allstar.pcm`, `echolink.pcm` and `parrot.pcm`. A missing or unreadable file is ignored and the built-in clip plays. You do not need to restart the node. On an analog radio the node sets the loudness of every clip to match calls from the network, so it does not matter if your recording is a little quiet or loud.
 
 The link announcements are built from word clips: `linked_to.pcm`, `unlinked.pcm`, `talkgroup.pcm`, `reflector.pcm`, `node.pcm`, `module.pcm`, `not_linked.pcm` (the whole "Not linked, transmission was not sent"), the digits `0.pcm` to `9.pcm` and the letters `a.pcm` to `z.pcm`. Put your own in `/etc/nodespot/prompts/words/` (for example `/etc/nodespot/prompts/words/node.pcm`), in the same format. "M17" is the M17 mode clip, `m17.pcm`.
 
