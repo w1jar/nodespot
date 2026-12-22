@@ -137,6 +137,11 @@
       <label class="label" for="rt-mm-ran">NXDN RAN</label>
       <input id="rt-mm-ran" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="63" step="1" bind:value={mf.nxdnRan} placeholder="0" />
     </div>
+    <div>
+      <label class="label" for="rt-mm-nxdnoff">NXDN receive offset (Hz)</label>
+      <input id="rt-mm-nxdnoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.nxdnRxOffsetHz} placeholder={String(mf.rxOffsetHz || 0)} data-testid="mm-nxdn-offset" />
+      <p class="mt-1 text-xs text-muted">Used in NXDN only. Empty uses the receive offset above.</p>
+    </div>
     {/if}
   </div>
   <p class="text-xs text-muted">The radio volume is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>

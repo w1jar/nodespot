@@ -13,6 +13,7 @@ Release notes are taken from the section of the tag being released
 - YSF: V/D mode 1 voice is received, from the radio on a YSF hat and from reflectors; the node still sends DN
 - MMDVM hat, YSF: link, unlink and switch modes from the radio's Wires-X menu, with your favorites in its room list
 - MMDVM hat, YSF: a transmission with nothing linked shows and says "Not linked, transmission was not sent", as on SHARI
+- MMDVM hat, NXDN: its own receive offset, next to the RAN
 - Parrot on YSF, NXDN and P25 hats: it plays back the radio's own frames
 - MMDVM hat settings: an **Experimental modes** checkbox under **Hat mode** (off by default) makes the experimental NXDN and P25 hat modes selectable. Before, they could only be turned on by editing `node.json`.
 - Host lists: the Pi-Star DExtra and DCS reflector lists (`dextra`, `dcs`), downloaded like the others; the D-Star picker shows both.

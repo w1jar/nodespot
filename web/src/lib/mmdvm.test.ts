@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CWID_LEVEL_HELP, CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, savedHatMode, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemLastRxText, rfQualityText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
+import { CWID_LEVEL_HELP, CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, savedHatMode, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, mmdvmModemFreq, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemLastRxText, rfQualityText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -157,6 +157,20 @@ test('hat modes: saved experimental settings round-trip', () => {
   assert.match(mmdvmError({ ...f, p25Nac: 4096 }), /NAC/);
   assert.match(mmdvmError({ ...f, nxdnRan: 64 }), /RAN/);
   assert.deepEqual(mmdvmConfig({ ...f, p25Nac: 659, nxdnRan: 0 }), { hatMode: 'p25', experimentalModes: true });
+});
+
+test('NXDN receive offset: only in NXDN, empty uses the receive offset, 0 is kept', () => {
+  const c = { hatMode: 'nxdn', experimentalModes: true, rxFreqHz: 441e6, rxOffsetHz: 150, nxdnRxOffsetHz: 500 };
+  const f = mmdvmForm(c);
+  assert.equal(mmdvmError(f), '');
+  assert.deepEqual(mmdvmConfig(f), c);
+  assert.equal(mmdvmModemFreq(f)!.rx, 441000500);
+  assert.equal(mmdvmModemFreq({ ...f, hatMode: 'ysf' })!.rx, 441000150);
+  assert.equal(mmdvmModemFreq({ ...f, nxdnRxOffsetHz: '' })!.rx, 441000150);
+  assert.equal(mmdvmModemFreq({ ...f, nxdnRxOffsetHz: 0 })!.rx, 441000000);
+  assert.equal(mmdvmConfig({ ...f, nxdnRxOffsetHz: 0 }).nxdnRxOffsetHz, 0);
+  assert.equal('nxdnRxOffsetHz' in mmdvmConfig({ ...f, nxdnRxOffsetHz: '' }), false);
+  assert.match(mmdvmError({ ...f, nxdnRxOffsetHz: 1.5 }), /NXDN receive offset/);
 });
 
 test('hat modes: the Experimental modes checkbox', () => {

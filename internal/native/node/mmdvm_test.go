@@ -146,6 +146,10 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"nxdn hat not experimental", MMDVMConfig{HatMode: HatNXDN}, "xperimental"},
 		{"nac", MMDVMConfig{P25NAC: ip(4096)}, "NAC"},
 		{"ran", MMDVMConfig{NXDNRAN: ip(64)}, "RAN"},
+		{"nxdn offset", MMDVMConfig{NXDNRXOffsetHz: ip(-100000)}, ""},
+		{"nxdn offset too far", MMDVMConfig{NXDNRXOffsetHz: ip(100001)}, "NXDN receive offset"},
+		{"nxdn offset into a banned range", MMDVMConfig{HatMode: HatNXDN, ExperimentalModes: true, RXFreqHz: 438000100, NXDNRXOffsetHz: ip(-200)}, "435"},
+		{"nxdn offset unused in dmr", MMDVMConfig{RXFreqHz: 438000100, NXDNRXOffsetHz: ip(-200)}, ""},
 		{"call gap set", MMDVMConfig{CallGapMs: ip(0), RadioDelayMs: ip(3000)}, ""},
 		{"call gap max", MMDVMConfig{CallGapMs: ip(2000), RadioDelayMs: ip(0)}, ""},
 		{"call gap too long", MMDVMConfig{CallGapMs: ip(2050)}, "gap between calls"},
@@ -431,6 +435,33 @@ func TestMMDVMHatResolved(t *testing.T) {
 	var c MMDVMConfig
 	if err := json.Unmarshal([]byte(`{"p25Nac":0}`), &c); err != nil || c.P25NAC == nil || c.Resolved().P25NAC != 0 {
 		t.Errorf("NAC 0 from JSON: %v %+v", err, c.P25NAC)
+	}
+}
+
+// The NXDN receive offset applies in NXDN only, falls back to the shared
+// offset when unset, and an explicit 0 is kept. Transmit is not changed.
+func TestMMDVMNXDNRXOffset(t *testing.T) {
+	const f = 441000000
+	for _, tc := range []struct {
+		name, hat string
+		off       *int
+		rx        uint32
+	}{
+		{"nxdn, own offset", HatNXDN, ip(500), f + 500},
+		{"nxdn, unset", HatNXDN, nil, f + 150},
+		{"nxdn, 0", HatNXDN, ip(0), f},
+		{"dmr", HatDMR, ip(500), f + 150},
+		{"ysf", HatYSF, ip(500), f + 150},
+		{"p25", HatP25, ip(500), f + 150},
+	} {
+		m := &MMDVMConfig{HatMode: tc.hat, ExperimentalModes: true, RXFreqHz: f, RXOffsetHz: 150, TXOffsetHz: -50, NXDNRXOffsetHz: tc.off}
+		if rx, tx, ok := m.Resolved().ModemFreq(); rx != tc.rx || tx != f-50 || !ok {
+			t.Errorf("%s: ModemFreq = %d, %d, %v; want %d, %d", tc.name, rx, tx, ok, tc.rx, f-50)
+		}
+	}
+	var c MMDVMConfig
+	if err := json.Unmarshal([]byte(`{"nxdnRxOffsetHz":0}`), &c); err != nil || c.NXDNRXOffsetHz == nil {
+		t.Errorf("offset 0 from JSON: %v %v", err, c.NXDNRXOffsetHz)
 	}
 }
 

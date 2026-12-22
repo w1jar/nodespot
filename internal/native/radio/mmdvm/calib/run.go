@@ -106,6 +106,7 @@ func (o Options) settings() (node.MMDVMSettings, string) {
 			"Pick the MMDVM preset in Settings > Station > Radio first.", o.ConfigPath)
 	}
 	ms := cfg.Station.Radio.MMDVM.Resolved()
+	ms.HatMode = node.HatDMR // only DMR has the bursts to count; it also uses rxOffsetHz, not the NXDN offset
 	if o.Device != "" {
 		ms.Device = o.Device
 	}

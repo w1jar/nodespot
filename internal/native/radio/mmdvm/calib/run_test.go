@@ -48,6 +48,25 @@ func (r *runRig) run(t *testing.T) int {
 	return calib.Run(ctx, r.opts)
 }
 
+// Calibration measures DMR and tunes rxOffsetHz, also when the hat is set to
+// NXDN with an offset of its own.
+func TestRunIgnoresNXDNOffset(t *testing.T) {
+	off := 500
+	r := newRun(t, func(c *node.Config) {
+		m := c.Station.Radio.MMDVM
+		m.HatMode, m.ExperimentalModes, m.NXDNRXOffsetHz = node.HatNXDN, true, &off
+	})
+	var got node.MMDVMSettings
+	settings := r.opts.Settings
+	r.opts.Settings = func(ms node.MMDVMSettings) mmdvm.Settings { got = ms; return settings(ms) }
+	r.opts.Yes, r.opts.In = true, strings.NewReader("q")
+	r.run(t)
+	rx, _, _ := got.ModemFreq()
+	if want := uint32(int64(got.RXFreqHz) + int64(got.RXOffsetHz)); got.HatMode != node.HatDMR || rx != want || rx == 0 {
+		t.Errorf("hat %q, receive %d; want dmr, %d", got.HatMode, rx, want)
+	}
+}
+
 func TestRunRefusals(t *testing.T) {
 	cases := []struct {
 		name string

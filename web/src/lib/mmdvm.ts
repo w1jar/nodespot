@@ -94,6 +94,8 @@ export interface MMDVMForm {
   rxMHz: Num; txMHz: Num; rxOffsetHz: Num; txOffsetHz: Num;
   rfPower: Num; colorCode: Num; resetGpio: Num;
   hatMode: string; experimental: boolean; p25Nac: Num; nxdnRan: Num;
+  /** The receive offset in NXDN; empty uses rxOffsetHz. */
+  nxdnRxOffsetHz: Num;
   /** DMR receive level in dB, -24 to 0. */
   voiceLevelDb: number;
   /** The DMR leveler (set on the Audio tab; the form keeps it). */
@@ -136,7 +138,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined, modem?: Pick<ModemInfo, 'c
     device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: defaultDuplex(c?.duplex, modem), split: !!c?.split,
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', resetGpio: c?.resetGpio ?? '',
-    hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
+    hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', nxdnRxOffsetHz: c?.nxdnRxOffsetHz ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
     levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, levelerTargetDb: c?.levelerTargetDb ?? LEVELER_TARGET_DEFAULT, outLevelDb: c?.outLevelDb ?? 0,
     callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT, cwId: !!c?.cwId, cwIdLevel: c?.cwIdLevel ?? CWID_LEVEL_DEFAULT,
   };
@@ -167,7 +169,8 @@ export function mmdvmModemFreq(f: MMDVMForm): { rx: number; tx: number } | null 
   if (blank(f.rxMHz) || !+f.rxMHz) return null;
   const rx = Math.round(+f.rxMHz * 1e6);
   const tx = !blank(f.txMHz) && +f.txMHz ? Math.round(+f.txMHz * 1e6) : rx;
-  return { rx: rx + (blank(f.rxOffsetHz) ? 0 : +f.rxOffsetHz), tx: tx + (blank(f.txOffsetHz) ? 0 : +f.txOffsetHz) };
+  const rxOff = f.hatMode === 'nxdn' && !blank(f.nxdnRxOffsetHz) ? f.nxdnRxOffsetHz : f.rxOffsetHz;
+  return { rx: rx + (blank(rxOff) ? 0 : +rxOff), tx: tx + (blank(f.txOffsetHz) ? 0 : +f.txOffsetHz) };
 }
 
 /** An error text for the form, or ''. The node checks the same rules. */
@@ -178,7 +181,7 @@ export function mmdvmError(f: MMDVMForm): string {
   for (const [name, v] of [['receive', f.rxMHz], ['transmit', f.txMHz]] as const) {
     if (!blank(v) && (+v < 100 || +v > 1000)) return `The ${name} frequency must be 100 to 1000 MHz`;
   }
-  for (const [name, v] of [['receive', f.rxOffsetHz], ['transmit', f.txOffsetHz]] as const) {
+  for (const [name, v] of [['receive', f.rxOffsetHz], ['transmit', f.txOffsetHz], ['NXDN receive', f.nxdnRxOffsetHz]] as const) {
     if (!blank(v) && (!Number.isInteger(+v) || Math.abs(+v) > 100000)) return `The ${name} offset must be a whole number from -100000 to 100000 Hz`;
   }
   if (!blank(f.rfPower) && (!Number.isInteger(+f.rfPower) || +f.rfPower < 0 || +f.rfPower > 100)) return 'RF power must be 0 to 100%';
@@ -218,6 +221,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (f.experimental) c.experimentalModes = true;
   if (!blank(f.p25Nac) && +f.p25Nac !== MMDVM_DEFAULT_P25_NAC) c.p25Nac = +f.p25Nac;
   if (!blank(f.nxdnRan) && +f.nxdnRan) c.nxdnRan = +f.nxdnRan;
+  if (!blank(f.nxdnRxOffsetHz)) c.nxdnRxOffsetHz = +f.nxdnRxOffsetHz; // 0 is kept: it is not the same as unset
   if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
   if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out
   if (!f.levelerMemoryOn) c.levelerMemoryOn = false;

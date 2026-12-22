@@ -179,6 +179,11 @@ type MMDVMConfig struct {
 	// 293). NXDNRAN is the NXDN radio access number, 0 to 63 (default 0).
 	P25NAC  *int `json:"p25Nac,omitempty"`
 	NXDNRAN *int `json:"nxdnRan,omitempty"`
+	// NXDNRXOffsetHz replaces RXOffsetHz while the hat runs NXDN (unset: the
+	// same as RXOffsetHz; 0 is no offset). NXDN tolerates less frequency
+	// error than the other modes, and a radio can be off by another amount
+	// in NXDN than in DMR or YSF.
+	NXDNRXOffsetHz *int `json:"nxdnRxOffsetHz,omitempty"`
 	// LegacySlot1 and LegacySlot2 only let a config saved by a development
 	// build (which had per-slot destinations, since removed) load: the keys
 	// slot1 and slot2 are read, ignored and dropped by Normalize.
@@ -234,6 +239,9 @@ type MMDVMSettings struct {
 	ExperimentalModes bool   `json:"experimentalModes"`
 	P25NAC            int    `json:"p25Nac"`
 	NXDNRAN           int    `json:"nxdnRan"`
+	// NXDNRXOffsetHz is the receive offset in NXDN: its own, or RXOffsetHz
+	// when none is set.
+	NXDNRXOffsetHz int `json:"nxdnRxOffsetHz"`
 }
 
 // defaultMMDVMDevice is the serial port used when none is set: /dev/serial0,
@@ -329,6 +337,10 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	if m.NXDNRAN != nil {
 		s.NXDNRAN = *m.NXDNRAN
+	}
+	s.NXDNRXOffsetHz = m.RXOffsetHz
+	if m.NXDNRXOffsetHz != nil {
+		s.NXDNRXOffsetHz = *m.NXDNRXOffsetHz
 	}
 	if validHat(m.HatMode) && m.HatMode != "" && (m.ExperimentalModes || !experimentalHat(m.HatMode)) {
 		s.HatMode = m.HatMode
@@ -429,7 +441,8 @@ func (s MMDVMSettings) RFFrames() string {
 
 // ModemFreq is what the node sends the modem in SET_FREQ: the receive
 // frequency and the transmit frequency (the receive one when no transmit
-// frequency is set), each with its trim offset. receive is false when no
+// frequency is set), each with its trim offset (the receive offset is the
+// NXDN one while the hat runs NXDN). receive is false when no
 // receive frequency is set: the node then only detects the modem.
 func (s MMDVMSettings) ModemFreq() (rx, tx uint32, receive bool) {
 	if s.RXFreqHz == 0 {
@@ -439,7 +452,11 @@ func (s MMDVMSettings) ModemFreq() (rx, tx uint32, receive bool) {
 	if t == 0 {
 		t = s.RXFreqHz
 	}
-	return uint32(int64(s.RXFreqHz) + int64(s.RXOffsetHz)), uint32(int64(t) + int64(s.TXOffsetHz)), true
+	off := s.RXOffsetHz
+	if s.HatMode == HatNXDN {
+		off = s.NXDNRXOffsetHz
+	}
+	return uint32(int64(s.RXFreqHz) + int64(off)), uint32(int64(t) + int64(s.TXOffsetHz)), true
 }
 
 // Rules are the SET_FREQ rules of this board setting: a duplex setting
@@ -499,6 +516,9 @@ func (m *MMDVMConfig) validate() []error {
 		if v < -MaxMMDVMOffsetHz || v > MaxMMDVMOffsetHz {
 			errs = append(errs, fmt.Errorf("MMDVM: %s offset must be -%d to %d Hz", name, MaxMMDVMOffsetHz, MaxMMDVMOffsetHz))
 		}
+	}
+	if v := m.NXDNRXOffsetHz; v != nil && (*v < -MaxMMDVMOffsetHz || *v > MaxMMDVMOffsetHz) {
+		errs = append(errs, fmt.Errorf("MMDVM: NXDN receive offset must be -%d to %d Hz", MaxMMDVMOffsetHz, MaxMMDVMOffsetHz))
 	}
 	if res := m.Resolved(); len(errs) == 0 {
 		if err := res.CheckFreq(); err != nil {
