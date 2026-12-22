@@ -499,6 +499,22 @@ func TestAGCDefaultsBothOn(t *testing.T) {
 	}
 }
 
+// The D-Star hat mode is off in this version: a config saved with it loads,
+// and the hat runs DMR.
+func TestLoadConfigDStarHat(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "node.json")
+	if err := os.WriteFile(path, []byte(`{"version":1,"station":{"radio":{"preset":"mmdvm","mmdvm":{"rxFreqHz":441000000,"hatMode":"dstar","experimentalModes":true}}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := c.Station.Radio.MMDVM; m.HatMode != "" || !m.ExperimentalModes || m.Resolved().HatMode != HatDMR {
+		t.Errorf("hat mode %q, runs %q", m.HatMode, m.Resolved().HatMode)
+	}
+}
+
 // A saved plan with unlinkTg 7 and no talkTg loads with talk-through off, and
 // says so once; an explicit talkTg equal to unlinkTg is still rejected.
 func TestLoadConfigUnlink7(t *testing.T) {

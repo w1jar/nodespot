@@ -114,7 +114,7 @@ func TestModemSettingsTransmitConditions(t *testing.T) {
 	}
 }
 
-// A D-Star, YSF, NXDN or P25 hat transmits in simplex, whatever the duplex
+// A YSF, NXDN or P25 hat transmits in simplex, whatever the duplex
 // setting, with the transmit level as the deviation of its own mode only.
 func TestModemSettingsHatModesTransmit(t *testing.T) {
 	pw, lv := 7, 60
@@ -122,7 +122,7 @@ func TestModemSettingsHatModesTransmit(t *testing.T) {
 		mode string
 		hat  byte
 	}{
-		{node.HatDStar, mmdvm.ModeDStar}, {node.HatYSF, mmdvm.ModeYSF},
+		{node.HatYSF, mmdvm.ModeYSF},
 		{node.HatNXDN, mmdvm.ModeNXDN}, {node.HatP25, mmdvm.ModeP25},
 	} {
 		s := modemSettings((&node.MMDVMConfig{RXFreqHz: 441000000, TXFreqHz: 446000000, HatMode: tc.mode,

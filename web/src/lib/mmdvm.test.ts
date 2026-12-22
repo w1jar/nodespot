@@ -128,19 +128,19 @@ test('receive texts', () => {
   assert.match(modemRXText(modem({ rxState: 'detect' })), /no receive frequency/);
 });
 
-test('hat modes: D-Star, YSF, NXDN and P25 say "Not tested yet" and cannot be selected or saved', () => {
+test('hat modes: YSF, NXDN and P25 say "Not tested yet" and cannot be selected or saved', () => {
   assert.equal(MMDVM_HAT_NOT_TESTED, 'Not tested yet');
-  assert.deepEqual(MMDVM_HAT_MODES.map(hatLabel), ['DMR', 'D-Star (Not tested yet)', 'YSF (Not tested yet)', 'NXDN (Not tested yet)', 'P25 (Not tested yet)']);
+  assert.deepEqual(MMDVM_HAT_MODES.map(hatLabel), ['DMR', 'YSF (Not tested yet)', 'NXDN (Not tested yet)', 'P25 (Not tested yet)']);
   const f = mmdvmForm(undefined);
   assert.equal(f.hatMode, 'dmr');
   assert.equal(mmdvmError(f), '');
-  for (const h of ['dstar', 'ysf', 'nxdn', 'p25']) {
+  for (const h of ['ysf', 'nxdn', 'p25']) {
     assert.equal(hatSelectable(h, false), false, h);
     assert.match(mmdvmError({ ...f, hatMode: h }), /not tested yet/, h);
     assert.deepEqual(mmdvmConfig({ ...f, hatMode: h }), {}, h);
   }
   assert.equal(hatSelectable('dmr', false), true);
-  assert.match(mmdvmError({ ...f, hatMode: 'dstarx' }), /hat mode/);
+  assert.match(mmdvmError({ ...f, hatMode: 'dstar', experimental: true }), /hat mode/); // off in this version
 });
 
 test('hat modes: saved experimental settings round-trip', () => {
@@ -157,11 +157,11 @@ test('hat modes: saved experimental settings round-trip', () => {
 test('hat modes: the Experimental modes checkbox', () => {
   const f = mmdvmForm({});
   assert.equal(f.experimental, false);
-  assert.equal(hatSelectable('dstar', f.experimental), false);
+  assert.equal(hatSelectable('ysf', f.experimental), false);
   // Ticked: an untested hat mode can be chosen and saved, and the flag is saved with it.
-  const on = { ...f, experimental: true, hatMode: 'dstar' };
+  const on = { ...f, experimental: true, hatMode: 'ysf' };
   assert.equal(mmdvmError(on), '');
-  assert.deepEqual(mmdvmConfig(on), { hatMode: 'dstar', experimentalModes: true });
+  assert.deepEqual(mmdvmConfig(on), { hatMode: 'ysf', experimentalModes: true });
   // Ticked on DMR keeps the flag; unticked drops it.
   assert.deepEqual(mmdvmConfig({ ...f, experimental: true }), { experimentalModes: true });
   assert.deepEqual(mmdvmConfig({ ...f, experimental: false }), {});

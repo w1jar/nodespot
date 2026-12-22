@@ -67,11 +67,13 @@ Status: **have** means **nodespot** already has it, **M*n*** is the milestone be
 | Backup and restore | have; RF settings M6 |
 | Hotspot backup import | later |
 | Cross-mode (DMR RF to ASL, EchoLink) | M7 |
-| RF to Parrot, any hat mode | have (on YSF, NXDN, P25 and D-Star hats not tested on the air): the radio's frames are recorded and replayed as they came, no vocoder (see "Hat radio to Parrot") |
+| RF to Parrot, any hat mode | have (on NXDN and P25 hats not tested on the air): the radio's frames are recorded and replayed as they came, no vocoder (see "Hat radio to Parrot") |
 | DMR RF to YSF or NXDN through AMBE repack | M8 (done: see "DMR radio to a YSF or NXDN reflector") |
-| YSF on RF | M9 |
-| NXDN, P25, M17 on RF | later |
-| D-Star | later, low priority |
+| YSF on RF | have, experimental: tried on the air with one radio |
+| NXDN, P25 on RF | have, experimental: not tested on the air |
+| YSF, NXDN and P25 RF to every other mode | have, experimental: not tested on the air but for a YSF radio on DMR networks (see "Other hats to every mode") |
+| M17 on RF | later |
+| D-Star on RF | off in 1.8 (see [MMDVM-DSTAR.md](MMDVM-DSTAR.md)) |
 | BrandMeister static talkgroups and API | later |
 | POCSAG / DAPNET | never for now |
 | Nextion and OLED displays | never for now |
@@ -94,8 +96,8 @@ All of the first milestones (M1 to M6) can be tested with that set and a dummy l
 
 ### What can't be tested yet
 
-- YSF, NXDN, P25 and M17 on RF: the AT-D868UV is DMR and analog only. YSF, NXDN and P25 hat modes are implemented and software-tested but disabled and untested on the air; see [MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and [MMDVM-P25.md](MMDVM-P25.md).
-- D-Star on RF: no D-Star radio. The D-Star hat mode is implemented and software-tested but disabled and untested on the air; see [MMDVM-DSTAR.md](MMDVM-DSTAR.md).
+- NXDN, P25 and M17 on RF: there is no radio for them. The NXDN and P25 hat modes are implemented and software-tested but off by default and untested on the air; the YSF hat mode was tried with one radio; see [MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and [MMDVM-P25.md](MMDVM-P25.md).
+- D-Star on RF: no D-Star radio. The D-Star hat mode is written and software-tested, but the node refuses it in 1.8; see [MMDVM-DSTAR.md](MMDVM-DSTAR.md).
 - A second simultaneous DMR station on the other slot: there is one handheld. M5 tests the second slot from the network side and by switching the radio between slots.
 - Other hat models, the full-size MMDVM board and other Pi models.
 
@@ -165,9 +167,9 @@ type FrameMode interface {
 
 The DV mode then skips its encoder and decoder goroutines and hands frames to `network.Network` (`StartTX`, `WriteVoice`, `EndTX`) and back from its `Sink`.
 
-**Cross-mode (DMR RF and ASL, EchoLink, P25, M17).** `rf.Bridge` decodes RF AMBE to PCM with the software AMBE vocoder and feeds the mode's normal PCM path (`Send`, `Recv`). The other way, mode PCM is encoded to AMBE and sent as DMR. Without the vocoder installed there is no voice, and the UI shows the existing vocoder banner. See "DMR radio to ASL, EchoLink, P25 or M17".
+**Cross-mode (DMR RF and ASL, EchoLink, P25, M17).** `rf.Bridge` decodes RF AMBE to PCM with the software AMBE vocoder and feeds the mode's normal PCM path (`Send`, `Recv`). The other way, mode PCM is encoded to AMBE and sent as DMR. Without the vocoder installed there is no voice, and the UI shows the existing vocoder banner. See "DMR radio to ASL, EchoLink, P25 or M17". The other hats use the same bridge (see "Other hats to every mode").
 
-**Repack (later).** YSF DN and NXDN also carry AMBE, so a DMR to YSF or NXDN call could repack the codewords without the vocoder. That is M8.
+**Repack.** YSF DN and NXDN also carry AMBE+2, so calls between them and DMR are repacked without the vocoder (`rf.Reflector`, `rf.Readdress`).
 
 ### Modes and slots
 
@@ -301,7 +303,7 @@ On the dashboard, the station card reads "MMDVM hat" and the modem state (ready,
 
 Status: **implemented and covered by unit tests; not tested on the air yet.**
 
-The selected mode owns the radio. There are no per-slot destinations: a slot is never sent to another network or to nothing. (The one exception is the selected YSF or NXDN mode, which a DMR radio reaches through its reflector; see "DMR radio to a YSF or NXDN reflector".) (An earlier development build had Radio-tab settings for that, `station.radio.mmdvm.slot1` and `slot2`. They are gone. An old config that still has the keys loads without an error, the keys are ignored, and the next save drops them.) Nothing is bridged between two networks.
+The selected mode owns the radio. There are no per-slot destinations: a slot is never sent to another network or to nothing. (An earlier development build had Radio-tab settings for that, `station.radio.mmdvm.slot1` and `slot2`. They are gone. An old config that still has the keys loads without an error, the keys are ignored, and the next save drops them.) Nothing is bridged between two networks.
 
 ### What a duplex hat gives the selected mode
 
@@ -310,7 +312,7 @@ The selected mode owns the radio. There are no per-slot destinations: a slot is 
 - **TGIF and DMR - Other** (Homebrew masters) both slots on a duplex hat.
 - **A mode on one slot hears the radio on either slot.** A mode that runs on one slot of a duplex hat is Beacon (TS2 only), a DMR network limited by its Timeslots setting (TS1 only or TS2 only), and YSF, NXDN, P25, M17, ASL and EchoLink (their Timeslot setting, default 2). The node links one view of the mode to each slot of the hat (`rf.ShareAny`). A radio call on either slot goes to the mode as a call on the mode's slot: the header's `Slot` is rewritten before the mode sees it, so retunes, the slot block and the Homebrew TX slot behave as for the mode's own slot. The radio's channel can be on TS1 or TS2 whatever the mode's slot. The mode carries one call at a time: while a call from one slot is going out, a call on the other slot is refused (`ErrSlotBusy`, logged as "the mode refused the RF call") and dropped, and so is an RF call while a network call is being delivered to the other slot. Network calls, announcements and the unlink notice go back to the radio on the slot it last transmitted on during this mode run (the mode's slot until it transmits; `Engine.radioLast`), reset when the mode changes. The Parrot (per call), the modes on both slots and Split are unchanged.
 - **A simplex hat** has one slot, slot 2. The mode uses it, and nothing about a timeslot shows.
-- **A hat mode that does not carry the selected mode's frames** (for example a YSF hat with ASL or EchoLink selected) passes no RF calls. The modem card says "RF calls are not passed to X: it does not carry ... frames". With no mode selected, an RF call is shown as heard but not passed on.
+- **A hat mode that does not carry the selected mode's frames** (for example a YSF hat with ASL or EchoLink selected) reaches it repacked or as audio (see "Other hats to every mode"). Only the D-Star mode takes no RF calls; the modem card says "RF calls are not passed to X: it does not carry ... frames". With no mode selected, an RF call is shown as heard but not passed on.
 - **Login slots byte.** As in the usual hotspot format: `3` when the network has both slots of a duplex hat, `4` otherwise.
 
 ### Keeping statics known, the wrong slot and Timeslots
@@ -347,11 +349,11 @@ In the web app the input row of such a mode has a TS1/TS2 toggle beside the targ
 
 ### Cross-mode
 
-The air-format repacks (`internal/dv/xmode`, both directions, with round-trip tests) and `hostlists.LookupFile` are used by the YSF and NXDN modes on a DMR hat; see the next section. The `-hostlists` flag of `nodespot-node` is back for that. The per-slot options stay gone.
+The air-format repacks (`internal/dv/xmode`, both directions, with round-trip tests) and `hostlists.LookupFile` are used by the YSF and NXDN modes on a hat of another mode; see the next sections. The `-hostlists` flag of `nodespot-node` is back for that. The per-slot options stay gone.
 
 ### DMR radio to a YSF or NXDN reflector
 
-This applies only when the hat runs DMR and the selected mode is YSF or NXDN. With a YSF or NXDN hat the mode carries the radio's own frames and nothing changes. The unlink talkgroup it uses is in the DMR dial plan (see Shortcuts).
+This section is about a DMR hat with YSF or NXDN selected; for the other hats see "Other hats to every mode". The unlink talkgroup it uses is in the DMR dial plan (see Shortcuts).
 
 - **RF to the reflector.** A DMR group call goes to the reflector the mode is linked to (or, if it is to a number, links that reflector first, see Shortcuts). The voice is not decoded: the 49-bit AMBE+2 frames of the DMR call go to the YSF or NXDN client as they are (the modem driver and the clients do the air-format repack, `xmode` maps the call header). The caller is named by callsign, looked up from the DMR ID.
 - **Reflector to the radio.** Reflector calls reach the radio as DMR group calls on the mode's slot: slot 2 by default (the one slot of a simplex hat), from the caller's DMR ID when the user list knows the callsign, else the station's, on the linked reflector's number as the talkgroup (YSF or NXDN reflector 12345 is TG 12345), whether it was linked from the radio or the web app and from the first call. A reflector with no number of its own, or a number of 0 or over 24 bits, is heard on TG 99 (`mode.FallbackTG`) and the log says so.
@@ -406,12 +408,12 @@ This applies when Parrot is the active mode, whatever mode the hat runs. It is d
 - **No codec choice.** The frames are replayed byte for byte, and the tile says so with the hat's mode, for example "DMR (passthrough)". The Parrot's codec setting is for analog radios only: one that is saved is kept but not used on a hat.
 - **Key-up during playback.** A key-up while the playback runs is ignored: the call is not recorded and the playback goes on. A key-up while the recording waits for its delay replaces it, as with an analog radio.
 - **Now talking and status.** While the radio talks to the Parrot, the Now talking panel shows the radio's talker, as for any RF call. During the playback it shows a network talker named Parrot (callsign PARROT). The Parrot's status line reads "recording…", then "recorded N s", then "playing back", then "talk to hear yourself", the same phrases as the analog Parrot.
-- **YSF, NXDN, P25 and D-Star hats.** The same Parrot takes that hat's own frames (AMBE on YSF and NXDN, IMBE on P25, D-Star frames on D-Star) and replays them as a call of that hat, from the station's callsign (YSF, D-Star), NXDN ID (NXDN) or DMR ID (P25). The browser's push-to-talk to the Parrot is coded for the radio with the AMBE vocoder on DMR, YSF and NXDN and by the node itself on P25; on D-Star it is not possible.
-- **Modes card.** With the plain codec it says "Radio: DMR", shows no "RF calls not passed" badge, and never asks for the vocoder. With another codec it says "Radio: DMR, via vocoder" and shows "Needs vocoder" until the software AMBE vocoder runs.
+- **YSF, NXDN and P25 hats.** The same Parrot takes that hat's own frames (AMBE on YSF and NXDN, IMBE on P25) and replays them as a call of that hat, from the station's callsign (YSF), NXDN ID (NXDN) or DMR ID (P25). The browser's push-to-talk to the Parrot is coded for the radio with the AMBE vocoder on DMR, YSF and NXDN and by the node itself on P25.
+- **Modes card.** It says "Radio: DMR" (the hat's mode), shows no "RF calls not passed" badge, and never asks for the vocoder.
 
 ### DMR radio to ASL, EchoLink, P25 or M17
 
-This applies only when the hat runs DMR and the selected mode is ASL (native IAX2), EchoLink (the native client, not through ASL), P25 or M17. These modes carry audio, not DMR frames, so the call goes through the software AMBE vocoder (`rf.Bridge`, one client shared by the bridges, at the Advanced vocoder address). Install the vocoder from the mode's settings popup the same way as for YSF on an analog radio.
+This section is about a DMR hat with ASL (native IAX2), EchoLink (the native client, not through ASL), P25 or M17 selected; for the other hats see "Other hats to every mode". These modes carry audio, not DMR frames, so the call goes through the software AMBE vocoder (`rf.Bridge`, one client shared by the bridges, at the Advanced vocoder address). Install the vocoder from the mode's settings popup the same way as for YSF on an analog radio.
 
 - **RF to the mode.** A DMR group call goes to what the mode is linked to (a group call to a number links that target first; a group call to the talk-through talkgroup, 7 by default, only talks on what is linked now). The radio's AMBE+2 frames are decoded to 8 kHz audio and sent to the mode paced at one frame per 20 ms; the end of the call ends the transmission.
 - **Mode to the radio.** The mode's audio is encoded to AMBE+2 and sent as a DMR group call on the mode's slot (slot 2 of a duplex hat unless the mode's Timeslot says 1, the one slot of a simplex hat; the radio's calls on the other slot are heard too, as for YSF and NXDN), from the caller's DMR ID when the user list knows the callsign, else the station's, on the linked target's number as the talkgroup (ASL or EchoLink node number, P25 talkgroup, M17 keypad code and module, as in the table below), whether it was linked from the radio or the web app and from the first call; a target with no number, or one that is 0 or over 24 bits, is heard on TG 99 and logged. A call from the mode starts with its first audio frame and ends after a short gap.
@@ -427,7 +429,28 @@ This applies only when the hat runs DMR and the selected mode is ASL (native IAX
 
   A P25 or M17 target takes its address from the mode's reflector list or the downloaded host lists (an M17 reflector is looked up by its name without the module). Each letter of an M17 reflector's name dials as its phone-keypad digit (ABC is 2, DEF 3, GHI 4, JKL 5, MNO 6, PQRS 7, TUV 8, WXYZ 9), so M17-XOR module B is 96702; the code is matched against the known reflector names, and when two share a code (M17-ABC and M17-BAC are both 222) the node says so, logs both names and links neither (see KNOWN_ISSUES.md). A P25 talkgroup above 65535, a number of 0 or with more digits than the mode takes, an M17 module outside 01 to 26 (so 4000 cannot be dialed in M17) and an ASL number under 1000 are refused: the log says why and the call is not passed on. With nothing linked, a private call to the unlink talkgroup does nothing.
 - **Not routed.** Other private calls and the echo test (TG 9990) are logged and dropped, except a private call to a mode code, which switches modes (see DMR dial plan below).
-- **Limits.** An ASL node of seven digits cannot be dialed: link it in the web app or from a favorite. The vocoder frame goes through one request each way per 20 ms, so a slow or missing vocoder gives silence for a frame that fails in the middle of a call, logged once and then every hundredth failure. When the vocoder fails on the first frames of a call from the mode, the call is not keyed on the radio and the log says the software AMBE vocoder is not answering. Only one slot is linked on a duplex hat, so a call keyed on slot 1 is not passed on. The hat-mode matrix for a YSF, NXDN or P25 hat is unchanged: nothing is bridged there yet.
+- **Limits.** An ASL node of seven digits cannot be dialed: link it in the web app or from a favorite. The vocoder frame goes through one request each way per 20 ms, so a slow or missing vocoder gives silence for a frame that fails in the middle of a call, logged once and then every hundredth failure. When the vocoder fails on the first frames of a call from the mode, the call is not keyed on the radio and the log says the software AMBE vocoder is not answering. Only one slot is linked on a duplex hat, so a call keyed on slot 1 is not passed on.
+
+### Other hats to every mode
+
+Experimental; only a YSF radio on DMR networks was tried on the air. A YSF, NXDN or P25 hat reaches every mode except D-Star, the same two ways as a DMR hat: repacked when the voice frames are the same, as audio when they are not. The Modes card shows which ("YSF, repacked", "YSF, via vocoder", "YSF, transcoded").
+
+| Mode | YSF hat | NXDN hat | P25 hat |
+|---|---|---|---|
+| DMR networks | repacked | repacked | transcoded, needs the AMBE vocoder |
+| YSF | as is | repacked | transcoded, needs the AMBE vocoder |
+| NXDN | repacked | as is | transcoded, needs the AMBE vocoder |
+| P25 | transcoded, needs the AMBE vocoder | transcoded, needs the AMBE vocoder | as is |
+| M17 | transcoded, needs the AMBE vocoder | transcoded, needs the AMBE vocoder | transcoded |
+| ASL, EchoLink | audio, needs the AMBE vocoder | audio, needs the AMBE vocoder | audio |
+| D-Star | no | no | no |
+
+- **Quality.** A transcoded call passes two vocoders and loses some quality. P25's own coder is built into the node, so a P25 hat needs the AMBE vocoder only for the modes that use AMBE.
+- **YSF radio.** It sends no talkgroup, so it talks on what is linked in the web app. Linking from the radio (Wires-X) is not supported.
+- **NXDN and P25 radios.** They dial with a group call, as a DMR radio does in the two sections above, and with the same talk-through (7) and unlink (4000) talkgroups; a change of these numbers in the DMR dial plan counts here too. A group call to the unlink talkgroup unlinks as well, because not every radio can make a private call to a number. One exception: an NXDN radio's calls on a DMR network go out as dialed, these two numbers included, and the node links nothing.
+- **Large talkgroups.** NXDN and P25 talkgroups end at 65535. A call on a larger one reaches the radio on the talk-through talkgroup, and an answer on that goes to the talkgroup tuned now.
+- **Who is calling.** The network gets the DMR ID of the radio's callsign, or the node's own. The radio gets the caller's callsign (YSF) or ID (NXDN, P25), or the node's when the caller's is not known. An NXDN ID is never sent as a DMR ID, nor the other way round.
+- **Switching modes from the radio** works on a DMR hat only.
 
 ## Pi setup
 
@@ -502,7 +525,7 @@ TGIF and DMR - Other tell the master about the hat in the login config packet: t
 
 #### Timeslot of a mode on the hat
 
-The Timeslot setting (`slot`, 1 or 2, default 2: the hotspot convention) says which slot a DMR radio uses for a mode. TGIF and DMR+ already had it. It is now also an advanced, hat-only setting of YSF, NXDN, ASL, EchoLink, P25, M17 and Parrot, which a DMR radio reaches through the hat (it matters only while the hat runs DMR). BrandMeister has no such setting and uses TS2.
+The Timeslot setting (`slot`, 1 or 2, default 2: the hotspot convention) says which slot a DMR radio uses for a mode. TGIF and DMR+ already had it. It is now also an advanced, hat-only setting of YSF, NXDN, ASL, EchoLink, P25, M17 and Parrot, which a DMR radio reaches through the hat (it matters only while the hat runs DMR: the other hat modes have one channel). BrandMeister has no such setting and uses TS2.
 
 - **Duplex hat.** The reflector (YSF, NXDN) and the bridged modes (ASL, EchoLink, P25, M17) are linked to the mode's Timeslot: set the radio channel to that slot. The DMR networks keep their own slot logic (both slots, or the one the Timeslots setting names), and Parrot answers on the slot each call came in on.
 - **Simplex hat.** The hat has one slot and its sync pattern is the only thing that says which timeslot a call is on. Calls were sent with the MS-sourced sync, which has none, so most radios showed TS1. They are now sent with the direct mode (TDMA) sync of the active mode's Timeslot (ETSI TS 102 361-1, sync patterns table): TS2 by default, TS1 when the mode's Timeslot is 1. The TS voice sync goes on the first burst of each superframe and the TS data sync on the voice headers and terminator; this holds for every mode, BrandMeister, TGIF and DMR+ included. The slot is pushed to the modem each time a mode is selected or its settings are saved, and applies from the next call; no restart is needed. A duplex hat is not affected (it keeps the BS sync).
@@ -538,13 +561,13 @@ The leveler can also remember each station's level (`levelerMemoryOn`, on by def
 
 Each leveled call writes one log line at the end of the call: `hat leveler` with `slot`, `mode`, `caller` (the DMR ID, YSF callsign or NXDN ID; empty for a transcoded mode), `start` (`memory`, `held` or `none`), `heldMs` (how long the speech was held, from its first word; 0 when not held), `startDb` (the correction the call started at), `avgGainDb`, `minGainDb`, `maxGainDb` (the final per-frame gain, follower plus limiter, over the call), `limitedMs` (how long the limiter was cutting), `limitMaxDb` (its deepest cut), `callDbov` (the P.56 level of the whole call as the audio arrived), and `outDbov` (the level of the call as played, with the gain frame by frame). A call with too little speech, and a call of a transcoded mode, has no `callDbov` and `outDbov`. For example: `hat leveler slot=2 mode=dmr caller=1234567 start=held heldMs=1020 startDb=-14.2 avgGainDb=-14.6 minGainDb=-17.8 maxGainDb=-13.9 limitedMs=120 limitMaxDb=3.6 callDbov=-24.2 outDbov=-38.7`. Calls that were left alone are logged at debug level only.
 
-Calls that reach a DMR hat through the transcoding bridge (AllStar, EchoLink, P25, M17) are not leveled by the hat leveler: the audio AGC upstream (Network to radio, -25 dBFS by default, plus the slider of the transcoded modes under Network on your radio, `txLevelDb`) and the fixed makeup of 13 dB bring them to the same point before they are encoded. They are not gated, held or limited, and never use or write the station memory. The hat leveler does not measure them at all. Calls to a parrot are skipped.
+Calls that reach a DMR, YSF or NXDN hat through the transcoding bridge (AllStar, EchoLink, P25, M17) are not leveled by the hat leveler: the audio AGC upstream (Network to radio, -25 dBFS by default, plus the slider of the transcoded modes under Network on your radio, `txLevelDb`) and the fixed makeup of 13 dB bring them to the same point before they are encoded. They are not gated, held or limited, and never use or write the station memory. The hat leveler does not measure them at all. Calls to a parrot are skipped.
 
 ### Outgoing level
 
 Your own transmissions pass to BrandMeister, TGIF, DMR+, YSF and NXDN as your radio made them, so a radio that is too quiet or too loud stays that way. The outgoing level (`outLevelDb`, the Outgoing level slider under Your radio on the network, in the DMR, YSF, NXDN row of Settings > Station > Audio) shifts them by one fixed amount, -12 to +6 dB in 0.5 steps, so they land near the check's target (-38 dBov). 0 (the default, shown as Unchanged) leaves the frames byte for byte as they are. The shift is the same for the whole call (nothing adjusts during a call), is saved like the other hat settings, and applies from the next transmission, with no restart.
 
-It applies where the frames go on as they are: DMR networks (BrandMeister, DMR+ and TGIF, the echo talkgroup 9990 included), YSF and NXDN on a YSF or NXDN hat, YSF and NXDN reflectors reached from a DMR hat, and the Parrot, so you can hear what you set. It does not apply to the Bridge or any mode the node transcodes (AllStar, EchoLink, P25, M17), which level your audio themselves, nor to a P25 hat. A boost is limited by the top of the codec's gain table, so a loud radio cannot be raised by the full amount; a cut never goes near the 24 dB limit of the other levels, as none of them applies to your own frames.
+It applies where the frames go on as they are: DMR networks (BrandMeister, DMR+ and TGIF, the echo talkgroup 9990 included), YSF and NXDN, on a DMR, YSF or NXDN hat, and the Parrot, so you can hear what you set. It does not apply to the Bridge or any mode the node transcodes (AllStar, EchoLink, P25, M17), which level your audio themselves, nor to a P25 hat. A boost is limited by the top of the codec's gain table, so a loud radio cannot be raised by the full amount; a cut never goes near the 24 dB limit of the other levels, as none of them applies to your own frames.
 
 The level check measures your frames before the shift, so changing the outgoing level does not change what the card reports about your radio, nor how the leveler calibrates the radio's own calls.
 
@@ -554,7 +577,7 @@ It does this without decoding any audio. Each AMBE+2 voice frame carries a 5-bit
 
 Only DMR network calls that the hat transmits to your radio are changed. Calls the hat hears from your radio and sends to the network are not touched, and the other hat modes and your other channels are not affected. Very quiet talkers cannot be lowered below the codec's minimum gain, so a faint call may be a little louder than the setting says. The setting is applied live, from the next call; no restart is needed. Tested on air: -9 dB is a subtle drop; -12 to -24 dB lowers calls more clearly.
 
-On a node with the MMDVM hat, the Audio tab shows this setting, and the radio level check, in place of the analog sound chip and test tone, and the guided test runs on the hat itself (Listen on the hat, Talk measured from the hat's own receive audio). AGC works on audio. It is used for every call through an analog radio (SHARI or a USB interface), in any mode, and, on an MMDVM hat in DMR mode, for the calls the hat bridges through the software AMBE vocoder (ASL, EchoLink, P25 and M17): the Audio tab then shows, under Advanced, the AGC switches, the fixed level, the static gains and the AGC maximum gain. For the bridge, Network to radio (`advanced.modeAgc`, target `txAgcTargetDb`) levels the mode's audio before it is encoded for the radio, then the static transmit gain (`txGainDb`) is applied; Radio to network (`advanced.radioAgc`, target `rxAgcTargetDb`) levels the radio's decoded audio before it goes to the mode, then the static receive gain (`rxGainDb`) is applied. The AGC maximum gain (`agcMaxDb`) is shared. Changes apply live. The AGC is not used for DMR network calls, which pass as digital frames: use the radio volume for those.
+On a node with the MMDVM hat, the Audio tab shows this setting, and the radio level check, in place of the analog sound chip and test tone, and the guided test runs on the hat itself (Listen on the hat, Talk measured from the hat's own receive audio). AGC works on audio. It is used for every call through an analog radio (SHARI or a USB interface), in any mode, and, on an MMDVM hat, for the calls the node bridges as audio (ASL, EchoLink, P25 and M17; on a P25 hat every mode but P25): the Audio tab then shows, under Advanced, the AGC switches, the fixed level, the static gains and the AGC maximum gain. For the bridge, Network to radio (`advanced.modeAgc`, target `txAgcTargetDb`) levels the mode's audio before it is encoded for the radio, then the static transmit gain (`txGainDb`) is applied; Radio to network (`advanced.radioAgc`, target `rxAgcTargetDb`) levels the radio's decoded audio before it goes to the mode, then the static receive gain (`rxGainDb`) is applied. The AGC maximum gain (`agcMaxDb`) is shared. Changes apply live. The AGC is not used for DMR network calls, which pass as digital frames: use the radio volume for those.
 
 The software vocoder path matters only when a mode needs it: calls in the hat's own mode (DMR on the default hat) are passed as raw frames, and the AGC never touches them. Calls through the software vocoder (the bridged modes) use the AGC and gains of the Audio tab, as described above.
 
@@ -562,7 +585,7 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 
 - **Settings > Station > Station:** callsign and DMR ID (already there). The ESSID is here too, next to the DMR ID.
 - **Settings > Station > Radio:** the `mmdvm` preset; the modem card (board, firmware, protocol version, state, overflows); frequencies, offsets, power, color code, duplex and slots; "Prepare the Pi" (runs `rf-prepare`) and "Reset modem".
-- **Mode settings popup (Dashboard):** the existing BrandMeister, TGIF and DMR+ settings. With a duplex hat, a slot choice per mode (M5). Modes a DMR radio reaches through the software AMBE vocoder (ASL, EchoLink, P25, M17 on a DMR hat) show "Needs vocoder" until it is installed and running, a "Radio:" line, and for P25 and M17 the transcoding quality warning.
+- **Mode settings popup (Dashboard):** the existing BrandMeister, TGIF and DMR+ settings. With a duplex hat, a slot choice per mode (M5). Modes the hat's radio reaches through the software AMBE vocoder (ASL, EchoLink, P25, M17; on a P25 hat the DMR networks, YSF and NXDN) show "Needs vocoder" until it is installed and running, a "Radio:" line, and for a mode reached through two vocoders the quality warning.
 - **Settings > Station > Display:** an OLED or a Nextion screen on the hat; see [DISPLAY.md](DISPLAY.md).
 - **Dashboard:** per-slot status (idle, RF RX, network TX, hang), the linked network and target per slot, and Now calling and Last heard with "via RF".
 

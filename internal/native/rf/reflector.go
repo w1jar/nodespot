@@ -13,7 +13,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
-// Reserved numbers of a DMR radio talking to a YSF or NXDN reflector
+// Reserved numbers of a radio talking to a YSF or NXDN reflector
 // (Reflector).
 const (
 	DefaultUnlinkTG = mode.DefaultUnlinkTG // a private call to it unlinks the reflector
@@ -24,11 +24,13 @@ const (
 type ReflectorConfig struct {
 	// Mode is the YSF or NXDN mode.
 	Mode mode.FrameMode
-	// Slot is the DMR slot reflector calls reach the radio on.
+	// Air is the radio.
+	Air HatAir
+	// Slot is the slot reflector calls reach the radio on.
 	Slot int
 	// UnlinkTG is the talkgroup a private call to unlinks the reflector (0
 	// takes DefaultUnlinkTG). A group call to it links the reflector of that
-	// number like any other.
+	// number like any other, unless Air.GroupUnlink.
 	UnlinkTG uint32
 	// TalkTG is the talk-through talkgroup (0: none): a group call to it
 	// talks on the reflector linked now and never links (see
@@ -38,27 +40,29 @@ type ReflectorConfig struct {
 	// link. Both are needed.
 	Link   func(ref string) error
 	Unlink func() error
-	// CallOf names a DMR ID's callsign ("" unknown), for a call to the
-	// reflector; IDOf is the reverse, for a reflector call sent to the
-	// radio (0 unknown: StationID is used).
+	// CallOf names the callsign of a radio's ID ("" unknown), for a call to
+	// the reflector from a radio that sends no callsign; IDOf is the
+	// reverse, for a reflector call sent to the radio (0 unknown: StationID
+	// is used).
 	CallOf    func(id uint32) string
 	IDOf      func(call string) uint32
 	StationID uint32
-	// ZeroFallback makes a caller with no DMR ID carry source ID 0 instead
+	// ZeroFallback makes a caller with no ID carry source ID 0 instead
 	// of StationID.
 	ZeroFallback bool
 	Logger       *slog.Logger
 }
 
-// Reflector makes a YSF or NXDN mode usable from a DMR radio, with no
-// vocoder. The radio's calls are DMR group calls, whatever talkgroup they
-// are to: a group call to talkgroup N (1 to 99999) is a dial of reflector N,
-// which is linked first unless it already is, and the call goes to it with
-// the DMR header mapped (xmode.ToReflector). A private call to the unlink
-// talkgroup (4000, a setting of the dial plan) unlinks the reflector. Other
-// private calls and the echo test are not passed on.
+// Reflector makes a YSF or NXDN mode usable from a radio of another mode
+// with the same AMBE+2 voice frames (DMR, and NXDN for YSF or YSF for NXDN),
+// with no vocoder. A group call to talkgroup N (1 to 99999) is a dial of
+// reflector N, which is linked first unless it already is, and the call goes
+// to it with the header mapped (xmode.ToReflector). A call with no talkgroup
+// (a YSF radio sends none) goes to the reflector linked now. A private call
+// to the unlink talkgroup (4000, a setting of the dial plan) unlinks the
+// reflector. Other private calls and the echo test are not passed on.
 //
-// The other way, the calls of the reflector reach the radio as DMR group
+// The other way, the calls of the reflector reach the radio as group
 // calls on the mode's slot, to the talkgroup of the linked reflector's number
 // (xmode.FromReflector; see mode.ReceiveTG), whether it was linked from the
 // radio or from the web app. The frames of both directions are the 49-bit
@@ -123,7 +127,7 @@ func (r *Reflector) Linked() string {
 	return ""
 }
 
-// RecvFrames carries the reflector's calls as DMR calls.
+// RecvFrames carries the reflector's calls as the radio's.
 func (r *Reflector) RecvFrames() <-chan mode.FrameEvent { return r.out }
 
 // SetFrames switches the mode to coded frames and starts mapping its calls
@@ -155,7 +159,7 @@ func (r *Reflector) SetFrames(on bool) {
 type rxCall struct {
 	id      uint64
 	hdr     network.CallHeader
-	started bool // the DMR header has been passed on
+	started bool // the header has been passed on
 	skipped int  // frames that are not AMBE+2
 }
 
@@ -173,7 +177,7 @@ func (r *Reflector) pump(stop, done chan struct{}) {
 	}
 }
 
-// fromReflector maps one event of the reflector mode. The DMR header is
+// fromReflector maps one event of the reflector mode. The header is
 // held back until the first AMBE+2 frame, so a call with none never keys
 // the radio.
 func (r *Reflector) fromReflector(c *rxCall, ev mode.FrameEvent) {
@@ -188,23 +192,14 @@ func (r *Reflector) fromReflector(c *rxCall, ev mode.FrameEvent) {
 		if f.Codec != network.CodecAMBE || len(f.Data) != dmr.AMBELen {
 			c.skipped++
 			if c.skipped == 1 {
-				r.log.Info("rf: reflector voice frame not passed to the DMR radio: it is not AMBE+2 "+
+				r.log.Info("rf: reflector voice frame not passed to the "+r.c.Air.name()+" radio: it is not AMBE+2 "+
 					"(a YSF Voice FR call is IMBE) and repacking it needs a vocoder", "mode", r.c.Mode.Name(), "from", c.hdr.Callsign())
 			}
 			return
 		}
 		if !c.started {
 			c.started = true
-			tg := mode.ReceiveTG(r.c.Mode.Name(), r.Linked())
-			id := uint32(0)
-			if r.c.IDOf != nil {
-				id = r.c.IDOf(c.hdr.Src)
-			}
-			if id == 0 && !r.c.ZeroFallback {
-				id = r.c.StationID
-			}
-			h := xmode.FromReflector(c.hdr, id, tg, r.c.Slot)
-			r.push(mode.FrameEvent{Kind: mode.FrameHeader, Call: c.id, Header: h})
+			r.push(mode.FrameEvent{Kind: mode.FrameHeader, Call: c.id, Header: r.toRadio(c.hdr)})
 		}
 		r.push(mode.FrameEvent{Kind: mode.FrameVoice, Call: c.id, Frame: f})
 	case mode.FrameEnd:
@@ -214,10 +209,33 @@ func (r *Reflector) fromReflector(c *rxCall, ev mode.FrameEvent) {
 		if c.started {
 			r.push(mode.FrameEvent{Kind: mode.FrameEnd, Call: c.id})
 		} else if c.skipped > 0 {
-			r.log.Info("rf: reflector call not passed to the DMR radio: it had no AMBE+2 frames", "mode", r.c.Mode.Name(), "from", c.hdr.Callsign())
+			r.log.Info("rf: reflector call not passed to the "+r.c.Air.name()+" radio: it had no AMBE+2 frames", "mode", r.c.Mode.Name(), "from", c.hdr.Callsign())
 		}
 		*c = rxCall{}
 	}
+}
+
+// toRadio is the header of the reflector call h as the radio is sent it.
+func (r *Reflector) toRadio(h network.CallHeader) network.CallHeader {
+	a := r.c.Air
+	call := h.Src
+	if a.NameID != nil {
+		call = a.callsign(h.Src, h.SrcID)
+	}
+	id := uint32(0)
+	if r.c.IDOf != nil {
+		id = r.c.IDOf(call)
+	}
+	own := id == 0
+	if own && !r.c.ZeroFallback {
+		id = r.c.StationID
+	}
+	tg := a.fitTG(mode.ReceiveTG(r.c.Mode.Name(), r.Linked()), r.c.TalkTG)
+	out := xmode.FromReflector(h, id, tg, r.c.Slot)
+	out.Src = a.airSrc(h.Src, h.SrcID)
+	// The node's own NXDN ID is often the radio's too: not its echo.
+	out.LoopExempt = own && a.OwnIDs
+	return out
 }
 
 func (r *Reflector) push(ev mode.FrameEvent) {
@@ -237,22 +255,26 @@ func (r *Reflector) push(ev mode.FrameEvent) {
 // SendHeader starts an RF call. A group call to talkgroup N links reflector
 // N unless it is linked already, and the call goes to it; a group call to the
 // talk-through talkgroup (TalkTG) goes to the reflector linked now and links
-// nothing (with nothing linked it is not passed on). A private call to
-// the unlink talkgroup unlinks the reflector and is consumed
+// nothing (with nothing linked it is not passed on), as does a call with no
+// talkgroup. A private call to the unlink talkgroup unlinks the reflector and is consumed
 // (mode.ErrCallConsumed), as is any other private call and the echo test
 // (logged). A number that is not a reflector number, or one the node cannot
 // link, is logged and its error returned: the call is not passed on.
 func (r *Reflector) SendHeader(h network.CallHeader) error {
 	name := r.c.Mode.Name()
+	if linkChanged(r.c.Mode, h) {
+		return mode.ErrLinkChanged
+	}
 	linked := r.Linked()
-	if h.Private {
-		if h.TG != r.c.UnlinkTG {
-			r.log.Info("rf: RF call not passed to the "+name+" reflector: private calls other than the unlink call stay on a DMR network",
-				"src", h.SrcID, "tg", h.TG)
-			return mode.ErrCallConsumed
-		}
+	unlink := r.c.Air.unlinks(h, r.c.UnlinkTG)
+	if h.Private && !unlink {
+		r.log.Info("rf: RF call not passed to the "+name+" reflector: of the private calls only the unlink call is taken",
+			"src", h.SrcID, "tg", h.TG)
+		return mode.ErrCallConsumed
+	}
+	if unlink {
 		if linked != "" {
-			r.log.Info("rf: "+name+" reflector unlinked from RF (private call to "+strconv.Itoa(int(h.TG))+")", "reflector", linked)
+			r.log.Info("rf: "+name+" reflector unlinked from RF (call to "+strconv.Itoa(int(h.TG))+")", "reflector", linked)
 			if err := r.c.Unlink(); err != nil {
 				return err
 			}
@@ -260,14 +282,14 @@ func (r *Reflector) SendHeader(h network.CallHeader) error {
 		return mode.ErrCallConsumed
 	}
 	if h.TG == EchoTG {
-		r.log.Info("rf: RF call not passed to the "+name+" reflector: the echo test stays on a DMR network", "src", h.SrcID, "tg", h.TG)
+		r.log.Info("rf: RF call not passed to the "+name+" reflector: the echo test is a DMR network's", "src", h.SrcID, "tg", h.TG)
 		return mode.ErrCallConsumed
 	}
-	if r.c.TalkTG != 0 && h.TG == r.c.TalkTG {
+	if h.TG == 0 || h.TG == r.c.TalkTG {
 		// The talk-through talkgroup talks on what is linked now (from the
 		// radio or the web app) and never relinks.
 		if linked == "" {
-			r.log.Info("rf: RF call not passed to the "+name+" reflector: nothing is linked (TG "+strconv.Itoa(int(h.TG))+" talks on what is linked; link a reflector in the web app or dial its number)", "tg", h.TG)
+			r.log.Info("rf: RF call not passed to the "+name+" reflector: nothing is linked ("+talkText(h.TG)+" talks on what is linked; link a reflector in the web app or dial its number)", "tg", h.TG)
 			return mode.ErrCallConsumed
 		}
 	} else {
@@ -285,8 +307,8 @@ func (r *Reflector) SendHeader(h network.CallHeader) error {
 			}
 		}
 	}
-	call := ""
-	if r.c.CallOf != nil {
+	call := h.Callsign() // a YSF radio sends it
+	if call == "" && r.c.CallOf != nil {
 		call = r.c.CallOf(h.SrcID)
 	}
 	return r.c.Mode.SendHeader(xmode.ToReflector(h, call))

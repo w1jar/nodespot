@@ -322,7 +322,7 @@ func (e *Engine) webHatSlotsLocked(in *instance, slot int) (rfm, netm uint32) {
 
 // webTargetLocked is the mode a tile's transmission goes to: in Split TS1's
 // tile goes to the mode on TS1, any other tile to the active mode. A bridged
-// mode (ASL, EchoLink, P25, M17 on a DMR hat) counts: its own Send takes the
+// mode (rf.Bridge; ASL, EchoLink, P25, M17 on a DMR hat) counts: its own Send takes the
 // audio. Called with mu.
 func (e *Engine) webTargetLocked(slot int) *instance {
 	if slot == 1 && e.splitFor(e.cfg) {

@@ -242,7 +242,7 @@ func (e *Engine) linkSlot(s int, in *instance, key *string, br *atomic.Pointer[r
 			fm = nil
 		}
 	}
-	have := fm != nil || bridge || parrot
+	have := fm != nil || bridge || parrot // Split is a DMR hat: no rf.Readdress
 	refl := fm != nil && e.reflectorRadio(in.name)
 	k := ""
 	if have {

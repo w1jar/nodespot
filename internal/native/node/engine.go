@@ -85,19 +85,22 @@ type Options struct {
 	// as they are. Nil: no RF path.
 	RF RFLink
 	// Callers names a DMR ID's callsign, and CallerID gives a callsign's
-	// DMR ID, for calls passed between a DMR radio and a YSF or NXDN
-	// reflector. Nil: unknown.
+	// DMR ID, for calls passed between the hat's radio and a mode with other
+	// IDs. Nil: unknown.
 	Callers  Lookup
 	CallerID func(call string) uint32
+	// NXDNCallers and NXDNCallerID are the same for NXDN IDs.
+	NXDNCallers  Lookup
+	NXDNCallerID func(call string) uint32
 	// Reflectors finds a YSF, NXDN, P25 or M17 reflector by number or name (YSF numbers are
 	// five digits) when it is not in the mode's own reflector list, for a
-	// reflector dialed from a DMR radio. Nil: the mode's list only.
+	// reflector dialed from the radio. Nil: the mode's list only.
 	Reflectors func(modeName, ref string) (mode.Target, bool)
 	// ReflectorNames lists the downloaded host list's reflector names of a
 	// mode (M17 designators, for a code dialed with letters). Nil: none.
 	ReflectorNames func(modeName string) []string
-	// AMBE is the software AMBE vocoder a DMR radio on the hat uses to reach
-	// ASL, EchoLink, P25 and M17 (default: one at Station.Advanced.MD380).
+	// AMBE is the software AMBE vocoder the hat's radio uses to reach a mode
+	// with other voice frames (default: one at Station.Advanced.MD380).
 	AMBE vocoder.AMBE
 	// Vocoder2File is the runtime file the root helper writes the second
 	// vocoder copy's address to in Split or on a duplex hat (default DefaultVocoder2File).

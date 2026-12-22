@@ -70,7 +70,7 @@ func (e *Engine) SaveDialPlan(p mode.DialPlan) error {
 }
 
 // unlinkTG is the talkgroup a private call to which unlinks a dialing mode
-// for a DMR radio.
+// for the hat's radio (from an NXDN or P25 radio a group call does too).
 func (e *Engine) unlinkTG() uint32 {
 	e.mu.Lock()
 	defer e.mu.Unlock()

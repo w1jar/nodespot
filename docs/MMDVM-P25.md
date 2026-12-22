@@ -4,6 +4,9 @@ Status: implemented in software, **not tested on the air**, disabled by default.
 Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
 [MMDVM-NXDN.md](MMDVM-NXDN.md).
 
+A P25 radio also reaches the other modes except D-Star: see "Other hats to every
+mode" in [MMDVM.md](MMDVM.md).
+
 ## How to turn it on
 
 In the web app: **Settings, Station, Radio**, MMDVM hat card, tick

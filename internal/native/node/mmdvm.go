@@ -58,9 +58,11 @@ const (
 	AirStepMs           = 50
 )
 
-// Hat modes: the mode the modem runs besides (instead of) DMR. D-Star, YSF,
-// NXDN and P25 are implemented but untested on the air, so they are refused
-// unless MMDVMConfig.ExperimentalModes is on.
+// Hat modes: the mode the modem runs besides (instead of) DMR. YSF, NXDN and
+// P25 are implemented but hardly tested on the air, so they are refused
+// unless MMDVMConfig.ExperimentalModes is on. HatDStar is off in this
+// version: it is not in HatModes, so it is refused on save, and a config that
+// has it is read as DMR (LoadConfig).
 const (
 	HatDMR   = "dmr"
 	HatDStar = "dstar"
@@ -70,7 +72,7 @@ const (
 )
 
 // HatModes are the accepted hatMode values; all but DMR are untested.
-var HatModes = []string{HatDMR, HatDStar, HatYSF, HatNXDN, HatP25}
+var HatModes = []string{HatDMR, HatYSF, HatNXDN, HatP25}
 
 // MMDVMBauds are the UART speeds MMDVM boards use.
 var MMDVMBauds = []int{38400, 57600, 115200, 230400, 460800}
@@ -166,7 +168,7 @@ type MMDVMConfig struct {
 	// HatMode is the mode the modem runs: "dmr" (default), or "ysf",
 	// "nxdn" or "p25". A hat runs one of them in simplex.
 	HatMode string `json:"hatMode,omitempty"`
-	// ExperimentalModes allows the untested hat modes (dstar, ysf, nxdn, p25).
+	// ExperimentalModes allows the untested hat modes (ysf, nxdn, p25).
 	// Off by default; with it off the backend refuses them on save and
 	// the node runs DMR whatever is stored.
 	ExperimentalModes bool `json:"experimentalModes,omitempty"`
@@ -526,7 +528,9 @@ func (m *MMDVMConfig) validate() []error {
 	if v := m.RadioDelayMs; v != nil && (*v < 0 || *v > MaxRadioDelayMs || *v%AirStepMs != 0) {
 		errs = append(errs, fmt.Errorf("MMDVM: radio delay must be 0 to %d ms in steps of %d", MaxRadioDelayMs, AirStepMs))
 	}
-	if !validHat(m.HatMode) {
+	if m.HatMode == HatDStar {
+		errs = append(errs, errors.New("MMDVM: the D-Star hat mode is not available in this version"))
+	} else if !validHat(m.HatMode) {
 		errs = append(errs, fmt.Errorf("MMDVM: hat mode %q is not one of %v", m.HatMode, HatModes))
 	} else if m.HatMode != "" && m.HatMode != HatDMR && !m.ExperimentalModes {
 		errs = append(errs, fmt.Errorf("MMDVM: %s is not tested yet. Turn on experimental modes (experimentalModes) to use it", strings.ToUpper(m.HatMode)))

@@ -623,7 +623,8 @@ test('vocoderInstallText: says what waits with an MMDVM hat', () => {
     assert.match(t, /ASL, EchoLink, P25 or M17 wait until it finishes/);
     assert.doesNotMatch(t, /have no voice/);
   }
-  for (const hat of ['ysf', 'nxdn', 'p25']) assert.equal(vocoderInstallText('mmdvm', hat), "Installing the AMBE vocoder. This can take a few minutes. Calls in the hat's own mode don't need it.");
+  for (const hat of ['ysf', 'nxdn']) assert.match(vocoderInstallText('mmdvm', hat), /calls between the radio and ASL, EchoLink, P25 or M17 wait/, hat);
+  assert.match(vocoderInstallText('mmdvm', 'p25'), /calls between the radio and BrandMeister, TGIF, Beacon, DMR\+, YSF or NXDN wait/);
 });
 
 test('parrot on a hat: a passthrough named for the hat mode, no codec choice', () => {

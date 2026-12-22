@@ -1340,9 +1340,9 @@ func vocoderDown(ambe vocoder.AMBE) bool {
 // silence while nothing is transmitted (the encoder).
 const vocoderProbe = time.Second
 
-// keyedBeforeLink reports whether h was keyed up (h.Keyed, a late header)
+// KeyedBeforeLink reports whether h was keyed up (h.Keyed, a late header)
 // before the mode's link last changed, and logs it when it was.
-func (m *Mode) keyedBeforeLink(h network.CallHeader) bool {
+func (m *Mode) KeyedBeforeLink(h network.CallHeader) bool {
 	m.mu.Lock()
 	changed := m.keyedBeforeLinkLocked(h)
 	m.mu.Unlock()
@@ -2074,7 +2074,7 @@ func (m *Mode) pushFrame(ev mode.FrameEvent) {
 // queue after it; both are read in one lock, and Connect marks the link
 // changed before it tunes, so no retune falls between them.
 func (m *Mode) SendHeader(h network.CallHeader) error {
-	if m.keyedBeforeLink(h) {
+	if m.KeyedBeforeLink(h) {
 		// Checked again with the session below; here so that a stale call
 		// does not retune a DMR mode (rfRetune).
 		return mode.ErrLinkChanged

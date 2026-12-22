@@ -8,6 +8,9 @@ and the exact plan for the on-air test. It is part of
 [MMDVM.md](MMDVM.md); the NXDN and P25 pages are [MMDVM-NXDN.md](MMDVM-NXDN.md)
 and [MMDVM-P25.md](MMDVM-P25.md).
 
+A YSF radio also reaches the other modes except D-Star: see "Other hats to every
+mode" in [MMDVM.md](MMDVM.md).
+
 ## How to turn it on
 
 In the web app: **Settings, Station, Radio**, MMDVM hat card, tick

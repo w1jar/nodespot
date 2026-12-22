@@ -152,7 +152,14 @@ func run(args []string, stderr io.Writer) (code int) {
 		ridLook = node.RadioIDLookup(rid)
 		// NXDN IDs from radioid.net's NXDN list, which the web app keeps
 		// next to user.csv.
-		nxdnLook = node.RadioIDLookup(radioid.NewReader(filepath.Join(filepath.Dir(*ridPath), radioid.NXDNFileName)))
+		nxdn := radioid.NewReader(filepath.Join(filepath.Dir(*ridPath), radioid.NXDNFileName))
+		nxdnLook = node.RadioIDLookup(nxdn)
+		opts.NXDNCallerID = func(call string) uint32 {
+			if u, ok := nxdn.ByCallsign(call); ok {
+				return u.ID
+			}
+			return 0
+		}
 		opts.CallerID = func(call string) uint32 {
 			if u, ok := rid.ByCallsign(call); ok {
 				return u.ID
@@ -164,7 +171,7 @@ func run(args []string, stderr io.Writer) (code int) {
 		hamLook = node.HamDBLookup(hamdb.NewReader(*hamdbPath))
 	}
 	// The radio path names DMR IDs only, so it keeps to the radioid.net list.
-	opts.Callers = ridLook
+	opts.Callers, opts.NXDNCallers = ridLook, nxdnLook
 	look := node.Lookups(ridLook, hamLook)
 	// AllStar nodes are named from the web app's node list, looked up one
 	// node at a time in the background.

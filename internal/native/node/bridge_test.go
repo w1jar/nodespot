@@ -101,9 +101,9 @@ func TestBridgeModesOnDMRHat(t *testing.T) {
 				t.Errorf("%s: RF note %q", name, n)
 			}
 			mi := modeInfoOf(t, e, name)
-			wantRadio, wantWarn := RadioDMRVocoder, false
+			wantRadio, wantWarn := "DMR, via vocoder", false
 			if name == mode.P25 || name == mode.M17 {
-				wantRadio, wantWarn = RadioDMRTranscoded, true
+				wantRadio, wantWarn = "DMR, transcoded", true
 			}
 			if mi.Radio != wantRadio || (mi.RadioWarning != "") != wantWarn || !mi.HatVocoder || !mi.NeedsAmbe {
 				t.Errorf("%s: Radio %q warning %q hatVocoder %v needsAmbe %v", name, mi.Radio, mi.RadioWarning, mi.HatVocoder, mi.NeedsAmbe)
@@ -121,15 +121,15 @@ func TestBridgeRadioTextOnlyWhereBridged(t *testing.T) {
 	for _, mi := range e.Modes() {
 		switch mi.Name {
 		case mode.AllStar, mode.EchoLink:
-			if mi.Radio != RadioDMRVocoder || mi.RadioWarning != "" {
+			if mi.Radio != "DMR, via vocoder" || mi.RadioWarning != "" {
 				t.Errorf("%s: %q %q", mi.Name, mi.Radio, mi.RadioWarning)
 			}
 		case mode.P25, mode.M17:
-			if mi.Radio != RadioDMRTranscoded || mi.RadioWarning == "" {
+			if mi.Radio != "DMR, transcoded" || mi.RadioWarning == "" {
 				t.Errorf("%s: %q %q", mi.Name, mi.Radio, mi.RadioWarning)
 			}
 		case mode.YSF, mode.NXDN:
-			if mi.Radio != RadioDMRRepacked || mi.RadioWarning != "" || mi.HatVocoder {
+			if mi.Radio != "DMR, repacked" || mi.RadioWarning != "" || mi.HatVocoder {
 				t.Errorf("%s: %q %q %v", mi.Name, mi.Radio, mi.RadioWarning, mi.HatVocoder)
 			}
 		case mode.EchoTest:
@@ -142,35 +142,89 @@ func TestBridgeRadioTextOnlyWhereBridged(t *testing.T) {
 			}
 		}
 	}
-	if w := TranscodeWarning(mode.P25); !strings.Contains(w, "P25 radio") {
+	if w := TranscodeWarning("DMR", mode.P25); !strings.Contains(w, "P25 radio") {
 		t.Errorf("p25 warning %q", w)
 	}
-	if w := TranscodeWarning(mode.M17); !strings.Contains(w, "M17 radio") {
+	if w := TranscodeWarning("DMR", mode.M17); !strings.Contains(w, "M17 radio") {
 		t.Errorf("m17 warning %q", w)
 	}
-	if TranscodeWarning(mode.AllStar) != "" {
+	if TranscodeWarning("DMR", mode.AllStar) != "" {
 		t.Error("warning for ASL")
 	}
 }
 
-// On a hat that speaks YSF, NXDN or P25, nothing is bridged: the mode gets
-// no radio and the note says why.
-func TestBridgeNotOnNativeHats(t *testing.T) {
-	for _, hat := range []string{HatYSF, HatNXDN, HatP25} {
+// Every hat but D-Star's reaches every mode but D-Star: through rf.Bridge
+// where the mode has no voice frames or not the radio's. A P25 hat needs the
+// AMBE vocoder only for a mode with AMBE frames.
+func TestBridgeOnOtherHats(t *testing.T) {
+	const direct = "" // not through rf.Bridge
+	ambe := map[string]string{mode.AllStar: "via vocoder", mode.EchoLink: "via vocoder", mode.P25: "transcoded", mode.M17: "transcoded",
+		mode.YSF: direct, mode.NXDN: direct, mode.TGIF: direct}
+	want := map[string]map[string]string{HatYSF: ambe, HatNXDN: ambe, HatP25: {
+		mode.AllStar: "via vocoder", mode.EchoLink: "via vocoder", mode.P25: direct, mode.M17: "transcoded",
+		mode.YSF: "transcoded", mode.NXDN: "transcoded", mode.TGIF: "transcoded"}}
+	for hat, modes := range want {
 		e, rfl, _ := bridgeEngine(t, []int{2}, &MMDVMConfig{HatMode: hat, ExperimentalModes: true}, nil)
-		for _, name := range bridgeModes {
-			if e.bridgedRadio(name) {
-				t.Errorf("%s: %s bridged", hat, name)
+		if e.bridgedRadio(mode.DStar) {
+			t.Errorf("%s hat: D-Star bridged", hat)
+		}
+		for name, how := range modes {
+			mi := modeInfoOf(t, e, name)
+			vocoder := how != direct && (hat != HatP25 || ambeMode(name))
+			if e.bridgedRadio(name) != (how != direct) || mi.HatVocoder != vocoder || (mi.RadioWarning != "") != (how == "transcoded") {
+				t.Errorf("%s hat, %s: bridged %v hatVocoder %v warning %q", hat, name, e.bridgedRadio(name), mi.HatVocoder, mi.RadioWarning)
+			}
+			if how == direct {
+				continue
+			}
+			if want := e.hatName() + ", " + how; mi.Radio != want {
+				t.Errorf("%s hat, %s: Radio %q, want %q", hat, name, mi.Radio, want)
+			}
+			if err := e.Select(context.Background(), name, &mode.Target{ID: "2000"}); err != nil {
+				t.Fatal(err)
+			}
+			b, ok := rfl.at(2).(*rf.Bridge)
+			if !ok {
+				t.Errorf("%s hat, %s: slot 2 is %T", hat, name, rfl.at(2))
+				continue
+			}
+			if c, _ := b.FrameCodec(); c != e.airCodec() {
+				t.Errorf("%s hat, %s: codec %v", hat, name, c)
+			}
+			if n := e.rfNoteText(); n != "" {
+				t.Errorf("%s hat, %s: RF note %q", hat, name, n)
 			}
 		}
-		if err := e.Select(context.Background(), mode.AllStar, &mode.Target{ID: "2000"}); err != nil {
+	}
+	if w := TranscodeWarning("NXDN", mode.TGIF); w != "An NXDN radio reaches DMR through two vocoders, which loses audio quality. Use a DMR radio for the best audio." {
+		t.Errorf("warning %q", w)
+	}
+}
+
+// A P25 radio dials a DMR network's talkgroup and a YSF reflector by number.
+func TestBridgeDialFromP25(t *testing.T) {
+	for name, id := range map[string]string{mode.TGIF: "91", mode.YSF: "00091"} {
+		e, rfl, fakes := bridgeEngine(t, []int{2}, &MMDVMConfig{HatMode: HatP25, ExperimentalModes: true}, nil)
+		e.o.Reflectors = func(m, ref string) (mode.Target, bool) {
+			return mode.Target{ID: ref, Host: "192.0.2.1:42000"}, m == mode.YSF && ref == "00091"
+		}
+		if err := e.Select(context.Background(), name, nil); err != nil {
 			t.Fatal(err)
 		}
-		if rfl.at(2) != nil {
-			t.Errorf("%s: slot 2 is %T", hat, rfl.at(2))
+		for range 2 { // the second call finds it linked
+			if err := rfl.at(2).SendHeader(network.CallHeader{TG: 91}); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
 		}
-		if mi := modeInfoOf(t, e, mode.AllStar); mi.Radio != "" || mi.HatVocoder {
-			t.Errorf("%s: Radio %q", hat, mi.Radio)
+		if got := fakes[name].Connects(); len(got) != 1 || got[0].ID != id {
+			t.Errorf("%s: connects %v", name, got)
+		}
+		// A P25 radio unlinks with a group call too.
+		if err := rfl.at(2).SendHeader(network.CallHeader{TG: mode.DefaultUnlinkTG}); err != mode.ErrCallConsumed {
+			t.Errorf("%s: unlink: %v", name, err)
+		}
+		if fakes[name].Status().Target != nil {
+			t.Errorf("%s: still linked", name)
 		}
 	}
 }

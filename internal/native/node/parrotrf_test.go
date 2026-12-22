@@ -58,7 +58,6 @@ func TestParrotOnOtherHats(t *testing.T) {
 		{HatYSF, network.CodecAMBE, 7, "N0CALL", 0, "YSF"},
 		{HatNXDN, network.CodecAMBE, 7, "", 1997, "NXDN"},
 		{HatP25, network.CodecIMBE, 11, "", 1234567, "P25"},
-		{HatDStar, network.CodecDStar, 12, "N0CALL", 0, "D-Star"},
 	} {
 		e, rfl, _ := bridgeEngine(t, []int{2}, &MMDVMConfig{HatMode: c.hat, ExperimentalModes: true}, func(cfg *Config) {
 			cfg.Station.Callsign, cfg.Station.DMRID, cfg.Station.NXDNID = "N0CALL", 1234567, 1997
@@ -136,7 +135,7 @@ func parrotCodecCfg(codec string) func(*Config) {
 // A codec saved for an analog radio changes nothing on a hat: the radio's
 // frames go through as they came, in every hat mode, and no vocoder is needed.
 func TestParrotOnHatHasNoCodec(t *testing.T) {
-	for hat, name := range map[string]string{HatDMR: "DMR", HatYSF: "YSF", HatNXDN: "NXDN", HatP25: "P25", HatDStar: "D-Star"} {
+	for hat, name := range map[string]string{HatDMR: "DMR", HatYSF: "YSF", HatNXDN: "NXDN", HatP25: "P25"} {
 		for _, codec := range echotest.Codecs {
 			e, rfl, _ := bridgeEngine(t, []int{2}, &MMDVMConfig{HatMode: hat, ExperimentalModes: true}, parrotCodecCfg(codec))
 			mi := modeInfoOf(t, e, mode.EchoTest)
