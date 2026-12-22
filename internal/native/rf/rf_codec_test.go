@@ -8,10 +8,13 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/dstar"
+	imbecodec "github.com/w1jar/nodespot/internal/dv/imbe"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/network/p25"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/modetest"
 )
 
 type lockedBuf struct {
@@ -143,4 +146,43 @@ func TestForeignCodecDropped(t *testing.T) {
 		m.frame(5, i)
 	}
 	recv(t, h.r.starts, "StartTX")
+}
+
+// On a P25 hat the calls of the P25 mode are tapped and leveled as IMBE frames;
+// those of a Bridge (every other mode there), which the node encoded itself
+// after its AGC, are neither, whatever mode it bridges.
+func TestIMBECallsTappedAndLeveled(t *testing.T) {
+	h := start(t, 1, Config{Codec: network.CodecIMBE})
+	m := h.m[0]
+	m.name = mode.P25
+	taps := make(chan NetTapEvent, 100)
+	h.e.SetNetTap(func(ev NetTapEvent) { taps <- ev })
+	f := &fakeHold{known: true, knownD: -13, limit: true, poll: FollowPoll{Have: true, Db: -13}}
+	h.e.SetLevelFollow(f.hold())
+	speech := []byte{0x31, 0xF0, 0x3C, 0x55, 0x12, 0x9A, 0x77, 0x20, 0x41, 0x0B, 0x02}
+	lv, ok := imbecodec.GainLevel([p25.IMBELen]byte(speech))
+	if !ok || lv <= dmr.SpeechFloorDb {
+		t.Fatalf("the test frame reads %.1f dB (%v): not speech", lv, ok)
+	}
+	m.header(5, 1997)
+	for i, d := range [][]byte{p25.IMBESilence[:], speech, speech, speech, speech} {
+		m.recv <- mode.FrameEvent{Kind: mode.FrameVoice, Call: 5,
+			Frame: network.VoiceFrame{Seq: uint32(i), Codec: network.CodecIMBE, Data: d}}
+	}
+	for range 4 { // the leading silence is dropped, as on every leveled call
+		if w := recv(t, h.r.writes, "WriteVoice"); w.GainDb > -13 || !bytes.Equal(w.Data, speech) {
+			t.Fatalf("frame written %+v, want the speech at -13 dB or less", w)
+		}
+	}
+	for i := range 5 {
+		ev := recv(t, taps, "tap")
+		if ev.Codec != network.CodecIMBE || ev.Mode != mode.P25 || ev.SrcID != 1997 || i > 0 && !bytes.Equal(ev.IMBE[:], speech) {
+			t.Fatalf("tap %d: %+v", i, ev)
+		}
+	}
+	for _, n := range []string{mode.YSF, mode.BM, mode.P25} {
+		if netTapped(NewBridge(BridgeConfig{Mode: modetest.New(n), Air: HatAir{Codec: network.CodecIMBE}, Slot: 1}), network.CallHeader{}) {
+			t.Errorf("a bridged %s call is tapped", n)
+		}
+	}
 }

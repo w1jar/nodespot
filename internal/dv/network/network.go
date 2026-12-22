@@ -41,7 +41,7 @@ type VoiceFrame struct {
 	// the bridge sets it to the network's Codec().
 	Codec Codec
 	Data  []byte // 7 (AMBE), 11 (IMBE), 8 (Codec2) or 12 (D-Star) bytes, as Codec says
-	// GainDb asks a radio that can (the MMDVM driver, AMBE+2 only) to change
+	// GainDb asks a radio that can (the MMDVM driver, AMBE+2 and IMBE frames) to change
 	// the frame's level by this many dB on top of its own receive level:
 	// positive raises, negative lowers, 0 leaves it. Others ignore it.
 	GainDb float64

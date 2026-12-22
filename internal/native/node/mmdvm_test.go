@@ -128,8 +128,8 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"cw id level low", MMDVMConfig{CWIDLevel: ip(-1)}, "level"},
 		{"cw id level 0 and 100", MMDVMConfig{CWIDLevel: ip(0)}, ""},
 		{"levels set", MMDVMConfig{RXLevel: ip(0), TXLevel: ip(100), TXInvert: bp(false)}, ""},
-		{"voice level too low", MMDVMConfig{VoiceLevelDb: ip(-25)}, "receive level"},
-		{"voice level positive", MMDVMConfig{VoiceLevelDb: ip(3)}, "receive level"},
+		{"voice level too low", MMDVMConfig{VoiceLevelDb: ip(-25)}, "radio volume"},
+		{"voice level positive", MMDVMConfig{VoiceLevelDb: ip(3)}, "radio volume"},
 		{"voice level min", MMDVMConfig{VoiceLevelDb: ip(-24)}, ""},
 		{"leveler target min", MMDVMConfig{LevelerTargetDb: ip(-44)}, ""},
 		{"leveler target max", MMDVMConfig{LevelerTargetDb: ip(-30)}, ""},
@@ -417,6 +417,9 @@ func TestMMDVMHatResolved(t *testing.T) {
 		if got := (&MMDVMConfig{HatMode: hat}).Resolved(); got.HatMode != hat || byte(got.HatByte()) != b {
 			t.Errorf("%s without the experimental setting: %+v", hat, got)
 		}
+	}
+	if got := (&MMDVMConfig{HatMode: "p25"}).Resolved(); got.HatMode != HatP25 || got.HatByte() != 4 {
+		t.Errorf("p25 without the experimental setting: %+v", got)
 	}
 	got := (&MMDVMConfig{HatMode: "p25", ExperimentalModes: true, P25NAC: ip(0x123), NXDNRAN: ip(7)}).Resolved()
 	if got.HatMode != HatP25 || got.P25NAC != 0x123 || got.NXDNRAN != 7 || got.HatByte() != 4 {

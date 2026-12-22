@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/imbe"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
@@ -106,9 +107,9 @@ type Settings struct {
 	// AllowTX lets the node transmit. Without it StartTX fails and the
 	// duplex downlink is never started.
 	AllowTX bool
-	// VoiceLevelDb lowers the level of the DMR voice the hat transmits, in
-	// dB (-24 to 0; 0 leaves frames as received). Only the gain field of
-	// each frame is rewritten. It is read at the start of each call.
+	// VoiceLevelDb lowers the level of the DMR or P25 voice the hat
+	// transmits, in dB (-24 to 0; 0 leaves frames as received). Only the gain
+	// field of each frame is rewritten. SetVoiceLevelDb changes it.
 	VoiceLevelDb int
 	// SimplexSlot is the slot number a simplex modem's one slot has
 	// (default 2).
@@ -356,8 +357,9 @@ type Driver struct {
 	hatMoved   time.Time
 	hatDropped atomic.Uint64
 	// hatGain changes the level of the AMBE+2 voice of the YSF or NXDN call
-	// on the air (nil for P25 and with no call); hatCapped is set once the
-	// deep-cut cap was logged for the call.
+	// on the air (nil for P25, whose IMBE frames are shifted one by one, and
+	// with no call); hatCapped is set once the deep-cut cap was logged for
+	// the call.
 	hatGain   *dmr.GainAdjuster
 	hatCapped bool
 
@@ -804,17 +806,25 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 			return nil
 		}
 		data := f.Data
-		if d.hatGain != nil && len(data) == dmr.AMBELen {
+		wantDb := f.GainDb
+		if f.Codec == network.CodecIMBE {
+			wantDb += float64(min(d.s.VoiceLevelDb, 0))
+		}
+		shift, capped := capCut(wantDb)
+		if capped && !d.hatCapped {
+			d.hatCapped = true
+			d.log.Debug("mmdvm: level cut limited", "hat", d.s.Hat, "wantDb", wantDb, "limitDb", maxTotalCutDb)
+		}
+		switch {
+		case d.hatGain != nil && len(data) == dmr.AMBELen:
 			var a dmr.AMBE
 			copy(a[:], data)
-			shift, capped := capCut(f.GainDb)
-			if capped && !d.hatCapped {
-				d.hatCapped = true
-				d.log.Debug("mmdvm: level cut limited", "hat", d.s.Hat, "wantDb", f.GainDb, "limitDb", maxTotalCutDb)
-			}
 			d.hatGain.SetShift(shift)
 			a = d.hatGain.Adjust(a)
 			data = a[:]
+		case f.Codec == network.CodecIMBE:
+			v := imbe.ShiftGain([11]byte(data), shift)
+			data = v[:]
 		}
 		d.queueHatLocked(d.hatStat, d.hat.txVoice(data))
 		return nil
@@ -2024,7 +2034,7 @@ func (d *Driver) SetTXTimeout(t time.Duration) {
 	d.mu.Unlock()
 }
 
-// SetVoiceLevelDb changes the DMR voice level (see Settings.VoiceLevelDb).
+// SetVoiceLevelDb changes the DMR or P25 voice level (see Settings.VoiceLevelDb).
 // It applies at once, including to a call in progress: the next voice
 // frame written uses the new level.
 func (d *Driver) SetVoiceLevelDb(db int) {

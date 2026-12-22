@@ -15,6 +15,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/dstar"
+	"github.com/w1jar/nodespot/internal/dv/imbe"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/network/p25"
 	air "github.com/w1jar/nodespot/internal/dv/nxdn"
@@ -795,6 +796,68 @@ func testP25RX(t *testing.T, l rxLayout) {
 	h.s.expect(t, h.ctx, "end")
 }
 
+// A P25 radio slightly off frequency: the sync comes with bit errors (the
+// modem allows some and passes them on) and so do the NID and the rest. The
+// call comes through.
+func TestP25RXWithBitErrors(t *testing.T) {
+	h, lb := hatStart(t, mmdvm.ModeP25, true)
+	nac := uint16(mmdvm.DefaultP25NAC)
+	for _, fr := range [][]byte{
+		p25air.EncodeLDU(nac, p25air.DUIDLDU1, p25Voice(0), p25LC(1234567, 2002, false), [2]byte{}),
+		p25air.EncodeLDU(nac, p25air.DUIDLDU2, p25Voice(9), make([]byte, p25air.ESLen), [2]byte{}),
+		p25air.EncodeTDU(nac),
+	} {
+		for i := 7; i < len(fr)*8; i += 40 { // 2.5 % of the bits
+			fr[i/8] ^= 0x80 >> (i % 8)
+		}
+		if err := h.m.InjectP25(fr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if hd := h.s.expect(t, h.ctx, "header"); hd.h.SrcID != 1234567 || hd.h.TG != 2002 {
+		t.Errorf("header %+v", hd.h)
+	}
+	for i := 0; i < 18; i++ {
+		h.s.expect(t, h.ctx, "voice")
+	}
+	h.s.expect(t, h.ctx, "end")
+	if !strings.Contains(lb.String(), "P25 transmission received") {
+		t.Errorf("no summary in the log:\n%s", lb)
+	}
+}
+
+// A P25 transmission that shows no call says why in the log, once.
+func TestP25RXIgnoredIsLogged(t *testing.T) {
+	noise := bytes.Repeat([]byte{0x5A, 0xC3, 0x0F}, p25air.LDULen/3)
+	for _, c := range []struct {
+		name  string
+		frame []byte
+		want  string
+	}{
+		{"another NAC", p25air.EncodeLDU(0x123, p25air.DUIDLDU1, p25Voice(0), p25LC(7, 8, false), [2]byte{}), "NAC 123, this hat is set to 293"},
+		{"unreadable", noise, "too many bit errors"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, lb := hatStart(t, mmdvm.ModeP25, true)
+			for i := 0; i < 4; i++ {
+				if err := h.m.InjectP25(c.frame); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// a call after them: they have been handled when it shows
+			if err := h.m.InjectP25(p25air.EncodeLDU(mmdvm.DefaultP25NAC, p25air.DUIDLDU1, p25Voice(0), p25LC(1234567, 2002, false), [2]byte{})); err != nil {
+				t.Fatal(err)
+			}
+			if hd := h.s.expect(t, h.ctx, "header"); hd.h.SrcID != 1234567 {
+				t.Errorf("header %+v", hd.h)
+			}
+			if n := strings.Count(lb.String(), c.want); n != 1 {
+				t.Errorf("logged %d times, want once:\n%s", n, lb)
+			}
+		})
+	}
+}
+
 // An explicit NAC 0 is a real NAC: the driver keeps it (it used to turn it
 // into 0x293), so the default NAC's calls are filtered out and NAC 0 calls
 // come through, and transmitted frames carry NAC 0.
@@ -1085,15 +1148,22 @@ func TestHatGainDbCutIsCapped(t *testing.T) {
 	}
 }
 
-// P25 carries IMBE, which the gain rewrite cannot touch: a GainDb is ignored
-// and the frames go out as they came.
-func TestHatGainDbIgnoredOnP25(t *testing.T) {
-	h, _ := hatStart(t, mmdvm.ModeP25, false)
+// p25LevelCall transmits nine IMBE frames with GainDb gain on a P25 hat whose
+// radio volume is level, set to mid before the last three, and returns them
+// as they went out.
+func p25LevelCall(t *testing.T, level, mid int, gain float64) [9][11]byte {
+	t.Helper()
+	h, _ := hatStartWith(t, mmdvm.ModeP25, false, func(s *mmdvm.Settings) {
+		s.P25NAC, s.VoiceLevelDb = mmdvm.DefaultP25NAC, level
+	})
 	if err := h.d.StartTX(network.CallHeader{Call: 1, Slot: 2, SrcID: 1234567, TG: 2002}); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 9; i++ {
-		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Seq: uint32(i), Codec: network.CodecIMBE, Data: imbeN(i), GainDb: -12}); err != nil {
+		if i == 6 {
+			h.d.SetVoiceLevelDb(mid)
+		}
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Seq: uint32(i), Codec: network.CodecIMBE, Data: imbeN(i), GainDb: gain}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1105,9 +1175,32 @@ func TestHatGainDbIgnoredOnP25(t *testing.T) {
 	if !ok {
 		t.Fatal("LDU does not decode")
 	}
-	for j, v := range l.Voice {
-		if !bytes.Equal(v[:], imbeN(j)) {
-			t.Errorf("voice %d was changed", j)
+	return l.Voice
+}
+
+// A P25 hat applies the radio volume and GainDb to the IMBE frames it
+// transmits, limited to -24 dB in all; at 0 dB they go out as they came. A
+// change of the volume applies from the next frame.
+func TestP25VoiceLevel(t *testing.T) {
+	for _, c := range []struct {
+		level, mid int
+		gain       float64
+		want, wmid float64
+	}{
+		{0, 0, 0, 0, 0},
+		{-12, -12, 0, -12, -12},
+		{0, -12, 0, 0, -12},
+		{-6, -6, -6, -12, -12},
+		{-20, -20, -20, -24, -24},
+	} {
+		for i, v := range p25LevelCall(t, c.level, c.mid, c.gain) {
+			want := c.want
+			if i >= 6 {
+				want = c.wmid
+			}
+			if v != imbe.ShiftGain([11]byte(imbeN(i)), want) {
+				t.Errorf("volume %d then %d, GainDb %v: frame %d is not shifted by %v dB", c.level, c.mid, c.gain, i, want)
+			}
 		}
 	}
 }

@@ -1,8 +1,10 @@
 package mmdvm
 
 import (
+	"fmt"
 	"log/slog"
 	"strconv"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/network/p25"
@@ -26,6 +28,9 @@ type p25Hat struct {
 	rxIdent bool    // rxCall is known (false: a call started as unit 0 to 0)
 	rxCall  p25Call // the units of the call on the air
 	hold    lateHold
+	ldus    int // LDUs of the transmission, and the bit errors in their voice
+	errs    int
+	ignored p25Ignored // the last ignored frame that was logged
 
 	lc    [p25air.LCLen]byte
 	voice [][11]byte
@@ -37,8 +42,33 @@ func (p *p25Hat) size() int            { return p25.IMBELen }
 func (p *p25Hat) space(s Status) int   { return s.P25Space }
 func (p *p25Hat) rxReset() {
 	p.rxOn, p.rxIdent, p.rxCall = false, false, p25Call{}
+	p.ldus, p.errs = 0, 0
 	p.hold.reset()
 }
+
+// p25Ignored is why the last frame was ignored, and when.
+type p25Ignored struct {
+	why string
+	at  time.Time
+}
+
+// p25IgnoredGap is how long no frame is ignored for a reason before that
+// reason is logged again: once per transmission.
+const p25IgnoredGap = 2 * time.Second
+
+// ignore logs why a received frame is dropped, so that a radio that is heard
+// but shows no call leaves a trace.
+func (p *p25Hat) ignore(why string) {
+	now := time.Now()
+	if why != p.ignored.why || now.Sub(p.ignored.at) > p25IgnoredGap {
+		p.log.Info("mmdvm: P25 frame received and ignored: " + why)
+	}
+	p.ignored = p25Ignored{why, now}
+}
+
+// p25VoiceBits is how many bits of an LDU's voice have error correction (nine
+// frames of four Golay (23,12) and three Hamming (15,11) words).
+const p25VoiceBits = 9 * (4*23 + 3*15)
 
 // p25Call is who a call is from and to. A link control that names another
 // call (a new caller, destination or call type) means the old call's
@@ -78,12 +108,17 @@ func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 		if !ok {
 			return
 		}
+		defer func() { // after a call it starts has reset the counts
+			p.ldus++
+			p.errs += l.VoiceErrs
+		}()
 		if duid == p25air.DUIDLDU1 {
 			if src, dst, priv, known := voiceLC(l); known {
 				p.named(p25Call{src, dst, priv}, o)
 			}
 		} else if !p.rxOn && !p.hold.on {
-			return // an LDU2 with no LDU1 before it
+			p.ignore("an LDU2 with no LDU1 before it")
+			return
 		}
 		if p.rxOn {
 			for _, v := range l.Voice {
@@ -122,10 +157,19 @@ func (p *p25Hat) rxControl(cmd byte, data []byte, o hatOut) {
 // foreign reports whether a frame's NID decodes to another NAC
 // (hatForeign): another system's transmission, not activity of this one.
 // A frame whose NID does not decode is not foreign: it may be this
-// transmission's, damaged.
+// transmission's, damaged. Every received frame passes here first, so both
+// are logged here.
 func (p *p25Hat) foreign(data []byte) bool {
 	nac, _, ok := p25air.ParseHeader(data)
-	return ok && p.nac != P25NACAny && nac != p.nac
+	if !ok {
+		p.ignore("too many bit errors to read its NAC (check the RX offset)")
+		return false
+	}
+	if p.nac != P25NACAny && nac != p.nac {
+		p.ignore(fmt.Sprintf("NAC %03X, this hat is set to %03X", nac, p.nac))
+		return true
+	}
+	return false
 }
 
 // duid reads a frame's NID: ok is false unless it decodes and its NAC is
@@ -167,6 +211,10 @@ func (p *p25Hat) finish(o hatOut) {
 		p.startAnon(o)
 	}
 	if p.rxOn {
+		if p.ldus > 0 {
+			p.log.Info("mmdvm: P25 transmission received", "ldus", p.ldus,
+				"ber", fmt.Sprintf("%.1f%%", 100*float64(p.errs)/float64(p.ldus*p25VoiceBits)))
+		}
 		o.end()
 	}
 }

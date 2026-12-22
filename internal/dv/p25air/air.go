@@ -10,7 +10,8 @@
 // It was written from the P25 standard's public description of the frame
 // (TIA-102.BAAA). Its NID, link control, voice and low speed data coding
 // are now checked bit for bit against whole frames made with MMDVMHost's
-// code (testdata/README.md); no radio has seen it. The status symbol values
+// code (testdata/README.md), and one radio has been heard both ways through
+// an MMDVM_HS hat. The status symbol values
 // are not checked (MMDVMHost leaves them to the modem). Open points are in
 // docs/MMDVM-P25.md.
 //
@@ -25,6 +26,8 @@
 // of the 240-bit link control word and LSD1, LSD2 are 16 bits each.
 package p25air
 
+import "math/bits"
+
 // Frame sizes in bytes.
 const (
 	LDULen = 216 // 1728 bits
@@ -36,7 +39,9 @@ const (
 	DUIDHDU   = 0x0
 	DUIDTDU   = 0x3
 	DUIDLDU1  = 0x5
+	DUIDTSDU  = 0x7
 	DUIDLDU2  = 0xA
+	DUIDPDU   = 0xC
 	DUIDTDULC = 0xF
 )
 
@@ -63,22 +68,22 @@ func setBit(p []byte, i int, b bool) {
 	}
 }
 
-// bits is a growing bit string.
-type bits struct{ b []bool }
+// bitString is a growing bit string.
+type bitString struct{ b []bool }
 
-func (s *bits) put(v uint64, n int) {
+func (s *bitString) put(v uint64, n int) {
 	for i := n - 1; i >= 0; i-- {
 		s.b = append(s.b, v>>uint(i)&1 != 0)
 	}
 }
 
-func (s *bits) putBytes(p []byte, n int) {
+func (s *bitString) putBytes(p []byte, n int) {
 	for i := 0; i < n; i++ {
 		s.b = append(s.b, getBit(p, i))
 	}
 }
 
-func (s *bits) get(off, n int) (v uint64) {
+func (s *bitString) get(off, n int) (v uint64) {
 	for i := 0; i < n; i++ {
 		v <<= 1
 		if s.b[off+i] {
@@ -149,31 +154,62 @@ func EncodeNID(nac uint16, duid byte) uint64 {
 	return bchEncode(nac&0xFFF<<4|uint16(duid&0xF))<<1 | nidLastBit(duid)
 }
 
-// DecodeNID reads a 64-bit NID. ok is false when its first 63 bits are not
-// a BCH code word; errors are not corrected (the modem delivers frames it
-// has found a sync for, and a frame with a bad NID is dropped). The last
-// bit is not checked: transmitters differ on it.
+// maxNIDErrs is how many bit errors DecodeNID corrects. The code corrects
+// 11; stopping at 8 leaves a chance of about 1 in 70000 that random bits
+// read as a NID. (MMDVMHost accepts fewer than 5.)
+const maxNIDErrs = 8
+
+// nidDUIDs are the data units a damaged NID is corrected to.
+var nidDUIDs = [...]byte{DUIDLDU1, DUIDLDU2, DUIDHDU, DUIDTDU, DUIDTDULC, DUIDTSDU, DUIDPDU}
+
+// DecodeNID reads a 64-bit NID and corrects up to maxNIDErrs bit errors in
+// its first 63 bits, a BCH code word. ok is false when there are more. The
+// last bit is not used: transmitters differ on it.
 func DecodeNID(nid uint64) (nac uint16, duid byte, ok bool) {
-	data := uint16(nid >> 48)
-	if bchEncode(data) != nid>>1 {
-		return 0, 0, false
+	cw := nid >> 1
+	data := uint16(cw >> 47)
+	if bchEncode(data) == cw {
+		return data >> 4, byte(data & 0xF), true
 	}
-	return data >> 4, byte(data & 0xF), true
+	// The code is linear, so stepping through the NACs in Gray code order
+	// changes the code word by one row at a time. Code words are at least 23
+	// bits apart: at most one is this close.
+	for _, d := range nidDUIDs {
+		x, n := cw^bchEncode(uint16(d)), uint16(0)
+		for i := uint(1); ; i++ {
+			if bits.OnesCount64(x) <= maxNIDErrs {
+				return n, d, true
+			}
+			if i == 1<<12 {
+				break
+			}
+			k := bits.TrailingZeros(i)
+			n ^= 1 << k
+			x ^= nacRows[k]
+		}
+	}
+	return 0, 0, false
 }
 
-// ParseHeader returns the NAC and DUID of any P25 frame that starts with
-// the sync, and ok false when the sync or the NID does not check.
+// nacRows are the code words of the twelve NAC bits, lowest first.
+var nacRows = func() (r [12]uint64) {
+	for i := range r {
+		r[i] = bchEncode(1 << (4 + i))
+	}
+	return
+}()
+
+// ParseHeader returns the NAC and DUID of a P25 frame the modem delivered,
+// and ok false when its NID cannot be read. The sync is not compared: the
+// modem has already found it, with bit errors allowed, and passes its bits on
+// as received (up to two bits out of place when its bit clock slipped), or
+// carries on without it for a few frames. The NID's own code says whether
+// this is a P25 frame.
 func ParseHeader(frame []byte) (nac uint16, duid byte, ok bool) {
 	if len(frame) < 15 {
 		return 0, 0, false
 	}
-	for i, s := range Sync {
-		if frame[i] != s {
-			return 0, 0, false
-		}
-	}
-	d := withoutStatus(frame, 114)
-	s := bits{b: d}
+	s := bitString{b: withoutStatus(frame, 114)}
 	return DecodeNID(s.get(48, 64))
 }
 
@@ -269,13 +305,13 @@ func rsOK(cw []uint8, nparity int) bool {
 func encodeWord(info []byte) []bool {
 	n := len(info) * 8 / 6
 	words := make([]uint8, n)
-	var in bits
+	var in bitString
 	in.putBytes(info, len(info)*8)
 	for i := range words {
 		words[i] = uint8(in.get(6*i, 6))
 	}
 	cw := append(words, rsParity(words, 24-n)...)
-	var out bits
+	var out bitString
 	for _, w := range cw {
 		out.put(uint64(w)<<4|uint64(hamming1063(w)), 10)
 	}
@@ -285,7 +321,7 @@ func encodeWord(info []byte) []bool {
 // decodeWord is the inverse of encodeWord for an info size of n bytes; ok
 // is false when a Hamming word is uncorrectable or the RS check fails.
 func decodeWord(coded []bool, n int) (info []byte, ok bool) {
-	s := bits{b: coded}
+	s := bitString{b: coded}
 	cw := make([]uint8, 24)
 	ok = true
 	for i := range cw {
@@ -294,7 +330,7 @@ func decodeWord(coded []bool, n int) (info []byte, ok bool) {
 		ok = ok && good
 	}
 	ok = ok && rsOK(cw, 24-n*8/6)
-	var out bits
+	var out bitString
 	for _, w := range cw[:n*8/6] {
 		out.put(uint64(w), 6)
 	}
@@ -342,7 +378,7 @@ func EncodeLDU(nac uint16, duid byte, voice [9][11]byte, info []byte, lsd [2]byt
 		(duid != DUIDLDU1 && duid != DUIDLDU2) {
 		panic("p25air: bad LDU parameters")
 	}
-	var s bits
+	var s bitString
 	s.putBytes(Sync[:], 48)
 	s.put(EncodeNID(nac, duid), 64)
 	lc := encodeWord(info)
@@ -366,7 +402,7 @@ func EncodeLDU(nac uint16, duid byte, voice [9][11]byte, info []byte, lsd [2]byt
 }
 
 // DecodeLDU parses a 216-byte LDU1 or LDU2. ok is false for any other
-// frame or a bad sync or NID.
+// frame and when the NID cannot be read.
 func DecodeLDU(frame []byte) (l LDU, ok bool) {
 	if len(frame) != LDULen {
 		return l, false
@@ -376,7 +412,7 @@ func DecodeLDU(frame []byte) (l LDU, ok bool) {
 		return l, false
 	}
 	l.NAC, l.DUID = nac, duid
-	s := bits{b: withoutStatus(frame, 1728)}
+	s := bitString{b: withoutStatus(frame, 1728)}
 	off := 112
 	var lc []bool
 	voice := func(i int) {
@@ -415,7 +451,7 @@ func DecodeLDU(frame []byte) (l LDU, ok bool) {
 
 // EncodeTDU builds a simple terminator data unit for nac: sync and NID.
 func EncodeTDU(nac uint16) []byte {
-	var s bits
+	var s bitString
 	s.putBytes(Sync[:], 48)
 	s.put(EncodeNID(nac, DUIDTDU), 64)
 	return withStatus(s.b, TDULen*8)

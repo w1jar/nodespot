@@ -22,7 +22,7 @@ const (
 	DefaultMMDVMDevicePi5 = "/dev/ttyAMA0"
 	DefaultMMDVMBaud      = 115200
 	DefaultMMDVMColorCode = 1
-	// MinVoiceLevelDb is the lowest DMR receive level (voiceLevelDb).
+	// MinVoiceLevelDb is the lowest radio volume (voiceLevelDb).
 	MinVoiceLevelDb = -24
 	// MinLevelerTargetDb, MaxLevelerTargetDb and DefaultLevelerTargetDb
 	// bound the hat leveler's target loudness (levelerTargetDb), in dBov,
@@ -107,8 +107,8 @@ type MMDVMConfig struct {
 	TXLevel  *int  `json:"txLevel,omitempty"`
 	// ColorCode is the DMR color code, 0 to 15 (default 1).
 	ColorCode *int `json:"colorCode,omitempty"`
-	// VoiceLevelDb lowers the DMR calls the hat transmits, in dB, -24 to 0
-	// (default 0: as received). It is applied live, from the next call.
+	// VoiceLevelDb lowers the DMR or P25 calls the hat transmits, in dB, -24
+	// to 0 (default 0: as received). It is applied live.
 	VoiceLevelDb *int `json:"voiceLevelDb,omitempty"`
 	// OutLevelDb shifts the radio's own AMBE+2 voice on its way to a DMR
 	// network, YSF, NXDN or the Parrot by a fixed amount, in dB, -12 to +6 in
@@ -208,7 +208,7 @@ type MMDVMSettings struct {
 	TXInvert bool   `json:"txInvert"`
 	RXLevel  int    `json:"rxLevel"`
 	TXLevel  int    `json:"txLevel"`
-	// VoiceLevelDb is the DMR receive level of the hat, -24 to 0 dB.
+	// VoiceLevelDb is the radio volume of a DMR or P25 hat, -24 to 0 dB.
 	VoiceLevelDb int `json:"voiceLevelDb"`
 	// OutLevelDb is the outgoing level of the radio's own calls, -12 to +6 dB
 	// in 0.5 steps (see MMDVMConfig).
@@ -566,7 +566,7 @@ func (m *MMDVMConfig) validate() []error {
 		errs = append(errs, errors.New("MMDVM: color code must be 0 to 15"))
 	}
 	if m.VoiceLevelDb != nil && (*m.VoiceLevelDb < MinVoiceLevelDb || *m.VoiceLevelDb > 0) {
-		errs = append(errs, fmt.Errorf("MMDVM: DMR receive level must be %d to 0 dB", MinVoiceLevelDb))
+		errs = append(errs, fmt.Errorf("MMDVM: the radio volume must be %d to 0 dB", MinVoiceLevelDb))
 	}
 	if m.OutLevelDb != nil && (math.IsNaN(*m.OutLevelDb) || *m.OutLevelDb < rf.MinOutLevelDb || *m.OutLevelDb > rf.MaxOutLevelDb) {
 		errs = append(errs, fmt.Errorf("MMDVM: outgoing level must be %g to +%g dB", rf.MinOutLevelDb, rf.MaxOutLevelDb))

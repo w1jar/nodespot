@@ -736,13 +736,19 @@ func TestHatMemoryAcrossModes(t *testing.T) {
 	}
 }
 
-// A YSF or NXDN hat has the meter, the leveler and the memory; a P25 hat
-// (transcoded) has none.
-func TestHatMeterOnYSFAndNXDNHats(t *testing.T) {
-	for hat, want := range map[string]bool{HatYSF: true, HatNXDN: true, HatP25: false} {
-		e, _ := hatModeEngine(t, &toneAMBE{}, hat, nil)
-		if got := e.HatLevelNow() != nil; got != want {
-			t.Errorf("%s hat: level check %v, want %v", hat, got, want)
+// A YSF, NXDN or P25 hat has the meter, the leveler and the memory; a P25 hat
+// has no check of the radio's own level, so nothing taps its calls.
+func TestHatMeterOnOtherHats(t *testing.T) {
+	for _, hat := range []string{HatYSF, HatNXDN, HatP25} {
+		e, r := hatModeEngine(t, &toneAMBE{}, hat, nil)
+		if e.HatLevelNow() == nil {
+			t.Errorf("%s hat: no meter", hat)
+		}
+		r.mu.Lock()
+		tapped := r.tap != nil
+		r.mu.Unlock()
+		if tapped != (hat != HatP25) {
+			t.Errorf("%s hat: the radio's own calls tapped: %v", hat, tapped)
 		}
 	}
 }
