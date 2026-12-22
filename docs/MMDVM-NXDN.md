@@ -1,6 +1,6 @@
 # MMDVM hat: NXDN
 
-Status: in use without **Experimental modes** since 1.8.0. On the air, the hat
+Status: no longer experimental (since 1.8.0). On the air, the hat
 has received one radio (see "Receive offset"); what is still open is under "Not
 verified".
 Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
@@ -17,8 +17,7 @@ firmware sets new NXDN channels to 9600.
 ## How to turn it on
 
 In the web app: **Settings, Station, Radio**, MMDVM hat card, choose
-**NXDN** under **Hat mode** and press **Save**. It does not need **Experimental
-modes**. The same in `node.json`:
+**NXDN** under **Hat mode** and press **Save**. The same in `node.json`:
 
 ```json
 "mmdvm": { "hatMode": "nxdn", "nxdnRan": 1, "rxFreqHz": 441000000 }
@@ -32,12 +31,12 @@ error than DMR or YSF. A radio that works in those modes can be silent in NXDN:
 the hat's receive (COS) LED stays dark, and the node hears nothing. The LED
 lights on the NXDN sync word, before the RAN matters.
 
-**NXDN receive offset (Hz)**, next to **NXDN RAN** (`nxdnRxOffsetHz`, ±100000),
-is used instead of **Receive offset** while the hat runs NXDN. Empty uses the
-receive offset; 0 means no offset. The receive tuner and `nodespot-node
-calibrate` measure DMR and set only the receive offset, so find this one by hand:
-change it in 100 Hz steps, key the radio at each, and use the middle of the range
-that works. First on-air result (2026-12-22, one DM-32UV on Open25-DM32): nothing
+**NXDN receive offset (Hz)**, next to **NXDN RAN** (`nxdnRxOffsetHz`), is used
+instead of **Receive offset** while the hat runs NXDN; every hat mode has one
+(see "Receive offset per mode" in [MMDVM.md](MMDVM.md)). The receive tuner and
+`nodespot-node calibrate` measure DMR only, so find this one by hand: change it
+in 100 Hz steps, key the radio at each, and use the middle of the range that
+works. First on-air result (2026-12-22, one DM-32UV on Open25-DM32): nothing
 at +150 Hz, received at +500 Hz.
 
 ## What was built

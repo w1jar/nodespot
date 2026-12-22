@@ -61,24 +61,22 @@ export function voiceStopOf(db: number): number {
 /** The level of a stop (limited to the list). */
 export const voiceStopDb = (stop: number): number => VOICE_STOPS[Math.min(VOICE_STOP_MAX, Math.max(0, Math.round(stop)))]! + 0;
 
-/** The modes a hat can run (D-Star is off in this version). P25 is implemented but not tested on the air: it shows NOT_TESTED and can be selected and saved only with the Experimental modes checkbox (experimentalModes) on. */
-export const MMDVM_HAT_MODES: { value: string; label: string; tested: boolean }[] = [
-  { value: 'dmr', label: 'DMR', tested: true },
-  { value: 'ysf', label: 'YSF', tested: true },
-  { value: 'nxdn', label: 'NXDN', tested: true },
-  { value: 'p25', label: 'P25', tested: false },
+/** A receive offset field of one hat mode. */
+export type HatOffsetKey = 'dmrRxOffsetHz' | 'ysfRxOffsetHz' | 'nxdnRxOffsetHz' | 'p25RxOffsetHz';
+/** The modes a hat can run (D-Star is off in this version), each with its own receive offset (empty uses rxOffsetHz). */
+export const MMDVM_HAT_MODES: { value: string; label: string; offset: HatOffsetKey }[] = [
+  { value: 'dmr', label: 'DMR', offset: 'dmrRxOffsetHz' },
+  { value: 'ysf', label: 'YSF', offset: 'ysfRxOffsetHz' },
+  { value: 'nxdn', label: 'NXDN', offset: 'nxdnRxOffsetHz' },
+  { value: 'p25', label: 'P25', offset: 'p25RxOffsetHz' },
 ];
-export const MMDVM_HAT_NOT_TESTED = 'Not tested yet';
 export const MMDVM_DEFAULT_P25_NAC = 659; // 0x293
 
-/** The label of a hat mode in the picker: the untested ones say so. */
-export const hatLabel = (h: { label: string; tested: boolean }): string => (h.tested ? h.label : `${h.label} (${MMDVM_HAT_NOT_TESTED})`);
+/** The hat mode with this value: DMR when there is none. */
+export const hatModeOf = (value: string | undefined) => MMDVM_HAT_MODES.find((h) => h.value === value) ?? MMDVM_HAT_MODES[0]!;
 
-/** True when a hat mode can be picked: tested, or experimental modes are on in the saved settings. */
-export const hatSelectable = (value: string, experimental: boolean): boolean => !!MMDVM_HAT_MODES.find((h) => h.value === value && (h.tested || experimental));
-
-/** The hat mode the node runs with these saved settings: DMR when the saved one is not allowed. */
-export const savedHatMode = (c: MMDVMConfig | undefined): string => (c?.hatMode && hatSelectable(c.hatMode, !!c.experimentalModes) ? c.hatMode : 'dmr');
+/** The hat mode the node runs with these saved settings: DMR when the saved one is not known. */
+export const savedHatMode = (c: MMDVMConfig | undefined): string => hatModeOf(c?.hatMode).value;
 
 /** True when the radio preset is the MMDVM modem. */
 export const isMMDVM = (preset: string | undefined): boolean => (preset ?? '').trim().toLowerCase() === MMDVM_PRESET;
@@ -93,9 +91,9 @@ export interface MMDVMForm {
   split: boolean;
   rxMHz: Num; txMHz: Num; rxOffsetHz: Num; txOffsetHz: Num;
   rfPower: Num; colorCode: Num; resetGpio: Num;
-  hatMode: string; experimental: boolean; p25Nac: Num; nxdnRan: Num;
-  /** The receive offset in NXDN; empty uses rxOffsetHz. */
-  nxdnRxOffsetHz: Num;
+  hatMode: string; p25Nac: Num; nxdnRan: Num;
+  /** The receive offset in each hat mode; empty uses rxOffsetHz. */
+  dmrRxOffsetHz: Num; ysfRxOffsetHz: Num; nxdnRxOffsetHz: Num; p25RxOffsetHz: Num;
   /** DMR receive level in dB, -24 to 0. */
   voiceLevelDb: number;
   /** The DMR leveler (set on the Audio tab; the form keeps it). */
@@ -138,7 +136,9 @@ export function mmdvmForm(c: MMDVMConfig | undefined, modem?: Pick<ModemInfo, 'c
     device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: defaultDuplex(c?.duplex, modem), split: !!c?.split,
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', resetGpio: c?.resetGpio ?? '',
-    hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', nxdnRxOffsetHz: c?.nxdnRxOffsetHz ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
+    hatMode: c?.hatMode || 'dmr', p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '',
+    dmrRxOffsetHz: c?.dmrRxOffsetHz ?? '', ysfRxOffsetHz: c?.ysfRxOffsetHz ?? '', nxdnRxOffsetHz: c?.nxdnRxOffsetHz ?? '', p25RxOffsetHz: c?.p25RxOffsetHz ?? '',
+    voiceLevelDb: c?.voiceLevelDb ?? 0,
     levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, levelerTargetDb: c?.levelerTargetDb ?? LEVELER_TARGET_DEFAULT, outLevelDb: c?.outLevelDb ?? 0,
     callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT, cwId: !!c?.cwId, cwIdLevel: c?.cwIdLevel ?? CWID_LEVEL_DEFAULT,
   };
@@ -169,7 +169,8 @@ export function mmdvmModemFreq(f: MMDVMForm): { rx: number; tx: number } | null 
   if (blank(f.rxMHz) || !+f.rxMHz) return null;
   const rx = Math.round(+f.rxMHz * 1e6);
   const tx = !blank(f.txMHz) && +f.txMHz ? Math.round(+f.txMHz * 1e6) : rx;
-  const rxOff = f.hatMode === 'nxdn' && !blank(f.nxdnRxOffsetHz) ? f.nxdnRxOffsetHz : f.rxOffsetHz;
+  const own = f[hatModeOf(f.hatMode).offset];
+  const rxOff = blank(own) ? f.rxOffsetHz : own;
   return { rx: rx + (blank(rxOff) ? 0 : +rxOff), tx: tx + (blank(f.txOffsetHz) ? 0 : +f.txOffsetHz) };
 }
 
@@ -181,14 +182,13 @@ export function mmdvmError(f: MMDVMForm): string {
   for (const [name, v] of [['receive', f.rxMHz], ['transmit', f.txMHz]] as const) {
     if (!blank(v) && (+v < 100 || +v > 1000)) return `The ${name} frequency must be 100 to 1000 MHz`;
   }
-  for (const [name, v] of [['receive', f.rxOffsetHz], ['transmit', f.txOffsetHz], ['NXDN receive', f.nxdnRxOffsetHz]] as const) {
+  for (const [name, v] of [['receive', f.rxOffsetHz], ['transmit', f.txOffsetHz], ...MMDVM_HAT_MODES.map((h) => [`${h.label} receive`, f[h.offset]] as const)] as const) {
     if (!blank(v) && (!Number.isInteger(+v) || Math.abs(+v) > 100000)) return `The ${name} offset must be a whole number from -100000 to 100000 Hz`;
   }
   if (!blank(f.rfPower) && (!Number.isInteger(+f.rfPower) || +f.rfPower < 0 || +f.rfPower > 100)) return 'RF power must be 0 to 100%';
   if (!blank(f.colorCode) && (!Number.isInteger(+f.colorCode) || +f.colorCode < 0 || +f.colorCode > 15)) return 'The color code must be 0 to 15';
   if (!blank(f.resetGpio) && (!Number.isInteger(+f.resetGpio) || +f.resetGpio < 0 || +f.resetGpio > 1023)) return 'The reset GPIO must be 0 to 1023';
   if (!MMDVM_HAT_MODES.some((h) => h.value === f.hatMode)) return 'The hat mode must be DMR, YSF, NXDN or P25';
-  if (!hatSelectable(f.hatMode, f.experimental)) return `${MMDVM_HAT_MODES.find((h) => h.value === f.hatMode)!.label} is ${MMDVM_HAT_NOT_TESTED.toLowerCase()} and cannot be saved`;
   if (!blank(f.p25Nac) && (!Number.isInteger(+f.p25Nac) || +f.p25Nac < 0 || +f.p25Nac > 4095)) return 'The P25 NAC must be 0 to 4095';
   if (!blank(f.nxdnRan) && (!Number.isInteger(+f.nxdnRan) || +f.nxdnRan < 0 || +f.nxdnRan > 63)) return 'The NXDN RAN must be 0 to 63';
   if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The radio volume must be -24 to 0 dB';
@@ -216,12 +216,13 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (!blank(f.rfPower)) c.rfPower = +f.rfPower;
   if (!blank(f.colorCode) && +f.colorCode !== MMDVM_DEFAULT_COLOR_CODE) c.colorCode = +f.colorCode;
   if (!blank(f.resetGpio)) c.resetGpio = +f.resetGpio;
-  // The hat mode and the experimental setting are kept as saved: only a tested mode (or one the saved settings already allow) is written.
-  if (f.hatMode !== 'dmr' && hatSelectable(f.hatMode, f.experimental)) c.hatMode = f.hatMode;
-  if (f.experimental) c.experimentalModes = true;
+  if (f.hatMode !== 'dmr') c.hatMode = f.hatMode;
   if (!blank(f.p25Nac) && +f.p25Nac !== MMDVM_DEFAULT_P25_NAC) c.p25Nac = +f.p25Nac;
   if (!blank(f.nxdnRan) && +f.nxdnRan) c.nxdnRan = +f.nxdnRan;
-  if (!blank(f.nxdnRxOffsetHz)) c.nxdnRxOffsetHz = +f.nxdnRxOffsetHz; // 0 is kept: it is not the same as unset
+  for (const { offset } of MMDVM_HAT_MODES) {
+    const v = f[offset];
+    if (!blank(v)) c[offset] = +v; // 0 is kept: it is not the same as unset
+  }
   if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
   if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out
   if (!f.levelerMemoryOn) c.levelerMemoryOn = false;

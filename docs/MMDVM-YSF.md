@@ -14,8 +14,7 @@ mode" in [MMDVM.md](MMDVM.md).
 ## How to turn it on
 
 In the web app: **Settings, Station, Radio**, MMDVM hat card, choose
-**YSF** under **Hat mode** and press **Save**. It does not need **Experimental
-modes**. The same in `station.radio.mmdvm` of `node.json`:
+**YSF** under **Hat mode** and press **Save**. The same in `station.radio.mmdvm` of `node.json`:
 
 ```json
 "mmdvm": { "hatMode": "ysf", "rxFreqHz": 441000000 }
@@ -181,7 +180,7 @@ failure and record the log.
    callsign every few seconds. Run `nodespot-node calibrate` style sweeps
    (receive only, power 0) over the offset range, one call per step, and note the
    offsets where the header decodes (FICH Golay OK, callsign correct). Pick the
-   centre of the working range as `rxOffsetHz`. Repeat on a second frequency.
+   centre of the working range as `ysfRxOffsetHz`. Repeat on a second frequency.
    Record: working range width, and the callsign error rate at the centre.
 3. **Low and high deviation.** Receive the same call with the handheld set to
    normal deviation and then to its narrow setting (and the hat's

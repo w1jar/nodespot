@@ -166,7 +166,7 @@ func (m *manual) key(ctx context.Context, k byte) bool {
 			break
 		}
 		m.saved = cur
-		m.line("saved rxOffsetHz: %s -> %s", hz(old), hz(cur))
+		m.line("saved receive offset: %s -> %s", hz(old), hz(cur))
 	case 'l', 'L':
 		h := m.s.T.History()
 		if len(h) == 0 {

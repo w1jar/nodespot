@@ -83,6 +83,7 @@ func (o Options) settings() (node.MMDVMSettings, string) {
 		ms := (*node.MMDVMConfig)(nil).Resolved()
 		ms.Duplex, ms.RFPower = false, 0
 		ms.RXFreqHz, ms.TXFreqHz, ms.RXOffsetHz = sa.RXFreq, sa.TXFreq, sa.Offset
+		ms.DMRRXOffsetHz = sa.Offset
 		if sa.Baud > 0 {
 			ms.Baud = sa.Baud
 		}
@@ -106,7 +107,7 @@ func (o Options) settings() (node.MMDVMSettings, string) {
 			"Pick the MMDVM preset in Settings > Station > Radio first.", o.ConfigPath)
 	}
 	ms := cfg.Station.Radio.MMDVM.Resolved()
-	ms.HatMode = node.HatDMR // only DMR has the bursts to count; it also uses rxOffsetHz, not the NXDN offset
+	ms.HatMode = node.HatDMR // only DMR has the bursts to count
 	if o.Device != "" {
 		ms.Device = o.Device
 	}
@@ -139,7 +140,7 @@ func Run(ctx context.Context, o Options) (code int) {
 	if err := ms.CheckFreq(); err != nil {
 		return fail("the modem would refuse this frequency: %v", err)
 	}
-	saved := ms.RXOffsetHz
+	saved := ms.DMRRXOffsetHz
 
 	if o.Standalone != nil {
 		o.Save = func(off int) (int, error) { return saved, errStandalone(off) }
@@ -182,7 +183,7 @@ func Run(ctx context.Context, o Options) (code int) {
 
 	freq := func(off int) mmdvm.Freq {
 		c := ms
-		c.RXOffsetHz = off
+		c.DMRRXOffsetHz = off
 		rx, tx, _ := c.ModemFreq()
 		return mmdvm.Freq{RX: rx, TX: tx}
 	}
@@ -277,7 +278,7 @@ func runSweep(ctx context.Context, o Options, s *Session, ms node.MMDVMSettings,
 		say("Nothing to save. Try a wider range (-from/-to) or a weaker signal, such as a handheld farther away.")
 		return 0
 	}
-	say("suggested rxOffsetHz: %s (the middle of %s to %s; now %s)", hz(sg.Center), hz(sg.Lo), hz(sg.Hi), hz(saved))
+	say("suggested receive offset: %s (the middle of %s to %s; now %s)", hz(sg.Center), hz(sg.Lo), hz(sg.Hi), hz(saved))
 	if sg.Edge {
 		say("note: the good range reaches the end of the sweep, so the best offset may lie beyond it; widen -from/-to to check.")
 	}
@@ -295,7 +296,7 @@ func runSweep(ctx context.Context, o Options, s *Session, ms node.MMDVMSettings,
 			return 0
 		}
 	} else {
-		fmt.Fprintf(out, "Save rxOffsetHz %s? [y/N] ", hz(sg.Center))
+		fmt.Fprintf(out, "Save receive offset %s? [y/N] ", hz(sg.Center))
 		if !yes(ctx, in) {
 			say("not saved.")
 			return 0
@@ -306,7 +307,7 @@ func runSweep(ctx context.Context, o Options, s *Session, ms node.MMDVMSettings,
 		say("%v", err)
 		return 1
 	}
-	say("saved rxOffsetHz: %s -> %s (the node picks it up when it starts)", hz(old), hz(sg.Center))
+	say("saved receive offset: %s -> %s (the node picks it up when it starts)", hz(old), hz(sg.Center))
 	return 0
 }
 

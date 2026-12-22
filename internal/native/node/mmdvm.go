@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/radio"
@@ -58,9 +57,7 @@ const (
 	AirStepMs           = 50
 )
 
-// Hat modes: the mode the modem runs besides (instead of) DMR. P25 is
-// implemented but not tested on the air, so it is refused
-// unless MMDVMConfig.ExperimentalModes is on (experimentalHat). HatDStar is off in this
+// Hat modes: the mode the modem runs besides (instead of) DMR. HatDStar is off in this
 // version: it is not in HatModes, so it is refused on save, and a config that
 // has it is read as DMR (LoadConfig).
 const (
@@ -73,9 +70,6 @@ const (
 
 // HatModes are the accepted hatMode values.
 var HatModes = []string{HatDMR, HatYSF, HatNXDN, HatP25}
-
-// experimentalHat reports whether hat mode h needs ExperimentalModes.
-func experimentalHat(h string) bool { return h == HatP25 }
 
 // MMDVMBauds are the UART speeds MMDVM boards use.
 var MMDVMBauds = []int{38400, 57600, 115200, 230400, 460800}
@@ -171,19 +165,21 @@ type MMDVMConfig struct {
 	// HatMode is the mode the modem runs: "dmr" (default), or "ysf",
 	// "nxdn" or "p25". A hat runs one of them in simplex.
 	HatMode string `json:"hatMode,omitempty"`
-	// ExperimentalModes allows the untested hat modes (p25).
-	// Off by default; with it off the backend refuses them on save and
-	// the node runs DMR whatever is stored.
+	// ExperimentalModes is the Experimental modes setting. No hat mode needs
+	// it now; it is kept for D-Star.
 	ExperimentalModes bool `json:"experimentalModes,omitempty"`
 	// P25NAC is the P25 network access code, 0 to 4095 (default 659, hex
 	// 293). NXDNRAN is the NXDN radio access number, 0 to 63 (default 0).
 	P25NAC  *int `json:"p25Nac,omitempty"`
 	NXDNRAN *int `json:"nxdnRan,omitempty"`
-	// NXDNRXOffsetHz replaces RXOffsetHz while the hat runs NXDN (unset: the
-	// same as RXOffsetHz; 0 is no offset). NXDN tolerates less frequency
-	// error than the other modes, and a radio can be off by another amount
-	// in NXDN than in DMR or YSF.
+	// The receive offset of one hat mode replaces RXOffsetHz while the hat
+	// runs that mode (unset: the same as RXOffsetHz; 0 is no offset). A radio
+	// can be off frequency by another amount in each mode, and NXDN tolerates
+	// the least. The receive tuner and calibrate measure DMR (SetDMRRXOffset).
+	DMRRXOffsetHz  *int `json:"dmrRxOffsetHz,omitempty"`
+	YSFRXOffsetHz  *int `json:"ysfRxOffsetHz,omitempty"`
 	NXDNRXOffsetHz *int `json:"nxdnRxOffsetHz,omitempty"`
+	P25RXOffsetHz  *int `json:"p25RxOffsetHz,omitempty"`
 	// LegacySlot1 and LegacySlot2 only let a config saved by a development
 	// build (which had per-slot destinations, since removed) load: the keys
 	// slot1 and slot2 are read, ignored and dropped by Normalize.
@@ -233,15 +229,17 @@ type MMDVMSettings struct {
 	// CWIDLevel is the CW ID's level in percent (see MMDVMConfig).
 	CWIDLevel int  `json:"cwIdLevel"`
 	ResetGPIO *int `json:"resetGpio,omitempty"`
-	// HatMode is "dmr", "ysf" or "nxdn", or, with ExperimentalModes on,
-	// "p25".
+	// HatMode is "dmr", "ysf", "nxdn" or "p25".
 	HatMode           string `json:"hatMode"`
 	ExperimentalModes bool   `json:"experimentalModes"`
 	P25NAC            int    `json:"p25Nac"`
 	NXDNRAN           int    `json:"nxdnRan"`
-	// NXDNRXOffsetHz is the receive offset in NXDN: its own, or RXOffsetHz
-	// when none is set.
+	// The receive offset in each hat mode: its own, or RXOffsetHz when none
+	// is set. RXOffset gives the one in use.
+	DMRRXOffsetHz  int `json:"dmrRxOffsetHz"`
+	YSFRXOffsetHz  int `json:"ysfRxOffsetHz"`
 	NXDNRXOffsetHz int `json:"nxdnRxOffsetHz"`
+	P25RXOffsetHz  int `json:"p25RxOffsetHz"`
 }
 
 // defaultMMDVMDevice is the serial port used when none is set: /dev/serial0,
@@ -338,11 +336,15 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	if m.NXDNRAN != nil {
 		s.NXDNRAN = *m.NXDNRAN
 	}
-	s.NXDNRXOffsetHz = m.RXOffsetHz
-	if m.NXDNRXOffsetHz != nil {
-		s.NXDNRXOffsetHz = *m.NXDNRXOffsetHz
+	own := func(p *int) int {
+		if p != nil {
+			return *p
+		}
+		return m.RXOffsetHz
 	}
-	if validHat(m.HatMode) && m.HatMode != "" && (m.ExperimentalModes || !experimentalHat(m.HatMode)) {
+	s.DMRRXOffsetHz, s.YSFRXOffsetHz = own(m.DMRRXOffsetHz), own(m.YSFRXOffsetHz)
+	s.NXDNRXOffsetHz, s.P25RXOffsetHz = own(m.NXDNRXOffsetHz), own(m.P25RXOffsetHz)
+	if validHat(m.HatMode) && m.HatMode != "" {
 		s.HatMode = m.HatMode
 	}
 	if m.ResetGPIO != nil {
@@ -439,11 +441,37 @@ func (s MMDVMSettings) RFFrames() string {
 	return "DMR AMBE"
 }
 
+// RXOffset is the receive offset of the mode the hat runs.
+func (s MMDVMSettings) RXOffset() int {
+	switch s.HatMode {
+	case HatYSF:
+		return s.YSFRXOffsetHz
+	case HatNXDN:
+		return s.NXDNRXOffsetHz
+	case HatP25:
+		return s.P25RXOffsetHz
+	}
+	return s.DMRRXOffsetHz
+}
+
+// SetDMRRXOffset saves an offset measured in DMR (the receive tuner and
+// calibrate) where DMR reads it: its own offset when one is set, else
+// RXOffsetHz, which the modes without their own also use. It returns the
+// offset DMR had.
+func (m *MMDVMConfig) SetDMRRXOffset(off int) (old int) {
+	p := &m.RXOffsetHz
+	if m.DMRRXOffsetHz != nil {
+		p = m.DMRRXOffsetHz
+	}
+	old, *p = *p, off
+	return old
+}
+
 // ModemFreq is what the node sends the modem in SET_FREQ: the receive
 // frequency and the transmit frequency (the receive one when no transmit
-// frequency is set), each with its trim offset (the receive offset is the
-// NXDN one while the hat runs NXDN). receive is false when no
-// receive frequency is set: the node then only detects the modem.
+// frequency is set), each with its trim offset (for receive the one of the
+// hat mode, see RXOffset). receive is false when no receive frequency is
+// set: the node then only detects the modem.
 func (s MMDVMSettings) ModemFreq() (rx, tx uint32, receive bool) {
 	if s.RXFreqHz == 0 {
 		return 0, 0, false
@@ -452,11 +480,7 @@ func (s MMDVMSettings) ModemFreq() (rx, tx uint32, receive bool) {
 	if t == 0 {
 		t = s.RXFreqHz
 	}
-	off := s.RXOffsetHz
-	if s.HatMode == HatNXDN {
-		off = s.NXDNRXOffsetHz
-	}
-	return uint32(int64(s.RXFreqHz) + int64(off)), uint32(int64(t) + int64(s.TXOffsetHz)), true
+	return uint32(int64(s.RXFreqHz) + int64(s.RXOffset())), uint32(int64(t) + int64(s.TXOffsetHz)), true
 }
 
 // Rules are the SET_FREQ rules of this board setting: a duplex setting
@@ -517,8 +541,13 @@ func (m *MMDVMConfig) validate() []error {
 			errs = append(errs, fmt.Errorf("MMDVM: %s offset must be -%d to %d Hz", name, MaxMMDVMOffsetHz, MaxMMDVMOffsetHz))
 		}
 	}
-	if v := m.NXDNRXOffsetHz; v != nil && (*v < -MaxMMDVMOffsetHz || *v > MaxMMDVMOffsetHz) {
-		errs = append(errs, fmt.Errorf("MMDVM: NXDN receive offset must be -%d to %d Hz", MaxMMDVMOffsetHz, MaxMMDVMOffsetHz))
+	for _, o := range []struct {
+		mode string
+		v    *int
+	}{{"DMR", m.DMRRXOffsetHz}, {"YSF", m.YSFRXOffsetHz}, {"NXDN", m.NXDNRXOffsetHz}, {"P25", m.P25RXOffsetHz}} {
+		if o.v != nil && (*o.v < -MaxMMDVMOffsetHz || *o.v > MaxMMDVMOffsetHz) {
+			errs = append(errs, fmt.Errorf("MMDVM: %s receive offset must be -%d to %d Hz", o.mode, MaxMMDVMOffsetHz, MaxMMDVMOffsetHz))
+		}
 	}
 	if res := m.Resolved(); len(errs) == 0 {
 		if err := res.CheckFreq(); err != nil {
@@ -555,8 +584,6 @@ func (m *MMDVMConfig) validate() []error {
 		errs = append(errs, errors.New("MMDVM: the D-Star hat mode is not available in this version"))
 	} else if !validHat(m.HatMode) {
 		errs = append(errs, fmt.Errorf("MMDVM: hat mode %q is not one of %v", m.HatMode, HatModes))
-	} else if experimentalHat(m.HatMode) && !m.ExperimentalModes {
-		errs = append(errs, fmt.Errorf("MMDVM: %s is not tested yet. Turn on experimental modes (experimentalModes) to use it", strings.ToUpper(m.HatMode)))
 	}
 	if m.P25NAC != nil && (*m.P25NAC < 0 || *m.P25NAC > 0xFFF) {
 		errs = append(errs, errors.New("MMDVM: P25 NAC must be 0 to 4095"))
@@ -706,9 +733,7 @@ func (e *Engine) ModemInfo() ModemInfo {
 	mi.LastRXCall = modemCall(s.LastRXCall)
 	if receive {
 		dmrHat := cur.HatMode == HatDMR
-		if experimentalHat(cur.HatMode) {
-			mi.Notes = append(mi.Notes, strings.ToUpper(cur.HatMode)+" is not tested on the air yet. The modem runs in simplex.")
-		} else if !dmrHat {
+		if !dmrHat {
 			mi.Notes = append(mi.Notes, "The modem runs in simplex.")
 		} else if cur.Duplex && !cur.Transmits() {
 			mi.Notes = append(mi.Notes, "A duplex hat hears nothing from a handheld until it transmits, so while transmit is off the modem listens in simplex on slot 2.")

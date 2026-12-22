@@ -18,11 +18,11 @@ func startRXTuner(ms node.MMDVMSettings, log *slog.Logger) *calib.Tuner {
 	m.TXOff = node.TXOffHold
 	m.HatMode = node.HatDMR // only DMR has the bursts the tuner counts
 	freq := func(off int) mmdvm.Freq {
-		c := m // DMR: the offset being tried, not the NXDN one
-		c.RXOffsetHz = off
+		c := m
+		c.DMRRXOffsetHz = off
 		rx, tx, _ := c.ModemFreq()
 		return mmdvm.Freq{RX: rx, TX: tx}
 	}
-	s := calib.NewSession(modemSettings(m, log), freq, ms.Rules(), ms.RXOffsetHz)
-	return calib.NewTuner(s, calib.AutoOptions{Saved: ms.RXOffsetHz, Log: log.Info}, 20*time.Second)
+	s := calib.NewSession(modemSettings(m, log), freq, ms.Rules(), ms.DMRRXOffsetHz)
+	return calib.NewTuner(s, calib.AutoOptions{Saved: ms.DMRRXOffsetHz, Log: log.Info}, 20*time.Second)
 }

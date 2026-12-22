@@ -8,7 +8,8 @@ import (
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
-// SaveOffset writes rxOffsetHz into the node config at path and returns the
+// SaveOffset writes the receive offset DMR uses (dmrRxOffsetHz when it is
+// set, else rxOffsetHz) into the node config at path and returns the
 // value it replaced. Every other setting is kept as the node's own loader
 // reads it; the file is checked with the node's validation, replaced
 // atomically and keeps its permission bits and owner (so the node, which
@@ -26,8 +27,7 @@ func SaveOffset(path string, off int) (old int, err error) {
 		c.Station.Radio.MMDVM = &node.MMDVMConfig{}
 	}
 	m := c.Station.Radio.MMDVM
-	old = m.RXOffsetHz
-	m.RXOffsetHz = off
+	old = m.SetDMRRXOffset(off)
 	if err := node.SaveConfigKeep(path, c); err != nil {
 		return old, fmt.Errorf("not saved: %w", err)
 	}
