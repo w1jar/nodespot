@@ -61,10 +61,10 @@ export function voiceStopOf(db: number): number {
 /** The level of a stop (limited to the list). */
 export const voiceStopDb = (stop: number): number => VOICE_STOPS[Math.min(VOICE_STOP_MAX, Math.max(0, Math.round(stop)))]! + 0;
 
-/** The modes a hat can run (D-Star is off in this version). YSF, NXDN and P25 are implemented but not tested on the air: they show NOT_TESTED and can be selected and saved only with the Experimental modes checkbox (experimentalModes) on. */
+/** The modes a hat can run (D-Star is off in this version). NXDN and P25 are implemented but not tested on the air: they show NOT_TESTED and can be selected and saved only with the Experimental modes checkbox (experimentalModes) on. */
 export const MMDVM_HAT_MODES: { value: string; label: string; tested: boolean }[] = [
   { value: 'dmr', label: 'DMR', tested: true },
-  { value: 'ysf', label: 'YSF', tested: false },
+  { value: 'ysf', label: 'YSF', tested: true },
   { value: 'nxdn', label: 'NXDN', tested: false },
   { value: 'p25', label: 'P25', tested: false },
 ];
@@ -76,6 +76,9 @@ export const hatLabel = (h: { label: string; tested: boolean }): string => (h.te
 
 /** True when a hat mode can be picked: tested, or experimental modes are on in the saved settings. */
 export const hatSelectable = (value: string, experimental: boolean): boolean => !!MMDVM_HAT_MODES.find((h) => h.value === value && (h.tested || experimental));
+
+/** The hat mode the node runs with these saved settings: DMR when the saved one is not allowed. */
+export const savedHatMode = (c: MMDVMConfig | undefined): string => (c?.hatMode && hatSelectable(c.hatMode, !!c.experimentalModes) ? c.hatMode : 'dmr');
 
 /** True when the radio preset is the MMDVM modem. */
 export const isMMDVM = (preset: string | undefined): boolean => (preset ?? '').trim().toLowerCase() === MMDVM_PRESET;

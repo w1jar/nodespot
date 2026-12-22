@@ -426,7 +426,7 @@ export interface MMDVMConfig {
   /** Set by a restore: the hat does not transmit until the radio settings are saved. The form never sends it, so a save from the Channel card clears it. */
   txHold?: boolean;
   txInvert?: boolean; rxLevel?: number; txLevel?: number;
-  /** The mode the hat runs: "dmr" (default), "ysf", "nxdn" or "p25". The last three are not tested yet and are refused unless experimentalModes is on (set in node.json only). */
+  /** The mode the hat runs: "dmr" (default), "ysf", "nxdn" or "p25". The last two are not tested yet and are refused unless experimentalModes is on. */
   hatMode?: string; experimentalModes?: boolean;
   /** P25 network access code (0 to 4095, default 659) and NXDN radio access number (0 to 63, default 0). */
   p25Nac?: number; nxdnRan?: number;

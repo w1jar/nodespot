@@ -69,7 +69,7 @@ Status: **have** means **nodespot** already has it, **M*n*** is the milestone be
 | Cross-mode (DMR RF to ASL, EchoLink) | M7 |
 | RF to Parrot, any hat mode | have (on NXDN and P25 hats not tested on the air): the radio's frames are recorded and replayed as they came, no vocoder (see "Hat radio to Parrot") |
 | DMR RF to YSF or NXDN through AMBE repack | M8 (done: see "DMR radio to a YSF or NXDN reflector") |
-| YSF on RF | have, experimental: tried on the air with one radio |
+| YSF on RF | have: used on the air with one radio |
 | NXDN, P25 on RF | have, experimental: not tested on the air |
 | YSF, NXDN and P25 RF to every other mode | have, experimental: not tested on the air but for a YSF radio on DMR networks (see "Other hats to every mode") |
 | M17 on RF | later |
@@ -78,7 +78,7 @@ Status: **have** means **nodespot** already has it, **M*n*** is the milestone be
 | POCSAG / DAPNET | never for now |
 | Nextion and OLED displays | never for now |
 | Firmware flashing from the UI | never for now |
-| Wires-X: linking from a YSF radio | have, experimental: not tested on the air (see "YSF radio: Wires-X"). The Wires-X network itself: never |
+| Wires-X: linking from a YSF radio | have: used on the air with one radio (see "YSF radio: Wires-X"). The Wires-X network itself: never |
 | Remote web SSH | have (Terminal, through the helper) |
 | WiFi setup | have |
 | Expert editors for MMDVM.ini and friends | never (there are no such files) |
@@ -433,7 +433,7 @@ This section is about a DMR hat with ASL (native IAX2), EchoLink (the native cli
 
 ### Other hats to every mode
 
-Experimental; only a YSF radio on DMR networks was tried on the air. A YSF, NXDN or P25 hat reaches every mode except D-Star, the same two ways as a DMR hat: repacked when the voice frames are the same, as audio when they are not. The Modes card shows which ("YSF, repacked", "YSF, via vocoder", "YSF, transcoded").
+NXDN and P25 hats are experimental and not tested on the air; from a YSF hat, DMR networks were tried on the air. A YSF, NXDN or P25 hat reaches every mode except D-Star, the same two ways as a DMR hat: repacked when the voice frames are the same, as audio when they are not. The Modes card shows which ("YSF, repacked", "YSF, via vocoder", "YSF, transcoded").
 
 | Mode | YSF hat | NXDN hat | P25 hat |
 |---|---|---|---|
@@ -454,7 +454,7 @@ Experimental; only a YSF radio on DMR networks was tried on the air. A YSF, NXDN
 
 ### YSF radio: not linked
 
-A YSF radio does not say where its call is to go, so with nothing linked its transmission goes nowhere. The node then does what it does on an analog radio (experimental, not tested on the air):
+A YSF radio does not say where its call is to go, so with nothing linked its transmission goes nowhere. The node then does what it does on an analog radio:
 
 - While you transmit, the Dashboard tile turns amber and says "Not linked, transmission was not sent" (`rxNotLinked` in the status, the `notlinked` event).
 - After you unkey, the node says the same sentence on the air, about 1.5 seconds later (the hang time plus the 1 s guard). The caller's callsign is `NOT LINKED`, which the radio may show. It needs the vocoder.
@@ -463,7 +463,7 @@ It is not said after a transmission shorter than a second or after a Wires-X com
 
 ### YSF radio: Wires-X
 
-A YSF radio has no talkgroup to dial with; it links with its Wires-X menu, and on a YSF hat the node answers it (experimental, not tested on the air; written after YSFGateway and the open DM-32 firmware). Room numbers have five digits. Connecting to one does, in this order:
+A YSF radio has no talkgroup to dial with; it links with its Wires-X menu, and on a YSF hat the node answers it (used on the air with one radio; written after YSFGateway and the open DM-32 firmware). Room numbers have five digits. Connecting to one does, in this order:
 
 - **A mode's code** (`09001` BrandMeister, `09004` YSF and so on, the same codes as in the DMR dial plan) makes that mode the active one. Only a radio with the station's callsign, or the callsign of a DMR ID in "Also allowed to switch", may do this: YSF sends a callsign, not an ID, so the callsign is looked up in the RadioID list. A code from any other radio is refused, and the log says so. With "Switch modes from the radio" off a code is a room like any other.
 - **The unlink talkgroup** (`04000`) unlinks, as Disconnect does.
