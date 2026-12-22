@@ -236,12 +236,13 @@ export function schedShort(text: string): string {
 
 // ---- The radio tiles.
 
-/** The look of a tile: nothing running, idle, linked, the node transmitting a network call (red), receiving the local station (accent), working, or an error. */
-export type TileTone = 'off' | 'idle' | 'linked' | 'busy' | 'tx' | 'rx' | 'error';
+/** The look of a tile: nothing running, idle, linked, the node transmitting a network call (red), receiving the local station (accent), receiving it with nothing linked (flashing), working, or an error. */
+export type TileTone = 'off' | 'idle' | 'linked' | 'busy' | 'tx' | 'rx' | 'nolink' | 'error';
 
-export function tileTone(o: { mode: string; state?: ModeState; live?: 'local' | 'remote'; linked: boolean }): TileTone {
+export function tileTone(o: { mode: string; state?: ModeState; live?: 'local' | 'remote'; linked: boolean; notLinked?: boolean }): TileTone {
   if (!o.mode) return 'off';
   if (o.live === 'remote') return 'tx';
+  if (o.notLinked) return 'nolink';
   if (o.live === 'local') return 'rx';
   if (o.state === 'error') return 'error';
   if (o.state === 'connecting' || o.state === 'starting') return 'busy';
@@ -249,7 +250,7 @@ export function tileTone(o: { mode: string; state?: ModeState; live?: 'local' | 
 }
 
 /** The words of a tile's state chip (screen readers hear them too). */
-export const TONE_TEXT: Record<TileTone, string> = { off: 'Off', idle: 'Idle', linked: 'Linked', busy: 'Connecting', tx: 'TX', rx: 'RX', error: 'Error' };
+export const TONE_TEXT: Record<TileTone, string> = { off: 'Off', idle: 'Idle', linked: 'Linked', busy: 'Connecting', tx: 'TX', rx: 'RX', nolink: 'Not linked', error: 'Error' };
 
 /** The state word of a tile: the echo test links to nothing, so a "linked" parrot is "Ready". */
 /** The title of a radio tile: the mode's title; the AllStar mode's carries this station's node number ("ASL 1999"). */

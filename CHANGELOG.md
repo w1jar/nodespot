@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.19] - 2026-12-22
+
+### Added
+
+- SHARI and other analog radios: when you transmit with nothing linked, the Dashboard tile flashes and the node says "Not linked, transmission was not sent"
+
+### Changed
+
+- While you transmit, the Dashboard tile shows the talkgroup or station it goes to
+
 ## [1.7.18] - 2026-12-21
 
 ### Added
