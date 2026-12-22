@@ -178,6 +178,23 @@ type SlotStatus struct {
 	// NetSkipped counts network calls ignored because the radio only
 	// receives (Config.ReceiveOnly).
 	NetSkipped uint64 `json:"netSkipped"`
+
+	// Over is the radio's transmission in progress, else its last one.
+	Over Over `json:"-"`
+}
+
+// Over tells what became of a transmission of the radio.
+type Over struct {
+	// N counts the slot's transmissions, 0 before the first. A Wires-X
+	// command heard in one counts as another.
+	N  uint64
+	On bool // in progress
+	// Sent: the mode took it. Unlinked: it goes nowhere, as the mode has
+	// nothing linked (mode.ErrNothingLinked). Neither: it is not for the
+	// network, or is not passed on for another reason.
+	Sent, Unlinked bool
+	// Talk is how long there was voice, set when it has ended.
+	Talk time.Duration
 }
 
 type rfEvent struct {
@@ -222,6 +239,7 @@ type slot struct {
 	// rfGain shifts the level of the RF call's AMBE+2 frames on their way to
 	// the mode by the fixed outgoing level (see SetOutLevel); nil: unchanged.
 	rfGain *dmr.GainAdjuster
+	over   Over // see SlotStatus.Over
 
 	// Network call.
 	netCall  uint64 // the mode's call id
@@ -542,6 +560,7 @@ func (e *Endpoint) Status() []SlotStatus {
 }
 
 func (e *Endpoint) snap(s *slot) {
+	s.st.Over = s.over
 	s.st.State, s.st.Since, s.st.HangRF = s.state, s.since, s.hangRF && s.state == StateHang
 	s.st.Mode = ""
 	if s.m != nil {
@@ -746,6 +765,7 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 		s.state, s.since = StateRF, now
 		s.rfCall, s.rfHdr, s.rfStart, s.rfLast = h.Call, h, now, now
 		s.rfCut, s.rfNet, s.rfBare = false, false, false
+		s.over = Over{N: s.over.N + 1, On: true}
 		e.snap(s)
 		return
 	}
@@ -779,6 +799,7 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 	s.state, s.since = StateRF, now
 	s.rfCall, s.rfHdr, s.rfStart, s.rfLast = h.Call, h, now, now
 	s.rfCut = false
+	s.over = Over{N: s.over.N + 1, On: true}
 	s.netStalled = false
 	if src != 0 {
 		e.radioSrc = src
@@ -813,10 +834,12 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 	s.rfGain = e.outShift(s.m)
 	hh := h
 	hh.Slot = s.n
-	if err := s.m.SendHeader(hh); errors.Is(err, mode.ErrCallConsumed) {
-		// The mode took the call for itself (an unlink), or its link
-		// changed after the radio keyed up (mode.ErrLinkChanged): nothing
-		// is passed on.
+	err := s.m.SendHeader(hh)
+	s.over.Sent, s.over.Unlinked = err == nil, errors.Is(err, mode.ErrNothingLinked)
+	if errors.Is(err, mode.ErrCallConsumed) {
+		// The mode took the call for itself (an unlink), has nothing
+		// linked (mode.ErrUnlinkedCall), or its link changed after the
+		// radio keyed up (mode.ErrLinkChanged): nothing is passed on.
 		s.rfNet = false
 	} else if err != nil {
 		s.rfNet = false
@@ -876,6 +899,9 @@ func (e *Endpoint) endRF(s *slot, now time.Time, hang bool) {
 	}
 	if e.tap != nil {
 		e.tap(TapEvent{Slot: s.n, Call: s.rfCall, SrcID: s.rfHdr.SrcID, End: true})
+	}
+	if s.over.On {
+		s.over.On, s.over.Talk = false, max(0, s.rfLast.Sub(s.rfStart))
 	}
 	s.lastRFSrc, s.lastRFEnd = s.rfHdr.SrcID, now
 	s.rfGone = s.rfCall
@@ -1417,6 +1443,9 @@ type Announcement struct {
 	// talkgroup.
 	Src, Dst uint32
 	Private  bool
+	// Call is the source callsign, for a radio that shows callsigns (YSF);
+	// empty: Src in digits.
+	Call string
 	// Frames are codec frames of the endpoint's codec, one per 20 ms.
 	Frames [][]byte
 	// Interval is the time between frames (default audio.FrameDuration).
@@ -1501,7 +1530,11 @@ func (e *Endpoint) startAnnounce(a Announcement) (uint64, error) {
 		return 0, ErrNoticeBusy
 	}
 	e.ids++
-	h := network.CallHeader{Call: e.ids, Src: strconv.FormatUint(uint64(a.Src), 10), SrcID: a.Src, TG: a.Dst, Private: a.Private, Slot: s.n, LoopExempt: true}
+	src := a.Call
+	if src == "" {
+		src = strconv.FormatUint(uint64(a.Src), 10)
+	}
+	h := network.CallHeader{Call: e.ids, Src: src, SrcID: a.Src, TG: a.Dst, Private: a.Private, Slot: s.n, LoopExempt: true}
 	if err := e.r.StartTX(h); err != nil {
 		return 0, err
 	}

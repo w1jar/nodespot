@@ -29,7 +29,7 @@ func TestSendHeaderBeforeLogin(t *testing.T) {
 	t.Cleanup(func() { _ = m.Stop() })
 	sink := recvT(t, n.ran, "network run")
 	err = m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 9})
-	if !errors.Is(err, ErrNotLoggedIn) || errors.Is(err, ErrNotLinked) {
+	if !errors.Is(err, ErrNotLoggedIn) || errors.Is(err, ErrNotLinked) || !errors.Is(err, mode.ErrNothingLinked) {
 		t.Fatalf("SendHeader before login: %v", err)
 	}
 	if !strings.Contains(err.Error(), "not logged in yet") {

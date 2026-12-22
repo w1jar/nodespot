@@ -223,7 +223,7 @@ func TestFramesReflector(t *testing.T) {
 	}
 	_ = m.Disconnect(context.Background())
 	_ = m.EndFrames()
-	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 9}); !errors.Is(err, ErrNotLinked) {
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 9}); !errors.Is(err, ErrNotLinked) || !errors.Is(err, mode.ErrNothingLinked) {
 		t.Errorf("SendHeader with no link: %v", err)
 	}
 }

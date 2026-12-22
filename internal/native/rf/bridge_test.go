@@ -822,7 +822,7 @@ func TestBridgeTalkThrough(t *testing.T) {
 		r := newBridgeRig(t, name)
 		r.b.c.TalkTG = 7
 		// Nothing linked: consumed, nothing linked, nothing talks.
-		if err := r.b.SendHeader(network.CallHeader{TG: 7}); !errors.Is(err, mode.ErrCallConsumed) {
+		if err := r.b.SendHeader(network.CallHeader{TG: 7}); !errors.Is(err, mode.ErrCallConsumed) || !errors.Is(err, mode.ErrNothingLinked) {
 			t.Fatalf("%s: unlinked talk-through: %v", name, err)
 		}
 		if got := r.m.Connects(); len(got) != 0 {

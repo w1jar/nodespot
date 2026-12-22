@@ -83,6 +83,7 @@ func (e *Endpoint) rfData(s *slot, h network.CallHeader, now time.Time) {
 	s.state, s.since = StateRF, now
 	s.rfCall, s.rfHdr, s.rfStart, s.rfLast = h.Call, h, now, now.Add(wxDataHold)
 	s.rfCut, s.rfNet, s.rfBare, s.netStalled = false, false, false, false
+	s.over = Over{N: s.over.N + 1, On: true}
 	e.snap(s)
 }
 
@@ -114,6 +115,8 @@ func (e *Endpoint) wxCommand(call uint64, r wiresx.Request, now time.Time) {
 	if s.state != StateRF {
 		s.state, s.hangRF, s.since, s.until = StateHang, true, now, now.Add(e.cfg.Hang)
 	}
+	// Not a transmission for the network, however it began.
+	s.over = Over{N: s.over.N + 1, On: s.state == StateRF}
 	e.ids++
 	s.wx.token, s.wx.until, s.wx.air = e.ids, now.Add(wxWait), false
 	e.snap(s)

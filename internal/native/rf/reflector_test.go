@@ -171,7 +171,7 @@ func TestReflectorPrivateAndEchoNotRouted(t *testing.T) {
 		tg      uint32
 		private bool
 	}{{9990, true}, {9990, false}, {5000, true}} {
-		if err := rfCall(t, r, c.tg, c.private); !errors.Is(err, mode.ErrCallConsumed) {
+		if err := rfCall(t, r, c.tg, c.private); !errors.Is(err, mode.ErrCallConsumed) || errors.Is(err, mode.ErrNothingLinked) {
 			t.Fatalf("TG %d private %v: %v", c.tg, c.private, err)
 		}
 	}
@@ -395,7 +395,7 @@ func TestReflectorTalkThrough(t *testing.T) {
 	if err := m.set(""); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.SendHeader(network.CallHeader{SrcID: 1234567, TG: 7}); !errors.Is(err, mode.ErrCallConsumed) || m.ref() != "" {
+	if err := r.SendHeader(network.CallHeader{SrcID: 1234567, TG: 7}); !errors.Is(err, mode.ErrCallConsumed) || !errors.Is(err, mode.ErrNothingLinked) || m.ref() != "" {
 		t.Fatalf("unlinked: %v linked %q", err, m.ref())
 	}
 	none(t, m.hdrs, "header of a call with nothing linked")

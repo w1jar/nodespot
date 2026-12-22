@@ -1,19 +1,21 @@
 package node
 
 import (
+	"errors"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/prompts"
+	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
-// A local transmission on an analog (sound-chip) radio while the active mode
-// has nothing linked goes nowhere, and an analog radio has no display to say
-// so. While it lasts the status carries RxNotLinked (the Dashboard's tile
-// flashes), and after it the node says "Not linked, transmission was not
-// sent" on the air, under the same setting as the mode names (the dial plan's
-// Announce). Not on an MMDVM hat, and not with no mode active: that node is
-// switched off.
+// A local transmission on an analog (sound-chip) radio or into a YSF hat while
+// the active mode has nothing linked goes nowhere: neither radio says where its
+// call is to go, and neither shows that it went nowhere. While it lasts the
+// status carries RxNotLinked (the Dashboard's tile flashes), and after it the
+// node says "Not linked, transmission was not sent" on the air, under the same
+// setting as the mode names (the dial plan's Announce). Not on the other hats, whose radios send a talkgroup, and not
+// with no mode active: that node is switched off.
 
 // overMin is the shortest transmission that is answered: a key-up to open a
 // repeater or to look at the tile is not.
@@ -98,16 +100,8 @@ func (e *Engine) overEnd(now time.Time, m mode.Mode) {
 	if m == nil || e.hatRadio() || e.measuringRF() || o.cmd || !o.sound || now.Sub(o.start) < overMin {
 		return
 	}
-	l := &s.nlSaid
-	if now.Sub(l.last) >= notLinkedQuiet {
-		l.n = 0
-	}
-	l.last = now
-	if l.n >= notLinkedMax {
+	if !e.mayNotLinked(now) {
 		return
-	}
-	if l.n++; l.n == notLinkedMax {
-		e.log.Info("announce: not linked: said often enough, silent until something is linked or the frequency is quiet for a minute")
 	}
 	// Off the step: the clip is read from disk, and speak takes mu.
 	e.wg.Add(1)
@@ -115,4 +109,127 @@ func (e *Engine) overEnd(now time.Time, m mode.Mode) {
 		defer e.wg.Done()
 		e.speak("not linked", []string{prompts.WordNotLinked}, nil)
 	}()
+}
+
+// mayNotLinked reports whether the announcement may be said for a transmission
+// that ended now, and counts it. Called with mu.
+func (e *Engine) mayNotLinked(now time.Time) bool {
+	l := &e.sx.nlSaid
+	if now.Sub(l.last) >= notLinkedQuiet {
+		l.n = 0
+	}
+	l.last = now
+	if l.n >= notLinkedMax {
+		return false
+	}
+	if l.n++; l.n == notLinkedMax {
+		e.log.Info("announce: not linked: said often enough, silent until something is linked or the frequency is quiet for a minute")
+	}
+	return true
+}
+
+// ---- on a YSF hat ----
+
+// notLinkedCall is the caller of the announcement on a YSF hat, which the
+// radio may show: a YSF callsign has ten characters.
+const notLinkedCall = "NOT LINKED"
+
+// hatOver is the radio's transmission on a YSF hat as the step last saw it.
+// Guarded by Engine.hatMu.
+type hatOver struct {
+	n     uint64    // rf.Over.N
+	ended bool      // its end was dealt with
+	in    *instance // the active mode when it began
+	link  string    // what was linked then (linkUp)
+}
+
+// linkUp names what in is connected to now, "" for nothing.
+func linkUp(in *instance) string {
+	if in == nil {
+		return ""
+	}
+	if st := in.m.Status(); st.Target != nil && st.State == mode.StateConnected {
+		return st.Target.ID
+	}
+	return ""
+}
+
+// stepHatOver follows the radio's transmissions on a YSF hat and asks for the
+// announcement after one that went nowhere. Called with hatMu, without mu.
+func (e *Engine) stepHatOver(o rf.Over, now time.Time) {
+	h := &e.hat.over
+	if o.N == 0 {
+		return
+	}
+	if o.N != h.n {
+		in := e.activeInstance()
+		*h = hatOver{n: o.N, in: in, link: linkUp(in)}
+	}
+	if o.On || h.ended {
+		return
+	}
+	h.ended = true
+	if o.Sent {
+		e.mu.Lock()
+		e.sx.nlSaid = notLinkedLimit{}
+		e.mu.Unlock()
+		return
+	}
+	if !o.Unlinked || o.Talk < overMin {
+		return
+	}
+	e.mu.Lock()
+	ok := e.mayNotLinked(now)
+	e.mu.Unlock()
+	if !ok {
+		return
+	}
+	was := *h
+	e.wg.Add(1)
+	go func() {
+		defer e.wg.Done()
+		e.sayNotLinkedHat(was)
+	}()
+}
+
+// sayNotLinkedHat says that the transmission "was" went nowhere, unless the radio has
+// transmitted again or something was linked since: it is no longer news then,
+// and would be taken for the answer to that.
+func (e *Engine) sayNotLinkedHat(was hatOver) {
+	const name = "not linked"
+	ann, ok := e.o.RF.(announcer)
+	if !ok || !e.announceOn() {
+		return
+	}
+	tokens := []string{prompts.WordNotLinked}
+	frames := prompts.Compose(tokens...)
+	if len(frames) == 0 {
+		return
+	}
+	if h := e.annTokens; h != nil {
+		h(tokens)
+	}
+	old := func() bool {
+		if rs, ok := e.o.RF.(rfStatuser); ok {
+			if st := rs.Status(); len(st) > 0 && st[len(st)-1].Over.N != was.n {
+				return true
+			}
+		}
+		in := e.activeInstance()
+		now := linkUp(in)
+		return in != was.in || now != "" && now != was.link
+	}
+	slots := e.o.RF.Slots()
+	a := rf.Announcement{Slot: slots[len(slots)-1], Call: notLinkedCall}
+	silent, err := 0, error(nil)
+	if a.Frames, silent, err = e.hatEncode(e.ctx, a.Slot, frames); err != nil {
+		if e.ctx.Err() == nil {
+			e.log.Info("announce: not played: "+err.Error(), "mode", name)
+		}
+		return
+	}
+	err = e.sendAnnounce(ann, name, a, silent, old)
+	if err != nil && !errors.Is(err, rf.ErrNoticeBusy) && e.ctx.Err() == nil {
+		e.log.Info("announce: not played: "+err.Error(), "mode", name)
+	}
 }

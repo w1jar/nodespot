@@ -183,8 +183,10 @@ type Engine struct {
 	// published (see stepHat).
 	hatMu sync.Mutex
 	hat   struct {
-		ptt, cos, rx bool
-		modem        string
+		ptt, cos, rx, notLinked bool
+
+		modem string
+		over  hatOver // the radio's transmission (notlinked.go)
 		// rfAt is when EventRFQuality was last published for a call in
 		// progress; rfEnd the end of the last RF call handled.
 		rfAt, rfEnd time.Time
