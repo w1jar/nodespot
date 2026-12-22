@@ -38,9 +38,9 @@ func (e *Endpoint) SetTap(f func(TapEvent)) {
 
 // NetTapEvent is a copy of what a network sent to the radio on one call: a
 // voice frame, or the end of the call. Only frames that came from a real
-// network as they are are copied: a DMR network (BrandMeister, TGIF, DMR+) on
-// a DMR hat, the YSF or NXDN mode on a YSF or NXDN hat, or a YSF or NXDN
-// reflector's calls through a Reflector to a DMR hat (Mode is then the
+// network as they are are copied: a DMR network (BrandMeister, TGIF, DMR+),
+// the YSF or NXDN mode on a YSF or NXDN hat, or a YSF or NXDN
+// reflector's calls through a Reflector to another hat (Mode is then the
 // reflector's mode, Src its callsign and SrcID the caller's NXDN ID, 0 on
 // YSF: never the DMR ID the Reflector maps it to). Never audio the node
 // encoded itself (the Bridge, announcements, test tones). A parrot's playback
@@ -176,7 +176,7 @@ func (e *Endpoint) airHeader(m mode.FrameMode, orig, h network.CallHeader) netwo
 	}
 	if a.ShowRoom && !h.Private && h.TG == ctl.BeaconTalkTG {
 		if t := m.Status().Target; t != nil {
-			if id, err := strconv.ParseUint(strings.TrimSpace(t.ID), 10, 32); err == nil && id != 0 {
+			if id, err := strconv.ParseUint(strings.TrimSpace(t.ID), 10, 32); err == nil && id != 0 && fitsRadio(m, uint32(id)) {
 				h.TG = uint32(id)
 			}
 		}
@@ -205,11 +205,21 @@ func (e *Endpoint) radioHeardBack(m mode.FrameMode, h network.CallHeader) bool {
 		c := StationCall(h.Src)
 		return c != "" && c == e.radioCall
 	}
-	if _, repacked := unshared(m).(*Reflector); repacked {
-		return false // SrcID is a DMR ID here, and the NXDN ID is not the radio's
-	}
-	if h.SrcID == 0 || h.SrcID != e.radioSrc {
-		return false
+	switch r := unshared(m).(type) {
+	case *Reflector:
+		return false // SrcID is the radio's side here, and the reflector's ID is not the radio's
+	case *Readdress:
+		if r.c.Air.Calls {
+			if c := StationCall(h.Src); c == "" || c != e.radioCall {
+				return false
+			}
+		} else if h.LoopExempt || h.SrcID == 0 || h.SrcID != e.radioSrc {
+			return false // LoopExempt: the node's ID, for a caller with none
+		}
+	default:
+		if h.SrcID == 0 || h.SrcID != e.radioSrc {
+			return false
+		}
 	}
 	if mode.BaseOf(m.Name()) == mode.Beacon {
 		// QSO One puts the radio's own ID on its app users' calls too: an echo
@@ -220,21 +230,29 @@ func (e *Endpoint) radioHeardBack(m mode.FrameMode, h network.CallHeader) bool {
 }
 
 // stationHdr is the header h of a call on m as the leveler names its talker:
-// as it is, but for a Reflector call, whose SrcID is a DMR ID (or the node's
-// own when the caller has none), it is the caller's ID on the YSF or NXDN side
-// (CallHeader.OrigID; 0 on YSF), so the station is the original one.
+// as it is, but for a Reflector call, whose SrcID is an ID of the radio's
+// side (or the node's own when the caller has none), it is the caller's ID on
+// the reflector's side (CallHeader.OrigID; 0 on YSF), and for a Readdress
+// call to an NXDN radio it is the caller's DMR ID, so the station is the
+// original one.
 func stationHdr(m mode.FrameMode, h network.CallHeader) network.CallHeader {
-	if _, repacked := unshared(m).(*Reflector); repacked {
+	switch r := unshared(m).(type) {
+	case *Reflector:
 		h.SrcID = h.OrigID
+	case *Readdress:
+		if r.c.Air.OwnIDs {
+			h.SrcID = h.OrigID
+		}
 	}
 	return h
 }
 
 // netTapped reports whether the network call h on mode m is copied to the net
-// tap: a real station's call passed through as it is: m is a DMR network on a DMR hat, the YSF or
+// tap: a real station's call passed through as it is: m is a DMR network on a hat with the same frames, the YSF or
 // NXDN mode on a YSF or NXDN hat, or a Reflector, which carries a YSF or NXDN
-// reflector's real AMBE+2 frames to a DMR hat as a DMR call (not the Bridge,
-// which carries the node's own audio). The Parrot mode's playback (rf.Parrot)
+// reflector's real AMBE+2 frames to a radio of another mode (a Bridge, which
+// carries the node's own audio, has none of these modes on a radio with
+// AMBE+2 frames). The Parrot mode's playback (rf.Parrot)
 // is copied too, marked Echo (see parrotCall); its recording phase is an RF call, never
 // tapped here. A call to the DMR echo talkgroup
 // or to a target named like a parrot (YSF reflector 22022, NXDN talkgroup 10)
@@ -333,7 +351,7 @@ type FollowDone struct {
 }
 
 // LevelFollow levels the network calls the net tap sees, but a Bridge's (see
-// SetLeveler): the calls of a DMR network on a DMR hat, the YSF or NXDN mode on
+// SetLeveler): the calls of a DMR network, the YSF or NXDN mode on
 // a YSF or NXDN hat, or a Reflector's. It is one loop with two parts, run in
 // the endpoint for every frame it writes (Follower):
 //
@@ -487,4 +505,10 @@ func (e *Endpoint) holdEnd(s *slot, now time.Time, why string) {
 		s.heldFor = now.Sub(s.holdStart)
 	}
 	e.log.Debug("rf: held call released", "slot", s.n, "src", s.netHdr.SrcID, "why", why, "held", s.heldFor.Round(time.Millisecond), "frames", len(s.pre))
+}
+
+// fitsRadio reports whether the radio m is linked to can be sent talkgroup tg.
+func fitsRadio(m mode.FrameMode, tg uint32) bool {
+	r, ok := unshared(m).(*Readdress)
+	return !ok || r.c.Air.fitTG(tg, r.c.TalkTG) == tg
 }

@@ -142,8 +142,8 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"ysf experimental", MMDVMConfig{HatMode: "ysf", ExperimentalModes: true, Duplex: bp(false)}, ""},
 		{"p25 experimental", MMDVMConfig{HatMode: "p25", ExperimentalModes: true}, ""},
 		{"unknown hat", MMDVMConfig{HatMode: "pocsag", ExperimentalModes: true}, "hat mode"},
-		{"dstar hat", MMDVMConfig{HatMode: HatDStar, ExperimentalModes: true}, ""},
-		{"dstar hat not experimental", MMDVMConfig{HatMode: HatDStar}, "xperimental"},
+		{"dstar hat", MMDVMConfig{HatMode: HatDStar, ExperimentalModes: true}, "D-Star hat mode is not available"},
+		{"ysf hat not experimental", MMDVMConfig{HatMode: HatYSF}, "xperimental"},
 		{"nac", MMDVMConfig{P25NAC: ip(4096)}, "NAC"},
 		{"ran", MMDVMConfig{NXDNRAN: ip(64)}, "RAN"},
 		{"call gap set", MMDVMConfig{CallGapMs: ip(0), RadioDelayMs: ip(3000)}, ""},
@@ -221,8 +221,10 @@ func TestMMDVMTXOff(t *testing.T) {
 		{"no DMR ID", MMDVMConfig{RXFreqHz: 441000000}, Station{Callsign: "N0CALL"}, TXOffDMRID},
 		{"hold", MMDVMConfig{RXFreqHz: 441000000, TXHold: true}, st, TXOffHold},
 		{"power 0", MMDVMConfig{RXFreqHz: 441000000, RFPower: &zero}, st, TXOffPower0},
-		{"hat mode", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatP25, ExperimentalModes: true}, st, TXOffHatMode},
-		{"dstar hat receive only", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatDStar, ExperimentalModes: true}, st, TXOffHatMode},
+		{"hat mode", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatP25, ExperimentalModes: true}, st, ""},
+		{"hat mode, no callsign", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatYSF, ExperimentalModes: true}, Station{DMRID: 1234567}, TXOffCallsign},
+		{"hat mode, hold", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatNXDN, ExperimentalModes: true, TXHold: true}, st, TXOffHold},
+		{"hat mode, power 0", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatYSF, ExperimentalModes: true, RFPower: &zero}, st, TXOffPower0},
 	} {
 		if got := tc.m.ResolvedFor(tc.st).TXOff; got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
@@ -388,7 +390,8 @@ func TestModemInfoTransmit(t *testing.T) {
 		{"restore hold", MMDVMConfig{RXFreqHz: 441000000, TXHold: true}, false},
 		{"RF power 0", MMDVMConfig{RXFreqHz: 441000000, RFPower: ip(0)}, false},
 		{"no frequency", MMDVMConfig{}, false},
-		{"hat mode, transmit inhibited", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatYSF, ExperimentalModes: true, Duplex: bp(false)}, false},
+		{"hat mode", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatYSF, ExperimentalModes: true, Duplex: bp(false)}, true},
+		{"hat mode, RF power 0", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatYSF, ExperimentalModes: true, RFPower: ip(0)}, false},
 	} {
 		m := &testModem{st: radio.ModemStatus{Open: true, DuplexCapable: true, Duplex: true}}
 		mi := mmdvmEngineWith(t, m, nil, &tc.m).ModemInfo()

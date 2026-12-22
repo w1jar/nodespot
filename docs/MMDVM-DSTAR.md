@@ -1,7 +1,13 @@
 # MMDVM hat: D-Star
 
-Status: implemented in software, **not tested on the air and not tried
-against a real reflector**, disabled by default. It was written without a
+Status: **the D-Star hat mode is off in 1.8.** It is not offered in the web
+app, the node refuses it on save, and a node saved with it runs the hat as DMR
+and logs a warning. The code stays in place for a later version, and the
+sections below describe it as built. The **D-Star mode** itself can be used in
+1.8 from the browser, with an AMBE-3000 chip.
+
+Both are implemented in software, **not tested on the air and not tried
+against a real reflector or a real chip**. The hat mode was written without a
 D-Star radio, from the MMDVM serial protocol and the reflector protocols.
 This page says what was built, what the tests prove, what they do not, and
 how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
@@ -35,8 +41,8 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   data, 12 bytes every 20 ms) go to the reflector as they are, and the other
   way. **nodespot** has no software D-Star vocoder, so the D-Star mode needs
   no vocoder and cannot reach anything but a D-Star radio: no AllStar,
-  EchoLink, parrot or other mode reaches D-Star, and D-Star reaches no other
-  radio.
+  EchoLink or other mode reaches D-Star, and D-Star reaches no other radio. The
+  exception is the Parrot, which replays the radio's own frames as they came.
 - **With an AMBE-3000 chip** (the experimental AMBE vocoder setting: a USB
   stick or an AMBEserver) the D-Star mode also codes audio: the browser's
   Listen plays the reflector's calls, and the browser's PTT sends D-Star
@@ -103,21 +109,16 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   when the watchdog's new login succeeds: the call keyed on the old link
   does not go on over the new one; the next key-up does, and is refused
   (`readonly`) if the new login only allows receiving.
-- **Receive only for now, like the other non-DMR hat modes.** Calls from the
-  radio go to the reflector; reflector calls are not sent to the radio (the
-  modem card says why: transmit is off for this hat mode). The transmit path
-  exists and is tested against the fake modem only.
+- **Both directions, not tested on the air.** Calls from the radio go to the
+  reflector and reflector calls go to the radio, once the callsign, DMR ID and
+  frequencies are set and the RF power is above 0. The transmit path is tested
+  against the fake modem only: start at the lowest RF power into a dummy load.
 
 ## How to turn it on
 
-1. **Settings, Station, Radio**, MMDVM hat card: tick **Experimental
-   modes** under **Hat mode**, choose **D-Star**, set the receive frequency
-   and press **Save**. Without the checkbox the hat mode is refused. The
-   setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`:
-
-   ```json
-   "mmdvm": { "hatMode": "dstar", "experimentalModes": true, "rxFreqHz": 441000000 }
-   ```
+1. The hat mode cannot be turned on in 1.8, also not in `node.json`. Steps 2
+   and 3 are enough for the browser with an AMBE-3000 chip; step 4 is for the
+   hat mode, once it is back.
 2. Add the **D-Star** mode in the Dashboard's mode row, check the callsign
    (required, at most 7 characters) and, under advanced, the **Node module**
    (default B: the module letter of the node's own "repeater" callsign).
@@ -300,14 +301,17 @@ emulator's silence was tried), audio over the air, and transmit.
 
 ## How to test it
 
-1. With a D-Star radio near the hat, enable the mode as above and link a
+The radio steps wait for the hat mode, which is off in 1.8.
+
+1. With a D-Star radio near the hat, enable the mode and link a
    quiet reflector module, or an echo module if it has one. For a REF
    reflector, note the access the Dashboard shows after the link
    (`read/write` or `receive only`) and any refusal it reports.
 2. Key up. The log should show the call; the reflector's dashboard should show
    your callsign. If not, the log says why the call was refused.
-3. Report what the log shows. Transmit to the radio stays off until receive is
-   confirmed.
+3. Transmit: set the lowest RF power, use a dummy load, and have someone key
+   the reflector. The radio should show the caller and play the audio.
+4. Report what the log shows.
 
 ### The AMBE-3000 chip's log lines
 
@@ -333,4 +337,3 @@ happens, with its timings.
 
 - Link and unlink from the radio (UR commands), late entry, slow data
   (messages, GPS) checks.
-- Transmit to the radio.

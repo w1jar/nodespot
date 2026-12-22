@@ -61,11 +61,10 @@ type AirEvent struct {
 }
 
 // AirReporter is a digital radio that knows when its audio is on the air
-// (the MMDVM driver on a DMR hat). SetAirFunc sets f to receive its
+// (the MMDVM driver). SetAirFunc sets f to receive its
 // AirEvents; f is called from the radio's own goroutine, never while one of
 // the radio's methods runs, and must return quickly. ReportsAir is false when
-// this radio cannot tell (a hat mode with no per-call bookkeeping): the caller
-// then reports from what it sends.
+// this radio cannot tell: the caller then reports from what it sends.
 type AirReporter interface {
 	SetAirFunc(f func(AirEvent))
 	ReportsAir() bool

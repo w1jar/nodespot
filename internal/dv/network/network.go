@@ -71,9 +71,11 @@ type CallHeader struct {
 	// call that carries the node's ID because the talker had none).
 	LoopExempt bool
 	// OrigID is the caller's ID on the YSF or NXDN side of a reflector call
-	// passed to a DMR radio (xmode.FromReflector): SrcID is then a DMR ID, or
-	// the node's own when the caller has none. 0 when there is none (YSF has
-	// no IDs) or for any other call.
+	// passed to a radio of another mode (xmode.FromReflector): SrcID is then an
+	// ID of the radio's mode, or the node's own when the caller has none. On a
+	// DMR network's call to an NXDN radio it is the caller's DMR ID
+	// (rf.Readdress). 0 when there is none (YSF has no IDs) or for any other
+	// call.
 	OrigID uint32
 	// Suffix is the D-Star caller's 4-character MY suffix ("" when none).
 	Suffix string

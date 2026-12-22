@@ -55,6 +55,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/network/p25"
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -98,7 +99,8 @@ type Config struct {
 	// SimplexSlot is the slot number of a one-slot radio (default 2).
 	SimplexSlot int
 	// Codec is the codec of the frames the radio carries: network.CodecAMBE
-	// (the zero value: DMR, YSF DN, NXDN) or network.CodecIMBE (P25). A
+	// (the zero value: DMR, YSF DN, NXDN), network.CodecIMBE (P25) or
+	// network.CodecDStar. A
 	// mode linked to a slot must carry the same codec, and network frames
 	// of the other codec (YSF Voice FR) are dropped with a log line.
 	Codec network.Codec
@@ -940,7 +942,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
 	e.discardPre(s)
 	s.netCut, s.netStalled, s.txCall, s.txFrames, s.foreign = false, false, 0, 0, 0
-	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
+	s.netTapOn = e.netTap != nil && e.cfg.Codec == network.CodecAMBE && netTapped(s.m, h) // the tap reads AMBE+2
 	s.hold, s.holdStart, s.heldFor, s.spoke, s.aired = false, time.Time{}, 0, false, false
 	s.fol, s.gm, s.folDone = nil, nil, false
 	// A call of another station is followed: it starts at its remembered
@@ -963,16 +965,22 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 }
 
 func codecName(c network.Codec) string {
-	if c == network.CodecIMBE {
+	switch c {
+	case network.CodecIMBE:
 		return "IMBE"
+	case network.CodecDStar:
+		return "D-Star"
 	}
 	return "AMBE+2"
 }
 
 // frameLen is the frame size of a codec in bytes.
 func frameLen(c network.Codec) int {
-	if c == network.CodecIMBE {
+	switch c {
+	case network.CodecIMBE:
 		return p25.IMBELen
+	case network.CodecDStar:
+		return dstar.FrameLen
 	}
 	return dmr.AMBELen
 }
@@ -1279,8 +1287,12 @@ func (e *Endpoint) fill(s *slot, now time.Time) {
 
 // silence is the codec's silence frame.
 func (e *Endpoint) silence() []byte {
-	if e.cfg.Codec == network.CodecIMBE {
+	switch e.cfg.Codec {
+	case network.CodecIMBE:
 		return p25.IMBESilence[:]
+	case network.CodecDStar:
+		f := dstar.NullFrame(1) // filler slow data: the hat puts the sync where it belongs
+		return f[:]
 	}
 	return dmr.SilenceAMBE[:]
 }
@@ -1348,10 +1360,7 @@ func (e *Endpoint) notice(slotN int, src, dst uint32) error {
 		return err
 	}
 	e.txAt = now
-	silence := dmr.SilenceAMBE[:]
-	if e.cfg.Codec == network.CodecIMBE {
-		silence = p25.IMBESilence[:]
-	}
+	silence := e.silence()
 	for range noticeFrames {
 		if err := e.r.WriteVoice(network.VoiceFrame{Call: h.Call, Codec: e.cfg.Codec, Data: silence}); err != nil {
 			s.st.Errors++

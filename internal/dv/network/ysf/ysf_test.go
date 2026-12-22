@@ -350,6 +350,35 @@ func TestRXCall(t *testing.T) {
 	}
 }
 
+// A V/D mode 1 frame carries the same AMBE as DN with another FEC: its five
+// voice frames come through like those of a DN frame.
+func TestRXVDMode1(t *testing.T) {
+	_, ref, s := start(t)
+	s.wait(t, loginIs(ctl.LoginOK, ""), waitLong)
+	ref.send(headerPacket(air.FIHeader, "N0CALL", false))
+	h := s.wait(t, kind("header"), waitLong).h
+	for n := 0; n < 2; n++ {
+		p := refPacket("NETSRC", false, uint8(n+1))
+		fr := p[hdrLen:]
+		air.FICH{FI: air.FICommunications, CS: 2, FN: uint8(n), FT: 6, DT: air.DTVDMode1}.Encode(fr)
+		for j := 0; j < 5; j++ {
+			air.WriteVD1VCH(fr, j, ambe(n*5+j))
+		}
+		ref.send(p)
+	}
+	for i := 0; i < 10; i++ {
+		f := s.wait(t, kind("voice"), waitLong).f
+		want := ambe(i)
+		if f.Call != h.Call || f.Seq != uint32(i) || !bytes.Equal(f.Data, want[:]) {
+			t.Fatalf("frame %d: %+v want %x", i, f, want)
+		}
+	}
+	ref.send(headerPacket(air.FITerminator, "N0CALL", true))
+	if e := s.wait(t, kind("end"), waitLong); e.call != h.Call {
+		t.Fatalf("end %d", e.call)
+	}
+}
+
 func TestRXLostEnd(t *testing.T) {
 	_, ref, s := start(t)
 	s.wait(t, loginIs(ctl.LoginOK, ""), waitLong)

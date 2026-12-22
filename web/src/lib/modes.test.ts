@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, MODE_ORDER } from './modes.ts';
+import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, parrotPassthrough, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, MODE_ORDER } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus, ModeStatus, ModeField } from './types';
 
 const bm: ModeInfo = {
@@ -623,30 +623,20 @@ test('vocoderInstallText: says what waits with an MMDVM hat', () => {
     assert.match(t, /ASL, EchoLink, P25 or M17 wait until it finishes/);
     assert.doesNotMatch(t, /have no voice/);
   }
-  for (const hat of ['ysf', 'nxdn', 'p25']) assert.equal(vocoderInstallText('mmdvm', hat), "Installing the AMBE vocoder. This can take a few minutes. Calls in the hat's own mode don't need it.");
+  for (const hat of ['ysf', 'nxdn']) assert.match(vocoderInstallText('mmdvm', hat), /calls between the radio and ASL, EchoLink, P25 or M17 wait/, hat);
+  assert.match(vocoderInstallText('mmdvm', 'p25'), /calls between the radio and BrandMeister, TGIF, Beacon, DMR\+, YSF or NXDN wait/);
 });
 
-test('parrot codec options: on a DMR hat plain is a passthrough, the rest keep their labels', () => {
-  const label = (l: { value: string; label: string }[], v: string) => l.find((o) => o.value === v)?.label;
-  for (const [preset, hat] of [['mmdvm', undefined], ['mmdvm', ''], ['mmdvm', 'dmr'], [' MMDVM ', 'dmr']] as const) {
-    const o = echoCodecOptions(preset, hat);
-    assert.equal(label(o, 'plain'), 'DMR passthrough (as received)', `${preset} ${hat}`);
-    assert.deepEqual(o.map((x) => x.value), ['plain', 'ambe', 'imbe', 'codec2', 'gsm', 'ulaw']);
-    assert.equal(label(o, 'ambe'), 'AMBE (DMR, YSF, NXDN)');
-    assert.equal(label(o, 'ulaw'), 'µ-law (ASL)');
-  }
-  for (const [preset, hat] of [[undefined, undefined], ['shari', 'dmr'], ['mmdvm', 'ysf'], ['mmdvm', 'nxdn'], ['mmdvm', 'p25']] as const) {
-    assert.equal(label(echoCodecOptions(preset, hat), 'plain'), 'Plain (no codec)', `${preset} ${hat}`);
-    assert.equal(parrotOnDMRHat(preset, hat), false);
-  }
+test('parrot on a hat: a passthrough named for the hat mode, no codec choice', () => {
+  for (const [preset, hat, text] of [['mmdvm', undefined, 'DMR (passthrough)'], ['mmdvm', '', 'DMR (passthrough)'], [' MMDVM ', 'dmr', 'DMR (passthrough)'],
+    ['mmdvm', 'ysf', 'YSF (passthrough)'], ['mmdvm', 'nxdn', 'NXDN (passthrough)'], ['mmdvm', 'p25', 'P25 (passthrough)'], ['mmdvm', 'dstar', 'D-Star (passthrough)'],
+    [undefined, undefined, ''], ['shari', 'dmr', ''], ['usb', 'ysf', '']] as const) assert.equal(parrotPassthrough(preset, hat), text, `${preset} ${hat}`);
 });
 
-test('needsVocoder on a DMR hat: the Parrot needs it only with a codec other than plain', () => {
+test('needsVocoder: the Parrot on a hat does not need it, on an analog radio the node says', () => {
   const off = { installed: false, active: false } as never;
-  const plain = { name: 'echotest', needsAmbe: false, hatVocoder: false } as ModeInfo;
-  const gsm = { name: 'echotest', needsAmbe: true, hatVocoder: true } as ModeInfo;
-  assert.equal(needsVocoder(plain, off, 'mmdvm'), false);
-  assert.equal(needsVocoder(gsm, off, 'mmdvm'), true);
+  assert.equal(needsVocoder({ name: 'echotest' } as ModeInfo, off, 'mmdvm'), false);
+  assert.equal(needsVocoder({ name: 'echotest', needsAmbe: true } as ModeInfo, off, 'shari'), true);
 });
 
 test('isAnalogRadio: a present sound-chip radio, not a hat', () => {

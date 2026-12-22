@@ -14,7 +14,7 @@
   import { wantsAutosetFocus } from '../../lib/tuning';
   import { AGC_DEFAULTS, AGC_FIELDS, AGC_TARGET_FIELDS, AUDIO_ADV_KEYS, GAIN_FIELDS, audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, sa818EmphasisOn, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
-  import { BRIDGE_GROUPS, DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, PASS_GROUPS, fixedLevelText, groupsLabel, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, totalWithVolume, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
+  import { DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, fixedLevelText, groupsLabel, hatGroups, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, totalWithVolume, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
   import type { Direction, LevelSnapshot, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
   import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_LEVELER_NO_VOCODER, HAT_OUT_HELP, HAT_OUT_LABEL, HAT_SAMPLE_HELP, HAT_SAMPLE_LABEL, HAT_TARGET_HELP, HAT_TARGET_LABEL, levelerTargetOf, sampleDisabledReason, targetDisabledReason } from '../../lib/hatlevel';
@@ -46,9 +46,9 @@
   // A hat: the radio's calls pass as digital frames, so there is no sound chip, no test tone and no guided test.
   const hat = $derived(inp?.hat);
   const isHat = $derived(mmdvm || !!hat);
-  // In DMR hat mode the AGC and static gains apply to the calls the hat bridges through the software AMBE vocoder (AllStar, EchoLink, P25, M17).
-  const dmrHat = $derived(!saved?.radio.mmdvm?.experimentalModes || !saved.radio.mmdvm.hatMode || saved.radio.mmdvm.hatMode === 'dmr');
-  const agcShown = $derived(!isHat || dmrHat);
+  // On a hat the AGC and static gains apply to the calls the node bridges as audio (AllStar, EchoLink, P25, M17; on a P25 hat every mode but P25).
+  const hatMode = $derived((saved?.radio.mmdvm?.experimentalModes && saved.radio.mmdvm.hatMode) || 'dmr');
+  const dmrHat = $derived(hatMode === 'dmr');
   // The static gain fields not used as a slider of the sound chip.
   const gainFields = $derived(isHat ? GAIN_FIELDS : GAIN_FIELDS.filter((f) => (f.key === 'rxGainDb' ? capture : playback)));
   const advFields = $derived([...gainFields, ...AGC_FIELDS.filter((f) => !AGC_TARGET_FIELDS.includes(f))]);
@@ -56,8 +56,8 @@
   const echoActive = $derived(app.node?.active === 'echotest');
 
   // Each row is titled by the groups of its modes that are set up, and left out when none is.
-  const passLabel = $derived(groupsLabel(PASS_GROUPS, app.modes));
-  const bridgeLabel = $derived(groupsLabel(BRIDGE_GROUPS, app.modes));
+  const passLabel = $derived(groupsLabel(hatGroups(hatMode).pass, app.modes));
+  const bridgeLabel = $derived(groupsLabel(hatGroups(hatMode).bridge, app.modes));
   const showPass = $derived(isHat && !!passLabel);
   const showBridge = $derived(isHat ? !!bridgeLabel : true);
   const bridgeTitle = $derived(isHat ? bridgeLabel : 'All modes');
@@ -502,39 +502,35 @@
             </fieldset>
           {/if}
 
-          {#if agcShown}
-            <fieldset class="space-y-3" data-testid="au-agc">
-              <legend class="text-sm font-semibold">AGC</legend>
-              <p class="text-xs text-muted">Evens out loud and quiet stations to a target speech level, each way. It works on audio: {isHat ? 'on a hat, the calls bridged through the software AMBE vocoder (AllStar, EchoLink, P25 and M17), not the DMR network calls, which pass as digital frames.' : 'every call through an analog radio, in any mode, including DMR+, YSF and the other digital modes decoded by the software AMBE vocoder.'} Both are on by default.</p>
-              {#each [{ key: 'radioAgc', label: 'Your radio on the network' }, { key: 'modeAgc', label: 'Network on your radio' }] as row (row.key)}
-                {@const on = (adv[row.key] as boolean | undefined) ?? AGC_DEFAULTS[row.key as 'radioAgc' | 'modeAgc']}
-                <SwitchRow label={row.label} checked={on} testid="au-{row.key}" onchange={(v) => (adv[row.key] = v)} />
-              {/each}
-            </fieldset>
+          <fieldset class="space-y-3" data-testid="au-agc">
+            <legend class="text-sm font-semibold">AGC</legend>
+            <p class="text-xs text-muted">Evens out loud and quiet stations to a target speech level, each way. It works on audio: {isHat ? (hatMode === 'p25' ? 'on this hat, the calls of every mode but P25, whose calls pass as digital frames.' : 'on a hat, the calls of AllStar, EchoLink, P25 and M17, not those of the DMR networks, YSF and NXDN, which pass as digital frames.') : 'every call through an analog radio, in any mode, including DMR+, YSF and the other digital modes decoded by the software AMBE vocoder.'} Both are on by default.</p>
+            {#each [{ key: 'radioAgc', label: 'Your radio on the network' }, { key: 'modeAgc', label: 'Network on your radio' }] as row (row.key)}
+              {@const on = (adv[row.key] as boolean | undefined) ?? AGC_DEFAULTS[row.key as 'radioAgc' | 'modeAgc']}
+              <SwitchRow label={row.label} checked={on} testid="au-{row.key}" onchange={(v) => (adv[row.key] = v)} />
+            {/each}
+          </fieldset>
 
-            <fieldset class="space-y-3" data-testid="au-fixed">
-              <legend class="text-sm font-semibold">Use one fixed level in every mode</legend>
-              <p class="text-xs text-muted">Instead of the target the node picks for each mode. The slider for that direction is then off. Targets are -40 to -6 dBFS; empty is -22.</p>
-              {#each [{ dir: 'rx' as Direction, label: 'Your radio on the network', f: AGC_TARGET_FIELDS[0]! }, { dir: 'tx' as Direction, label: 'Network on your radio', f: AGC_TARGET_FIELDS[1]! }] as row (row.dir)}
-                <div class="grid items-center gap-2 sm:grid-cols-[1fr_12rem]">
-                  <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={fixedOn[row.dir]} onchange={(e) => fixedToggle(row.dir, e.currentTarget.checked)} data-testid="au-fixed-{row.dir}" /><span>{row.label}</span></label>
-                  <div class="flex items-center gap-2">
-                    <label class="sr-only" for="au-{row.f.key}">{row.label}, fixed level (dBFS)</label>
-                    <input id="au-{row.f.key}" class="input tabular-nums" type="number" inputmode="numeric" min={row.f.min} max={row.f.max} step={row.f.step} disabled={!fixedOn[row.dir]} bind:value={adv[row.f.key] as number | undefined} placeholder={String(row.f.def)} aria-invalid={!!fieldError(row.f, adv[row.f.key])} />
-                    <span class="shrink-0 text-xs text-muted">dBFS</span>
-                  </div>
+          <fieldset class="space-y-3" data-testid="au-fixed">
+            <legend class="text-sm font-semibold">Use one fixed level in every mode</legend>
+            <p class="text-xs text-muted">Instead of the target the node picks for each mode. The slider for that direction is then off. Targets are -40 to -6 dBFS; empty is -22.</p>
+            {#each [{ dir: 'rx' as Direction, label: 'Your radio on the network', f: AGC_TARGET_FIELDS[0]! }, { dir: 'tx' as Direction, label: 'Network on your radio', f: AGC_TARGET_FIELDS[1]! }] as row (row.dir)}
+              <div class="grid items-center gap-2 sm:grid-cols-[1fr_12rem]">
+                <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={fixedOn[row.dir]} onchange={(e) => fixedToggle(row.dir, e.currentTarget.checked)} data-testid="au-fixed-{row.dir}" /><span>{row.label}</span></label>
+                <div class="flex items-center gap-2">
+                  <label class="sr-only" for="au-{row.f.key}">{row.label}, fixed level (dBFS)</label>
+                  <input id="au-{row.f.key}" class="input tabular-nums" type="number" inputmode="numeric" min={row.f.min} max={row.f.max} step={row.f.step} disabled={!fixedOn[row.dir]} bind:value={adv[row.f.key] as number | undefined} placeholder={String(row.f.def)} aria-invalid={!!fieldError(row.f, adv[row.f.key])} />
+                  <span class="shrink-0 text-xs text-muted">dBFS</span>
                 </div>
-              {/each}
-            </fieldset>
-          {/if}
+              </div>
+            {/each}
+          </fieldset>
 
-          {#if agcShown}
-            <fieldset class="space-y-3">
-              <legend class="text-sm font-semibold">Gain</legend>
-              <p class="text-xs text-muted">Fixed gain and the AGC's limit. The defaults suit most radios.</p>
-              <div class="grid gap-3 sm:grid-cols-2">{#each advFields as f (f.key)}{@render num(f, adv, 'au')}{/each}</div>
-            </fieldset>
-          {/if}
+          <fieldset class="space-y-3">
+            <legend class="text-sm font-semibold">Gain</legend>
+            <p class="text-xs text-muted">Fixed gain and the AGC's limit. The defaults suit most radios.</p>
+            <div class="grid gap-3 sm:grid-cols-2">{#each advFields as f (f.key)}{@render num(f, adv, 'au')}{/each}</div>
+          </fieldset>
 
           {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
           {@render saveRow(dirty, () => saved && setAdv(saved), busy)}

@@ -299,11 +299,11 @@ export interface ModeInfo {
   warnings?: string[];
   /** An MMDVM hat is fitted: the fields marked hatOnly apply. */
   hat?: boolean;
-  /** How a DMR radio on the hat reaches this mode: "DMR, repacked" for YSF and NXDN (RF calls go to the linked reflector), "DMR, via vocoder" for ASL and EchoLink, "DMR, transcoded" for P25 and M17 (the software AMBE vocoder). Absent otherwise. */
+  /** How the hat's radio reaches this mode, after the hat's name: "DMR, repacked" (the same voice frames in other calls), "DMR, via vocoder" for ASL and EchoLink, "DMR, transcoded" (two vocoders: P25 and M17; on a P25 hat the DMR networks, YSF, NXDN and M17). For the Parrot: the hat's name ("YSF"). Absent when the mode carries the radio's own calls or cannot take them. */
   radio?: string;
-  /** The quality warning for a DMR radio on P25 or M17 (the call passes two vocoders). Absent otherwise. */
+  /** The quality warning for a transcoded mode (the call passes two vocoders). Absent otherwise. */
   radioWarning?: string;
-  /** True when a DMR radio on the hat needs the software AMBE vocoder to use this mode (needsAmbe is set too). */
+  /** True when the radio on the hat needs the software AMBE vocoder to use this mode (needsAmbe is set too). */
   hatVocoder?: boolean;
   /** The mode has saved settings of its own. */
   saved?: boolean;
@@ -474,9 +474,9 @@ export interface ModemInfo {
   lastStatus?: string; reopens: number; naks: number; lastError?: string;
   /** True when a receive frequency is set and the node listens (simplex, slot 2). */
   receive?: boolean;
-  /** True when the node sends network calls over the hat (DMR hat with callsign, DMR ID and frequencies set, RF power above 0, no restore hold). */
+  /** True when the node sends network calls over the hat (callsign, DMR ID and frequencies set, RF power above 0, no restore hold). */
   transmit?: boolean;
-  /** Why it does not: "hatmode", "nofreq", "nocallsign", "nodmrid", "restore" or "power0". */
+  /** Why it does not: "nofreq", "nocallsign", "nodmrid", "restore" or "power0". */
   txOff?: string;
   /** Transmit is paused after a restore until the radio settings are saved. */
   txHold?: boolean;

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
@@ -209,5 +210,158 @@ func TestNextCallQueuedBehind(t *testing.T) {
 	}
 	if log := lb.String(); strings.Contains(log, "replaced") || strings.Contains(log, "reason=cut") {
 		t.Errorf("A was cut:\n%s", log)
+	}
+}
+
+// hatCall sends one whole call of n voice frames in a hat mode at once.
+func hatCall(t *testing.T, h *harness, hat byte, call uint64, n int) {
+	t.Helper()
+	hd := network.CallHeader{Call: call, Src: "N0CALL", SrcID: 1997, TG: 2002}
+	if hat == mmdvm.ModeP25 {
+		hd.SrcID = 1234567
+	}
+	if err := h.d.StartTX(hd); err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		f := network.VoiceFrame{Call: call, Seq: uint32(i), Codec: network.CodecAMBE, Data: ambeN(i)}
+		switch hat {
+		case mmdvm.ModeP25:
+			f.Codec, f.Data = network.CodecIMBE, imbeN(i)
+		case mmdvm.ModeDStar:
+			v := dstar.NullFrame(1)
+			f.Codec, f.Data = network.CodecDStar, v[:]
+		}
+		if err := h.d.WriteVoice(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.d.EndTX(2); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Every hat mode reports when its audio is on the air: a call handed over in
+// one go is off the air only once it has played, however fast it was written.
+func TestHatAirEvents(t *testing.T) {
+	const voice = 36 // 720 ms of voice frames, whole frames in every mode
+	for _, c := range []struct {
+		name string
+		hat  byte
+		long time.Duration // on the air, with header and terminator
+	}{
+		{"YSF", mmdvm.ModeYSF, 1000 * time.Millisecond},
+		{"NXDN", mmdvm.ModeNXDN, 880 * time.Millisecond},
+		{"P25", mmdvm.ModeP25, 735 * time.Millisecond},
+		{"D-Star", mmdvm.ModeDStar, 878 * time.Millisecond},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			const delay = 100 * time.Millisecond
+			h := start(t, fake.Options{AnyFrequency: true, AutoDrain: true, Space: 60}, func(s *mmdvm.Settings) {
+				s.Hat, s.Freq, s.P25NAC, s.RadioDelay = c.hat, rxFreq, mmdvm.DefaultP25NAC, delay
+			})
+			al := &airLog{}
+			h.d.SetAirFunc(al.add)
+			if !h.d.ReportsAir() {
+				t.Fatal("the driver does not report the air")
+			}
+			h.waitOpen()
+			t0 := time.Now()
+			hatCall(t, h, c.hat, 7, voice)
+			on, off := al.wait(t, radio.AirOn, 7), al.wait(t, radio.AirOff, 7)
+			if el := off.At.Sub(on.At); el < c.long-90*time.Millisecond || el > c.long+250*time.Millisecond {
+				t.Errorf("on the air for %v, want about %v", el, c.long)
+			}
+			if el := on.At.Sub(t0); el < delay || time.Since(t0) < c.long {
+				t.Errorf("on %v after the call was sent, want at least the radio delay", el)
+			}
+			if on.Slot != 2 || off.Slot != 2 || len(al.get()) != 2 {
+				t.Errorf("events %+v", al.get())
+			}
+		})
+	}
+}
+
+// A hat that still holds the call when the writes say it has played keeps it
+// on the air until it reports its buffer empty.
+func TestHatAirOffWaitsForTheHat(t *testing.T) {
+	h := start(t, fake.Options{AnyFrequency: true, Space: 20}, func(s *mmdvm.Settings) {
+		s.Hat, s.Freq, s.DrainWait = mmdvm.ModeYSF, rxFreq, time.Minute
+	})
+	al := &airLog{}
+	h.d.SetAirFunc(al.add)
+	h.waitOpen()
+	hatCall(t, h, mmdvm.ModeYSF, 1, 10) // 4 frames, 400 ms
+	al.wait(t, radio.AirOn, 1)
+	time.Sleep(700 * time.Millisecond)
+	if _, ok := al.find(radio.AirOff, 1); ok {
+		t.Fatal("off the air while the hat holds the call")
+	}
+	drained := time.Now()
+	h.m.DrainHat()
+	if off := al.wait(t, radio.AirOff, 1); off.At.Before(drained) {
+		t.Errorf("off the air %v before the hat was empty", drained.Sub(off.At))
+	}
+}
+
+// The call the hat has part of stays on the air until its terminator has
+// played when it is aborted; a call behind it that never got there reports
+// nothing.
+func TestHatAbortAirEvents(t *testing.T) {
+	h := start(t, fake.Options{AnyFrequency: true}, func(s *mmdvm.Settings) {
+		s.Hat, s.Freq, s.DrainWait = mmdvm.ModeYSF, rxFreq, time.Minute
+	})
+	al := &airLog{}
+	h.d.SetAirFunc(al.add)
+	h.waitOpen()
+	hatCall(t, h, mmdvm.ModeYSF, 1, 100) // 22 frames; the fake takes 9
+	hatCall(t, h, mmdvm.ModeYSF, 2, 5)
+	al.wait(t, radio.AirOn, 1)
+	h.waitModem(func(fake.State) bool { return h.ysfSent() >= 9 })
+	if err := h.d.AbortSlot(2); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if _, ok := al.find(radio.AirOff, 1); ok {
+		t.Fatal("off the air at the abort, before the hat played what it has")
+	}
+	sent := h.ysfSent()
+	h.m.DrainHat()
+	h.waitModem(func(fake.State) bool { return h.ysfSent() == sent+1 }) // the terminator
+	time.Sleep(20 * time.Millisecond)
+	if _, ok := al.find(radio.AirOff, 1); ok {
+		t.Fatal("off the air before the terminator has played")
+	}
+	h.m.DrainHat()
+	al.wait(t, radio.AirOff, 1)
+	if evs := al.get(); len(evs) != 2 {
+		t.Errorf("events %+v, want on and off of call 1 only", evs)
+	}
+}
+
+// Two calls in a row on a hat mode: the first goes off before the second
+// comes on, and a call dropped while part of it is queued is off at once.
+func TestHatAirEventsInOrder(t *testing.T) {
+	h := start(t, fake.Options{AnyFrequency: true}, func(s *mmdvm.Settings) {
+		s.Hat, s.Freq = mmdvm.ModeYSF, rxFreq
+	})
+	al := &airLog{}
+	h.d.SetAirFunc(al.add)
+	h.waitOpen()
+	hatCall(t, h, mmdvm.ModeYSF, 1, 10)
+	hatCall(t, h, mmdvm.ModeYSF, 2, 100) // 22 frames
+	h.waitModem(func(fake.State) bool { return h.ysfSent() == 9 })
+	h.m.DrainHat() // 9 more go to the hat, the rest stays queued
+	onB := al.wait(t, radio.AirOn, 2)
+	offA, ok := al.find(radio.AirOff, 1)
+	if !ok || onB.At.Before(offA.At) {
+		t.Errorf("A off at %v, B on at %v: %+v", offA.At, onB.At, al.get())
+	}
+	h.d.Abort()
+	t0 := time.Now()
+	al.wait(t, radio.AirOff, 2)
+	if el := time.Since(t0); el > 500*time.Millisecond {
+		t.Errorf("off %v after the abort of a 2 s call", el)
 	}
 }

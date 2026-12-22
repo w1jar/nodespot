@@ -57,7 +57,7 @@ type airState struct {
 
 // SetAirHandler sets f to be told when the network calls sent to the radio are
 // on the air and when they have finished playing (see AirEvent). With a radio
-// that knows its own playout (radio.AirReporter, the MMDVM driver on DMR)
+// that knows its own playout (radio.AirReporter, the MMDVM driver)
 // the events follow what it plays: AirOn when the first burst goes on the air
 // behind what the radio's buffer already holds, and AirOff when the terminator
 // has played out. With any other radio AirOn is when the transmission starts and AirOff when it

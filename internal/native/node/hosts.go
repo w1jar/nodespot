@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
-	"github.com/w1jar/nodespot/internal/native/mode/echotest"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
@@ -243,14 +242,11 @@ func (e *Engine) linkSlot(s int, in *instance, key *string, br *atomic.Pointer[r
 			fm = nil
 		}
 	}
-	have := fm != nil || bridge || parrot
+	have := fm != nil || bridge || parrot // Split is a DMR hat: no rf.Readdress
 	refl := fm != nil && e.reflectorRadio(in.name)
 	k := ""
 	if have {
 		k = fmt.Sprintf("split|%p|%t|%t|%t", in, refl, bridge, parrot)
-		if parrot {
-			k += "|" + echotest.CodecOf(in.settings)
-		}
 		if refl || bridge {
 			k += fmt.Sprintf("|%d", e.unlinkTG())
 		}

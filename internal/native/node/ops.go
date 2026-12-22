@@ -400,21 +400,22 @@ type ModeInfo struct {
 	// used on the mode, else 2). Both are empty for every other mode.
 	Slots []int `json:"slots,omitempty"`
 	Slot  int   `json:"slot,omitempty"`
-	// Radio says how a DMR radio on the hat reaches the mode, when it is
-	// not as it is: "DMR" for Parrot on a DMR hat (the frames are recorded
-	// and replayed as they came, with no vocoder; with another codec than
-	// plain it is "DMR, via vocoder", a transcoding test); "DMR, repacked" for YSF
-	// and NXDN on a DMR hat (a DMR call goes to the linked reflector and back, with no vocoder). Empty
-	// for every other mode.
-	// "DMR, via vocoder" for ASL and EchoLink, and "DMR, transcoded" for P25
-	// and M17: the radio's AMBE is decoded to audio with the software AMBE
-	// vocoder and the mode's audio is encoded back (see rf.Bridge).
+	// Radio says how the hat's radio reaches the mode, when it is not as it
+	// is; empty for every other mode. It starts with the hat's name, here a
+	// DMR hat's: "DMR, repacked" for a mode with the same voice frames in
+	// other calls (YSF and NXDN; the DMR networks on a YSF or NXDN hat), with
+	// no vocoder; "DMR, via vocoder" for ASL and EchoLink, and "DMR,
+	// transcoded" for a mode with other voice frames (P25 and M17; on a P25
+	// hat all but P25), where the radio's voice is decoded to audio and the
+	// mode's audio is encoded back (see rf.Bridge). For Parrot on any hat it
+	// is the hat's name alone ("DMR", "YSF", "NXDN", "P25"): the frames are
+	// recorded and replayed as they came.
 	Radio string `json:"radio,omitempty"`
-	// RadioWarning is the quality warning for a DMR radio on a mode that
-	// codes the audio again (P25, M17).
+	// RadioWarning is the quality warning for the radio on a mode that codes
+	// the audio again ("transcoded").
 	RadioWarning string `json:"radioWarning,omitempty"`
-	// HatVocoder says a DMR radio on the hat needs the software AMBE vocoder
-	// to use the mode (NeedsAmbe is then set too).
+	// HatVocoder says the hat's radio needs the software AMBE vocoder to use
+	// the mode (NeedsAmbe is then set too).
 	HatVocoder bool `json:"hatVocoder,omitempty"`
 	// Statics are the static talkgroups of the DMR+ mode, each on its slot
 	// (TS2 for all on a simplex hat); StaticsDuplex says the slots are real.
@@ -490,13 +491,10 @@ func (e *Engine) Modes() []ModeInfo {
 		mi.Warnings = sp.Warnings(env, s)
 		mi.Hat = env.Hat.Set
 		if env.Hat.Set {
-			mi.Radio, mi.RadioWarning = e.radioText(sp.Name, cfg)
-			mi.HatVocoder = e.bridgedRadio(sp.Name)
+			mi.Radio, mi.RadioWarning = e.radioText(sp.Name)
+			mi.HatVocoder = e.bridgeNeedsAMBE(sp.Name)
 			if e.parrotRadio(sp.Name) {
-				// Plain replays the frames as they came; any other codec
-				// is a transcoding test through the vocoder.
-				mi.HatVocoder = e.parrotVocoder(cfg)
-				mi.NeedsAmbe = mi.HatVocoder
+				mi.NeedsAmbe = false // the frames are replayed as they came, whatever codec is saved
 			}
 			if mi.HatVocoder {
 				mi.NeedsAmbe = true

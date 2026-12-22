@@ -191,7 +191,7 @@ func (e *Engine) levelCodecOf(name string) string {
 // parrotCodecOf is the Parrot's codec setting for the Parrot, "" for any other mode.
 func (e *Engine) parrotCodecOf(name string) string {
 	if name == mode.EchoTest {
-		return parrotCodec(e.cfg)
+		return e.parrotCodec(e.cfg)
 	}
 	return ""
 }

@@ -5,12 +5,13 @@ import (
 	"errors"
 	"log/slog"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/ctl"
+	imbecodec "github.com/w1jar/nodespot/internal/dv/imbe"
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/network/p25"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -18,10 +19,10 @@ import (
 
 // StartFailLimit is how many encodes in a row must fail at the start of a call
 // from the mode before the Bridge gives up on the call (the software AMBE
-// vocoder is not answering): no DMR call is keyed, rather than keying the
+// vocoder is not answering): no call is keyed, rather than keying the
 // radio on silence. A frame counts as encoded only when the vocoder coded it
 // (vocoder.EncodeChecked): the silence it puts in place of a frame it did not
-// answer in time is a failure. The DMR call starts with the first frame
+// answer in time is a failure. The radio's call starts with the first frame
 // coded. A failure later in a call is filled with silence.
 const StartFailLimit = 5
 
@@ -35,18 +36,23 @@ const (
 
 // BridgeConfig configures a Bridge.
 type BridgeConfig struct {
-	// Mode is the mode the radio reaches through audio: ASL, EchoLink, or P25
-	// or M17 (which code the audio to IMBE or Codec2 themselves). The mode
-	// is not a mode.FrameMode here: the Bridge uses its Send and Recv.
+	// Mode is the mode the radio reaches through audio: one with no voice
+	// frames (ASL, EchoLink), or one whose frames are not the radio's and
+	// which codes the audio itself (P25 and M17; on a P25 radio the DMR
+	// networks, YSF and NXDN). The mode is not used as a mode.FrameMode
+	// here: the Bridge uses its Send and Recv.
 	Mode mode.Mode
+	// Air is the radio.
+	Air HatAir
 	// AMBE is the software AMBE vocoder: it decodes the radio's frames to
-	// audio and encodes the mode's audio to frames.
+	// audio and encodes the mode's audio to frames. A P25 radio does not
+	// need it: the IMBE coder is built in.
 	AMBE vocoder.AMBE
 	// Slot is the DMR slot the mode's calls reach the radio on.
 	Slot int
 	// UnlinkTG is the talkgroup a private call to unlinks the mode (0 takes
 	// DefaultUnlinkTG). A group call to it links the target of that number
-	// like any other.
+	// like any other, unless Air.GroupUnlink.
 	UnlinkTG uint32
 	// TalkTG is the talk-through talkgroup (0: none): a group call to it
 	// talks on what the mode is linked to now and never links (see
@@ -59,8 +65,8 @@ type BridgeConfig struct {
 	// Link links Mode to a target, Unlink drops the link. Both are needed.
 	Link   func(t mode.Target) error
 	Unlink func() error
-	// CallOf names a DMR ID's callsign ("" unknown), to report an RF call's
-	// talker when the radio sent only its ID (a DMR radio does);
+	// CallOf names the callsign of a radio's ID ("" unknown), to report an RF
+	// call's talker when the radio sent only its ID (all but a YSF radio do);
 	// IDOf is the reverse, for a call from the mode sent to the radio (0
 	// unknown: the talker's own ID, else StationID).
 	CallOf    func(id uint32) string
@@ -90,26 +96,26 @@ type BridgeConfig struct {
 	Logger *slog.Logger
 }
 
-// Bridge makes an audio mode usable from a DMR radio, by decoding the
-// radio's AMBE+2 frames to audio with the software AMBE vocoder and encoding
-// the mode's audio to AMBE+2 frames. It is a mode.FrameMode of codec AMBE, so
-// the RF endpoint links it to a slot like any DMR network; the mode itself is
-// not touched.
+// Bridge makes any mode usable from the hat's radio as audio, by decoding the
+// radio's voice frames (AMBE+2 with the software AMBE vocoder, or P25's IMBE)
+// and encoding the mode's audio to them. It is a mode.FrameMode of the
+// radio's codec, so the RF endpoint links it to a slot like a mode that
+// carries the frames; the mode itself is not touched.
 //
-// A DMR group call to talkgroup N dials the target numbered N (no prefix):
+// A group call to talkgroup N dials the target numbered N (no prefix):
 // the mode is linked to it first, unless it already is, and the call talks on
-// it. A private call to the unlink talkgroup unlinks the mode. Other private
-// calls and the echo test are not passed on.
+// it. A call with no talkgroup (a YSF radio sends none) talks on what is
+// linked. A private call to the unlink talkgroup unlinks the mode. Other
+// private calls and the echo test are not passed on.
 //
-// The other way, the mode's audio reaches the radio as a DMR group call on
+// The other way, the mode's audio reaches the radio as a group call on
 // Slot, to the talkgroup of the target the mode is linked to (the number
 // dialed to link it; see mode.ReceiveTG), whether it was linked from the
 // radio or elsewhere. A call from the mode starts
 // with its first audio frame and ends after a short gap, as the mode has no
 // call boundaries of its own for audio.
 //
-// With P25 and M17 the audio is coded a second time inside the mode (IMBE or
-// Codec2): the call passes through two vocoders, which loses audio quality.
+// A digital mode codes the audio a second time (IMBE, Codec2, AMBE): the call passes through two vocoders, which loses audio quality.
 // The Bridge does not know or care; the node warns the operator.
 //
 // The mode.Mode methods (Name, Status, Connect...) are the mode's own.
@@ -183,7 +189,7 @@ func (l Levels) normal() Levels {
 }
 
 type bridgeJob struct {
-	data []byte // an AMBE frame; nil ends the call
+	data []byte // a voice frame; nil ends the call
 	call uint64
 }
 
@@ -220,10 +226,12 @@ func (b *Bridge) levels() Levels {
 	return b.lv
 }
 
-// FrameCodec is AMBE+2: what the radio carries.
-func (b *Bridge) FrameCodec() (network.Codec, bool) { return network.CodecAMBE, true }
+// FrameCodec is what the radio carries.
+func (b *Bridge) FrameCodec() (network.Codec, bool) { return b.c.Air.Codec, true }
 
-// RecvFrames carries the mode's calls as DMR calls.
+func (b *Bridge) imbe() bool { return b.c.Air.Codec == network.CodecIMBE }
+
+// RecvFrames carries the mode's calls as the radio's.
 func (b *Bridge) RecvFrames() <-chan mode.FrameEvent { return b.out }
 
 // Linked is the target the mode is linked to, or "".
@@ -309,6 +317,7 @@ func (b *Bridge) txPump(ctx context.Context) {
 	agc := audio.NewAGC() // levels the radio's audio; reset at the end of each call
 	var offset float64    // the hat makeup gain of the call under way
 	newCall := true       // the next frame starts a call
+	var imbe *imbecodec.Decoder
 	for {
 		var j bridgeJob
 		select {
@@ -323,20 +332,29 @@ func (b *Bridge) txPump(ctx context.Context) {
 			newCall = true
 			continue
 		}
-		var f [vocoder.AMBEBytes]byte
-		copy(f[:], j.data)
-		pcm, err := b.c.AMBE.Decode(ctx, f)
-		if err != nil {
-			if ctx.Err() != nil {
-				return
+		var pcm [vocoder.PCMSamples]int16
+		if b.imbe() {
+			if newCall {
+				imbe = imbecodec.NewDecoder()
 			}
-			b.vocoderFailed("decode", err)
-			if errors.Is(err, vocoder.ErrPinned) {
-				// The chip codes the other timeslot's call: this one is not
-				// sent, rather than keying the network with dead air.
-				continue
+			f := [p25.IMBELen]byte(j.data)
+			pcm = imbe.Decode(&f)
+		} else {
+			var f [vocoder.AMBEBytes]byte
+			copy(f[:], j.data)
+			var err error
+			if pcm, err = b.c.AMBE.Decode(ctx, f); err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				b.vocoderFailed("decode", err)
+				if errors.Is(err, vocoder.ErrPinned) {
+					// The chip codes the other timeslot's call: this one is not
+					// sent, rather than keying the network with dead air.
+					continue
+				}
+				pcm = [vocoder.PCMSamples]int16{}
 			}
-			pcm = [vocoder.PCMSamples]int16{}
 		}
 		if now := b.c.Now(); next.After(now) {
 			select {
@@ -365,20 +383,21 @@ func (b *Bridge) txPump(ctx context.Context) {
 	}
 }
 
-// rxPump turns the mode's audio into DMR calls for the radio.
+// rxPump turns the mode's audio into calls for the radio.
 func (b *Bridge) rxPump(ctx context.Context) {
 	ch := b.c.Mode.Recv()
 	tick := time.NewTicker(audio.FrameDuration)
 	defer tick.Stop()
-	var call uint64 // the DMR call, 0 until the first frame is encoded
+	var call uint64 // the radio's call, 0 until the first frame is encoded
 	var last time.Time
 	var active bool       // audio is coming from the mode
-	var failed int        // consecutive encode failures before the DMR call started
+	var failed int        // consecutive encode failures before the call started
 	var firstErr error    // the first of them
 	var pending [][]byte  // the frames of those, to send as silence if the vocoder recovers
-	var abandoned bool    // the vocoder never answered at the start: no DMR call
+	var abandoned bool    // the vocoder never answered at the start: no call
 	var offset float64    // the hat makeup gain of the call under way
 	agc := audio.NewAGC() // levels the mode's audio; reset for each call
+	var imbe *imbecodec.Encoder
 	end := func() {
 		if call != 0 {
 			b.push(mode.FrameEvent{Kind: mode.FrameEnd, Call: call})
@@ -387,7 +406,7 @@ func (b *Bridge) rxPump(ctx context.Context) {
 	}
 	voice := func(call uint64, data []byte) {
 		b.push(mode.FrameEvent{Kind: mode.FrameVoice, Call: call,
-			Frame: network.VoiceFrame{Call: call, Codec: network.CodecAMBE, Data: data}})
+			Frame: network.VoiceFrame{Call: call, Codec: b.c.Air.Codec, Data: data}})
 	}
 	for {
 		select {
@@ -404,6 +423,9 @@ func (b *Bridge) rxPump(ctx context.Context) {
 				active = true
 				agc.Reset()
 				offset = b.levels().HatOffsetDb
+				if b.imbe() {
+					imbe = imbecodec.NewEncoder()
+				}
 			}
 			if abandoned {
 				continue
@@ -418,6 +440,15 @@ func (b *Bridge) rxPump(ctx context.Context) {
 			}
 			audio.ApplyGain(&f, -offset)
 			pcm := [vocoder.PCMSamples]int16(f)
+			if b.imbe() {
+				// Built in: it never fails.
+				if call == 0 {
+					call = b.startCall()
+				}
+				fr := imbe.Encode((*[160]int16)(&pcm))
+				voice(call, fr[:])
+				continue
+			}
 			// A frame the vocoder did not code comes back as silence with
 			// no error (a timeout): coded tells it from silent speech.
 			ambe, coded, err := vocoder.EncodeChecked(ctx, b.c.AMBE, &pcm)
@@ -475,7 +506,7 @@ func (b *Bridge) rxPump(ctx context.Context) {
 	}
 }
 
-// startCall pushes the DMR header of a call from the mode and returns its id.
+// startCall pushes the header of a call from the mode and returns its id.
 func (b *Bridge) startCall() uint64 {
 	var t mode.Talker
 	if p := b.c.Mode.Status().Talker; p != nil {
@@ -485,10 +516,13 @@ func (b *Bridge) startCall() uint64 {
 	b.ids++
 	id := b.ids
 	b.mu.Unlock()
-	tg := mode.ReceiveTG(b.c.Mode.Name(), b.Linked())
-	src := t.ID
-	if src == 0 && b.c.IDOf != nil && t.Callsign != "" {
-		src = b.c.IDOf(t.Callsign)
+	a := b.c.Air
+	call, src := a.callsign(t.Callsign, t.ID), t.ID
+	if a.OwnIDs {
+		src = 0
+	}
+	if src == 0 && b.c.IDOf != nil && call != "" {
+		src = b.c.IDOf(call)
 	}
 	// A call with no ID of its own carries the node's. That is often the
 	// radio's ID too, so the loop guard must not take it for the radio's
@@ -501,8 +535,34 @@ func (b *Bridge) startCall() uint64 {
 		}
 	}
 	b.push(mode.FrameEvent{Kind: mode.FrameHeader, Call: id, Header: network.CallHeader{
-		Call: id, Src: t.Callsign, SrcID: src, TG: tg, Slot: b.c.Slot, LoopExempt: fallback}})
+		Call: id, Src: a.airSrc(t.Callsign, t.ID), SrcID: src, TG: a.fitTG(b.receiveTG(t), b.c.TalkTG), Slot: b.c.Slot, LoopExempt: fallback}})
 	return id
+}
+
+// receiveTG is the talkgroup of a call from talker t: the number that dials
+// what is linked (mode.ReceiveTG). On a DMR network it is the talkgroup the
+// call is on, which may be another (a static one); a Beacon room's calls are
+// all on TG 9, so there it is the room.
+func (b *Bridge) receiveTG(t mode.Talker) uint32 {
+	name := b.c.Mode.Name()
+	if !dmrNet(name) {
+		return mode.ReceiveTG(name, b.Linked())
+	}
+	if tg := tgOf(t.Target); tg != 0 && mode.BaseOf(name) != mode.Beacon {
+		return tg
+	}
+	if tg := tgOf(b.Linked()); tg != 0 {
+		return tg
+	}
+	return mode.FallbackTG
+}
+
+// talksThrough reports whether a group call to tg talks on what is linked and
+// dials nothing: one with no talkgroup, one to the talk-through talkgroup,
+// and on Beacon one to the talkgroup its rooms talk on.
+func (b *Bridge) talksThrough(tg uint32) bool {
+	return tg == 0 || tg == b.c.TalkTG ||
+		mode.BaseOf(b.c.Mode.Name()) == mode.Beacon && tg == ctl.BeaconTalkTG
 }
 
 func (b *Bridge) push(ev mode.FrameEvent) {
@@ -522,22 +582,26 @@ func (b *Bridge) push(ev mode.FrameEvent) {
 // SendHeader starts an RF call. A group call to talkgroup N links the target
 // numbered N (b.c.Target) unless it is linked already, and talks on it; a
 // group call to the talk-through talkgroup (b.c.TalkTG) talks on what is
-// linked now and links nothing (with nothing linked it is not passed on). A
-// private call to the unlink talkgroup unlinks the mode and is consumed
+// linked now and links nothing (with nothing linked it is not passed on), as
+// does a call with no talkgroup. A private call to the unlink talkgroup unlinks the mode and is consumed
 // (mode.ErrCallConsumed), as is any other private call and the echo test
 // (logged). A number that is no target of the mode (b.c.Target fails) is
 // logged and its error returned: the call is not passed on.
 func (b *Bridge) SendHeader(h network.CallHeader) error {
 	name := b.c.Mode.Name()
+	if linkChanged(b.c.Mode, h) {
+		return mode.ErrLinkChanged
+	}
 	linked := b.Linked()
-	if h.Private {
-		if h.TG != b.c.UnlinkTG {
-			b.log.Info("rf: RF call not passed to "+name+": private calls other than the unlink call stay on a DMR network",
-				"src", h.SrcID, "tg", h.TG)
-			return mode.ErrCallConsumed
-		}
+	unlink := b.c.Air.unlinks(h, b.c.UnlinkTG)
+	if h.Private && !unlink {
+		b.log.Info("rf: RF call not passed to "+name+": of the private calls only the unlink call is taken",
+			"src", h.SrcID, "tg", h.TG)
+		return mode.ErrCallConsumed
+	}
+	if unlink {
 		if linked != "" {
-			b.log.Info("rf: "+name+" unlinked from RF (private call to "+strconv.Itoa(int(h.TG))+")", "target", linked)
+			b.log.Info("rf: "+name+" unlinked from RF (call to "+strconv.Itoa(int(h.TG))+")", "target", linked)
 			if err := b.c.Unlink(); err != nil {
 				return err
 			}
@@ -545,14 +609,14 @@ func (b *Bridge) SendHeader(h network.CallHeader) error {
 		return mode.ErrCallConsumed
 	}
 	if h.TG == EchoTG {
-		b.log.Info("rf: RF call not passed to "+name+": the echo test stays on a DMR network", "src", h.SrcID, "tg", h.TG)
+		b.log.Info("rf: RF call not passed to "+name+": the echo test is not passed on from a "+b.c.Air.name()+" radio", "src", h.SrcID, "tg", h.TG)
 		return mode.ErrCallConsumed
 	}
-	if b.c.TalkTG != 0 && h.TG == b.c.TalkTG {
+	if b.talksThrough(h.TG) {
 		// The talk-through talkgroup talks on what is linked now (from the
 		// radio or the web app) and never relinks.
 		if linked == "" {
-			b.log.Info("rf: RF call not passed to "+name+": nothing is linked (TG "+strconv.Itoa(int(h.TG))+" talks on what is linked; link a target in the web app or dial its number)", "tg", h.TG)
+			b.log.Info("rf: RF call not passed to "+name+": nothing is linked ("+talkText(h.TG)+" talks on what is linked; link a target in the web app or dial its number)", "tg", h.TG)
 			return mode.ErrCallConsumed
 		}
 	} else {
@@ -563,7 +627,7 @@ func (b *Bridge) SendHeader(h network.CallHeader) error {
 			b.log.Warn("rf: RF call not passed on: could not link "+name, "tg", h.TG, "err", err)
 			return err
 		}
-		if !strings.EqualFold(strings.TrimSpace(t.ID), linked) {
+		if !sameRef(t.ID, linked) {
 			b.log.Info("rf: "+name+" linked from RF", "target", t.ID, "tg", h.TG)
 			if err := b.c.Link(t); err != nil {
 				b.log.Warn("rf: RF call not passed on: could not link "+name, "target", t.ID, "err", err)
@@ -576,6 +640,14 @@ func (b *Bridge) SendHeader(h network.CallHeader) error {
 	b.mu.Unlock()
 	b.talkStart(h)
 	return nil
+}
+
+// talkText names a call that talks on what is linked, for the log.
+func talkText(tg uint32) string {
+	if tg == 0 {
+		return "a call with no talkgroup"
+	}
+	return "TG " + strconv.FormatUint(uint64(tg), 10)
 }
 
 // talkStart reports the RF call h as a talker of the mode (OnTalk): the
@@ -617,7 +689,7 @@ func (b *Bridge) talkEnd() {
 // SendFrame passes an RF frame to the vocoder queue. It never blocks: a
 // frame that does not fit is dropped.
 func (b *Bridge) SendFrame(f network.VoiceFrame) error {
-	if len(f.Data) != dmr.AMBELen {
+	if len(f.Data) != frameLen(b.c.Air.Codec) {
 		return nil
 	}
 	select {

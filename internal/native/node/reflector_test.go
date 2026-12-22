@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
@@ -28,11 +29,11 @@ func TestReflectorModesOnDMRHat(t *testing.T) {
 		for _, mi := range e.Modes() {
 			if mi.Name == name {
 				found = true
-				if mi.Radio != RadioDMRRepacked {
+				if mi.Radio != "DMR, repacked" {
 					t.Errorf("%s: Radio %q", name, mi.Radio)
 				}
 			}
-			if mi.Name != name && mi.Radio != "" && mi.Name != mode.YSF && mi.Name != mode.NXDN && mi.Name != mode.EchoTest && !IsBridgeMode(mi.Name) {
+			if mi.Name != name && mi.Radio != "" && mi.Name != mode.YSF && mi.Name != mode.NXDN && mi.Name != mode.EchoTest && !strings.Contains(mi.Radio, "vocoder") && !strings.Contains(mi.Radio, "transcoded") {
 				t.Errorf("%s: Radio %q", mi.Name, mi.Radio)
 			}
 		}
@@ -53,16 +54,43 @@ func TestReflectorSimplexSlot(t *testing.T) {
 	}
 }
 
-// A YSF hat carries YSF natively: nothing is wrapped and Radio is empty.
-func TestReflectorNotOnNativeHat(t *testing.T) {
-	e, rfl, _ := slotEngine(t, []int{2}, &MMDVMConfig{HatMode: HatYSF, ExperimentalModes: true}, nil)
-	if e.reflectorRadio(mode.YSF) {
-		t.Fatal("reflectorRadio on a YSF hat")
+// A hat's own mode is not wrapped; the other of YSF and NXDN is repacked.
+func TestReflectorOnOtherHats(t *testing.T) {
+	for _, c := range []struct{ hat, own, other, radio string }{
+		{HatYSF, mode.YSF, mode.NXDN, "YSF, repacked"},
+		{HatNXDN, mode.NXDN, mode.YSF, "NXDN, repacked"},
+	} {
+		e, rfl, _ := slotEngine(t, []int{2}, &MMDVMConfig{HatMode: c.hat, ExperimentalModes: true}, nil)
+		if e.reflectorRadio(c.own) || !e.reflectorRadio(c.other) {
+			t.Fatalf("%s hat: own %v other %v", c.hat, e.reflectorRadio(c.own), e.reflectorRadio(c.other))
+		}
+		if own, other := modeInfoOf(t, e, c.own), modeInfoOf(t, e, c.other); own.Radio != "" || other.Radio != c.radio || other.HatVocoder {
+			t.Errorf("%s hat: Radio %q and %q", c.hat, own.Radio, other.Radio)
+		}
+		for name, wrapped := range map[string]bool{c.own: false, c.other: true} {
+			if err := e.Select(context.Background(), name, &mode.Target{ID: "12345"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, ok := rfl.at(2).(*rf.Reflector); ok != wrapped || rfl.at(2) == nil {
+				t.Errorf("%s hat, %s: slot 2 is %T", c.hat, name, rfl.at(2))
+			}
+		}
 	}
-	_ = rfl
-	for _, mi := range e.Modes() {
-		if mi.Radio != "" {
-			t.Errorf("%s: Radio %q", mi.Name, mi.Radio)
+}
+
+// A DMR network on a YSF or NXDN hat keeps the voice frames and gets the
+// radio's calls readdressed; on a DMR hat it is passed as it is.
+func TestReaddressOnOtherHats(t *testing.T) {
+	for hat, want := range map[string]string{HatDMR: "", HatYSF: "YSF, repacked", HatNXDN: "NXDN, repacked"} {
+		e, rfl, _ := slotEngine(t, []int{2}, &MMDVMConfig{HatMode: hat, ExperimentalModes: true}, nil)
+		if err := e.Select(context.Background(), mode.TGIF, &mode.Target{ID: "91"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := rfl.at(2).(*rf.Readdress); ok != (want != "") || rfl.at(2) == nil {
+			t.Errorf("%s hat: slot 2 is %T", hat, rfl.at(2))
+		}
+		if mi := modeInfoOf(t, e, mode.TGIF); mi.Radio != want || mi.HatVocoder {
+			t.Errorf("%s hat: Radio %q", hat, mi.Radio)
 		}
 	}
 }

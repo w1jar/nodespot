@@ -24,7 +24,9 @@
 // 13-byte VCH; the five DCH slices form one 10-byte DCH word (whitened,
 // CRC, convolutional coding, 5x20 interleave) and each VCH carries one
 // 49-bit AMBE+2 frame (bits 0..26 repeated three times, bits 27..48 once,
-// one pad bit, whitened, 26x4 bit interleave). In header and terminator
+// one pad bit, whitened, 26x4 bit interleave). In V/D mode 1 it is 9 bytes of
+// DCH and 9 of VCH: a 20-byte DCH word coded like CSD1, and the same AMBE+2
+// frames with the FEC of a DMR voice frame (vd1.go). In header and terminator
 // frames each block is 9 bytes of CSD1 followed by 9 bytes of CSD2 (20
 // bytes each, whitened, CRC, convolutional coding, 9x20 interleave). In
 // Voice FR mode each block is one interleaved 144-bit IMBE codeword, except
@@ -59,7 +61,7 @@ const (
 
 // FICH data types (DT).
 const (
-	DTVDMode1     = 0
+	DTVDMode1     = 0 // AMBE+2 voice as DN, coded as in DMR
 	DTDataFRMode  = 1
 	DTVDMode2     = 2 // "DN"
 	DTVoiceFRMode = 3 // "VW"

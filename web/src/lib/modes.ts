@@ -278,7 +278,7 @@ export function dirty(m: ModeInfo, draft: Record<string, string>): boolean {
 /**
  * True when the mode needs the AMBE vocoder and it is not installed and running. v is null until GET /api/vocoder answered.
  * Never when a chip is configured or the owner chose noVocoder (nv is app.node.vocoder).
- * With the MMDVM hat, DMR frames pass as they are: only the modes a DMR radio reaches through the vocoder (hatVocoder) need it.
+ * With the MMDVM hat, matching voice frames pass as they are: only the modes the radio reaches through the vocoder (hatVocoder) need it.
  */
 export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?: string, nv?: { kind?: string; noVocoder?: boolean }): boolean {
   if (nv?.kind || nv?.noVocoder) return false; // an AMBE chip is configured (its trouble is shown elsewhere), or the owner declined a vocoder
@@ -294,7 +294,9 @@ const hatOf = (hat?: string): HatMode => (hat === 'dstar' || hat === 'ysf' || ha
 export function vocoderInstallText(preset?: string, hat?: string): string {
   if (!isMMDVM(preset)) return 'Installing the AMBE vocoder. This can take a few minutes; BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN have no voice until it finishes.';
   if (hatOf(hat) === 'dmr') return 'Installing the AMBE vocoder. This can take a few minutes. Your radio already works on BrandMeister, TGIF, Beacon and DMR+ through the hat; calls between the radio and ASL, EchoLink, P25 or M17 wait until it finishes.';
-  return "Installing the AMBE vocoder. This can take a few minutes. Calls in the hat's own mode don't need it.";
+  if (hatOf(hat) === 'dstar') return "Installing the AMBE vocoder. This can take a few minutes. Calls in the hat's own mode don't need it.";
+  const waits = hatOf(hat) === 'p25' ? 'BrandMeister, TGIF, Beacon, DMR+, YSF or NXDN' : 'ASL, EchoLink, P25 or M17';
+  return `Installing the AMBE vocoder. This can take a few minutes. Your radio already works on its other modes; calls between the radio and ${waits} wait until it finishes.`;
 }
 
 /**
@@ -308,9 +310,8 @@ export function mmdvmDirectModes(hat?: string): readonly string[] {
 }
 
 /**
- * The modes that need the software AMBE vocoder to reach the hat's RF calls, by hat mode. DMR hat: ASL, EchoLink, P25 and M17
- * (RF calls reach them now, see ModeInfo.hatVocoder). YSF or NXDN hat: the same, not passed yet. P25 hat: the DMR networks, YSF
- * and NXDN, not passed yet. D-Star hat: none (the D-Star mode needs no vocoder, the other modes get no RF calls). On any other hat
+ * The modes that need the software AMBE vocoder to reach the hat's RF calls, by hat mode (see ModeInfo.hatVocoder). DMR, YSF or
+ * NXDN hat: ASL, EchoLink, P25 and M17. P25 hat: the DMR networks, YSF and NXDN. D-Star hat: none (the D-Star mode needs no vocoder, the other modes get no RF calls). On any other hat
  * the D-Star mode gets no RF calls.
  */
 export function mmdvmVocoderModes(hat?: string): readonly string[] {
@@ -530,7 +531,7 @@ export function favoriteActiveAny(f: Pick<Favorite, 'mode' | 'target' | 'slot'>,
 }
 
 
-/** The echo test's codec choices: the stored value and the label the picker shows. */
+/** The echo test's codec choices on an analog radio: the stored value and the label the picker shows. */
 export const ECHO_CODECS: { value: string; label: string }[] = [
   { value: 'plain', label: 'Plain (no codec)' },
   { value: 'ambe', label: 'AMBE (DMR, YSF, NXDN)' },
@@ -540,19 +541,14 @@ export const ECHO_CODECS: { value: string; label: string }[] = [
   { value: 'ulaw', label: 'µ-law (ASL)' },
 ];
 
-/** True when the Parrot's radio is a DMR radio on an MMDVM hat: the preset is mmdvm and the hat mode is dmr (also when unset). */
-export const parrotOnDMRHat = (preset?: string, hat?: string): boolean => isMMDVM(preset) && hatOf(hat) === 'dmr';
-
 /**
- * The codec choices the picker shows. On a DMR hat the plain option is a passthrough: the radio's frames come back as they were
- * received, with no vocoder; every other codec is a transcoding test through the software AMBE vocoder.
+ * What the Parrot tile says instead of the codec picker on an MMDVM hat, for example "YSF (passthrough)": the radio hears its own
+ * frames as they came, in whatever mode the hat runs. Empty for an analog radio, which has the picker.
  */
-export function echoCodecOptions(preset?: string, hat?: string): { value: string; label: string }[] {
-  if (!parrotOnDMRHat(preset, hat)) return ECHO_CODECS;
-  return ECHO_CODECS.map((o) => (o.value === 'plain' ? { ...o, label: 'DMR passthrough (as received)' } : o));
-}
+export const parrotPassthrough = (preset?: string, hat?: string): string =>
+  isMMDVM(preset) ? `${{ dmr: 'DMR', dstar: 'D-Star', ysf: 'YSF', nxdn: 'NXDN', p25: 'P25' }[hatOf(hat)]} (passthrough)` : '';
 
-/** The echo test's saved codec ("plain" when none is stored or the stored one is unknown). */
+/** The echo test's codec in use on an analog radio: the saved one, or "plain" when none (or an unknown one) is stored. */
 export function echoCodec(m: ModeInfo | undefined): string {
   const c = (m?.settings?.values?.codec ?? '').trim().toLowerCase();
   return ECHO_CODECS.some((o) => o.value === c) ? c : 'plain';

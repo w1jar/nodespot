@@ -30,14 +30,14 @@
 // FN1 and FN2 source callsign, FN3..5 blank, FN6 zeros), the last one
 // padded with AMBE silence, then a terminator (FI=2, end bit set).
 //
-// Received V/D mode 2 frames give five AMBE frames each. A call starts at a
+// Received V/D mode 2 and V/D mode 1 frames give five AMBE frames each. A call starts at a
 // header (source callsign from CSD1, else from the network header) or at
 // the first communications frame, and ends at a terminator, at a frame with
 // the end bit, or after rx_timeout_ms without frames. Voice FR ("VW", DT=3)
 // frames are decoded to 11-byte IMBE frames (package imbe layout) and passed
 // to the sink as well, with VoiceFrame.Codec set to network.CodecIMBE (DN
-// frames are CodecAMBE), so one call may mix both. Transmissions are always
-// DN. V/D mode 1 and data FR frames carry no voice for this network.
+// and V/D mode 1 frames are CodecAMBE), so one call may mix them.
+// Transmissions are always DN. Data FR frames carry no voice.
 //
 // # Target
 //
@@ -532,6 +532,11 @@ func (n *Net) onData(p []byte, now time.Time) {
 	n.rx.last = now
 	n.rx.fich = f
 	switch f.DT {
+	case air.DTVDMode1:
+		for j := 0; j < voicePer; j++ {
+			a, _ := air.ReadVD1VCH(fr, j)
+			n.voice(a[:], network.CodecAMBE)
+		}
 	case air.DTVDMode2:
 		for j := 0; j < voicePer; j++ {
 			a, _ := air.ReadVCH(fr, j)

@@ -3,8 +3,7 @@ package rf
 import (
 	"bytes"
 	"errors"
-	"log/slog"
-	"strings"
+	"reflect"
 	"testing"
 	"time"
 
@@ -12,9 +11,7 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
-	"github.com/w1jar/nodespot/internal/native/iax2"
 	"github.com/w1jar/nodespot/internal/native/mode"
-	"github.com/w1jar/nodespot/internal/native/mode/echotest"
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
 )
 
@@ -279,20 +276,18 @@ func TestParrotLoopGuardExemptAndIDFallback(t *testing.T) {
 	}
 }
 
-// codecParrot is a Parrot with a codec and the fake vocoder, on a fake mode.
-func codecParrot(t *testing.T, codec string, voc *fakeAMBE) (*Parrot, *modetest.Fake, *bytes.Buffer) {
+// quietParrot is a Parrot with the fake vocoder (nil: none), on a fake mode.
+func quietParrot(t *testing.T, voc *fakeAMBE) (*Parrot, *modetest.Fake) {
 	t.Helper()
 	m := modetest.New(mode.EchoTest)
-	var logs bytes.Buffer
 	var av vocoder.AMBE
 	if voc != nil {
 		av = voc
 	}
-	p := NewParrot(ParrotConfig{Mode: m, MaxFrames: 3000, Delay: 0, StationID: parrotStation, Callsign: "PARROT",
-		Tick: -1, Codec: codec, AMBE: av, Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+	p := NewParrot(ParrotConfig{Mode: m, MaxFrames: 3000, Delay: 0, StationID: parrotStation, Callsign: "PARROT", Tick: -1, AMBE: av})
 	p.SetFrames(true)
 	t.Cleanup(func() { p.SetFrames(false) })
-	return p, m, &logs
+	return p, m
 }
 
 // recordLoud records n frames of 100, 110, ... in the first byte.
@@ -311,21 +306,6 @@ func recordLoud(t *testing.T, p *Parrot, n int) {
 	}
 }
 
-// waitReady waits for the coding of the recording to finish.
-func waitReady(t *testing.T, p *Parrot) {
-	t.Helper()
-	for i := 0; i < 500; i++ {
-		p.mu.Lock()
-		r := p.ready
-		p.mu.Unlock()
-		if r {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	t.Fatal("the recording was never coded")
-}
-
 func voiceData(evs []mode.FrameEvent) [][]byte {
 	var out [][]byte
 	for _, ev := range evs {
@@ -336,11 +316,11 @@ func voiceData(evs []mode.FrameEvent) [][]byte {
 	return out
 }
 
-// Plain is a passthrough: the frames are byte-identical and the vocoder is
+// The Parrot is a passthrough: the frames are byte-identical and the vocoder is
 // never used, even when there is one.
-func TestParrotPlainIsPassthrough(t *testing.T) {
+func TestParrotIsPassthrough(t *testing.T) {
 	voc := &fakeAMBE{}
-	p, _, _ := codecParrot(t, echotest.CodecPlain, voc)
+	p, _ := quietParrot(t, voc)
 	recordLoud(t, p, 8)
 	evs, _ := playAll(p, p.endAt, 20)
 	got := voiceData(evs)
@@ -357,96 +337,10 @@ func TestParrotPlainIsPassthrough(t *testing.T) {
 	}
 }
 
-// Another codec is a transcoding test: decode, codec, encode, with the same
-// frame count and the frame timing of one per 20 ms.
-func TestParrotTranscodes(t *testing.T) {
-	voc := &fakeAMBE{}
-	p, _, _ := codecParrot(t, echotest.CodecULaw, voc)
-	recordLoud(t, p, 8)
-	waitReady(t, p)
-	evs, at := playAll(p, p.endAt, 20)
-	got := voiceData(evs)
-	if len(got) != 8 || len(at) != 8 {
-		t.Fatalf("%d frames, want 8", len(got))
-	}
-	changed := 0
-	for i, d := range got {
-		want := byte(iax2.ULawDecode(iax2.ULawEncode(int16(100 + 10*i))))
-		if len(d) != dmr.AMBELen || d[0] != want {
-			t.Errorf("frame %d: %x, want first byte %d", i, d, want)
-		}
-		if !bytes.Equal(d, ambeFrame(100+10*i).Data) {
-			changed++
-		}
-		if i > 0 && at[i].Sub(at[i-1]) != audio.FrameDuration {
-			t.Errorf("frame %d came %v after the last", i, at[i].Sub(at[i-1]))
-		}
-	}
-	if changed == 0 {
-		t.Error("the codec changed no frame")
-	}
-	if voc.dec != 8 || voc.enc != 8 {
-		t.Errorf("%d decodes, %d encodes, want 8 each", voc.dec, voc.enc)
-	}
-}
-
-// With the ambe codec the decode and re-encode is the one generation.
-func TestParrotAMBEIsOneGeneration(t *testing.T) {
-	voc := &fakeAMBE{}
-	p, _, _ := codecParrot(t, echotest.CodecAMBE, voc)
-	recordLoud(t, p, 5)
-	waitReady(t, p)
-	evs, _ := playAll(p, p.endAt, 10)
-	if got := voiceData(evs); len(got) != 5 {
-		t.Fatalf("%d frames", len(got))
-	}
-	if voc.dec != 5 || voc.enc != 5 {
-		t.Errorf("%d decodes, %d encodes, want 5 each", voc.dec, voc.enc)
-	}
-}
-
-// A failing vocoder plays the original frames, and warns once.
-func TestParrotVocoderFailureFallsBack(t *testing.T) {
-	for _, name := range []string{"error", "none"} {
-		var voc *fakeAMBE
-		if name == "error" {
-			voc = &fakeAMBE{err: errors.New("down")}
-		}
-		p, _, logs := codecParrot(t, echotest.CodecULaw, voc)
-		for call := 0; call < 2; call++ {
-			recordLoud(t, p, 6)
-			waitReady(t, p)
-			evs, _ := playAll(p, p.endAt, 15)
-			got := voiceData(evs)
-			if len(got) != 6 {
-				t.Fatalf("%s: %d frames", name, len(got))
-			}
-			for i, d := range got {
-				if !bytes.Equal(d, ambeFrame(100+10*i).Data) {
-					t.Errorf("%s: frame %d is not the original: %x", name, i, d)
-				}
-			}
-		}
-		if n := strings.Count(logs.String(), "the AMBE vocoder failed"); n != 1 {
-			t.Errorf("%s: %d warnings, want 1:\n%s", name, n, logs.String())
-		}
-	}
-}
-
-// The Parrot reports the codec it was built with.
-func TestParrotCodec(t *testing.T) {
-	if c := NewParrot(ParrotConfig{Mode: modetest.New(mode.EchoTest), Tick: -1}).Codec(); c != echotest.CodecPlain {
-		t.Errorf("default codec %q", c)
-	}
-	if c := NewParrot(ParrotConfig{Mode: modetest.New(mode.EchoTest), Tick: -1, Codec: echotest.CodecGSM}).Codec(); c != echotest.CodecGSM {
-		t.Errorf("codec %q", c)
-	}
-}
-
 // The radio is the talker while it records; the playback is Parrot's; the
 // status follows.
 func TestParrotTalkerAndStatus(t *testing.T) {
-	p, m, _ := codecParrot(t, echotest.CodecPlain, nil)
+	p, m := quietParrot(t, nil)
 	if err := p.SendHeader(network.CallHeader{Call: 1, Src: "N0CALL", SrcID: 1234567, TG: 91, Slot: 2}); err != nil {
 		t.Fatal(err)
 	}
@@ -475,20 +369,6 @@ func TestParrotTalkerAndStatus(t *testing.T) {
 	st = m.Status()
 	if st.Talker != nil || st.Detail != "talk to hear yourself" {
 		t.Errorf("after playback: talker %+v status %q", st.Talker, st.Detail)
-	}
-}
-
-// A transcoding Parrot names the codec in the status, as the analog one does.
-func TestParrotStatusNamesCodec(t *testing.T) {
-	p, m, _ := codecParrot(t, echotest.CodecULaw, &fakeAMBE{})
-	recordLoud(t, p, 25)
-	if d := m.Status().Detail; d != "recorded 0.5 s (ulaw)" {
-		t.Errorf("status %q", d)
-	}
-	waitReady(t, p)
-	playAll(p, p.endAt, 40)
-	if d := m.Status().Detail; d != "talk to hear yourself (ulaw)" {
-		t.Errorf("status %q", d)
 	}
 }
 
@@ -539,5 +419,114 @@ func TestParrotSendAudio(t *testing.T) {
 	q.wg.Wait()
 	if evs, _ := playAll(q, time.Now().Add(time.Minute), 100); len(evs) != 0 {
 		t.Fatalf("without a vocoder: %d events", len(evs))
+	}
+}
+
+// hatParrot is a Parrot for a radio that carries air, with a playback the
+// network would send from the node's callsign.
+func hatParrot(t *testing.T, air network.Codec, voc *fakeAMBE) (*Parrot, *modetest.Fake) {
+	t.Helper()
+	m := modetest.New(mode.EchoTest)
+	c := ParrotConfig{Mode: m, MaxFrames: 3000, Callsign: "PARROT", Src: "N0CALL", Air: air,
+		WebTG: ParrotTG, FollowTG: true, Tick: -1}
+	if voc != nil {
+		c.AMBE = voc
+	}
+	p := NewParrot(c)
+	p.SetFrames(true)
+	t.Cleanup(func() { p.SetFrames(false) })
+	return p, m
+}
+
+func recordFrames(t *testing.T, p *Parrot, h network.CallHeader, frames [][]byte) {
+	t.Helper()
+	if err := p.SendHeader(h); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range frames {
+		if err := p.SendFrame(network.VoiceFrame{Codec: p.c.Air, Data: d}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := p.EndFrames(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Every hat gets its own frames back, and the playback comes from the
+// node's callsign with the radio's ID and talkgroup when it has no other ID.
+func TestParrotPassthroughPerHat(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		air   network.Codec
+		frame func(int) []byte
+	}{
+		{"YSF", network.CodecAMBE, func(i int) []byte { return ambeFrame(i).Data }},
+		{"P25", network.CodecIMBE, imbe},
+		{"D-Star", network.CodecDStar, dstarVoice},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			voc := &fakeAMBE{}
+			p, _ := hatParrot(t, c.air, voc)
+			if got, ok := p.FrameCodec(); !ok || got != c.air {
+				t.Fatalf("codec %v %v", got, ok)
+			}
+			var in [][]byte
+			for i := range 6 {
+				in = append(in, c.frame(i))
+			}
+			recordFrames(t, p, network.CallHeader{Call: 3, Src: "N1CALL", Suffix: "HT", SrcID: 77, TG: 2002, Slot: 2}, in)
+			evs, _ := playAll(p, p.endAt, 20)
+			if len(evs) == 0 || evs[0].Kind != mode.FrameHeader || evs[len(evs)-1].Kind != mode.FrameEnd {
+				t.Fatalf("events %+v", evs)
+			}
+			if h := evs[0].Header; h.Src != "N0CALL" || h.Suffix != "" || h.SrcID != 77 || h.TG != 2002 || h.Slot != 2 {
+				t.Errorf("header %+v", h)
+			}
+			for _, ev := range evs {
+				if ev.Kind == mode.FrameVoice && ev.Frame.Codec != c.air {
+					t.Errorf("voice frame codec %v", ev.Frame.Codec)
+				}
+			}
+			if out := voiceData(evs); !reflect.DeepEqual(out, in) {
+				t.Errorf("played % X\nwant % X", out, in)
+			}
+			if voc.enc != 0 || voc.dec != 0 {
+				t.Errorf("the vocoder was used: %d, %d", voc.enc, voc.dec)
+			}
+		})
+	}
+}
+
+// The browser's audio on a hat that is not DMR plays back to the talkgroup
+// the radio last used, and to ParrotTG before that. P25 needs no vocoder for
+// it; a D-Star Parrot cannot code it.
+func TestParrotWebAudioPerHat(t *testing.T) {
+	play := func(p *Parrot) []mode.FrameEvent {
+		p.SendAudio(2, audio.Frame{1, 2, 3})
+		p.SendAudio(2, audio.Frame{4, 5, 6})
+		p.EndAudio()
+		if p.ph == parrotIdle {
+			return nil
+		}
+		p.wg.Wait() // the encoding
+		evs, _ := playAll(p, p.endAt, 10)
+		return evs
+	}
+	p, _ := hatParrot(t, network.CodecIMBE, nil)
+	evs := play(p)
+	if len(evs) != 4 || evs[0].Header.TG != ParrotTG || evs[0].Header.Src != "N0CALL" || len(evs[1].Frame.Data) != len(imbe(0)) {
+		t.Fatalf("P25: %+v", evs)
+	}
+	recordFrames(t, p, network.CallHeader{Call: 1, SrcID: 77, TG: 2002, Slot: 2}, [][]byte{imbe(1)})
+	playAll(p, p.endAt, 10)
+	recordFrames(t, p, network.CallHeader{Call: 2, SrcID: 77, TG: 99, Private: true, Slot: 2}, [][]byte{imbe(1)})
+	playAll(p, p.endAt, 10)
+	if evs := play(p); len(evs) != 4 || evs[0].Header.TG != 2002 {
+		t.Errorf("after a call to 2002: %+v", evs)
+	}
+	d, _ := hatParrot(t, network.CodecDStar, &fakeAMBE{})
+	if evs := play(d); len(evs) != 0 {
+		t.Errorf("D-Star: %+v", evs)
 	}
 }

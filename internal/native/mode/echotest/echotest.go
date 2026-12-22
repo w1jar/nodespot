@@ -95,6 +95,9 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	if err != nil {
 		return nil, err
 	}
+	if env.Hat.Set {
+		codec = CodecPlain // the setting is for an analog radio; a hat's radio hears its own frames (rf.Parrot)
+	}
 	ms, err := s.Int(KeyDelay, int(DefaultDelay/time.Millisecond))
 	if err != nil {
 		return nil, err
@@ -136,7 +139,7 @@ func (m *Mode) Start(context.Context) error {
 
 func (m *Mode) codecNote() string { return CodecNote(m.codec) }
 
-// The status phrases of the echo test. The Parrot on a DMR hat (rf.Parrot)
+// The status phrases of the echo test. The Parrot on a hat (rf.Parrot)
 // uses them too, so both read the same.
 const (
 	// StatusRecording is the status while the radio's call is recorded.

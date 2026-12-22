@@ -1,7 +1,10 @@
 package mmdvm
 
 import (
+	"encoding/hex"
+	"fmt"
 	"log/slog"
+	"math/bits"
 	"strings"
 	"sync/atomic"
 
@@ -15,10 +18,11 @@ const (
 	ysfVoicePer   = 5 // AMBE frames per communications frame
 )
 
-// ysfHat carries YSF V/D mode 2 ("DN") voice, which holds AMBE+2 frames like
-// the YSF network client does, between the modem and the node. Voice FR
-// ("VW") frames hold full-rate IMBE, which the node's AMBE-only path cannot
-// carry, so they are dropped and counted.
+// ysfHat carries YSF voice that is AMBE+2, like the YSF network client's,
+// between the modem and the node: V/D mode 2 ("DN") both ways, and V/D mode
+// 1 from the radio (the node always transmits DN). Voice FR ("VW") frames
+// hold full-rate IMBE, which the node's AMBE-only path cannot carry, so they
+// are dropped and counted.
 type ysfHat struct {
 	log     *slog.Logger
 	dropped *atomic.Uint64
@@ -27,10 +31,11 @@ type ysfHat struct {
 	vwLogged bool
 	// rxDT is the data type of the call's last communications frame with a
 	// good FICH, rxDTOK whether there is one. A frame whose FICH is lost is
-	// taken as DN voice only after a confirmed DN frame: taking it as DN
-	// after a VW frame would send VW bits to the network as AMBE.
+	// taken as voice of that type, and only if it looks like it: taking it
+	// as DN after a VW frame would send VW bits to the network as AMBE.
 	rxDT   uint8
 	rxDTOK bool
+	stat   ysfRXStat
 
 	src  string
 	buf  [][air.AMBELen]byte
@@ -40,7 +45,81 @@ type ysfHat struct {
 func (y *ysfHat) codec() network.Codec { return network.CodecAMBE }
 func (y *ysfHat) size() int            { return air.AMBELen }
 func (y *ysfHat) space(s Status) int   { return s.YSFSpace }
-func (y *ysfHat) rxReset()             { y.rxOn, y.vwLogged, y.rxDTOK = false, false, false }
+
+func (y *ysfHat) rxReset() {
+	y.report()
+	y.rxOn, y.vwLogged, y.rxDTOK = false, false, false
+}
+
+// ysfRawFrames is how many frames of a transmission are kept to be logged
+// when it gave no voice.
+const ysfRawFrames = 6
+
+// ysfRXStat is what a received transmission was made of, to tell in the log
+// why it gave no voice.
+type ysfRXStat struct {
+	src                           string
+	frames                        int
+	headers, terms, tests         int
+	voice, vw, data               int // communications frames with a good FICH; voice is DN and V/D mode 1
+	guessed                       int // FICH lost, taken as voice (looksLike)
+	badFICH                       int // FICH lost, dropped
+	syncErrs, syncWorst, syncBits int
+	raw                           []string
+}
+
+// count adds a frame to the statistics: ok is false when its FICH is lost,
+// taken whether it was carried as voice all the same.
+func (y *ysfHat) count(data []byte, f air.FICH, ok, taken bool) {
+	t := &y.stat
+	t.frames++
+	if len(t.raw) < ysfRawFrames {
+		t.raw = append(t.raw, hex.EncodeToString(data))
+	}
+	errs := 0
+	for i, b := range air.Sync {
+		errs += bits.OnesCount8(data[i] ^ b)
+	}
+	t.syncErrs += errs
+	t.syncBits += 8 * air.SyncLen
+	t.syncWorst = max(t.syncWorst, errs)
+	switch {
+	case !ok && taken:
+		t.guessed++
+	case !ok:
+		t.badFICH++
+	case f.FI == air.FIHeader:
+		t.headers++
+	case f.FI == air.FITerminator:
+		t.terms++
+	case f.FI == air.FITest:
+		t.tests++
+	case f.DT == air.DTVDMode1, f.DT == air.DTVDMode2:
+		t.voice++
+	case f.DT == air.DTVoiceFRMode:
+		t.vw++
+	default:
+		t.data++
+	}
+}
+
+// report logs a transmission that ended without any voice for the node,
+// with its first frames, and forgets the statistics. A key-up too short for
+// voice (a header and a terminator) is not logged, nor is a VW call: rx has
+// logged that one.
+func (y *ysfHat) report() {
+	t := y.stat
+	y.stat = ysfRXStat{}
+	if t.voice+t.guessed > 0 || (t.badFICH+t.tests+t.data == 0 && t.headers < 3) {
+		return
+	}
+	y.log.Info("mmdvm: YSF transmission received without usable voice", "src", t.src,
+		"frames", t.frames, "headers", t.headers, "terminators", t.terms,
+		"dataFR", t.data, "voiceFR", t.vw, "test", t.tests, "unreadableFICH", t.badFICH,
+		"syncBER", fmt.Sprintf("%.1f%%", 100*float64(t.syncErrs)/float64(t.syncBits)),
+		"worstSync", fmt.Sprintf("%d/%d", t.syncWorst, 8*air.SyncLen),
+		"raw", strings.Join(t.raw, " "))
+}
 
 func trimCS(b []byte) string { return strings.TrimRight(string(b), " \x00") }
 
@@ -56,6 +135,7 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		if y.rxOn {
 			o.end()
 		}
+		y.report() // frames that never opened a call
 		return
 	}
 	if len(data) != air.FrameLen {
@@ -64,18 +144,20 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 	f, ok := air.DecodeFICH(data)
 	if !ok {
 		// A frame whose FICH is lost: the call goes on in the mode of its
-		// last good communications frame (as the network client does), and
-		// only DN is carried. Anything else, or no good frame yet, is
-		// dropped: VW or data bits must not go out as AMBE.
-		if !y.rxOn || !y.rxDTOK || y.rxDT != air.DTVDMode2 || !looksDN(data) {
+		// last good communications frame (as the network client does) if it
+		// looks like it. Anything else, or no good frame yet, is dropped: VW
+		// or data bits must not go out as AMBE.
+		if !y.rxOn || !y.rxDTOK || !looksLike(y.rxDT, data) {
+			y.count(data, f, false, false)
 			return
 		}
-		f = air.FICH{FI: air.FICommunications, DT: air.DTVDMode2}
+		f = air.FICH{FI: air.FICommunications, DT: y.rxDT}
 	} else if f.FI == air.FICommunications {
 		y.rxDT, y.rxDTOK = f.DT, true
 	}
 	switch f.FI {
 	case air.FITerminator:
+		y.count(data, f, ok, false)
 		if y.rxOn {
 			o.end()
 		}
@@ -85,12 +167,24 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		if csd1, ok1, _, _ := air.ReadCSD(data); ok1 {
 			src = trimCS(csd1[10:])
 		}
+		var kept ysfRXStat
+		if y.rxOn && y.stat.headers == y.stat.frames {
+			// Nothing but headers so far: the next one restarts the call,
+			// but it is the same transmission.
+			kept, y.stat = y.stat, ysfRXStat{}
+		}
 		y.vwLogged, y.rxDTOK = false, false
 		o.start(network.CallHeader{Src: src})
 		y.rxOn = true
+		if kept.frames > 0 {
+			y.stat = kept
+		}
+		y.stat.src = src
+		y.count(data, f, ok, false)
 		return
 	case air.FICommunications:
 	default:
+		y.count(data, f, ok, false)
 		return
 	}
 	if !y.rxOn {
@@ -98,7 +192,13 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		o.start(network.CallHeader{})
 		y.rxOn = true
 	}
+	y.count(data, f, ok, true)
 	switch f.DT {
+	case air.DTVDMode1:
+		for j := 0; j < ysfVoicePer; j++ {
+			a, _ := air.ReadVD1VCH(data, j)
+			o.voice(a[:])
+		}
 	case air.DTVDMode2:
 		for j := 0; j < ysfVoicePer; j++ {
 			a, _ := air.ReadVCH(data, j)
@@ -109,7 +209,7 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		y.dropped.Add(n)
 		if !y.vwLogged {
 			y.vwLogged = true
-			y.log.Info("mmdvm: YSF Voice FR (VW) frame dropped: only DN (AMBE+2) voice is carried; "+
+			y.log.Info("mmdvm: YSF Voice FR (VW) frame dropped: only DN and V/D mode 1 (AMBE+2) voice is carried; "+
 				"the rest of this call's VW frames are dropped too", "dgid", f.DGID)
 		}
 	}
@@ -122,6 +222,39 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 // (VW, data) read as DN in about 75% (101; 95 to 111 in the tests), so a
 // third separates them with a wide margin.
 const ysfDNMaxErrs = 135 / 3
+
+// ysfVD1MaxErrs is the most bit errors the voice FEC may correct in a frame
+// (its five voice channels together) for one with no FICH to be taken as
+// V/D mode 1. Measured on 20000 generated frames of each kind: random bits,
+// DN, VW and callsign data read as V/D mode 1 give 23 or more, and 96% of
+// V/D mode 1 frames with 5% bit errors give 20 or fewer.
+const ysfVD1MaxErrs = 20
+
+// looksLike tells whether a frame whose FICH is lost carries voice of data
+// type dt. It is false for the types that are not carried.
+func looksLike(dt uint8, data []byte) bool {
+	switch dt {
+	case air.DTVDMode1:
+		return looksVD1(data)
+	case air.DTVDMode2:
+		return looksDN(data)
+	}
+	return false
+}
+
+// looksVD1 is looksDN for V/D mode 1: the data channel passes its CRC, or
+// the voice FEC finds few errors.
+func looksVD1(data []byte) bool {
+	if _, ok := air.ReadVD1DCH(data); ok {
+		return true
+	}
+	errs := 0
+	for j := 0; j < ysfVoicePer; j++ {
+		_, e := air.ReadVD1VCH(data, j)
+		errs += e
+	}
+	return errs <= ysfVD1MaxErrs
+}
 
 // looksDN tells whether a frame whose FICH is lost carries DN (V/D mode 2):
 // its data channel passes its CRC, or the three copies of each protected

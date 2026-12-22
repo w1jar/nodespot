@@ -1,6 +1,9 @@
 package mmdvm
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // Frame sizes of the YSF, NXDN and P25 modes. The host builds the whole
 // air frame (sync, channel information, FEC, whitening). Both ways the
@@ -114,4 +117,32 @@ func hatCost(frame []byte) int {
 		return 4
 	}
 	return 1
+}
+
+// hatUnitTime is how long the audio of one unit of a hat mode's free space
+// (hatCost) lasts on the air: a YSF frame, an NXDN frame, a P25 LDU or a
+// D-Star voice frame.
+func hatUnitTime(mode byte) time.Duration {
+	switch mode {
+	case ModeYSF:
+		return 100 * time.Millisecond
+	case ModeNXDN:
+		return 80 * time.Millisecond
+	case ModeP25:
+		return 180 * time.Millisecond
+	}
+	return 20 * time.Millisecond // D-Star
+}
+
+// hatFrameTime is how long a modem command frame of a hat mode lasts on the
+// air. The short ones: a D-Star header (its 660 bits at 4800 bit/s), and
+// the P25 terminator, which is a fraction of an LDU.
+func hatFrameTime(mode byte, frame []byte) time.Duration {
+	switch {
+	case len(frame) > 2 && frame[2] == CmdDStarHeader:
+		return 138 * time.Millisecond
+	case mode == ModeP25 && len(frame) < P25LDULen:
+		return 15 * time.Millisecond
+	}
+	return hatUnitTime(mode)
 }

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/network/p25"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -75,6 +76,49 @@ func TestIMBEEndpoint(t *testing.T) {
 	am := newFakeMode("AMBE mode")
 	if err := h.e.Link(1, am); err == nil {
 		t.Error("an AMBE mode was linked to an IMBE radio")
+	}
+}
+
+func dstarVoice(i int) []byte {
+	b := make([]byte, dstar.FrameLen)
+	for j := range b {
+		b[j] = byte(i*17 + j)
+	}
+	return b
+}
+
+// A D-Star endpoint passes whole D-Star frames (AMBE and slow data) both
+// ways, and fills the prebuffer of a call with D-Star frames, not DMR ones.
+func TestDStarEndpoint(t *testing.T) {
+	h := start(t, 1, Config{Codec: network.CodecDStar})
+	m := h.m[0]
+	h.sink.Header(network.CallHeader{Call: 10, Src: "N0CALL", Slot: 1})
+	recv(t, m.hdrs, "SendHeader")
+	for i := range 3 {
+		h.sink.Voice(network.VoiceFrame{Call: 10, Seq: uint32(i), Codec: network.CodecDStar, Data: dstarVoice(i)})
+	}
+	for i := range 3 {
+		f := recv(t, m.voice, "SendFrame")
+		if f.Codec != network.CodecDStar || !bytes.Equal(f.Data, dstarVoice(i)) {
+			t.Fatalf("RF frame %d: %+v", i, f)
+		}
+	}
+	h.sink.End(10)
+	recv(t, m.ends, "EndFrames")
+	h.clk.add(DefaultHang)
+	h.tick()
+
+	m.recv <- mode.FrameEvent{Kind: mode.FrameHeader, Call: 5, Header: network.CallHeader{Call: 5, Src: "N1CALL"}}
+	for i := range DefaultPrebuffer {
+		m.recv <- mode.FrameEvent{Kind: mode.FrameVoice, Call: 5,
+			Frame: network.VoiceFrame{Seq: uint32(i), Codec: network.CodecDStar, Data: dstarVoice(i)}}
+	}
+	st := recv(t, h.r.starts, "StartTX")
+	for i := range DefaultPrebuffer {
+		f := recv(t, h.r.writes, "WriteVoice")
+		if f.Call != st.Call || f.Codec != network.CodecDStar || !bytes.Equal(f.Data, dstarVoice(i)) {
+			t.Fatalf("TX frame %d: %+v", i, f)
+		}
 	}
 }
 

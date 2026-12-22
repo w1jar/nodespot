@@ -58,9 +58,11 @@ const (
 	AirStepMs           = 50
 )
 
-// Hat modes: the mode the modem runs besides (instead of) DMR. D-Star, YSF,
-// NXDN and P25 are implemented but untested on the air, so they are refused
-// unless MMDVMConfig.ExperimentalModes is on.
+// Hat modes: the mode the modem runs besides (instead of) DMR. YSF, NXDN and
+// P25 are implemented but hardly tested on the air, so they are refused
+// unless MMDVMConfig.ExperimentalModes is on. HatDStar is off in this
+// version: it is not in HatModes, so it is refused on save, and a config that
+// has it is read as DMR (LoadConfig).
 const (
 	HatDMR   = "dmr"
 	HatDStar = "dstar"
@@ -70,7 +72,7 @@ const (
 )
 
 // HatModes are the accepted hatMode values; all but DMR are untested.
-var HatModes = []string{HatDMR, HatDStar, HatYSF, HatNXDN, HatP25}
+var HatModes = []string{HatDMR, HatYSF, HatNXDN, HatP25}
 
 // MMDVMBauds are the UART speeds MMDVM boards use.
 var MMDVMBauds = []int{38400, 57600, 115200, 230400, 460800}
@@ -100,8 +102,9 @@ type MMDVMConfig struct {
 	// transmit is on; a receive-only modem always gets 0.
 	RFPower *int `json:"rfPower,omitempty"`
 	// TXInvert inverts the modem's transmit signal (unset: on). RXLevel and
-	// TXLevel are the receive and DMR transmit levels in percent, 0 to 100
-	// (unset: 50).
+	// TXLevel are the receive and transmit levels in percent, 0 to 100 (unset:
+	// 50). TXLevel is the deviation, not the power, in whichever mode the
+	// hat runs: 50 is the firmware's nominal deviation for each.
 	TXInvert *bool `json:"txInvert,omitempty"`
 	RXLevel  *int  `json:"rxLevel,omitempty"`
 	TXLevel  *int  `json:"txLevel,omitempty"`
@@ -165,7 +168,7 @@ type MMDVMConfig struct {
 	// HatMode is the mode the modem runs: "dmr" (default), or "ysf",
 	// "nxdn" or "p25". A hat runs one of them in simplex.
 	HatMode string `json:"hatMode,omitempty"`
-	// ExperimentalModes allows the untested hat modes (dstar, ysf, nxdn, p25).
+	// ExperimentalModes allows the untested hat modes (ysf, nxdn, p25).
 	// Off by default; with it off the backend refuses them on save and
 	// the node runs DMR whatever is stored.
 	ExperimentalModes bool `json:"experimentalModes,omitempty"`
@@ -338,8 +341,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 
 // The reasons the hat does not transmit (MMDVMSettings.TXOff).
 const (
-	TXOffHatMode  = "hatmode" // D-Star, YSF, NXDN and P25 hat modes never transmit
-	TXOffNoFreq   = "nofreq"  // no receive frequency (or one the modem would refuse)
+	TXOffNoFreq   = "nofreq" // no receive frequency (or one the modem would refuse)
 	TXOffCallsign = "nocallsign"
 	TXOffDMRID    = "nodmrid"
 	TXOffHold     = "restore" // paused after a restore or import, until Save
@@ -347,13 +349,11 @@ const (
 )
 
 // txOff is why a hat with these settings, for a station with this callsign
-// and DMR ID, does not transmit; "" when it does. A DMR hat transmits once the
-// callsign, DMR ID and frequencies are set, the frequencies pass the modem's
-// rules, the RF power is above 0 and no restore hold is on.
+// and DMR ID, does not transmit; "" when it does. A hat, in any mode,
+// transmits once the callsign, DMR ID and frequencies are set, the frequencies
+// pass the modem's rules, the RF power is above 0 and no restore hold is on.
 func (s MMDVMSettings) txOff(callsign string, dmrID uint32) string {
 	switch {
-	case s.HatMode != HatDMR:
-		return TXOffHatMode
 	case s.RXFreqHz == 0 || s.CheckFreq() != nil:
 		return TXOffNoFreq
 	case callsign == "":
@@ -528,7 +528,9 @@ func (m *MMDVMConfig) validate() []error {
 	if v := m.RadioDelayMs; v != nil && (*v < 0 || *v > MaxRadioDelayMs || *v%AirStepMs != 0) {
 		errs = append(errs, fmt.Errorf("MMDVM: radio delay must be 0 to %d ms in steps of %d", MaxRadioDelayMs, AirStepMs))
 	}
-	if !validHat(m.HatMode) {
+	if m.HatMode == HatDStar {
+		errs = append(errs, errors.New("MMDVM: the D-Star hat mode is not available in this version"))
+	} else if !validHat(m.HatMode) {
 		errs = append(errs, fmt.Errorf("MMDVM: hat mode %q is not one of %v", m.HatMode, HatModes))
 	} else if m.HatMode != "" && m.HatMode != HatDMR && !m.ExperimentalModes {
 		errs = append(errs, fmt.Errorf("MMDVM: %s is not tested yet. Turn on experimental modes (experimentalModes) to use it", strings.ToUpper(m.HatMode)))
@@ -571,10 +573,10 @@ type ModemInfo struct {
 	Baud      int    `json:"baud"`
 	// DetectOnly is true when no receive frequency is set: the node only
 	// identifies and watches the modem. Receive is true when it is set up
-	// to receive DMR. Transmit is true when the hat also sends network calls
-	// to RF (a DMR hat with the callsign, DMR ID and frequencies set and RF
-	// power above 0), and a duplex modem then runs duplex. TXOff is why it
-	// does not ("hatmode", "nofreq", "nocallsign", "nodmrid", "restore" or
+	// to receive. Transmit is true when the hat also sends network calls to
+	// RF (the callsign, DMR ID and frequencies set and RF power above 0),
+	// and a duplex modem in DMR then runs duplex. TXOff is why it does not
+	// ("nofreq", "nocallsign", "nodmrid", "restore" or
 	// "power0"); TXHold is true while transmit is paused after a restore.
 	DetectOnly bool   `json:"detectOnly"`
 	Receive    bool   `json:"receive"`
@@ -680,17 +682,19 @@ func (e *Engine) ModemInfo() ModemInfo {
 	}
 	mi.LastRXCall = modemCall(s.LastRXCall)
 	if receive {
-		if cur.HatMode != HatDMR {
-			mi.Notes = append(mi.Notes, strings.ToUpper(cur.HatMode)+" is implemented but not tested on the air yet. The modem listens in simplex and never transmits.")
-		} else {
-			if cur.Duplex && !cur.Transmits() {
-				mi.Notes = append(mi.Notes, "A duplex hat hears nothing from a handheld until it transmits, so while transmit is off the modem listens in simplex on slot 2.")
-			}
-			if n := txOffNote(cur.TXOff); n != "" {
-				mi.Notes = append(mi.Notes, n)
-			} else {
-				mi.Notes = append(mi.Notes, "Transmit is on: network calls are sent over the hat on the slot they belong to.")
-			}
+		dmrHat := cur.HatMode == HatDMR
+		if !dmrHat {
+			mi.Notes = append(mi.Notes, strings.ToUpper(cur.HatMode)+" is not tested on the air yet. The modem runs in simplex.")
+		} else if cur.Duplex && !cur.Transmits() {
+			mi.Notes = append(mi.Notes, "A duplex hat hears nothing from a handheld until it transmits, so while transmit is off the modem listens in simplex on slot 2.")
+		}
+		switch n := txOffNote(cur.TXOff); {
+		case n != "":
+			mi.Notes = append(mi.Notes, n)
+		case dmrHat:
+			mi.Notes = append(mi.Notes, "Transmit is on: network calls are sent over the hat on the slot they belong to.")
+		default:
+			mi.Notes = append(mi.Notes, "Transmit is on: network calls are sent over the hat.")
 		}
 		if !s.Open && s.DuplexCapable && rxHz < mmdvm.UHFMinHz {
 			mi.Notes = append(mi.Notes, "A dual-chip hat takes only UHF (420 MHz and up).")
@@ -731,8 +735,7 @@ func (r RadioConfig) splitSet() bool {
 // TXHoldNote is the modem card's text while transmit is paused after a restore.
 const TXHoldNote = "Transmit is paused after a restore. Check the frequencies and press Save in the Channel card."
 
-// txOffNote says in plain words why the hat does not transmit; "" when it does
-// (or for the hat modes, whose own note says it).
+// txOffNote says in plain words why the hat does not transmit; "" when it does.
 func txOffNote(reason string) string {
 	switch reason {
 	case TXOffHold:
