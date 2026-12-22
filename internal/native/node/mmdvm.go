@@ -58,8 +58,8 @@ const (
 	AirStepMs           = 50
 )
 
-// Hat modes: the mode the modem runs besides (instead of) DMR. NXDN and
-// P25 are implemented but not tested on the air, so they are refused
+// Hat modes: the mode the modem runs besides (instead of) DMR. P25 is
+// implemented but not tested on the air, so it is refused
 // unless MMDVMConfig.ExperimentalModes is on (experimentalHat). HatDStar is off in this
 // version: it is not in HatModes, so it is refused on save, and a config that
 // has it is read as DMR (LoadConfig).
@@ -75,7 +75,7 @@ const (
 var HatModes = []string{HatDMR, HatYSF, HatNXDN, HatP25}
 
 // experimentalHat reports whether hat mode h needs ExperimentalModes.
-func experimentalHat(h string) bool { return h == HatNXDN || h == HatP25 }
+func experimentalHat(h string) bool { return h == HatP25 }
 
 // MMDVMBauds are the UART speeds MMDVM boards use.
 var MMDVMBauds = []int{38400, 57600, 115200, 230400, 460800}
@@ -171,7 +171,7 @@ type MMDVMConfig struct {
 	// HatMode is the mode the modem runs: "dmr" (default), or "ysf",
 	// "nxdn" or "p25". A hat runs one of them in simplex.
 	HatMode string `json:"hatMode,omitempty"`
-	// ExperimentalModes allows the untested hat modes (nxdn, p25).
+	// ExperimentalModes allows the untested hat modes (p25).
 	// Off by default; with it off the backend refuses them on save and
 	// the node runs DMR whatever is stored.
 	ExperimentalModes bool `json:"experimentalModes,omitempty"`
@@ -233,7 +233,7 @@ type MMDVMSettings struct {
 	// CWIDLevel is the CW ID's level in percent (see MMDVMConfig).
 	CWIDLevel int  `json:"cwIdLevel"`
 	ResetGPIO *int `json:"resetGpio,omitempty"`
-	// HatMode is "dmr" or "ysf", or, with ExperimentalModes on, "nxdn" or
+	// HatMode is "dmr", "ysf" or "nxdn", or, with ExperimentalModes on,
 	// "p25".
 	HatMode           string `json:"hatMode"`
 	ExperimentalModes bool   `json:"experimentalModes"`
@@ -706,8 +706,10 @@ func (e *Engine) ModemInfo() ModemInfo {
 	mi.LastRXCall = modemCall(s.LastRXCall)
 	if receive {
 		dmrHat := cur.HatMode == HatDMR
-		if !dmrHat {
+		if experimentalHat(cur.HatMode) {
 			mi.Notes = append(mi.Notes, strings.ToUpper(cur.HatMode)+" is not tested on the air yet. The modem runs in simplex.")
+		} else if !dmrHat {
+			mi.Notes = append(mi.Notes, "The modem runs in simplex.")
 		} else if cur.Duplex && !cur.Transmits() {
 			mi.Notes = append(mi.Notes, "A duplex hat hears nothing from a handheld until it transmits, so while transmit is off the modem listens in simplex on slot 2.")
 		}

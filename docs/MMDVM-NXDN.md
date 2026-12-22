@@ -1,7 +1,8 @@
 # MMDVM hat: NXDN
 
-Status: implemented in software, **not tested on the air** beyond a first
-reception (see "Receive offset"), disabled by default.
+Status: in use without **Experimental modes** since 1.8.0. On the air, the hat
+has received one radio (see "Receive offset"); what is still open is under "Not
+verified".
 Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
 [MMDVM-P25.md](MMDVM-P25.md).
 
@@ -15,19 +16,13 @@ firmware sets new NXDN channels to 9600.
 
 ## How to turn it on
 
-In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
-**Experimental modes** under **Hat mode**, choose **NXDN** and press **Save**.
-The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
-(default off); without it the hat mode shows "NXDN (Not tested yet)" as a
-disabled choice. Unticking it switches the hat back to DMR. The same in
-`node.json`:
+In the web app: **Settings, Station, Radio**, MMDVM hat card, choose
+**NXDN** under **Hat mode** and press **Save**. It does not need **Experimental
+modes**. The same in `node.json`:
 
 ```json
-"mmdvm": { "hatMode": "nxdn", "experimentalModes": true, "nxdnRan": 1, "rxFreqHz": 441000000 }
+"mmdvm": { "hatMode": "nxdn", "nxdnRan": 1, "rxFreqHz": 441000000 }
 ```
-
-The backend refuses `hatMode: "nxdn"` without the experimental setting, and a
-node that loads such a file anyway runs DMR.
 
 ### Receive offset
 
@@ -183,8 +178,7 @@ Equipment: the hat into a dummy load at the lowest power, one NXDN radio
 nearby on a UHF channel in the hat's band, and a spectrum display if available.
 Use placeholder IDs (unit 1997, group 2002) in shared logs.
 
-1. **Start-up.** Set `hatMode: "nxdn"`, `experimentalModes: true`, a receive
-   frequency and `nxdnRan: 1`. Start the node. Expected: no NAK on SET_CONFIG or
+1. **Start-up.** Set `hatMode: "nxdn"`, a receive frequency and `nxdnRan: 1`. Start the node. Expected: no NAK on SET_CONFIG or
    SET_MODE, modem state NXDN.
 2. **RX offset.** Key the radio (RAN 1, a known unit ID) repeatedly and sweep
    `nxdnRxOffsetHz` as in the YSF plan, noting where the voice call header decodes with a
@@ -209,5 +203,4 @@ Use placeholder IDs (unit 1997, group 2002) in shared logs.
    the carrier on a frequency counter.
 8. **Abort.** Stop the service mid-call; the transmitter must stop within a
    second and the next call must work.
-9. Record results here and remove the "Not tested yet" UI label only when steps
-   1 to 8 pass.
+9. Record results here.

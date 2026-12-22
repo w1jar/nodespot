@@ -8,14 +8,15 @@ Release notes are taken from the section of the tag being released
 ### Added
 - **D-Star** mode (experimental, not tried against a real reflector): links to XRF and XLX reflectors (DExtra) and DCS reflectors, for example `XRF757 A`, from the browser with an AMBE-3000 chip. A D-Star hat mode is not available yet. See docs/MMDVM-DSTAR.md.
 - MMDVM hat: the YSF hat mode works, receive and transmit, and no longer needs a setting to turn it on
-- MMDVM hat: transmit in the NXDN and P25 hat modes (experimental, not tested on the air)
-- MMDVM hat: YSF, NXDN and P25 radios reach every mode except D-Star (NXDN and P25 experimental)
+- MMDVM hat: the NXDN hat mode receives and transmits, and no longer needs a setting to turn it on
+- MMDVM hat: transmit in the P25 hat mode (experimental, not tested on the air)
+- MMDVM hat: YSF, NXDN and P25 radios reach every mode except D-Star (P25 experimental)
 - YSF: V/D mode 1 voice is received, from the radio on a YSF hat and from reflectors; the node still sends DN
 - MMDVM hat, YSF: link, unlink and switch modes from the radio's Wires-X menu, with your favorites in its room list
 - MMDVM hat, YSF: a transmission with nothing linked shows and says "Not linked, transmission was not sent", as on SHARI
 - MMDVM hat, NXDN: its own receive offset, next to the RAN
 - Parrot on YSF, NXDN and P25 hats: it plays back the radio's own frames
-- MMDVM hat settings: an **Experimental modes** checkbox under **Hat mode** (off by default) makes the experimental NXDN and P25 hat modes selectable. Before, they could only be turned on by editing `node.json`.
+- MMDVM hat settings: an **Experimental modes** checkbox under **Hat mode** (off by default) makes the experimental P25 hat mode selectable. Before, it could only be turned on by editing `node.json`.
 - Host lists: the Pi-Star DExtra and DCS reflector lists (`dextra`, `dcs`), downloaded like the others; the D-Star picker shows both.
 - D-Star: REF reflectors (DPlus, experimental, not tried against a real reflector). Type `REF001C` or `REF001 C`, or pick the reflector and module from the list; the node links straight to it, with no separate login program. A reflector that answers the login with receive only is listened to only: the Dashboard tile and the reflector's row in the tuner say **Listen only**, PTT says "The reflector lets this node listen only" and nothing goes out. A refused login (busy, failed) leaves the node unlinked with the reason. Only the linked module's calls are played and passed on. Most REF reflectors want the callsign registered for D-Star; the reflector's answer says whether this node may log in. The REF list is the Pi-Star `DPlus_Hosts.txt` (`dplus`), downloaded like the others; the D-Star picker shows it with the DExtra and DCS lists.
 - AMBE-3000 chip (experimental): log lines for testing a chip. The startup line says how the chip is reached and how long its reset took; a line says when the chip takes the D-Star rate, or refuses it, with its answer; one line sums up each call (encodes, decodes, timeouts, damaged and late answers, answer times, rate switches); timeouts, damaged and late answers are logged as they happen, at most one line of each kind every 10 s with a count. With `-debug` every rate change and every problem is logged with its timings. See docs/MMDVM-DSTAR.md.
@@ -29,8 +30,8 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - MMDVM hat, YSF, NXDN and P25: the tile and Now calling stay on until the hat has finished playing a call
 - Removing a mode from the mode row right after switching modes could leave it running in the background.
-- MMDVM hat: the YSF and NXDN hat modes sent and expected the wrong command bytes (YSF used D-Star's, NXDN used YSF's), so they could not have worked with a real modem. NXDN is still experimental and untested on the air.
-- MMDVM hat: the YSF, NXDN and P25 hat modes dropped what the radio sent. The modem puts a byte in front of each received frame (and, when its firmware is built to send signal strength, two bytes after it), which the node did not expect. Both layouts are taken now. NXDN and P25 are still experimental and untested on the air.
+- MMDVM hat: the YSF and NXDN hat modes sent and expected the wrong command bytes (YSF used D-Star's, NXDN used YSF's), so they could not have worked with a real modem.
+- MMDVM hat: the YSF, NXDN and P25 hat modes dropped what the radio sent. The modem puts a byte in front of each received frame (and, when its firmware is built to send signal strength, two bytes after it), which the node did not expect. Both layouts are taken now. P25 is still experimental and untested on the air.
 - MMDVM hat, YSF, NXDN and P25: what the node would send to the modem lacked the byte the modem expects in front of each frame, so a real modem would have refused it (and a P25 end-of-call frame was too short).
 - MMDVM hat, P25 (experimental): received calls now decode the way MMDVMHost encodes them. Three bit-level faults were fixed: the last bit of the frame's identifier, one of the link control check bits, and where the low-speed data sits in the frame. All three are now checked against frames from MMDVMHost's own code.
 - MMDVM hat, P25: a NAC of 0 set in `node.json` was used as 0x293. It is now NAC 0. Leaving the setting out still gives 0x293.

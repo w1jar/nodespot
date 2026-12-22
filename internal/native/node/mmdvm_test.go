@@ -137,13 +137,13 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"leveler target too high", MMDVMConfig{LevelerTargetDb: ip(-29)}, "target loudness"},
 		{"dmr hat", MMDVMConfig{HatMode: "dmr"}, ""},
 		{"ysf hat", MMDVMConfig{HatMode: "ysf"}, ""},
-		{"nxdn refused", MMDVMConfig{HatMode: "nxdn"}, "not tested yet"},
+		{"nxdn hat", MMDVMConfig{HatMode: "nxdn"}, ""},
 		{"p25 refused", MMDVMConfig{HatMode: "p25"}, "not tested yet"},
 		{"ysf experimental", MMDVMConfig{HatMode: "ysf", ExperimentalModes: true, Duplex: bp(false)}, ""},
 		{"p25 experimental", MMDVMConfig{HatMode: "p25", ExperimentalModes: true}, ""},
 		{"unknown hat", MMDVMConfig{HatMode: "pocsag", ExperimentalModes: true}, "hat mode"},
 		{"dstar hat", MMDVMConfig{HatMode: HatDStar, ExperimentalModes: true}, "D-Star hat mode is not available"},
-		{"nxdn hat not experimental", MMDVMConfig{HatMode: HatNXDN}, "xperimental"},
+		{"p25 hat not experimental", MMDVMConfig{HatMode: HatP25}, "xperimental"},
 		{"nac", MMDVMConfig{P25NAC: ip(4096)}, "NAC"},
 		{"ran", MMDVMConfig{NXDNRAN: ip(64)}, "RAN"},
 		{"nxdn offset", MMDVMConfig{NXDNRXOffsetHz: ip(-100000)}, ""},
@@ -410,13 +410,16 @@ func TestModemInfoTransmit(t *testing.T) {
 }
 
 // An untested hat mode takes effect only with the experimental setting on,
-// whatever a stored or restored config says; YSF needs no setting.
+// whatever a stored or restored config says; YSF and NXDN need no setting.
 func TestMMDVMHatResolved(t *testing.T) {
 	if got := (&MMDVMConfig{HatMode: "p25"}).Resolved(); got.HatMode != HatDMR || got.HatByte() != 2 {
 		t.Errorf("p25 without the experimental setting: %+v", got)
 	}
 	if got := (&MMDVMConfig{HatMode: "ysf"}).Resolved(); got.HatMode != HatYSF || got.HatByte() != 3 {
 		t.Errorf("ysf without the experimental setting: %+v", got)
+	}
+	if got := (&MMDVMConfig{HatMode: "nxdn"}).Resolved(); got.HatMode != HatNXDN || got.HatByte() != 5 {
+		t.Errorf("nxdn without the experimental setting: %+v", got)
 	}
 	got := (&MMDVMConfig{HatMode: "p25", ExperimentalModes: true, P25NAC: ip(0x123), NXDNRAN: ip(7)}).Resolved()
 	if got.HatMode != HatP25 || got.P25NAC != 0x123 || got.NXDNRAN != 7 || got.HatByte() != 4 {
