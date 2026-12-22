@@ -1978,14 +1978,20 @@ func (m *Mode) Status() mode.Status {
 
 // Errors of the frame methods.
 var (
-	ErrNotStarted = errors.New("dv: mode is not started")
-	ErrNotLinked  = errors.New("dv: no link to transmit on")
+	ErrNotStarted error = unlinkedError("dv: mode is not started")
+	ErrNotLinked  error = unlinkedError("dv: no link to transmit on")
 	// ErrNotLoggedIn: a login network (the DMR networks) has not accepted the login yet, so a call would be lost.
-	ErrNotLoggedIn = errors.New("dv: not logged in yet")
-	ErrNoTX        = errors.New("dv: no transmission")
-	ErrCodec       = errors.New("dv: frame codec does not match the network")
-	ErrBusy        = errors.New("dv: transmit queue full")
+	ErrNotLoggedIn error = unlinkedError("dv: not logged in yet")
+	ErrNoTX              = errors.New("dv: no transmission")
+	ErrCodec             = errors.New("dv: frame codec does not match the network")
+	ErrBusy              = errors.New("dv: transmit queue full")
 )
+
+// unlinkedError is a refusal that is also a mode.ErrNothingLinked.
+type unlinkedError string
+
+func (e unlinkedError) Error() string        { return string(e) }
+func (e unlinkedError) Is(target error) bool { return target == mode.ErrNothingLinked }
 
 // FrameCodec is the network's codec.
 func (m *Mode) FrameCodec() (network.Codec, bool) {

@@ -121,7 +121,8 @@ type RadioStatus struct {
 	// audio is being sent to the active mode.
 	RxActive bool `json:"rxActive,omitempty"`
 	// RxNotLinked: the local transmission in progress goes nowhere, as
-	// nothing is linked. Analog (sound-chip) radios only.
+	// nothing is linked. Analog (sound-chip) radios and YSF hats only: the
+	// other hats' radios choose where a call goes.
 	RxNotLinked bool `json:"rxNotLinked,omitempty"`
 	// NetDropped counts frames of the active mode's audio the node threw
 	// away instead of playing them: a local station was transmitting into
@@ -178,7 +179,10 @@ type rfStatuser interface{ Status() []rf.SlotStatus }
 // passed on to the active mode (rx, the Dashboard's own-transmission tile). The
 // sound-chip PTT and COS are not used with the hat. stepHat publishes the
 // same values as events when they change. Called without mu.
-func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool, ms radio.ModemStatus) {
+//
+// over is the radio's transmission in progress or its last one, on a YSF hat
+// only (see notlinked.go).
+func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool, over rf.Over, ms radio.ModemStatus) {
 	if e.o.Modem == nil {
 		return
 	}
@@ -200,9 +204,12 @@ func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool, ms radio.Mod
 			ptt = ptt || sl.State == rf.StateNet
 			cos = cos || sl.State == rf.StateRF
 			rx = rx || sl.State == rf.StateRF && sl.Mode != ""
+			if e.ysfHat() {
+				over = sl.Over // its one slot's
+			}
 		}
 	}
-	return "mmdvm", state, ptt, cos, rx, ms
+	return "mmdvm", state, ptt, cos, rx, over, ms
 }
 
 // stepHat publishes EventModem when the hat's modem state changes (it opens
@@ -218,7 +225,7 @@ func (e *Engine) stepHat(now time.Time) {
 	e.webHatSnap() // for the browser's push-to-talk, which the step checks under mu
 	e.hatMu.Lock()
 	defer e.hatMu.Unlock()
-	kind, state, ptt, cos, rx, ms := e.hatState()
+	kind, state, ptt, cos, rx, over, ms := e.hatState()
 	if kind == "" {
 		return
 	}
@@ -244,16 +251,28 @@ func (e *Engine) stepHat(now time.Time) {
 		e.hat.cos = cos
 		e.publishOn(EventCOS, cos, now)
 	}
+	// "Not linked" comes before "receiving" and goes after it, so the tile
+	// never says that the audio goes somewhere.
+	notLinked := rx && over.On && over.Unlinked
+	if notLinked && !e.hat.notLinked {
+		e.hat.notLinked = true
+		e.publishOn(EventNotLinked, true, now)
+	}
 	if rx != e.hat.rx {
 		e.hat.rx = rx
 		e.publishOn(EventRx, rx, now)
 	}
+	if !notLinked && e.hat.notLinked {
+		e.hat.notLinked = false
+		e.publishOn(EventNotLinked, false, now)
+	}
+	e.stepHatOver(over, now)
 }
 
 // Status returns a snapshot of the node.
 func (e *Engine) Status() Status {
 	hasCapture := e.hasCaptureControl()
-	kind, modemState, hatPTT, hatCOS, hatRx, ms := e.hatState()
+	kind, modemState, hatPTT, hatCOS, hatRx, hatOver, ms := e.hatState()
 	e.mu.Lock()
 	hatCW := kind != "" && e.cfg.Station.Radio.MMDVM.Resolved().CWID
 	needsTuning := hasCapture && !e.cfg.Station.Tuned(HardwareID(e.info))
@@ -286,6 +305,7 @@ func (e *Engine) Status() Status {
 	}
 	if kind != "" {
 		st.Radio.PTT, st.Radio.COS, st.Radio.RxActive = hatPTT, hatCOS, hatRx
+		st.Radio.RxNotLinked = hatRx && hatOver.On && hatOver.Unlinked
 		if ms.Open && ms.RXCall != nil {
 			st.Radio.RFQuality = ms.RXCall.Quality
 		}

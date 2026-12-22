@@ -234,29 +234,39 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 		fallback()
 		return
 	}
+	if err := e.sendAnnounce(ann, name, a, silent, nil); err != nil && !errors.Is(err, rf.ErrNoticeBusy) && e.ctx.Err() == nil {
+		e.log.Info("announce: not played: " + err.Error())
+		fallback()
+	}
+}
+
+// sendAnnounce puts a on the air, waiting up to announceWait for the slot to be
+// free (rf.ErrNoticeBusy when it was not: logged). old, when set, tells that a
+// waited too long to still be said, and is dropped. silent is for the log.
+func (e *Engine) sendAnnounce(ann announcer, name string, a rf.Announcement, silent int, old func() bool) error {
 	var stats rf.AnnounceStats
 	a.Stats = &stats
 	deadline := time.Now().Add(e.holdWait(announceWait))
 	for {
+		if old != nil && old() {
+			e.log.Debug("announce: dropped: no longer news", "mode", name)
+			return nil
+		}
 		err := ann.Announce(e.ctx, a)
 		if !errors.Is(err, rf.ErrNoticeBusy) {
-			if err != nil && e.ctx.Err() == nil {
-				e.log.Info("announce: not played: " + err.Error())
-				fallback()
-			}
 			if err == nil {
 				e.log.Info("announce: sent "+name, "slot", a.Slot, "src", a.Src, "dst", a.Dst, "private", a.Private,
 					"frames", len(a.Frames), "silent_frames", silent, "write_errors", stats.WriteErrors)
 			}
-			return
+			return err
 		}
 		if time.Now().After(deadline) {
 			e.log.Info("announce: skipped: the channel is busy", "mode", name, "slot", a.Slot)
-			return
+			return err
 		}
 		select {
 		case <-e.ctx.Done():
-			return
+			return e.ctx.Err()
 		case <-time.After(50 * time.Millisecond):
 		}
 	}

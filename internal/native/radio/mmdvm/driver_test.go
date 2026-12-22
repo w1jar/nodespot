@@ -14,6 +14,7 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/ysf/wiresx"
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm/fake"
 )
@@ -25,7 +26,8 @@ const (
 )
 
 type event struct {
-	kind string // header, voice, end
+	kind string // header, voice, end, command
+	wx   wiresx.Request
 	h    network.CallHeader
 	f    network.VoiceFrame
 	call uint64

@@ -617,7 +617,7 @@ func (b *Bridge) SendHeader(h network.CallHeader) error {
 		// radio or the web app) and never relinks.
 		if linked == "" {
 			b.log.Info("rf: RF call not passed to "+name+": nothing is linked ("+talkText(h.TG)+" talks on what is linked; link a target in the web app or dial its number)", "tg", h.TG)
-			return mode.ErrCallConsumed
+			return mode.ErrUnlinkedCall
 		}
 	} else {
 		// What is linked now decides, not what was dialed last: the target

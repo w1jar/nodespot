@@ -290,7 +290,7 @@ func (r *Reflector) SendHeader(h network.CallHeader) error {
 		// radio or the web app) and never relinks.
 		if linked == "" {
 			r.log.Info("rf: RF call not passed to the "+name+" reflector: nothing is linked ("+talkText(h.TG)+" talks on what is linked; link a reflector in the web app or dial its number)", "tg", h.TG)
-			return mode.ErrCallConsumed
+			return mode.ErrUnlinkedCall
 		}
 	} else {
 		ref := Dialed(name, h.TG)

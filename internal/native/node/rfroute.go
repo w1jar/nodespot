@@ -24,6 +24,9 @@ func (e *Engine) dmrHat() bool {
 	return e.o.ModemConfig.HatMode == "" || e.o.ModemConfig.HatMode == HatDMR
 }
 
+// ysfHat reports whether the radio is an MMDVM hat in its YSF mode.
+func (e *Engine) ysfHat() bool { return e.o.RF != nil && e.o.ModemConfig.HatMode == HatYSF }
+
 // envFor is the environment of mode name under c: env, plus RFBothSlots
 // when the mode is a DMR network on a duplex hat: the selected mode owns the
 // radio and gets both of its slots.

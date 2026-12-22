@@ -66,6 +66,15 @@ type FrameMode interface {
 // It is not a failure: the caller drops the call's frames quietly.
 var ErrCallConsumed = errors.New("mode: call consumed, not passed on")
 
+// ErrNothingLinked is what an error of SendHeader matches (errors.Is) when the
+// call goes nowhere because the mode has nothing linked to send it to, or its
+// link is not up. The node tells a radio that cannot see it.
+var ErrNothingLinked = errors.New("mode: nothing is linked")
+
+// ErrUnlinkedCall is ErrNothingLinked as a quiet refusal, like
+// ErrCallConsumed: the mode has said so in the log itself.
+var ErrUnlinkedCall = fmt.Errorf("%w: %w", ErrCallConsumed, ErrNothingLinked)
+
 // ErrLinkChanged is returned by SendHeader for an RF call keyed up before
 // the mode's link last changed (network.CallHeader.Keyed): it goes to the
 // link it was keyed on or nowhere. Like ErrCallConsumed (which it wraps)

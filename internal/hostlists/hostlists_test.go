@@ -515,6 +515,30 @@ func TestLookupFile(t *testing.T) {
 	}
 }
 
+func TestItemsFile(t *testing.T) {
+	dir := t.TempDir()
+	if l := ItemsFile(dir, "ysf"); l != nil {
+		t.Fatalf("a missing file gave %v", l)
+	}
+	for mode, data := range map[string]string{
+		"ysf": "\xef\xbb\xbf12345;Test Room;A test;ysf.example.net;42000;0\n",
+		"m17": "M17-123\tm17.example.net\t17000\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, files[mode]), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if l := ItemsFile(dir, "ysf"); len(l) != 1 || l[0].Value != "12345" || l[0].Name != "Test Room" {
+		t.Fatalf("ysf %+v", l)
+	}
+	if l := ItemsFile(dir, "m17"); len(l) != 1 || l[0].Value != "M17-123" {
+		t.Fatalf("m17 %+v", l)
+	}
+	if l := ItemsFile(dir, "allstar"); l != nil {
+		t.Fatalf("a mode with no list gave %v", l)
+	}
+}
+
 // The node daemon runs as another user: under the service's umask (0027) the
 // folder must still be 0755 and the lists 0644, also for a folder that an
 // earlier version created 0750. Not parallel: it changes the process umask.

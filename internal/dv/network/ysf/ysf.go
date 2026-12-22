@@ -16,7 +16,8 @@
 // last frame of a transmission (MMDVMHost CYSFNetwork::write). The reflector
 // answers polls with "YSFP" + its name; the link (login ok) is up once any
 // packet comes back from the reflector's address. "YSFO"/"YSFI" packets are
-// ignored. Wires-X is not implemented.
+// ignored. Wires-X commands of a radio on the hat never get here: the node
+// answers them itself (internal/dv/ysf/wiresx).
 //
 // The YSF frame (sync, FICH, payload) is built and parsed by package
 // internal/dv/ysf.

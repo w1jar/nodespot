@@ -24,10 +24,10 @@ func (e *Endpoint) Activity() Activity {
 	now := e.cfg.Now()
 	a := Activity{LastTX: e.txAt}
 	for _, s := range e.slots {
-		if s.state != StateIdle || s.annCall != 0 || !s.holdUntil.IsZero() || now.Before(s.quietUntil) {
+		if s.state != StateIdle || s.annCall != 0 || s.wx.token != 0 || !s.holdUntil.IsZero() || now.Before(s.quietUntil) {
 			a.Busy = true
 		}
-		if s.state == StateNet || s.state == StateHang && !s.hangRF || s.annCall != 0 {
+		if s.state == StateNet || s.state == StateHang && !s.hangRF || s.annCall != 0 || s.wx.air {
 			a.Sending = true
 		}
 	}

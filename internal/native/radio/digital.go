@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/ysf/wiresx"
 )
 
 // DigitalRadio is a radio that carries codec frames and call headers per
@@ -36,6 +37,21 @@ type DigitalRadio interface {
 	Status() ModemStatus
 	// Close stops Run and releases the modem.
 	Close() error
+}
+
+// WiresXSink is a sink that also takes the Wires-X commands a YSF radio sends
+// to its node. call is the received call (a CallHeader with Data set) that
+// carried the command; it may still be open.
+type WiresXSink interface {
+	WiresX(call uint64, r wiresx.Request)
+}
+
+// YSFSender is a radio that can transmit ready YSF frames (120 bytes each,
+// header and terminator included): the node's answers to Wires-X commands.
+type YSFSender interface {
+	// SendYSF queues the frames as a transmission of their own, numbered
+	// call. It sends nothing and returns an error while a call is open.
+	SendYSF(call uint64, frames [][]byte) error
 }
 
 // AirKind says what an AirEvent reports.

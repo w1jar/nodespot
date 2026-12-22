@@ -195,6 +195,7 @@ test('local transmission: names where it goes, or says it went nowhere', () => {
   assert.deepEqual(line({ state: 'connected', target: { id: '1999' } }, {}, { name: 'allstar', title: 'ASL' }), [false, 'Radio · sending to 1999']);
   assert.deepEqual(line({ state: 'connected', target: { id: '2000', incoming: true } }, {}, { name: 'allstar', title: 'ASL' }), [false, 'Radio · sending to 2000']);
   assert.deepEqual(line({ state: 'ready' }, { rxNotLinked: true }), [true, 'Not linked, transmission was not sent']);
+  assert.deepEqual(line({ state: 'ready' }, { kind: 'mmdvm', rxNotLinked: true }), [true, 'Not linked, transmission was not sent']); // a YSF hat
   // The Parrot links to nothing; a hat's radio chooses its own talkgroup.
   assert.deepEqual(line({ state: 'connected' }, {}, { name: 'echotest', title: 'Parrot' }), [false, 'Radio · sending to Parrot']);
   assert.deepEqual(line({ state: 'connected', target: { id: '3100' } }, { kind: 'mmdvm' }), [false, 'Radio · sending to BrandMeister']);

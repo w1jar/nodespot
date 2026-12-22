@@ -26,12 +26,14 @@ type fakeRadio struct {
 	ends   chan int
 	aborts chan struct{}
 	cuts   chan int
+	ysf    chan [][]byte // SendYSF
 }
 
 func newFakeRadio(slots int) *fakeRadio {
 	return &fakeRadio{slots: slots, runs: make(chan network.Sink, 1), runErr: make(chan error, 1),
 		starts: make(chan network.CallHeader, 16), writes: make(chan network.VoiceFrame, 1024),
-		ends: make(chan int, 16), aborts: make(chan struct{}, 16), cuts: make(chan int, 16)}
+		ends: make(chan int, 16), aborts: make(chan struct{}, 16), cuts: make(chan int, 16),
+		ysf: make(chan [][]byte, 16)}
 }
 
 func (r *fakeRadio) Slots() int { return r.slots }
@@ -54,9 +56,13 @@ func (r *fakeRadio) StartTX(h network.CallHeader) error {
 func (r *fakeRadio) WriteVoice(f network.VoiceFrame) error { r.writes <- f; return nil }
 func (r *fakeRadio) EndTX(slot int) error                  { r.ends <- slot; return nil }
 func (r *fakeRadio) AbortSlot(slot int) error              { r.cuts <- slot; return nil }
-func (r *fakeRadio) Abort()                                { r.aborts <- struct{}{} }
-func (r *fakeRadio) Status() radio.ModemStatus             { return radio.ModemStatus{} }
-func (r *fakeRadio) Close() error                          { return nil }
+func (r *fakeRadio) SendYSF(call uint64, f [][]byte) error {
+	r.ysf <- f
+	return nil
+}
+func (r *fakeRadio) Abort()                    { r.aborts <- struct{}{} }
+func (r *fakeRadio) Status() radio.ModemStatus { return radio.ModemStatus{} }
+func (r *fakeRadio) Close() error              { return nil }
 
 // fakeMode is a FrameMode whose audio methods are never used.
 type fakeMode struct {

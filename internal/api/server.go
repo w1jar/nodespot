@@ -80,6 +80,9 @@ type Deps struct {
 	Schedules *schedules.Engine
 	// HTTPS is the HTTPS listener (nil: 503 https_unavailable).
 	HTTPS HTTPSControl
+	// FavoritesFile is where the favorites are copied for the native node (see
+	// internal/favfile). "": no copy.
+	FavoritesFile string
 }
 
 // Server is the HTTP API.
@@ -96,6 +99,7 @@ type Server struct {
 	NodeRetry time.Duration
 
 	schedMu sync.Mutex // serializes schedule saves (overlap check + write)
+	favMu   sync.Mutex // serializes writes of the favorites file
 
 	secretsMu sync.Mutex
 	secrets   []string
@@ -164,6 +168,7 @@ func New(d Deps) *Server {
 
 // Run starts background loops (system pushes) until ctx is done.
 func (s *Server) Run(ctx context.Context) {
+	s.saveFavorites() // a restore or an older version may have left it behind
 	go s.systemLoop(ctx)
 	go s.watchNode(ctx)
 	go s.terminalLoop(ctx)

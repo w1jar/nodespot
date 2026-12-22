@@ -87,6 +87,10 @@ type CallHeader struct {
 	// from before the change never reaches the new link. Zero for a
 	// header sent as the radio keyed up.
 	Keyed time.Time
+	// Data marks a YSF transmission from the radio that carries data and no
+	// voice (Data FR: a Wires-X command, a picture, a position): it is no
+	// call to pass on or to show.
+	Data bool
 }
 
 // Callsign is the callsign of the caller to show: h.Src, or "" when Src is

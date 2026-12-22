@@ -2,6 +2,7 @@ package hostlists
 
 import (
 	"bytes"
+	"cmp"
 	"io"
 	"os"
 	"path/filepath"
@@ -404,6 +405,24 @@ func LookupFile(dir, mode, value string) (Item, bool) {
 		}
 	}
 	return Item{}, false
+}
+
+// ItemsFile is the list file of mode in dir: the reflectors of ysf, nxdn, p25
+// and m17, or the talkgroups of bm, tgif and beacon. Nil when it is missing or
+// unreadable, or the mode has no list.
+func ItemsFile(dir, mode string) []Item {
+	tg := TGNetwork(mode)
+	if tg == "" && mode != "ysf" && mode != "nxdn" && mode != "p25" && mode != "m17" {
+		return nil
+	}
+	data, err := readFile(filepath.Join(dir, files[cmp.Or(tg, mode)]))
+	if err != nil {
+		return nil
+	}
+	if tg != "" {
+		return ParseTalkgroups(data)
+	}
+	return parse(mode, bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")))
 }
 
 // NamesFile lists the values (M17 designators like "M17-123") of the host
