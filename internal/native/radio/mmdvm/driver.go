@@ -342,9 +342,15 @@ type Driver struct {
 	// Hat modes (YSF, NXDN, P25): the translator, and its transmit queue
 	// of modem frames under mu. hatDropped counts YSF Voice FR frames
 	// dropped.
-	hat        hatCodec
-	hq         [][]byte
-	hatCall    uint64
+	hat     hatCodec
+	hq      [][]byte
+	hatCall uint64
+	// hatStart is when hatCall began, hatCut is set once the TX timeout ended
+	// it (the rest of its voice is dropped), and hatMoved is when the queue
+	// last moved: it was empty, or the modem had room for a frame.
+	hatStart   time.Time
+	hatCut     bool
+	hatMoved   time.Time
 	hatDropped atomic.Uint64
 	// hatGain changes the level of the AMBE+2 voice of the YSF or NXDN call
 	// on the air (nil for P25 and with no call); hatCapped is set once the
@@ -659,7 +665,7 @@ func (d *Driver) CWIDIdle() bool {
 // queued or written lately, no transmission, no duplex downlink, not in a state
 // of its own (CW, lockout, error). Called with d.mu held.
 func (d *Driver) idleLocked(now time.Time) bool {
-	if d.abort || d.started || d.cw.on || d.cwq != nil || d.st.TX || len(d.hq) > 0 || d.hatCall != 0 || len(d.airQ) > 0 {
+	if d.abort || d.started || d.cw.on || d.cwq != nil || d.st.TX || len(d.hq) > 0 || (d.hatCall != 0 && !d.hatCut) || len(d.airQ) > 0 {
 		return false
 	}
 	switch d.st.Mode {
@@ -707,8 +713,7 @@ func (d *Driver) cwStepLocked(now time.Time) [][]byte {
 	}
 	var out [][]byte
 	if c.restore {
-		out = append(out, SetMode(d.s.Hat)) // idle emptied the modem's buffers
-		d.hq, d.hatCall = nil, 0
+		out = append(out, SetMode(d.s.Hat)) // a call queued since goes out now
 	}
 	d.cw = cwState{}
 	d.lastAct = now
@@ -743,10 +748,10 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 		return ErrNotOpen
 	}
 	if d.hat != nil {
-		if d.hatCall != 0 {
+		if d.hatCall != 0 && !d.hatCut {
 			d.queueHatLocked(d.hat.txEnd())
 		}
-		d.hatCall = h.Call
+		d.hatCall, d.hatStart, d.hatCut = h.Call, time.Now(), false
 		d.hatCapped = false
 		d.hatGain = nil
 		if d.hat.codec() == network.CodecAMBE {
@@ -788,6 +793,9 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 		defer d.mu.Unlock()
 		if d.hatCall == 0 || d.hatCall != f.Call {
 			return ErrNoCall
+		}
+		if d.hatCut {
+			return nil
 		}
 		data := f.Data
 		if d.hatGain != nil && len(data) == dmr.AMBELen {
@@ -851,8 +859,10 @@ func (d *Driver) EndTX(slot int) error {
 		if d.hatCall == 0 {
 			return ErrNoCall
 		}
-		d.queueHatLocked(d.hat.txEnd())
-		d.hatCall = 0
+		if !d.hatCut {
+			d.queueHatLocked(d.hat.txEnd())
+		}
+		d.hatCall, d.hatCut = 0, false
 		return nil
 	}
 	t := &d.tx[i]
@@ -906,6 +916,8 @@ func (d *Driver) dropTrailingSilenceLocked(i int) {
 // terminator follows at once, so the radios hear the call end and the
 // transmitter does not play out seconds of stale audio. The other slot is
 // not touched. It is used when the mode behind a call goes away mid-call.
+// The hat modes have no abort command: what the modem already holds (about a
+// second) plays out before the terminator.
 func (d *Driver) AbortSlot(slot int) error {
 	i, ok := d.slotIndex(slot)
 	if !ok {
@@ -913,6 +925,15 @@ func (d *Driver) AbortSlot(slot int) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.hat != nil {
+		open := d.hatCall != 0 && !d.hatCut
+		cut := len(d.hq) > 0
+		d.dropHatLocked()
+		if d.open && (open || cut) {
+			d.queueHatLocked(d.hat.txEnd())
+		}
+		return nil
+	}
 	d.abortSlotLocked(i, "aborted")
 	d.poke()
 	return nil
@@ -1216,7 +1237,7 @@ func (d *Driver) Abort() {
 		d.tx[i] = txSlot{}
 	}
 	d.slotAb = [2]bool{}
-	d.hq, d.hatCall = nil, 0
+	d.dropHatLocked()
 	d.abort = d.open && !d.s.DetectOnly
 	d.mu.Unlock()
 	d.poke()
@@ -1228,8 +1249,14 @@ func (d *Driver) queueLocked(i int, st *txStat, fs []dmr.TXFrame) {
 	d.queueMetaLocked(i, st, fs, burstMeta{})
 }
 
+// dropHatLocked forgets the hat mode's transmission and what is queued for it.
+func (d *Driver) dropHatLocked() { d.hq, d.hatCall, d.hatCut = nil, 0, false }
+
 // queueHatLocked queues modem frames of a hat mode.
 func (d *Driver) queueHatLocked(fs [][]byte) {
+	if len(d.hq) == 0 {
+		d.hatMoved = time.Now()
+	}
 	for _, f := range fs {
 		if len(d.hq) >= d.s.QueueLen {
 			d.st.Dropped++
@@ -1359,7 +1386,7 @@ func (d *Driver) session(ctx context.Context) error {
 		d.fifoEnd, d.modelEnd = [2]time.Time{}, [2]time.Time{}
 		d.fillN, d.fillW, d.fillMoved = [2]int{}, [2]uint64{}, [2]time.Time{}
 		d.spaceCap, d.drainAt, d.lastOwn = [2]int{}, [2]time.Time{}, [2]*txStat{}
-		d.hq, d.hatCall = nil, 0
+		d.dropHatLocked()
 		d.cw = cwState{}
 		if r := d.cwq; r != nil {
 			d.cwq = nil
@@ -1744,6 +1771,7 @@ func (d *Driver) playout(w *writer) error {
 	var evs []radio.AirEvent
 	d.mu.Lock()
 	d.cutTimedOutLocked(now)
+	d.cutStuckHatLocked(now)
 	if d.abort {
 		d.abort = false
 		d.slotAb = [2]bool{}
@@ -1761,8 +1789,8 @@ func (d *Driver) playout(w *writer) error {
 		}
 		out = append(out, SetMode(ModeIdle))
 		if d.hat != nil {
-			out = append(out, SetMode(d.s.Hat)) // idle emptied the modem's buffers
-			d.hq, d.hatCall = nil, 0
+			out = append(out, SetMode(d.s.Hat))
+			d.dropHatLocked()
 		}
 		d.started, d.wake, d.stallOff = false, false, false
 	}
@@ -1789,7 +1817,7 @@ func (d *Driver) playout(w *writer) error {
 			d.hq = d.hq[1:]
 			d.space[1] -= c
 			d.written[1] += uint64(c)
-			d.lastAct = now
+			d.lastAct, d.hatMoved = now, now
 		}
 	}
 	queued := false
@@ -1926,6 +1954,12 @@ func (d *Driver) SetVoiceLevelDb(db int) {
 // is also the place the hat's keying is bounded when the network never ends
 // a call. Called with d.mu held.
 func (d *Driver) cutTimedOutLocked(now time.Time) {
+	if d.hatCall != 0 && !d.hatCut && now.Sub(d.hatStart) > d.s.TXTimeout {
+		d.hatCut = true
+		d.st.TXTimeouts++
+		d.log.Warn("mmdvm: transmission cut by the TX timeout", "hat", ModeName(d.s.Hat), "timeout", d.s.TXTimeout)
+		d.queueHatLocked(d.hat.txEnd())
+	}
 	for i := range d.tx {
 		t := &d.tx[i]
 		if t.tx == nil || t.cut || now.Sub(t.start) <= d.s.TXTimeout {
@@ -1977,6 +2011,27 @@ func (d *Driver) cutStuckLocked(now time.Time) {
 		d.abortSlotLocked(i, "timeout")
 		d.stallOff = true
 	}
+}
+
+// cutStuckHatLocked is the same cutoff for a hat mode: when the modem has had
+// no room for the queued frames for StallTimeout the call is dropped and the
+// modem set idle and back to its mode. A CW ID holds the queue, which is not
+// a stall. Called with d.mu held.
+func (d *Driver) cutStuckHatLocked(now time.Time) {
+	if d.hat == nil || len(d.hq) == 0 {
+		return
+	}
+	if d.cw.on {
+		d.hatMoved = now
+		return
+	}
+	if now.Sub(d.hatMoved) <= d.s.StallTimeout {
+		return
+	}
+	d.log.Warn("mmdvm: modem accepted no frames, dropping the transmission",
+		"hat", ModeName(d.s.Hat), "after", d.s.StallTimeout, "space", d.space[1])
+	d.dropHatLocked()
+	d.abort = true
 }
 
 // shutdown stops transmission before the port closes. A detect-only

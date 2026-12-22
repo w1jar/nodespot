@@ -124,7 +124,7 @@
         {#each MMDVM_HAT_MODES as h (h.value)}<option value={h.value} disabled={!hatSelectable(h.value, mf.experimental) && h.value !== mf.hatMode}>{hatLabel(h)}</option>{/each}
       </select>
       <p class="mt-1 text-xs text-muted">The hat runs one mode, in simplex. D-Star, YSF, NXDN and P25 are implemented but not tested on the air.</p>
-      <label class="mt-2 flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.experimental} onchange={() => { if (!mf.experimental && !hatSelectable(mf.hatMode, false)) mf.hatMode = 'dmr'; }} data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">Lets you choose D-Star, YSF, NXDN or P25. Not tested on the air; they only receive (calls from your radio go to the network, nothing is sent back to it).</span></span></label>
+      <label class="mt-2 flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.experimental} onchange={() => { if (!mf.experimental && !hatSelectable(mf.hatMode, false)) mf.hatMode = 'dmr'; }} data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">Lets you choose D-Star, YSF, NXDN or P25. Not tested on the air, in either direction. They transmit network calls like DMR does: start at a low RF power into a dummy load.</span></span></label>
     </div>
     {#if mf.hatMode === 'p25'}
     <div>
@@ -140,7 +140,7 @@
     {/if}
   </div>
   <p class="text-xs text-muted">The radio volume is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>
-  <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. A DMR hat transmits network calls once the callsign, DMR ID and frequencies are set (YSF, NXDN and P25 never transmit), at the RF power below; test into a dummy load at a low power first, and only transmit where your license allows. After a restore the hat only listens until you press Save.</p>
+  <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. The hat transmits network calls once the callsign, DMR ID and frequencies are set, at the RF power below; test into a dummy load at a low power first, and only transmit where your license allows. After a restore the hat only listens until you press Save.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
   {#if mf.hatMode === 'dmr' && st}
     <div class="max-w-xs">

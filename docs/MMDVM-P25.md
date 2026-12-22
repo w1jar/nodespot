@@ -113,8 +113,9 @@ node that loads such a file anyway runs DMR.
    from the same caller. `P25_HDR` (an HDU, or a terminator some firmware
    sends this way) is checked for the NAC and read the same way; before
    1.8.0 it only counted as activity.
-9. **Simplex, one mode in SET_CONFIG, transmit inhibited by the node**, as for the
-   other hat modes. `P25Level` is a driver setting and not exposed yet.
+9. **Simplex, one mode in SET_CONFIG, transmit under the same rules as DMR**, as
+   in the YSF page. The deviation is `txLevel` in `node.json` (default 50, the
+   firmware's nominal deviation); it is not the power.
 
 ## Verified in software only
 
@@ -193,10 +194,9 @@ a spectrum display or service monitor. Use the placeholder NAC 659 and unit
    audio is garbled, suspect the IMBE interleave. Save the raw LDU for comparison.
 6. **Link control.** Group call, then a unit-to-unit call. The node must show
    group or private, and the right source and destination.
-7. **TX (after a release enables `AllowTX` for hat modes).** Lowest `P25Level`
-   into a dummy load; send a reflector call. First check the carrier on a
-   spectrum display: modulation present, no spurs. The radio must open on
-   the LDU1 (no HDU). If it does not, add an HDU and retest. Raise the level in
+7. **TX.** Lowest RF power, `txLevel` at 50, into a dummy load; send a
+   reflector call. First check the carrier on a spectrum display: modulation
+   present, no spurs. The radio must open on the LDU1 (no HDU). If it does not, add an HDU and retest. Adjust `txLevel` in
    steps and measure deviation; record the level that gives the standard C4FM
    deviation (the radio's documentation or a service monitor's P25 mode will say
    which). Record the TX offset by counting the carrier.

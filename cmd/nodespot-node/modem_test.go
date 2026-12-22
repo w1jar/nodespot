@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/node"
+	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
 )
 
 // A station that may transmit (placeholder data).
@@ -97,7 +98,9 @@ func TestModemSettingsTransmitConditions(t *testing.T) {
 		{"no DMR ID", node.MMDVMConfig{RXFreqHz: 441000000}, node.Station{Callsign: "N0CALL"}, node.TXOffDMRID},
 		{"RF power 0", node.MMDVMConfig{RXFreqHz: 441000000, RFPower: &zero}, stn, node.TXOffPower0},
 		{"restore hold", node.MMDVMConfig{RXFreqHz: 441000000, TXHold: true}, stn, node.TXOffHold},
-		{"hat mode", node.MMDVMConfig{RXFreqHz: 441000000, HatMode: node.HatYSF, ExperimentalModes: true}, stn, node.TXOffHatMode},
+		{"hat mode", node.MMDVMConfig{RXFreqHz: 441000000, HatMode: node.HatYSF, ExperimentalModes: true}, stn, ""},
+		{"hat mode, RF power 0", node.MMDVMConfig{RXFreqHz: 441000000, HatMode: node.HatYSF, ExperimentalModes: true, RFPower: &zero}, stn, node.TXOffPower0},
+		{"hat mode, restore hold", node.MMDVMConfig{RXFreqHz: 441000000, HatMode: node.HatYSF, ExperimentalModes: true, TXHold: true}, stn, node.TXOffHold},
 		{"no frequency", node.MMDVMConfig{TXFreqHz: 446000000}, stn, node.TXOffNoFreq},
 	} {
 		m := tc.m.ResolvedFor(tc.st)
@@ -107,6 +110,33 @@ func TestModemSettingsTransmitConditions(t *testing.T) {
 		}
 		if tc.why != "" && tc.why != node.TXOffNoFreq && (!s.RXOnly || s.Freq.Power != 0 || s.Modem.Duplex) {
 			t.Errorf("%s: not receive only: %+v", tc.name, s)
+		}
+	}
+}
+
+// A D-Star, YSF, NXDN or P25 hat transmits in simplex, whatever the duplex
+// setting, with the transmit level as the deviation of its own mode only.
+func TestModemSettingsHatModesTransmit(t *testing.T) {
+	pw, lv := 7, 60
+	for _, tc := range []struct {
+		mode string
+		hat  byte
+	}{
+		{node.HatDStar, mmdvm.ModeDStar}, {node.HatYSF, mmdvm.ModeYSF},
+		{node.HatNXDN, mmdvm.ModeNXDN}, {node.HatP25, mmdvm.ModeP25},
+	} {
+		s := modemSettings((&node.MMDVMConfig{RXFreqHz: 441000000, TXFreqHz: 446000000, HatMode: tc.mode,
+			ExperimentalModes: true, RFPower: &pw, TXLevel: &lv}).ResolvedFor(stn), nil)
+		if !s.AllowTX || s.RXOnly || s.Hat != tc.hat || s.Modem.Duplex || s.Freq.Power != 7 || s.Freq.TX != 446000000 {
+			t.Errorf("%s: %+v", tc.mode, s)
+		}
+		c := s.Modem
+		got := map[byte]float64{mmdvm.ModeDMR: c.DMRLevel, mmdvm.ModeDStar: c.DStarLevel,
+			mmdvm.ModeYSF: c.YSFLevel, mmdvm.ModeNXDN: c.NXDNLevel, mmdvm.ModeP25: c.P25Level}
+		for m, l := range got {
+			if want := map[bool]float64{true: 60}[m == tc.hat]; l != want {
+				t.Errorf("%s: %s level %v, want %v", tc.mode, mmdvm.ModeName(m), l, want)
+			}
 		}
 	}
 }

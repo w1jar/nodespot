@@ -39,8 +39,7 @@ node that loads such a file anyway runs DMR.
    RSSI, two RSSI bytes after; the driver strips both where the frame comes in
    (`hatRXFrame`) and drops any other length. Transmit sends a 0 byte and then
    the 48 bytes, as MMDVMHost does: MMDVM_HS (`CNXDNTX::writeData`) skips that
-   byte and refuses any length but 49. Before 1.8.0 the byte was missing. The
-   mode does not transmit.
+   byte and refuses any length but 49. Before 1.8.0 the byte was missing.
 2. **Conversion to the network's 33-byte payload and back**
    (`rfToPayload`, `payloadToRF`), then the same `ParsePayload` the NXDN client
    uses. Reason: one call-state machine (voice call header, voice, TX release)
@@ -97,9 +96,9 @@ node that loads such a file anyway runs DMR.
    is a one-line change once the air shows what radios send.
 8. **Codec is AMBE+2, 7 bytes.** Reason: the NXDN network client carries AMBE
    (`CodecAMBE`), so DMR and YSF DN frames pass without a vocoder.
-9. **Simplex, one mode in SET_CONFIG, transmit inhibited by the node**, for the
-   same reasons as in the YSF page. TX levels are driver settings
-   (`NXDNLevel`) and are not exposed yet.
+9. **Simplex, one mode in SET_CONFIG, transmit under the same rules as DMR**, as
+   in the YSF page. The deviation is `txLevel` in `node.json` (default 50, the
+   firmware's nominal deviation); it is not the power.
 
 ## Verified in software only
 
@@ -178,10 +177,9 @@ Use placeholder IDs (unit 1997, group 2002) in shared logs.
    what the radio should send.
 6. **Late entry.** Start the node mid-call (key the radio, then restart the
    listener). Expected: a call with unit 0 and audio; no crash.
-7. **TX (after a release enables `AllowTX` for hat modes).** Lowest `NXDNLevel`
-   into a dummy load, send a reflector call. The radio must show the call and play
-   clear audio. Raise the level in steps with a service monitor and record the
-   level for nominal deviation (2.8 kHz peak for 12.5 kHz is the usual target;
+7. **TX.** Lowest RF power, `txLevel` at 50, into a dummy load, send a
+   reflector call. The radio must show the call and play clear audio. Adjust
+   `txLevel` in steps with a service monitor and record the level for nominal deviation (2.8 kHz peak for 12.5 kHz is the usual target;
    confirm against the radio's documentation). Record the TX offset by measuring
    the carrier on a frequency counter.
 8. **Abort.** Stop the service mid-call; the transmitter must stop within a

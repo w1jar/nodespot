@@ -474,9 +474,9 @@ export interface ModemInfo {
   lastStatus?: string; reopens: number; naks: number; lastError?: string;
   /** True when a receive frequency is set and the node listens (simplex, slot 2). */
   receive?: boolean;
-  /** True when the node sends network calls over the hat (DMR hat with callsign, DMR ID and frequencies set, RF power above 0, no restore hold). */
+  /** True when the node sends network calls over the hat (callsign, DMR ID and frequencies set, RF power above 0, no restore hold). */
   transmit?: boolean;
-  /** Why it does not: "hatmode", "nofreq", "nocallsign", "nodmrid", "restore" or "power0". */
+  /** Why it does not: "nofreq", "nocallsign", "nodmrid", "restore" or "power0". */
   txOff?: string;
   /** Transmit is paused after a restore until the radio settings are saved. */
   txHold?: boolean;

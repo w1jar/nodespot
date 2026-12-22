@@ -103,10 +103,10 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   when the watchdog's new login succeeds: the call keyed on the old link
   does not go on over the new one; the next key-up does, and is refused
   (`readonly`) if the new login only allows receiving.
-- **Receive only for now, like the other non-DMR hat modes.** Calls from the
-  radio go to the reflector; reflector calls are not sent to the radio (the
-  modem card says why: transmit is off for this hat mode). The transmit path
-  exists and is tested against the fake modem only.
+- **Both directions, not tested on the air.** Calls from the radio go to the
+  reflector and reflector calls go to the radio, once the callsign, DMR ID and
+  frequencies are set and the RF power is above 0. The transmit path is tested
+  against the fake modem only: start at the lowest RF power into a dummy load.
 
 ## How to turn it on
 
@@ -306,8 +306,9 @@ emulator's silence was tried), audio over the air, and transmit.
    (`read/write` or `receive only`) and any refusal it reports.
 2. Key up. The log should show the call; the reflector's dashboard should show
    your callsign. If not, the log says why the call was refused.
-3. Report what the log shows. Transmit to the radio stays off until receive is
-   confirmed.
+3. Transmit: set the lowest RF power, use a dummy load, and have someone key
+   the reflector. The radio should show the caller and play the audio.
+4. Report what the log shows.
 
 ### The AMBE-3000 chip's log lines
 
@@ -333,4 +334,3 @@ happens, with its timings.
 
 - Link and unlink from the radio (UR commands), late entry, slow data
   (messages, GPS) checks.
-- Transmit to the radio.

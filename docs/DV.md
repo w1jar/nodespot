@@ -281,7 +281,7 @@ Tested against an in-process fake reflector and an echo reflector through the br
 
 ## D-Star (reflector client)
 
-D-Star is a native client for XRF and XLX reflectors (DExtra, UDP 30001) and DCS reflectors (UDP 30051). REF reflectors (DPlus) are not supported yet. It carries D-Star frames as they are, with no vocoder, so it is useful only with a D-Star radio on an MMDVM hat in the D-Star hat mode (experimental, receive only for now): no other mode or radio reaches it. The callsign of the identity is the node callsign (at most 7 characters, required); under "advanced" are the node module (default B) and the link timers. A tune is a reflector and module, `XRF757 A`, picked from the D-Star host lists. It has not been tried against a real reflector. See [MMDVM-DSTAR.md](MMDVM-DSTAR.md).
+D-Star is a native client for XRF and XLX reflectors (DExtra, UDP 30001) and DCS reflectors (UDP 30051). REF reflectors (DPlus) are not supported yet. It carries D-Star frames as they are, with no vocoder, so it is useful only with a D-Star radio on an MMDVM hat in the D-Star hat mode (experimental): no other mode or radio reaches it. The callsign of the identity is the node callsign (at most 7 characters, required); under "advanced" are the node module (default B) and the link timers. A tune is a reflector and module, `XRF757 A`, picked from the D-Star host lists. It has not been tried against a real reflector. See [MMDVM-DSTAR.md](MMDVM-DSTAR.md).
 
 ## YSF (System Fusion)
 

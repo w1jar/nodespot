@@ -663,6 +663,14 @@ func (m *Modem) Drain(slot, n int) {
 	m.notifyLocked()
 }
 
+// DrainHat empties the FIFO of the hat mode, as if sent.
+func (m *Modem) DrainHat() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.hatFIFO = 0
+	m.notifyLocked()
+}
+
 // Sent returns a copy of the bursts accepted for slot 1 or 2.
 func (m *Modem) Sent(slot int) []dmr.Burst {
 	m.mu.Lock()

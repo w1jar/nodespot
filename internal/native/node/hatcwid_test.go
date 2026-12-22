@@ -279,7 +279,6 @@ func TestHatCWIDNeedsTransmit(t *testing.T) {
 		"restore hold": func(_ *Config, mc *MMDVMConfig) { mc.TXHold = true },
 		"no DMR ID":    func(c *Config, _ *MMDVMConfig) { c.Station.DMRID = 0 },
 		"no callsign":  func(c *Config, _ *MMDVMConfig) { c.Station.Callsign = "" },
-		"YSF hat":      func(_ *Config, mc *MMDVMConfig) { mc.HatMode, mc.ExperimentalModes = HatYSF, true },
 	} {
 		e, r, m := cwEngine(t, set)
 		now := t0
@@ -293,6 +292,17 @@ func TestHatCWIDNeedsTransmit(t *testing.T) {
 		if len(m.ids()) != 0 {
 			t.Errorf("%s: sent %v", name, m.ids())
 		}
+	}
+}
+
+// The CW ID is sent in the hat modes too: they transmit.
+func TestHatCWIDInHatMode(t *testing.T) {
+	e, r, m := cwEngine(t, func(_ *Config, mc *MMDVMConfig) { mc.HatMode, mc.ExperimentalModes = HatYSF, true })
+	r.set(rf.Activity{Sending: true, Busy: true, LastTX: t0})
+	e.hatCWIDStep(t0)
+	r.set(rf.Activity{LastTX: t0})
+	if why := e.hatCWIDStep(t0.Add(DefaultIDEndQuiet)); why != idEnd || len(m.ids()) != 1 {
+		t.Errorf("reason %q, sent %v", why, m.ids())
 	}
 }
 

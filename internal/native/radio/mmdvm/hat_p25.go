@@ -206,10 +206,11 @@ func (p *p25Hat) txStart(h network.CallHeader) [][]byte {
 	p.lc = [p25air.LCLen]byte{}
 	if h.Private {
 		p.lc[0] = p25.LCFUnit
-	} else {
+		p.lc[3] = byte(h.TG >> 16)
+	} else { // a group is 16 bits: octet 3 is reserved
 		p.lc[0] = p25.LCFGroup
 	}
-	p.lc[3], p.lc[4], p.lc[5] = byte(h.TG>>16), byte(h.TG>>8), byte(h.TG)
+	p.lc[4], p.lc[5] = byte(h.TG>>8), byte(h.TG)
 	p.lc[6], p.lc[7], p.lc[8] = byte(h.SrcID>>16), byte(h.SrcID>>8), byte(h.SrcID)
 	p.voice, p.ldu2 = nil, false
 	return nil // no header data unit: receivers join on the first LDU1

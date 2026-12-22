@@ -47,8 +47,7 @@ projects.
    frame of any other length. On transmit the frame goes out with a 0 byte in
    front, 121 bytes in all, as MMDVMHost sends it: MMDVM_HS (`CYSFTX::writeData`)
    skips that byte and refuses any other length. Before 1.8.0 it was sent
-   without the byte, which the firmware would have refused. The mode does not
-   transmit (receive only, below).
+   without the byte, which the firmware would have refused.
 2. **Only DN (V/D mode 2, AMBE+2) voice is carried.** A DN frame holds five AMBE
    frames, which is what the YSF network client sends and receives
    (`CodecAMBE`, 7 bytes). Reason: the node's RF path moves one codec per radio
@@ -85,13 +84,15 @@ projects.
    it with SET_MODE.** Reason: a dual-chip hat needs the chip set to one mode;
    enabling other modes lets the firmware switch away mid-call. The abort path
    sends SET_MODE idle then YSF again, so a stale transmit is cleared.
-9. **Transmit is implemented but stays inhibited by the node** (`AllowTX` is
-   false in `cmd/nodespot-node/modem.go`, as for DMR). Reason: the project's
-   standing rule for the preview, and nothing here has been on the air.
-10. **Transmit levels and low deviation are driver settings only** (`YSFLevel`
-    and `YSFLowDeviation` in `mmdvm.Config`); the node does not expose them yet.
-    Reason: the right values are what the on-air test finds; a UI field before
-    that would invite guessing.
+9. **Transmit follows the same rules as DMR**: it is on once the callsign, DMR
+   ID and frequencies are set and the RF power is above 0 (`AllowTX` in
+   `cmd/nodespot-node/modem.go`). A call is cut after the TX timeout, and
+   dropped when the modem takes no frames for the stall timeout. Nothing here
+   has been on the air.
+10. **The transmit level is `txLevel` in `node.json`** (default 50). It is the
+    deviation, not the power: 50 is the firmware's nominal deviation and 0 is a
+    carrier with no modulation. `YSFLowDeviation` is a driver setting only; the
+    on-air test decides whether the node needs it.
 
 ## Verified in software only
 
@@ -169,12 +170,11 @@ failure and record the log.
    99. Record whether the node still receives each. Expected: all pass (the node
    ignores DG-ID). Check the FICH fields in a debug log: FI, CS, FN and FT should
    count 0 to 6 in a long call.
-7. **TX (only after steps 1 to 6 pass, and only after a release enables
-   `AllowTX` for hat modes).** Into a dummy load, lowest level (`YSFLevel`
-   10%), send a call from the reflector side. Watch the handheld: it must open
-   squelch, show the source callsign and play intelligible audio. Raise the level
-   in steps while measuring deviation on a service monitor; record the level that
-   gives the radio's nominal deviation. Then check both deviation settings again.
+7. **TX.** Into a dummy load, at the lowest RF power and with `txLevel` at 50,
+   send a call from the reflector side. Watch the handheld: it must open
+   squelch, show the source callsign and play intelligible audio. Adjust
+   `txLevel` in steps while measuring deviation on a service monitor; record the
+   level that gives the radio's nominal deviation. Then check both deviation settings again.
    Finally test the timeout and an abort by stopping the service mid-call: the
    transmitter must drop within a second.
 8. **Results.** Record every number above in this page's "Verified" list and
