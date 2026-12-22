@@ -330,7 +330,7 @@ The same card has the switch **Keep modes running in the background** (on by def
 | SHARI RevK PiX (USB, K4H818 radio module) | **USB (SHARI RevK PiX)**, under **K4H818 (Experimental)** (untested on hardware) |
 | SHARI RevK PiHat (K4H818 radio module) | **PiHat (SHARI RevK PiHat)**, under **K4H818 (Experimental)** (untested on hardware) |
 | A URI-type CM108 or CM119 USB interface on your own radio | **USB interface (URI-style)** |
-| An MMDVM hat on the Pi's GPIO header | **MMDVM hat (DMR mode only)** |
+| An MMDVM hat on the Pi's GPIO header | **MMDVM hat** |
 | No radio at all | **None (radioless)** |
 
 ### Analog radio (SA818 / SHARI)
@@ -565,7 +565,7 @@ An MMDVM hat is a digital radio board that plugs onto the Pi's GPIO header. A DM
 #### Hardware and connection
 
 1. Fit the hat on the Pi's GPIO header with the Pi powered off, and attach its antenna (or a dummy load for the first tests).
-2. Start the node and open **Settings, Station, Radio**. In the **Radio interface** list choose **MMDVM hat (DMR mode only)** and press **Save**. The name is from earlier versions: YSF, NXDN and P25 radios use the same choice.
+2. Start the node and open **Settings, Station, Radio**. In the **Radio interface** list choose **MMDVM hat** and press **Save**.
 3. A card named **MMDVM modem** appears. It shows the board, its firmware and whether it answers. The Pi normally uses its serial port for a text login screen and for Bluetooth, so the card has a **Prepare the Pi** button. Press it once. It frees the serial port for the hat. Restart the Pi if the card says a restart is needed.
 4. **Reset modem** closes the serial port and opens it again. Use it if the hat stops answering.
 

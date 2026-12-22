@@ -1,7 +1,7 @@
 <script lang="ts">
   // The MMDVM modem (the mmdvm preset): what the node found on the serial port, the Pi's serial setup, and the actions
-  // "Prepare the Pi" (frees the UART for the hat) and "Reset modem" (closes the port and opens it again). DMR mode only: the
-  // node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF once the callsign, DMR ID and frequencies are set (see the notes below).
+  // "Prepare the Pi" (frees the UART for the hat) and "Reset modem" (closes the port and opens it again). The
+  // node passes calls heard from the radio to the active mode (a DMR hat: on the slot they came in on). It transmits on RF once the callsign, DMR ID and frequencies are set (see the notes below).
   import { api } from '../../lib/api';
     import { toast, toastError } from '../../lib/toast.svelte';
   import { modemBoardText, modemFlagList, modemLastRxText, modemRXText, modemStateText, prepareText } from '../../lib/mmdvm';
@@ -43,7 +43,7 @@
     <h2 class="text-base font-semibold">MMDVM modem</h2>
     <span class="badge" class:text-ok={ok} class:text-danger={!!m?.running && !ok} data-testid="modem-state">{m?.tuning ? 'Tuning' : modemStateText(m)}</span>
   </div>
-  <p class="text-xs text-muted">DMR mode only: the node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF once the callsign, DMR ID and frequencies are set and the RF power is above 0.</p>
+  <p class="text-xs text-muted">The node passes calls heard from your radio to the active mode. It transmits on RF once the callsign, DMR ID and frequencies are set and the RF power is above 0.</p>
 
   {#if m?.tuning}
     <p class="text-sm text-warn" role="status" data-testid="modem-tuning">The node runs the receive tuner instead of the modem.</p>

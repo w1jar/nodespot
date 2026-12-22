@@ -4,16 +4,17 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 
 **nodespot** continues the archived [aslcp](https://github.com/w1jar/aslcp) project (final release 2.4). It is a fresh start with new package, service and path names, and there is no upgrade path from aslcp: install **nodespot** fresh.
 
-**nodespot** runs its own node (`nodespot-node`): one radio and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN, M17). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. It does not need Asterisk, AllStarLink 3 (ASL3) or any hotspot software, and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
+**nodespot** runs its own node (`nodespot-node`): one radio and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN, M17). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. **nodespot** also has an experimental D-Star mode, for the browser only. It does not need Asterisk, AllStarLink 3 (ASL3) or any hotspot software, and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
 
 ## Supported hardware
 
-**MMDVM_HS compatible hats: DMR, simplex and duplex**
+**MMDVM_HS compatible hats: DMR, YSF, NXDN and P25**
+- One kind of radio at a time: DMR (simplex and duplex), YSF, NXDN (4800 bit/s) or P25 (simplex).
 - A DMR handheld talks through the hat to BrandMeister, TGIF, DMR+ and other Homebrew masters.
-- Duplex hats get both timeslots with a talkgroup each, or **Split**: a different mode on each timeslot.
+- With DMR, duplex hats get both timeslots with a talkgroup each, or **Split**: a different mode on each timeslot.
 - Cross-mode from your DMR radio: YSF and NXDN directly (the same voice data), AllStarLink, EchoLink, P25 and M17 through the built-in software AMBE vocoder. Link a node or reflector with a group call to its number.
 - nodespot's own MMDVM driver: no MMDVMHost, DMRGateway, Pi-Star or other hotspot software.
-- YSF, NXDN and P25 on the hat are coming.
+- A YSF, NXDN or P25 radio reaches every mode except D-Star, some through the software AMBE vocoder. A YSF radio can link and switch modes from its Wires-X menu.
 
 **Analog radio boards (SA818)**
 - SHARI USB, including the SHARI PiXX boards (Pi3U, Pi3V, Pi4U, Pi4V)
@@ -25,11 +26,10 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 
 **Experimental** (untested on hardware)
 - SHARI RevK PiX and PiHat with the Kits 4 Hams K4H818 module
+- An AMBE-3000 chip (a USB stick or an AMBEserver) in place of the software AMBE vocoder
 
 **No radio**
 - A network-only node
-
-> **nodespot** is a new design. Parts of this README below the install section still describe the aslcp 2.x panel for ASL3 and are being rewritten.
 
 ![nodespot Dashboard on a desktop screen: AllStarLink linked to one node, with one call in progress](docs/images/manual/dashboard.png)
 
@@ -45,15 +45,15 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 - **Connect and disconnect** the active mode's target (a node, reflector or talkgroup). One mode runs at a time, so two networks are never bridged by accident.
 - **Dashboard** (operating the radio), laid out like a radio's front panel: a compact status line (callsign, radio, PTT/COS/ID, schedules; tap it for levels, schedule controls and system status), then a tile for the active mode (one per timeslot on a duplex or split DMR hat) with the target, who is talking, the call timer and a glow for RX, TX and errors. Large buttons on the tile connect a favorite or a pin in one tap; **Connect** opens the tuner for the tile's mode (the connect row with search, then favorites, always-on talkgroups and recent targets, with a ⋯ menu per row). The tile's gear opens the mode's settings and its power button stops the mode. A badge with the number of QSOs you logged with a caller sits next to the callsign and opens them; **Log QSO** is beside it on a computer (on a phone, tap the callsign). Last heard follows.
 - **Listen and push-to-talk in the browser**: a speaker button on each tile plays the node's audio, and an optional microphone button (Settings, Station; it needs the secure HTTPS page, Settings, System, Secure page) talks to the connected network from your computer or phone. It never keys the local radio (**nodespot**'s own Parrot plays it back, for a test). Keys 1 and 2 toggle Listen on the TS1 and TS2 tiles. A Browser mic card in Settings, Station, Audio checks your microphone level.
-- **Mode row** (Dashboard): a button for each mode you added (AllStar, EchoLink, BrandMeister, TGIF, Beacon, DMR+ connections, YSF, P25, NXDN, M17 and the echo test); a tap switches to it, the active one is highlighted and not-ready ones are marked. The blue **Edit modes** button at its end opens the Modes popup: drag to re-order, a gear for a mode's settings (with the AMBE vocoder install for the modes that need it), X to remove a mode (keeping or clearing its settings) and **Add mode** (also a new DMR+, FreeSTAR or IPSC3 connection; one per IPSC3 server). A new node starts with an empty row. `#/?mode=<mode>` opens a mode's settings; the old `#/connections` pages redirect to the Dashboard (`/connections?mode=<mode>`, `/modes` and `/settings/modes/<mode>` open that mode's settings).
-- **Favorites** with groups and ordering; import from AllScan.
+- **Mode row** (Dashboard): a button for each mode you added (AllStar, EchoLink, BrandMeister, TGIF, Beacon, DMR+ connections, YSF, P25, NXDN, M17, D-Star and Parrot); a tap switches to it, the active one is highlighted and not-ready ones are marked. The blue **Edit modes** button at its end opens the Modes popup: drag to re-order, a gear for a mode's settings (with the AMBE vocoder install for the modes that need it), X to remove a mode (keeping or clearing its settings) and **Add mode** (also a new DMR+, FreeSTAR or IPSC3 connection; one per IPSC3 server). A new node starts with an empty row. `#/?mode=<mode>` opens a mode's settings; the old `#/connections` pages redirect to the Dashboard (`/connections?mode=<mode>`, `/modes` and `/settings/modes/<mode>` open that mode's settings).
+- **Favorites** with groups and ordering.
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
 - **AllStarLink status reports**: like a stock node, the ASL mode reports its link and when it is keyed to stats.allstarlink.org, so AllStarLink's node pages show it online (on by default; ASL mode, Advanced).
-- **Digital modes** (DMR, YSF, P25, NXDN) on the built-in engine, with a Digital modes card on the dashboard, an Echo test and a **Now calling** strip. See [Digital modes](#digital-modes).
+- **Digital modes** (DMR, YSF, P25, NXDN, M17 and experimental D-Star) on the built-in engine, with **Parrot** to hear yourself back and a **Now calling** strip. See [Digital modes](#digital-modes).
 - **Schedules**: connect and disconnect nodes at set times (weekly or one-off), with a global on/off switch, an upcoming list, and a choice of what happens when you connect by hand.
 - **Radio tune**: receive and transmit levels and the SA818 channel, tones, squelch and filters.
 - **Backup and restore** (Settings, Maintenance): download one file with the node settings, the SA818 settings, the account, favorites and schedules. Network passwords are only included when you ask. Restore it on a freshly installed node during setup or later.
-- **Settings** (the Settings item in the top bar, with Station, System, Maintenance, About and Account; mode settings are no longer here, they are in the Dashboard's Modes popup): CPU temperature, load, uptime, node service status and restart, ASL services, web port, WiFi, a browser terminal, updates and diagnostics.
+- **Settings** (the Settings item in the top bar, with Station, System, Maintenance, About and Account; mode settings are no longer here, they are in the Dashboard's Modes popup): CPU temperature, load, uptime, node service status and restart, web port, WiFi, a browser terminal, updates and diagnostics.
 - **Diagnostics**: download one `.tar.gz` with versions, recent logs, network summary, disk and memory, service states and your config files, to ask for help. Secrets are replaced by `<redacted>`; a checkbox (on by default) also hides your callsign and public IP. Password files, private keys and the **nodespot** database are never included. Read it before posting it publicly.
 - **One account**: the node has a single account with full access, with rate-limited login and CSRF protection.
 - **Updates from the web page**: Settings, System, Updates shows the installed and available version with release notes, lets you pick the release or beta channel, and installs updates on request.
@@ -161,7 +161,7 @@ The installer writes it to `listen` in `/etc/nodespot/nodespot.conf` (`listen = 
 
 #### Port 80
 
-You can move **nodespot** to port 80 in **Settings, System, Web port**, so the panel answers on `http://<your-node>/`. Port 80 must be free: if Apache runs, turn it off first in **Settings, System, ASL web services**. The move writes a systemd drop-in (`/etc/systemd/system/nodespot.service.d/port80.conf`) and changes `listen`, then restarts **nodespot**. The page shows the new address; open it within 60 seconds to confirm. If you do not, **nodespot** goes back to its old port by itself, so you cannot lock yourself out. The old port is closed after the move (old bookmarks stop working), and **Move back** undoes it. While **nodespot** is on port 80, Apache cannot be turned back on.
+You can move **nodespot** to port 80 in **Settings, System, Web port**, so the panel answers on `http://<your-node>/`. Port 80 must be free: if a web server such as Apache runs, stop it first. The move writes a systemd drop-in (`/etc/systemd/system/nodespot.service.d/port80.conf`) and changes `listen`, then restarts **nodespot**. The page shows the new address; open it within 60 seconds to confirm. If you do not, **nodespot** goes back to its old port by itself, so you cannot lock yourself out. The old port is closed after the move (old bookmarks stop working), and **Move back** undoes it.
 
 #### Port 80 and the other ASL web services at install (`NODESPOT_TAKEOVER`)
 
@@ -177,7 +177,7 @@ It implies `NODESPOT_PORT=80` unless you give `NODESPOT_PORT` yourself. After th
 - the web server of the ASL web UIs: `apache2.service`, `lighttpd.service` or `nginx.service`, whichever is there (the ASL3 appliance image uses Apache for its landing page and for asl-web-ui);
 - the asl-web-ui backend (`asl-web-ui.service`) and Supermon (`supermon.service`, `supermon2.service`, `supermon-ng.service`), if they run as services.
 
-Asterisk and app_rpt keep running, and so does everything else the node needs to stay on the air; the node is not taken off the air. Cockpit (port 9090) does not compete with **nodespot** and is left as it is; turn it off in **Settings, System, ASL web services** if you want to. Nothing is uninstalled.
+Asterisk and app_rpt keep running, and so does everything else the node needs to stay on the air; the node is not taken off the air. Cockpit (port 9090) does not compete with **nodespot** and is left as it is. Nothing is uninstalled.
 
 Then **nodespot** moves to port 80 (drop-in `/etc/systemd/system/nodespot.service.d/port80.conf` with `AmbientCapabilities` and `CapabilityBoundingSet` = `CAP_NET_BIND_SERVICE`, `listen = :80`, port 80 opened in firewalld) and the panel is at `http://<your-node>/`. If another program still holds port 80 after the takeover (for example a web server the installer does not know), the installer names it, does not move **nodespot**, finishes on the old port and exits with status 1; the services it turned off stay off until you undo.
 
@@ -187,7 +187,7 @@ What was turned off is recorded in `/var/lib/nodespot/takeover.list`. To undo, r
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_TAKEOVER=undo sh
 ```
 
-**nodespot** moves back to the port it had before (8080 unless you set another), then exactly the recorded units are enabled and started again. Apache and Allmon3 are also recorded in the list in Settings, System, ASL web services, so `apt purge nodespot` turns them back on; the other units are only restored by the undo command.
+**nodespot** moves back to the port it had before (8080 unless you set another), then exactly the recorded units are enabled and started again. `apt purge nodespot` also turns Apache and Allmon3 back on; the other units are only restored by the undo command.
 
 #### ASL3 telemetry
 
@@ -197,10 +197,6 @@ The installer no longer touches ASL3 (`NODESPOT_ASL_TELEMETRY` is gone). On a ca
 sudo systemctl disable --now asl-telemetry.timer
 sudo systemctl mask asl-telemetry.timer asl-telemetry.service
 ```
-
-### ASL services (Cockpit, Apache, Allmon3)
-
-**Settings, System, ASL web services** has one switch each for Cockpit, Apache and Allmon3. A switch only stops and disables the service (`systemctl disable --now`); nothing is uninstalled, so the ASL3 Pi appliance package keeps working, and turning it on again is one click. **nodespot** asks first and says what you lose (Cockpit is a fallback terminal and WiFi settings if **nodespot** ever breaks: keep it until you are sure SSH works). Turning Apache off offers to turn Allmon3 off too, because Allmon3 answers on ports 16080 and 16700+ on every address even without Apache. The page lists which of ports 80, 443, 9090, 16080 and 16700+ are really listening, and can close or reopen the matching firewalld services. **nodespot** never touches these services during an install or update, unless you ask for it with `NODESPOT_TAKEOVER=1` (above). `apt purge nodespot` turns back on the services **nodespot** itself had turned off (and no others); `apt remove` leaves everything as it is.
 
 ### Firewall
 
@@ -213,8 +209,9 @@ If firewalld is running, the package and the installer open the configured port 
 **nodespot** has its own built-in digital voice support, so a node can talk on digital networks. Supported modes:
 
 - **BrandMeister**, **TGIF** and **Beacon** (QSO One's Beacon rooms) (DMR), and **DMR - Other** for any other Homebrew master, including DMR+ (pick a master from the list or type its address).
-- **YSF** (System Fusion) reflectors, **P25** and **NXDN** talkgroups. P25 and NXDN are tested against recorded traffic but not yet on air.
-- **Echo test**: a local test with no network and no account. You hear yourself back a second after you unkey, which proves the audio path.
+- **YSF** (System Fusion) reflectors, **P25** and **NXDN** talkgroups, and **M17** reflectors.
+- **D-Star** (experimental, not tried against a real reflector): REF, XRF, XLX and DCS reflectors. Voice works in the browser only and needs an AMBE-3000 chip; there is no D-Star hat mode yet.
+- **Parrot**: a local test with no network and no account. You hear yourself back a second after you unkey, which proves the audio path.
 
 There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station**, then press **Edit modes** in the Dashboard's mode row, **Add mode**, pick the network you want and set it up (for BrandMeister, the master server and the hotspot security password). A mode that needs the software AMBE vocoder shows an **Install** button; the vocoder needs a 64-bit OS, and on a 32-bit board (armhf) the page says it is not supported.
 
@@ -284,15 +281,15 @@ make web         # build the web UI into internal/webui/dist
 make build       # bin/nodespot for this machine
 make test        # go test ./...
 make test-race   # go test -race ./... (slower; on request)
-make demo        # simulated node, no Asterisk needed; login demo / demo
+make demo        # simulated node; login demo / demo
 make debs        # dist/nodespot_<version>_{arm64,amd64}.deb
 make print-version
 cd web && npm run dev:mock   # UI dev server with a mock API
 ```
 
-Layout: `cmd/` (binaries), `internal/` (packages: `astconf`, `ami`, `rpt`, `api`, `auth`, `store`, `updates`, `helper`, ...), `web/` (UI), `packaging/` (nfpm config, systemd units, `install.sh`, `publish-apt.sh`), `docs/` (design, API and handover notes), `tools/`.
+Layout: `cmd/` (binaries), `internal/` (packages: `native`, `dv`, `api`, `auth`, `store`, `updates`, `helper`, ...), `web/` (UI), `packaging/` (nfpm config, systemd units, `install.sh`, `publish-apt.sh`), `docs/` (design, API and handover notes), `tools/`.
 
-Known problems and workarounds: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md). Read [docs/DESIGN.md](docs/DESIGN.md) and [docs/API.md](docs/API.md). Planned work: [docs/PLAN-dev-builds.md](docs/PLAN-dev-builds.md) (developer builds, deferred). Removed and parked features: [docs/REMOVED-asl-scan.md](docs/REMOVED-asl-scan.md) (ASL scan links, removed in 1.6.6) and [docs/PARKED-bm-lastheard.md](docs/PARKED-bm-lastheard.md) (BrandMeister last-heard dots, parked in 1.6.6).
+Known problems and workarounds: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md). Read [docs/NATIVE_NODE.md](docs/NATIVE_NODE.md), [docs/MMDVM.md](docs/MMDVM.md) and [docs/API.md](docs/API.md). Planned work: [docs/PLAN-dev-builds.md](docs/PLAN-dev-builds.md) (developer builds, deferred). Removed and parked features: [docs/REMOVED-asl-scan.md](docs/REMOVED-asl-scan.md) (ASL scan links, removed in 1.6.6) and [docs/PARKED-bm-lastheard.md](docs/PARKED-bm-lastheard.md) (BrandMeister last-heard dots, parked in 1.6.6).
 
 ### Releasing
 
