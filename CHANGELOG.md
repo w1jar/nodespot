@@ -34,6 +34,16 @@ Release notes are taken from the section of the tag being released
 - AMBE-3000 chip: a D-Star encode and decode starting together asked the chip for the D-Star rate twice; it is asked once per link.
 - AMBE-3000 chip: waiting for the chip to start could, rarely, report a chip that had just started as down.
 
+## [1.7.19] - 2026-12-22
+
+### Added
+
+- SHARI and other analog radios: when you transmit with nothing linked, the Dashboard tile flashes and the node says "Not linked, transmission was not sent"
+
+### Changed
+
+- While you transmit, the Dashboard tile shows the talkgroup or station it goes to
+
 ## [1.7.18] - 2026-12-21
 
 ### Added

@@ -29,6 +29,7 @@ type Fake struct {
 	dirLoaded bool
 	onRetune  func(*mode.Target)
 	refused   error // TxRefused, until EndTx
+	noLink    bool  // SetTxLinked(false)
 }
 
 var (
@@ -130,6 +131,20 @@ func (f *Fake) Stop() error {
 	f.SetTarget(nil)
 	f.SetState(mode.StateIdle, "", "")
 	return nil
+}
+
+// SetTxLinked sets what TxLinked reports (true at first).
+func (f *Fake) SetTxLinked(ok bool) {
+	f.mu.Lock()
+	f.noLink = !ok
+	f.mu.Unlock()
+}
+
+// TxLinked reports whether audio sent now goes anywhere, as the real modes do.
+func (f *Fake) TxLinked() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.noLink
 }
 
 // Send implements mode.Mode.

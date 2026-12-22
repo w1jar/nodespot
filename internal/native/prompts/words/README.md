@@ -16,10 +16,11 @@ number of 20 ms frames, and the same speech level as the mode clips.
 | `reflector.pcm` | "reflector" (YSF, NXDN and M17) |
 | `node.pcm` | "node" (ASL and EchoLink) |
 | `module.pcm` | "module" (M17) |
+| `not_linked.pcm` | "Not linked, transmission was not sent" (a whole sentence, said after a transmission that went nowhere) |
 | `0.pcm` to `9.pcm` | the digits |
 | `a.pcm` to `z.pcm` | the letters (M17 reflector names and modules) |
 
-That is 42 files. The word "M17" is not here: it is the mode clip `../m17.pcm`
+That is 43 files. The word "M17" is not here: it is the mode clip `../m17.pcm`
 with its leading silence trimmed.
 
 ## How they are combined

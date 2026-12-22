@@ -347,6 +347,9 @@ func TestKeyUpGoesToOnlyStatic(t *testing.T) {
 		if ht := m.HangTarget(0); ht != nil {
 			t.Errorf("HangTarget %+v", ht)
 		}
+		if m.TxLinked() {
+			t.Error("TxLinked with two statics and nothing tuned")
+		}
 		m.Send(audio.Frame{})
 		if note := m.Status().Note; note != NoTuneNote {
 			t.Errorf("note %q", note)
@@ -358,6 +361,9 @@ func TestKeyUpGoesToOnlyStatic(t *testing.T) {
 		n.setHang(91, 2, 7*time.Second)
 		if ht := m.HangTarget(0); ht == nil || ht.ID != "91" {
 			t.Errorf("HangTarget %+v", ht)
+		}
+		if !m.TxLinked() {
+			t.Error("not TxLinked during the call hang")
 		}
 	})
 	t.Run("TGIF", func(t *testing.T) {
@@ -459,6 +465,15 @@ func TestHangTarget(t *testing.T) {
 		t.Errorf("tune %+v", tu)
 	}
 	waitFor(t, "tuned", func() bool { return targetID(m) == "3100" })
+	if !m.TxLinked() {
+		t.Error("not TxLinked with a talkgroup tuned")
+	}
+	m.mu.Lock()
+	m.pending = true
+	m.mu.Unlock()
+	if m.TxLinked() {
+		t.Error("TxLinked while the login is pending")
+	}
 }
 
 // An RF call without a talkgroup during the call hang tunes it and goes to
