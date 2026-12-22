@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { analogDialHelp, dialHint, dialPlanDmrFields, dialPlanTitle, switchHint, dialPlanBody, dialPlanErrors, dialPlanForm, dialPlanVisible, fieldErrors, parseIds } from './dialplan.ts';
+import { analogDialHelp, roomHint, wiresxHelp, dialHint, dialPlanDmrFields, dialPlanTitle, switchHint, dialPlanBody, dialPlanErrors, dialPlanForm, dialPlanVisible, fieldErrors, parseIds } from './dialplan.ts';
 import type { DialPlanInfo, DialPlanRow } from './types.ts';
 
 const rows: DialPlanRow[] = [
@@ -78,7 +78,7 @@ describe('server field errors and visibility', () => {
     assert.deepEqual(fieldErrors(undefined), {});
     assert.deepEqual(fieldErrors({ fields: 'no' }), {});
   });
-  it('shows on a DMR hat or a sound-chip radio', () => {
+  it('shows on a DMR or YSF hat or a sound-chip radio', () => {
     assert.equal(dialPlanVisible({ dmr: true }), true);
     assert.equal(dialPlanVisible({ dmr: false, analog: true }), true);
     assert.equal(dialPlanVisible({ dmr: false }), false);
@@ -117,6 +117,26 @@ describe('announce mode changes', () => {
     assert.equal(f.announce, false);
     assert.equal(dialPlanBody(f, rows).announce, false);
     assert.equal(dialPlanBody({ ...f, announce: true }, rows).announce, undefined);
+  });
+});
+
+describe('Wires-X on a YSF hat', () => {
+  const ysf: DialPlanInfo = { ...info({ unlinkTg: 4100 }), unlinkTg: 4100, dmr: false, ysf: true };
+  it('shows the card with its own words', () => {
+    assert.equal(dialPlanVisible(ysf), true);
+    assert.equal(dialPlanTitle(ysf), 'Wires-X dial plan');
+    assert.match(switchHint(ysf), /callsign/);
+    assert.match(wiresxHelp(ysf) ?? '', /4100/);
+    assert.equal(wiresxHelp(info()), null);
+    assert.equal(wiresxHelp(null), null);
+  });
+  it('names the room of each kind of mode', () => {
+    assert.equal(roomHint('ysf', 5), 'Room 12345 links reflector 12345.');
+    assert.equal(roomHint('p25', 5), 'Room 12345 links talkgroup 12345.');
+    assert.equal(roomHint('allstar', 6), 'Room 01997 links node 1997.');
+    assert.equal(roomHint('bm', 0), 'Room 00091 tunes talkgroup 91.');
+    assert.match(roomHint('m17', 5), /M17-123 B/);
+    assert.equal(roomHint('echotest', 0), '');
   });
 });
 

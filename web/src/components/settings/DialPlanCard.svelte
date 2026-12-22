@@ -1,10 +1,11 @@
 <script lang="ts">
   // The dial plan: how a radio reaches the modes, node-wide. On a DMR hat a private call to a mode's code switches the node
   // to that mode, and a group call to a number links that reflector or node. On a sound-chip radio the same codes
-  // are keyed as DTMF (* then the code), and only the switch, the codes and the announcement show.
+  // are keyed as DTMF (* then the code), and only the switch, the codes and the announcement show. On a YSF hat the
+  // radio connects to the codes and numbers as Wires-X rooms.
   import { api, ApiError } from '../../lib/api';
     import { toast, toastError } from '../../lib/toast.svelte';
-  import { dialHint, dialPlanBody, dialPlanDmrFields, dialPlanErrors, dialPlanForm, dialPlanTitle, dialPlanVisible, switchHint, analogDialHelp, fieldErrors, DEFAULT_UNLINK, DEFAULT_TALK, TALK_HELP } from '../../lib/dialplan';
+  import { dialHint, dialPlanBody, dialPlanDmrFields, dialPlanErrors, dialPlanForm, dialPlanTitle, dialPlanVisible, switchHint, analogDialHelp, roomHint, wiresxHelp, fieldErrors, DEFAULT_UNLINK, DEFAULT_TALK, TALK_HELP } from '../../lib/dialplan';
   import type { FieldErrors } from '../../lib/dialplan';
   import type { DialPlanInfo } from '../../lib/types';
 
@@ -20,7 +21,10 @@
   const show = $derived(dialPlanVisible(info));
   const dmr = $derived(dialPlanDmrFields(info));
   const analogHelp = $derived(analogDialHelp(info));
-  const hintFor = (mode: string, digits: number) => dialHint(mode, digits);
+  const ysf = $derived(!!info?.ysf);
+  const roomHelp = $derived(wiresxHelp(info));
+  const hints = $derived(dmr || ysf); // the column with what each mode dials
+  const hintFor = (mode: string, digits: number) => (ysf ? roomHint(mode, digits) : dialHint(mode, digits));
 
   async function save(ev: Event) {
     ev.preventDefault();
@@ -42,6 +46,7 @@
   <section class="card mt-4 space-y-4 p-4" aria-label={dialPlanTitle(info)} data-testid="dialplan-card">
     <h2 class="text-base font-semibold">{dialPlanTitle(info)}</h2>
     {#if analogHelp}<p class="text-xs text-muted" data-testid="dialplan-analog-help">{analogHelp}</p>{/if}
+    {#if roomHelp}<p class="text-xs text-muted" data-testid="dialplan-wiresx-help">{roomHelp}</p>{/if}
     {#if dmr}<p class="text-xs text-muted">How a DMR radio talks to this node, for every mode. A private call to a mode's code switches the node to that mode. A group call to a reflector or node number links it and talks on it, and network audio comes back on that number. Only a private call to the unlink talkgroup drops the link in those modes; in BrandMeister, TGIF, Beacon and DMR+ a group or private call to it does. The same numbers work on a sound-chip radio keyed as DTMF after a *. A scheduled change always wins.</p>{/if}
     <form class="space-y-4" onsubmit={save} novalidate>
       <fieldset class="space-y-4">
@@ -50,12 +55,14 @@
           <span>Switch modes from the radio<span class="block text-xs text-muted">{switchHint(info)}</span></span>
         </label>
 
+        {#if !ysf}
         <label class="flex cursor-pointer items-start gap-2 text-sm">
           <input type="checkbox" class="mt-0.5 size-4 accent-[var(--accent)]" bind:checked={f.announce} data-testid="dialplan-announce" />
           <span>Announce mode changes<span class="block text-xs text-muted">The node says the new mode's name on the air after a switch from a radio ({dmr ? 'a private call' : 'DTMF'}) or by a schedule, not after Make active. A dial or unlink by DTMF says the mode's name too.</span></span>
         </label>
+        {/if}
 
-        {#if dmr}
+        {#if dmr || ysf}
         <div>
           <label class="label" for="dp-ids">Also allowed to switch</label>
           <input id="dp-ids" class="input font-mono" bind:value={f.switchIds} placeholder="DMR IDs, separated by commas or spaces" autocomplete="off" spellcheck="false" inputmode="numeric"
@@ -64,13 +71,14 @@
         </div>
 
         <div>
-          <label class="label" for="dp-unlink">Unlink talkgroup</label>
+          <label class="label" for="dp-unlink">{ysf ? 'Unlink room' : 'Unlink talkgroup'}</label>
           <input id="dp-unlink" class="input tabular-nums sm:max-w-40" bind:value={f.unlinkTg} placeholder={String(DEFAULT_UNLINK)} inputmode="numeric" autocomplete="off"
             aria-invalid={errs.unlinkTg ? 'true' : undefined} aria-describedby={errs.unlinkTg ? 'dp-unlink-err' : undefined} />
-          <p class="mt-1 text-xs text-muted">One for every mode. A private call to it drops the link (in BrandMeister, TGIF, Beacon and DMR+ a group call does too).</p>
+          <p class="mt-1 text-xs text-muted">{#if ysf}One for every mode. Connecting to it drops the link, as Disconnect does.{:else}One for every mode. A private call to it drops the link (in BrandMeister, TGIF, Beacon and DMR+ a group call does too).{/if}</p>
           {#if errs.unlinkTg}<p id="dp-unlink-err" class="mt-1 text-xs text-danger" role="alert">{errs.unlinkTg}</p>{/if}
         </div>
 
+        {#if dmr}
         <div>
           <label class="label" for="dp-talk">Talk-through talkgroup</label>
           <input id="dp-talk" class="input tabular-nums sm:max-w-40" bind:value={f.talkTg} placeholder={String(DEFAULT_TALK)} inputmode="numeric" autocomplete="off"
@@ -79,13 +87,14 @@
           {#if errs.talkTg}<p id="dp-talk-err" class="mt-1 text-xs text-danger" role="alert">{errs.talkTg}</p>{/if}
         </div>
         {/if}
+        {/if}
 
-        <div role="table" aria-label={dmr ? 'Mode codes and dialing' : 'Mode codes'} class="space-y-2">
-          <div role="row" class="hidden gap-3 text-xs font-medium text-muted sm:grid {dmr ? 'grid-cols-[8rem_7rem_1fr]' : 'grid-cols-[8rem_7rem]'}">
-            <span role="columnheader">Mode</span><span role="columnheader">Mode code</span>{#if dmr}<span role="columnheader">Dialing</span>{/if}
+        <div role="table" aria-label={hints ? 'Mode codes and dialing' : 'Mode codes'} class="space-y-2">
+          <div role="row" class="hidden gap-3 text-xs font-medium text-muted sm:grid {hints ? 'grid-cols-[8rem_7rem_1fr]' : 'grid-cols-[8rem_7rem]'}">
+            <span role="columnheader">Mode</span><span role="columnheader">Mode code</span>{#if hints}<span role="columnheader">Dialing</span>{/if}
           </div>
           {#each info.modes as r (r.mode)}
-            <div role="row" class="grid gap-2 rounded border border-line p-2 {dmr ? 'sm:grid-cols-[8rem_7rem_1fr]' : 'sm:grid-cols-[8rem_7rem]'} sm:items-start sm:gap-3 sm:border-0 sm:p-0" data-testid={'dialplan-row-' + r.mode}>
+            <div role="row" class="grid gap-2 rounded border border-line p-2 {hints ? 'sm:grid-cols-[8rem_7rem_1fr]' : 'sm:grid-cols-[8rem_7rem]'} sm:items-start sm:gap-3 sm:border-0 sm:p-0" data-testid={'dialplan-row-' + r.mode}>
               <span role="cell" class="text-sm font-medium sm:pt-1.5">{r.title}</span>
               <div role="cell">
                 <label class="label sm:sr-only" for={'dp-code-' + r.mode}>{r.title} mode code</label>
@@ -93,9 +102,9 @@
                   aria-invalid={errs['codes.' + r.mode] ? 'true' : undefined} aria-describedby={errs['codes.' + r.mode] ? 'dp-code-err-' + r.mode : undefined} />
                 {#if errs['codes.' + r.mode]}<p id={'dp-code-err-' + r.mode} class="mt-1 text-xs text-danger" role="alert">{errs['codes.' + r.mode]}</p>{/if}
               </div>
-              {#if dmr}
+              {#if hints}
               <div role="cell">
-                {#if r.digits}
+                {#if hintFor(r.mode, r.digits)}
                   <p class="text-xs text-muted">{hintFor(r.mode, r.digits)}</p>
                 {:else}
                   <span class="text-sm text-muted sm:pt-1.5" aria-label="Not dialed">—</span>

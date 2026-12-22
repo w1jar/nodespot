@@ -99,6 +99,12 @@ type Options struct {
 	// ReflectorNames lists the downloaded host list's reflector names of a
 	// mode (M17 designators, for a code dialed with letters). Nil: none.
 	ReflectorNames func(modeName string) []string
+	// Rooms lists the targets of a mode from the downloaded lists (its
+	// reflectors or talkgroups, in number order), and Favorites the web app's
+	// favorites of it, for the room list of a YSF radio (wiresx.go). They are
+	// called for each request of a radio. Nil: none.
+	Rooms     func(modeName string) []DialRoom
+	Favorites func(modeName string) []DialRoom
 	// AMBE is the software AMBE vocoder the hat's radio uses to reach a mode
 	// with other voice frames (default: one at Station.Advanced.MD380).
 	AMBE vocoder.AMBE
@@ -215,6 +221,7 @@ type Engine struct {
 	hatClip      *hatSampleClip             // the last sample encoded
 	hatSampleErr string                     // why the last sample did not play ("" when it did)
 	dial         atomic.Pointer[dialSnap]   // the dial plan the RF path reads (see publishDial)
+	wx           wxEngine                   // Wires-X (wiresx.go)
 	// annHook, when set (tests), replaces the playing of a mode announcement.
 	annHook     func(name string, r *radioReply)
 	annTokens   func(tokens []string) // tests: sees the words of every announcement
@@ -327,6 +334,9 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	}); ok && e.dmrHat() {
 		// A DMR radio switches modes by private call to a mode's code.
 		t.SetModeSwitch(e.modeSwitchRequest)
+	}
+	if t, ok := o.RF.(wiresXRF); ok && o.ModemConfig.HatMode == HatYSF {
+		t.SetWiresX(e.wiresXRequest)
 	}
 	return e, nil
 }

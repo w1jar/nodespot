@@ -886,6 +886,37 @@ func (d *Driver) EndTX(slot int) error {
 	return nil
 }
 
+// SendYSF transmits ready YSF frames, header and terminator included, as a
+// transmission of its own (radio.YSFSender). It goes behind what is queued,
+// and is refused with ErrBusy while a call is open or the queue has no room.
+func (d *Driver) SendYSF(call uint64, frames [][]byte) error {
+	if !d.s.AllowTX {
+		return ErrTXInhibited
+	}
+	if d.hat == nil || d.s.Hat != ModeYSF || len(frames) == 0 {
+		return ErrBadFrame
+	}
+	out := make([][]byte, len(frames))
+	for i, f := range frames {
+		var err error
+		if out[i], err = YSFData(f); err != nil {
+			return err
+		}
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.open {
+		return ErrNotOpen
+	}
+	if (d.hatCall != 0 && !d.hatCut) || len(d.hq)+len(out) > d.s.QueueLen {
+		return ErrBusy
+	}
+	st := &txStat{slot: 1, start: time.Now(), call: call, offFill: -1}
+	d.queueHatLocked(st, out)
+	d.finishStatLocked(st, "ended", false)
+	return nil
+}
+
 // dropTrailingSilenceLocked drops the silent end of the transmission on slot
 // i that has not been written to the modem yet: its silent voice bursts at
 // the end of the queue and a silent partial burst, so the hat unkeys at the

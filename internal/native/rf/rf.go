@@ -58,6 +58,7 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/network/p25"
+	"github.com/w1jar/nodespot/internal/dv/ysf/wiresx"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
@@ -181,6 +182,7 @@ type SlotStatus struct {
 
 type rfEvent struct {
 	kind  mode.FrameKind
+	wx    *wiresx.Request // a Wires-X command heard in the call; kind is unset
 	h     network.CallHeader
 	f     network.VoiceFrame
 	call  uint64
@@ -241,6 +243,10 @@ type slot struct {
 	// Announce), 0 when none: the slot is its until it ends.
 	annCall uint64
 
+	// wx is the Wires-X command being answered, and what the network does
+	// meanwhile (see SetWiresX).
+	wx wxState
+
 	// netTapOn is set for a network call whose frames are copied to the
 	// net tap (see SetNetTap).
 	netTapOn bool
@@ -297,6 +303,8 @@ type Endpoint struct {
 	onTalk       func(mode.Event)
 	// modeSwitch sees the header of every RF call first (see SetModeSwitch).
 	modeSwitch func(network.CallHeader) bool
+	// wiresX answers the Wires-X commands of a YSF radio (see SetWiresX).
+	wiresX func(token uint64, r wiresx.Request)
 	// tap sees a copy of the RF voice frames (see SetTap).
 	tap func(TapEvent)
 	// outDb is the outgoing level of the radio's own calls (see SetOutLevel).
@@ -519,6 +527,7 @@ func (e *Endpoint) unlinkLocked(s *slot) {
 	}
 	s.m.SetFrames(false)
 	s.m = nil
+	s.wx.late = nil
 }
 
 // Status is a snapshot of every slot.
@@ -691,6 +700,10 @@ func (e *Endpoint) do(ctx context.Context, f func()) bool {
 
 func (e *Endpoint) onRF(ev rfEvent) {
 	now := e.cfg.Now()
+	if ev.wx != nil {
+		e.wxCommand(ev.call, *ev.wx, now)
+		return
+	}
 	switch ev.kind {
 	case mode.FrameHeader:
 		i, ok := e.rfIndex(ev.h.Slot)
@@ -717,6 +730,10 @@ func (e *Endpoint) onRF(ev rfEvent) {
 }
 
 func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
+	if h.Data {
+		e.rfData(s, h, now)
+		return
+	}
 	if e.modeSwitch != nil && h.Private && !(s.state == StateRF && s.rfCall == h.Call) &&
 		s.state != StateNet && !(s.state == StateHang && !s.hangRF) && e.modeSwitch(h) {
 		// The radio asked the node for something: swallow the call. The slot is
@@ -888,9 +905,11 @@ func (e *Endpoint) onNet(i int, from <-chan mode.FrameEvent, ev mode.FrameEvent)
 	now := e.cfg.Now()
 	switch ev.Kind {
 	case mode.FrameHeader:
+		s.wx.late = nil
 		e.netHeader(s, ev.Call, ev.Header, now)
 	case mode.FrameVoice:
-		if s.netStalled && s.netCall == ev.Call && s.state == StateHang && !s.hangRF && s.annCall == 0 && !e.cfg.ReceiveOnly {
+		e.wxLate(s, ev.Call, now)
+		if s.netStalled && s.netCall == ev.Call && s.state == StateHang && !s.hangRF && s.annCall == 0 && s.wx.token == 0 && !e.cfg.ReceiveOnly {
 			e.resumeNet(s, now)
 		}
 		if s.netCall != ev.Call || (s.state != StatePending && s.state != StateNet) {
@@ -899,6 +918,10 @@ func (e *Endpoint) onNet(i int, from <-chan mode.FrameEvent, ev mode.FrameEvent)
 		s.netLast = now
 		e.netVoice(s, ev.Frame.Codec, ev.Frame.Data, now)
 	case mode.FrameEnd:
+		if l := s.wx.late; l != nil && l.call == ev.Call {
+			s.wx.late = nil
+			e.airSkip(s, l.hdr, now)
+		}
 		if s.netCall != ev.Call {
 			return
 		}
@@ -917,6 +940,12 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	if e.cfg.ReceiveOnly {
 		s.st.NetSkipped++
 		e.snap(s)
+		return
+	}
+	if s.wx.token != 0 {
+		// The node is answering the radio: the call goes on the air after it.
+		s.wx.late = &lateCall{call: call, hdr: h}
+		e.log.Info("rf: network call waits for the answer to a Wires-X command", "slot", s.n, "src", src)
 		return
 	}
 	rfHang := s.state == StateHang && s.hangRF
@@ -1227,6 +1256,9 @@ func (e *Endpoint) housekeeping() {
 	now := e.cfg.Now()
 	for _, s := range e.slots {
 		before := s.state
+		if s.wx.token != 0 && !now.Before(s.wx.until) {
+			e.wxDone(s, now)
+		}
 		switch s.state {
 		case StateRF:
 			if now.Sub(s.rfLast) > e.cfg.FrameTimeout {
@@ -1261,7 +1293,7 @@ func (e *Endpoint) housekeeping() {
 				e.fill(s, now)
 			}
 		case StateHang:
-			if !now.Before(s.until) && s.annCall == 0 {
+			if !now.Before(s.until) && s.annCall == 0 && s.wx.token == 0 {
 				s.netStalled = false
 				s.state, s.since = StateIdle, now
 			}
@@ -1351,7 +1383,7 @@ func (e *Endpoint) notice(slotN int, src, dst uint32) error {
 	}
 	s := e.slots[i]
 	now := e.cfg.Now()
-	if s.state != StateIdle && !(s.state == StateHang && s.hangRF) || now.Before(s.quietUntil) {
+	if s.state != StateIdle && !(s.state == StateHang && s.hangRF) || s.wx.token != 0 || now.Before(s.quietUntil) {
 		return ErrNoticeBusy
 	}
 	e.ids++
@@ -1465,7 +1497,7 @@ func (e *Endpoint) startAnnounce(a Announcement) (uint64, error) {
 	}
 	s := e.slots[i]
 	now := e.cfg.Now()
-	if (s.state != StateIdle && !(s.state == StateHang && s.hangRF)) || s.annCall != 0 || now.Before(s.quietUntil) {
+	if (s.state != StateIdle && !(s.state == StateHang && s.hangRF)) || s.annCall != 0 || s.wx.token != 0 || now.Before(s.quietUntil) {
 		return 0, ErrNoticeBusy
 	}
 	e.ids++

@@ -10,6 +10,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/network"
 	air "github.com/w1jar/nodespot/internal/dv/ysf"
+	"github.com/w1jar/nodespot/internal/dv/ysf/wiresx"
 )
 
 const (
@@ -22,7 +23,8 @@ const (
 // between the modem and the node: V/D mode 2 ("DN") both ways, and V/D mode
 // 1 from the radio (the node always transmits DN). Voice FR ("VW") frames
 // hold full-rate IMBE, which the node's AMBE-only path cannot carry, so they
-// are dropped and counted.
+// are dropped and counted. Data FR transmissions carry no voice: the Wires-X
+// commands among them are reported, the rest goes nowhere.
 type ysfHat struct {
 	log     *slog.Logger
 	dropped *atomic.Uint64
@@ -36,6 +38,10 @@ type ysfHat struct {
 	rxDT   uint8
 	rxDTOK bool
 	stat   ysfRXStat
+	// rxData is set while the open call is a data transmission (its header
+	// said so, or its first frame), wx reads the Wires-X command in it.
+	rxData bool
+	wx     wiresx.Collector
 
 	src  string
 	buf  [][air.AMBELen]byte
@@ -48,7 +54,8 @@ func (y *ysfHat) space(s Status) int   { return s.YSFSpace }
 
 func (y *ysfHat) rxReset() {
 	y.report()
-	y.rxOn, y.vwLogged, y.rxDTOK = false, false, false
+	y.rxOn, y.vwLogged, y.rxDTOK, y.rxData = false, false, false, false
+	y.wx.Reset()
 }
 
 // ysfRawFrames is how many frames of a transmission are kept to be logged
@@ -64,6 +71,7 @@ type ysfRXStat struct {
 	voice, vw, data               int // communications frames with a good FICH; voice is DN and V/D mode 1
 	guessed                       int // FICH lost, taken as voice (looksLike)
 	badFICH                       int // FICH lost, dropped
+	commands                      int // Wires-X commands read
 	syncErrs, syncWorst, syncBits int
 	raw                           []string
 }
@@ -105,12 +113,12 @@ func (y *ysfHat) count(data []byte, f air.FICH, ok, taken bool) {
 
 // report logs a transmission that ended without any voice for the node,
 // with its first frames, and forgets the statistics. A key-up too short for
-// voice (a header and a terminator) is not logged, nor is a VW call: rx has
-// logged that one.
+// voice (a header and a terminator) is not logged, nor is a VW call or a
+// Wires-X command: rx has logged those.
 func (y *ysfHat) report() {
 	t := y.stat
 	y.stat = ysfRXStat{}
-	if t.voice+t.guessed > 0 || (t.badFICH+t.tests+t.data == 0 && t.headers < 3) {
+	if t.voice+t.guessed+t.commands > 0 || (t.badFICH+t.tests+t.data == 0 && t.headers < 3) {
 		return
 	}
 	y.log.Info("mmdvm: YSF transmission received without usable voice", "src", t.src,
@@ -128,6 +136,22 @@ func padCS(s string) string {
 		s = s[:air.CallsignLen]
 	}
 	return s + strings.Repeat(" ", air.CallsignLen-len(s))
+}
+
+// open starts a call, ending the one that is open. With same set it is the
+// same transmission, which keeps its statistics.
+func (y *ysfHat) open(h network.CallHeader, same bool, o hatOut) {
+	var kept ysfRXStat
+	if y.rxOn && same {
+		kept, y.stat = y.stat, ysfRXStat{}
+	}
+	o.start(h) // resets the state of a call that was open
+	y.rxOn, y.rxData = true, h.Data
+	y.vwLogged, y.rxDTOK = false, false
+	y.wx.Reset()
+	if kept.frames > 0 {
+		y.stat = kept
+	}
 }
 
 func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
@@ -152,8 +176,6 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 			return
 		}
 		f = air.FICH{FI: air.FICommunications, DT: y.rxDT}
-	} else if f.FI == air.FICommunications {
-		y.rxDT, y.rxDTOK = f.DT, true
 	}
 	switch f.FI {
 	case air.FITerminator:
@@ -167,33 +189,33 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		if csd1, ok1, _, _ := air.ReadCSD(data); ok1 {
 			src = trimCS(csd1[10:])
 		}
-		var kept ysfRXStat
-		if y.rxOn && y.stat.headers == y.stat.frames {
-			// Nothing but headers so far: the next one restarts the call,
-			// but it is the same transmission.
-			kept, y.stat = y.stat, ysfRXStat{}
-		}
-		y.vwLogged, y.rxDTOK = false, false
-		o.start(network.CallHeader{Src: src})
-		y.rxOn = true
-		if kept.frames > 0 {
-			y.stat = kept
-		}
+		// After nothing but headers the next one restarts the call, but it
+		// is the same transmission.
+		y.open(network.CallHeader{Src: src, Data: f.DT == air.DTDataFRMode}, y.stat.headers == y.stat.frames, o)
 		y.stat.src = src
 		y.count(data, f, ok, false)
+		y.wx.Frame(f, data) // the callsign
 		return
 	case air.FICommunications:
 	default:
 		y.count(data, f, ok, false)
 		return
 	}
-	if !y.rxOn {
-		y.vwLogged = false
-		o.start(network.CallHeader{})
-		y.rxOn = true
+	switch isData := f.DT == air.DTDataFRMode; {
+	case !y.rxOn:
+		y.open(network.CallHeader{Data: isData}, false, o)
+	case y.rxData && !isData:
+		// Voice after all: a call like any other from here on.
+		y.open(network.CallHeader{Src: y.stat.src}, true, o)
 	}
+	y.rxDT, y.rxDTOK = f.DT, true
 	y.count(data, f, ok, true)
 	switch f.DT {
+	case air.DTDataFRMode:
+		if r, ok := y.wx.Frame(f, data); ok {
+			y.stat.commands++
+			o.command(r)
+		}
 	case air.DTVDMode1:
 		for j := 0; j < ysfVoicePer; j++ {
 			a, _ := air.ReadVD1VCH(data, j)

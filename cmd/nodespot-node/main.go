@@ -30,6 +30,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/favfile"
 	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -72,6 +73,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	astPath := fs.String("astdb", "/var/lib/nodespot/"+nodelist.FileName, "AllStar node list the web app downloads, read-only, to show a node's callsign on the display (\"\": off)")
 	ridPath := fs.String("radioid", "/var/lib/nodespot/"+radioid.FileName, "radioid.net user list the web app downloads, read-only, to name callers on the display (\"\": off)")
 	hlDir := fs.String("hostlists", "/var/lib/nodespot/hostlists", "DMR, YSF and NXDN host lists the web app downloads, read-only, to tell BrandMeister masters apart and to find a reflector dialed from a DMR radio (\"\": off)")
+	favPath := fs.String("favorites", "/var/lib/nodespot/"+favfile.FileName, "favorites the web app keeps, read-only, for the room list of a YSF radio (\"\": off)")
 	stateDir := fs.String("state", "/var/lib/nodespot-node", "directory for the node's own state: nothing is kept there now; at start the node deletes the old level review recordings it finds (\"\": none)")
 	debug := fs.Bool("debug", false, "log debug messages")
 	showVersion := fs.Bool("version", false, "print the version and exit")
@@ -194,6 +196,29 @@ func run(args []string, stderr io.Writer) (code int) {
 			return mode.Target{ID: ref, Name: it.Name, Host: it.Address, Port: it.Port}, true
 		}
 		opts.ReflectorNames = func(m string) []string { return hostlists.NamesFile(dir, m) }
+		opts.Rooms = func(m string) []node.DialRoom {
+			items := hostlists.ItemsFile(dir, m)
+			out := make([]node.DialRoom, len(items))
+			for i, it := range items {
+				out[i] = node.DialRoom{ID: it.Value, Name: it.Name, Desc: it.Detail}
+			}
+			return out
+		}
+	}
+	if path := *favPath; path != "" {
+		opts.Favorites = func(m string) []node.DialRoom {
+			l, err := favfile.Read(path)
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				log.Warn("favorites for the radio's room list", "err", err)
+			}
+			var out []node.DialRoom
+			for _, f := range l {
+				if f.Mode == m {
+					out = append(out, node.DialRoom{ID: f.Target, Name: f.Label})
+				}
+			}
+			return out
+		}
 	}
 	// The display reaches the hat's own serial port through the modem driver
 	// (a Nextion screen on the hat's header); nil without an MMDVM radio.

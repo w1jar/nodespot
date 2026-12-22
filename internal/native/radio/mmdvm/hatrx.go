@@ -5,6 +5,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/ysf/wiresx"
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
@@ -219,6 +220,14 @@ func (o hatRX) voice(data []byte) {
 	d.sinkVoice(network.VoiceFrame{Call: r.call, Seq: r.seq, Codec: d.hat.codec(),
 		Data: append([]byte(nil), data...)})
 	r.seq++
+}
+
+func (o hatRX) command(r wiresx.Request) {
+	d := o.d
+	d.log.Info("mmdvm: Wires-X command received", "command", r.Kind.String(), "src", r.Source, "room", r.Room)
+	if s, ok := d.sink.(radio.WiresXSink); ok && d.rx[1].active {
+		s.WiresX(d.rx[1].call, r)
+	}
 }
 
 func (o hatRX) end() { o.d.endRXLocked(1) }

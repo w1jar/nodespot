@@ -109,9 +109,23 @@ export function fieldErrors(body: Record<string, unknown> | undefined): FieldErr
   return out;
 }
 
-/** The card shows on a DMR hat or a sound-chip radio. */
-export function dialPlanVisible(info: Pick<DialPlanInfo, 'dmr' | 'analog'> | null | undefined): boolean {
-  return !!info && (!!info.dmr || !!info.analog);
+/** The card shows on a DMR or YSF hat or a sound-chip radio. */
+export function dialPlanVisible(info: Pick<DialPlanInfo, 'dmr' | 'analog' | 'ysf'> | null | undefined): boolean {
+  return !!info && (!!info.dmr || !!info.analog || !!info.ysf);
+}
+
+/** The hint on a mode's row for a YSF radio, e.g. "Room 12345 links reflector 12345."; room numbers have 5 digits. */
+export function roomHint(mode: string, digits: number): string {
+  if (mode === 'echotest') return '';
+  if (mode === 'm17') return 'Room 12302 links M17-123 B; letters as on a phone keypad (M17-XOR B is 96702).';
+  if (!digits) return 'Room 00091 tunes talkgroup 91.';
+  return mode === 'allstar' || mode === 'echolink' ? 'Room 01997 links node 1997.' : `Room 12345 links ${NOUN[mode] ?? 'number'} 12345.`;
+}
+
+/** The card's help on a YSF hat, null on any other radio. */
+export function wiresxHelp(info: Pick<DialPlanInfo, 'ysf' | 'unlinkTg'> | null | undefined): string | null {
+  if (!info?.ysf) return null;
+  return `The radio's Wires-X menu links the node. Connect to a room number: a mode's code switches to that mode, ${info.unlinkTg} (or Disconnect) unlinks, and any other number links it in the active mode. The radio's room list has your favorites first, then the modes, then the mode's own list. A favorite with a number over 99999 gets a room number from 80000 up, shown in the radio's list.`;
 }
 
 /** The DMR-only fields (allowed IDs, unlink and talk-through talkgroups) show on a DMR hat only; a sound-chip radio shows the switch, the codes and the announcement. */
@@ -120,7 +134,8 @@ export function dialPlanDmrFields(info: Pick<DialPlanInfo, 'dmr'> | null | undef
 }
 
 /** The card's title. */
-export function dialPlanTitle(info: Pick<DialPlanInfo, 'dmr'> | null | undefined): string {
+export function dialPlanTitle(info: Pick<DialPlanInfo, 'dmr' | 'ysf'> | null | undefined): string {
+  if (info?.ysf) return 'Wires-X dial plan';
   return dialPlanDmrFields(info) ? 'DMR dial plan' : 'Switch modes from the radio';
 }
 
@@ -131,7 +146,8 @@ export function analogDialHelp(info: Pick<DialPlanInfo, 'analog' | 'unlinkTg' | 
 }
 
 /** The hint under the "Switch modes from the radio" toggle. */
-export function switchHint(info: Pick<DialPlanInfo, 'dmr' | 'stationId'> | null | undefined): string {
+export function switchHint(info: Pick<DialPlanInfo, 'dmr' | 'ysf' | 'stationId'> | null | undefined): string {
+  if (info?.ysf) return "Connecting to a mode's code, from a radio with this station's callsign or that of a DMR ID below, makes that mode the active one. With this off a code is a room number like any other.";
   if (!dialPlanDmrFields(info)) return 'Key up and press * then the code, a number to dial, or the unlink code, then #. With this off none of them work.';
   return `A private call to a mode's code, from this station's DMR ID${info?.stationId ? '' : ' (not set yet)'} or an ID below, makes that mode the active one.`;
 }

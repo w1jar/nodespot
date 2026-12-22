@@ -78,7 +78,7 @@ Status: **have** means **nodespot** already has it, **M*n*** is the milestone be
 | POCSAG / DAPNET | never for now |
 | Nextion and OLED displays | never for now |
 | Firmware flashing from the UI | never for now |
-| Wires-X | never (not implemented in the YSF network either) |
+| Wires-X: linking from a YSF radio | have, experimental: not tested on the air (see "YSF radio: Wires-X"). The Wires-X network itself: never |
 | Remote web SSH | have (Terminal, through the helper) |
 | WiFi setup | have |
 | Expert editors for MMDVM.ini and friends | never (there are no such files) |
@@ -367,7 +367,7 @@ This section is about a DMR hat with YSF or NXDN selected; for the other hats se
 
 A sound-chip radio uses the same codes as DTMF (`*` then the code): see "Switching modes and dialing by DTMF" in docs/NATIVE_NODE.md.
 
-One plan for the whole node, in Settings > Station > Radio, in the "DMR dial plan" card. The card shows when the hat runs DMR. It replaces the per-mode dial prefix and unlink talkgroup settings; the dial prefix no longer exists. Saving applies at once: the active mode uses the new numbers without a restart.
+One plan for the whole node, in Settings > Station > Radio, in the "DMR dial plan" card. The card shows when the hat runs DMR, and as "Wires-X dial plan" when it runs YSF. It replaces the per-mode dial prefix and unlink talkgroup settings; the dial prefix no longer exists. Saving applies at once: the active mode uses the new numbers without a restart.
 
 - **Unlink talkgroup.** One for every mode (default 4000). In YSF, NXDN, P25, M17, ASL and EchoLink a private call to it unlinks the active mode's target (a group call to it is an ordinary number). In BrandMeister, TGIF and DMR+ a group call or a private call to it unlinks. BrandMeister, TGIF and DMR+ always use 4000 for this.
 - **Talk-through talkgroup.** One for every mode (default 7, 0 is off). In YSF, NXDN, P25, M17, ASL and EchoLink a group call to it talks on whatever is linked now, whether it was linked from the radio or the web app, and never relinks, so you can link from the web app and talk from any radio channel whatever its talkgroup. With nothing linked the call is not passed on and the log says so. Every other group call still dials its number, and with the talk-through talkgroup off (0) TG 7 is an ordinary number (reflector 7, node 7). In BrandMeister, TGIF and DMR+ it has no special meaning: a group call to it tunes that talkgroup like any other. Network calls to the radio still arrive on the linked target's number. It cannot equal the unlink talkgroup or the echo test (9990).
@@ -446,11 +446,27 @@ Experimental; only a YSF radio on DMR networks was tried on the air. A YSF, NXDN
 | D-Star | no | no | no |
 
 - **Quality.** A transcoded call passes two vocoders and loses some quality. P25's own coder is built into the node, so a P25 hat needs the AMBE vocoder only for the modes that use AMBE.
-- **YSF radio.** It sends no talkgroup, so it talks on what is linked in the web app. Linking from the radio (Wires-X) is not supported.
+- **YSF radio.** It sends no talkgroup, so it talks on what is linked. It links with Wires-X: see the next section.
 - **NXDN and P25 radios.** They dial with a group call, as a DMR radio does in the two sections above, and with the same talk-through (7) and unlink (4000) talkgroups; a change of these numbers in the DMR dial plan counts here too. A group call to the unlink talkgroup unlinks as well, because not every radio can make a private call to a number. One exception: an NXDN radio's calls on a DMR network go out as dialed, these two numbers included, and the node links nothing.
 - **Large talkgroups.** NXDN and P25 talkgroups end at 65535. A call on a larger one reaches the radio on the talk-through talkgroup, and an answer on that goes to the talkgroup tuned now.
 - **Who is calling.** The network gets the DMR ID of the radio's callsign, or the node's own. The radio gets the caller's callsign (YSF) or ID (NXDN, P25), or the node's when the caller's is not known. An NXDN ID is never sent as a DMR ID, nor the other way round.
-- **Switching modes from the radio** works on a DMR hat only.
+- **Switching modes from the radio** works on a DMR hat (a private call to a code) and on a YSF hat (Wires-X), not on NXDN and P25 hats.
+
+### YSF radio: Wires-X
+
+A YSF radio has no talkgroup to dial with; it links with its Wires-X menu, and on a YSF hat the node answers it (experimental, not tested on the air; written after YSFGateway and the open DM-32 firmware). Room numbers have five digits. Connecting to one does, in this order:
+
+- **A mode's code** (`09001` BrandMeister, `09004` YSF and so on, the same codes as in the DMR dial plan) makes that mode the active one. Only a radio with the station's callsign, or the callsign of a DMR ID in "Also allowed to switch", may do this: YSF sends a callsign, not an ID, so the callsign is looked up in the RadioID list. A code from any other radio is refused, and the log says so. With "Switch modes from the radio" off a code is a room like any other.
+- **The unlink talkgroup** (`04000`) unlinks, as Disconnect does.
+- **Any other number** links it in the active mode, for any radio: a YSF or NXDN reflector, a P25 or DMR network talkgroup, an ASL or EchoLink node, an M17 reflector and module by keypad digits. The talk-through talkgroup means nothing here: `00007` is YSF reflector 7.
+
+**Rooms and Search.** The radio's list has the favorites of the active mode, then the codes of the modes that are set up (only for a radio that may switch), then the mode's own reflectors and its downloaded list. A list ends at 999 rooms; Search looks through all of it, by name, description or number.
+
+**Favorites with long numbers.** A favorite over 99999, or one whose number is a code or the unlink talkgroup, gets a room number of its own: 80000 plus its last four digits (talkgroup 310997 is `80997`), or the next free one when two share them. The room's description shows the real talkgroup. Adding or removing a favorite can move the number of another only when they share the last four digits. Other targets over 99999 can only be linked in the web app; Find node then shows the mode's code with the talkgroup as the name.
+
+**Answers.** The node answers about a second after the command. A refused or failed link is answered as refused. A link that is not up after about 4 seconds is not answered; the radio then asks the node what it is linked to (Find node), and gets the room once the link is up. Nothing is spoken after a switch by Wires-X.
+
+The settings are in the "Wires-X dial plan" card in Settings > Station > Radio, and are the same as those of the DMR dial plan. The node reads the favorites from `/var/lib/nodespot/favorites.json`, a copy the web app writes (`-favorites` of `nodespot-node`).
 
 ## Pi setup
 

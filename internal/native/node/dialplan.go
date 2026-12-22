@@ -245,8 +245,11 @@ type DialPlanInfo struct {
 	DMR bool `json:"dmr"`
 	// Analog is true when the radio is a sound-chip one: the codes are keyed
 	// as DTMF (see dtmfcmd.go), and nothing else of the plan applies to it.
-	Analog bool          `json:"analog"`
-	Modes  []DialPlanRow `json:"modes"`
+	Analog bool `json:"analog"`
+	// YSF is true when an MMDVM hat runs YSF: the radio connects to the codes,
+	// the numbers and the unlink talkgroup as Wires-X rooms (see wiresx.go).
+	YSF   bool          `json:"ysf"`
+	Modes []DialPlanRow `json:"modes"`
 }
 
 // DialPlanInfo returns the dial plan for display.
@@ -257,7 +260,9 @@ func (e *Engine) DialPlanInfo() DialPlanInfo {
 	hat := radio.Canonical(radio.Preset(e.cfg.Station.Radio.Preset)) == radio.PresetMMDVM
 	conns := slices.Clone(e.cfg.Connections)
 	e.mu.Unlock()
-	return dialPlanInfoFor(conns, p, id, hat && e.dmrHat(), !hat && !e.o.RadioAbsent)
+	out := dialPlanInfoFor(conns, p, id, hat && e.dmrHat(), !hat && !e.o.RadioAbsent)
+	out.YSF = hat && e.o.ModemConfig.HatMode == HatYSF
+	return out
 }
 
 func dialPlanInfo(p mode.DialPlan, id uint32, dmr, analog bool) DialPlanInfo {

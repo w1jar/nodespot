@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/ysf/wiresx"
 )
 
 // hatOut is what a hat translator reports for a received call.
@@ -19,6 +20,8 @@ type hatOut interface {
 	// keeps its number and voice, and no new header goes to the network.
 	identify(h network.CallHeader)
 	voice(data []byte)
+	// command reports a Wires-X command the open call carried (YSF).
+	command(r wiresx.Request)
 	end()
 	open() bool
 	// at is the time of the frame (or timer check) being handled.

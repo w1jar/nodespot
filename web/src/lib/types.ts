@@ -832,6 +832,8 @@ export interface DialPlanInfo {
   dmr: boolean;
   /** True for a sound-chip (analog) radio: the codes are keyed as DTMF, and only the switch, the codes and the announcement apply. */
   analog?: boolean;
+  /** True when an MMDVM hat runs YSF: the radio connects to the codes and numbers as Wires-X rooms. */
+  ysf?: boolean;
   modes: DialPlanRow[];
 }
 
