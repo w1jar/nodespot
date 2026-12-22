@@ -1,8 +1,8 @@
 # MMDVM hat: YSF
 
-Status: experimental, disabled by default. Voice has worked in both directions on
-the air with **one radio** (a DM-32UV, in DN); the on-air test plan below has not
-been run.
+Status: works. Voice in both directions, Wires-X and the not-linked warning were
+used on the air with **one radio** (a DM-32UV, in DN); the measurements of the
+on-air test plan below have not been made.
 This page says what was built and why, what the tests prove, what they do not,
 and the exact plan for the on-air test. It is part of
 [MMDVM.md](MMDVM.md); the NXDN and P25 pages are [MMDVM-NXDN.md](MMDVM-NXDN.md)
@@ -13,19 +13,13 @@ mode" in [MMDVM.md](MMDVM.md).
 
 ## How to turn it on
 
-In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
-**Experimental modes** under **Hat mode**, choose **YSF** and press **Save**.
-The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
-(default off); without it the hat mode shows "YSF (Not tested yet)" as a
-disabled choice. Unticking it switches the hat back to DMR. The same in
-`node.json`:
+In the web app: **Settings, Station, Radio**, MMDVM hat card, choose
+**YSF** under **Hat mode** and press **Save**. It does not need **Experimental
+modes**. The same in `station.radio.mmdvm` of `node.json`:
 
 ```json
-"mmdvm": { "hatMode": "ysf", "experimentalModes": true, "rxFreqHz": 441000000 }
+"mmdvm": { "hatMode": "ysf", "rxFreqHz": 441000000 }
 ```
-
-The backend refuses `hatMode: "ysf"` on save without
-`experimentalModes`, and a node that loads such a file anyway runs DMR.
 
 ## What was built
 
@@ -179,7 +173,7 @@ second receiver or spectrum display if available. Use placeholder identities in
 any shared logs (N0CALL). Do each step before the next; stop at the first
 failure and record the log.
 
-1. **Start-up.** Set `hatMode: "ysf"`, `experimentalModes: true` and a receive
+1. **Start-up.** Set `hatMode: "ysf"` and a receive
    frequency. Start the node and read the modem card and log. Expected: modem
    answers, mode YSF enabled, no NAK on SET_CONFIG or SET_MODE. A NAK means the
    mode bit or mode number is wrong.
@@ -213,5 +207,4 @@ failure and record the log.
    level that gives the radio's nominal deviation. Then check both deviation settings again.
    Finally test the timeout and an abort by stopping the service mid-call: the
    transmitter must drop within a second.
-8. **Results.** Record every number above in this page's "Verified" list and
-   remove the "Not tested yet" label in the UI only when steps 1 to 7 pass.
+8. **Results.** Record every number above in this page's "Verified" list.

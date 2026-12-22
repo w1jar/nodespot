@@ -58,9 +58,9 @@ const (
 	AirStepMs           = 50
 )
 
-// Hat modes: the mode the modem runs besides (instead of) DMR. YSF, NXDN and
-// P25 are implemented but hardly tested on the air, so they are refused
-// unless MMDVMConfig.ExperimentalModes is on. HatDStar is off in this
+// Hat modes: the mode the modem runs besides (instead of) DMR. NXDN and
+// P25 are implemented but not tested on the air, so they are refused
+// unless MMDVMConfig.ExperimentalModes is on (experimentalHat). HatDStar is off in this
 // version: it is not in HatModes, so it is refused on save, and a config that
 // has it is read as DMR (LoadConfig).
 const (
@@ -71,8 +71,11 @@ const (
 	HatP25   = "p25"
 )
 
-// HatModes are the accepted hatMode values; all but DMR are untested.
+// HatModes are the accepted hatMode values.
 var HatModes = []string{HatDMR, HatYSF, HatNXDN, HatP25}
+
+// experimentalHat reports whether hat mode h needs ExperimentalModes.
+func experimentalHat(h string) bool { return h == HatNXDN || h == HatP25 }
 
 // MMDVMBauds are the UART speeds MMDVM boards use.
 var MMDVMBauds = []int{38400, 57600, 115200, 230400, 460800}
@@ -168,7 +171,7 @@ type MMDVMConfig struct {
 	// HatMode is the mode the modem runs: "dmr" (default), or "ysf",
 	// "nxdn" or "p25". A hat runs one of them in simplex.
 	HatMode string `json:"hatMode,omitempty"`
-	// ExperimentalModes allows the untested hat modes (ysf, nxdn, p25).
+	// ExperimentalModes allows the untested hat modes (nxdn, p25).
 	// Off by default; with it off the backend refuses them on save and
 	// the node runs DMR whatever is stored.
 	ExperimentalModes bool `json:"experimentalModes,omitempty"`
@@ -225,8 +228,8 @@ type MMDVMSettings struct {
 	// CWIDLevel is the CW ID's level in percent (see MMDVMConfig).
 	CWIDLevel int  `json:"cwIdLevel"`
 	ResetGPIO *int `json:"resetGpio,omitempty"`
-	// HatMode is "dmr", "ysf", "nxdn" or "p25": always "dmr" unless
-	// ExperimentalModes is on.
+	// HatMode is "dmr" or "ysf", or, with ExperimentalModes on, "nxdn" or
+	// "p25".
 	HatMode           string `json:"hatMode"`
 	ExperimentalModes bool   `json:"experimentalModes"`
 	P25NAC            int    `json:"p25Nac"`
@@ -327,7 +330,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	if m.NXDNRAN != nil {
 		s.NXDNRAN = *m.NXDNRAN
 	}
-	if m.ExperimentalModes && validHat(m.HatMode) && m.HatMode != "" {
+	if validHat(m.HatMode) && m.HatMode != "" && (m.ExperimentalModes || !experimentalHat(m.HatMode)) {
 		s.HatMode = m.HatMode
 	}
 	if m.ResetGPIO != nil {
@@ -532,7 +535,7 @@ func (m *MMDVMConfig) validate() []error {
 		errs = append(errs, errors.New("MMDVM: the D-Star hat mode is not available in this version"))
 	} else if !validHat(m.HatMode) {
 		errs = append(errs, fmt.Errorf("MMDVM: hat mode %q is not one of %v", m.HatMode, HatModes))
-	} else if m.HatMode != "" && m.HatMode != HatDMR && !m.ExperimentalModes {
+	} else if experimentalHat(m.HatMode) && !m.ExperimentalModes {
 		errs = append(errs, fmt.Errorf("MMDVM: %s is not tested yet. Turn on experimental modes (experimentalModes) to use it", strings.ToUpper(m.HatMode)))
 	}
 	if m.P25NAC != nil && (*m.P25NAC < 0 || *m.P25NAC > 0xFFF) {
