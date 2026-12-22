@@ -133,7 +133,7 @@ func TestBridgeRadioTextOnlyWhereBridged(t *testing.T) {
 				t.Errorf("%s: %q %q %v", mi.Name, mi.Radio, mi.RadioWarning, mi.HatVocoder)
 			}
 		case mode.EchoTest:
-			if mi.Radio != RadioDMRReplay || mi.RadioWarning != "" || mi.HatVocoder || mi.NeedsAmbe {
+			if mi.Radio != "DMR" || mi.RadioWarning != "" || mi.HatVocoder || mi.NeedsAmbe {
 				t.Errorf("%s: %q %q %v %v", mi.Name, mi.Radio, mi.RadioWarning, mi.HatVocoder, mi.NeedsAmbe)
 			}
 		default:

@@ -95,6 +95,9 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	if err != nil {
 		return nil, err
 	}
+	if env.Hat.Set {
+		codec = CodecPlain // the setting is for an analog radio; a hat's radio hears its own frames (rf.Parrot)
+	}
 	ms, err := s.Int(KeyDelay, int(DefaultDelay/time.Millisecond))
 	if err != nil {
 		return nil, err

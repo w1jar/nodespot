@@ -37,7 +37,7 @@ func TestParrotOnDMRHat(t *testing.T) {
 			t.Errorf("%v: RF note %q", slots, n)
 		}
 		mi := modeInfoOf(t, e, mode.EchoTest)
-		if mi.Radio != RadioDMRReplay || mi.HatVocoder || mi.NeedsAmbe {
+		if mi.Radio != "DMR" || mi.HatVocoder || mi.NeedsAmbe {
 			t.Errorf("%v: Radio %q hatVocoder %v needsAmbe %v", slots, mi.Radio, mi.HatVocoder, mi.NeedsAmbe)
 		}
 	}
@@ -133,70 +133,25 @@ func parrotCodecCfg(codec string) func(*Config) {
 	}
 }
 
-// Plain passes the radio's frames through ("DMR", no vocoder); any other
-// codec is a transcoding test that needs the software AMBE vocoder.
-func TestParrotModeInfoPerCodec(t *testing.T) {
-	for _, codec := range echotest.Codecs {
-		e, _, _ := bridgeEngine(t, []int{2}, &MMDVMConfig{}, parrotCodecCfg(codec))
-		mi := modeInfoOf(t, e, mode.EchoTest)
-		plain := codec == echotest.CodecPlain
-		wantRadio := RadioDMRVocoder
-		if plain {
-			wantRadio = RadioDMRReplay
+// A codec saved for an analog radio changes nothing on a hat: the radio's
+// frames go through as they came, in every hat mode, and no vocoder is needed.
+func TestParrotOnHatHasNoCodec(t *testing.T) {
+	for hat, name := range map[string]string{HatDMR: "DMR", HatYSF: "YSF", HatNXDN: "NXDN", HatP25: "P25", HatDStar: "D-Star"} {
+		for _, codec := range echotest.Codecs {
+			e, rfl, _ := bridgeEngine(t, []int{2}, &MMDVMConfig{HatMode: hat, ExperimentalModes: true}, parrotCodecCfg(codec))
+			mi := modeInfoOf(t, e, mode.EchoTest)
+			if mi.Radio != name || mi.RadioWarning != "" || mi.HatVocoder || mi.NeedsAmbe {
+				t.Errorf("%s hat, %s: Radio %q warning %q hatVocoder %v needsAmbe %v", hat, codec, mi.Radio, mi.RadioWarning, mi.HatVocoder, mi.NeedsAmbe)
+			}
+			if got := e.parrotCodecOf(mode.EchoTest); got != echotest.CodecPlain {
+				t.Errorf("%s hat, %s: levels for codec %q", hat, codec, got)
+			}
+			if err := e.Select(context.Background(), mode.EchoTest, nil); err != nil {
+				t.Fatal(err)
+			}
+			if _, ok := rfl.at(2).(*rf.Parrot); !ok {
+				t.Errorf("%s hat, %s: slot 2 is %T", hat, codec, rfl.at(2))
+			}
 		}
-		if mi.Radio != wantRadio || mi.HatVocoder == plain || mi.NeedsAmbe == plain {
-			t.Errorf("%s: Radio %q hatVocoder %v needsAmbe %v", codec, mi.Radio, mi.HatVocoder, mi.NeedsAmbe)
-		}
-		if mi.RadioWarning != "" {
-			t.Errorf("%s: warning %q", codec, mi.RadioWarning)
-		}
-	}
-	if RadioDMRReplay != "DMR" || RadioDMRVocoder != "DMR, via vocoder" {
-		t.Errorf("radio texts %q, %q", RadioDMRReplay, RadioDMRVocoder)
-	}
-	// On the other hats the text names the hat, and what needs the vocoder
-	// follows its codec: P25's IMBE is coded without it, D-Star's not at all.
-	for _, c := range []struct {
-		hat, codec, radio string
-		voc               bool
-	}{
-		{HatYSF, echotest.CodecGSM, "YSF, via vocoder", true},
-		{HatNXDN, echotest.CodecAMBE, "NXDN, via vocoder", true},
-		{HatP25, echotest.CodecIMBE, "P25, transcoded", false},
-		{HatP25, echotest.CodecAMBE, "P25, via vocoder", true},
-		{HatDStar, echotest.CodecGSM, "D-Star", false},
-	} {
-		e, _, _ := bridgeEngine(t, []int{2}, &MMDVMConfig{HatMode: c.hat, ExperimentalModes: true}, parrotCodecCfg(c.codec))
-		if mi := modeInfoOf(t, e, mode.EchoTest); mi.Radio != c.radio || mi.HatVocoder != c.voc || mi.NeedsAmbe != c.voc {
-			t.Errorf("%s hat, %s: Radio %q hatVocoder %v needsAmbe %v", c.hat, c.codec, mi.Radio, mi.HatVocoder, mi.NeedsAmbe)
-		}
-	}
-}
-
-// The Parrot is built with the mode's codec, and a changed codec reaches it.
-func TestParrotCodecReachesTheParrot(t *testing.T) {
-	e, rfl, _ := bridgeEngine(t, []int{2}, &MMDVMConfig{}, parrotCodecCfg(echotest.CodecULaw))
-	if err := e.Select(context.Background(), mode.EchoTest, nil); err != nil {
-		t.Fatal(err)
-	}
-	pr, ok := rfl.at(2).(*rf.Parrot)
-	if !ok || pr.Codec() != echotest.CodecULaw {
-		t.Fatalf("slot 2 is %T, codec %v", rfl.at(2), ok && pr.Codec() == echotest.CodecULaw)
-	}
-	if err := e.SaveMode(mode.EchoTest, mode.Settings{Values: map[string]string{echotest.KeyCodec: echotest.CodecPlain}}); err != nil {
-		t.Fatal(err)
-	}
-	pr, ok = rfl.at(2).(*rf.Parrot)
-	if !ok || pr.Codec() != echotest.CodecPlain {
-		t.Fatalf("after the change: %T", rfl.at(2))
-	}
-	if mi := modeInfoOf(t, e, mode.EchoTest); mi.Radio != RadioDMRReplay || mi.NeedsAmbe {
-		t.Errorf("after the change: Radio %q needsAmbe %v", mi.Radio, mi.NeedsAmbe)
-	}
-	if err := e.SaveMode(mode.EchoTest, mode.Settings{Values: map[string]string{echotest.KeyCodec: echotest.CodecGSM}}); err != nil {
-		t.Fatal(err)
-	}
-	if pr, ok = rfl.at(2).(*rf.Parrot); !ok || pr.Codec() != echotest.CodecGSM {
-		t.Fatalf("after the second change: %T", rfl.at(2))
 	}
 }

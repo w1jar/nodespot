@@ -102,14 +102,9 @@ func IsDMRNet(d string) bool {
 	return d == mode.BM || d == mode.TGIF || d == mode.Beacon || mode.IsDMRPlus(d)
 }
 
-// RadioDMRReplay is ModeInfo.Radio of Parrot on a DMR hat with the plain
-// codec: the radio's DMR frames are recorded and played back as they came,
-// with no vocoder (rf.Parrot). Any other codec is a transcoding test through
-// the software AMBE vocoder (RadioDMRVocoder). On another hat it is that
-// hat's name (hatName), with the same endings (parrotText).
-const RadioDMRReplay = "DMR"
-
-// hatName is the hat's mode as the user knows it.
+// hatName is the hat's mode as the user knows it. It is ModeInfo.Radio of the
+// Parrot, which records the radio's frames and plays them back as they came,
+// with no vocoder (rf.Parrot).
 func (e *Engine) hatName() string {
 	switch e.o.ModemConfig.HatMode {
 	case HatDStar:
@@ -135,38 +130,13 @@ func (e *Engine) airCodec() network.Codec {
 	return network.CodecAMBE
 }
 
-// parrotCodec is the codec setting of the Parrot in c (plain by default).
-func parrotCodec(c *Config) string { return echotest.CodecOf(c.Modes[mode.EchoTest]) }
-
-// hatParrotCodec is the codec the Parrot with settings s uses on the hat: the
-// setting, but plain on a D-Star hat, whose frames nothing here can decode.
-func (e *Engine) hatParrotCodec(s mode.Settings) string {
-	if e.airCodec() == network.CodecDStar {
+// parrotCodec is the codec setting of the Parrot in c (plain by default). It is
+// for an analog radio: on a hat the Parrot has none.
+func (e *Engine) parrotCodec(c *Config) string {
+	if e.parrotRadio(mode.EchoTest) {
 		return echotest.CodecPlain
 	}
-	return echotest.CodecOf(s)
-}
-
-// parrotVocoder reports whether the Parrot of c, on a hat, runs the radio's
-// frames through the software AMBE vocoder: any codec but plain, and on a P25
-// hat (whose IMBE is coded without it) only ambe.
-func (e *Engine) parrotVocoder(c *Config) bool {
-	codec := e.hatParrotCodec(c.Modes[mode.EchoTest])
-	if !e.parrotRadio(mode.EchoTest) || codec == echotest.CodecPlain {
-		return false
-	}
-	return e.airCodec() != network.CodecIMBE || codec == echotest.CodecAMBE
-}
-
-// parrotText is ModeInfo.Radio of the Parrot on the hat.
-func (e *Engine) parrotText(c *Config) string {
-	switch {
-	case e.parrotVocoder(c):
-		return e.hatName() + ", via vocoder"
-	case e.hatParrotCodec(c.Modes[mode.EchoTest]) != echotest.CodecPlain:
-		return e.hatName() + ", transcoded"
-	}
-	return e.hatName()
+	return echotest.CodecOf(c.Modes[mode.EchoTest])
 }
 
 // parrotRadio reports whether the hat's radio reaches mode name as frames the
@@ -224,10 +194,10 @@ func (e *Engine) bridgedRadio(name string) bool {
 
 // radioText is ModeInfo.Radio of mode name, and the warning that goes with
 // it, for the radio on the hat.
-func (e *Engine) radioText(name string, c *Config) (text, warning string) {
+func (e *Engine) radioText(name string) (text, warning string) {
 	switch {
 	case e.parrotRadio(name):
-		return e.parrotText(c), ""
+		return e.hatName(), ""
 	case e.reflectorRadio(name):
 		return RadioDMRRepacked, ""
 	case e.bridgedRadio(name) && IsTranscodedMode(name):
@@ -301,7 +271,7 @@ func (e *Engine) closeAMBE() {
 // slot) and on the one slot of a simplex hat. YSF and NXDN on a DMR hat get
 // them through rf.Reflector, on the same one slot (slot 2 of a duplex hat).
 // ASL, EchoLink, P25 and M17 on a DMR hat get them through rf.Bridge (the
-// software AMBE vocoder), on that same slot. The Parrot on a DMR hat gets
+// software AMBE vocoder), on that same slot. The Parrot on any hat gets
 // them through rf.Parrot, which replays the frames with no vocoder, on the
 // slot each call came in on. Any other mode cannot take them: RF calls are
 // dropped, and the note says why.
@@ -374,9 +344,6 @@ func (e *Engine) syncRF(in *instance) {
 	key := ""
 	if have {
 		key = fmt.Sprintf("%p|%t|%t|%t|%t|%d|%t", in, both, refl, bridge, parrot, slot, anySlot)
-		if parrot {
-			key += "|" + e.hatParrotCodec(in.settings) // a codec change builds a new Parrot
-		}
 		if refl || bridge {
 			key += fmt.Sprintf("|%d", e.unlinkTG()) // a changed dial plan builds a new one
 		}
@@ -527,7 +494,7 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 }
 
 // parrot wraps the Parrot mode in, for the hat's radio (see rf.Parrot). Its
-// length cap, playback delay and codec are the mode's own.
+// length cap and playback delay are the mode's own.
 func (e *Engine) parrot(in *instance) mode.FrameMode {
 	delay, err := in.settings.Int(echotest.KeyDelay, int(echotest.DefaultDelay/time.Millisecond))
 	if err != nil || delay < 0 {
@@ -536,7 +503,7 @@ func (e *Engine) parrot(in *instance) mode.FrameMode {
 	e.mu.Lock()
 	st := e.cfg.Station
 	e.mu.Unlock()
-	pc := rf.ParrotConfig{Mode: in.m, MaxFrames: echotest.MaxFrames, Codec: e.hatParrotCodec(in.settings), Air: e.airCodec(),
+	pc := rf.ParrotConfig{Mode: in.m, MaxFrames: echotest.MaxFrames, Air: e.airCodec(),
 		Delay: time.Duration(delay) * time.Millisecond, StationID: st.DMRID, Callsign: echotest.Callsign, Logger: e.log}
 	switch e.o.ModemConfig.HatMode {
 	case HatDStar, HatYSF: // no IDs on the air: the node's callsign
@@ -546,9 +513,8 @@ func (e *Engine) parrot(in *instance) mode.FrameMode {
 	case HatP25:
 		pc.WebTG, pc.FollowTG = rf.ParrotTG, true
 	}
-	// A transcoding test codes the radio's frames with the vocoder (plain
-	// replays them as they came); the browser's push-to-talk always needs it
-	// (but on P25).
+	// The radio's frames are replayed as they came; the vocoder is for the
+	// browser's push-to-talk (not needed on P25).
 	pc.AMBE = e.vocoderFor(e.radioSlot(in))
 	p := rf.NewParrot(pc)
 	in.parrotRF.Store(p)

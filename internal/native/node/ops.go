@@ -408,9 +408,7 @@ type ModeInfo struct {
 	// the software AMBE vocoder and the mode's audio is encoded back, see
 	// rf.Bridge). For Parrot on any hat it is the hat's name ("DMR", "YSF",
 	// "NXDN", "P25", "D-Star"): the frames are recorded and replayed as they
-	// came. With another codec than plain, a transcoding test, it ends in
-	// ", via vocoder" (it needs the AMBE vocoder) or ", transcoded" (P25,
-	// whose IMBE does not).
+	// came.
 	Radio string `json:"radio,omitempty"`
 	// RadioWarning is the quality warning for a DMR radio on a mode that
 	// codes the audio again (P25, M17).
@@ -492,13 +490,10 @@ func (e *Engine) Modes() []ModeInfo {
 		mi.Warnings = sp.Warnings(env, s)
 		mi.Hat = env.Hat.Set
 		if env.Hat.Set {
-			mi.Radio, mi.RadioWarning = e.radioText(sp.Name, cfg)
+			mi.Radio, mi.RadioWarning = e.radioText(sp.Name)
 			mi.HatVocoder = e.bridgedRadio(sp.Name)
 			if e.parrotRadio(sp.Name) {
-				// Plain replays the frames as they came; any other codec
-				// is a transcoding test through the vocoder.
-				mi.HatVocoder = e.parrotVocoder(cfg)
-				mi.NeedsAmbe = mi.HatVocoder
+				mi.NeedsAmbe = false // the frames are replayed as they came, whatever codec is saved
 			}
 			if mi.HatVocoder {
 				mi.NeedsAmbe = true

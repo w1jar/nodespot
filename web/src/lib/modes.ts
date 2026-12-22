@@ -530,7 +530,7 @@ export function favoriteActiveAny(f: Pick<Favorite, 'mode' | 'target' | 'slot'>,
 }
 
 
-/** The echo test's codec choices: the stored value and the label the picker shows. */
+/** The echo test's codec choices on an analog radio: the stored value and the label the picker shows. */
 export const ECHO_CODECS: { value: string; label: string }[] = [
   { value: 'plain', label: 'Plain (no codec)' },
   { value: 'ambe', label: 'AMBE (DMR, YSF, NXDN)' },
@@ -540,26 +540,17 @@ export const ECHO_CODECS: { value: string; label: string }[] = [
   { value: 'ulaw', label: 'µ-law (ASL)' },
 ];
 
-/** The MMDVM hat the Parrot's radio talks to, as the user knows it ("YSF"); undefined for an analog radio. */
-export const parrotHat = (preset?: string, hat?: string): string | undefined =>
-  isMMDVM(preset) ? { dmr: 'DMR', dstar: 'D-Star', ysf: 'YSF', nxdn: 'NXDN', p25: 'P25' }[hatOf(hat)] : undefined;
-
 /**
- * The codec choices the picker shows. On an MMDVM hat the plain option is a passthrough: the radio's frames come back as they were
- * received, with no vocoder; every other codec is a transcoding test. Nothing decodes D-Star frames, so a D-Star hat has the
- * passthrough only.
+ * What the Parrot tile says instead of the codec picker on an MMDVM hat, for example "YSF (passthrough)": the radio hears its own
+ * frames as they came, in whatever mode the hat runs. Empty for an analog radio, which has the picker.
  */
-export function echoCodecOptions(preset?: string, hat?: string): { value: string; label: string }[] {
-  const name = parrotHat(preset, hat);
-  if (!name) return ECHO_CODECS;
-  const all = ECHO_CODECS.map((o) => (o.value === 'plain' ? { ...o, label: `${name} passthrough (as received)` } : o));
-  return hatOf(hat) === 'dstar' ? all.filter((o) => o.value === 'plain') : all;
-}
+export const parrotPassthrough = (preset?: string, hat?: string): string =>
+  isMMDVM(preset) ? `${{ dmr: 'DMR', dstar: 'D-Star', ysf: 'YSF', nxdn: 'NXDN', p25: 'P25' }[hatOf(hat)]} (passthrough)` : '';
 
-/** The echo test's codec in use: the saved one, or "plain" when none is stored or the picker does not offer it (see echoCodecOptions). */
-export function echoCodec(m: ModeInfo | undefined, preset?: string, hat?: string): string {
+/** The echo test's codec in use on an analog radio: the saved one, or "plain" when none (or an unknown one) is stored. */
+export function echoCodec(m: ModeInfo | undefined): string {
   const c = (m?.settings?.values?.codec ?? '').trim().toLowerCase();
-  return echoCodecOptions(preset, hat).some((o) => o.value === c) ? c : 'plain';
+  return ECHO_CODECS.some((o) => o.value === c) ? c : 'plain';
 }
 
 /** The values to save for a new echo test codec. The server replaces a mode's values, so the stored ones (the playback delay) go along. */

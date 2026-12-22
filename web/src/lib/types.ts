@@ -299,7 +299,7 @@ export interface ModeInfo {
   warnings?: string[];
   /** An MMDVM hat is fitted: the fields marked hatOnly apply. */
   hat?: boolean;
-  /** How a DMR radio on the hat reaches this mode: "DMR, repacked" for YSF and NXDN (RF calls go to the linked reflector), "DMR, via vocoder" for ASL and EchoLink, "DMR, transcoded" for P25 and M17 (the software AMBE vocoder). For the Parrot on any hat: the hat's name, with ", via vocoder" or ", transcoded" when it tests a codec. Absent otherwise. */
+  /** How a DMR radio on the hat reaches this mode: "DMR, repacked" for YSF and NXDN (RF calls go to the linked reflector), "DMR, via vocoder" for ASL and EchoLink, "DMR, transcoded" for P25 and M17 (the software AMBE vocoder). For the Parrot on any hat: the hat's name ("YSF"). Absent otherwise. */
   radio?: string;
   /** The quality warning for a DMR radio on P25 or M17 (the call passes two vocoders). Absent otherwise. */
   radioWarning?: string;

@@ -19,7 +19,8 @@ func Spec() mode.Spec {
 		Fields: []mode.Field{
 			{Key: KeyCodec, Label: "Codec", Kind: mode.FieldSelect, Options: Codecs, Default: CodecPlain,
 				Help: "What the playback goes through, so it sounds like that network: plain (no codec, like ASL), " +
-					"ambe (DMR, YSF, NXDN; needs the vocoder), imbe (P25), codec2 (M17), gsm (EchoLink), ulaw (ASL)."},
+					"ambe (DMR, YSF, NXDN; needs the vocoder), imbe (P25), codec2 (M17), gsm (EchoLink), ulaw (ASL). " +
+					"For an analog radio only: on an MMDVM hat the radio hears its own frames as they came."},
 			{Key: KeyDelay, Label: "Playback delay (ms)", Kind: mode.FieldNumber, Advanced: true,
 				Default: "1000", Help: "Pause between the end of your transmission and the playback."},
 			mode.RadioSlotField(),
