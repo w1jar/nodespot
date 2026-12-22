@@ -123,8 +123,8 @@
       <select id="rt-mm-hat" class="input" bind:value={mf.hatMode} data-testid="mm-hat">
         {#each MMDVM_HAT_MODES as h (h.value)}<option value={h.value} disabled={!hatSelectable(h.value, mf.experimental) && h.value !== mf.hatMode}>{hatLabel(h)}</option>{/each}
       </select>
-      <p class="mt-1 text-xs text-muted">The hat runs one mode, in simplex. NXDN and P25 are experimental. A radio of any of them reaches every mode except D-Star.</p>
-      <label class="mt-2 flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.experimental} onchange={() => { if (!mf.experimental && !hatSelectable(mf.hatMode, false)) mf.hatMode = 'dmr'; }} data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">Lets you choose NXDN or P25, which are not tested on the air yet. They transmit network calls like DMR does: start at a low RF power into a dummy load.</span></span></label>
+      <p class="mt-1 text-xs text-muted">The hat runs one mode, in simplex. NXDN is experimental. A radio of any of them reaches every mode except D-Star.</p>
+      <label class="mt-2 flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.experimental} onchange={() => { if (!mf.experimental && !hatSelectable(mf.hatMode, false)) mf.hatMode = 'dmr'; }} data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">Lets you choose NXDN, which is not tested on the air yet. It transmits network calls like DMR does: start at a low RF power into a dummy load.</span></span></label>
     </div>
     {#if mf.hatMode === 'p25'}
     <div>

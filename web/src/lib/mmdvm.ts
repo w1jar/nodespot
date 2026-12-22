@@ -63,12 +63,12 @@ export function voiceStopOf(db: number): number {
 /** The level of a stop (limited to the list). */
 export const voiceStopDb = (stop: number): number => VOICE_STOPS[Math.min(VOICE_STOP_MAX, Math.max(0, Math.round(stop)))]! + 0;
 
-/** The modes a hat can run (D-Star is off in this version). NXDN and P25 are implemented but not tested on the air: they show NOT_TESTED and can be selected and saved only with the Experimental modes checkbox (experimentalModes) on. */
+/** The modes a hat can run (D-Star is off in this version). NXDN is implemented but not tested on the air: it shows NOT_TESTED and can be selected and saved only with the Experimental modes checkbox (experimentalModes) on. */
 export const MMDVM_HAT_MODES: { value: string; label: string; tested: boolean }[] = [
   { value: 'dmr', label: 'DMR', tested: true },
   { value: 'ysf', label: 'YSF', tested: true },
   { value: 'nxdn', label: 'NXDN', tested: false },
-  { value: 'p25', label: 'P25', tested: false },
+  { value: 'p25', label: 'P25', tested: true },
 ];
 export const MMDVM_HAT_NOT_TESTED = 'Not tested yet';
 export const MMDVM_DEFAULT_P25_NAC = 659; // 0x293

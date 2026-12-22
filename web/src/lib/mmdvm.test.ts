@@ -128,23 +128,25 @@ test('receive texts', () => {
   assert.match(modemRXText(modem({ rxState: 'detect' })), /no receive frequency/);
 });
 
-test('hat modes: NXDN and P25 say "Not tested yet" and cannot be selected or saved', () => {
+test('hat modes: NXDN says "Not tested yet" and cannot be selected or saved', () => {
   assert.equal(MMDVM_HAT_NOT_TESTED, 'Not tested yet');
-  assert.deepEqual(MMDVM_HAT_MODES.map(hatLabel), ['DMR', 'YSF', 'NXDN (Not tested yet)', 'P25 (Not tested yet)']);
+  assert.deepEqual(MMDVM_HAT_MODES.map(hatLabel), ['DMR', 'YSF', 'NXDN (Not tested yet)', 'P25']);
   const f = mmdvmForm(undefined);
   assert.equal(f.hatMode, 'dmr');
   assert.equal(mmdvmError(f), '');
-  for (const h of ['nxdn', 'p25']) {
+  for (const h of ['nxdn']) {
     assert.equal(hatSelectable(h, false), false, h);
     assert.match(mmdvmError({ ...f, hatMode: h }), /not tested yet/, h);
     assert.deepEqual(mmdvmConfig({ ...f, hatMode: h }), {}, h);
   }
   assert.equal(hatSelectable('dmr', false), true);
-  // YSF needs no Experimental modes.
-  assert.equal(hatSelectable('ysf', false), true);
-  assert.equal(mmdvmError({ ...f, hatMode: 'ysf' }), '');
-  assert.deepEqual(mmdvmConfig({ ...f, hatMode: 'ysf' }), { hatMode: 'ysf' });
-  assert.deepEqual([undefined, {}, { hatMode: 'ysf' }, { hatMode: 'p25' }, { hatMode: 'p25', experimentalModes: true }].map(savedHatMode), ['dmr', 'dmr', 'ysf', 'dmr', 'p25']);
+  // YSF and P25 need no Experimental modes.
+  for (const h of ['ysf', 'p25']) {
+    assert.equal(hatSelectable(h, false), true, h);
+    assert.equal(mmdvmError({ ...f, hatMode: h }), '', h);
+    assert.deepEqual(mmdvmConfig({ ...f, hatMode: h }), { hatMode: h }, h);
+  }
+  assert.deepEqual([undefined, {}, { hatMode: 'ysf' }, { hatMode: 'p25' }, { hatMode: 'nxdn' }, { hatMode: 'nxdn', experimentalModes: true }].map(savedHatMode), ['dmr', 'dmr', 'ysf', 'p25', 'dmr', 'nxdn']);
   assert.match(mmdvmError({ ...f, hatMode: 'dstar', experimental: true }), /hat mode/); // off in this version
 });
 

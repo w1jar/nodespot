@@ -71,7 +71,7 @@ Status: **have** means **nodespot** already has it, **M*n*** is the milestone be
 | DMR RF to YSF or NXDN through AMBE repack | M8 (done: see "DMR radio to a YSF or NXDN reflector") |
 | YSF on RF | have: used on the air with one radio |
 | NXDN on RF | have, experimental: not tested on the air |
-| P25 on RF | have, experimental: tried on the air with one radio (see MMDVM-P25.md, "Frequency error") |
+| P25 on RF | have: tried on the air with one radio (see MMDVM-P25.md, "Frequency error") |
 | YSF, NXDN and P25 RF to every other mode | have, experimental: not tested on the air but for a YSF radio on DMR networks (see "Other hats to every mode") |
 | M17 on RF | later |
 | D-Star on RF | off in 1.8 (see [MMDVM-DSTAR.md](MMDVM-DSTAR.md)) |
@@ -97,7 +97,7 @@ All of the first milestones (M1 to M6) can be tested with that set and a dummy l
 
 ### What can't be tested yet
 
-- NXDN, P25 and M17 on RF: there is no radio for them. The NXDN and P25 hat modes are implemented and software-tested but off by default and untested on the air; the YSF hat mode was tried with one radio; see [MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and [MMDVM-P25.md](MMDVM-P25.md).
+- NXDN, P25 and M17 on RF: there is no radio for them. The NXDN hat mode is implemented and software-tested but off by default and untested on the air; the YSF and P25 hat modes were tried with one radio; see [MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and [MMDVM-P25.md](MMDVM-P25.md).
 - D-Star on RF: no D-Star radio. The D-Star hat mode is written and software-tested, but the node refuses it in 1.8; see [MMDVM-DSTAR.md](MMDVM-DSTAR.md).
 - A second simultaneous DMR station on the other slot: there is one handheld. M5 tests the second slot from the network side and by switching the radio between slots.
 - Other hat models, the full-size MMDVM board and other Pi models.
@@ -434,7 +434,7 @@ This section is about a DMR hat with ASL (native IAX2), EchoLink (the native cli
 
 ### Other hats to every mode
 
-NXDN and P25 hats are experimental and not tested on the air; from a YSF hat, DMR networks were tried on the air. A YSF, NXDN or P25 hat reaches every mode except D-Star, the same two ways as a DMR hat: repacked when the voice frames are the same, as audio when they are not. The Modes card shows which ("YSF, repacked", "YSF, via vocoder", "YSF, transcoded").
+An NXDN hat is experimental and not tested on the air, and a P25 hat was tried on P25 calls only; from a YSF hat, DMR networks were tried on the air. A YSF, NXDN or P25 hat reaches every mode except D-Star, the same two ways as a DMR hat: repacked when the voice frames are the same, as audio when they are not. The Modes card shows which ("YSF, repacked", "YSF, via vocoder", "YSF, transcoded").
 
 | Mode | YSF hat | NXDN hat | P25 hat |
 |---|---|---|---|

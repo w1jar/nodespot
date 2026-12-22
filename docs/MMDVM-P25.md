@@ -1,6 +1,6 @@
 # MMDVM hat: P25
 
-Status: experimental, disabled by default. **Tried on the air with one radio**
+Status: no longer experimental (since 1.8.0). **Tried on the air with one radio**
 (a Baofeng DM-32UV with the Open25-DM32 firmware, 2026-12-22): voice works from
 the hat to the radio, and the radio is received once its frequency error is
 corrected (see "Frequency error"). The rest of the test plan is open.
@@ -12,23 +12,17 @@ mode" in [MMDVM.md](MMDVM.md).
 
 ## How to turn it on
 
-In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
-**Experimental modes** under **Hat mode**, choose **P25** and press **Save**.
-The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
-(default off); without it the hat mode shows "P25 (Not tested yet)" as a
-disabled choice. Unticking it switches the hat back to DMR. The same in
-`node.json`:
+In the web app: **Settings, Station, Radio**, MMDVM hat card, choose
+**P25** under **Hat mode** and press **Save**. The same in
+`station.radio.mmdvm` of `node.json`:
 
 ```json
-"mmdvm": { "hatMode": "p25", "experimentalModes": true, "p25Nac": 659, "rxFreqHz": 441000000 }
+"mmdvm": { "hatMode": "p25", "p25Nac": 659, "rxFreqHz": 441000000 }
 ```
 
 The web app shows and takes the NAC in hex, as radios do (**P25 NAC (hex)**,
 usually 293); `node.json` keeps it as a decimal number: 293 hex is 659, and F7E
 hex (receive any NAC) is 3966.
-
-The backend refuses `hatMode: "p25"` without the experimental setting, and a
-node that loads such a file anyway runs DMR.
 
 ## Frequency error
 
@@ -233,7 +227,7 @@ Equipment: the hat into a dummy load at the lowest power, one P25 Phase 1 radio
 a spectrum display or service monitor. Use the placeholder NAC 659 and unit
 1234567 in shared logs.
 
-1. **Start-up.** `hatMode: "p25"`, `experimentalModes: true`, receive frequency,
+1. **Start-up.** `hatMode: "p25"`, receive frequency,
    `p25Nac: 659`. Expected: no NAK on SET_CONFIG or SET_MODE; modem mode P25.
 2. **NAC.** Set the radio to NAC 659 and key. Expected: a call starts with the
    radio's unit ID. If nothing is heard, set `p25Nac` to 3966 (0xF7E, any NAC) and

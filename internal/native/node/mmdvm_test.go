@@ -138,7 +138,7 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"dmr hat", MMDVMConfig{HatMode: "dmr"}, ""},
 		{"ysf hat", MMDVMConfig{HatMode: "ysf"}, ""},
 		{"nxdn refused", MMDVMConfig{HatMode: "nxdn"}, "not tested yet"},
-		{"p25 refused", MMDVMConfig{HatMode: "p25"}, "not tested yet"},
+		{"p25 hat", MMDVMConfig{HatMode: "p25"}, ""},
 		{"ysf experimental", MMDVMConfig{HatMode: "ysf", ExperimentalModes: true, Duplex: bp(false)}, ""},
 		{"p25 experimental", MMDVMConfig{HatMode: "p25", ExperimentalModes: true}, ""},
 		{"unknown hat", MMDVMConfig{HatMode: "pocsag", ExperimentalModes: true}, "hat mode"},
@@ -406,13 +406,16 @@ func TestModemInfoTransmit(t *testing.T) {
 }
 
 // An untested hat mode takes effect only with the experimental setting on,
-// whatever a stored or restored config says; YSF needs no setting.
+// whatever a stored or restored config says; YSF and P25 need no setting.
 func TestMMDVMHatResolved(t *testing.T) {
-	if got := (&MMDVMConfig{HatMode: "p25"}).Resolved(); got.HatMode != HatDMR || got.HatByte() != 2 {
-		t.Errorf("p25 without the experimental setting: %+v", got)
+	if got := (&MMDVMConfig{HatMode: "nxdn"}).Resolved(); got.HatMode != HatDMR || got.HatByte() != 2 {
+		t.Errorf("nxdn without the experimental setting: %+v", got)
 	}
 	if got := (&MMDVMConfig{HatMode: "ysf"}).Resolved(); got.HatMode != HatYSF || got.HatByte() != 3 {
 		t.Errorf("ysf without the experimental setting: %+v", got)
+	}
+	if got := (&MMDVMConfig{HatMode: "p25"}).Resolved(); got.HatMode != HatP25 || got.HatByte() != 4 {
+		t.Errorf("p25 without the experimental setting: %+v", got)
 	}
 	got := (&MMDVMConfig{HatMode: "p25", ExperimentalModes: true, P25NAC: ip(0x123), NXDNRAN: ip(7)}).Resolved()
 	if got.HatMode != HatP25 || got.P25NAC != 0x123 || got.NXDNRAN != 7 || got.HatByte() != 4 {
