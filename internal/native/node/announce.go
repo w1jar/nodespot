@@ -326,11 +326,6 @@ func (e *Engine) queueSoundChip(name string, frames []audio.Frame) {
 	if s.ann != nil {
 		e.log.Info("announce: replaced a clip that had not played", "mode", name)
 	}
-	gain := e.params.txGainDb
-	out := make([]audio.Frame, len(frames))
-	copy(out, frames)
-	for i := range out {
-		audio.ApplyGain(&out[i], gain)
-	}
-	s.ann, s.annGo, s.annLimit, s.annMode = &frameSource{f: out}, false, e.now().Add(announceWait), name
+	clip := newClipSource(&frameSource{f: frames}, e.stepParamsLocked())
+	s.ann, s.annGo, s.annLimit, s.annMode = clip, false, e.now().Add(announceWait), name
 }

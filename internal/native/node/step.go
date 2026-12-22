@@ -122,12 +122,13 @@ type simplex struct {
 	// It restarts when the active mode changes.
 	netDropped uint64
 
-	id  audio.Source // ID playing
-	idT idTimer
+	id    audio.Source // ID playing
+	idPre bool         // it is a voice file sent with the software pre-emphasis
+	idT   idTimer
 
 	// ann is the spoken mode name (see announce.go): it waits until the
 	// channel is free (annGo false) or gives up at annLimit, then plays.
-	ann      audio.Source
+	ann      *clipSource
 	annGo    bool
 	annLimit time.Time
 	annMode  string
@@ -144,8 +145,8 @@ type simplex struct {
 	// is never played in Listen.
 	lout  audio.Frame
 	lhave bool
-	// lpre says lout carries the network audio after txPre (flatAudio), so
-	// Listen must not emphasise it again.
+	// lpre says lout carries network audio or recorded speech after the
+	// software pre-emphasis (flatAudio), so Listen must not emphasise it again.
 	lpre bool
 	// rxAcc sums up the local transmission in progress; lastRx is the
 	// summary of the last one long enough to judge, kept until the next.
@@ -325,7 +326,7 @@ func (e *Engine) Step(now time.Time) {
 
 	// Mix what goes on the air.
 	var out audio.Frame
-	netPre := false
+	netPre := false // out carries the software pre-emphasis
 	if wantNet && haveNet {
 		out = nf
 		audio.ApplyGain(&out, p.txGainDb)
@@ -399,6 +400,7 @@ func (e *Engine) Step(now time.Time) {
 			if s.ann.Next(&f) {
 				mix(&out, &f)
 				annOn = true
+				netPre = netPre || s.ann.emphasised()
 			} else {
 				s.ann = nil
 			}
@@ -415,7 +417,9 @@ func (e *Engine) Step(now time.Time) {
 	if s.id == nil {
 		inTail := s.ptt && !wantNet && !toneOn && !annOn && !tpOn
 		if why := s.idT.due(now, p.id, s.ptt, inTail, rfActive); why != idNone {
-			if src := e.idSource(now); src != nil {
+			if src := e.idSource(now, p); src != nil {
+				clip, voice := src.(*clipSource)
+				s.idPre = voice && clip.emphasised()
 				if !s.ptt {
 					src = &silenceThen{n: leadIn, s: src}
 				}
@@ -431,6 +435,7 @@ func (e *Engine) Step(now time.Time) {
 		if s.id.Next(&f) {
 			mix(&out, &f)
 			idPlaying = true
+			netPre = netPre || s.idPre
 		} else {
 			s.id = nil
 		}
@@ -662,13 +667,13 @@ func (e *Engine) endRF(now time.Time, m mode.Mode) {
 	sent.EndTx()
 }
 
-// idSource builds the ID audio, or nil with a logged reason.
-func (e *Engine) idSource(now time.Time) audio.Source {
-	p := e.params
+// idSource builds the ID audio, or nil with a logged reason. A voice file goes
+// out like network speech (clipSource); CW is a tone and goes out as it is.
+func (e *Engine) idSource(now time.Time, p stepParams) audio.Source {
 	if p.voice != "" {
 		w, err := audio.LoadWAV(p.voice)
 		if err == nil {
-			return w
+			return newClipSource(w, p)
 		}
 		e.logf(now, "ID voice file: %v; sending CW", err)
 	}
