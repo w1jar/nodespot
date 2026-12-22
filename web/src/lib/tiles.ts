@@ -36,10 +36,20 @@ export interface Model {
   uses?: string;
   unlink?: { label: string; fn: () => void }; reconnect?: { t: Target; fn: () => void };
   talker?: Talker; local: boolean; get?: ReturnType<typeof followTalker>;
-  localTx: boolean; now?: NowCalling['current'];
+  localTx: boolean;
+  /** The local transmission goes nowhere (radio.rxNotLinked). */
+  notLinked?: boolean;
+  /** Where the local transmission goes ("TG 91"), on an analog radio with something linked. */
+  txTo?: string;
+  now?: NowCalling['current'];
   live?: 'local' | 'remote'; favs: Favorite[];
   /** The talkgroups that are statics of this tile's slot, and the talkgroup of the call it plays now (when known): for the favorites' status dots. */
   statics?: number[]; liveTg?: string;
+}
+
+/** What the talker row says under the callsign while the local station transmits. */
+export function localTxText(c: Pick<Model, 'notLinked' | 'txTo'>, title: string): string {
+  return c.notLinked ? 'Not linked, transmission was not sent' : `Radio · sending to ${c.txTo || title}`;
 }
 
 /** The things a tile can do and the data it is built from. */
@@ -147,6 +157,9 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
       const showSingle = !!single && single.kind !== 'idle';
       const t = st?.talker;
       const localTx = !!node?.radio.rxActive;
+      const notLinked = localTx && !!node?.radio.rxNotLinked;
+      // On a hat the radio chooses the talkgroup, so the tuned one need not be where the call goes.
+      const txTo = localTx && !notLinked && linked && st?.target && !node?.radio.kind ? `${targetTag(modeInfo) === 'TG' ? 'TG ' : ''}${targetText({ ...st.target, incoming: undefined })}` : undefined;
       const p = showSingle && single.kind === 'statics' ? { head: single.text, fit: staticsFit(single), name: '', badge: '', others: '' } : parts(active, 0, st?.target, single, st?.detail);
       const reTarget = !linked && !showSingle && modeInfo?.last && active !== 'echotest' && canReconnect(modeInfo.last, statics, 0) ? modeInfo.last : undefined;
       return [{
@@ -155,7 +168,7 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
         ...down(st, active, linked ? st?.target : undefined, 0),
         ...(gone && st?.target ? unlinkLapsed(st.target, unlinkMode) : showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
         ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, reTarget.slot ?? 0) } } : {}),
-        talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : nowcalling?.current,
+        talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, notLinked, txTo, now: t ? undefined : nowcalling?.current,
         live: localTx ? 'local' : t || nowcalling?.current ? 'remote' : undefined,
         statics: staticTgs(0), liveTg: t ? t.target : nowcalling?.current?.target,
       }];

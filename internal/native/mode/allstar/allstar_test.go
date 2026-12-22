@@ -245,11 +245,17 @@ func TestLinkAudioAndTalker(t *testing.T) {
 	if err := m.Connect(context.Background(), mode.Target{ID: "1999"}); err == nil {
 		t.Fatal("Connect to own node succeeded")
 	}
+	if m.TxReady() {
+		t.Fatal("TxReady with nothing linked")
+	}
 	if err := m.Connect(context.Background(), mode.Target{ID: "2000"}); err != nil {
 		t.Fatal(err)
 	}
 	l := h.link(t, 1)
 	waitFor(t, "connected", func() bool { return m.Status().State == mode.StateConnected })
+	if !m.TxReady() {
+		t.Fatal("not TxReady with a node linked")
+	}
 	if c := h.dials[0]; c.LocalNode != "1999" || c.RemoteNode != "2000" || c.Callsign != "N0CALL" || c.Secret != "secret1" {
 		t.Fatalf("dial config %+v", c)
 	}

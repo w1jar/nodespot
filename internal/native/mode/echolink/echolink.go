@@ -463,6 +463,14 @@ func (m *Mode) Send(f audio.Frame) {
 	}
 }
 
+// TxReady reports whether audio sent now goes anywhere: a station is
+// connected, whichever side called.
+func (m *Mode) TxReady() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.conn != nil
+}
+
 // EndTx sends the last partial packet.
 func (m *Mode) EndTx() {
 	m.mu.Lock()

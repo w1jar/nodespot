@@ -28,6 +28,7 @@ type Fake struct {
 	dir       []mode.DirEntry         // the station directory (SetDirectory)
 	dirLoaded bool
 	onRetune  func(*mode.Target)
+	noTx      bool // SetTxReady(false)
 }
 
 var (
@@ -129,6 +130,20 @@ func (f *Fake) Stop() error {
 	f.SetTarget(nil)
 	f.SetState(mode.StateIdle, "", "")
 	return nil
+}
+
+// SetTxReady sets what TxReady reports (true at first).
+func (f *Fake) SetTxReady(ok bool) {
+	f.mu.Lock()
+	f.noTx = !ok
+	f.mu.Unlock()
+}
+
+// TxReady reports whether audio sent now goes anywhere, as the real modes do.
+func (f *Fake) TxReady() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.noTx
 }
 
 // Send implements mode.Mode.

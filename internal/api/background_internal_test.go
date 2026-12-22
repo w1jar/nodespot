@@ -10,6 +10,24 @@ import (
 	"github.com/w1jar/nodespot/internal/nowcalling"
 )
 
+// The status kept for the Dashboard follows a local transmission that goes
+// nowhere, apart from the transmission itself.
+func TestNotLinkedInNodeStatus(t *testing.T) {
+	s := &Server{nw: newNodeWatch(), hub: newHub(func(int) {})}
+	send := func(k node.EventKind, on bool) {
+		s.nodeEvent(context.Background(), node.Event{Kind: k, On: &on, At: time.Now()})
+	}
+	send(node.EventNotLinked, true)
+	send(node.EventRx, true)
+	if r := s.nw.st.Radio; !r.RxNotLinked || !r.RxActive {
+		t.Fatalf("keyed: %+v", r)
+	}
+	send(node.EventNotLinked, false)
+	if r := s.nw.st.Radio; r.RxNotLinked || !r.RxActive {
+		t.Fatalf("linked meanwhile: %+v", r)
+	}
+}
+
 // A call on a background mode never shows in Now calling (that is the active
 // mode's); once over it goes to the recent calls.
 func TestBackgroundCallNotNowCalling(t *testing.T) {
