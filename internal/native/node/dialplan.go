@@ -176,6 +176,14 @@ func (e *Engine) activeModeName() string {
 	return ""
 }
 
+// activeNameLocked is activeModeName for a caller that holds mu.
+func (e *Engine) activeNameLocked() string {
+	if e.active == nil {
+		return ""
+	}
+	return e.active.name
+}
+
 // confirmSwitch sends the notice that shows the code on the caller's radio.
 // It waits a few seconds for the slot to be free and gives up if it is not.
 func (e *Engine) confirmSwitch(slot int, code, id uint32) {
