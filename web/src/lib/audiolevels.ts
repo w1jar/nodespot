@@ -216,9 +216,12 @@ export const BRIDGE_GROUPS: { label: string; names: string[] }[] = [
   { label: 'P25', names: ['p25'] },
   { label: 'M17', names: ['m17'] },
 ];
-/** The two rows' groups on a hat, by hat mode. A P25 hat passes only P25 as it is, with nothing to set, so its first row has none, and the node levels the audio of every other mode. */
+/** The two rows' groups on a hat, by hat mode. A P25 hat passes only P25 as it is, with only the Radio volume to set, so its first row has none, and the node levels the audio of every other mode. */
 export const hatGroups = (hat?: string): { pass: typeof PASS_GROUPS; bridge: typeof PASS_GROUPS } =>
   hat === 'p25' ? { pass: [], bridge: [...BRIDGE_GROUPS.filter((g) => g.label !== 'P25'), ...PASS_GROUPS] } : { pass: PASS_GROUPS, bridge: BRIDGE_GROUPS };
+
+/** The Radio volume slider shows on a DMR hat (once the node reports it) and on a P25 hat, for which it reports no hat state; not on YSF or NXDN. */
+export const radioVolumeShown = (isHat: boolean, hasHatState: boolean, mode: string): boolean => (mode === 'p25' ? isHat : mode === 'dmr' && hasHatState);
 
 /** The row's title, from the groups that have a mode set up: "DMR, YSF, NXDN", or less. '' when none has one. Before the node has listed its modes every group counts, so the row is not hidden by a slow load. */
 export function groupsLabel(groups: { label: string; names: string[] }[], modes: Pick<ModeInfo, 'name' | 'configured'>[] | undefined): string {

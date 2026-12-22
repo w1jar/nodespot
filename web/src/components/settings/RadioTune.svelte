@@ -128,8 +128,9 @@
     </div>
     {#if mf.hatMode === 'p25'}
     <div>
-      <label class="label" for="rt-mm-nac">P25 NAC</label>
-      <input id="rt-mm-nac" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="4095" step="1" bind:value={mf.p25Nac} placeholder="659" />
+      <label class="label" for="rt-mm-nac">P25 NAC (hex)</label>
+      <input id="rt-mm-nac" class="input tabular-nums" type="text" maxlength="3" autocomplete="off" spellcheck="false" bind:value={mf.p25Nac} placeholder="293" />
+      <p class="mt-1 text-xs text-muted">As your radio shows it, usually 293. F7E receives any NAC.</p>
     </div>
     {/if}
     {#if mf.hatMode === 'nxdn'}

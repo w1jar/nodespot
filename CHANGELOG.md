@@ -3,12 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.8.0] - 2026-12-19
+## [1.8.0] - 2026-12-22
 
 ### Added
+- MMDVM hat, P25: the Radio volume also works on a P25 hat
+- MMDVM hat, P25: the log says why a received transmission was ignored (another NAC, too many bit errors) and gives the bit error rate of each one
 - **D-Star** mode (experimental, not tried against a real reflector): links to XRF and XLX reflectors (DExtra) and DCS reflectors, for example `XRF757 A`, from the browser with an AMBE-3000 chip. A D-Star hat mode is not available yet. See docs/MMDVM-DSTAR.md.
 - MMDVM hat: the YSF hat mode works, receive and transmit, and no longer needs a setting to turn it on
-- MMDVM hat: transmit in the NXDN and P25 hat modes (experimental, not tested on the air)
+- MMDVM hat: transmit in the NXDN and P25 hat modes (experimental; P25 tried on the air with one radio, NXDN not)
 - MMDVM hat: YSF, NXDN and P25 radios reach every mode except D-Star (NXDN and P25 experimental)
 - YSF: V/D mode 1 voice is received, from the radio on a YSF hat and from reflectors; the node still sends DN
 - MMDVM hat, YSF: link, unlink and switch modes from the radio's Wires-X menu, with your favorites in its room list
@@ -23,13 +25,15 @@ Release notes are taken from the section of the tag being released
 - A "Never suggest installing a vocoder" setting: the install prompts go away for good. What needs a vocoder still does not work without one.
 
 ### Changed
+- MMDVM hat, P25: the NAC is shown and typed in hex, as on radios (293, not 659)
 - Parrot on an MMDVM hat always plays back what the radio sent, for example "DMR (passthrough)"; the codec list is for analog radios only
 
 ### Fixed
+- MMDVM hat, P25: a received frame with a bit error in its sync or NAC was dropped, so a radio slightly off frequency showed nothing
 - MMDVM hat, YSF, NXDN and P25: the tile and Now calling stay on until the hat has finished playing a call
 - Removing a mode from the mode row right after switching modes could leave it running in the background.
 - MMDVM hat: the YSF and NXDN hat modes sent and expected the wrong command bytes (YSF used D-Star's, NXDN used YSF's), so they could not have worked with a real modem. NXDN is still experimental and untested on the air.
-- MMDVM hat: the YSF, NXDN and P25 hat modes dropped what the radio sent. The modem puts a byte in front of each received frame (and, when its firmware is built to send signal strength, two bytes after it), which the node did not expect. Both layouts are taken now. NXDN and P25 are still experimental and untested on the air.
+- MMDVM hat: the YSF, NXDN and P25 hat modes dropped what the radio sent. The modem puts a byte in front of each received frame (and, when its firmware is built to send signal strength, two bytes after it), which the node did not expect. Both layouts are taken now. NXDN and P25 are still experimental.
 - MMDVM hat, YSF, NXDN and P25: what the node would send to the modem lacked the byte the modem expects in front of each frame, so a real modem would have refused it (and a P25 end-of-call frame was too short).
 - MMDVM hat, P25 (experimental): received calls now decode the way MMDVMHost encodes them. Three bit-level faults were fixed: the last bit of the frame's identifier, one of the link control check bits, and where the low-speed data sits in the frame. All three are now checked against frames from MMDVMHost's own code.
 - MMDVM hat, P25: a NAC of 0 set in `node.json` was used as 0x293. It is now NAC 0. Leaving the setting out still gives 0x293.

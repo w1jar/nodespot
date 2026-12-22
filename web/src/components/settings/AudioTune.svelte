@@ -14,12 +14,12 @@
   import { wantsAutosetFocus } from '../../lib/tuning';
   import { AGC_DEFAULTS, AGC_FIELDS, AGC_TARGET_FIELDS, AUDIO_ADV_KEYS, GAIN_FIELDS, audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, sa818EmphasisOn, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
-  import { DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, fixedLevelText, groupsLabel, hatGroups, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, totalWithVolume, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
+  import { DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, fixedLevelText, groupsLabel, hatGroups, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, radioVolumeShown, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, totalWithVolume, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
   import type { Direction, LevelSnapshot, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
   import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_LEVELER_NO_VOCODER, HAT_OUT_HELP, HAT_OUT_LABEL, HAT_SAMPLE_HELP, HAT_SAMPLE_LABEL, HAT_TARGET_HELP, HAT_TARGET_LABEL, levelerTargetOf, sampleDisabledReason, targetDisabledReason } from '../../lib/hatlevel';
   import { LEVELER_TARGET_MAX, LEVELER_TARGET_MIN, LEVELER_TARGET_STEP, levelerTargetBody, levelerTargetLabel } from '../../lib/mmdvm';
-  import { HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVEL_HELP, OUT_LEVEL_MAX, RADIO_VOLUME_LABEL, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, savedHatMode, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
+  import { HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVEL_HELP, P25_VOICE_LEVEL_HELP, OUT_LEVEL_MAX, RADIO_VOLUME_LABEL, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, savedHatMode, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
   import { linkedTargets, modeTitle, targetLine } from '../../lib/modes';
   import { stationBody } from '../../lib/station';
   import type { AutosetStatus, InputLevel, RadioInfo, RadioLevels, Station, StationAdvanced } from '../../lib/types';
@@ -49,6 +49,7 @@
   // On a hat the AGC and static gains apply to the calls the node bridges as audio (AllStar, EchoLink, P25, M17; on a P25 hat every mode but P25).
   const hatMode = $derived(savedHatMode(saved?.radio.mmdvm));
   const dmrHat = $derived(hatMode === 'dmr');
+  const showVolume = $derived(radioVolumeShown(isHat, !!hat, hatMode));
   // The static gain fields not used as a slider of the sound chip.
   const gainFields = $derived(isHat ? GAIN_FIELDS : GAIN_FIELDS.filter((f) => (f.key === 'rxGainDb' ? capture : playback)));
   const advFields = $derived([...gainFields, ...AGC_FIELDS.filter((f) => !AGC_TARGET_FIELDS.includes(f))]);
@@ -305,16 +306,16 @@
     <p class="text-sm text-muted">Loading…</p>
   {:else}
     <div class="space-y-4" data-testid="au-levels">
-      {#if showPass || showBridge}
+      {#if showPass || showBridge || showVolume}
         <section class="card space-y-4 p-4" aria-label="Network on your radio" data-testid="au-box-in">
           <div>
             <h2 class="text-base font-semibold">Network on your radio</h2>
             <p class="text-xs text-muted">How other stations sound to you.</p>
           </div>
-          {#if hat && dmrHat}
+          {#if showVolume}
             <!-- The hat driver applies this to everything it sends to the radio, every mode, so it sits above both rows. A YSF or NXDN hat has no such shift. -->
             <LevelSlider id="au-vlevel" label={RADIO_VOLUME_LABEL} testid="au-volume" sliderTestid="mm-vlevel" min={0} max={VOICE_STOP_MAX} step={1} bind:value={voiceStop} disabled={hatBusy}
-              valueText={voiceLevelLabel(voiceDb)} ends={['Quieter', 'As received']} help={MMDVM_VOICE_LEVEL_HELP} onchange={saveVoice} />
+              valueText={voiceLevelLabel(voiceDb)} ends={['Quieter', 'As received']} help={hatMode === 'p25' ? P25_VOICE_LEVEL_HELP : MMDVM_VOICE_LEVEL_HELP} onchange={saveVoice} />
           {/if}
           {#if showPass}
             <div class="space-y-3 border-t border-line pt-3" data-testid="au-row-in-pass">
@@ -342,7 +343,7 @@
               {#if hat && dmrHat}<p class="text-xs text-muted" data-testid="au-bridge-trim-help">{HAT_BRIDGE_TRIM_HELP}</p>{/if}
             </div>
           {/if}
-          {#if hat}
+          {#if hat && hatMode !== 'p25'}
             <details class="border-t border-line pt-3" data-testid="au-leveler-details">
               <summary class="cursor-pointer text-sm font-medium">Auto-leveler details</summary>
               <div class="mt-3"><HatDetails {hat} onchange={() => { load(); poll(); }} /></div>

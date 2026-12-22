@@ -154,9 +154,23 @@ test('hat modes: saved experimental settings round-trip', () => {
   assert.equal(mmdvmError(f), '');
   assert.equal(hatSelectable('p25', f.experimental), true);
   assert.deepEqual(mmdvmConfig(f), c);
-  assert.match(mmdvmError({ ...f, p25Nac: 4096 }), /NAC/);
+  assert.match(mmdvmError({ ...f, p25Nac: '1000' }), /NAC/);
   assert.match(mmdvmError({ ...f, nxdnRan: 64 }), /RAN/);
-  assert.deepEqual(mmdvmConfig({ ...f, p25Nac: 659, nxdnRan: 0 }), { hatMode: 'p25', experimentalModes: true });
+  assert.deepEqual(mmdvmConfig({ ...f, p25Nac: '293', nxdnRan: 0 }), { hatMode: 'p25', experimentalModes: true });
+});
+
+test('the P25 NAC is typed in hex and saved as a number', () => {
+  const f = mmdvmForm(undefined);
+  assert.equal(f.p25Nac, '');
+  assert.equal(mmdvmForm({ p25Nac: 1000 }).p25Nac, '3E8');
+  assert.equal(mmdvmForm({ p25Nac: 5 }).p25Nac, '005');
+  assert.equal(mmdvmForm({ p25Nac: 0 }).p25Nac, '000');
+  assert.deepEqual(mmdvmConfig({ ...f, p25Nac: '3e8' }), { p25Nac: 1000 });
+  for (const v of ['293', '', ' 293 ']) assert.deepEqual(mmdvmConfig({ ...f, p25Nac: v }), {}, v);
+  assert.deepEqual(mmdvmConfig({ ...f, p25Nac: '0' }), { p25Nac: 0 });
+  assert.deepEqual(mmdvmConfig({ ...f, p25Nac: 'f7e' }), { p25Nac: 0xf7e });
+  for (const v of ['', '0', 'FFF', ' f7e ']) assert.equal(mmdvmError({ ...f, p25Nac: v }), '', v);
+  for (const v of ['XYZ', '1000', '0x1', '-1']) assert.equal(mmdvmError({ ...f, p25Nac: v }), 'The P25 NAC must be hex, 000 to FFF', v);
 });
 
 test('hat modes: the Experimental modes checkbox', () => {

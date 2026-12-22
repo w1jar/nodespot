@@ -2,6 +2,7 @@ package p25air
 
 import (
 	"bytes"
+	"math/rand/v2"
 	"testing"
 )
 
@@ -23,8 +24,13 @@ func TestNID(t *testing.T) {
 			if !ok || g != nac || d != duid {
 				t.Fatalf("nac %X duid %X -> %X %X %v", nac, duid, g, d, ok)
 			}
-			if _, _, ok := DecodeNID(n ^ 1<<20); ok {
-				t.Fatal("a flipped NID bit was accepted")
+			for _, e := range []uint64{1 << 20, 1 << 63, 0xFF << 30, 0x8421_0840_1000_0002} {
+				if g, d, ok := DecodeNID(n ^ e); !ok || g != nac || d != duid {
+					t.Fatalf("nac %X duid %X with errors %X -> %X %X %v", nac, duid, e, g, d, ok)
+				}
+			}
+			if _, _, ok := DecodeNID(n ^ 0x1FF<<30); ok {
+				t.Fatal("nine wrong NID bits were accepted")
 			}
 		}
 	}
@@ -66,6 +72,52 @@ func TestTDU(t *testing.T) {
 	}
 	if _, _, ok := ParseHeader(f[:10]); ok {
 		t.Error("a short frame parsed")
+	}
+}
+
+// Random bits rarely read as a NID: a noise frame does not start a call.
+func TestNIDRefusesNoise(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	n := 0
+	for i := 0; i < 5000; i++ {
+		if _, _, ok := DecodeNID(r.Uint64()); ok {
+			n++
+		}
+	}
+	if n > 2 {
+		t.Errorf("%d of 5000 random words read as a NID", n)
+	}
+}
+
+// The modem passes the sync on as it received it, or carries on without one:
+// the frame still decodes. So does one with bit errors all over.
+func TestLDUWithBitErrors(t *testing.T) {
+	lc := []byte{0x00, 0x00, 0x00, 0x00, 0x07, 0xD2, 0x12, 0xD6, 0x87}
+	voice := testVoice(3)
+	f := EncodeLDU(0x293, DUIDLDU1, voice, lc, [2]byte{})
+	for i := 0; i < 48; i += 3 {
+		setBit(f, i, !getBit(f, i))
+	}
+	for i := 50; i < 1728; i += 50 { // 2 % of the bits
+		setBit(f, i, !getBit(f, i))
+	}
+	l, ok := DecodeLDU(f)
+	if !ok || l.NAC != 0x293 || l.DUID != DUIDLDU1 {
+		t.Fatalf("ok %v NAC %X DUID %X", ok, l.NAC, l.DUID)
+	}
+	if !l.InfoOK || !bytes.Equal(l.Info, lc) {
+		t.Errorf("link control % X %v", l.Info, l.InfoOK)
+	}
+	for i, v := range l.Voice { // the last 7 bits have no error correction
+		if v[10]&0x80 != voice[i][10]&0x80 || !bytes.Equal(v[:10], voice[i][:10]) {
+			t.Errorf("voice %d was not corrected", i)
+		}
+	}
+}
+
+func BenchmarkDecodeDamagedNID(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		DecodeNID(0x0123456789ABCDEF)
 	}
 }
 
