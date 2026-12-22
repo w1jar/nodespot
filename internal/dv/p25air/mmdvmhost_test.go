@@ -89,12 +89,12 @@ func TestNIDMatchesMMDVMHost(t *testing.T) {
 		if !ok || uint64(n) != nac || uint64(d) != duid {
 			t.Errorf("NAC %03X DUID %X: MMDVMHost NID decoded as %03X %X %v", nac, duid, n, d, ok)
 		}
-		// the last bit is not checked; any of the first 63 is
+		// the last bit is not used; an error in the first 63 is corrected
 		if _, _, ok := DecodeNID(want ^ 1); !ok {
 			t.Errorf("NAC %03X DUID %X: refused with the other last bit", nac, duid)
 		}
-		if _, _, ok := DecodeNID(want ^ 2); ok {
-			t.Errorf("NAC %03X DUID %X: a flipped code word bit was accepted", nac, duid)
+		if n, d, ok := DecodeNID(want ^ 2); !ok || uint64(n) != nac || uint64(d) != duid {
+			t.Errorf("NAC %03X DUID %X: a flipped code word bit gave %03X %X %v", nac, duid, n, d, ok)
 		}
 		// and through a whole frame start
 		fr := append(append([]byte(nil), Sync[:]...), raw...)

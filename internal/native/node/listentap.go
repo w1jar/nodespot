@@ -11,7 +11,7 @@ import (
 // listeners only (mode.ListenTapper: D-Star on an AMBE-3000 chip,
 // docs/MMDVM-DSTAR.md), on a D-Star hat, a DMR hat or an analog radio alike:
 // its audio is never the radio's. (On a D-Star hat the hat's leveler, which
-// decodes DMR, YSF and NXDN calls for Listen, does not run.) The audio never
+// decodes DMR, YSF, NXDN and P25 calls for Listen, does not run.) The audio never
 // goes through Step: there it would be audio for an analog radio to transmit.
 // It is paced like the leveler's (listenpace.go), on the clock: the
 // reflector's frames come in bursts and with jitter.

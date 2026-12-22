@@ -1,6 +1,9 @@
 # MMDVM hat: P25
 
-Status: implemented in software, **not tested on the air**, disabled by default.
+Status: no longer experimental (since 1.8.0). **Tried on the air with one radio**
+(a Baofeng DM-32UV with the Open25-DM32 firmware, 2026-12-22): voice works from
+the hat to the radio, and the radio is received once its frequency error is
+corrected (see "Frequency error"). The rest of the test plan is open.
 Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
 [MMDVM-NXDN.md](MMDVM-NXDN.md).
 
@@ -9,19 +12,41 @@ mode" in [MMDVM.md](MMDVM.md).
 
 ## How to turn it on
 
-In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
-**Experimental modes** under **Hat mode**, choose **P25** and press **Save**.
-The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
-(default off); without it the hat mode shows "P25 (Not tested yet)" as a
-disabled choice. Unticking it switches the hat back to DMR. The same in
-`node.json`:
+In the web app: **Settings, Station, Radio**, MMDVM hat card, choose
+**P25** under **Hat mode** and press **Save**. The same in
+`station.radio.mmdvm` of `node.json`:
 
 ```json
-"mmdvm": { "hatMode": "p25", "experimentalModes": true, "p25Nac": 659, "rxFreqHz": 441000000 }
+"mmdvm": { "hatMode": "p25", "p25Nac": 659, "rxFreqHz": 441000000 }
 ```
 
-The backend refuses `hatMode: "p25"` without the experimental setting, and a
-node that loads such a file anyway runs DMR.
+The web app shows and takes the NAC in hex, as radios do (**P25 NAC (hex)**,
+usually 293); `node.json` keeps it as a decimal number: 293 hex is 659, and F7E
+hex (receive any NAC) is 3966.
+
+## Frequency error
+
+P25 needs the radio and the hat close to the same frequency. A radio a few
+hundred Hz off may light nothing in nodespot although it hears the hat well.
+On the radio above, the P25 transmit carrier was about 500 Hz high, while its
+YSF was not. What worked: `P25 TX offset` at -500 Hz in the radio (Settings,
+Advanced in that firmware) and the hat's usual RX offset (150 Hz on that hat)
+in nodespot. If the radio has no such setting, change the RX offset in nodespot
+instead, by the same amount the other way (650 there); not both.
+
+The `nodespot-node` log tells what happens to a transmission that shows no
+call:
+
+- `P25 frame received and ignored: NAC 123, this hat is set to 293`: set the
+  same NAC on both.
+- `P25 frame received and ignored: too many bit errors to read its NAC`: the
+  hat hears P25, but badly; change the RX offset.
+- nothing: the modem found no P25 frame at all. Check the receive frequency and
+  the radio's mode, then the RX offset.
+
+Each received transmission ends with a line with the bit error rate of its
+voice (`P25 transmission received`, `ber`): the best RX offset is the one with
+the lowest rate.
 
 ## What was built
 
@@ -49,7 +74,8 @@ node that loads such a file anyway runs DMR.
    now checked against MMDVMHost.** It holds the sync word, the NID (12-bit NAC
    and 4-bit DUID protected by BCH(63,16), then a last bit that is 1 for LDU1
    and LDU2 and 0 for the other data units, as MMDVMHost's P25NID.cpp sets
-   it; receive does not check that bit), the nine IMBE frames, the link
+   it; receive does not check that bit; up to 8 wrong bits of the 63 are
+   corrected), the nine IMBE frames, the link
    control words and the low speed data (both words together, before the
    ninth voice block). Whole LDU1 and LDU2 frames made with MMDVMHost's code
    (`internal/dv/p25air/testdata`) decode here, and the encoder gives the
@@ -58,6 +84,9 @@ node that loads such a file anyway runs DMR.
    unit refused), the fourth Hamming (10,6,3) check used the wrong data bits
    (a single bit error could break the link control), and voice block 9 sat
    between the two low speed data words.
+   The sync word of a received frame is not compared: the modem has already
+   found it, accepts it with some bit errors and passes the bits on as they
+   came. Before this, one wrong bit in the sync or the NID dropped the frame.
 3. **Link control is Reed-Solomon (24,12,13) over GF(64)** in an LDU1 (9 bytes:
    LCF, manufacturer, service options, destination, source) and **encryption sync
    RS(24,16,9)** in an LDU2 (12 bytes: message indicator, algorithm, key ID). Each
@@ -120,8 +149,29 @@ node that loads such a file anyway runs DMR.
    in the YSF page. The deviation is `txLevel` in `node.json` (default 50, the
    firmware's nominal deviation); it is not the power.
 
+10. **The radio volume lowers P25 voice too** (`voiceLevelDb`, 0 to -24 dB, see
+    "Radio volume" in MMDVM.md). Only the 6-bit gain index of each IMBE frame is
+    rewritten (`imbe.ShiftGain`); at 0 dB, with the leveler off, frames go out
+    as they came.
+
+11. **Calls are leveled as on the other hats** (since 1.8.0; "Radio volume" in
+    MMDVM.md). The leveler decodes a copy of each P25 call with the node's own
+    IMBE decoder to measure it, so it needs no AMBE vocoder, and changes only
+    the gain index of the frames the radio gets. The calls of every other mode
+    are leveled as audio by the AGC and encoded 13 dB lower, to the same point.
+    There is no level check, outgoing level or guided test on a P25 hat.
+
 ## Verified in software only
 
+- Bit errors: an NID with up to 8 wrong bits is read, 9 are refused, and random
+  bits are not taken for a NID; a call with 2.5 % of its bits wrong, sync
+  included, comes through (`TestP25RXWithBitErrors`). An ignored transmission is
+  logged once (`TestP25RXIgnoredIsLogged`).
+- The radio volume: decoded IMBE speech drops by the set amount
+  (`TestShiftGainLevel`), and the hat applies it, also in mid-call
+  (`TestP25VoiceLevel`).
+- The leveler: calls from -18 to -43 dBov reach the radio within 4 dB of each
+  other, with no vocoder (`TestP25HatLevelsCalls`).
 - `p25air` against MMDVMHost vectors: the NID of 7 NACs by 7 data units, all
   64 Hamming (10,6,3) code words with every single bit error corrected, and a
   whole LDU1 and LDU2 (voice, link control, encryption sync, low speed data)
@@ -163,14 +213,12 @@ that a radio decodes it.
 
 ## Not verified (the risks)
 
-- The command bytes (0x30, 0x31, 0x32), mode bit 0x08, SET_MODE 4 and the
-  frame layouts both ways agree with the MMDVM_HS sources, but no real modem
-  has been seen.
 - The **values of the status symbols** (the idle value used is 0x2;
   MMDVMHost leaves them to the modem).
-- That radios accept a call with no HDU.
+- That radios other than the one tried accept a call with no HDU.
 - That an LDU1 with errors in its RS words is still worth decoding as voice.
-- RX offset and deviation.
+- RX offset and deviation, beyond the one radio and hat tried.
+- The new radio volume and the bit error correction, on a real radio.
 
 ## On-air test plan
 
@@ -179,10 +227,10 @@ Equipment: the hat into a dummy load at the lowest power, one P25 Phase 1 radio
 a spectrum display or service monitor. Use the placeholder NAC 659 and unit
 1234567 in shared logs.
 
-1. **Start-up.** `hatMode: "p25"`, `experimentalModes: true`, receive frequency,
+1. **Start-up.** `hatMode: "p25"`, receive frequency,
    `p25Nac: 659`. Expected: no NAK on SET_CONFIG or SET_MODE; modem mode P25.
 2. **NAC.** Set the radio to NAC 659 and key. Expected: a call starts with the
-   radio's unit ID. If nothing is heard, set `p25Nac` to 3958 (0xF7E, any NAC) and
+   radio's unit ID. If nothing is heard, set `p25Nac` to 3966 (0xF7E, any NAC) and
    try again; if that works, the NID layout is right but the NAC differs, and if
    it does not, suspect the NID (BCH, parity) or the sync word. Then try NAC 1 on
    the radio with the node at 659: it must be ignored.

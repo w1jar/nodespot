@@ -45,6 +45,8 @@ export const RADIO_VOLUME_LABEL = 'Radio volume (all modes)';
 export const MMDVM_VOICE_LEVEL_HELP = "Set your radio's own volume to about half, then set this once so it sounds right. Every mode is leveled to the same point, so this is the only adjustment you need.";
 /** The help under the slider of the transcoded modes on a hat: a trim around "even with DMR and YSF". */
 export const HAT_BRIDGE_TRIM_HELP = 'A small trim. 0 sounds even with DMR and YSF; move it only if these modes sound a little loud or quiet next to them.';
+/** The same help on a P25 hat, where only P25 passes through. */
+export const P25_BRIDGE_TRIM_HELP = 'A small trim. 0 sounds even with P25; move it only if these modes sound a little loud or quiet next to it.';
 
 /** The label of a radio volume: "0 dB (as received)" or "−6 dB". */
 export const voiceLevelLabel = (db: number): string => (db === 0 ? '0 dB (as received)' : `\u2212${Math.abs(db)} dB`);
@@ -61,12 +63,12 @@ export function voiceStopOf(db: number): number {
 /** The level of a stop (limited to the list). */
 export const voiceStopDb = (stop: number): number => VOICE_STOPS[Math.min(VOICE_STOP_MAX, Math.max(0, Math.round(stop)))]! + 0;
 
-/** The modes a hat can run (D-Star is off in this version). NXDN and P25 are implemented but not tested on the air: they show NOT_TESTED and can be selected and saved only with the Experimental modes checkbox (experimentalModes) on. */
+/** The modes a hat can run (D-Star is off in this version). NXDN is implemented but not tested on the air: it shows NOT_TESTED and can be selected and saved only with the Experimental modes checkbox (experimentalModes) on. */
 export const MMDVM_HAT_MODES: { value: string; label: string; tested: boolean }[] = [
   { value: 'dmr', label: 'DMR', tested: true },
   { value: 'ysf', label: 'YSF', tested: true },
   { value: 'nxdn', label: 'NXDN', tested: false },
-  { value: 'p25', label: 'P25', tested: false },
+  { value: 'p25', label: 'P25', tested: true },
 ];
 export const MMDVM_HAT_NOT_TESTED = 'Not tested yet';
 export const MMDVM_DEFAULT_P25_NAC = 659; // 0x293
@@ -93,7 +95,7 @@ export interface MMDVMForm {
   split: boolean;
   rxMHz: Num; txMHz: Num; rxOffsetHz: Num; txOffsetHz: Num;
   rfPower: Num; colorCode: Num; resetGpio: Num;
-  hatMode: string; experimental: boolean; p25Nac: Num; nxdnRan: Num;
+  hatMode: string; experimental: boolean; /** Hex digits, as radios show it. */ p25Nac: string; nxdnRan: Num;
   /** DMR receive level in dB, -24 to 0. */
   voiceLevelDb: number;
   /** The DMR leveler (set on the Audio tab; the form keeps it). */
@@ -136,7 +138,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined, modem?: Pick<ModemInfo, 'c
     device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: defaultDuplex(c?.duplex, modem), split: !!c?.split,
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', resetGpio: c?.resetGpio ?? '',
-    hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
+    hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac === undefined ? '' : c.p25Nac.toString(16).toUpperCase().padStart(3, '0'), nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
     levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, levelerTargetDb: c?.levelerTargetDb ?? LEVELER_TARGET_DEFAULT, outLevelDb: c?.outLevelDb ?? 0,
     callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT, cwId: !!c?.cwId, cwIdLevel: c?.cwIdLevel ?? CWID_LEVEL_DEFAULT,
   };
@@ -186,7 +188,7 @@ export function mmdvmError(f: MMDVMForm): string {
   if (!blank(f.resetGpio) && (!Number.isInteger(+f.resetGpio) || +f.resetGpio < 0 || +f.resetGpio > 1023)) return 'The reset GPIO must be 0 to 1023';
   if (!MMDVM_HAT_MODES.some((h) => h.value === f.hatMode)) return 'The hat mode must be DMR, YSF, NXDN or P25';
   if (!hatSelectable(f.hatMode, f.experimental)) return `${MMDVM_HAT_MODES.find((h) => h.value === f.hatMode)!.label} is ${MMDVM_HAT_NOT_TESTED.toLowerCase()} and cannot be saved`;
-  if (!blank(f.p25Nac) && (!Number.isInteger(+f.p25Nac) || +f.p25Nac < 0 || +f.p25Nac > 4095)) return 'The P25 NAC must be 0 to 4095';
+  if (!/^[0-9a-f]{0,3}$/i.test(f.p25Nac.trim())) return 'The P25 NAC must be hex, 000 to FFF';
   if (!blank(f.nxdnRan) && (!Number.isInteger(+f.nxdnRan) || +f.nxdnRan < 0 || +f.nxdnRan > 63)) return 'The NXDN RAN must be 0 to 63';
   if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The radio volume must be -24 to 0 dB';
   if (!validLevelerTarget(+f.levelerTargetDb)) return `The target loudness must be ${LEVELER_TARGET_MIN} to ${LEVELER_TARGET_MAX} dBov`;
@@ -216,7 +218,8 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   // The hat mode and the experimental setting are kept as saved: only a tested mode (or one the saved settings already allow) is written.
   if (f.hatMode !== 'dmr' && hatSelectable(f.hatMode, f.experimental)) c.hatMode = f.hatMode;
   if (f.experimental) c.experimentalModes = true;
-  if (!blank(f.p25Nac) && +f.p25Nac !== MMDVM_DEFAULT_P25_NAC) c.p25Nac = +f.p25Nac;
+  const nac = f.p25Nac.trim();
+  if (nac && parseInt(nac, 16) !== MMDVM_DEFAULT_P25_NAC) c.p25Nac = parseInt(nac, 16);
   if (!blank(f.nxdnRan) && +f.nxdnRan) c.nxdnRan = +f.nxdnRan;
   if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
   if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out

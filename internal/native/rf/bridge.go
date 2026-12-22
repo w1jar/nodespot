@@ -151,14 +151,16 @@ type Levels struct {
 	FromRadioAGC    bool
 	FromRadioParams audio.AGCParams
 	FromRadioGainDb float64
-	// HatOffsetDb is the makeup gain of a DMR radio on a hat: real radios put
+	// HatOffsetDb is the makeup gain of a radio on a hat: real DMR radios put
 	// less level into their AMBE than the node's vocoder path expects. The
 	// radio's audio gets +HatOffsetDb before FromRadioGainDb and the AGC, and
 	// the mode's audio gets -HatOffsetDb just before it is encoded (after the
 	// AGC), so it reaches the radio at the level real DMR stations have. It
 	// is clamped to 0..MaxHatOffsetDb, and a call keeps the value it started
 	// with: a change applies from the next call. The hat leveler trims what
-	// is left after this fixed makeup, so it only has to be close.
+	// is left after this fixed makeup, so it only has to be close. A P25
+	// (IMBE) radio's own audio gets no makeup: only the AMBE+2 radios were
+	// measured to need it, and 13 dB on a loud one would clip.
 	HatOffsetDb float64
 }
 
@@ -370,6 +372,9 @@ func (b *Bridge) txPump(ctx context.Context) {
 		lv := b.levels()
 		if newCall {
 			offset, newCall = lv.HatOffsetDb, false
+			if b.imbe() {
+				offset = 0
+			}
 		}
 		audio.ApplyGain(&out, offset)
 		audio.ApplyGain(&out, lv.FromRadioGainDb)

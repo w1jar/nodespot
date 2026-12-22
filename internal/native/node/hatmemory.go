@@ -24,23 +24,26 @@ const (
 	HatModeDMR  = "dmr"
 	HatModeYSF  = "ysf"
 	HatModeNXDN = "nxdn"
+	HatModeP25  = "p25"
 )
 
 // hatModeOf is the leveler's mode of a mode name: HatModeYSF for the YSF
-// mode, HatModeNXDN for NXDN and HatModeDMR for any other (the DMR networks).
+// mode, HatModeNXDN for NXDN, HatModeP25 for P25 and HatModeDMR for any other (the DMR networks).
 func hatModeOf(name string) string {
 	switch name {
 	case mode.YSF:
 		return HatModeYSF
 	case mode.NXDN:
 		return HatModeNXDN
+	case mode.P25:
+		return HatModeP25
 	}
 	return HatModeDMR
 }
 
 // hatStationKey is the memory key of a station of the mode called name: its
-// callsign on YSF (trimmed, upper case, no "/P" or "-7" part), its ID on NXDN
-// and the DMR networks, each behind the mode's prefix so a DMR ID and an NXDN
+// callsign on YSF (trimmed, upper case, no "/P" or "-7" part), its ID on NXDN,
+// P25 and the DMR networks, each behind the mode's prefix so a DMR ID and an NXDN
 // ID with the same digits are two stations. "" when the call names no
 // station.
 func hatStationKey(name, src string, id uint32) string {

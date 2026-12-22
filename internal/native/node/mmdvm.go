@@ -23,7 +23,7 @@ const (
 	DefaultMMDVMDevicePi5 = "/dev/ttyAMA0"
 	DefaultMMDVMBaud      = 115200
 	DefaultMMDVMColorCode = 1
-	// MinVoiceLevelDb is the lowest DMR receive level (voiceLevelDb).
+	// MinVoiceLevelDb is the lowest radio volume (voiceLevelDb).
 	MinVoiceLevelDb = -24
 	// MinLevelerTargetDb, MaxLevelerTargetDb and DefaultLevelerTargetDb
 	// bound the hat leveler's target loudness (levelerTargetDb), in dBov,
@@ -58,8 +58,8 @@ const (
 	AirStepMs           = 50
 )
 
-// Hat modes: the mode the modem runs besides (instead of) DMR. NXDN and
-// P25 are implemented but not tested on the air, so they are refused
+// Hat modes: the mode the modem runs besides (instead of) DMR. NXDN
+// is implemented but not tested on the air, so it is refused
 // unless MMDVMConfig.ExperimentalModes is on (experimentalHat). HatDStar is off in this
 // version: it is not in HatModes, so it is refused on save, and a config that
 // has it is read as DMR (LoadConfig).
@@ -75,7 +75,7 @@ const (
 var HatModes = []string{HatDMR, HatYSF, HatNXDN, HatP25}
 
 // experimentalHat reports whether hat mode h needs ExperimentalModes.
-func experimentalHat(h string) bool { return h == HatNXDN || h == HatP25 }
+func experimentalHat(h string) bool { return h == HatNXDN }
 
 // MMDVMBauds are the UART speeds MMDVM boards use.
 var MMDVMBauds = []int{38400, 57600, 115200, 230400, 460800}
@@ -113,8 +113,8 @@ type MMDVMConfig struct {
 	TXLevel  *int  `json:"txLevel,omitempty"`
 	// ColorCode is the DMR color code, 0 to 15 (default 1).
 	ColorCode *int `json:"colorCode,omitempty"`
-	// VoiceLevelDb lowers the DMR calls the hat transmits, in dB, -24 to 0
-	// (default 0: as received). It is applied live, from the next call.
+	// VoiceLevelDb lowers the DMR or P25 calls the hat transmits, in dB, -24
+	// to 0 (default 0: as received). It is applied live.
 	VoiceLevelDb *int `json:"voiceLevelDb,omitempty"`
 	// OutLevelDb shifts the radio's own AMBE+2 voice on its way to a DMR
 	// network, YSF, NXDN or the Parrot by a fixed amount, in dB, -12 to +6 in
@@ -171,8 +171,8 @@ type MMDVMConfig struct {
 	// HatMode is the mode the modem runs: "dmr" (default), or "ysf",
 	// "nxdn" or "p25". A hat runs one of them in simplex.
 	HatMode string `json:"hatMode,omitempty"`
-	// ExperimentalModes allows the untested hat modes (nxdn, p25).
-	// Off by default; with it off the backend refuses them on save and
+	// ExperimentalModes allows the untested hat mode (nxdn).
+	// Off by default; with it off the backend refuses it on save and
 	// the node runs DMR whatever is stored.
 	ExperimentalModes bool `json:"experimentalModes,omitempty"`
 	// P25NAC is the P25 network access code, 0 to 4095 (default 659, hex
@@ -207,7 +207,7 @@ type MMDVMSettings struct {
 	TXInvert bool   `json:"txInvert"`
 	RXLevel  int    `json:"rxLevel"`
 	TXLevel  int    `json:"txLevel"`
-	// VoiceLevelDb is the DMR receive level of the hat, -24 to 0 dB.
+	// VoiceLevelDb is the radio volume of a DMR or P25 hat, -24 to 0 dB.
 	VoiceLevelDb int `json:"voiceLevelDb"`
 	// OutLevelDb is the outgoing level of the radio's own calls, -12 to +6 dB
 	// in 0.5 steps (see MMDVMConfig).
@@ -228,8 +228,8 @@ type MMDVMSettings struct {
 	// CWIDLevel is the CW ID's level in percent (see MMDVMConfig).
 	CWIDLevel int  `json:"cwIdLevel"`
 	ResetGPIO *int `json:"resetGpio,omitempty"`
-	// HatMode is "dmr" or "ysf", or, with ExperimentalModes on, "nxdn" or
-	// "p25".
+	// HatMode is "dmr", "ysf" or "p25", or, with ExperimentalModes on,
+	// "nxdn".
 	HatMode           string `json:"hatMode"`
 	ExperimentalModes bool   `json:"experimentalModes"`
 	P25NAC            int    `json:"p25Nac"`
@@ -517,7 +517,7 @@ func (m *MMDVMConfig) validate() []error {
 		errs = append(errs, errors.New("MMDVM: color code must be 0 to 15"))
 	}
 	if m.VoiceLevelDb != nil && (*m.VoiceLevelDb < MinVoiceLevelDb || *m.VoiceLevelDb > 0) {
-		errs = append(errs, fmt.Errorf("MMDVM: DMR receive level must be %d to 0 dB", MinVoiceLevelDb))
+		errs = append(errs, fmt.Errorf("MMDVM: the radio volume must be %d to 0 dB", MinVoiceLevelDb))
 	}
 	if m.OutLevelDb != nil && (math.IsNaN(*m.OutLevelDb) || *m.OutLevelDb < rf.MinOutLevelDb || *m.OutLevelDb > rf.MaxOutLevelDb) {
 		errs = append(errs, fmt.Errorf("MMDVM: outgoing level must be %g to +%g dB", rf.MinOutLevelDb, rf.MaxOutLevelDb))

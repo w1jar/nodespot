@@ -272,7 +272,7 @@ type slot struct {
 	// levels (nil for any other call), gm its gain index meter, folDone whether
 	// Done was told, heldFor how long the call was held.
 	fol     *Follower
-	gm      *dmr.GainMeter
+	gm      *gainReader
 	folDone bool
 	heldFor time.Duration
 	// spoke is set once a followed call has had its first speech frame: its
@@ -997,18 +997,18 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
 	e.discardPre(s)
 	s.netCut, s.netStalled, s.txCall, s.txFrames, s.foreign = false, false, 0, 0, 0
-	s.netTapOn = e.netTap != nil && e.cfg.Codec == network.CodecAMBE && netTapped(s.m, h) // the tap reads AMBE+2
+	s.netTapOn = e.netTap != nil && (e.cfg.Codec == network.CodecAMBE || e.cfg.Codec == network.CodecIMBE) && netTapped(s.m, h) // no D-Star
 	s.hold, s.holdStart, s.heldFor, s.spoke, s.aired = false, time.Time{}, 0, false, false
 	s.fol, s.gm, s.folDone = nil, nil, false
 	// A call of another station is followed: it starts at its remembered
 	// correction, or, a new station, is held off the air until its level is
 	// known from decoded audio. A Bridge call (leveled by SetLeveler) has no
 	// talker and is never followed.
-	if s.netTapOn && e.levelFollow != nil && e.levelFollow.Begin != nil && e.cfg.Codec == network.CodecAMBE &&
+	if s.netTapOn && e.levelFollow != nil && e.levelFollow.Begin != nil &&
 		!e.radioHeardBack(s.m, h) {
 		b := e.levelFollow.Begin(LevelStart{Slot: s.n, Call: call, Mode: s.m.Name(), Src: h.Src, SrcID: stationHdr(s.m, h).SrcID, TG: h.TG})
 		if b.Follow {
-			s.fol, s.gm = NewFollower(b.Params), &dmr.GainMeter{}
+			s.fol, s.gm = NewFollower(b.Params), &gainReader{codec: e.cfg.Codec}
 			if b.Known && !math.IsNaN(b.Db) && !math.IsInf(b.Db, 0) {
 				s.fol.Start(b.Db)
 			} else {
@@ -1058,7 +1058,11 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 	if s.netTapOn && !s.netCut && e.netTap != nil {
 		ev := NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
 			RadioID: e.radioSrc, Echo: e.radioHeardBack(s.m, s.netHdr)}
-		copy(ev.Frame[:], data)
+		if ev.Codec = codec; codec == network.CodecIMBE {
+			copy(ev.IMBE[:], data)
+		} else {
+			copy(ev.Frame[:], data)
+		}
 		e.netTap(ev)
 		if s.fol != nil {
 			q = e.followFrame(s, data)

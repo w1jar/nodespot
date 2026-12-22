@@ -218,7 +218,7 @@ type Engine struct {
 	airLinked    atomic.Bool                // airRF, and the active mode is linked to the endpoint
 	running      atomic.Bool                // Run steps the audio (the sound-chip radio's PTT is live)
 	hatOut       *hatOutTune                // the Talk step of the hat guided test (hatouttune.go), nil with hatLvl
-	hatLvl       *hatMeter                  // the hat radio level check (hatlevel.go), nil without a DMR, YSF or NXDN hat
+	hatLvl       *hatMeter                  // the hat radio level check (hatlevel.go), nil without a DMR, YSF, NXDN or P25 hat
 	hatPlay      *hatSample                 // the Play sample on the air (hatsample.go), nil when none
 	hatClip      *hatSampleClip             // the last sample encoded
 	hatSampleErr string                     // why the last sample did not play ("" when it did)
@@ -1247,7 +1247,7 @@ func (e *Engine) applyModemTimers(c *Config) {
 		e.hatLvl.setTarget(float64(mc.LevelerTargetDb))
 		e.hatLvl.setOut(mc.OutLevelDb)
 		base := 0.0
-		if mc.HatMode == HatDMR {
+		if mc.HatMode == HatDMR || mc.HatMode == HatP25 {
 			base = float64(mc.VoiceLevelDb)
 		}
 		e.hatLvl.setBase(base)
