@@ -257,5 +257,4 @@ a spectrum display or service monitor. Use the placeholder NAC 659 and unit
    drop squelch cleanly.
 9. **Abort.** Stop the service mid-call; the transmitter must stop within a
    second.
-10. Record results here; remove the "Not tested yet" UI label only when steps 1
-    to 9 pass.
+10. Record results here.
