@@ -6,7 +6,8 @@ Release notes are taken from the section of the tag being released
 ## [1.8.0] - 2026-12-22
 
 ### Added
-- MMDVM hat, P25: the Radio volume also works on a P25 hat
+- MMDVM hat, P25: network calls are leveled like the other modes, and the Radio volume works on a P25 hat
+- MMDVM hat, P25: Listen in the browser plays P25 calls
 - MMDVM hat, P25: the log says why a received transmission was ignored (another NAC, too many bit errors) and gives the bit error rate of each one
 - **D-Star** mode (experimental, not tried against a real reflector): links to XRF and XLX reflectors (DExtra) and DCS reflectors, for example `XRF757 A`, from the browser with an AMBE-3000 chip. A D-Star hat mode is not available yet. See docs/MMDVM-DSTAR.md.
 - MMDVM hat: the YSF hat mode works, receive and transmit, and no longer needs a setting to turn it on

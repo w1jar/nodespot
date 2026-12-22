@@ -352,7 +352,10 @@ func (e *Engine) hatSampleState(h *HatLevel) {
 func (e *Engine) hatTuneBlockerLocked() *TuneBlocker {
 	if b := e.hatSampleBlockerLocked(); b != nil {
 		if b.Code == HatSampleNoHat {
-			// A YSF or NXDN hat: the sample is a DMR call.
+			// A YSF, NXDN or P25 hat: the sample is a DMR call.
+			if e.hatLvl.p25 { // it has no radio level check to point to
+				return &TuneBlocker{Code: "hat", Message: HatTuneP25Message}
+			}
 			return &TuneBlocker{Code: "hat", Message: HatTuneMessage}
 		}
 		return b

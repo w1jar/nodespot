@@ -8,6 +8,23 @@ import "math"
 // amplitude in Q5.11.
 const gainUnitsPerDb = 2048 / 6.020599913
 
+// GainLevel is the loudness of one IMBE frame read from its gain index,
+// without decoding: the mean log amplitude of its harmonics plus half the log
+// of their number, in dB. That is what the gain field of an AMBE+2 frame
+// carries, so the levels are on the scale of dmr.GainMeter (its
+// SpeechFloorDb and the leveler's gap apply). ok is false for a frame with an
+// invalid pitch, which has no level of its own.
+func GainLevel(frame [11]byte) (db float64, ok bool) {
+	v := UnpackVectors(&frame)
+	if b0 := v[0]>>4&0xFC | v[7]>>1&3; b0 > 207 {
+		return 0, false
+	}
+	var p imbeParam
+	fv := v.Int16()
+	decodeFrameVector(&p, &fv)
+	return float64(gainQntTbl[p.bVec[2]])/gainUnitsPerDb + 10*math.Log10(float64(p.numHarms)), true
+}
+
 // ShiftGain changes the level of one IMBE frame by db decibels (negative is
 // quieter) and leaves the rest of it alone, without decoding the audio. Only
 // the 6-bit gain index b2 is rewritten. The decoder takes a frame's mean log

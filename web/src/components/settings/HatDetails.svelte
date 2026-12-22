@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The auto-leveler's details on the Audio tab, folded under the box for DMR, YSF and NXDN: whether it remembers each station's level
-  // (and forgetting them) and where your own calls stand (calibration). The switch is saved on its
+  // The auto-leveler's details on the Audio tab, folded under the box for the calls passed through: whether it remembers each station's level
+  // (and forgetting them) and where your own calls stand (own; a P25 hat does not measure them). The switch is saved on its
   // own, over the station as stored now, and applies from the next call.
   import { HAT_MEMORY_HELP, HAT_MEMORY_LABEL, memoryText, ownText } from '../../lib/hatlevel';
   import { api } from '../../lib/api';
@@ -11,7 +11,7 @@
   import type { HatLevel } from '../../lib/types';
   import SwitchRow from './SwitchRow.svelte';
 
-  let { hat, onchange }: { hat: HatLevel; onchange?: () => void } = $props();
+  let { hat, own = true, onchange }: { hat: HatLevel; own?: boolean; onchange?: () => void } = $props();
   let busy = $state(false);
   async function toggleMemory(on: boolean, box: HTMLInputElement) {
     busy = true;
@@ -33,5 +33,5 @@
       <button type="button" class="btn btn-sm btn-accent-outline" disabled={busy || !hat.memoryStations} onclick={forget} data-testid="hat-memory-clear">Forget</button>
     </div>
   </SwitchRow>
-  <p class="text-xs text-muted tabular-nums" data-testid="hat-own">{ownText(hat)}</p>
+  {#if own}<p class="text-xs text-muted tabular-nums" data-testid="hat-own">{ownText(hat)}</p>{/if}
 </div>

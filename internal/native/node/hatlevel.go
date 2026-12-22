@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/imbe"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -20,7 +21,8 @@ import (
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
-// Level check for a DMR, YSF or NXDN radio on an MMDVM hat.
+// Level check for a DMR, YSF or NXDN radio on an MMDVM hat, and the leveler
+// of a DMR, YSF, NXDN or P25 hat.
 //
 // A DMR radio's AMBE frames pass to BrandMeister, TGIF, DMR+, YSF and NXDN
 // untouched (and so do a YSF or NXDN hat's own frames), so the node cannot
@@ -51,6 +53,12 @@ import (
 // callsign or NXDN ID, never reach the tap, or are dropped here, so the median
 // of those calls (othersDb) is other people's radios only. It is shown for comparison and
 // drives nothing: hot radios bias it, so the target stays fixed.
+//
+// A P25 hat has the leveler, but not the check of the radio's own level: its
+// P25 calls are IMBE frames, which the meter decodes with the built-in codec
+// (internal/dv/imbe). No vocoder is needed there, so none is probed and the
+// leveler is never off for want of one. The correction goes into the frames'
+// gain index (imbe.ShiftGain in the driver), as on AMBE+2: no second encode.
 //
 // The leveler (an option, MMDVMConfig.LevelerOn) evens out those same calls
 // on their way to the hat, as one loop (rf.Follower) with three parts. It
@@ -386,6 +394,7 @@ type hatCall struct {
 	gm           dmr.GainMeter // the gain index reading of the radio's own call
 	trk          *levelTrack   // the call's decoded level (an AMBE call the leveler follows)
 	lst          listenStats   // what the listeners got of the call (listenlog.go)
+	imbe         *imbe.Decoder // the call's own decoder, on a P25 hat
 	net          bool          // a call of a network (its frames reach the listeners in step with the radio, see hear)
 }
 
@@ -412,7 +421,10 @@ type hatFollow struct {
 
 // hatMeter decodes copies of the radio's frames and keeps the results.
 type hatMeter struct {
-	e    *Engine
+	e *Engine
+	// p25 is set on a P25 hat: the frames are IMBE, decoded with the built-in
+	// codec, and no vocoder is probed.
+	p25  bool
 	jobs chan rf.TapEvent
 	lost atomic.Uint64 // copies dropped because the queue was full
 
@@ -431,7 +443,7 @@ type hatMeter struct {
 	ownCall string          // the station's own callsign (StationCall), "" unset
 	ownNXDN uint32          // the station's own NXDN ID, 0 unset
 	echoTGs map[uint32]bool // Beacon rooms that are echo rooms (setEchoRooms)
-	baseDb  float64         // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
+	baseDb  float64         // the radio volume the driver adds to a correction (0 on a YSF or NXDN hat)
 	// fol is the followed call of each slot (see followBegin): the worker
 	// publishes what it decoded, the endpoint's loop polls it.
 	fol map[int]*hatFollow
@@ -501,7 +513,7 @@ func (m *hatMeter) backoffFor(key string) *vocBackoff {
 }
 
 func newHatMeter(e *Engine) *hatMeter {
-	return &hatMeter{e: e, pace: newListenPacer(&e.listen, e.log), jobs: make(chan rf.TapEvent, hatListenQueue), calls: map[int]*hatCall{},
+	return &hatMeter{e: e, p25: e.o.ModemConfig.HatMode == HatP25, pace: newListenPacer(&e.listen, e.log), jobs: make(chan rf.TapEvent, hatListenQueue), calls: map[int]*hatCall{},
 		netJobs: make(chan rf.NetTapEvent, hatListenQueue), netCalls: map[int]*hatCall{}, mem: newHatMemory(HatMemoryMax),
 		fol: map[int]*hatFollow{}, par: DefaultLevelParams(), probe: make(chan struct{}, 1), flush: make(chan struct{}, 1)}
 }
@@ -626,8 +638,12 @@ const (
 )
 
 // probeVocoder decodes one silence frame to see whether the software vocoder
-// is there and answering, and sets vocMissing. Only the worker calls it.
+// is there and answering, and sets vocMissing. Only the worker calls it. A P25
+// hat needs none, so there vocMissing stays unset.
 func (m *hatMeter) probeVocoder(ctx context.Context, now time.Time) {
+	if m.p25 {
+		return
+	}
 	m.probeAt = now
 	ok := false
 	if voc, _ := m.e.vocoderAt(2); voc != nil {
@@ -693,14 +709,14 @@ func (m *hatMeter) handle(ctx context.Context, ev rf.TapEvent, now time.Time) {
 	// The frames are 49-bit AMBE+2 (no FEC), the form the driver's gain
 	// adjuster takes, so they convert directly.
 	c.gm.Add(dmr.AMBE(ev.Frame))
-	m.add(ctx, c, ev.Frame, now)
+	pcm, ok := m.decode(ctx, c.slot, ev.Frame, now)
+	m.add(c, pcm, ok, now)
 }
 
-// add decodes one frame into c.
-func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byte, now time.Time) (decoded bool) {
+// add takes one frame of c as decoded (ok), or one that did not decode.
+func (m *hatMeter) add(c *hatCall, pcm [vocoder.PCMSamples]int16, ok bool, now time.Time) {
 	c.last = now
 	c.frames++
-	pcm, ok := m.decode(ctx, c.slot, b, now)
 	if !ok {
 		m.listenMiss(c, now)
 		m.hearSilence(c)
@@ -708,7 +724,7 @@ func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byt
 		if c.trk != nil {
 			c.trk.add(nil)
 		}
-		return false
+		return
 	}
 	f := audio.Frame(pcm)
 	m.hear(c, f)
@@ -717,7 +733,19 @@ func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byt
 	if c.trk != nil {
 		c.trk.add(&f)
 	}
-	return true
+}
+
+// decodeNet decodes one frame of the network call c: an IMBE frame (a P25 hat)
+// with the call's own built-in decoder, which never fails, any other with the
+// AMBE vocoder.
+func (m *hatMeter) decodeNet(ctx context.Context, c *hatCall, ev rf.NetTapEvent, now time.Time) ([vocoder.PCMSamples]int16, bool) {
+	if ev.Codec != network.CodecIMBE {
+		return m.decode(ctx, c.slot, ev.Frame, now)
+	}
+	if c.imbe == nil {
+		c.imbe = imbe.NewDecoder()
+	}
+	return c.imbe.Decode(&ev.IMBE), true
 }
 
 // handleNet takes one event of a network call to the radio.
@@ -759,7 +787,7 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 		// meter's path with nothing kept).
 		if m.e.listen.Active() {
 			c.frames++
-			if pcm, ok := m.decode(ctx, c.slot, ev.Frame, now); ok {
+			if pcm, ok := m.decodeNet(ctx, c, ev, now); ok {
 				m.hear(c, audio.Frame(pcm))
 				c.lst.heard++
 			} else {
@@ -769,7 +797,8 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 		}
 		return
 	}
-	ok := m.add(ctx, c, ev.Frame, now)
+	pcm, ok := m.decodeNet(ctx, c, ev, now)
+	m.add(c, pcm, ok, now)
 	m.publish(c, now, ok)
 }
 
@@ -1019,8 +1048,8 @@ func (m *hatMeter) setOut(db float64) {
 	m.mu.Unlock()
 }
 
-// setBase sets the DMR receive level (dB, 0 or less) that the driver adds to
-// every correction, 0 on a YSF or NXDN hat. The call's log line uses it to
+// setBase sets the radio volume (dB, 0 or less) that the driver adds to
+// every correction (DMR and P25), 0 on a YSF or NXDN hat. The call's log line uses it to
 // report whether the total cut hit the limit.
 func (m *hatMeter) setBase(db float64) {
 	m.mu.Lock()
@@ -1378,6 +1407,10 @@ func (m *hatMeter) snapshot() HatLevel {
 // hat: its sample is a DMR call.
 const HatTuneMessage = "The guided test plays its sample as a DMR call, so it needs a DMR hat. Use the radio level check instead: key up and talk, and the node tells you whether to change your radio's mic gain."
 
+// HatTuneP25Message is HatTuneMessage on a P25 hat, which has no radio level
+// check either.
+const HatTuneP25Message = "The guided test plays its sample as a DMR call, so it needs a DMR hat."
+
 // initHatMeter links the meter to the RF endpoint. Called from New.
 func (e *Engine) initHatMeter() {
 	t, ok := e.o.RF.(interface{ SetTap(func(rf.TapEvent)) })
@@ -1392,7 +1425,9 @@ func (e *Engine) initHatMeter() {
 	e.hatLvl.par.TargetDb = float64(e.cfg.Station.Radio.MMDVM.Resolved().LevelerTargetDb)
 	e.hatLvl.setOwn(e.cfg.Station.Callsign, e.cfg.Station.NXDNID)
 	e.hatLvl.setEchoRooms(e.cfg.Modes[mode.Beacon])
-	t.SetTap(e.hatLvl.tap)
+	if !e.hatLvl.p25 {
+		t.SetTap(e.hatLvl.tap) // the check of the radio's own level: its target is for AMBE+2 radios
+	}
 	if n, ok := e.o.RF.(interface{ SetNetTap(func(rf.NetTapEvent)) }); ok {
 		n.SetNetTap(e.hatLvl.netTap)
 		if ns, ok := e.o.RF.(interface{ SetNetSent(func(rf.NetSentEvent)) }); ok {
@@ -1410,10 +1445,14 @@ func (e *Engine) initHatMeter() {
 	}
 }
 
-// leveledHat is true when the modem runs a mode whose frames the level check
-// and the leveler read: DMR, YSF or NXDN (all AMBE+2). P25 is IMBE.
+// leveledHat is true when the modem runs a mode whose frames the leveler
+// reads: DMR, YSF or NXDN (AMBE+2), or P25 (IMBE).
 func (e *Engine) leveledHat() bool {
-	return e.dmrHat() || e.o.ModemConfig.HatMode == HatYSF || e.o.ModemConfig.HatMode == HatNXDN
+	switch e.o.ModemConfig.HatMode {
+	case HatYSF, HatNXDN, HatP25:
+		return true
+	}
+	return e.dmrHat()
 }
 
 // flushListen drops the hat's decoding backlog and Listen queue after a mode
@@ -1440,7 +1479,7 @@ func (e *Engine) startHatMeter() {
 	})
 }
 
-// hatOffsetLocked is the makeup gain (dB, 0 to rf.MaxHatOffsetDb) of a DMR
+// hatOffsetLocked is the makeup gain (dB, 0 to rf.MaxHatOffsetDb) of a
 // radio on a hat for the Bridge: the vocoder path's RX target (the AGC target
 // the node levels to, -25 by default) minus the fixed target of the check
 // (HatCheckTargetDb), so a radio at the target reaches the mode at the RX
@@ -1507,7 +1546,7 @@ func (e *Engine) hatTrendLocked() string {
 }
 
 // HatForget empties the leveler's station memory and returns the check's
-// state; nil when the node has no DMR, YSF or NXDN hat.
+// state; nil when the node has no DMR, YSF, NXDN or P25 hat.
 func (e *Engine) HatForget() *HatLevel {
 	if e.hatLvl == nil {
 		return nil
@@ -1524,7 +1563,8 @@ func (e *Engine) HatLevelFull() *HatLevel {
 	return h
 }
 
-// HatLevelNow is the level check's state, nil when the node has no DMR, YSF or NXDN hat.
+// HatLevelNow is the level check's state, nil when the node has no DMR,
+// YSF, NXDN or P25 hat.
 func (e *Engine) HatLevelNow() *HatLevel {
 	if e.hatLvl == nil {
 		return nil

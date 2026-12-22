@@ -8,7 +8,9 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/dv/dmr"
+	imbecodec "github.com/w1jar/nodespot/internal/dv/imbe"
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/network/p25"
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
@@ -39,7 +41,7 @@ func (e *Endpoint) SetTap(f func(TapEvent)) {
 // NetTapEvent is a copy of what a network sent to the radio on one call: a
 // voice frame, or the end of the call. Only frames that came from a real
 // network as they are are copied: a DMR network (BrandMeister, TGIF, DMR+),
-// the YSF or NXDN mode on a YSF or NXDN hat, or a YSF or NXDN
+// the YSF, NXDN or P25 mode on its own hat, or a YSF or NXDN
 // reflector's calls through a Reflector to another hat (Mode is then the
 // reflector's mode, Src its callsign and SrcID the caller's NXDN ID, 0 on
 // YSF: never the DMR ID the Reflector maps it to). Never audio the node
@@ -48,8 +50,8 @@ func (e *Endpoint) SetTap(f func(TapEvent)) {
 type NetTapEvent struct {
 	Slot int
 	Call uint64 // the mode's call id
-	// Mode is the mode's name (mode.BM, mode.DMR, mode.TGIF, mode.YSF or
-	// mode.NXDN).
+	// Mode is the mode's name (mode.BM, mode.DMR, mode.TGIF, mode.YSF,
+	// mode.NXDN or mode.P25).
 	Mode  string
 	Src   string // the talker's callsign, as the network sent it (YSF)
 	SrcID uint32 // the talker's DMR or NXDN ID (0 on YSF)
@@ -61,9 +63,13 @@ type NetTapEvent struct {
 	// own ID, or on YSF from its own callsign, or it is a parrot's or the
 	// echo talkgroup's playback. Not another station: not leveled, but heard.
 	Echo bool
-	// End marks the end of the call (Frame is then unset).
-	End   bool
+	// End marks the end of the call (no frame is then set).
+	End bool
+	// Codec says which frame is set: Frame (AMBE+2) or, on a P25 hat
+	// (network.CodecIMBE), IMBE.
+	Codec network.Codec
 	Frame [dmr.AMBELen]byte
+	IMBE  [p25.IMBELen]byte
 }
 
 // SetNetTap sets f to see a copy of the frames of every call a DMR network
@@ -248,11 +254,11 @@ func stationHdr(m mode.FrameMode, h network.CallHeader) network.CallHeader {
 }
 
 // netTapped reports whether the network call h on mode m is copied to the net
-// tap: a real station's call passed through as it is: m is a DMR network on a hat with the same frames, the YSF or
-// NXDN mode on a YSF or NXDN hat, or a Reflector, which carries a YSF or NXDN
-// reflector's real AMBE+2 frames to a radio of another mode (a Bridge, which
-// carries the node's own audio, has none of these modes on a radio with
-// AMBE+2 frames). The Parrot mode's playback (rf.Parrot)
+// tap: a real station's call passed through as it is: m is a DMR network on a hat with the same frames, the YSF,
+// NXDN or P25 mode on its own hat, or a Reflector, which carries a YSF or NXDN
+// reflector's real AMBE+2 frames to a radio of another mode. Never a Bridge,
+// which carries audio the node encoded itself: its AGC levels that, and it has
+// a tap of its own for the listeners. The Parrot mode's playback (rf.Parrot)
 // is copied too, marked Echo (see parrotCall); its recording phase is an RF call, never
 // tapped here. A call to the DMR echo talkgroup
 // or to a target named like a parrot (YSF reflector 22022, NXDN talkgroup 10)
@@ -263,8 +269,11 @@ func netTapped(m mode.FrameMode, h network.CallHeader) bool {
 	if m == nil {
 		return false
 	}
+	if _, ok := unshared(m).(*Bridge); ok {
+		return false
+	}
 	switch mode.BaseOf(m.Name()) {
-	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN, mode.EchoTest:
+	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN, mode.P25, mode.EchoTest:
 		return true
 	}
 	return false
@@ -351,8 +360,8 @@ type FollowDone struct {
 }
 
 // LevelFollow levels the network calls the net tap sees, but a Bridge's (see
-// SetLeveler): the calls of a DMR network, the YSF or NXDN mode on
-// a YSF or NXDN hat, or a Reflector's. It is one loop with two parts, run in
+// SetLeveler): the calls of a DMR network, the YSF, NXDN or P25 mode on
+// its own hat, or a Reflector's. It is one loop with two parts, run in
 // the endpoint for every frame it writes (Follower):
 //
 //   - a slow follower: the meter that decodes the call publishes the correction
@@ -415,7 +424,7 @@ func (e *Endpoint) SetLevelFollow(f *LevelFollow) {
 // limited by its own level when it is finally written).
 type qframe struct {
 	d      []byte
-	lv     float64 // the gain index level (dmr.GainMeter), dB
+	lv     float64 // the gain index level (gainReader), dB
 	speech bool
 	// read is set for a frame the follower read (followFrame): only then does
 	// speech say anything (a frame that is not speech is silent).
@@ -427,11 +436,27 @@ type qframe struct {
 	at time.Time
 }
 
+// gainReader reads the gain index level of a call's frames, one by one: AMBE+2
+// (dmr.GainMeter) or P25's IMBE (imbe.GainLevel), on the same scale.
+type gainReader struct {
+	codec network.Codec
+	ambe  dmr.GainMeter
+}
+
+// read is the level (dB) of the call's next frame, and whether it is a voice
+// frame.
+func (g *gainReader) read(data []byte) (lv float64, voice bool) {
+	if g.codec == network.CodecIMBE {
+		return imbecodec.GainLevel([p25.IMBELen]byte(data))
+	}
+	g.ambe.Add(dmr.AMBE(data))
+	return g.ambe.LastLevel()
+}
+
 // followFrame reads one frame of a followed call (its gain index level, whether
 // it is a speech frame) and polls the meter for the correction to follow.
 func (e *Endpoint) followFrame(s *slot, data []byte) qframe {
-	s.gm.Add(dmr.AMBE(data))
-	lv, voice := s.gm.LastLevel()
+	lv, voice := s.gm.read(data)
 	if !s.hold {
 		e.followPoll(s, false)
 	}

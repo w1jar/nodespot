@@ -17,9 +17,9 @@
   import { DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, fixedLevelText, groupsLabel, hatGroups, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, radioVolumeShown, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, totalWithVolume, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
   import type { Direction, LevelSnapshot, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
-  import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_LEVELER_NO_VOCODER, HAT_OUT_HELP, HAT_OUT_LABEL, HAT_SAMPLE_HELP, HAT_SAMPLE_LABEL, HAT_TARGET_HELP, HAT_TARGET_LABEL, levelerTargetOf, sampleDisabledReason, targetDisabledReason } from '../../lib/hatlevel';
+  import { HAT_LEVELER_HELP, P25_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_LEVELER_NO_VOCODER, HAT_OUT_HELP, HAT_OUT_LABEL, HAT_SAMPLE_HELP, HAT_SAMPLE_LABEL, HAT_TARGET_HELP, HAT_TARGET_LABEL, levelerTargetOf, sampleDisabledReason, targetDisabledReason } from '../../lib/hatlevel';
   import { LEVELER_TARGET_MAX, LEVELER_TARGET_MIN, LEVELER_TARGET_STEP, levelerTargetBody, levelerTargetLabel } from '../../lib/mmdvm';
-  import { HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVEL_HELP, P25_VOICE_LEVEL_HELP, OUT_LEVEL_MAX, RADIO_VOLUME_LABEL, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, savedHatMode, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
+  import { HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVEL_HELP, P25_BRIDGE_TRIM_HELP, OUT_LEVEL_MAX, RADIO_VOLUME_LABEL, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, savedHatMode, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
   import { linkedTargets, modeTitle, targetLine } from '../../lib/modes';
   import { stationBody } from '../../lib/station';
   import type { AutosetStatus, InputLevel, RadioInfo, RadioLevels, Station, StationAdvanced } from '../../lib/types';
@@ -49,6 +49,7 @@
   // On a hat the AGC and static gains apply to the calls the node bridges as audio (AllStar, EchoLink, P25, M17; on a P25 hat every mode but P25).
   const hatMode = $derived(savedHatMode(saved?.radio.mmdvm));
   const dmrHat = $derived(hatMode === 'dmr');
+  const p25Hat = $derived(hatMode === 'p25');
   const showVolume = $derived(radioVolumeShown(isHat, !!hat, hatMode));
   // The static gain fields not used as a slider of the sound chip.
   const gainFields = $derived(isHat ? GAIN_FIELDS : GAIN_FIELDS.filter((f) => (f.key === 'rxGainDb' ? capture : playback)));
@@ -60,6 +61,8 @@
   const passLabel = $derived(groupsLabel(hatGroups(hatMode).pass, app.modes));
   const bridgeLabel = $derived(groupsLabel(hatGroups(hatMode).bridge, app.modes));
   const showPass = $derived(isHat && !!passLabel);
+  // A P25 radio's own calls go out as they are: the node neither measures nor shifts them.
+  const showPassOut = $derived(showPass && !p25Hat);
   const showBridge = $derived(isHat ? !!bridgeLabel : true);
   const bridgeTitle = $derived(isHat ? bridgeLabel : 'All modes');
 
@@ -315,13 +318,13 @@
           {#if showVolume}
             <!-- The hat driver applies this to everything it sends to the radio, every mode, so it sits above both rows. A YSF or NXDN hat has no such shift. -->
             <LevelSlider id="au-vlevel" label={RADIO_VOLUME_LABEL} testid="au-volume" sliderTestid="mm-vlevel" min={0} max={VOICE_STOP_MAX} step={1} bind:value={voiceStop} disabled={hatBusy}
-              valueText={voiceLevelLabel(voiceDb)} ends={['Quieter', 'As received']} help={hatMode === 'p25' ? P25_VOICE_LEVEL_HELP : MMDVM_VOICE_LEVEL_HELP} onchange={saveVoice} />
+              valueText={voiceLevelLabel(voiceDb)} ends={['Quieter', 'As received']} help={MMDVM_VOICE_LEVEL_HELP} onchange={saveVoice} />
           {/if}
           {#if showPass}
             <div class="space-y-3 border-t border-line pt-3" data-testid="au-row-in-pass">
               <h3 class="text-sm font-semibold">{passLabel}</h3>
               {#if hat}
-                <SwitchRow label={HAT_LEVELER_LABEL} checked={hat.levelerOn && !hat.vocoderMissing} disabled={hatBusy || hat.vocoderMissing} note={hat.vocoderMissing ? HAT_LEVELER_NO_VOCODER : ''} help={HAT_LEVELER_HELP} testid="hat-leveler-toggle" onchange={toggleLeveler} />
+                <SwitchRow label={HAT_LEVELER_LABEL} checked={hat.levelerOn && !hat.vocoderMissing} disabled={hatBusy || hat.vocoderMissing} note={hat.vocoderMissing ? HAT_LEVELER_NO_VOCODER : ''} help={p25Hat ? P25_LEVELER_HELP : HAT_LEVELER_HELP} testid="hat-leveler-toggle" onchange={toggleLeveler} />
                 <!-- The leveler's target loudness: not the radio level check's target for your own transmissions, which stays at -38 dBov. -->
                 <LevelSlider id="hat-target" label={HAT_TARGET_LABEL} testid="hat-target" sliderTestid="hat-target-slider" min={LEVELER_TARGET_MIN} max={LEVELER_TARGET_MAX} step={LEVELER_TARGET_STEP} bind:value={target}
                   disabled={hatBusy || !!targetOff} valueText={levelerTargetLabel(target)} ends={['Quieter', 'Louder']} note={targetOff} help={HAT_TARGET_HELP} onchange={saveTarget}>
@@ -340,25 +343,25 @@
             <div class="space-y-3 border-t border-line pt-3" data-testid="au-row-in-bridge">
               <h3 class="text-sm font-semibold">{bridgeTitle}</h3>
               {@render offsetSlider('tx')}
-              {#if hat && dmrHat}<p class="text-xs text-muted" data-testid="au-bridge-trim-help">{HAT_BRIDGE_TRIM_HELP}</p>{/if}
+              {#if hat && (dmrHat || p25Hat)}<p class="text-xs text-muted" data-testid="au-bridge-trim-help">{p25Hat ? P25_BRIDGE_TRIM_HELP : HAT_BRIDGE_TRIM_HELP}</p>{/if}
             </div>
           {/if}
-          {#if hat && hatMode !== 'p25'}
+          {#if hat}
             <details class="border-t border-line pt-3" data-testid="au-leveler-details">
               <summary class="cursor-pointer text-sm font-medium">Auto-leveler details</summary>
-              <div class="mt-3"><HatDetails {hat} onchange={() => { load(); poll(); }} /></div>
+              <div class="mt-3"><HatDetails {hat} own={!p25Hat} onchange={() => { load(); poll(); }} /></div>
             </details>
           {/if}
         </section>
       {/if}
 
-      {#if showPass || showBridge}
+      {#if showPassOut || showBridge}
         <section class="card space-y-4 p-4" aria-label="Your radio on the network" data-testid="au-box-out">
           <div>
             <h2 class="text-base font-semibold">Your radio on the network</h2>
             <p class="text-xs text-muted">How you sound to other stations.</p>
           </div>
-          {#if showPass}
+          {#if showPassOut}
             <div class="space-y-3 border-t border-line pt-3" data-testid="au-row-out-pass">
               <h3 class="text-sm font-semibold">{passLabel}</h3>
               {#if hat}
@@ -381,7 +384,7 @@
     </div>
 
     <!-- The one live meter of the page; the guided test has its own, inside the test. -->
-    {#if (present && !isHat) || (isHat && hat)}
+    {#if (present && !isHat) || (isHat && hat && !p25Hat)}
       <section class="card space-y-3 p-4" aria-label="Receive meter" data-testid="au-live">
         <h2 class="text-base font-semibold">Last transmission</h2>
         {#if isHat}
@@ -505,7 +508,7 @@
 
           <fieldset class="space-y-3" data-testid="au-agc">
             <legend class="text-sm font-semibold">AGC</legend>
-            <p class="text-xs text-muted">Evens out loud and quiet stations to a target speech level, each way. It works on audio: {isHat ? (hatMode === 'p25' ? 'on this hat, the calls of every mode but P25, whose calls pass as digital frames.' : 'on a hat, the calls of AllStar, EchoLink, P25 and M17, not those of the DMR networks, YSF and NXDN, which pass as digital frames.') : 'every call through an analog radio, in any mode, including DMR+, YSF and the other digital modes decoded by the software AMBE vocoder.'} Both are on by default.</p>
+            <p class="text-xs text-muted">Evens out loud and quiet stations to a target speech level, each way. It works on audio: {isHat ? (p25Hat ? 'on this hat, the calls of every mode but P25, whose calls the leveler evens out.' : 'on a hat, the calls of AllStar, EchoLink, P25 and M17, not those of the DMR networks, YSF and NXDN, which pass as digital frames.') : 'every call through an analog radio, in any mode, including DMR+, YSF and the other digital modes decoded by the software AMBE vocoder.'} Both are on by default.</p>
             {#each [{ key: 'radioAgc', label: 'Your radio on the network' }, { key: 'modeAgc', label: 'Network on your radio' }] as row (row.key)}
               {@const on = (adv[row.key] as boolean | undefined) ?? AGC_DEFAULTS[row.key as 'radioAgc' | 'modeAgc']}
               <SwitchRow label={row.label} checked={on} testid="au-{row.key}" onchange={(v) => (adv[row.key] = v)} />
@@ -565,7 +568,7 @@
                   {#if targetText(inp?.levels, g.key as Direction)}<p class="mt-1 text-xs text-muted tabular-nums" data-testid="at-{g.key}-details">{targetText(inp?.levels, g.key as Direction)}</p>{/if}
                 </div>
               {/each}
-              {#if hat && dmrHat}<p class="text-xs text-muted tabular-nums" data-testid="at-hat-details">DMR network calls on your radio: the leveler aims at {levelerTargetLabel(levelerTargetOf(hat))}, then the Radio volume {voiceLevelLabel(voiceDb)} applies.</p>{/if}
+              {#if hat && (dmrHat || p25Hat)}<p class="text-xs text-muted tabular-nums" data-testid="at-hat-details">{p25Hat ? 'P25' : 'DMR network'} calls on your radio: the leveler aims at {levelerTargetLabel(levelerTargetOf(hat))}, then the Radio volume {voiceLevelLabel(voiceDb)} applies.</p>{/if}
               <p class="text-xs text-muted">Aim is what the node tries for. Yours is your own change. Fix is the small change the guided test adds for each kind of network. Total is the sum. All in dB.</p>
             </div>
           </details>

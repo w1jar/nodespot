@@ -183,14 +183,14 @@ test('a row is titled by the groups of modes that are set up', () => {
   assert.equal(groupsLabel(PASS_GROUPS, []), 'DMR, YSF, NXDN'); // not listed yet: nothing is hidden
   assert.equal(groupsLabel(PASS_GROUPS, undefined), 'DMR, YSF, NXDN');
   for (const h of [undefined, 'dmr', 'ysf', 'nxdn']) assert.equal(groupsLabel(hatGroups(h).bridge, undefined), 'AllStar, EchoLink, P25, M17');
-  assert.equal(groupsLabel(hatGroups('p25').pass, undefined), ''); // P25 passes as it is, with only the Radio volume to set
+  assert.equal(groupsLabel(hatGroups('p25').pass, undefined), 'P25');
   assert.equal(groupsLabel(hatGroups('p25').bridge, undefined), 'AllStar, EchoLink, M17, DMR, YSF, NXDN');
 });
 
 test('the Radio volume shows on a DMR and a P25 hat only', () => {
   assert.equal(radioVolumeShown(true, true, 'dmr'), true);
   assert.equal(radioVolumeShown(true, false, 'dmr'), false); // an analog radio, or the hat not reported yet
-  assert.equal(radioVolumeShown(true, false, 'p25'), true); // the node reports no hat state on a P25 hat
-  assert.equal(radioVolumeShown(false, false, 'p25'), false);
+  assert.equal(radioVolumeShown(true, true, 'p25'), true);
+  assert.equal(radioVolumeShown(true, false, 'p25'), false);
   for (const m of ['ysf', 'nxdn']) assert.equal(radioVolumeShown(true, true, m), false, m);
 });

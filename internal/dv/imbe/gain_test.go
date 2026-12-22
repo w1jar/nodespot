@@ -71,3 +71,31 @@ func TestShiftGainLevel(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// GainLevel follows the level of the audio dB for dB, reads silence far under
+// speech, and refuses a frame with an invalid pitch.
+func TestGainLevel(t *testing.T) {
+	mean := func(db float64) float64 {
+		e, sum, n := NewEncoder(), 0.0, 0
+		sig := genSignal()[:12000] // its voiced part
+		for i := range len(sig) / 160 {
+			var f [160]int16
+			for k := range f {
+				f[k] = int16(float64(sig[i*160+k]) * math.Pow(10, db/20))
+			}
+			if lv, ok := GainLevel(e.Encode(&f)); ok && i > 2 {
+				sum, n = sum+lv, n+1
+			}
+		}
+		return sum / float64(n)
+	}
+	if d := mean(0) - mean(-12); math.Abs(d-12) > 1.5 {
+		t.Errorf("12 dB less audio reads %.1f dB lower", d)
+	}
+	if lv, ok := GainLevel([11]byte{0x04, 0x0C, 0xFD, 0x7B, 0xFB, 0x7D, 0xF2, 0x7B, 0x3D, 0x9E, 0x44}); !ok || lv > 10 {
+		t.Errorf("the silence frame reads %.1f dB (%v)", lv, ok)
+	}
+	if _, ok := GainLevel([11]byte{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}); ok {
+		t.Error("an invalid pitch has a level")
+	}
+}

@@ -157,8 +157,15 @@ the lowest rate.
 
 10. **The radio volume lowers P25 voice too** (`voiceLevelDb`, 0 to -24 dB, see
     "Radio volume" in MMDVM.md). Only the 6-bit gain index of each IMBE frame is
-    rewritten (`imbe.ShiftGain`); at 0 dB frames go out as they came. The
-    leveler does not run on a P25 hat.
+    rewritten (`imbe.ShiftGain`); at 0 dB, with the leveler off, frames go out
+    as they came.
+
+11. **Calls are leveled as on the other hats** (since 1.8.0; "Radio volume" in
+    MMDVM.md). The leveler decodes a copy of each P25 call with the node's own
+    IMBE decoder to measure it, so it needs no AMBE vocoder, and changes only
+    the gain index of the frames the radio gets. The calls of every other mode
+    are leveled as audio by the AGC and encoded 13 dB lower, to the same point.
+    There is no level check, outgoing level or guided test on a P25 hat.
 
 ## Verified in software only
 
@@ -169,6 +176,8 @@ the lowest rate.
 - The radio volume: decoded IMBE speech drops by the set amount
   (`TestShiftGainLevel`), and the hat applies it, also in mid-call
   (`TestP25VoiceLevel`).
+- The leveler: calls from -18 to -43 dBov reach the radio within 4 dB of each
+  other, with no vocoder (`TestP25HatLevelsCalls`).
 - `p25air` against MMDVMHost vectors: the NID of 7 NACs by 7 data units, all
   64 Hamming (10,6,3) code words with every single bit error corrected, and a
   whole LDU1 and LDU2 (voice, link control, encryption sync, low speed data)
