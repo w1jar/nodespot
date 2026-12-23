@@ -11,7 +11,7 @@ import (
 // The automatic search. The operator keys a handheld once and holds the
 // key; the search retunes the modem itself and scores each offset on the
 // bursts it hears there. It measures a fixed range, 0 +-Span in Step
-// steps (21 offsets by default) whatever the saved offset, so every run
+// steps (21 offsets, see [Mode]) whatever the saved offset, so every run
 // covers the same ground and gives the same answer, and the operator sees
 // how far it is. It first finds an offset that hears the handheld (the
 // one nearest the saved offset, as a rule), scores it, then the rest from
@@ -42,7 +42,8 @@ const (
 	AutoFailed AutoState = "failed"
 )
 
-// AutoOptions tune an automatic search. Zero values take the defaults.
+// AutoOptions tune an automatic search. Zero values take the defaults, which
+// are DMR's; [Mode.Auto] gives those of a mode.
 type AutoOptions struct {
 	// Saved is the offset in the config: the search starts listening
 	// nearest it. The range does not move with it.
@@ -57,8 +58,9 @@ type AutoOptions struct {
 	// of transmission).
 	Bursts int
 	// Deaf is how long an offset may hear nothing, after a retune or
-	// between two bursts, before the probe (default 1.2 s: a voice
-	// superframe has a sync every 360 ms).
+	// between two bursts, before the probe (default 1.2 s: a DMR
+	// voice superframe has a sync every 360 ms, the other modes one in
+	// every frame).
 	Deaf time.Duration
 	// Probe is how long the probe listens on an offset that heard (default
 	// 1.2 s).

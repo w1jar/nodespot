@@ -61,29 +61,39 @@ type Standalone struct {
 	// RXFreq is the receive frequency in Hz; TXFreq defaults to it.
 	RXFreq, TXFreq uint32
 	// Offset is the starting RX offset in Hz.
-	Offset    int
+	Offset int
+	// Hat is the mode to receive, node.HatDMR (the default), HatYSF,
+	// HatNXDN or HatP25; ColorCode is for DMR, P25NAC for P25.
+	Hat       string
 	ColorCode int
+	P25NAC    int
 	Baud      int
 }
 
 // standaloneNote says what to do with a result instead of saving it.
-func standaloneNote(off int) string {
-	return fmt.Sprintf("standalone: set the RX offset to %d Hz in Settings > Station > Radio", off)
+func standaloneNote(mode string, off int) string {
+	return fmt.Sprintf("standalone: set the %s receive offset to %d Hz in Settings > Station > Radio", mode, off)
 }
 
 // errStandalone is what saving returns in standalone mode: its text is the
 // note, which manual mode prints as it does any save error.
-type errStandalone int
+type errStandalone struct {
+	mode string
+	off  int
+}
 
-func (e errStandalone) Error() string { return standaloneNote(int(e)) }
+func (e errStandalone) Error() string { return standaloneNote(e.mode, e.off) }
 
 // settings returns the modem settings, from the config or standalone.
 func (o Options) settings() (node.MMDVMSettings, string) {
 	if sa := o.Standalone; sa != nil {
 		ms := (*node.MMDVMConfig)(nil).Resolved()
 		ms.Duplex, ms.RFPower = false, 0
-		ms.RXFreqHz, ms.TXFreqHz, ms.RXOffsetHz = sa.RXFreq, sa.TXFreq, sa.Offset
-		ms.DMRRXOffsetHz = sa.Offset
+		ms.RXFreqHz, ms.TXFreqHz = sa.RXFreq, sa.TXFreq
+		if sa.Hat != "" {
+			ms.HatMode, ms.P25NAC = sa.Hat, sa.P25NAC
+		}
+		ms = ms.WithRXOffset(sa.Offset)
 		if sa.Baud > 0 {
 			ms.Baud = sa.Baud
 		}
@@ -107,7 +117,6 @@ func (o Options) settings() (node.MMDVMSettings, string) {
 			"Pick the MMDVM preset in Settings > Station > Radio first.", o.ConfigPath)
 	}
 	ms := cfg.Station.Radio.MMDVM.Resolved()
-	ms.HatMode = node.HatDMR // only DMR has the bursts to count
 	if o.Device != "" {
 		ms.Device = o.Device
 	}
@@ -115,6 +124,19 @@ func (o Options) settings() (node.MMDVMSettings, string) {
 		return ms, "no receive frequency is set: enter one under Settings > Station > Radio, then run this again."
 	}
 	return ms, ""
+}
+
+// channel says how the handheld must be set for the mode ms runs.
+func channel(ms node.MMDVMSettings) string {
+	switch ms.HatMode {
+	case node.HatYSF:
+		return "YSF, any DG-ID"
+	case node.HatNXDN:
+		return "NXDN, any RAN"
+	case node.HatP25:
+		return fmt.Sprintf("P25, NAC %03X", ms.P25NAC)
+	}
+	return fmt.Sprintf("DMR, color code %d, simplex slot 2", ms.ColorCode)
 }
 
 // Run runs the calibration and returns the exit code: 0 done, 1 refused or
@@ -140,12 +162,13 @@ func Run(ctx context.Context, o Options) (code int) {
 	if err := ms.CheckFreq(); err != nil {
 		return fail("the modem would refuse this frequency: %v", err)
 	}
-	saved := ms.DMRRXOffsetHz
+	saved := ms.RXOffset()
+	mode := ModeOf(ms.HatByte())
 
 	if o.Standalone != nil {
-		o.Save = func(off int) (int, error) { return saved, errStandalone(off) }
+		o.Save = func(off int) (int, error) { return saved, errStandalone{mode.Name, off} }
 	} else if o.Save == nil {
-		o.Save = func(off int) (int, error) { return SaveOffset(o.ConfigPath, off) }
+		o.Save = func(off int) (int, error) { return SaveOffset(o.ConfigPath, ms.HatMode, off) }
 	}
 	if o.Settings == nil {
 		o.Settings = func(node.MMDVMSettings) mmdvm.Settings { return mmdvm.Settings{} }
@@ -182,9 +205,7 @@ func Run(ctx context.Context, o Options) (code int) {
 	}
 
 	freq := func(off int) mmdvm.Freq {
-		c := ms
-		c.DMRRXOffsetHz = off
-		rx, tx, _ := c.ModemFreq()
+		rx, tx, _ := ms.WithRXOffset(off).ModemFreq()
 		return mmdvm.Freq{RX: rx, TX: tx}
 	}
 	s := NewSession(o.Settings(ms), freq, ms.Rules(), saved)
@@ -200,7 +221,7 @@ func Run(ctx context.Context, o Options) (code int) {
 	defer s.Close()
 	st := s.Driver().Status()
 	say("modem: %s", st.Description)
-	say("rx %.6f MHz (saved offset %s), color code %d, simplex slot 2.", float64(freq(saved).RX)/1e6, hz(saved), ms.ColorCode)
+	say("rx %.6f MHz (saved %s offset %s), %s.", float64(freq(saved).RX)/1e6, mode.Name, hz(saved), channel(ms))
 	say("TX calibration comes with transmit support later; this command only measures reception.")
 
 	if o.Sweep {
@@ -225,7 +246,7 @@ func Run(ctx context.Context, o Options) (code int) {
 		return fail("%v", err)
 	}
 	if off := s.Offset(); o.Standalone != nil {
-		say("%s", standaloneNote(off))
+		say("%s", standaloneNote(mode.Name, off))
 	} else if off != now {
 		say("offset %s was not saved (the config has %s).", hz(off), hz(now))
 	}
@@ -278,12 +299,12 @@ func runSweep(ctx context.Context, o Options, s *Session, ms node.MMDVMSettings,
 		say("Nothing to save. Try a wider range (-from/-to) or a weaker signal, such as a handheld farther away.")
 		return 0
 	}
-	say("suggested receive offset: %s (the middle of %s to %s; now %s)", hz(sg.Center), hz(sg.Lo), hz(sg.Hi), hz(saved))
+	say("suggested %s receive offset: %s (the middle of %s to %s; now %s)", s.Mode().Name, hz(sg.Center), hz(sg.Lo), hz(sg.Hi), hz(saved))
 	if sg.Edge {
 		say("note: the good range reaches the end of the sweep, so the best offset may lie beyond it; widen -from/-to to check.")
 	}
 	if o.Standalone != nil {
-		say("%s", standaloneNote(sg.Center))
+		say("%s", standaloneNote(s.Mode().Name, sg.Center))
 		return 0
 	}
 	if sg.Center == saved {
@@ -296,7 +317,7 @@ func runSweep(ctx context.Context, o Options, s *Session, ms node.MMDVMSettings,
 			return 0
 		}
 	} else {
-		fmt.Fprintf(out, "Save receive offset %s? [y/N] ", hz(sg.Center))
+		fmt.Fprintf(out, "Save %s receive offset %s? [y/N] ", s.Mode().Name, hz(sg.Center))
 		if !yes(ctx, in) {
 			say("not saved.")
 			return 0
@@ -307,7 +328,7 @@ func runSweep(ctx context.Context, o Options, s *Session, ms node.MMDVMSettings,
 		say("%v", err)
 		return 1
 	}
-	say("saved receive offset: %s -> %s (the node picks it up when it starts)", hz(old), hz(sg.Center))
+	say("saved %s receive offset: %s -> %s (the node picks it up when it starts)", s.Mode().Name, hz(old), hz(sg.Center))
 	return 0
 }
 

@@ -12,7 +12,7 @@ import (
 // is from the frequency the transmitter really is on, as a hat whose
 // crystal is off.
 //
-// Per voice burst the number of corrected bit errors is
+// Per voice burst (or voice frame of another mode) the number of corrected bit errors is
 // min(MaxErrs, round(ErrsPerKHz * max(0, |RX - CenterHz| - DeadbandHz) / 1000)) plus a
 // deterministic jitter of up to +-Noise, never below 0. The errors are put
 // in the FEC-protected bits so that the receiver counts exactly that many
@@ -31,7 +31,7 @@ type RXErrorModel struct {
 	// Noise is the largest jitter added to or taken off a burst's errors.
 	Noise int
 	// DeafHz, when set, is how far from CenterHz the modem still decodes
-	// anything: further off it reports no DMR burst at all, as a hat that
+	// anything: further off it reports no burst at all, as a hat that
 	// cannot find the sync.
 	DeafHz uint32
 }
@@ -102,7 +102,7 @@ func (m *Modem) distance() (int64, bool) {
 	return d, true
 }
 
-// Hears reports whether the modem decodes DMR where it is tuned now: false
+// Hears reports whether the modem decodes a radio where it is tuned now: false
 // only past the model's DeafHz.
 func (m *Modem) Hears() bool {
 	m.mu.Lock()
@@ -182,4 +182,37 @@ func (m *Modem) applyErrors(control byte, b *dmr.Burst) bool {
 	m.mu.Unlock()
 	corrupt(b, n)
 	return true
+}
+
+// HearHat is one YSF, NXDN or P25 frame on the air. The modem reports it as
+// it does [Modem.InjectYSF] and the others, with the error model applied:
+// the first n bits of flips are inverted for n errors, so flips must be bit
+// positions in frame that each add one error the receiver corrects. Past
+// the model's DeafHz nothing is reported. Like PlayCall it is refused
+// ([ErrNoRX]) while the modem is not configured for the mode and in it.
+func (m *Modem) HearHat(mode byte, frame []byte, flips []int) error {
+	m.mu.Lock()
+	if !m.configured || m.mode != mode || !m.modeEnabled(mode) {
+		m.mu.Unlock()
+		return ErrNoRX
+	}
+	if !m.hearsLocked() {
+		m.mu.Unlock()
+		return nil
+	}
+	n := min(m.errorsFor(), len(flips))
+	m.mu.Unlock()
+	fr := append([]byte(nil), frame...)
+	for _, i := range flips[:n] {
+		fr[i/8] ^= 0x80 >> (i % 8)
+	}
+	switch mode {
+	case mmdvm.ModeYSF:
+		return m.InjectYSF(fr)
+	case mmdvm.ModeNXDN:
+		return m.InjectNXDN(fr)
+	case mmdvm.ModeP25:
+		return m.InjectP25(fr)
+	}
+	return ErrNoRX
 }

@@ -12,8 +12,8 @@ import (
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
-// The receive tuner finds the MMDVM hat's receive offset (rxOffsetHz) from
-// the web app. The modem belongs to the driver the node opened at start, so
+// The receive tuner finds the MMDVM hat's receive offset, for the mode it runs,
+// from the web app. The modem belongs to the driver the node opened at start, so
 // tuning restarts the node into a tuning mode: StartRXTune leaves a marker
 // in the state directory and restarts; the next start finds the marker,
 // opens the hat receive-only (RF power 0, never transmits) for the tuner
@@ -34,7 +34,7 @@ const RXTuneLimit = 15 * time.Minute
 // RXTuner is the running tuner, set in Options.RXTuner in the tuning mode.
 type RXTuner interface {
 	// Status is the tuner's state; the engine fills in what the config
-	// says (the saved offset, the frequency and color code).
+	// says (the saved offset, the frequency, color code and NAC).
 	Status() RXTune
 	// Again starts the search over.
 	Again()
@@ -51,14 +51,22 @@ type RXTune struct {
 	// State is "opening", "listening" (key up the handheld), "measuring",
 	// "waiting" (key up again), "done" or "failed".
 	State string `json:"state,omitempty"`
-	// OffsetHz is the offset the hat is tuned to now; SavedHz the one in
+	// Mode is the hat mode being tuned (HatDMR and so on), or the one the
+	// tuner would tune. The offset is saved for this mode only.
+	Mode string `json:"mode,omitempty"`
+	// SpanHz is the range: the tuner measures offsets from -SpanHz to
+	// SpanHz.
+	SpanHz int `json:"spanHz,omitempty"`
+	// OffsetHz is the offset the hat is tuned to now; SavedHz the mode's in
 	// the config.
 	OffsetHz int `json:"offsetHz"`
 	SavedHz  int `json:"savedHz"`
 	// RXFreqHz is the frequency the handheld transmits on (the hat's
-	// receive frequency, without the offset), ColorCode its color code.
+	// receive frequency, without the offset), ColorCode its color code in
+	// DMR, P25NAC its network access code in P25.
 	RXFreqHz  uint32 `json:"rxFreqHz,omitempty"`
 	ColorCode int    `json:"colorCode"`
+	P25NAC    int    `json:"p25Nac"`
 	// Measured of Planned offsets are scored.
 	Measured int           `json:"measured"`
 	Planned  int           `json:"planned"`
@@ -154,7 +162,11 @@ func (e *Engine) RXTune() RXTune {
 	}
 	if m := st.Radio.MMDVM; m != nil {
 		r := m.ResolvedFor(st)
-		t.SavedHz, t.RXFreqHz, t.ColorCode = r.DMRRXOffsetHz, r.RXFreqHz, r.ColorCode
+		if t.Mode == "" {
+			t.Mode = r.HatMode
+		}
+		r.HatMode = t.Mode // the one being tuned, whatever the config says now
+		t.SavedHz, t.RXFreqHz, t.ColorCode, t.P25NAC = r.RXOffset(), r.RXFreqHz, r.ColorCode, r.P25NAC
 	}
 	return t
 }
@@ -180,8 +192,8 @@ func (e *Engine) StartRXTune() error {
 	return nil
 }
 
-// SaveRXTune saves off as the receive offset and restarts the node back to
-// normal.
+// SaveRXTune saves off as the receive offset of the mode that was tuned and
+// restarts the node back to normal.
 func (e *Engine) SaveRXTune(off int) error {
 	if e.o.RXTuner == nil {
 		return ErrRXTuneOff
@@ -197,9 +209,16 @@ func (e *Engine) SaveRXTune(off int) error {
 		e.opMu.Unlock()
 		return errors.New("no MMDVM settings to save the offset in")
 	}
-	c.Station.Radio.MMDVM.SetDMRRXOffset(off)
-	c.Normalize()
-	err := c.Validate()
+	m := c.Station.Radio.MMDVM
+	hat := e.o.RXTuner.Status().Mode
+	if hat == "" {
+		hat = m.Resolved().HatMode
+	}
+	_, err := m.SetRXOffset(hat, off)
+	if err == nil {
+		c.Normalize()
+		err = c.Validate()
+	}
 	if err == nil {
 		err = e.commit(c, true)
 	}
@@ -207,7 +226,7 @@ func (e *Engine) SaveRXTune(off int) error {
 	if err != nil {
 		return err
 	}
-	e.logf(e.now(), "receive tuner: saved receive offset %d Hz", off)
+	e.logf(e.now(), "receive tuner: saved %s receive offset %d Hz", strings.ToUpper(hat), off)
 	e.endRXTune()
 	return nil
 }

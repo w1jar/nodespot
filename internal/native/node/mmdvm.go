@@ -88,12 +88,11 @@ type MMDVMConfig struct {
 	// (default off: one mode on both slots). It has no effect unless the
 	// hat is duplex and runs DMR.
 	Split bool `json:"split,omitempty"`
-	// RXFreqHz and TXFreqHz are the receive and transmit frequencies;
-	// RXOffsetHz and TXOffsetHz trim them for the board.
-	RXFreqHz   uint32 `json:"rxFreqHz,omitempty"`
-	TXFreqHz   uint32 `json:"txFreqHz,omitempty"`
-	RXOffsetHz int    `json:"rxOffsetHz,omitempty"`
-	TXOffsetHz int    `json:"txOffsetHz,omitempty"`
+	// RXFreqHz and TXFreqHz are the receive and transmit frequencies. The
+	// offsets of the hat modes below (DMRRXOffsetHz and so on) trim the
+	// receive one; the hat transmits exactly on the transmit one.
+	RXFreqHz uint32 `json:"rxFreqHz,omitempty"`
+	TXFreqHz uint32 `json:"txFreqHz,omitempty"`
 	// RFPower is the transmit level in percent, 0 to 100 (unset: 100, as a
 	// typical hotspot setup). It is sent to the hat only while Allow
 	// transmit is on; a receive-only modem always gets 0.
@@ -172,10 +171,10 @@ type MMDVMConfig struct {
 	// 293). NXDNRAN is the NXDN radio access number, 0 to 63 (default 0).
 	P25NAC  *int `json:"p25Nac,omitempty"`
 	NXDNRAN *int `json:"nxdnRan,omitempty"`
-	// The receive offset of one hat mode replaces RXOffsetHz while the hat
-	// runs that mode (unset: the same as RXOffsetHz; 0 is no offset). A radio
-	// can be off frequency by another amount in each mode, and NXDN tolerates
-	// the least. The receive tuner and calibrate measure DMR (SetDMRRXOffset).
+	// The receive offset of each hat mode, used while the hat runs it
+	// (unset: 0). A radio can be off frequency by another amount in each
+	// mode, and NXDN tolerates the least. The receive tuner and calibrate
+	// measure the mode the hat runs (SetRXOffset).
 	DMRRXOffsetHz  *int `json:"dmrRxOffsetHz,omitempty"`
 	YSFRXOffsetHz  *int `json:"ysfRxOffsetHz,omitempty"`
 	NXDNRXOffsetHz *int `json:"nxdnRxOffsetHz,omitempty"`
@@ -193,13 +192,11 @@ type MMDVMSettings struct {
 	Baud   int    `json:"baud"`
 	Duplex bool   `json:"duplex"`
 	// Split is MMDVMConfig.Split, set only on a duplex DMR hat.
-	Split      bool   `json:"split,omitempty"`
-	RXFreqHz   uint32 `json:"rxFreqHz"`
-	TXFreqHz   uint32 `json:"txFreqHz"`
-	RXOffsetHz int    `json:"rxOffsetHz"`
-	TXOffsetHz int    `json:"txOffsetHz"`
-	RFPower    int    `json:"rfPower"`
-	ColorCode  int    `json:"colorCode"`
+	Split     bool   `json:"split,omitempty"`
+	RXFreqHz  uint32 `json:"rxFreqHz"`
+	TXFreqHz  uint32 `json:"txFreqHz"`
+	RFPower   int    `json:"rfPower"`
+	ColorCode int    `json:"colorCode"`
 	// TXHold is MMDVMConfig.TXHold. TXOff is why the hat does not transmit
 	// ("" when it does), one of the TXOff constants; Resolved sets it for a
 	// station with no callsign, ResolvedFor for the station given.
@@ -234,8 +231,7 @@ type MMDVMSettings struct {
 	ExperimentalModes bool   `json:"experimentalModes"`
 	P25NAC            int    `json:"p25Nac"`
 	NXDNRAN           int    `json:"nxdnRan"`
-	// The receive offset in each hat mode: its own, or RXOffsetHz when none
-	// is set. RXOffset gives the one in use.
+	// The receive offset of each hat mode; RXOffset gives the one in use.
 	DMRRXOffsetHz  int `json:"dmrRxOffsetHz"`
 	YSFRXOffsetHz  int `json:"ysfRxOffsetHz"`
 	NXDNRXOffsetHz int `json:"nxdnRxOffsetHz"`
@@ -252,15 +248,18 @@ func defaultMMDVMDevice() string {
 }
 
 // UnmarshalJSON reads the MMDVM settings strictly (an unknown key is an
-// error, as everywhere in the config), except for the keys of the
-// removed call recorder (recordCalls, recordMaxMb, recordDays) and the removed
-// Allow transmit switch (allowTx, ignored): a node.json
-// or a saved station that still has them loads, and they are dropped at the
-// next save.
+// error, as everywhere in the config), except for the removed receive offset
+// for every mode (rxOffsetHz), which becomes DMR's unless DMR has its own (it
+// was measured in DMR), and the removed keys it ignores: the transmit offset
+// (txOffsetHz), the call recorder (recordCalls, recordMaxMb, recordDays) and
+// the Allow transmit switch (allowTx). A node.json or a saved station that
+// still has them loads, and they are dropped at the next save.
 func (m *MMDVMConfig) UnmarshalJSON(b []byte) error {
 	type plain MMDVMConfig // no methods: no recursion
 	var v struct {
 		plain
+		RXOffsetHz  int             `json:"rxOffsetHz"`  // removed: see above
+		TXOffsetHz  json.RawMessage `json:"txOffsetHz"`  // removed: the hat transmits on the transmit frequency
 		RecordCalls json.RawMessage `json:"recordCalls"` // removed
 		RecordMaxMB json.RawMessage `json:"recordMaxMb"` // removed
 		RecordDays  json.RawMessage `json:"recordDays"`  // removed
@@ -272,6 +271,9 @@ func (m *MMDVMConfig) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	*m = MMDVMConfig(v.plain)
+	if v.RXOffsetHz != 0 && m.DMRRXOffsetHz == nil {
+		m.DMRRXOffsetHz = &v.RXOffsetHz
+	}
 	return nil
 }
 
@@ -293,7 +295,6 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	s.Duplex = on(m.Duplex, true)
 	s.RXFreqHz, s.TXFreqHz = m.RXFreqHz, m.TXFreqHz
-	s.RXOffsetHz, s.TXOffsetHz = m.RXOffsetHz, m.TXOffsetHz
 	if m.RFPower != nil {
 		s.RFPower = *m.RFPower
 	}
@@ -340,7 +341,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 		if p != nil {
 			return *p
 		}
-		return m.RXOffsetHz
+		return 0
 	}
 	s.DMRRXOffsetHz, s.YSFRXOffsetHz = own(m.DMRRXOffsetHz), own(m.YSFRXOffsetHz)
 	s.NXDNRXOffsetHz, s.P25RXOffsetHz = own(m.NXDNRXOffsetHz), own(m.P25RXOffsetHz)
@@ -454,23 +455,49 @@ func (s MMDVMSettings) RXOffset() int {
 	return s.DMRRXOffsetHz
 }
 
-// SetDMRRXOffset saves an offset measured in DMR (the receive tuner and
-// calibrate) where DMR reads it: its own offset when one is set, else
-// RXOffsetHz, which the modes without their own also use. It returns the
-// offset DMR had.
-func (m *MMDVMConfig) SetDMRRXOffset(off int) (old int) {
-	p := &m.RXOffsetHz
-	if m.DMRRXOffsetHz != nil {
-		p = m.DMRRXOffsetHz
+// WithRXOffset returns s with another receive offset for the mode the hat
+// runs.
+func (s MMDVMSettings) WithRXOffset(off int) MMDVMSettings {
+	switch s.HatMode {
+	case HatYSF:
+		s.YSFRXOffsetHz = off
+	case HatNXDN:
+		s.NXDNRXOffsetHz = off
+	case HatP25:
+		s.P25RXOffsetHz = off
+	default:
+		s.DMRRXOffsetHz = off
 	}
-	old, *p = *p, off
-	return old
+	return s
+}
+
+// SetRXOffset saves an offset measured in a hat mode (the receive tuner and
+// calibrate) as that mode's own and returns the one it had.
+func (m *MMDVMConfig) SetRXOffset(hat string, off int) (old int, err error) {
+	var p **int
+	switch hat {
+	case HatDMR:
+		p = &m.DMRRXOffsetHz
+	case HatYSF:
+		p = &m.YSFRXOffsetHz
+	case HatNXDN:
+		p = &m.NXDNRXOffsetHz
+	case HatP25:
+		p = &m.P25RXOffsetHz
+	default:
+		return 0, fmt.Errorf("MMDVM: hat mode %q has no receive offset", hat)
+	}
+	if *p != nil {
+		old = **p
+	}
+	*p = &off
+	return old, nil
 }
 
 // ModemFreq is what the node sends the modem in SET_FREQ: the receive
 // frequency and the transmit frequency (the receive one when no transmit
-// frequency is set), each with its trim offset (for receive the one of the
-// hat mode, see RXOffset). receive is false when no receive frequency is
+// frequency is set). The receive one has the trim offset of the hat mode (see
+// RXOffset). receive is false when no receive frequency is
 // set: the node then only detects the modem.
 func (s MMDVMSettings) ModemFreq() (rx, tx uint32, receive bool) {
 	if s.RXFreqHz == 0 {
@@ -480,7 +507,7 @@ func (s MMDVMSettings) ModemFreq() (rx, tx uint32, receive bool) {
 	if t == 0 {
 		t = s.RXFreqHz
 	}
-	return uint32(int64(s.RXFreqHz) + int64(s.RXOffset())), uint32(int64(t) + int64(s.TXOffsetHz)), true
+	return uint32(int64(s.RXFreqHz) + int64(s.RXOffset())), t, true
 }
 
 // Rules are the SET_FREQ rules of this board setting: a duplex setting
@@ -534,11 +561,6 @@ func (m *MMDVMConfig) validate() []error {
 	for name, f := range map[string]uint32{"receive": m.RXFreqHz, "transmit": m.TXFreqHz} {
 		if f != 0 && (f < MinMMDVMFreqHz || f > MaxMMDVMFreqHz) {
 			errs = append(errs, fmt.Errorf("MMDVM: %s frequency %d Hz must be 100 to 1000 MHz", name, f))
-		}
-	}
-	for name, v := range map[string]int{"receive": m.RXOffsetHz, "transmit": m.TXOffsetHz} {
-		if v < -MaxMMDVMOffsetHz || v > MaxMMDVMOffsetHz {
-			errs = append(errs, fmt.Errorf("MMDVM: %s offset must be -%d to %d Hz", name, MaxMMDVMOffsetHz, MaxMMDVMOffsetHz))
 		}
 	}
 	for _, o := range []struct {

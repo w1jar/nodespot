@@ -166,7 +166,7 @@ func (m *manual) key(ctx context.Context, k byte) bool {
 			break
 		}
 		m.saved = cur
-		m.line("saved receive offset: %s -> %s", hz(old), hz(cur))
+		m.line("saved %s receive offset: %s -> %s", m.s.Mode().Name, hz(old), hz(cur))
 	case 'l', 'L':
 		h := m.s.T.History()
 		if len(h) == 0 {
@@ -193,7 +193,7 @@ func callLine(c CallResult) string {
 	extra := ""
 	switch {
 	case c.Lost:
-		extra = "  (ended by DMR_LOST)"
+		extra = "  (ended by a lost signal)"
 	case c.Changed:
 		extra = "  (offset changed during the call)"
 	}

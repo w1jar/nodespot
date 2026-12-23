@@ -16,12 +16,13 @@ import (
 )
 
 type testTuner struct {
+	mode          string
 	mu            sync.Mutex
 	again, closed int
 }
 
 func (t *testTuner) Status() RXTune {
-	return RXTune{State: "done", OffsetHz: 300, Result: &RXTuneResult{OffsetHz: 300, LoHz: 200, HiHz: 400}}
+	return RXTune{Mode: t.mode, State: "done", OffsetHz: 300, Result: &RXTuneResult{OffsetHz: 300, LoHz: 200, HiHz: 400}}
 }
 func (t *testTuner) Again() { t.mu.Lock(); t.again++; t.mu.Unlock() }
 func (t *testTuner) Close() { t.mu.Lock(); t.closed++; t.mu.Unlock() }
@@ -39,8 +40,8 @@ func tuneEngine(t *testing.T, tn RXTuner, freq uint32) (*Engine, string, *atomic
 	cfg := quietConfig()
 	cfg.Modes = nil
 	cfg.Station.DMRID = 1234567
-	cc := 3
-	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: &MMDVMConfig{RXFreqHz: freq, TXFreqHz: freq, RXOffsetHz: 100, ColorCode: &cc}}
+	cc, off := 3, 100
+	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: &MMDVMConfig{RXFreqHz: freq, TXFreqHz: freq, DMRRXOffsetHz: &off, ColorCode: &cc}}
 	path := filepath.Join(dir, "node.json")
 	if err := SaveConfig(path, cfg); err != nil {
 		t.Fatal(err)
@@ -149,7 +150,7 @@ func TestRXTuneMarkerAge(t *testing.T) {
 }
 
 func TestRXTuneSave(t *testing.T) {
-	tn := &testTuner{}
+	tn := &testTuner{mode: HatDMR}
 	e, _, restarts := tuneEngine(t, tn, 433_500_000)
 	s := NewServer(e, ServerOptions{})
 	st := e.RXTune()
@@ -179,7 +180,7 @@ func TestRXTuneSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := c.Station.Radio.MMDVM.RXOffsetHz; got != 300 {
+	if got := *c.Station.Radio.MMDVM.DMRRXOffsetHz; got != 300 {
 		t.Errorf("saved %d", got)
 	}
 	if again, closed := tn.counts(); again != 1 || closed != 1 {
@@ -196,7 +197,7 @@ func TestRXTuneSave(t *testing.T) {
 }
 
 func TestRXTuneDiscard(t *testing.T) {
-	tn := &testTuner{}
+	tn := &testTuner{mode: HatDMR}
 	e, _, restarts := tuneEngine(t, tn, 433_500_000)
 	if r := do(t, NewServer(e, ServerOptions{}), OpRXTune, map[string]any{"action": "discard"}); !r.OK {
 		t.Fatal(r.Error)
@@ -206,10 +207,32 @@ func TestRXTuneDiscard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := c.Station.Radio.MMDVM.RXOffsetHz; got != 100 {
+	if got := *c.Station.Radio.MMDVM.DMRRXOffsetHz; got != 100 {
 		t.Errorf("offset changed to %d", got)
 	}
 	if _, closed := tn.counts(); closed != 1 {
 		t.Errorf("closed %d", closed)
+	}
+}
+
+// The result is saved for the mode the tuner measured, also when the hat's
+// mode was changed in the settings since.
+func TestRXTuneSaveMode(t *testing.T) {
+	tn := &testTuner{mode: HatNXDN}
+	e, _, restarts := tuneEngine(t, tn, 433_500_000)
+	if r := e.RXTune(); r.Mode != HatNXDN || r.SavedHz != 0 {
+		t.Errorf("mode %q, saved %d; want nxdn, 0", r.Mode, r.SavedHz)
+	}
+	if r := do(t, NewServer(e, ServerOptions{}), OpRXTune, map[string]any{"action": "save", "offsetHz": 650}); !r.OK {
+		t.Fatal(r.Error)
+	}
+	waitCount(t, restarts, 1)
+	c, err := LoadConfig(e.o.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := c.Station.Radio.MMDVM
+	if m.NXDNRXOffsetHz == nil || *m.NXDNRXOffsetHz != 650 || *m.DMRRXOffsetHz != 100 || m.HatMode != "" {
+		t.Errorf("saved %+v", m)
 	}
 }

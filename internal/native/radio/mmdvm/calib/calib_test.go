@@ -14,17 +14,19 @@ import (
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm/fake"
 )
 
+var dmrMode = calib.ModeOf(mmdvm.ModeDMR)
+
 func burstEv(t time.Time, voice bool, errs int) mmdvm.RXEvent {
-	return mmdvm.RXEvent{Kind: mmdvm.RXBurst, Time: t, Voice: voice, FECErrors: errs}
+	return mmdvm.RXEvent{Kind: mmdvm.RXBurst, Time: t, Voice: voice, FECErrors: errs, FECBits: map[bool]int{true: 141}[voice]}
 }
 
 func TestTrackerBER(t *testing.T) {
-	tr := calib.NewTracker(150)
+	tr := calib.NewTracker(dmrMode, 150)
 	t0 := time.Now()
 	tr.Observe(burstEv(t0, false, 0))
 	tr.Observe(mmdvm.RXEvent{Kind: mmdvm.RXCallStart, Time: t0, Src: 1234567, Dst: 91})
 	for i := 0; i < 20; i++ {
-		tr.Observe(burstEv(t0.Add(time.Duration(i+1)*calib.BurstDuration), true, 3))
+		tr.Observe(burstEv(t0.Add(time.Duration(i+1)*dmrMode.Frame), true, 3))
 	}
 	tr.Observe(mmdvm.RXEvent{Kind: mmdvm.RXCallEnd, Time: t0})
 	c := <-tr.Calls()
@@ -35,7 +37,7 @@ func TestTrackerBER(t *testing.T) {
 	if want := 60.0 / (20 * 141); !ok || ber != want {
 		t.Errorf("BER %v, want %v", ber, want)
 	}
-	if c.Duration != 21*calib.BurstDuration || !c.Usable(time.Second) || c.Usable(2*time.Second) {
+	if c.Duration != 21*dmrMode.Frame || !c.Usable(time.Second) || c.Usable(2*time.Second) {
 		t.Errorf("duration %v usable %v", c.Duration, c.Usable(time.Second))
 	}
 	if sn := tr.Snapshot(t0); sn.Frames != 21 || sn.Lost != 0 || sn.Last == nil || sn.Live != nil {
@@ -44,16 +46,16 @@ func TestTrackerBER(t *testing.T) {
 }
 
 func TestTrackerRolling(t *testing.T) {
-	tr := calib.NewTracker(0)
+	tr := calib.NewTracker(dmrMode, 0)
 	t0 := time.Now()
 	for i := 0; i < 30; i++ { // 1.8 s: errors only in the second half
 		e := 0
 		if i >= 15 {
 			e = 14
 		}
-		tr.Observe(burstEv(t0.Add(time.Duration(i)*calib.BurstDuration), true, e))
+		tr.Observe(burstEv(t0.Add(time.Duration(i)*dmrMode.Frame), true, e))
 	}
-	now := t0.Add(29 * calib.BurstDuration)
+	now := t0.Add(29 * dmrMode.Frame)
 	sn := tr.Snapshot(now)
 	if !sn.RollingOK || sn.Rolling != 210.0/(17*141) { // the last 1 s holds 17 bursts, 15 with 14 errors
 		t.Errorf("rolling %v ok %v", sn.Rolling, sn.RollingOK)
@@ -67,14 +69,14 @@ func TestTrackerRolling(t *testing.T) {
 }
 
 func TestTrackerLostAndUnusable(t *testing.T) {
-	tr := calib.NewTracker(0)
+	tr := calib.NewTracker(dmrMode, 0)
 	t0 := time.Now()
 	for i := 0; i < 10; i++ {
 		e := 2
 		if i%2 == 0 {
 			e = 30 // one uncorrectable frame and more
 		}
-		tr.Observe(burstEv(t0.Add(time.Duration(i)*calib.BurstDuration), true, e))
+		tr.Observe(burstEv(t0.Add(time.Duration(i)*dmrMode.Frame), true, e))
 	}
 	tr.Observe(mmdvm.RXEvent{Kind: mmdvm.RXLost, Time: t0})
 	tr.Observe(mmdvm.RXEvent{Kind: mmdvm.RXCallEnd, Time: t0}) // after the lost: nothing more
@@ -93,10 +95,10 @@ func TestTrackerLostAndUnusable(t *testing.T) {
 }
 
 func TestTrackerMissingAndMostlyLost(t *testing.T) {
-	tr := calib.NewTracker(0)
+	tr := calib.NewTracker(dmrMode, 0)
 	t0 := time.Now()
 	for i := 0; i < 20; i++ { // every third burst arrives
-		tr.Observe(burstEv(t0.Add(time.Duration(i*3)*calib.BurstDuration), true, 0))
+		tr.Observe(burstEv(t0.Add(time.Duration(i*3)*dmrMode.Frame), true, 0))
 	}
 	tr.Tick(t0.Add(time.Minute)) // silence ends it
 	c := <-tr.Calls()
@@ -106,10 +108,10 @@ func TestTrackerMissingAndMostlyLost(t *testing.T) {
 }
 
 func TestTrackerOffsetChangeMarksCall(t *testing.T) {
-	tr := calib.NewTracker(0)
+	tr := calib.NewTracker(dmrMode, 0)
 	t0 := time.Now()
 	for i := 0; i < 30; i++ {
-		tr.Observe(burstEv(t0.Add(time.Duration(i)*calib.BurstDuration), true, 0))
+		tr.Observe(burstEv(t0.Add(time.Duration(i)*dmrMode.Frame), true, 0))
 		if i == 10 {
 			tr.SetOffset(50)
 		}
@@ -424,7 +426,7 @@ func TestManualKeys(t *testing.T) {
 	if len(savedAt) != 1 || savedAt[0] != 150 || saved != 150 {
 		t.Errorf("saved %v returned %d", savedAt, saved)
 	}
-	for _, s := range []string{"saved receive offset: +100 Hz -> +150 Hz", "Keys:", "offset +150 Hz"} {
+	for _, s := range []string{"saved DMR receive offset: +100 Hz -> +150 Hz", "Keys:", "offset +150 Hz"} {
 		if !strings.Contains(out.String(), s) {
 			t.Errorf("output lacks %q:\n%q", s, out.String())
 		}

@@ -96,14 +96,6 @@
       <input id="rt-mm-tx" class="input tabular-nums" type="number" inputmode="decimal" min="100" max="1000" step="0.0001" bind:value={mf.txMHz} />
     </div>
     <div>
-      <label class="label" for="rt-mm-rxoff">Receive offset (Hz)</label>
-      <input id="rt-mm-rxoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.rxOffsetHz} placeholder="0" />
-    </div>
-    <div>
-      <label class="label" for="rt-mm-txoff">Transmit offset (Hz)</label>
-      <input id="rt-mm-txoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.txOffsetHz} placeholder="0" />
-    </div>
-    <div>
       <label class="label" for="rt-mm-power">RF power (%)</label>
       <input id="rt-mm-power" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="100" step="1" bind:value={mf.rfPower} placeholder="100" />
       <p class="mt-1 text-xs text-muted">0 makes the hat listen only. It never transmits. Empty is 100.</p>
@@ -141,12 +133,12 @@
     {/if}
     <div>
       <label class="label" for="rt-mm-hatoff">{hat.label} receive offset (Hz)</label>
-      <input id="rt-mm-hatoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf[hat.offset]} placeholder={String(mf.rxOffsetHz || 0)} data-testid="mm-hat-offset" />
-      <p class="mt-1 text-xs text-muted">Used in {hat.label} only. Empty uses the receive offset above.</p>
+      <input id="rt-mm-hatoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf[hat.offset]} placeholder="0" data-testid="mm-hat-offset" />
+      <p class="mt-1 text-xs text-muted">Used in {hat.label} only: each hat mode has its own. The receive tuner finds it.</p>
     </div>
   </div>
   <p class="text-xs text-muted">The radio volume is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>
-  <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. The hat transmits network calls once the callsign, DMR ID and frequencies are set, at the RF power below; test into a dummy load at a low power first, and only transmit where your license allows. After a restore the hat only listens until you press Save.</p>
+  <p class="text-xs text-muted">The receive offset trims the frequency error between the hat and your radio. Set the receive frequency to listen. The hat transmits network calls once the callsign, DMR ID and frequencies are set, at the RF power below; test into a dummy load at a low power first, and only transmit where your license allows. After a restore the hat only listens until you press Save.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
   {#if mf.hatMode === 'dmr' && st}
     <div class="max-w-xs">
