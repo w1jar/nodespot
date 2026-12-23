@@ -1,5 +1,6 @@
 <script lang="ts">
-  // TEST ONLY, to be removed before 1.8.0: the D-Star test recorder. While it is on, the node saves every call it receives from the reflector
+  // TEST ONLY: the D-Star test recorder. Hidden (owner, 2026-12-23): nothing shows it; to use it, put <DStarRecord /> on the D-Star tile in
+  // SlotCards.svelte. While it is on, the node saves every call it receives from the reflector
   // (the frames and the software codec's audio of them), for a check of the codec on real calls.
   import { onMount } from 'svelte';
   import { api } from '../lib/api';

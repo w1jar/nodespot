@@ -534,11 +534,13 @@ func (c *fakeSoft) Decode(*[vocoder.DStarBytes]byte) (p [vocoder.PCMSamples]int1
 // Without a chip the software vocoder codes D-Star, a new one for every call:
 // the browser's Listen hears the reflector's calls (never Recv), nothing is
 // decoded with nobody listening, a radio still gets the raw frames, and the
-// browser's push-to-talk goes out. A codec that panics costs one silent frame.
+// browser's push-to-talk goes out with SoftDStarTx. A codec that panics costs
+// one silent frame.
 func TestDStarSoftwareVocoder(t *testing.T) {
 	var made atomic.Int32
 	m, fn := startDStar(t, fakeAMBE{}, func(o *Options) {
 		o.NewDStar = func() vocoder.DStarCodec { made.Add(1); return &fakeSoft{} }
+		o.SoftDStarTx = true
 	})
 	got := make(chan audio.Frame, 8)
 	var listening atomic.Bool
@@ -617,10 +619,48 @@ func TestDStarSoftwareVocoder(t *testing.T) {
 	}
 }
 
+// Without a chip, and as a node runs it (no SoftDStarTx), nothing coded in
+// software is transmitted: the key-up is refused, and audio sent all the same
+// ends with nothing on the network. A D-Star radio's own frames still go out.
+func TestDStarNoChipSendsNothing(t *testing.T) {
+	m, fn := startDStar(t, fakeAMBE{}, func(o *Options) {
+		o.NewDStar = func() vocoder.DStarCodec { t.Error("a software codec was made"); return &fakeSoft{} }
+	})
+	if err := m.TxReady(); !errors.Is(err, ErrNoDStarChip) {
+		t.Fatalf("TxReady: %v", err)
+	}
+	for range 4 {
+		m.SendSlot(0, audio.Frame{5})
+	}
+	waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), ErrNoDStarChip) })
+	m.EndSlotTx()
+
+	raw := make([]byte, network.DStarFrameLen)
+	raw[0] = 9
+	if err := m.SendHeader(network.CallHeader{Src: "N1CALL"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SendFrame(network.VoiceFrame{Codec: network.CodecDStar, Data: raw}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.EndFrames(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
+	_, starts, voice, _ := fn.snapshot()
+	if len(starts) != 1 || len(voice) != 1 || !bytes.Equal(voice[0].Data, raw) {
+		t.Fatalf("%d starts, %d frames: only the radio's call may go out", len(starts), len(voice))
+	}
+
+	if m, _ := startDStar(t, fakeChip{}); m.TxReady() != nil {
+		t.Fatalf("refused with a chip: %v", m.TxReady())
+	}
+}
+
 // The real software vocoder, both ways: what the browser sends comes back
 // through Listen as sound.
 func TestDStarSoftwareVoice(t *testing.T) {
-	m, fn := startDStar(t, nil)
+	m, fn := startDStar(t, nil, func(o *Options) { o.SoftDStarTx = true })
 	got := make(chan audio.Frame, 64)
 	m.SetListenTap(func(_ uint64, f *audio.Frame) { got <- *f }, func() bool { return true })
 	for k := range 20 {
