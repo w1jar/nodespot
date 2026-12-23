@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { clickOutside } from '../lib/outsideclick';
   /** Small popup menu. `items` receives a close() callback. */
   let { label, trigger, items, disabled = false, btnClass = 'rowbtn', align = 'right', testid }: {
     label: string; trigger: Snippet; items: Snippet<[() => void]>; disabled?: boolean; btnClass?: string; align?: 'left' | 'right' | 'auto'; testid?: string;
@@ -29,7 +30,7 @@
   const close = () => (open = false);
 </script>
 
-<svelte:window onclick={(e) => { if (open && root && !root.contains(e.target as Node)) open = false; }} onkeydown={(e) => { if (open && e.key === 'Escape') open = false; }} onresize={close} />
+<svelte:window onclick={(e) => { if (open && clickOutside(e, (t) => !!root && !root.contains(t))) open = false; }} onkeydown={(e) => { if (open && e.key === 'Escape') open = false; }} onresize={close} />
 <svelte:document onscrollcapture={(e) => { if (open && menu && !menu.contains(e.target as Node)) open = false; }} />
 
 <span class="relative inline-flex" bind:this={root}>

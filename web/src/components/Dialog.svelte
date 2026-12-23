@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { clickOutside } from '../lib/outsideclick';
   import X from '@lucide/svelte/icons/x';
   let { open = $bindable(false), title, children, footer, header, headerCenter = false, wide = false, xl = false, sheet = false, full = false, fullWidth = 'sm:max-w-[min(1100px,92vw)]', locked = false, onlockedkey, sub, testid }: {
     open: boolean; title: string; children: Snippet; footer?: Snippet; /** Extra content in the title row, before the close button. */ header?: Snippet;
@@ -22,7 +23,7 @@
 
 <dialog bind:this={el} onclose={() => (open = false)} oncancel={(e) => { if (locked) e.preventDefault(); }}
   onkeydown={(e) => { if (locked && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) onlockedkey?.(); } }}
-  onclick={(e) => { if (e.target === el && !locked) open = false; }}
+  onclick={(e) => { if (!locked && clickOutside(e, (t) => t === el)) open = false; }}
   aria-labelledby="dlg-title-{uid}" data-testid={testid}
   class="m-auto w-[calc(100%-1.5rem)] {full ? fullWidth : xl ? 'max-w-4xl' : wide ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/60 {sheet ? 'max-sm:rounded-t-md max-sm:mb-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0' : ''} {full ? 'overflow-hidden max-sm:h-[94dvh] sm:max-h-[90dvh]' : 'overflow-x-hidden'}">
   {#if open}
