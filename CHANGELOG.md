@@ -27,6 +27,11 @@ Release notes are taken from the section of the tag being released
 
 - A mode removed right after switching modes could keep running in the background
 - A transmission could go to the wrong reflector or talkgroup while a change was under way or after it failed
+
+## [1.7.22] - 2026-12-23
+
+### Fixed
+
 - Restoring a backup from a node with an SA818 radio (SHARI and similar) was refused as "not a valid nodespot backup"; backups you already made restore now
 - After a restore the node always programs the SA818 with the restored frequency and tones
 
