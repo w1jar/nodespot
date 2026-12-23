@@ -42,8 +42,8 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   also reachable as XRF or DCS.
 - A radio's voice is not decoded. Its D-Star frames (AMBE voice and slow
   data, 12 bytes every 20 ms) go to the reflector as they are, and the other
-  way. No AllStar, EchoLink or other mode reaches D-Star, and D-Star reaches
-  no other radio. The exception is the Parrot, which replays the radio's own
+  way. No AllStar, EchoLink or other mode reaches D-Star, and D-Star is not
+  converted for a hat of another mode. The exception is the Parrot, which replays the radio's own
   frames as they came.
 - **The browser's Listen and PTT.** Listen plays the reflector's calls, and
   PTT, which needs an AMBE-3000 chip, sends D-Star frames to the reflector
@@ -61,11 +61,18 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   conversation as for DMR. The D-Star rate (RATEP `0130 0763 4000 0000 0000
   0048`) and the 9 voice bytes copied as they are into the chip's channel
   packet follow DV3000 programs; neither was tried on a real chip yet.
-- **D-Star is never on the analog radio.** On a node with an analog radio (or
-  a DMR hat) the D-Star mode can be selected for the browser's Listen and PTT,
-  but the reflector's audio never keys or plays on the analog radio, and the
-  analog radio's audio never goes to the reflector. Listen gets the calls
-  decoded for it alone, only while someone listens, tagged with the timeslot the mode is selected on in Split.
+- **An analog radio plays D-Star, and only plays it.** With D-Star selected on
+  a node with an analog radio, a reflector call is decoded (by the chip or in
+  software), leveled and transmitted like a call of any other mode, and Listen
+  hears what goes on the air. The analog radio's audio never goes to the
+  reflector: keying it does nothing. The decoder plays 12 dB under a call's
+  level, and the node makes up for it, in the mode AGC or, with that off, as
+  gain. Where the node makes the pre-emphasis for the radio, hissy sounds are
+  held down before it.
+- **No other radio plays it.** With a DMR (or YSF, NXDN, P25) hat, or no
+  radio, D-Star is for the browser's Listen and PTT: nothing keys or plays on
+  the hat. Listen gets the calls decoded for it alone, only while someone
+  listens, tagged with the timeslot the mode is selected on in Split.
 - **PTT says why it cannot talk.** Browser PTT on D-Star is refused with
   `vocoder` while the AMBE-3000 chip that is set does not answer, and with `pinned` while the chip is pinned to the other timeslot's
   conversation; the page says which instead of showing a transmission that
@@ -250,9 +257,9 @@ unlink for another client ignored on DExtra and DCS while xlxd's anonymous
 one and the node's own still end the link, nothing started in an ended
 session or during the unlink's wait (a call keyed on the link that is
 going told its session ended), session numbers never shared by two
-networks, D-Star audio never reaching the
-analog radio in either direction (nor keying it), nothing decoded with no
-listener, Listen tagged with the mode's slot, and PTT refused with
+networks, a call played on an analog radio at the level of the other modes
+while that radio's audio never reaches the reflector, D-Star audio never
+keying or playing on a DMR hat, nothing decoded there with no listener, Listen tagged with the mode's slot, and PTT refused with
 `pinned` while the chip is pinned elsewhere, then accepted once the chip is
 back. Without a chip: Listen decoded in software, with a new codec for
 each call, and PTT refused with nothing reaching the fake reflector. With the AMBE-3000 emulator: a chip that refuses the

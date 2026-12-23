@@ -24,7 +24,7 @@ type dstarFrames struct {
 	known bool
 }
 
-func (*dstarFrames) OffAir() bool { return true }
+func (*dstarFrames) PlayOnly() bool { return true }
 func (f *dstarFrames) FrameCodec() (network.Codec, bool) {
 	return network.CodecDStar, f.known
 }
@@ -162,17 +162,22 @@ func TestDStarSplitStillShows(t *testing.T) {
 	}
 }
 
-// On a sound-chip radio a D-Star call shows too, without keying it.
+// On a sound-chip radio a D-Star call shows as it keys the radio.
 func TestDStarShowsOnAnalogNode(t *testing.T) {
-	g := offAirRig(t)
+	g, _ := playOnlyRig(t)
 	g.sel(mode.DStar, &mode.Target{ID: "XRF757 A"})
 	g.fake(mode.DStar).Key("N0CALL", frame(1000), frame(1000))
-	waitFor(t, func() bool { return g.e.NowCalling() != nil })
 	g.step(10)
+	waitFor(t, func() bool { return g.e.NowCalling() != nil })
 	if st := g.e.Status(); st.Mode == nil || st.Mode.Talker == nil {
 		t.Fatalf("the call does not show: %+v", st.Mode)
 	}
-	if keyings(g.r.PTTLog()) != 0 || len(g.r.Played()) != 0 {
-		t.Fatal("the D-Star call reached the analog radio")
+	g.e.running.Store(true) // the rig steps the engine itself, without Run
+	g.e.mu.Lock()
+	gov := g.e.airGovOfLocked(g.e.active)
+	g.e.mu.Unlock()
+	g.e.running.Store(false)
+	if !g.r.PTT() || gov != airPTT {
+		t.Fatalf("keyed %v, air %v", g.r.PTT(), gov)
 	}
 }

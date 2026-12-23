@@ -210,7 +210,7 @@ If firewalld is running, the package and the installer open the configured port 
 
 - **BrandMeister**, **TGIF** and **Beacon** (QSO One's Beacon rooms) (DMR), and **DMR - Other** for any other Homebrew master, including DMR+ (pick a master from the list or type its address).
 - **YSF** (System Fusion) reflectors, **P25** and **NXDN** talkgroups, and **M17** reflectors.
-- **D-Star** (experimental, not tried against a real reflector): REF, XRF, XLX and DCS reflectors. Voice works in the browser only, through a built-in software vocoder or an AMBE-3000 chip; there is no D-Star hat mode yet.
+- **D-Star** (experimental, not tried against a real reflector): REF, XRF, XLX and DCS reflectors. Calls are heard on an analog radio and in the browser, with nothing to install; talking works from the browser only and needs an AMBE-3000 chip. There is no D-Star hat mode yet.
 - **Parrot**: a local test with no network and no account. You hear yourself back a second after you unkey, which proves the audio path.
 
 There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station**, then press **Edit modes** in the Dashboard's mode row, **Add mode**, pick the network you want and set it up (for BrandMeister, the master server and the hotspot security password). A mode that needs the software AMBE vocoder shows an **Install** button; the vocoder needs a 64-bit OS, and on a 32-bit board (armhf) the page says it is not supported.

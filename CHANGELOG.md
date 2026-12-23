@@ -13,7 +13,7 @@ Release notes are taken from the section of the tag being released
 - YSF: V/D mode 1 calls are received
 - MMDVM hat: a receive offset for each hat mode, and the receive tuner finds it in DMR, YSF, NXDN and P25
 - Parrot on an MMDVM hat in YSF, NXDN and P25 mode
-- D-Star mode (experimental): XRF, XLX, DCS and REF reflectors, heard in the browser with no vocoder to install; talking needs an AMBE-3000 chip
+- D-Star mode (experimental): XRF, XLX, DCS and REF reflectors, heard on an analog radio and in the browser with no vocoder to install; talking works from the browser and needs an AMBE-3000 chip
 - D-Star reflectors are listed by name (country and description), where the public XLX directory has one
 - AMBE-3000 chip in place of the software vocoder (experimental): a USB stick or an AMBEserver
 - A setting to never suggest installing a vocoder

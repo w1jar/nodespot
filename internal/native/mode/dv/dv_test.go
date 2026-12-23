@@ -584,7 +584,8 @@ func TestOptionsIgnoredWithoutField(t *testing.T) {
 	}
 }
 
-// D-Star carries the radio's frames only: no vocoder, no audio either way.
+// On a node with no analog radio (a listen tap is set) D-Star carries the
+// radio's frames only: no vocoder, no audio either way.
 func TestDStarFramesOnly(t *testing.T) {
 	d, _ := lookupDef(mode.DStar)
 	s := mode.Settings{Values: map[string]string{"node_module": "c"}, Reflectors: reflectors}
@@ -613,6 +614,7 @@ func TestDStarFramesOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Stop()
+	m.SetListenTap(func(uint64, *audio.Frame) {}, func() bool { return false })
 	<-fn.ran
 	if gotCfg.Options["node_module"] != "c" {
 		t.Fatalf("cfg %+v", gotCfg)

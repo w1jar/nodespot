@@ -165,6 +165,9 @@ type simplex struct {
 	rxPL     *audio.HighPass
 	rxDeemph *audio.Emphasis
 	txPre    *audio.Emphasis
+	// txEss holds down hissy sounds before the pre-emphasis lifts them, of a
+	// mode with RecvHeadroomDb only (D-Star, see tapSound).
+	txEss *audio.DeEsser
 
 	// dtmf is the DTMF command being entered (see dtmfcmd.go).
 	dtmf dtmfState
@@ -261,8 +264,9 @@ func (e *Engine) Step(now time.Time) {
 	}
 	// While the guided test waits for a take or plays on the radio, what the
 	// radio hears is measured, not sent on.
+	// Nor does it reach a mode it only plays (D-Star).
 	mRF := m
-	if e.tuneBlocksRF() {
+	if e.tuneBlocksRF() || m != nil && playOnly(m) {
 		mRF = nil
 	}
 	e.stepRF(now, mRF, rfActive)
@@ -307,6 +311,7 @@ func (e *Engine) Step(now time.Time) {
 		s.netPlaying, s.prebufAt = false, time.Time{}
 		s.modeAGC.Reset()
 		s.txPre.Reset()
+		s.txEss.Reset()
 	}
 	wantNet := netTalking && !rfActive && !s.txLocked
 	if wantNet {
@@ -329,13 +334,24 @@ func (e *Engine) Step(now time.Time) {
 	netPre := false // out carries the software pre-emphasis
 	if wantNet && haveNet {
 		out = nf
-		audio.ApplyGain(&out, p.txGainDb)
+		// The AGC makes up for the mode's headroom, so that a loud call does
+		// not clip before it; without the AGC the gain does.
+		gain, room := p.txGainDb, recvHeadroom(m)
+		agc := p.txAGC
+		agc.HeadroomDb = room
+		if !p.modeAGC {
+			gain += room
+		}
+		audio.ApplyGain(&out, gain)
 		if p.flatAudio {
+			if room > 0 {
+				s.txEss.Process(&out)
+			}
 			s.txPre.Process(&out)
 			netPre = true
 		}
 		if p.modeAGC {
-			s.modeAGC.Process(&out, p.txAGC)
+			s.modeAGC.Process(&out, agc)
 		}
 	}
 	// The test tone: it gives way to a local station or the network.
@@ -469,20 +485,27 @@ func (e *Engine) Step(now time.Time) {
 }
 
 // analogModeLocked is the active mode whose audio is the analog radio's, nil
-// when there is none: a bridged mode's audio goes to the DMR radio, and a
-// mode off the air (mode.OffAir: D-Star, docs/MMDVM-DSTAR.md) never reaches
-// the analog radio, in either direction, nor keys it. Called with mu.
+// when there is none: a bridged mode's audio goes to the DMR radio, and
+// D-Star's to an analog radio only (offRadio), never to a hat. Called with mu.
 func (e *Engine) analogModeLocked() mode.Mode {
-	if e.active == nil || e.bridged.Load() || offAir(e.active.m) {
+	if e.active == nil || e.bridged.Load() || playOnly(e.active.m) && !e.analogRadio() {
 		return nil
 	}
 	return e.active.m
 }
 
-// offAir reports whether m is off the analog radio's path (mode.OffAir).
-func offAir(m mode.Mode) bool {
-	o, ok := m.(mode.OffAir)
-	return ok && o.OffAir()
+// playOnly reports whether the radio only plays m (mode.PlayOnly).
+func playOnly(m mode.Mode) bool {
+	o, ok := m.(mode.PlayOnly)
+	return ok && o.PlayOnly()
+}
+
+// recvHeadroom is how far under its level m's audio comes (mode.Headroomer).
+func recvHeadroom(m mode.Mode) float64 {
+	if h, ok := m.(mode.Headroomer); ok {
+		return h.RecvHeadroomDb()
+	}
+	return 0
 }
 
 // prebuffer decides whether the network's audio may start playing.

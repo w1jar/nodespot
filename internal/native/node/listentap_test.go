@@ -28,12 +28,12 @@ func (f *tapFake) SetListenTap(tap func(uint64, *audio.Frame), want func() bool)
 }
 
 // A mode's own decode reaches the browser's Listen, paced, and want follows
-// whether anybody listens.
+// whether anybody listens. There is no analog radio, which would play the mode.
 func TestListenTapReachesListeners(t *testing.T) {
 	cfg := quietConfig()
 	cfg.Modes[mode.DStar] = mode.Settings{Values: map[string]string{}}
 	var fake *tapFake
-	e, err := New(cfg, Options{Radio: radio.NewFake(), Now: time.Now,
+	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioAbsent: true, Now: time.Now,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			if n == mode.DStar {
 				fake = &tapFake{Fake: modetest.New(n)}

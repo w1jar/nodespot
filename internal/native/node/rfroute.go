@@ -176,11 +176,18 @@ func (e *Engine) ownMode(name string) bool {
 }
 
 // offRadio reports whether mode in has no way to the node's radio at all:
-// D-Star (mode.OffAir) on an analog radio and on every hat but a D-Star one.
-// It is for the browser's Listen and push-to-talk only: its audio is never
-// coded again for the radio, and the radio's calls are not passed to it.
+// D-Star (mode.PlayOnly) on every hat but a D-Star one, and on a node with no
+// radio. It is for the browser's Listen and push-to-talk only: its audio is
+// never coded again for the radio, and the radio's calls are not passed to it.
+// An analog radio plays it.
 func (e *Engine) offRadio(in *instance) bool {
-	return in != nil && offAir(in.m) && !(e.o.RF != nil && e.ownMode(in.name))
+	return in != nil && playOnly(in.m) && !e.analogRadio() && !(e.o.RF != nil && e.ownMode(in.name))
+}
+
+// analogRadio reports whether the node has a sound-chip radio. It does not
+// change while the engine runs.
+func (e *Engine) analogRadio() bool {
+	return e.o.RF == nil && e.o.Modem == nil && !e.o.RadioAbsent && e.info.Interface.Preset != radio.PresetMMDVM
 }
 
 // reflectorRadio reports whether the hat's radio reaches mode name through
