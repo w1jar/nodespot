@@ -178,7 +178,7 @@ The **Dashboard** opens. It is where you operate the radio, laid out like a radi
 - Short notices when something needs a look: a mode error (with **Fix**), the audio tune hint, the hat hint, the vocoder install. Press **X** to hide one. It stays hidden, also after a reload in this browser, until it changes (a different error text, a mic level that goes from low to high).
 - The **mode row** (also on a phone, where it is a grid of three columns): a button for each mode you added, with its status dot. A tap switches the radio to that mode and reconnects its last target (on a duplex hat each timeslot's own); a mode with no last target just starts. A mode you disconnected on purpose starts without reconnecting. The running mode does nothing; a mode that is not set up opens its settings popup. In Split the button asks which timeslot first, and running modes are marked "· TS1" or "· TS2". The last cell, the blue **✎ Edit modes** button, opens the **Modes** popup where you add, remove and re-order modes and open their settings (see [Adding and removing modes](#adding-and-removing-modes)). On a new node the row is empty and offers only **+ Add mode**.
 - The **radio tile**, the front panel of the radio. The tile shows the active mode, the one that uses the radio (other modes may run in the background, see [Background modes](#the-modes)), and links it to one target. Its top line is the mode, its status and, during a call, the call time, all in the status colour: "● ASL LINKED", "● ASL TX 00:17" (on a hat "TS2 · BrandMeister"). At its right are two small buttons: the gear **ASL settings** opens the mode's settings popup, and the power button **Stop ASL** stops the mode (no confirmation; modes in the background keep running, and the first of them in the row becomes the active mode). With no mode active the tile says "No mode active. Pick one in the row above." and has no **Connect** button. Below the top line, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the tile glows: red when your radio transmits a caller from the network, blue when you transmit yourself, from your radio or from the browser (the tile then shows your own callsign and, on an analog radio, where your transmission goes, for example "sending to TG 91"); on an analog radio it flashes amber when nothing is linked and your transmission goes nowhere (see [Where your transmissions go](#where-your-transmissions-go)); a caller's callsign, name and place (city, region and country) show in the tile (the callsign only; on DMR the line above shows the talkgroup that is playing, with "receiving" after its name), the caller's country flag follows the callsign, and hovering it shows the country (looked up in the radioid.net list or on hamdb.org), and only one call can be live at a time. Between calls it shows the last station heard on that mode in grey, so it does not look like a live call, with how long ago after the callsign ("· 7s ago"). Next to a callsign a small badge with a history icon and a number, for example **↺ 3**, tells how many QSOs you logged with that call; press it to list them (see [Logging a QSO](#logging-a-qso)). At the left of that call row is the **speaker button** that plays the tile's audio in your browser; see [Listen in the browser](#listen-in-the-browser). Next to it is the **microphone button** for [push-to-talk from the browser](#push-to-talk-from-the-browser) (shown once Push to talk is on in Settings, grey until it is set up). A blue edge means linked, amber connecting, red an error. On a computer the call row ends with **Log QSO** (on a phone, tap the callsign instead). At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border; more favorites wrap onto further rows), with **Connect** at its end. On a phone the tile shows no favorites: **Connect** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
-- On a DMR hat there is one tile per timeslot, **TS1** and **TS2**, in Split and in Duplex while a DMR mode runs on both slots. A tile shows that slot's own target and call timer. In Split each slot can run its own mode; on a duplex hat one mode runs, with one target per timeslot, and **Stop** stops it for both tiles. Other modes on a duplex hat (YSF, NXDN, P25 and so on) get one tile.
+- On an MMDVM hat in DMR mode there is one tile per timeslot, **TS1** and **TS2**, in Split and in Duplex while a DMR mode runs on both slots. A tile shows that slot's own target and call timer. In Split each slot can run its own mode; on a duplex hat one mode runs, with one target per timeslot, and **Stop** stops it for both tiles. Other modes on a duplex hat (YSF, NXDN, P25 and so on) get one tile.
 - **Pinned**: your pinned favorites of every mode, under the tiles. The linked one has a green dot and a blue border, and so does a pin a background mode is tuned to; the dot pulses red while the node transmits a call on it (a background mode's pin: while a call is heard on it). On a phone the buttons sit two to a row, on a computer as many as fit, and more pins wrap onto further rows (the row never scrolls sideways). Every pin has a dot like a favorite (see [Favorite dots](#asl-allstarlink)). One tap connects it; in Split a tap asks which timeslot, unless the mode already runs on one. With two or more pins, **Re-order** at the right of the Pinned line lets you put them in your own order, across modes: drag a pin by its handle (or focus the handle and press the arrow keys), then press **Done** to save, or **Cancel** to keep the old order. A newly pinned favorite goes to the end.
 - **Last heard**: a history of the stations heard, newest first: callsign, name and place (city, region and country; a US state spelled out), the target, the mode and how long ago. Past calls are listed one after another; it is not a list of live calls. A switch above the list chooses **Active mode** (the default: only the calls of the mode you are using; in Split, the modes on the two slots) or **All modes** (background modes too); the browser remembers the choice. The list shows the 25 latest calls; **Show more** under it adds 25 more, back to the last 200 the node keeps (the list starts empty after the node restarts). Press a callsign for the caller details. Next to it the past-QSO badge shows how many QSOs you logged with that call and opens them, and on a computer **Log QSO** starts a QSO (on a phone, the caller details have both).
 
@@ -229,8 +229,8 @@ What you hear:
 
 - the audio that goes to the radio: the network's callers, tones and your station ID;
 - the return of a parrot (YSF reflector 22022, the DMR echo talkgroup, **nodespot**'s own Parrot mode, on a hat too), which goes to your radio like any other call. Your own transmissions are not played;
-- on a DMR hat, the calls of BrandMeister, TGIF, YSF and NXDN, which the node decodes first (see below);
-- on a P25 hat, the calls of P25, with no vocoder.
+- with the hat in DMR mode, the calls of BrandMeister, TGIF, YSF and NXDN, which the node decodes first (see below);
+- with the hat in P25 mode, the calls of P25, with no vocoder.
 
 A few things to know:
 
@@ -251,7 +251,7 @@ A few things to know:
 
 #### The vocoder warning
 
-BrandMeister, TGIF, YSF and NXDN calls on a DMR hat can only be played when the [software AMBE vocoder](#the-software-ambe-vocoder) is installed. Without it, the speaker shows a small yellow **warning triangle**. Press it for a note, "Digital voice can't be played without the vocoder", with an **Install the vocoder** button. Press the button and wait for the install to finish, as described in [The software AMBE vocoder](#the-software-ambe-vocoder). On a 32-bit system, where the vocoder cannot be installed, the warning has no install button. Analog and bridged audio (ASL, EchoLink and so on) needs no decoding and still plays.
+With an MMDVM hat in DMR mode, BrandMeister, TGIF, YSF and NXDN calls can only be played when the [software AMBE vocoder](#the-software-ambe-vocoder) is installed. Without it, the speaker shows a small yellow **warning triangle**. Press it for a note, "Digital voice can't be played without the vocoder", with an **Install the vocoder** button. Press the button and wait for the install to finish, as described in [The software AMBE vocoder](#the-software-ambe-vocoder). On a 32-bit system, where the vocoder cannot be installed, the warning has no install button. Analog and bridged audio (ASL, EchoLink and so on) needs no decoding and still plays.
 
 ![The vocoder warning on a hat tile, with its Install the vocoder button](images/manual/listen-vocoder-missing.png)
 
@@ -261,7 +261,7 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 
 You can talk to the network from the Dashboard with the microphone of your computer or phone. Every radio tile has a **microphone button** next to the speaker button. It sends your voice to the mode the tile is linked to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign.
 
-**It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air. The one exception is **nodespot**'s own **Parrot** mode: it records what you say from the browser and plays it back after its playback delay, on the radio and in Listen, so you can test the whole chain without a network. On a DMR hat this needs the [software AMBE vocoder](#the-software-ambe-vocoder).
+**It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air. The one exception is **nodespot**'s own **Parrot** mode: it records what you say from the browser and plays it back after its playback delay, on the radio and in Listen, so you can test the whole chain without a network. On an MMDVM hat in DMR mode this needs the [software AMBE vocoder](#the-software-ambe-vocoder).
 
 #### Turn it on
 
@@ -426,13 +426,13 @@ On an analog radio, the Listen step plays one sample for each kind of network, a
 
 On an MMDVM hat with a DMR radio, the test has the same steps: Set volume, Listen, Talk, Results and Summary. The node sends the sample to your radio as a DMR call, through the software vocoder, so it needs the software vocoder, a hat that transmits (the callsign, DMR ID and frequencies set, **RF power** above 0, and no restore hold), the station's DMR ID, a quiet slot and the leveler on; if one is missing, the card says which. While the sample plays, network calls on that slot are held back. Listen sets the leveler's **Target loudness** and the **Radio volume**. Too quiet raises the target loudness, up to -30 dBov. Too loud lowers the target loudness back to -38 dBov (the default), then lowers the Radio volume. When the node cannot go any further, the card asks you to turn your radio's own volume up or down a little.
 
-![Guided test on a DMR hat, Listen](images/manual/audio-hat-test-listen.png)
+![Guided test on an MMDVM hat in DMR mode, Listen](images/manual/audio-hat-test-listen.png)
 
 In Talk the node switches to the Parrot, so nothing you say goes to a network, and measures each of your calls on the hat; a call with less than 2 seconds of speech does not count. After three good calls, Results show how loud your radio is and the **Outgoing level** the test would set. If you are more than 6 dB off, the card advises you to change the radio's mic gain one step; press **Talk again** after you do.
 
-![Guided test on a DMR hat, Talk](images/manual/audio-hat-test-talk.png)
+![Guided test on an MMDVM hat in DMR mode, Talk](images/manual/audio-hat-test-talk.png)
 
-![Guided test on a DMR hat, Results](images/manual/audio-hat-test-results.png)
+![Guided test on an MMDVM hat in DMR mode, Results](images/manual/audio-hat-test-results.png)
 
 The Summary shows three settings: the target loudness, the Radio volume and the outgoing level. **Apply** saves all three in one step; one **Undo** puts all three back. The separate outgoing level test of earlier versions is gone: this test sets the outgoing level. When the test ends, the node goes back to the mode you were on.
 
@@ -463,14 +463,14 @@ then copy `levelcheck.pcm` to `/etc/nodespot/prompts/`. The node brings the samp
 
 **With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your own radio for BrandMeister, TGIF, Beacon, DMR+, YSF or NXDN. The Audio page has no sound chip card then. It has the guided test at the top (above), and the **Radio level check** under **Last transmission**. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise your radio's mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. The check needs the software AMBE vocoder. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check judges your own transmissions against its own fixed **Check target**, -38 dBov, which does not follow the Target loudness below.
 
-**Leveling the network calls you hear.** With **Level incoming network calls** on, the node evens out the BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN stations it sends to your radio (ASL, EchoLink, P25 and M17 are leveled by the audio settings before they reach the hat). On a P25 hat it evens out the P25 calls instead. The leveler needs the software vocoder, except on a P25 hat; without it the switch is grayed out with "Needs the software vocoder." and calls go to your radio as they came. The leveler cuts a loud station by up to 24 dB and raises a quiet one by at most 6 dB, and it skips your own calls, parrots and the echo talkgroup. If the vocoder fails during a call, that call is sent as it came, not leveled, and the card says "Leveler: the vocoder failed, the last call was not leveled" until a later call is leveled or 10 minutes pass.
+**Leveling the network calls you hear.** With **Level incoming network calls** on, the node evens out the BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN stations it sends to your radio (ASL, EchoLink, P25 and M17 are leveled by the audio settings before they reach the hat). With the hat in P25 mode it evens out the P25 calls instead. The leveler needs the software vocoder, except in P25 mode; without it the switch is grayed out with "Needs the software vocoder." and calls go to your radio as they came. The leveler cuts a loud station by up to 24 dB and raises a quiet one by at most 6 dB, and it skips your own calls, parrots and the echo talkgroup. If the vocoder fails during a call, that call is sent as it came, not leveled, and the card says "Leveler: the vocoder failed, the last call was not leveled" until a later call is leveled or 10 minutes pass.
 
 ![Audio, network on your radio, with the hat leveler](images/manual/audio-hat-leveler.png)
 
 - **Target loudness** (from -44 to -30 dBov, -38 by default) is how loud the leveler makes each call. Louder makes your radio louder, but loud stations get limited harder. It is grayed out while the leveler is off or the software vocoder is missing, and a change applies from the next call.
 - **Play sample** sends the guided test's sample to your radio as a DMR call, at the target loudness and Radio volume you have now, so you can hear the effect. It is grayed out, with the reason shown, when the software vocoder is missing, transmit is not allowed, or the slot is busy.
 - **Remember each station's level** (the station memory) remembers how loud each station is, not the correction it used, so a new target applies to every remembered station at once. A station the node has not heard before is held until about a second of its speech has been decoded, so its first words already play at the right level; the call then plays that much later, at its normal pace. A station the node knows starts at once at its remembered level. A change in the middle of a call is eased in, and a sudden loud word is cut at once.
-- **Radio volume (all modes)**, at the top of **Network on your radio**, is the one knob: set your radio's own volume to about half, then set this once so it sounds right. It works on a DMR or P25 hat, not on YSF or NXDN. The row of ASL, EchoLink, P25 and M17 below it is only a small adjustment, 0 by default, which sounds even with DMR and YSF. **Level details** in **Advanced** shows what the leveler aims at.
+- **Radio volume (all modes)**, at the top of **Network on your radio**, is the one knob: set your radio's own volume to about half, then set this once so it sounds right. It works with the hat in DMR or P25 mode, not in YSF or NXDN mode. The row of ASL, EchoLink, P25 and M17 below it is only a small adjustment, 0 by default, which sounds even with DMR and YSF. **Level details** in **Advanced** shows what the leveler aims at.
 
 **Speech gate.** A leveled call goes on the air at the caller's first word: the silence before it and after the last word is not sent, and the radio is not keyed until there is speech. A call with no speech at all never keys your radio (Last heard lists it as "no audio"). Pauses between words are kept.
 
@@ -579,9 +579,9 @@ The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly
 
 - **Hat mode:** the kind of radio you use: **DMR**, **YSF**, **NXDN** or **P25**. The hat runs one of them at a time and both receives and transmits in it. Next to it are the settings of that mode: the **NXDN RAN** (NXDN), the **P25 NAC (hex)** (P25, as your radio shows it, usually 293) and the mode's own receive offset (see "Receive offset" below). See [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
 - **Experimental modes** is greyed out: no hat mode needs it now. It is there for D-Star, which is not available on a hat yet.
-- **Timeslots** (in the **Interface** card, with a DMR hat): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other hat modes don't show it.
+- **Timeslots** (in the **Interface** card, with the hat in DMR mode): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other hat modes don't show it.
 - **Transmit:** the hat sends network calls to your radio, in every hat mode, once the station callsign and DMR ID and the receive and transmit frequencies are set. **RF power** 0 makes the hat listen only; empty is 100. After a backup is restored the hat only listens until you check the frequencies and press **Save** in the **Channel** card; the modem card says so. The modem card also says why a hat is not transmitting. Test into a dummy load at low power first, and only transmit where your license allows.
-- **Source ID on the air for non-DMR callers** (DMR hat only): the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**. Some radios show 0 or a blank, so test it on your radio. Saved with the Radio card; the setting itself is `station.fallbackId`.
+- **Source ID on the air for non-DMR callers** (hat in DMR mode only): the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**. Some radios show 0 or a blank, so test it on your radio. Saved with the Radio card; the setting itself is `station.fallbackId`.
 - **CW ID on the hat:** off by default; applies at once. The modem sends your callsign in Morse after the hat transmits, within the station ID interval (10 minutes if none is set), in a quiet moment and never in the middle of a call, and once more when activity ends. A DMR radio does not decode it; it is for station identification. It does not follow the analog **Identify the station** switch, and only runs while the hat transmits (see **Transmit**). **CW ID level** (shown while the switch is on; 0 to 100 percent, default 50) sets the Morse tone's level; saving a change reopens the modem.
 - **Advanced timing** (open it under the hat settings; both apply at once, without a restart):
   - **Gap between calls (ms):** 300 by default, 0 to 2000 in steps of 50. The pause before a call that waits behind another one on the same slot. Some radios keep the previous caller on screen without it.
@@ -640,7 +640,7 @@ With a YSF, NXDN or P25 radio, set **Hat mode** to its kind. These hat modes run
 
 **What you can reach.** Every mode except D-Star:
 
-| Mode | YSF hat | NXDN hat | P25 hat |
+| Mode | Hat in YSF mode | Hat in NXDN mode | Hat in P25 mode |
 | --- | --- | --- | --- |
 | BrandMeister, TGIF, Beacon, DMR+ | yes | yes | needs the vocoder |
 | YSF | yes | yes | needs the vocoder |
@@ -649,7 +649,7 @@ With a YSF, NXDN or P25 radio, set **Hat mode** to its kind. These hat modes run
 | M17 | needs the vocoder | needs the vocoder | yes |
 | ASL, EchoLink | needs the vocoder | needs the vocoder | yes |
 
-"The vocoder" is the [software AMBE vocoder](#the-software-ambe-vocoder). Where the two voice formats differ, the voice is converted and loses some quality. DMR networks from a YSF hat were tried on the air; from NXDN and P25 hats the other modes were not.
+"The vocoder" is the [software AMBE vocoder](#the-software-ambe-vocoder). Where the two voice formats differ, the voice is converted and loses some quality. DMR networks were tried on the air with the hat in YSF mode; with the hat in NXDN or P25 mode the other modes were not.
 
 **Dialing from the radio.** An NXDN or P25 radio links a target with a group call to its number, as a DMR radio does (see [The DMR dial plan](#the-dmr-dial-plan)); a group call to the unlink talkgroup (4000) unlinks. It cannot switch modes: use the web app or a schedule. NXDN and P25 talkgroups end at 65535; a call on a larger one arrives on the talk-through talkgroup (7), and you answer on that. An NXDN radio's calls on a DMR network go out on the talkgroup you dialed, and link nothing.
 
@@ -659,9 +659,9 @@ With a YSF, NXDN or P25 radio, set **Hat mode** to its kind. These hat modes run
 - `04000`, or **Disconnect** on the radio, unlinks;
 - any other number links that reflector, talkgroup or node in the active mode.
 
-The radio's room list has the favorites of the active mode first, then the modes, then the mode's own list. A favorite with a number over 99999 gets a room number from 80000 up, shown in the list. The settings are in the **Wires-X dial plan** card on **Settings, Station, Radio**, which a YSF hat shows in place of the DMR dial plan.
+The radio's room list has the favorites of the active mode first, then the modes, then the mode's own list. A favorite with a number over 99999 gets a room number from 80000 up, shown in the list. The settings are in the **Wires-X dial plan** card on **Settings, Station, Radio**, which is there in YSF mode in place of the DMR dial plan.
 
-![The Wires-X dial plan card of a YSF hat](images/manual/wiresx-card.png)
+![The Wires-X dial plan card with the hat in YSF mode](images/manual/wiresx-card.png)
 
 **Not linked (YSF).** When you transmit with nothing linked, the Dashboard tile turns amber and, with the vocoder installed, the node says "Not linked, transmission was not sent" about 1.5 seconds after you unkey.
 
@@ -689,7 +689,7 @@ It asks to stop the node while it runs and shows the live bit errors while you c
 
 #### Signal quality (BER and loss)
 
-With a DMR hat the node measures how well the hat hears each radio, like Pi-Star does (in the other hat modes only the receive tuner measures it):
+With the hat in DMR mode the node measures how well the hat hears each radio, like Pi-Star does (in the other hat modes only the receive tuner measures it):
 
 - **BER** (bit error rate) is the share of bits the radio's error correction had to fix. Under 1 % is good; a few percent is audible; above that the audio breaks up.
 - **Loss** is the share of voice bursts that were missing or too damaged to use.
@@ -711,7 +711,7 @@ DMR carries voice in a format called AMBE. When the hat is on DMR and you use Br
 
 #### The DMR dial plan
 
-A DMR radio changes the node's mode and target by dialing. The numbers are in the **DMR dial plan** card on **Settings, Station, Radio** (it appears when the hat is on DMR; a YSF hat shows the **Wires-X dial plan** card instead).
+A DMR radio changes the node's mode and target by dialing. The numbers are in the **DMR dial plan** card on **Settings, Station, Radio** (it appears when the hat is on DMR; in YSF mode the **Wires-X dial plan** card is there instead).
 
 ![The DMR dial plan card](images/manual/dialplan-card.png)
 
@@ -1116,7 +1116,7 @@ Both radio kinds can speak the new mode's name on the air when the mode changes.
 
 Link announcements are for **analog (sound-chip) radios only**. On an MMDVM hat they never play (the radio's display shows the talkgroup), and a mode switch or a schedule says the mode name only, as before. On an analog radio it plays after a **DTMF** dial or unlink and after a **schedule** links or unlinks. It does not play after **Connect** or **Disconnect** in the web page. When a DTMF mode switch or a schedule also connects to the target the mode remembers, you hear the mode name, a short pause and then the link, as one clip ("YSF", "linked to reflector 1 2 3 4 5"). The node says the link only once it is up, and waits up to 10 seconds for it; if it fails, you hear the mode name only. A target that cannot be said, such as a reflector with a name instead of a number, is skipped. The same rules as the mode name apply: it waits for a free channel, never cuts into a call and is skipped if the channel stays busy.
 
-**Nothing linked.** On an analog radio and on a YSF hat the same setting makes the node say "Not linked, transmission was not sent" after you transmit with nothing linked (see [Where your transmissions go](#where-your-transmissions-go)).
+**Nothing linked.** On an analog radio and on an MMDVM hat in YSF mode the same setting makes the node say "Not linked, transmission was not sent" after you transmit with nothing linked (see [Where your transmissions go](#where-your-transmissions-go)).
 
 **Turn it on or off.** Go to **Settings, Station, Radio**. The checkbox **Announce mode changes** is in the **DMR dial plan** card (MMDVM hat) or the **Switch modes from the radio** card (analog radio). It is on by default. Press **Save** after you change it.
 

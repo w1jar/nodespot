@@ -36,7 +36,7 @@ import (
 // Codes of a Play sample blocker (TuneBlocker.Code), also used by the guided
 // Listen test of a hat.
 const (
-	HatSampleNoHat   = "no-hat"  // not a DMR hat
+	HatSampleNoHat   = "no-hat"  // no MMDVM hat in DMR mode
 	HatSampleVocoder = "vocoder" // the software vocoder is missing
 	HatSampleTX      = "tx"      // the hat does not transmit (see HatSampleTXMsg)
 	HatSampleBusy    = "busy"    // the slot has a call, or the sample is playing
@@ -46,7 +46,7 @@ const (
 
 // Messages of the blockers.
 const (
-	HatSampleNoHatMsg   = "Play sample needs a DMR hat."
+	HatSampleNoHatMsg   = "Play sample needs an MMDVM hat in DMR mode."
 	HatSampleVocoderMsg = "Needs the software vocoder."
 	HatSampleBusyMsg    = "The slot is busy with a call. Try again when it is quiet."
 	HatSamplePlayingMsg = "The sample is already playing."

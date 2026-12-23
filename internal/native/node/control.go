@@ -417,7 +417,7 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 	case OpHatForget:
 		h := e.HatForget()
 		if h == nil {
-			return nil, errors.New("this node has no DMR hat")
+			return nil, errors.New("this node has no MMDVM hat")
 		}
 		return *h, nil
 	case OpHatSample:
@@ -428,7 +428,7 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		if e.hatLvl == nil {
-			return nil, errors.New("this node has no DMR hat")
+			return nil, errors.New("this node has no MMDVM hat")
 		}
 		var h *HatLevel
 		var err error

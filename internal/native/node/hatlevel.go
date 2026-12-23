@@ -1405,13 +1405,13 @@ func (m *hatMeter) snapshot() HatLevel {
 
 // ---- Engine ----
 
-// HatTuneMessage is why the guided test does not run on a YSF or NXDN
-// hat: its sample is a DMR call.
-const HatTuneMessage = "The guided test plays its sample as a DMR call, so it needs a DMR hat. Use the radio level check instead: key up and talk, and the node tells you whether to change your radio's mic gain."
+// HatTuneMessage is why the guided test does not run with the hat in
+// YSF or NXDN mode: its sample is a DMR call.
+const HatTuneMessage = "The guided test plays its sample as a DMR call, so it needs the MMDVM hat in DMR mode. Use the radio level check instead: key up and talk, and the node tells you whether to change your radio's mic gain."
 
-// HatTuneP25Message is HatTuneMessage on a P25 hat, which has no radio level
+// HatTuneP25Message is HatTuneMessage in P25 mode, which has no radio level
 // check either.
-const HatTuneP25Message = "The guided test plays its sample as a DMR call, so it needs a DMR hat."
+const HatTuneP25Message = "The guided test plays its sample as a DMR call, so it needs the MMDVM hat in DMR mode."
 
 // initHatMeter links the meter to the RF endpoint. Called from New.
 func (e *Engine) initHatMeter() {
@@ -1548,7 +1548,7 @@ func (e *Engine) hatTrendLocked() string {
 }
 
 // HatForget empties the leveler's station memory and returns the check's
-// state; nil when the node has no DMR, YSF, NXDN or P25 hat.
+// state; nil when the node has no MMDVM hat.
 func (e *Engine) HatForget() *HatLevel {
 	if e.hatLvl == nil {
 		return nil

@@ -886,13 +886,13 @@ export function mockApi(): Plugin {
           return json(res, 200, radioLevels());
         }
         if (p === '/radio/hat/sample' && (m === 'POST' || m === 'DELETE')) {
-          if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
+          if (!hat) return err(res, 404, 'this node has no MMDVM hat', 'node_error');
           if (m === 'POST') { const b = hatSampleBlocker(); if (b) return err(res, 409, `node: ${b.message}`, 'node_refused'); hatSampleUntil = now() + 4e3; }
           else hatSampleUntil = 0;
           pushNode(); return json(res, 200, (inputLevel() as { hat?: unknown }).hat);
         }
         if (p === '/radio/hat/leveler/forget' && m === 'POST') {
-          if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
+          if (!hat) return err(res, 404, 'this node has no MMDVM hat', 'node_error');
           hatMemory = 0; pushNode(); return json(res, 200, (inputLevel() as { hat?: unknown }).hat);
         }
         if (p === '/radio/tuning/dismiss' && m === 'POST') {
