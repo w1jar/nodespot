@@ -3,7 +3,7 @@
   // while a handheld transmits, and suggests the offset with the lowest BER. In this mode the hat only receives.
   import { api, lostConnection } from '../../lib/api';
   import { toast, toastError } from '../../lib/toast.svelte';
-  import { RXTUNE_CONFIRM, RXTUNE_INTRO, berText, chartOf, mhzText, offsetText, closeText, progressPct, progressText, resultLine, stateText } from '../../lib/rxtune';
+  import { RXTUNE_CONFIRM, berText, chartOf, edgeText, introText, mhzText, offsetText, closeText, progressPct, progressText, resultLine, setupText, stateText } from '../../lib/rxtune';
   import type { RXTune } from '../../lib/types';
   import Confirm from '../Confirm.svelte';
 
@@ -47,6 +47,7 @@
   const chart = $derived(t?.points?.length ? chartOf(t.points, t.savedHz, t.result?.offsetHz) : null);
   const closes = $derived(closeText(t?.until, nowMs));
   const r = $derived(t?.result);
+  const setup = $derived(t ? setupText(t) : null);
 </script>
 
 <div class="rounded-md border border-line p-3 text-sm" data-testid="rxtune">
@@ -57,7 +58,7 @@
   {:else if trans === 'back'}
     <p class="mt-1 text-muted" role="status" data-testid="rxtune-wait">The node restarts back to normal. This takes a few seconds…</p>
   {:else if !t?.active}
-    <p class="mt-1 text-xs text-muted">{RXTUNE_INTRO}</p>
+    <p class="mt-1 text-xs text-muted">{introText(t?.mode)}</p>
     {#if t?.unavailable}
       <p class="mt-2 text-xs text-warn" data-testid="rxtune-unavailable">{t.unavailable}</p>
     {:else if t}
@@ -65,8 +66,8 @@
     {/if}
   {:else}
     <p class="mt-1 text-xs text-muted">The hat only receives now, and the node's modes do not use it.{closes && (t.state === 'done' || t.state === 'failed') ? ` ${closes}.` : ''}</p>
-    {#if t.rxFreqHz && t.state !== 'done' && t.state !== 'failed'}
-      <p class="mt-2" data-testid="rxtune-setup">Key a DMR handheld once on a simplex channel on <b class="font-mono">{mhzText(t.rxFreqHz)}</b> with color code <b>{t.colorCode}</b>, near the hat.</p>
+    {#if setup && t.rxFreqHz && t.state !== 'done' && t.state !== 'failed'}
+      <p class="mt-2" data-testid="rxtune-setup">{setup.before} <b class="font-mono">{mhzText(t.rxFreqHz)}</b> {setup.after}</p>
     {/if}
     {#if text && t.state !== 'done'}
       <p class="mt-2 flex flex-wrap items-center gap-2" role="status" data-testid="rxtune-state" class:text-danger={t.state === 'failed'}>
@@ -115,9 +116,9 @@
       <p class="mt-2 text-lg font-semibold text-ok" role="status" data-testid="rxtune-done">{text}</p>
     {/if}
     {#if t.state === 'done' && r}
-      <p class="mt-2 font-medium" data-testid="rxtune-result">{resultLine(r, t.savedHz)}</p>
+      <p class="mt-2 font-medium" data-testid="rxtune-result">{resultLine(r, t.savedHz, t.mode)}</p>
       {#if r.flat}<p class="mt-1 text-xs text-muted" data-testid="rxtune-flat">Every offset was equally good, so the saved one is fine.</p>{/if}
-      {#if r.edge}<p class="mt-1 text-xs text-warn" data-testid="rxtune-edge">The good range reaches the end of the search (±500 Hz), so the best offset may lie beyond it.</p>{/if}
+      {#if r.edge}<p class="mt-1 text-xs text-warn" data-testid="rxtune-edge">{edgeText(t.spanHz)}</p>{/if}
       <div class="mt-2 flex flex-wrap gap-2">
         <button type="button" class="btn btn-sm btn-accent-outline" disabled={!!busy} onclick={() => act('save', r.offsetHz)} data-testid="rxtune-save">Save {offsetText(r.offsetHz)}</button>
         <button type="button" class="btn btn-sm" disabled={!!busy} onclick={() => act('again')} data-testid="rxtune-again">Search again</button>

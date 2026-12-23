@@ -123,15 +123,15 @@ type Settings struct {
 	// status polls. SET_FREQ and SET_CONFIG are not sent, nothing is sent
 	// at shutdown, and AllowTX is forced off, so the modem never keys up.
 	DetectOnly bool
-	// RXOnly receives DMR in simplex and never transmits: SET_FREQ with RF
-	// power 0, SET_CONFIG in simplex with DMR only, SET_MODE DMR. AllowTX is
+	// RXOnly receives in simplex and never transmits: SET_FREQ with RF
+	// power 0, SET_CONFIG in simplex with only the hat's mode (Hat), SET_MODE to it. AllowTX is
 	// forced off, Modem.Duplex is forced off (a duplex modem hears nothing
 	// from a radio until it transmits), and a write filter drops every
-	// DMR_DATA, DMR_START and DMR_SHORTLC frame, so no transmit byte ever
+	// voice, DMR_START and DMR_SHORTLC frame, so no transmit byte ever
 	// reaches the port, whatever calls the driver gets.
 	RXOnly bool
-	// RXMonitor, when set, sees every received DMR burst (with the bit
-	// errors the FEC corrected), call start, call end and DMR_LOST, for
+	// RXMonitor, when set, sees every received air frame (with the bit
+	// errors the FEC corrected), call start, call end and lost signal, for
 	// tools such as the RX offset calibration. It is called with the
 	// driver's receive lock held, so it must return quickly and never call
 	// back into the driver. It changes nothing about how calls are handled.
@@ -2197,7 +2197,8 @@ func (d *Driver) onRX(f Frame) {
 	}
 	r.q.burst(ft, v, res.FECErrors, now)
 	r.last = now
-	d.monitor(RXEvent{Kind: RXBurst, Slot: d.slotNumber(i), Time: now, Voice: res.HasVoice, FECErrors: res.FECErrors})
+	d.monitor(RXEvent{Kind: RXBurst, Slot: d.slotNumber(i), Time: now, Voice: res.HasVoice,
+		FECErrors: res.FECErrors, FECBits: voiceBits(res.HasVoice)})
 	if res.LCValid {
 		if r.active && (res.LC.Src != r.lc.Src || res.LC.Dst != r.lc.Dst || res.LC.FLCO != r.lc.FLCO) {
 			d.endRXLocked(i)

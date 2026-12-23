@@ -20,6 +20,10 @@ type hatOut interface {
 	// keeps its number and voice, and no new header goes to the network.
 	identify(h network.CallHeader)
 	voice(data []byte)
+	// heard reports one received air frame to the RX monitor, whether or
+	// not a call is open: errs bit errors corrected in the bits bits the
+	// voice FEC protects in it (0 bits: no voice).
+	heard(errs, bits int)
 	// command reports a Wires-X command the open call carried (YSF).
 	command(r wiresx.Request)
 	end()

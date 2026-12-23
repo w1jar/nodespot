@@ -9,6 +9,9 @@ import (
 	"math"
 	"os"
 	"os/signal"
+	"slices"
+	"strconv"
+	"strings"
 	"syscall"
 
 	"golang.org/x/term"
@@ -19,10 +22,11 @@ import (
 )
 
 const calibrateUsage = `usage: sudo nodespot-node calibrate [-sweep] [-from -2000 -to 2000 -step 250] [-config path] [-dev port] [-yes]
-       sudo nodespot-node calibrate -rxfreq 433500000 [-txfreq Hz] [-offset Hz] [-cc 1] [-baud 115200] [-dev /dev/serial0] [-sweep ...]
+       sudo nodespot-node calibrate -rxfreq 433500000 [-mode dmr|ysf|nxdn|p25] [-txfreq Hz] [-offset Hz] [-cc 1] [-nac 293] [-baud 115200] [-dev /dev/serial0] [-sweep ...]
 
-Finds the receive offset (rxOffsetHz) that gives the fewest bit errors on a
-DMR call from a handheld. It stops nodespot-node while it runs (the node
+Finds the receive offset that gives the fewest bit errors on a call from a
+handheld, in the mode the hat runs (Hat mode in Settings > Station > Radio:
+DMR, YSF, NXDN or P25), and saves it for that mode only. It stops nodespot-node while it runs (the node
 holds the serial port) and starts it again on the way out. It only receives:
 RF power is 0 and nothing is ever transmitted.
 
@@ -47,6 +51,8 @@ func runCalibrate(args []string, in io.Reader, out, stderr io.Writer) int {
 	rxFreq := fs.Uint64("rxfreq", 0, "standalone: receive frequency in Hz; no config is read, nothing is saved")
 	txFreq := fs.Uint64("txfreq", 0, "standalone: transmit frequency in Hz (default: -rxfreq)")
 	offset := fs.Int("offset", 0, "standalone: starting RX offset in Hz")
+	mode := fs.String("mode", node.HatDMR, "standalone: hat mode, dmr, ysf, nxdn or p25")
+	nac := fs.String("nac", fmt.Sprintf("%X", node.DefaultP25NAC), "standalone: P25 network access code, hex")
 	cc := fs.Int("cc", 1, "standalone: DMR color code")
 	baud := fs.Int("baud", 115200, "standalone: serial baud rate")
 	sweep := fs.Bool("sweep", false, "sweep a range of offsets instead of the live display")
@@ -72,9 +78,19 @@ func runCalibrate(args []string, in io.Reader, out, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "-cc must be 0 to 15")
 			return 2
 		}
-		sa = &calib.Standalone{RXFreq: uint32(*rxFreq), TXFreq: uint32(*txFreq), Offset: *offset, ColorCode: *cc, Baud: *baud}
+		if !slices.Contains(node.HatModes, *mode) {
+			fmt.Fprintf(stderr, "-mode must be one of %s\n", strings.Join(node.HatModes, ", "))
+			return 2
+		}
+		n, err := strconv.ParseUint(*nac, 16, 12)
+		if err != nil {
+			fmt.Fprintln(stderr, "-nac must be hex, 0 to FFF")
+			return 2
+		}
+		sa = &calib.Standalone{RXFreq: uint32(*rxFreq), TXFreq: uint32(*txFreq), Offset: *offset,
+			Hat: *mode, ColorCode: *cc, P25NAC: int(n), Baud: *baud}
 	} else {
-		for _, n := range []string{"txfreq", "offset", "cc", "baud"} {
+		for _, n := range []string{"mode", "txfreq", "offset", "cc", "nac", "baud"} {
 			set := false
 			fs.Visit(func(f *flag.Flag) { set = set || f.Name == n })
 			if set {

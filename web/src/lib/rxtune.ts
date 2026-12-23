@@ -1,8 +1,31 @@
 // The receive tuner (Settings > Radio > MMDVM modem): the node retunes the hat's receive offset by itself while a
 // handheld transmits, and suggests the offset with the lowest BER. Pure helpers for the panel.
+import { hatModeOf } from './mmdvm.ts';
 import type { RXTune, RXTunePoint } from './types';
 
-export const RXTUNE_INTRO = "Finds the hat's receive offset automatically: key a handheld once and hold PTT until it says done, about 50 seconds.";
+/** What the tuner does, for the hat mode it would tune. */
+export function introText(mode: string | undefined): string {
+  const m = hatModeOf(mode).label;
+  return `Finds the hat's ${m} receive offset automatically: key ${article(m)} ${m} handheld once and hold PTT until it says done, about 50 seconds. To tune another mode, save that hat mode first.`;
+}
+
+/** "a DMR", "an NXDN". */
+const article = (label: string) => (label === 'NXDN' ? 'an' : 'a');
+
+/** How to key the handheld: "Key a DMR handheld once on a simplex channel on " + frequency + the rest. */
+export function setupText(t: Pick<RXTune, 'mode' | 'colorCode' | 'p25Nac'>): { before: string; after: string } {
+  const h = hatModeOf(t.mode);
+  const nac = t.p25Nac ?? 0x293;
+  const how = { dmr: `with color code ${t.colorCode}`, ysf: 'with any DG-ID', nxdn: 'with any RAN',
+    p25: nac === 0xf7e ? 'with any NAC' : `with NAC ${nac.toString(16).toUpperCase().padStart(3, '0')}` }[h.value];
+  return { before: `Key ${article(h.label)} ${h.label} handheld once on a simplex channel on`, after: `${how}, near the hat.` };
+}
+
+/** The warning of a result at the end of the search range. */
+export function edgeText(spanHz: number | undefined): string {
+  return `The good range reaches the end of the search (±${(spanHz ?? 500).toLocaleString('en-US')} Hz), so the best offset may lie beyond it.`;
+}
+
 export const RXTUNE_CONFIRM = 'The node restarts and stops its modes for a few minutes while the hat is tuned. The hat only receives, it never transmits. Start?';
 
 /** Frequency in Hz as MHz with up to 6 decimals, at least 4 ("438.0125 MHz"). */
@@ -58,8 +81,8 @@ export function closeText(until: string | undefined, nowMs: number): string {
 }
 
 /** The suggestion line of the result. */
-export function resultLine(r: NonNullable<RXTune['result']>, savedHz: number): string {
-  return `Suggested offset: ${offsetText(r.offsetHz)} (good range ${offsetText(r.loHz)} to ${offsetText(r.hiHz)}; was ${offsetText(savedHz)})`;
+export function resultLine(r: NonNullable<RXTune['result']>, savedHz: number, mode?: string): string {
+  return `Suggested ${hatModeOf(mode).label} offset: ${offsetText(r.offsetHz)} (good range ${offsetText(r.loHz)} to ${offsetText(r.hiHz)}; was ${offsetText(savedHz)})`;
 }
 
 export interface ChartDot { x: number; y: number; deaf: boolean; offsetHz: number; ber: number }

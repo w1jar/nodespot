@@ -11,7 +11,7 @@ Release notes are taken from the section of the tag being released
 - YSF hat: link, unlink and switch modes from the radio's Wires-X menu
 - YSF hat: a "Not linked" notice when you transmit with nothing linked
 - YSF: V/D mode 1 calls are received
-- MMDVM hat: a receive offset for each hat mode
+- MMDVM hat: a receive offset for each hat mode, and the receive tuner finds it in DMR, YSF, NXDN and P25
 - Parrot on YSF, NXDN and P25 hats
 - D-Star mode (experimental): XRF, XLX, DCS and REF reflectors, with voice in the browser through an AMBE-3000 chip
 - AMBE-3000 chip in place of the software vocoder (experimental): a USB stick or an AMBEserver
@@ -20,6 +20,8 @@ Release notes are taken from the section of the tag being released
 ### Changed
 
 - The "MMDVM hat (DMR mode only)" radio interface is now "MMDVM hat"
+- MMDVM hat: the receive offset you had is now the DMR receive offset; the other modes start at 0
+- MMDVM hat: the transmit offset is gone; the hat transmits exactly on the transmit frequency
 - The P25 NAC is typed in hex, as on radios (293, not 659)
 - Parrot on an MMDVM hat always plays back what the radio sent
 - Nextion, N5NZZ layout: D-Star, YSF, P25, NXDN and M17 calls show the destination and the caller's first name, city, state and country

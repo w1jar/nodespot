@@ -86,8 +86,9 @@ func halfKinds(l air.LICH) (isVoice [2]bool) {
 }
 
 // rfToPayload turns a received 48-byte frame into the 33-byte payload.
-// ok is false when the sync word or the LICH is wrong.
-func rfToPayload(rf []byte) (p [air.PayloadLen]byte, ok bool) {
+// ok is false when the sync word or the LICH is wrong. errs counts the bit
+// errors the voice FEC corrected, of the bits it protects in the frame.
+func rfToPayload(rf []byte) (p [air.PayloadLen]byte, errs, bits int, ok bool) {
 	fr := append([]byte(nil), rf...)
 	air.Scramble(fr)
 	var fsw uint32
@@ -98,11 +99,11 @@ func rfToPayload(rf []byte) (p [air.PayloadLen]byte, ok bool) {
 		}
 	}
 	if fsw != fswWord {
-		return p, false
+		return p, 0, 0, false
 	}
 	l, lok := air.DecodeLICH(fr)
 	if !lok {
-		return p, false
+		return p, 0, 0, false
 	}
 	p[0] = byte(l)
 	if s, sok := air.DecodeSACCH(fr); sok {
@@ -122,8 +123,9 @@ func rfToPayload(rf []byte) (p [air.PayloadLen]byte, ok bool) {
 				for i := 0; i < 72; i++ {
 					setBitN(a[:], i, getBitN(fr, offs[h]+72*k+i))
 				}
-				d, _ := dmr.DecodeAMBE(a)
+				d, e := dmr.DecodeAMBE(a)
 				f[k] = d
+				errs, bits = errs+e, bits+ambeFECBits
 			}
 			pk := air.PackFrames(f[0], f[1])
 			copy(dst, pk[:])
@@ -136,7 +138,7 @@ func rfToPayload(rf []byte) (p [air.PayloadLen]byte, ok bool) {
 		}
 		copy(dst, raw[:])
 	}
-	return p, true
+	return p, errs, bits, true
 }
 
 // payloadToRF turns a payload into the 48-byte frame to transmit.
@@ -189,7 +191,7 @@ func (n *nxdnHat) rx(data []byte, lost bool, o hatOut) {
 		n.sacch.reset()
 		return
 	}
-	p, ok := rfToPayload(data)
+	p, errs, bits, ok := rfToPayload(data)
 	if !ok {
 		// A frame that does not decode may be a part of the SACCH that
 		// was lost: the parts after it are not joined to those before.
@@ -201,6 +203,7 @@ func (n *nxdnHat) rx(data []byte, lost bool, o hatOut) {
 		n.sacch.reset()
 		return
 	}
+	o.heard(errs, bits)
 	switch pr.Kind {
 	case air.KindVCall:
 		n.sacch.reset()

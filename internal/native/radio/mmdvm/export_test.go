@@ -4,6 +4,8 @@ import (
 	"io"
 	"log/slog"
 	"sync/atomic"
+
+	"github.com/w1jar/nodespot/internal/dv/nxdn"
 )
 
 // TXCommand exposes txCommand to the tests.
@@ -19,10 +21,12 @@ func FilterWrite(w io.Writer, frames ...[]byte) int {
 }
 
 // RFToPayload and PayloadToRF expose the NXDN frame conversion to the tests.
-var (
-	RFToPayload = rfToPayload
-	PayloadToRF = payloadToRF
-)
+var PayloadToRF = payloadToRF
+
+func RFToPayload(rf []byte) ([nxdn.PayloadLen]byte, bool) {
+	p, _, _, ok := rfToPayload(rf)
+	return p, ok
+}
 
 // HatRXFrame exposes hatRXFrame to the tests.
 var HatRXFrame = hatRXFrame

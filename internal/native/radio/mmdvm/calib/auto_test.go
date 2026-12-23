@@ -159,7 +159,7 @@ func TestTuner(t *testing.T) {
 	m.SetRXErrors(&model)
 	s := calib.NewSession(fastSettings(m), freqFor, mmdvm.FreqRules{UHFOnly: true}, 0)
 	o := fastAuto(0)
-	tn := calib.NewTuner(s, o, 5*time.Second)
+	tn := calib.NewTuner(s, node.HatDMR, o, 5*time.Second)
 	defer tn.Close()
 	r := &rig{t: t, ctx: ctx, m: m, s: s}
 	k := &keyer{bursts: 400}
@@ -178,7 +178,7 @@ func TestTuner(t *testing.T) {
 		return node.RXTune{}
 	}
 	st := waitDone()
-	if st.Result == nil || st.Result.OffsetHz != 300 || st.Measured != st.Planned || len(st.Points) != st.Measured {
+	if st.Mode != node.HatDMR || st.SpanHz != 500 || st.Result == nil || st.Result.OffsetHz != 300 || st.Measured != st.Planned || len(st.Points) != st.Measured {
 		t.Fatalf("%+v", st)
 	}
 	tn.Again()
@@ -201,7 +201,7 @@ func TestTunerAgainSameRange(t *testing.T) {
 	model := autoModel
 	m.SetRXErrors(&model)
 	s := calib.NewSession(fastSettings(m), freqFor, mmdvm.FreqRules{UHFOnly: true}, -1200)
-	tn := calib.NewTuner(s, fastAuto(-1200), 5*time.Second)
+	tn := calib.NewTuner(s, node.HatDMR, fastAuto(-1200), 5*time.Second)
 	defer tn.Close()
 	r := &rig{t: t, ctx: ctx, m: m, s: s}
 	k := &keyer{bursts: 400}

@@ -421,7 +421,7 @@ export interface MMDVMConfig {
   device?: string; baud?: number; duplex?: boolean;
   /** Split timeslots on a duplex DMR hat: a different mode on each slot. Unset: Duplex (one mode on both). */
   split?: boolean;
-  rxFreqHz?: number; txFreqHz?: number; rxOffsetHz?: number; txOffsetHz?: number;
+  rxFreqHz?: number; txFreqHz?: number;
   rfPower?: number; colorCode?: number; resetGpio?: number;
   /** Set by a restore: the hat does not transmit until the radio settings are saved. The form never sends it, so a save from the Channel card clears it. */
   txHold?: boolean;
@@ -430,7 +430,7 @@ export interface MMDVMConfig {
   hatMode?: string; experimentalModes?: boolean;
   /** P25 network access code (0 to 4095, default 659) and NXDN radio access number (0 to 63, default 0). */
   p25Nac?: number; nxdnRan?: number;
-  /** The receive offset in Hz of each hat mode (unset: rxOffsetHz; 0 is no offset). */
+  /** The receive offset in Hz of each hat mode (unset: 0). */
   dmrRxOffsetHz?: number; ysfRxOffsetHz?: number; nxdnRxOffsetHz?: number; p25RxOffsetHz?: number;
   /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, at once, mid-call included. */
   voiceLevelDb?: number;
@@ -457,10 +457,12 @@ export interface RXTuneResult { offsetHz: number; loHz: number; hiHz: number; be
 /** GET/POST /api/radio/modem/rxtune: the receive tuner. ber is a fraction (0.012 = 1.2 %). */
 export interface RXTune {
   active: boolean; unavailable?: string;
+  /** The hat mode being tuned (or the one Start would tune): the offset is saved for it only. spanHz: the search runs from -spanHz to spanHz. */
+  mode?: string; spanHz?: number;
   state?: 'opening' | 'listening' | 'measuring' | 'waiting' | 'done' | 'failed';
   /** Set while the tuner checks the handheld after nothing was decoded at this offset (too far off). */
   undecodedHz?: number;
-  offsetHz: number; savedHz: number; rxFreqHz?: number; colorCode: number; measured: number; planned: number;
+  offsetHz: number; savedHz: number; rxFreqHz?: number; colorCode: number; p25Nac?: number; measured: number; planned: number;
   points?: RXTunePoint[]; liveBer?: number; keyed: boolean; result?: RXTuneResult; error?: string;
   /** RFC3339: the tuning mode ends by itself (discarded) at this time. */
   until?: string;

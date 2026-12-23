@@ -176,12 +176,10 @@ failure and record the log.
    frequency. Start the node and read the modem card and log. Expected: modem
    answers, mode YSF enabled, no NAK on SET_CONFIG or SET_MODE. A NAK means the
    mode bit or mode number is wrong.
-2. **RX offset calibration.** Key the handheld in plain YSF DN with a known
-   callsign every few seconds. Run `nodespot-node calibrate` style sweeps
-   (receive only, power 0) over the offset range, one call per step, and note the
-   offsets where the header decodes (FICH Golay OK, callsign correct). Pick the
-   centre of the working range as `ysfRxOffsetHz`. Repeat on a second frequency.
-   Record: working range width, and the callsign error rate at the centre.
+2. **RX offset calibration.** With the hat mode saved as YSF, start the receive
+   tuner (receive only, power 0) and hold PTT in plain YSF DN until it is done.
+   Save its suggestion (`ysfRxOffsetHz`). Repeat on a second frequency.
+   Record: the good range, and the callsign error rate at the suggestion.
 3. **Low and high deviation.** Receive the same call with the handheld set to
    normal deviation and then to its narrow setting (and the hat's
    `YSFLowDeviation` off, then on). Record which combination decodes cleanly. The

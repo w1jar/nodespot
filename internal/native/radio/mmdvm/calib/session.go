@@ -41,10 +41,10 @@ func (e ErrNotOpen) Error() string {
 }
 
 // NewSession builds a receive-only driver from s (RXOnly is forced on,
-// DetectOnly off, AllowTX off) at the starting offset. Nothing is opened
+// DetectOnly off, AllowTX off) at the starting offset, in the mode s.Hat. Nothing is opened
 // until Start.
 func NewSession(s mmdvm.Settings, freq FreqFunc, rules mmdvm.FreqRules, offset int) *Session {
-	c := &Session{freq: freq, rules: rules, offset: offset, T: NewTracker(offset), done: make(chan struct{})}
+	c := &Session{freq: freq, rules: rules, offset: offset, T: NewTracker(ModeOf(s.Hat), offset), done: make(chan struct{})}
 	s.RXOnly, s.DetectOnly, s.AllowTX = true, false, false
 	s.Freq = freq(offset)
 	s.Freq.Power = 0
@@ -52,6 +52,9 @@ func NewSession(s mmdvm.Settings, freq FreqFunc, rules mmdvm.FreqRules, offset i
 	c.d = mmdvm.New(s)
 	return c
 }
+
+// Mode is the mode being measured.
+func (c *Session) Mode() Mode { return c.T.mode }
 
 // Driver is the modem driver, for status.
 func (c *Session) Driver() *mmdvm.Driver { return c.d }
@@ -64,7 +67,7 @@ func (c *Session) Start(ctx context.Context, wait time.Duration) error {
 		defer close(c.done)
 		_ = c.d.Run(rctx, discard{})
 	}()
-	go func() { // ends calls that go silent without DMR_LOST
+	go func() { // ends calls that go silent without a lost signal
 		t := time.NewTicker(100 * time.Millisecond)
 		defer t.Stop()
 		for {

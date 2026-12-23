@@ -65,7 +65,7 @@ export const voiceStopDb = (stop: number): number => VOICE_STOPS[Math.min(VOICE_
 
 /** A receive offset field of one hat mode. */
 export type HatOffsetKey = 'dmrRxOffsetHz' | 'ysfRxOffsetHz' | 'nxdnRxOffsetHz' | 'p25RxOffsetHz';
-/** The modes a hat can run (D-Star is off in this version), each with its own receive offset (empty uses rxOffsetHz). */
+/** The modes a hat can run (D-Star is off in this version), each with its own receive offset (empty is 0). */
 export const MMDVM_HAT_MODES: { value: string; label: string; offset: HatOffsetKey }[] = [
   { value: 'dmr', label: 'DMR', offset: 'dmrRxOffsetHz' },
   { value: 'ysf', label: 'YSF', offset: 'ysfRxOffsetHz' },
@@ -91,10 +91,10 @@ export interface MMDVMForm {
   device: string; baud: number; duplex: boolean;
   /** Timeslots on a duplex DMR hat: false is Duplex (one mode on both slots), true is Split (a mode on each). Shown with `duplex` as one choice (timeslotMode). */
   split: boolean;
-  rxMHz: Num; txMHz: Num; rxOffsetHz: Num; txOffsetHz: Num;
+  rxMHz: Num; txMHz: Num;
   rfPower: Num; colorCode: Num; resetGpio: Num;
   hatMode: string; /** Hex digits, as radios show it. */ p25Nac: string; nxdnRan: Num;
-  /** The receive offset in each hat mode; empty uses rxOffsetHz. */
+  /** The receive offset in each hat mode; empty is 0. */
   dmrRxOffsetHz: Num; ysfRxOffsetHz: Num; nxdnRxOffsetHz: Num; p25RxOffsetHz: Num;
   /** DMR receive level in dB, -24 to 0. */
   voiceLevelDb: number;
@@ -136,7 +136,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined, modem?: Pick<ModemInfo, 'c
   const mhz = (hz?: number) => (hz ? +(hz / 1e6).toFixed(6) : '');
   return {
     device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: defaultDuplex(c?.duplex, modem), split: !!c?.split,
-    rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
+    rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz),
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', p25Nac: c?.p25Nac === undefined ? '' : c.p25Nac.toString(16).toUpperCase().padStart(3, '0'), nxdnRan: c?.nxdnRan ?? '',
     dmrRxOffsetHz: c?.dmrRxOffsetHz ?? '', ysfRxOffsetHz: c?.ysfRxOffsetHz ?? '', nxdnRxOffsetHz: c?.nxdnRxOffsetHz ?? '', p25RxOffsetHz: c?.p25RxOffsetHz ?? '',
@@ -166,14 +166,13 @@ export function mmdvmFreqError(rxHz: number, txHz: number, duplex: boolean): str
   return '';
 }
 
-/** The frequencies the node sends the modem (Hz, with the trim offsets; transmit defaults to receive), or null with no receive frequency. */
+/** The frequencies the node sends the modem (Hz, with the receive offset; transmit defaults to receive), or null with no receive frequency. */
 export function mmdvmModemFreq(f: MMDVMForm): { rx: number; tx: number } | null {
   if (blank(f.rxMHz) || !+f.rxMHz) return null;
   const rx = Math.round(+f.rxMHz * 1e6);
   const tx = !blank(f.txMHz) && +f.txMHz ? Math.round(+f.txMHz * 1e6) : rx;
-  const own = f[hatModeOf(f.hatMode).offset];
-  const rxOff = blank(own) ? f.rxOffsetHz : own;
-  return { rx: rx + (blank(rxOff) ? 0 : +rxOff), tx: tx + (blank(f.txOffsetHz) ? 0 : +f.txOffsetHz) };
+  const rxOff = f[hatModeOf(f.hatMode).offset];
+  return { rx: rx + (blank(rxOff) ? 0 : +rxOff), tx };
 }
 
 /** An error text for the form, or ''. The node checks the same rules. */
@@ -184,8 +183,8 @@ export function mmdvmError(f: MMDVMForm): string {
   for (const [name, v] of [['receive', f.rxMHz], ['transmit', f.txMHz]] as const) {
     if (!blank(v) && (+v < 100 || +v > 1000)) return `The ${name} frequency must be 100 to 1000 MHz`;
   }
-  for (const [name, v] of [['receive', f.rxOffsetHz], ['transmit', f.txOffsetHz], ...MMDVM_HAT_MODES.map((h) => [`${h.label} receive`, f[h.offset]] as const)] as const) {
-    if (!blank(v) && (!Number.isInteger(+v) || Math.abs(+v) > 100000)) return `The ${name} offset must be a whole number from -100000 to 100000 Hz`;
+  for (const [name, v] of MMDVM_HAT_MODES.map((h) => [h.label, f[h.offset]] as const)) {
+    if (!blank(v) && (!Number.isInteger(+v) || Math.abs(+v) > 100000)) return `The ${name} receive offset must be a whole number from -100000 to 100000 Hz`;
   }
   if (!blank(f.rfPower) && (!Number.isInteger(+f.rfPower) || +f.rfPower < 0 || +f.rfPower > 100)) return 'RF power must be 0 to 100%';
   if (!blank(f.colorCode) && (!Number.isInteger(+f.colorCode) || +f.colorCode < 0 || +f.colorCode > 15)) return 'The color code must be 0 to 15';
@@ -213,8 +212,6 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (f.split && hatSplitShown(f)) c.split = true; // Split needs a duplex DMR hat; left out otherwise
   if (!blank(f.rxMHz) && +f.rxMHz) c.rxFreqHz = Math.round(+f.rxMHz * 1e6);
   if (!blank(f.txMHz) && +f.txMHz) c.txFreqHz = Math.round(+f.txMHz * 1e6);
-  if (!blank(f.rxOffsetHz) && +f.rxOffsetHz) c.rxOffsetHz = +f.rxOffsetHz;
-  if (!blank(f.txOffsetHz) && +f.txOffsetHz) c.txOffsetHz = +f.txOffsetHz;
   if (!blank(f.rfPower)) c.rfPower = +f.rfPower;
   if (!blank(f.colorCode) && +f.colorCode !== MMDVM_DEFAULT_COLOR_CODE) c.colorCode = +f.colorCode;
   if (!blank(f.resetGpio)) c.resetGpio = +f.resetGpio;
@@ -224,7 +221,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (!blank(f.nxdnRan) && +f.nxdnRan) c.nxdnRan = +f.nxdnRan;
   for (const { offset } of MMDVM_HAT_MODES) {
     const v = f[offset];
-    if (!blank(v)) c[offset] = +v; // 0 is kept: it is not the same as unset
+    if (!blank(v)) c[offset] = +v;
   }
   if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
   if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out

@@ -179,12 +179,14 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 	}
 	switch f.FI {
 	case air.FITerminator:
+		o.heard(0, 0)
 		y.count(data, f, ok, false)
 		if y.rxOn {
 			o.end()
 		}
 		return
 	case air.FIHeader:
+		o.heard(0, 0)
 		src := ""
 		if csd1, ok1, _, _ := air.ReadCSD(data); ok1 {
 			src = trimCS(csd1[10:])
@@ -210,6 +212,7 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 	}
 	y.rxDT, y.rxDTOK = f.DT, true
 	y.count(data, f, ok, true)
+	o.heard(ysfVoiceErrs(data, f))
 	switch f.DT {
 	case air.DTDataFRMode:
 		if r, ok := y.wx.Frame(f, data); ok {
@@ -235,6 +238,40 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 				"the rest of this call's VW frames are dropped too", "dgid", f.DGID)
 		}
 	}
+}
+
+// The bits of a frame's voice channels that have error correction, for each
+// kind of voice: Golay and Hamming codes in V/D mode 1 and Voice FR (VW),
+// each bit sent three times in V/D mode 2 (DN).
+const (
+	ysfVD1Bits = ambeFECBits
+	ysfDNBits  = 81
+	ysfVWBits  = 137
+)
+
+// ysfVoiceErrs counts the bit errors the voice FEC corrects in a
+// communications frame, and the bits it protects (0 without voice). A DN
+// triplet that disagrees counts as one error. VW is counted too, though
+// its voice is not carried: the tuning is the same.
+func ysfVoiceErrs(data []byte, f air.FICH) (errs, bits int) {
+	switch f.DT {
+	case air.DTVDMode1:
+		for j := 0; j < ysfVoicePer; j++ {
+			_, e := air.ReadVD1VCH(data, j)
+			errs, bits = errs+e, bits+ysfVD1Bits
+		}
+	case air.DTVDMode2:
+		for j := 0; j < ysfVoicePer; j++ {
+			_, e := air.ReadVCH(data, j)
+			errs, bits = errs+e, bits+ysfDNBits
+		}
+	case air.DTVoiceFRMode:
+		for _, j := range air.VWBlocks(f) {
+			_, e := air.ReadVW(data, j)
+			errs, bits = errs+e, bits+ysfVWBits
+		}
+	}
+	return errs, bits
 }
 
 // ysfDNMaxErrs is the most repetition triplets (of the 135 in a frame's

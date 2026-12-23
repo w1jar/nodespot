@@ -1,6 +1,7 @@
 // Package calib is the logic of "nodespot-node calibrate": it measures the
-// bit errors of received DMR voice while the receive frequency is trimmed,
-// so the owner can find the rxOffsetHz that suits the board's crystal. It
+// bit errors of received digital voice while the receive frequency is trimmed,
+// so the owner can find the receive offset of each mode that suits the board's crystal
+// and the radios. It
 // receives only: the driver it uses runs in receive-only mode (RF power 0,
 // transmit frames filtered out), and nothing here builds a transmit frame.
 package calib
@@ -13,32 +14,26 @@ import (
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
 )
 
-// What BER means here. A DMR voice burst carries three AMBE frames of 72
-// bits. Of those, 47 bits per frame are FEC protected: C0 (a Golay 24,12
-// codeword, 24 bits) and C1 (Golay 23,12, 23 bits). The decoder reports how
-// many bits it corrected in C0 and C1; the other 25 bits of a frame have no
-// protection, so errors in them cannot be seen. The BER shown is
+// What BER means here. "Burst" is one received air frame: a DMR burst, a YSF
+// or NXDN frame, a P25 LDU ([Mode].Frame). Part of its voice bits have
+// forward error correction, and the driver reports how many of those it
+// corrected (RXEvent.FECErrors of FECBits); errors in the others cannot be
+// seen. A DMR voice burst, for one, carries three AMBE frames of 72 bits, 47
+// of them protected: C0 (a Golay 24,12 codeword, 24 bits) and C1 (Golay
+// 23,12, 23 bits). The BER shown is
 //
-//	corrected bit errors / (voice bursts * BitsPerVoiceBurst)
+//	corrected bit errors / protected bits
 //
 // so it is the bit error rate of the protected bits only, and an estimate of
-// the channel quality, not of the whole burst. A frame whose C0 cannot be
-// corrected counts as 10 errors (the decoder's convention), so a very bad
+// the channel quality, not of the whole burst. An AMBE frame whose C0 cannot
+// be corrected counts as 10 errors (the decoder's convention), so a very bad
 // signal reads lower than its true error rate; the figure saturates.
 const (
-	// BitsPerVoiceBurst is the FEC-protected bits in one voice burst.
-	BitsPerVoiceBurst = 3 * (24 + 23)
-	// BurstDuration is the air time of one burst.
-	BurstDuration = 60 * time.Millisecond
 	// RollingWindow is the span of the rolling BER.
 	RollingWindow = time.Second
 	// CallTimeout ends a call whose bursts stop without a terminator or
-	// DMR_LOST, when the driver has not already ended it.
+	// a lost signal, when the driver has not already ended it.
 	CallTimeout = 500 * time.Millisecond
-	// unusableErrs is the errors per voice burst from which a burst counts
-	// as lost: the decoder counts an uncorrectable frame as 10 errors, so
-	// 30 is a burst of three of them, which is noise, not speech.
-	unusableErrs = 30
 )
 
 // CallResult is one finished call.
@@ -50,14 +45,15 @@ type CallResult struct {
 	Dst     uint32
 	HaveID  bool
 	Private bool
-	// Bursts counts every DMR burst of the call, VoiceBursts the voice ones.
+	// Bursts counts every burst of the call, VoiceBursts the voice ones.
 	Bursts, VoiceBursts int
-	// Errs are the corrected bit errors in the voice bursts.
-	Errs int
-	// Unusable are voice bursts with a frame the FEC could not correct;
+	// Errs are the corrected bit errors in the voice bursts, of the Bits
+	// their FEC protects.
+	Errs, Bits int
+	// Unusable are voice bursts too damaged to use ([Mode].Unusable);
 	// Missing the bursts the timing says never arrived.
 	Unusable, Missing int
-	// Lost is true when the call ended with DMR_LOST.
+	// Lost is true when the call ended with a lost signal.
 	Lost bool
 	// Duration is the air time of the received bursts.
 	Duration time.Duration
@@ -66,10 +62,15 @@ type CallResult struct {
 // BER is the bit error rate of the call as a fraction (0.032 is 3.2%), and
 // false when it had no voice.
 func (c CallResult) BER() (float64, bool) {
-	if c.VoiceBursts == 0 {
+	return ratio(c.Errs, c.Bits)
+}
+
+// ratio is errs of bits, and false with no bits.
+func ratio(errs, bits int) (float64, bool) {
+	if bits == 0 {
 		return 0, false
 	}
-	return float64(c.Errs) / float64(c.VoiceBursts*BitsPerVoiceBurst), true
+	return float64(errs) / float64(bits), true
 }
 
 // LostFraction is the share of the call's bursts that were unusable or
@@ -95,13 +96,14 @@ type liveCall struct {
 }
 
 type rollPoint struct {
-	t    time.Time
-	errs int
+	t          time.Time
+	errs, bits int
 }
 
 // Tracker turns the driver's RX events into calls and error rates. Its
 // Observe method is the driver's RXMonitor.
 type Tracker struct {
+	mode    Mode
 	mu      sync.Mutex
 	offset  int
 	cur     *liveCall
@@ -118,10 +120,10 @@ type Tracker struct {
 // Meter counts the voice bursts heard since [Tracker.ResetMeter]: the
 // automatic search reads it to score one offset.
 type Meter struct {
-	// Voice, Errs and Unusable count the voice bursts from the reset's
-	// since on, their corrected bit errors and those of them past
-	// unusableErrs.
-	Voice, Errs, Unusable int
+	// Voice, Errs, Bits and Unusable count the voice bursts from the
+	// reset's since on, their corrected bit errors, the bits their FEC
+	// protects and the bursts too damaged to use.
+	Voice, Errs, Bits, Unusable int
 	// Bursts counts the bursts of any kind from since on.
 	Bursts int
 	// Last is the time of the last burst of any kind, before since too.
@@ -130,10 +132,7 @@ type Meter struct {
 
 // BER is the bit error rate of the metered bursts, false with none.
 func (m Meter) BER() (float64, bool) {
-	if m.Voice == 0 {
-		return 0, false
-	}
-	return float64(m.Errs) / float64(m.Voice*BitsPerVoiceBurst), true
+	return ratio(m.Errs, m.Bits)
 }
 
 // ResetMeter starts a new count: voice bursts from since on are counted.
@@ -152,9 +151,9 @@ func (t *Tracker) Meter() Meter {
 	return t.meter
 }
 
-// NewTracker returns a tracker for the given starting offset.
-func NewTracker(offset int) *Tracker {
-	return &Tracker{offset: offset, calls: make(chan CallResult, 64)}
+// NewTracker returns a tracker of the mode m for the given starting offset.
+func NewTracker(m Mode, offset int) *Tracker {
+	return &Tracker{mode: m, offset: offset, calls: make(chan CallResult, 64)}
 }
 
 // Calls delivers every finished call. A reader that falls far behind loses
@@ -180,13 +179,15 @@ func (t *Tracker) Observe(e mmdvm.RXEvent) {
 	switch e.Kind {
 	case mmdvm.RXBurst:
 		t.frames++
+		frame := t.mode.Frame
+		unusable := e.Voice && float64(e.FECErrors) >= t.mode.Unusable*float64(e.FECBits)
 		c := t.cur
 		if c == nil {
 			c = &liveCall{first: e.Time}
 			c.Start, c.Offset = e.Time, t.offset
 			t.cur = c
-		} else if gap := e.Time.Sub(c.last); gap > BurstDuration*3/2 && !c.last.IsZero() {
-			c.Missing += int(gap/BurstDuration) - 1
+		} else if gap := e.Time.Sub(c.last); gap > frame*3/2 && !c.last.IsZero() {
+			c.Missing += int(gap/frame) - 1
 		}
 		c.last = e.Time
 		c.Bursts++
@@ -197,17 +198,19 @@ func (t *Tracker) Observe(e mmdvm.RXEvent) {
 		if e.Voice && !e.Time.Before(t.since) {
 			t.meter.Voice++
 			t.meter.Errs += e.FECErrors
-			if e.FECErrors >= unusableErrs {
+			t.meter.Bits += e.FECBits
+			if unusable {
 				t.meter.Unusable++
 			}
 		}
 		if e.Voice {
 			c.VoiceBursts++
 			c.Errs += e.FECErrors
-			if e.FECErrors >= unusableErrs {
+			c.Bits += e.FECBits
+			if unusable {
 				c.Unusable++
 			}
-			t.roll = append(t.roll, rollPoint{e.Time, e.FECErrors})
+			t.roll = append(t.roll, rollPoint{e.Time, e.FECErrors, e.FECBits})
 			t.trim(e.Time)
 		}
 	case mmdvm.RXCallStart:
@@ -255,7 +258,7 @@ func (t *Tracker) finish() {
 	if c.Bursts == 0 {
 		return
 	}
-	c.Duration = time.Duration(c.Bursts) * BurstDuration
+	c.Duration = time.Duration(c.Bursts) * t.mode.Frame
 	r := c.CallResult
 	t.last = &r
 	t.history = append(t.history, r)
@@ -297,16 +300,14 @@ func (t *Tracker) Snapshot(now time.Time) Snapshot {
 	s := Snapshot{Offset: t.offset, Frames: t.frames, Lost: t.lost}
 	if t.cur != nil {
 		c := t.cur.CallResult
-		c.Duration = time.Duration(c.Bursts) * BurstDuration
+		c.Duration = time.Duration(c.Bursts) * t.mode.Frame
 		s.Live = &c
 	}
-	if n := len(t.roll); n > 0 {
-		e := 0
-		for _, p := range t.roll {
-			e += p.errs
-		}
-		s.Rolling, s.RollingOK = float64(e)/float64(n*BitsPerVoiceBurst), true
+	errs, bits := 0, 0
+	for _, p := range t.roll {
+		errs, bits = errs+p.errs, bits+p.bits
 	}
+	s.Rolling, s.RollingOK = ratio(errs, bits)
 	if t.last != nil {
 		l := *t.last
 		s.Last = &l

@@ -34,7 +34,7 @@ func TestStandaloneManualNoSave(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, r.out.String())
 	}
 	out := r.out.String()
-	for _, s := range []string{"standalone: set the RX offset to 250 Hz in Settings > Station > Radio", "color code 1", "(saved offset +200 Hz)"} {
+	for _, s := range []string{"standalone: set the DMR receive offset to 250 Hz in Settings > Station > Radio", "color code 1", "(saved DMR offset +200 Hz)"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("output lacks %q:\n%s", s, out)
 		}
@@ -60,7 +60,7 @@ func TestStandaloneSweepNoSave(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, r.out.String())
 	}
 	out := r.out.String()
-	if !strings.Contains(out, "standalone: set the RX offset to ") || strings.Contains(out, "[y/N]") || strings.Contains(out, "saved receive offset") {
+	if !strings.Contains(out, "standalone: set the DMR receive offset to ") || strings.Contains(out, "[y/N]") || strings.Contains(out, "saved DMR receive offset") {
 		t.Errorf("output:\n%s", out)
 	}
 	noTX(t, r.m)
@@ -115,7 +115,7 @@ func TestStandaloneSettings(t *testing.T) {
 	r.opts.Device = ""
 	r.opts.In = strings.NewReader("q")
 	r.run(t)
-	if got.Device != "/dev/serial0" || got.Duplex || got.RFPower != 0 || got.TXFreqHz != 0 || got.RXOffsetHz != 200 || got.Baud != 115200 {
+	if got.Device != "/dev/serial0" || got.Duplex || got.RFPower != 0 || got.TXFreqHz != 0 || got.RXOffset() != 200 || got.Baud != 115200 {
 		t.Errorf("settings %+v", got)
 	}
 }

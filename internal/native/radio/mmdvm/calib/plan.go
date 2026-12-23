@@ -7,7 +7,7 @@ import (
 )
 
 // Point is the BER measured at one RX offset (absolute, as saved in
-// rxOffsetHz).
+// the config).
 type Point struct {
 	Offset int
 	BER    float64
