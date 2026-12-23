@@ -12,8 +12,8 @@ import (
 // into the node config at path and returns the value it replaced. Every other setting is kept as the node's own loader
 // reads it; the file is checked with the node's validation, replaced
 // atomically and keeps its permission bits and owner (so the node, which
-// runs as another user, can still read it). txOffsetHz is left as it is, so
-// the transmit frequency does not move (there is no TX calibration).
+// runs as another user, can still read it). The
+// transmit frequency does not move (there is no TX calibration).
 func SaveOffset(path, hat string, off int) (old int, err error) {
 	c, err := node.LoadConfig(path)
 	if err != nil {

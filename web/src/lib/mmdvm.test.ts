@@ -26,7 +26,7 @@ test('defaults round-trip to an empty config', () => {
 
 test('settings round-trip, frequencies in MHz', () => {
   const c = { device: '/dev/ttyAMA0', baud: 460800, duplex: false, rxFreqHz: 441456789, txFreqHz: 441456789,
-    dmrRxOffsetHz: -250, txOffsetHz: 300, rfPower: 0, colorCode: 0, resetGpio: 0 };
+    dmrRxOffsetHz: -250, rfPower: 0, colorCode: 0, resetGpio: 0 };
   const f = mmdvmForm(c);
   assert.equal(f.rxMHz, 441.456789);
   assert.equal(mmdvmError(f), '');
@@ -68,7 +68,7 @@ test('validation', () => {
   const bad: [Partial<ReturnType<typeof mmdvmForm>>, string][] = [
     [{ device: 'serial0' }, 'serial port'], [{ device: '/dev/../etc/passwd' }, 'serial port'], [{ device: '/dev/..' }, 'serial port'],
     [{ baud: 9600 }, 'baud'], [{ rxMHz: 50 }, 'receive frequency'], [{ rxMHz: 441, txMHz: 436 }, 'bans'], [{ rxMHz: 146 }, 'bans'], [{ rxMHz: 160, duplex: false, txMHz: 160 }, 'none of the bands'], [{ rxMHz: 146.5 }, 'only UHF'], [{ txMHz: 2000 }, 'transmit frequency'],
-    [{ txOffsetHz: 200000 }, 'transmit offset'], [{ dmrRxOffsetHz: 1.5 }, 'DMR receive offset'], [{ rfPower: 101 }, 'RF power'],
+    [{ nxdnRxOffsetHz: 200000 }, 'NXDN receive offset'], [{ dmrRxOffsetHz: 1.5 }, 'DMR receive offset'], [{ rfPower: 101 }, 'RF power'],
     [{ colorCode: 16 }, 'color code'], [{ resetGpio: -1 }, 'reset GPIO'],
   ];
   for (const [o, want] of bad) assert.match(mmdvmError({ ...ok, ...o }), new RegExp(want), JSON.stringify(o));

@@ -421,7 +421,7 @@ export interface MMDVMConfig {
   device?: string; baud?: number; duplex?: boolean;
   /** Split timeslots on a duplex DMR hat: a different mode on each slot. Unset: Duplex (one mode on both). */
   split?: boolean;
-  rxFreqHz?: number; txFreqHz?: number; txOffsetHz?: number;
+  rxFreqHz?: number; txFreqHz?: number;
   rfPower?: number; colorCode?: number; resetGpio?: number;
   /** Set by a restore: the hat does not transmit until the radio settings are saved. The form never sends it, so a save from the Channel card clears it. */
   txHold?: boolean;

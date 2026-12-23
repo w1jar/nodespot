@@ -21,6 +21,7 @@ Release notes are taken from the section of the tag being released
 
 - The "MMDVM hat (DMR mode only)" radio interface is now "MMDVM hat"
 - MMDVM hat: the receive offset you had is now the DMR receive offset; the other modes start at 0
+- MMDVM hat: the transmit offset is gone; the hat transmits exactly on the transmit frequency
 - The P25 NAC is typed in hex, as on radios (293, not 659)
 - Parrot on an MMDVM hat always plays back what the radio sent
 

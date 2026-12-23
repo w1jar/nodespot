@@ -191,7 +191,7 @@ func TestHatDetailsForHomebrew(t *testing.T) {
 	if h := e.hatFor(cfg(&MMDVMConfig{})); h.Set {
 		t.Errorf("no receive frequency: %+v", h)
 	}
-	m := &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000, DMRRXOffsetHz: ip(100), TXOffsetHz: -50, ColorCode: ip(2), RFPower: ip(100)}
+	m := &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000, DMRRXOffsetHz: ip(100), ColorCode: ip(2), RFPower: ip(100)}
 	want := mode.Hat{Set: true, RXHz: 438800000, TXHz: 431200000, ColorCode: 2, PowerPct: 99}
 	if h := e.hatFor(cfg(m)); h != want {
 		t.Errorf("duplex %+v, want %+v", h, want)

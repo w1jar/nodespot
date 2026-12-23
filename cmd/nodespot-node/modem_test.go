@@ -13,12 +13,12 @@ import (
 var stn = node.Station{Callsign: "N0CALL", DMRID: 1234567}
 
 // With a receive frequency and transmit off (no callsign here) the driver receives in
-// simplex with power 0 and the M3 levels, the offsets are applied, and
+// simplex with power 0 and the M3 levels, the offset is applied, and
 // nothing transmits.
 func TestModemSettingsReceive(t *testing.T) {
 	pw, off := 80, -100
 	m := (&node.MMDVMConfig{RXFreqHz: 441000000, TXFreqHz: 446000000,
-		DMRRXOffsetHz: &off, TXOffsetHz: 200, RFPower: &pw}).Resolved() // duplex by default; Resolved has no callsign, so no transmit
+		DMRRXOffsetHz: &off, RFPower: &pw}).Resolved() // duplex by default; Resolved has no callsign, so no transmit
 	s := modemSettings(m, slog.New(slog.DiscardHandler))
 	if !s.RXOnly || s.DetectOnly || s.AllowTX {
 		t.Errorf("rx only %v, detect only %v, allow TX %v", s.RXOnly, s.DetectOnly, s.AllowTX)
@@ -29,8 +29,8 @@ func TestModemSettingsReceive(t *testing.T) {
 	if s.Modem.TXInvert || s.Modem.RXLevel != 0 || s.Modem.DMRLevel != 0 || s.Modem.TXDelay != 0 {
 		t.Errorf("receive-only config changed from M3: %+v", s.Modem)
 	}
-	if s.Freq.RX != 440999900 || s.Freq.TX != 446000200 || s.Freq.Power != 0 {
-		t.Errorf("freq %+v (offsets on rx and tx, power 0)", s.Freq)
+	if s.Freq.RX != 440999900 || s.Freq.TX != 446000000 || s.Freq.Power != 0 {
+		t.Errorf("freq %+v (offset on rx only, power 0)", s.Freq)
 	}
 }
 
@@ -64,19 +64,19 @@ func TestModemSettingsTransmit(t *testing.T) {
 	}
 }
 
-// The transmit frequency defaults to the receive one, each with its own offset.
+// The transmit frequency defaults to the receive one, without its offset.
 func TestModemSettingsTXDefaultsToRX(t *testing.T) {
 	off := 100
-	m := (&node.MMDVMConfig{RXFreqHz: 441000000, DMRRXOffsetHz: &off, TXOffsetHz: -300}).Resolved()
+	m := (&node.MMDVMConfig{RXFreqHz: 441000000, DMRRXOffsetHz: &off}).Resolved()
 	s := modemSettings(m, nil)
-	if s.Freq.RX != 441000100 || s.Freq.TX != 440999700 {
+	if s.Freq.RX != 441000100 || s.Freq.TX != 441000000 {
 		t.Errorf("freq %+v", s.Freq)
 	}
 }
 
 // With no receive frequency the node only detects the modem.
 func TestModemSettingsDetectOnly(t *testing.T) {
-	m := (&node.MMDVMConfig{TXFreqHz: 446000000, TXOffsetHz: 5}).ResolvedFor(stn)
+	m := (&node.MMDVMConfig{TXFreqHz: 446000000}).ResolvedFor(stn)
 	s := modemSettings(m, nil)
 	if !s.DetectOnly || s.RXOnly || s.AllowTX || s.Freq.RX != 0 || s.Freq.TX != 0 {
 		t.Errorf("settings %+v", s)

@@ -105,21 +105,21 @@ func TestMMDVMConfigValidate(t *testing.T) {
 	}{
 		{"defaults", MMDVMConfig{}, ""},
 		{"all set", MMDVMConfig{Device: "/dev/ttyAMA0", Baud: 115200, RXFreqHz: 441000000, TXFreqHz: 446000000,
-			DMRRXOffsetHz: ip(-500), TXOffsetHz: 500, RFPower: ip(100), ColorCode: ip(15), ResetGPIO: ip(0)}, ""},
+			DMRRXOffsetHz: ip(-500), RFPower: ip(100), ColorCode: ip(15), ResetGPIO: ip(0)}, ""},
 		{"relative device", MMDVMConfig{Device: "serial0"}, "serial port"},
 		{"device outside /dev", MMDVMConfig{Device: "/etc/passwd"}, "serial port"},
 		{"device with dots", MMDVMConfig{Device: "/dev/../etc/passwd"}, "serial port"},
 		{"baud", MMDVMConfig{Baud: 9600}, "baud"},
 		{"rx freq", MMDVMConfig{RXFreqHz: 1000}, "receive frequency"},
 		{"tx freq", MMDVMConfig{TXFreqHz: 2000000000}, "transmit frequency"},
-		{"offset", MMDVMConfig{TXOffsetHz: 200000}, "transmit offset"},
+		{"offset", MMDVMConfig{NXDNRXOffsetHz: ip(200000)}, "offset"},
 		{"vhf on a dual hat", MMDVMConfig{RXFreqHz: 144800000}, "below 420 MHz"},
 		{"vhf simplex", MMDVMConfig{RXFreqHz: 144800000, Duplex: bp(false)}, ""},
 		{"banned 70 cm", MMDVMConfig{RXFreqHz: 436000000}, "bans"},
 		{"banned 2 m", MMDVMConfig{RXFreqHz: 145900000, Duplex: bp(false)}, "bans"},
 		{"gap", MMDVMConfig{RXFreqHz: 300000000, Duplex: bp(false)}, "none of the bands"},
 		{"offset pushes into the ban", MMDVMConfig{RXFreqHz: 434950000, DMRRXOffsetHz: ip(100000)}, "bans"},
-		{"tx default is rx", MMDVMConfig{RXFreqHz: 441000000, TXOffsetHz: -100000}, ""},
+		{"tx default is rx", MMDVMConfig{RXFreqHz: 441000000}, ""},
 		{"power", MMDVMConfig{RFPower: ip(101)}, "RF power"},
 		{"color code", MMDVMConfig{ColorCode: ip(16)}, "color code"},
 		{"reset gpio", MMDVMConfig{ResetGPIO: ip(-1)}, "reset GPIO"},
@@ -446,16 +446,16 @@ func TestMMDVMHatResolved(t *testing.T) {
 // not changed.
 func TestMMDVMHatRXOffsets(t *testing.T) {
 	const f = 441000000
-	all := MMDVMConfig{RXFreqHz: f, TXOffsetHz: -50,
+	all := MMDVMConfig{RXFreqHz: f,
 		DMRRXOffsetHz: ip(200), YSFRXOffsetHz: ip(300), NXDNRXOffsetHz: ip(500), P25RXOffsetHz: ip(-100)}
 	for hat, own := range map[string]int{"": 200, HatDMR: 200, HatYSF: 300, HatNXDN: 500, HatP25: -100} {
-		m, unset := all, MMDVMConfig{RXFreqHz: f, TXOffsetHz: -50, HatMode: hat}
+		m, unset := all, MMDVMConfig{RXFreqHz: f, HatMode: hat}
 		m.HatMode = hat
-		if rx, tx, ok := m.Resolved().ModemFreq(); int(rx) != f+own || tx != f-50 || !ok {
-			t.Errorf("%q, own offset: ModemFreq = %d, %d, %v; want %d, %d", hat, rx, tx, ok, f+own, f-50)
+		if rx, tx, ok := m.Resolved().ModemFreq(); int(rx) != f+own || tx != f || !ok {
+			t.Errorf("%q, own offset: ModemFreq = %d, %d, %v; want %d, %d", hat, rx, tx, ok, f+own, f)
 		}
-		if rx, tx, ok := unset.Resolved().ModemFreq(); rx != f || tx != f-50 || !ok {
-			t.Errorf("%q, unset: ModemFreq = %d, %d, %v; want %d, %d", hat, rx, tx, ok, f, f-50)
+		if rx, tx, ok := unset.Resolved().ModemFreq(); rx != f || tx != f || !ok {
+			t.Errorf("%q, unset: ModemFreq = %d, %d, %v; want %d, %d", hat, rx, tx, ok, f, f)
 		}
 	}
 }
@@ -492,6 +492,21 @@ func TestMMDVMOldRXOffset(t *testing.T) {
 		if err := json.Unmarshal(b, &again); err != nil || !reflect.DeepEqual(again, m) {
 			t.Errorf("%s: read back %+v, %v", c.in, again, err)
 		}
+	}
+}
+
+// A config with the removed transmit offset loads: the hat transmits on the
+// transmit frequency, and the offset is not written again.
+func TestMMDVMOldTXOffset(t *testing.T) {
+	var m MMDVMConfig
+	if err := json.Unmarshal([]byte(`{"rxFreqHz":438800000,"txFreqHz":431200000,"txOffsetHz":-300}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	if rx, tx, ok := m.Resolved().ModemFreq(); rx != 438800000 || tx != 431200000 || !ok {
+		t.Errorf("ModemFreq = %d, %d, %v", rx, tx, ok)
+	}
+	if b, err := json.Marshal(m); err != nil || strings.Contains(string(b), "txOffsetHz") {
+		t.Errorf("written as %s, %v", b, err)
 	}
 }
 

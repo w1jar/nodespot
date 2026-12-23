@@ -364,7 +364,7 @@ func TestSaveOffset(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := c.Station.Radio.MMDVM
-	if *m.DMRRXOffsetHz != -250 || m.YSFRXOffsetHz != nil || m.TXOffsetHz != -50 || m.Device != "/dev/ttyAMA0" || *m.ColorCode != 3 || *m.RFPower != 40 || m.RXFreqHz != baseRX {
+	if *m.DMRRXOffsetHz != -250 || m.YSFRXOffsetHz != nil || m.Device != "/dev/ttyAMA0" || *m.ColorCode != 3 || *m.RFPower != 40 || m.RXFreqHz != baseRX {
 		t.Errorf("%+v", m)
 	}
 	// Another mode's goes in its own place.
