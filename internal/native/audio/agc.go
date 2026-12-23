@@ -39,6 +39,10 @@ const (
 type AGCParams struct {
 	TargetDb  float64 // speech level to aim for, dBFS RMS
 	MaxGainDb float64 // highest gain
+	// HeadroomDb is how far under its level the audio comes in (a decoder that
+	// leaves room for loud calls). It is made up for: the gate and the highest
+	// gain apply to the level the audio would have without it.
+	HeadroomDb float64
 }
 
 // DefaultAGCParams returns the DV module's defaults (-22 dB target, 18 dB max).
@@ -115,12 +119,12 @@ func (a *AGC) Process(f *Frame, p AGCParams) {
 		}
 	}
 	levelDb := linToDb(math.Sqrt(sum / FrameSamples))
-	st := a.g.update(levelDb)
+	st := a.g.update(levelDb + p.HeadroomDb)
 
 	g0 := a.gainDb
 	g1 := g0
 	if st != gateClosed {
-		desired := math.Min(math.Max(p.TargetDb-levelDb, agcMinGainDb), p.MaxGainDb)
+		desired := math.Min(math.Max(p.TargetDb-levelDb, agcMinGainDb), p.MaxGainDb+p.HeadroomDb)
 		if st == gateHold && desired > g0 {
 			desired = g0 // after speech the gain may fall but not rise
 		}

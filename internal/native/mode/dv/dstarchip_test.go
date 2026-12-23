@@ -117,6 +117,7 @@ func TestDStarChipListenAndPTT(t *testing.T) {
 	m.SetListenTap(func(_ uint64, f *audio.Frame) { got <- *f }, func() bool { return true })
 
 	// Listen: the voice part of each frame is decoded, the slow data left out.
+	// The chip's 2007 comes at a quarter (mode.ListenHeadroomDb).
 	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Room: "XRF757 A"})
 	waitFor(t, "talking", m.Talking)
 	fr := make([]byte, network.DStarFrameLen)
@@ -125,7 +126,7 @@ func TestDStarChipListenAndPTT(t *testing.T) {
 	fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: fr})
 	select {
 	case a := <-got:
-		if a[0] != 2007 || a[159] != 2007 {
+		if a[0] != 502 || a[159] != 502 {
 			t.Fatalf("audio %d..%d", a[0], a[159])
 		}
 	case <-time.After(2 * time.Second):
@@ -498,7 +499,7 @@ func TestDStarChipFramesAndListen(t *testing.T) {
 	raw(voice(7))
 	select {
 	case h := <-got:
-		if h.call != id || h.pcm[0] != 2007 || h.pcm[159] != 2007 {
+		if h.call != id || h.pcm[0] != 502 || h.pcm[159] != 502 {
 			t.Fatalf("listen got call %d audio %d..%d", h.call, h.pcm[0], h.pcm[159])
 		}
 	case <-time.After(2 * time.Second):

@@ -312,8 +312,7 @@ echo, the 11-byte unlinks, the DPlus login answers and which callsigns a
 REF reflector lets in), how a real radio's header looks, how a real
 chip fails and comes back in the middle of a D-Star call (only the
 emulator's silence was tried), how the software
-vocoder sounds on a real D-Star radio and how a radio's voice sounds through
-it, audio over the air, and transmit.
+vocoder sounds on a real D-Star radio, audio over the air, and transmit.
 
 ## How to test it
 

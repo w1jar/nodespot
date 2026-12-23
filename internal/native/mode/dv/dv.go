@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -1424,6 +1425,10 @@ func (m *Mode) TxRefused() error {
 	return nil
 }
 
+// chipHeadroom brings the D-Star audio of an AMBE-3000 chip to
+// mode.ListenHeadroomDb under its level.
+var chipHeadroom = math.Pow(10, -mode.ListenHeadroomDb/20)
+
 func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 	defer m.wg.Done()
 	im := &imbeState{newf: m.opt.NewIMBE}
@@ -1458,7 +1463,9 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 				if err != nil && !errors.Is(err, vocoder.ErrTimeout) { // a timed out frame plays as silence
 					continue
 				}
-				pcm = p
+				for i, v := range p { // the headroom the software has (mode.ListenHeadroomDb)
+					pcm[i] = int16(math.Round(float64(v) * chipHeadroom))
+				}
 			default:
 				var b [vocoder.AMBEBytes]byte
 				copy(b[:], j.data)

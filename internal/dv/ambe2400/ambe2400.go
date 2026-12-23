@@ -11,7 +11,7 @@
 //
 // A frame is nine codebook indexes, b0 to b8:
 //
-//	b0 pitch (7 bits), with the number of harmonics; 120 to 127 are special
+//	b0 pitch (7 bits), with the number of harmonics; 124 to 127 are special
 //	b1 voicing of eight bands (4)
 //	b2 gain, as a change from half the last frame's (6)
 //	b3, b4 the means of four blocks of harmonics, by halves (9, 7)
@@ -24,6 +24,10 @@
 // The dequantiser follows the one of the DM-32 firmware
 // (github.com/donttellmeimcute/dm32-nxdn-p25, src/dstar/ambe2400.c,
 // GPL-3.0-or-later, Copyright (c) 2026 lyra XE1POC), which follows mbelib.
+// Both play pitches 120 to 123 as silence. Here they are the four lowest
+// pitches: radios with a DVSI chip send them in the middle of speech (123 for
+// most unvoiced sounds), and the gain and shape of the frames after them only
+// fit when they are decoded like any other (recordings of 2026-12-23).
 // The codebooks are mbelib's (tables.go). The encoder was written for nodespot.
 package ambe2400
 
@@ -43,16 +47,24 @@ const (
 	// imbe.Model.
 	levelOffset = 5751/q11 + 1
 
+	// headroom is HeadroomDb in log2.
+	headroom = 2
+
 	predictor = 0.65 // of the last frame's shape
 	floor     = -8.0 // the lowest log2 amplitude the encoder asks for
 
 	pitches  = len(fundamental)
+	sent     = 120 // the encoder keeps to the pitches below: other software plays 120 to 123 as silence
 	b0Bad    = 125 // b0 of a frame its sender marked bad; the other b0 >= pitches carry no speech
 	b0Noise  = 80  // the pitch the encoder sends an unvoiced frame with
 	maxHarm  = imbe.MaxHarmonics
 	maxCoef  = 6 // coefficients sent of a block
 	maxBlock = 17
 )
+
+// HeadroomDb is how far under its real level the Decoder plays a call: some
+// senders are so loud that the peaks of their speech are 10 dB over full scale.
+const HeadroomDb = 20 * headroom * math.Ln2 / math.Ln10
 
 // indexes are b0 to b8.
 type indexes [9]int
@@ -266,7 +278,7 @@ func (e *Encoder) quantize(w0 int32) (b indexes) {
 // nearestPitch is the b0 with the pitch nearest w0, by their ratio.
 func nearestPitch(w0 int32) (b0 int) {
 	least := math.Inf(1)
-	for i, f := range fundamental {
+	for i, f := range fundamental[:sent] {
 		r := float64(f) / float64(max(w0, 1))
 		if r < 1 {
 			r = 1 / r
@@ -314,8 +326,8 @@ func NewDecoder() *Decoder {
 		m: imbe.Model{W0: int32(fundamental[b0Noise]), L: int(harmonics[b0Noise])}}
 }
 
-// Decode plays one frame. A frame with too many bit errors, or one its sender
-// marked bad, repeats the last good one.
+// Decode plays one frame, HeadroomDb under its level. A frame with too many
+// bit errors, or one its sender marked bad, repeats the last good one.
 func (d *Decoder) Decode(f *[FrameBytes]byte) [160]int16 {
 	b, ok := unpack(f)
 	switch {
@@ -347,7 +359,7 @@ func (d *Decoder) model(b *indexes) {
 	logm := d.h.dequant(b)
 	m.W0, m.L = int32(fundamental[b[0]]), len(logm)
 	for i, a := range logm {
-		a += levelOffset
+		a += levelOffset - headroom
 		m.Voiced[i] = voicing[b[1]][band(b[0], i)] == 1
 		if !m.Voiced[i] {
 			a += float64(unvoicedGain[b[0]]) / q11

@@ -195,11 +195,14 @@ func (e *Emphasis) Reset() { e.z = 0 }
 // Process filters f in place.
 func (e *Emphasis) Process(f *Frame) {
 	for i, s := range f {
-		x := float64(s) / 32768
-		y := e.b0*x + e.z
-		e.z = e.b1*x - e.a1*y
-		f[i] = toInt16(softClip(y))
+		f[i] = toInt16(softClip(e.step(float64(s) / 32768)))
 	}
+}
+
+func (e *Emphasis) step(x float64) float64 {
+	y := e.b0*x + e.z
+	e.z = e.b1*x - e.a1*y
+	return y
 }
 
 func (e *Emphasis) mag(hz, fs float64) float64 {

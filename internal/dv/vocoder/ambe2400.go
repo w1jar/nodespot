@@ -17,5 +17,6 @@ func NewAMBE2400() *AMBE2400 {
 // Encode encodes 20 ms of PCM into one 9-byte frame.
 func (c *AMBE2400) Encode(pcm *[PCMSamples]int16) [DStarBytes]byte { return c.enc.Encode(pcm) }
 
-// Decode decodes one 9-byte frame into 20 ms of PCM.
+// Decode decodes one 9-byte frame into 20 ms of PCM, DStarHeadroomDb under
+// its level.
 func (c *AMBE2400) Decode(f *[DStarBytes]byte) [PCMSamples]int16 { return c.dec.Decode(f) }
