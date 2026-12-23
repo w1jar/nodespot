@@ -46,8 +46,9 @@
 //
 // # RX
 //
-// A stream (one stream ID) is a call: CallHeader.Src is the MY callsign,
-// Suffix the MY suffix and Room the reflector and module ("XRF757 A"). A
+// A stream (one stream ID) is a call: CallHeader.Src is the MY callsign
+// without what follows it ("N0ABC C" and "N0ABC/H" are N0ABC; the MY suffix
+// is dropped too) and Room the reflector and module ("XRF757 A"). A
 // DExtra stream starts at its header packet (or, with the header lost, at
 // its first voice packet, with no callsign); every DCS packet carries the
 // header. Frames that went missing are filled with silent frames (sync at
@@ -839,11 +840,29 @@ func (n *Net) startRX(v proto.Voice, now time.Time) {
 	n.rx = &rxCall{id: n.nextID, stream: v.Stream, last: now}
 	h := network.CallHeader{Call: n.rx.id, Room: n.tgt.name}
 	if v.HasHeader {
-		h.Src = proto.Trim(v.Header.MY)
-		h.Suffix = proto.Trim(v.Header.Suffix)
+		h.Src = bareCall(v.Header.MY)
 	}
 	if sk := n.sink; sk != nil {
 		n.pend = append(n.pend, func() { sk.Header(h) })
+	}
+}
+
+// bareCall is the callsign of a received MY field without its suffix: a
+// module letter or other text after a space ("N0ABC C"), or a part after "/"
+// or "-" ("N0ABC/H"). A short part before "/" is a prefix of the callsign
+// after it ("F/N0ABC") and stays.
+func bareCall(my string) string {
+	f := strings.FieldsFunc(my, func(r rune) bool { return r == ' ' || r == 0 })
+	if len(f) == 0 {
+		return ""
+	}
+	call := f[0]
+	for {
+		i := strings.LastIndexAny(call, "/-")
+		if i <= 0 || i < len(call)-1-i {
+			return call
+		}
+		call = call[:i]
 	}
 }
 

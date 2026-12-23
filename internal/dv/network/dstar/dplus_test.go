@@ -393,7 +393,7 @@ func TestDPlusModuleFilter(t *testing.T) {
 	// module C, with B's frames in between
 	f.send(refHeader(0x0C0C, "REF050 C", "REF050 G", "N0CCC", "ID51", false))
 	h := s.wait(t, "header").h
-	if h.Src != "N0CCC" || h.Suffix != "ID51" || h.Room != "REF050 C" {
+	if h.Src != "N0CCC" || h.Suffix != "" || h.Room != "REF050 C" {
 		t.Fatalf("header %+v", h)
 	}
 	f.send(refHeader(0x0B0C, "REF050 B", "REF050 G", "N0BBB", "", false))

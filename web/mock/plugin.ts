@@ -244,6 +244,7 @@ const started = new Date(Date.now() - 5 * 3600e3).toISOString();
 let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
 // MOCK_DSTAR=1: D-Star is the active mode, linked to the made-up REF001 C with read/write access (the status detail "REF001 C · read/write", as the node reports it).
 // MOCK_DSTAR=ro: the same link, but the reflector lets the node listen only ("REF001 C · receive only", receiveOnly).
+const dstarRec = { on: false, calls: 0 };
 const dstarRO = process.env.MOCK_DSTAR === 'ro';
 if (process.env.MOCK_DSTAR === '1' || dstarRO) { active = 'dstar'; target = 'REF001 C'; tunes.dstar = { target: 'REF001 C' }; }
 // MOCK_AMBE=usb or server: an AMBE-3000 chip is set (a stick on /dev/ttyUSB1, or an AMBEserver at 192.0.2.10:2460) and answers (node.vocoder).
@@ -970,6 +971,13 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           for (const k of Object.keys(adv)) if (adv[k] === undefined) delete adv[k];
           station.advanced = adv; tune.state = 'applied'; audioTuned = true; pushNode();
           return json(res, 200, tuneStatus());
+        }
+        if (p.startsWith('/dstar/record')) { // the D-Star test recorder (test only, to be removed before 1.8.0)
+          if (p === '/dstar/record/zip') { res.setHeader('Content-Type', 'application/zip'); return res.end('PK\x05\x06' + '\0'.repeat(18)); }
+          if (m === 'POST') dstarRec.on = p === '/dstar/record';
+          if (m === 'DELETE') dstarRec.calls = 0;
+          else if (m === 'GET' && dstarRec.on) dstarRec.calls++;
+          return json(res, 200, { on: dstarRec.on, calls: dstarRec.calls, bytes: dstarRec.calls * 190000, maxBytes: 25165824, files: [] });
         }
         if (p === '/radio/autoset' && (m === 'GET' || m === 'POST' || m === 'DELETE')) {
           if (!radioPresent) return err(res, 404, 'this node has no radio', 'no_radio');
