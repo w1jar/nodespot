@@ -457,10 +457,21 @@ func nxClearSlot(c NextionConfig, slot int) []nxCmd {
 // other slot's boxes without a pause: the call in the old boxes ended, so
 // they get its hang first, and their talk group and alias boxes are
 // cleared after the new call is written (the "Listening" has been acted on
-// by then), as the page does not change.
+// by then), as the page does not change. A call of another mode on the same
+// page clears the boxes only the old mode's row has.
 func nxNextCall(c NextionConfig, prev *Call, call Call) nxPlan {
 	p := nxCall(c, call)
-	if prev == nil || nxKind(call) != NxDMR || nxKind(*prev) != NxDMR || nxSlot(c, *prev) == nxSlot(c, call) {
+	if prev != nil && nxKind(*prev) != nxKind(call) {
+		if m := c.page(nxKind(*prev)); m.Page == p.Page {
+			for _, f := range m.fields() {
+				if f.box != "" && !nxHasKey(p.Cmds, f.box) {
+					p.Cmds = append(p.Cmds, nxSet(f.box, "", 0))
+				}
+			}
+		}
+		return p
+	}
+	if prev == nil || nxKind(call) != NxDMR || nxSlot(c, *prev) == nxSlot(c, call) {
 		return p
 	}
 	h := nxHang(c, *prev)

@@ -96,7 +96,7 @@ Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file
   - **ON7LDS L2** (`l2`): also has the talker alias box of a DMR call, in green. It shows "N N0CALL Pat": the callsign and the first name when known (see the DMR row below).
   - **ON7LDS L3** (`l3`): for DIY screens. Also shows the caller's details (first name, city, state, country and its three letter code) and the talk group's name, and after each change stores a status number in `MMDVM.status` and clicks the hidden button `S0` (`click S0,1`) so the screen's own script can act on it, as the layout's readme describes.
   - **ON7LDS L3 HS** (`l3hs`): the L3 layout at 115200 baud. The port always runs at 115200, whatever the speed set; the layout must be flashed to run at 115200 too.
-  - **N5NZZ** (`n5nzz`): N5NZZ's screen, an L3 layout, driven as L3. Its DMR page has no callsign box of its own (the caller line `t2` shows it) and no TS1 boxes, so a TS1 call uses the TS2 boxes. Add the TS1 boxes in the pages card if your copy of the layout has them.
+  - **N5NZZ** (`n5nzz`): N5NZZ's screen, an L3 layout, driven as L3. Its DMR page has no callsign box of its own (the caller line `t2` shows it) and no TS1 boxes, so a TS1 call uses the TS2 boxes. Its D-Star, YSF, P25, NXDN and M17 pages also show the caller's first name, city, state and country. Add the TS1 boxes in the pages card if your copy of the layout has them.
 - **Brightness** (0 to 100, the `dim=` instruction) during a call and **idle brightness** while nothing happens. With brightness 0 no `dim` instruction is sent and the screen keeps its own.
 - **Clock:** show the date and time when idle.
 
@@ -141,15 +141,17 @@ The layout is chosen at the top of the card. The defaults depend on it; changing
 
 | Mode | Page | Caller line | Destination | Other |
 | --- | --- | --- | --- | --- |
-| D-Star | `DStar` | `t0` | | |
+| D-Star | `DStar` | `t0` | | `n5nzz`: see below |
 | DMR | `DMR` | `t2` | `t3` | TS1: caller line `t0`, destination `t1`. `l2` and `l3`: talker alias `t9` (TS1 `t8`). `l3`: callsign `t13`, first name `t14` (TS1 `t19`), city `t15`, state `t16`, country `t17`, country code `t202`, talk group name `t11`. `n5nzz`: the same without the callsign box `t13` and the TS1 boxes |
-| YSF | `YSF` | `t0` | | |
-| P25 | `P25` | `t0` | `t1` | |
-| NXDN | `NXDN` | `t0` | `t1` | `l3`: callsign `t18`, name `t19` |
-| M17 | `M17` | `t0` | `t1` | |
+| YSF | `YSF` | `t0` | | `n5nzz`: see below |
+| P25 | `P25` | `t0` | `t1` | `n5nzz`: see below |
+| NXDN | `NXDN` | `t0` | `t1` | `l3`: callsign `t18`, name `t19`. `n5nzz`: see below |
+| M17 | `M17` | `t0` | `t1` | `n5nzz`: see below |
 | AllStar | `ASL` | `t0` | `t1` | |
 | EchoLink | `ECL` | `t0` | `t1` | |
 | Other modes | `YSF` | `t0` | | mode name `t1` |
+
+On `n5nzz`, D-Star, YSF, P25, NXDN and M17 have the same boxes, each on its own page: caller line `t0`, destination `t1`, first name `t2`, city `t3`, state `t4`, country `t5`.
 
 Only the rows that differ from the defaults are saved, in `station.display.nextion.pages`, keyed by mode (`dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`, `allstar`, `echolink`, `other`). A mode that is not there uses the default of the layout; a row is taken whole, so a saved row does not inherit boxes from the default.
 

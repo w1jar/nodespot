@@ -189,7 +189,7 @@ export const DEFAULT_NEXTION_PAGES: Record<string, NextionPage> = {
 
 /**
  * The default pages of a layout: L2 adds DMR's talker alias boxes, L3 also DMR's caller details and NXDN's callsign and name.
- * L3 HS is L3; N5NZZ is L3 without DMR's callsign and TS1 boxes. Mirrors the node.
+ * L3 HS is L3; N5NZZ is L3 without DMR's callsign and TS1 boxes, and with one set of boxes on the other digital modes' pages. Mirrors the node.
  */
 export function defaultNextionPages(layout: string | undefined): Record<string, NextionPage> {
   const out: Record<string, NextionPage> = {};
@@ -203,6 +203,9 @@ export function defaultNextionPages(layout: string | undefined): Record<string, 
   if (layout === 'n5nzz') {
     const { callsign: _c, caller1: _c1, first1: _f1, dest1: _d1, alias1: _a1, ...dmr } = out.dmr;
     out.dmr = dmr;
+    for (const k of ['dstar', 'ysf', 'p25', 'nxdn', 'm17']) {
+      out[k] = { page: out[k].page, caller: 't0', dest: 't1', first: 't2', city: 't3', state: 't4', country: 't5' };
+    }
   }
   return out;
 }

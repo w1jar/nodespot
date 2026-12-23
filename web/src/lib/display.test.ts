@@ -208,11 +208,14 @@ test('Nextion pages: empty optional boxes are left out, reset gives no pages', (
   assert.equal(nextionPagesConfig(nextionPagesForm(undefined)), undefined);
 });
 
-test('Nextion pages: L3 HS is L3, N5NZZ drops the DMR callsign and TS1 boxes', () => {
+test('Nextion pages: L3 HS is L3, N5NZZ has its own boxes', () => {
   assert.deepEqual(defaultNextionPages('l3hs'), defaultNextionPages('l3'));
   const n = defaultNextionPages('n5nzz');
   assert.deepEqual(n.dmr, { page: 'DMR', caller: 't2', dest: 't3', alias: 't9', first: 't14', city: 't15', state: 't16', country: 't17', countryCode: 't202', tgName: 't11' });
-  assert.deepEqual({ ...n, dmr: undefined }, { ...defaultNextionPages('l3'), dmr: undefined });
+  for (const [k, page] of Object.entries({ dstar: 'DStar', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17' })) {
+    assert.deepEqual(n[k], { page, caller: 't0', dest: 't1', first: 't2', city: 't3', state: 't4', country: 't5' }, k);
+  }
+  for (const k of ['allstar', 'echolink', 'other']) assert.deepEqual(n[k], defaultNextionPages('l3')[k], k);
   for (const l of ['standard', 'l2', 'l3', 'l3hs', 'n5nzz']) {
     const f = nextionPagesForm(undefined, l);
     assert.equal(nextionPagesError(f), '', l);
