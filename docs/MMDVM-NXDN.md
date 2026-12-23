@@ -1,8 +1,8 @@
 # MMDVM hat: NXDN
 
-Status: no longer experimental (since 1.8.0). On the air, the hat
-has received one radio (see "Receive offset"); what is still open is under "Not
-verified".
+Status: no longer experimental (since 1.8.0). Tried on the air
+with one radio, sending and receiving (see "Receive offset"); what is still open
+is under "Not verified".
 Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
 [MMDVM-P25.md](MMDVM-P25.md).
 

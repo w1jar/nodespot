@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.8.0] - 2026-12-22
+## [1.8.0] - 2026-12-23
 
 ### Added
 
@@ -29,6 +29,12 @@ Release notes are taken from the section of the tag being released
 
 - A mode removed right after switching modes could keep running in the background
 - A transmission could go to the wrong reflector or talkgroup while a change was under way or after it failed
+
+## [1.7.23] - 2026-12-23
+
+### Changed
+
+- Nextion, N5NZZ layout: YSF, P25, NXDN and M17 calls show the destination and the caller's first name, city, state and country
 
 ## [1.7.22] - 2026-12-23
 
