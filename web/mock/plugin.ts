@@ -244,9 +244,11 @@ const started = new Date(Date.now() - 5 * 3600e3).toISOString();
 let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
 // MOCK_DSTAR=1: D-Star is the active mode, linked to the made-up REF001 C with read/write access (the status detail "REF001 C · read/write", as the node reports it).
 // MOCK_DSTAR=ro: the same link, but the reflector lets the node listen only ("REF001 C · receive only", receiveOnly).
+// MOCK_DSTAR=named: linked to XRF757 A, a reflector with a name in the lists.
 const dstarRec = { on: false, calls: 0 };
 const dstarRO = process.env.MOCK_DSTAR === 'ro';
 if (process.env.MOCK_DSTAR === '1' || dstarRO) { active = 'dstar'; target = 'REF001 C'; tunes.dstar = { target: 'REF001 C' }; }
+if (process.env.MOCK_DSTAR === 'named') { active = 'dstar'; target = 'XRF757 A'; tunes.dstar = { target: 'XRF757 A' }; }
 // MOCK_AMBE=usb or server: an AMBE-3000 chip is set (a stick on /dev/ttyUSB1, or an AMBEserver at 192.0.2.10:2460) and answers (node.vocoder).
 const ambeMock = process.env.MOCK_AMBE === 'usb' || process.env.MOCK_AMBE === 'server' ? process.env.MOCK_AMBE : '';
 if (ambeMock === 'usb') Object.assign(station.advanced, { vocoder: 'usb', ambeDevice: '/dev/ttyUSB1' });
@@ -279,6 +281,7 @@ const CALLERS: Call[] = [
   { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', mode: 'ysf', target: 'YSF-TEST' },
   { callsign: 'N0CALL', name: 'Pat Example', place: 'Springfield, XX', mode: 'm17', target: 'M17-XXX C' },
   { callsign: 'N1CALL-L', name: 'Sam Example', place: 'Shelbyville, XX', mode: 'echolink', target: 'N1CALL-L' },
+  { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', mode: 'dstar', target: 'XRF757 A' },
   // A BrandMeister talker the network sends with only its DMR ID; the server's lookup (RADIOID below) fills the rest.
   { callsign: '', name: '', place: '', id: 1234567, mode: 'bm', target: '91' },
 ];
@@ -535,7 +538,7 @@ function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
   return {
     mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state, ...(on && name === 'dstar' && target.startsWith('REF') ? { detail: target + (dstarRO ? ' · receive only' : ' · read/write'), ...(dstarRO && state === 'connected' ? { receiveOnly: true } : {}) } : {}),
-    ...(on && target ? { target: { id: target, ...(linkMock && name === 'dmr' ? { name: 'WorldWide' } : {}), ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
+    ...(on && target ? { target: { id: target, ...(linkMock && name === 'dmr' ? { name: 'WorldWide' } : {}), ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(name === 'dstar' ? { name: HOSTS_ALL.dextra.find((h) => target.startsWith(h.value))?.name } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
     ...(on && hat && !split && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, ...(dup[h.slot] ? { target: { id: dup[h.slot], slot: h.slot } } : {}), state: state === 'idle' || !dup[h.slot] ? 'ready' : state, ...(talker && h.slot === 2 && dup[2] ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), target: dup[2], ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}) })) } : {}),
     ...(on && talker ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), ...(target ? { target } : {}), ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}),
     ...(on && linkDownMock && name === 'dmr' && target ? { linkDown: [{ slot: 0, tg: Number(target) }] } : {}),
