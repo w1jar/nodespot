@@ -148,3 +148,39 @@ func TestLinkMidCallSendsNothingToNewMode(t *testing.T) {
 		t.Errorf("after the end %+v", s)
 	}
 }
+
+// A call that has ended on the network may still be playing: the radio holds
+// its queue (a held call's whole queue is written at once). Linking another
+// mode cuts it, in the slot's hang and after it, and only once.
+func TestLinkCutsEndedCallStillQueued(t *testing.T) {
+	for _, wait := range []time.Duration{0, DefaultHang + time.Second} {
+		h := start(t, 2, Config{})
+		h.m[1].header(5, src)
+		for i := range 100 {
+			h.m[1].frame(5, i)
+		}
+		recv(t, h.r.starts, "StartTX")
+		h.m[1].end(5)
+		recv(t, h.r.ends, "EndTX")
+		h.clk.add(wait)
+		h.tick()
+		none(t, h.r.cuts, "AbortSlot before the switch")
+		if err := h.e.Link(2, nil); err != nil {
+			t.Fatal(err)
+		}
+		if slot := recv(t, h.r.cuts, "AbortSlot"); slot != 2 {
+			t.Errorf("AbortSlot(%d)", slot)
+		}
+		if err := h.e.Link(2, newFakeMode("C")); err != nil {
+			t.Fatal(err)
+		}
+		// Nothing of a network call is queued on either slot now.
+		if err := h.e.Link(2, newFakeMode("D")); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.e.Link(1, nil); err != nil {
+			t.Fatal(err)
+		}
+		none(t, h.r.cuts, "a second AbortSlot")
+	}
+}

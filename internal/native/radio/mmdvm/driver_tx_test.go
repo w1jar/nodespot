@@ -554,3 +554,32 @@ func TestNormalCallLogsOnce(t *testing.T) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// AbortSlot also drops a call that has ended but is still queued: only its
+// terminator follows what the modem has already.
+func TestAbortSlotAfterEndTX(t *testing.T) {
+	h := start(t, fake.Options{Space: 4}, nil)
+	h.waitOpen()
+	if err := h.d.StartTX(network.CallHeader{Call: 1, SrcID: testSrc, TG: testTG, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range testAMBE(90) {
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Data: a[:]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.d.EndTX(2); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(s fake.State) bool { return s.FIFO[1] == 3 })
+	before := len(h.m.Sent(2))
+	if err := h.d.AbortSlot(2); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(s fake.State) bool { return s.Aborts == [2]int{0, 1} })
+	h.m.Drain(2, 4)
+	h.waitModem(func(fake.State) bool { _, _, ended := decodeBursts(h.m.Sent(2)); return ended })
+	if got := len(h.m.Sent(2)); got > before+2 {
+		t.Errorf("%d bursts after the abort", got-before)
+	}
+}

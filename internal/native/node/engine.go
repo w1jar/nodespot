@@ -821,7 +821,12 @@ func (e *Engine) modeNamed(n string) *instance {
 // selectOnLocked is selectLocked on a timeslot in Split (see SelectSlot). In
 // Duplex slot is ignored. In Split an empty n on slot 0 idles both slots.
 func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode.Target, persist bool) error {
-	defer e.flushListen() // what is still queued for the listeners belongs to the call before the switch
+	flushed := false
+	defer func() {
+		if !flushed {
+			e.flushListen() // what is still queued for the listeners belongs to the call before the switch
+		}
+	}()
 	n = strings.ToLower(strings.TrimSpace(n))
 	if n == "none" {
 		n = ""
@@ -875,6 +880,13 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 			e.heard.end(old.name, e.now())
 		}
 		bgChanged = true
+	}
+	if old != in {
+		// Now that the old mode is off the radio and quiet, and not after
+		// the new one has connected: that can take seconds, with the old
+		// call still playing to the listeners.
+		e.flushListen()
+		flushed = true
 	}
 	wasBG := in != nil && in.bg.Load()
 	if wasBG {
