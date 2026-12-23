@@ -24,6 +24,7 @@ Release notes are taken from the section of the tag being released
 - MMDVM hat: the transmit offset is gone; the hat transmits exactly on the transmit frequency
 - The P25 NAC is typed in hex, as on radios (293, not 659)
 - Parrot on an MMDVM hat always plays back what the radio sent
+- Nextion, N5NZZ layout: D-Star calls show the destination and the caller's first name, city, state and country
 
 ### Fixed
 

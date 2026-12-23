@@ -1020,8 +1020,45 @@ func TestNextionPagesFor(t *testing.T) {
 	if n5[NxDMR] != want {
 		t.Errorf("N5NZZ DMR:\n got %+v\nwant %+v", n5[NxDMR], want)
 	}
-	if n5[NxNXDN] != l3[NxNXDN] || n5[NxYSF] != l3[NxYSF] {
-		t.Errorf("N5NZZ other pages: %+v", n5)
+	// Its other digital modes share one set of boxes, each on its own page.
+	for k, page := range map[string]string{NxDStar: "DStar", NxYSF: "YSF", NxP25: "P25", NxNXDN: "NXDN", NxM17: "M17"} {
+		want := NextionPage{Page: page, Caller: "t0", Dest: "t1", First: "t2", City: "t3", State: "t4", Country: "t5"}
+		if n5[k] != want {
+			t.Errorf("N5NZZ %s:\n got %+v\nwant %+v", k, n5[k], want)
+		}
+	}
+	for _, k := range []string{NxAllStar, NxEchoLink, NxOther} {
+		if n5[k] != l3[k] {
+			t.Errorf("N5NZZ %s: %+v", k, n5[k])
+		}
+	}
+}
+
+// TestNextionSharedPage: a call of another mode on the page of the call
+// before leaves nothing of it in the boxes its own row does not have.
+func TestNextionSharedPage(t *testing.T) {
+	c := NextionConfig{Layout: LayoutN5NZZ}
+	ysf := Call{Callsign: "N0CALL", First: "Pat", City: "Springfield", State: "Illinois", Country: "United States", Dest: "AMERICA-LINK", Kind: NxYSF}
+	texts := func(p nxPlan) (out []string) {
+		for _, k := range p.Cmds {
+			out = append(out, k.Text)
+		}
+		return out
+	}
+	p := nxNextCall(c, nil, ysf)
+	want := []string{`t0.txt="R N0CALL"`, `t2.txt="Pat"`, `t3.txt="Springfield"`, `t4.txt="Illinois"`, `t5.txt="United States"`, `t1.txt="AMERICA-LINK"`}
+	if got := texts(p); p.Page != "YSF" || !reflect.DeepEqual(got, want) {
+		t.Errorf("YSF call on %s:\n got %q\nwant %q", p.Page, got, want)
+	}
+	other := Call{Callsign: "N1CALL", Mode: "Echo test", Kind: NxOther}
+	want = []string{`t0.txt="R N1CALL"`, `t1.txt="Echo test"`, `t2.txt=""`, `t3.txt=""`, `t4.txt=""`, `t5.txt=""`}
+	if got := texts(nxNextCall(c, &ysf, other)); !reflect.DeepEqual(got, want) {
+		t.Errorf("other mode after YSF:\n got %q\nwant %q", got, want)
+	}
+	// Another page is empty when it opens: nothing to clear.
+	p25 := Call{Callsign: "N1CALL", TG: 10200, Kind: NxP25}
+	if got, want := texts(nxNextCall(c, &ysf, p25)), texts(nxCall(c, p25)); !reflect.DeepEqual(got, want) {
+		t.Errorf("P25 after YSF:\n got %q\nwant %q", got, want)
 	}
 }
 
