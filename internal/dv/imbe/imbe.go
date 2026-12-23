@@ -154,6 +154,9 @@ type Decoder struct {
 	vuDsnPrev     [numHarmsMax]int16
 	saPrev3       [numHarmsMax]int16
 
+	regen     bool                // RegeneratePhases
+	regenPrev [numHarmsMax]uint32 // the last frame's regenPhases
+
 	uw [2 * fftLength]int16 // uv_synt scratch (a local in the reference)
 }
 
@@ -167,6 +170,15 @@ func NewDecoder() *Decoder {
 	d.saDecodeInit()
 	paramInit(&d.param)
 	return d
+}
+
+// RegeneratePhases makes the decoder give the voiced harmonics phases that
+// fit the frame's spectrum (regenPhases) instead of the reference's random
+// ones, which make low steady voices sound robotic. Call it before the first
+// frame. P25 does not use it: there the decoder is the reference, bit for bit.
+func (d *Decoder) RegeneratePhases() {
+	d.regen = true
+	d.phMem = [numHarmsMax]uint32{}
 }
 
 // Decode synthesises 160 samples of 8 kHz PCM from one 88-bit IMBE frame

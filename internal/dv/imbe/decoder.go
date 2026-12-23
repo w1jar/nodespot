@@ -24,6 +24,8 @@
 
 package imbe
 
+import "math"
+
 // Decoder side, ported from ch_decode.cc, sa_decode.cc, sa_enh.cc,
 // v_synt.cc, uv_synt.cc and rand_gen.cc.
 
@@ -440,11 +442,45 @@ func (d *Decoder) vSyntInit() {
 	d.fundFreqPrev = 0
 }
 
+const (
+	regenReach = 19   // harmonics each way that set a harmonic's phase
+	regenScale = 0.44 // of the log2 slope, in radians
+)
+
+// regenPhases is the phase of each harmonic, as a fraction of a turn in 32
+// bits, that goes with the amplitudes sa. A voice tract is close to minimum
+// phase, so its phase follows from the slope of its log spectrum (a discrete
+// Hilbert transform). The spectrum is mirrored at 0 Hz and flat past its last
+// harmonic. The method is that of US patent 5,701,390, expired in 2015. Not in
+// the reference.
+func regenPhases(sa []int16) (ph [numHarmsMax]uint32) {
+	n := len(sa)
+	if n == 0 {
+		return
+	}
+	var lg [numHarmsMax + 1]float64 // from harmonic 1
+	for i, a := range sa {
+		lg[i+1] = math.Log2(float64(a) + 1)
+	}
+	lg[0] = lg[1]
+	at := func(k int) float64 { return lg[min(max(k, -k), n)] }
+	for i := range sa {
+		x := 0.0
+		for m := 1; m <= regenReach; m++ {
+			x += (at(i+1+m) - at(i+1-m)) / float64(m)
+		}
+		x *= regenScale / (2 * math.Pi)
+		x -= math.Round(x)
+		ph[i] = uint32(int32(x * math.MaxUint32))
+	}
+	return
+}
+
 // vSynt synthesises the voiced component (imbe_vocoder::v_synt). Phase
 // accumulators use wrapping 32-bit arithmetic, as in the reference.
 func (d *Decoder) vSynt(p *imbeParam, snd *[frameLen]int16) {
 	var lSnd [frameLen]int32
-	var phMemPrev, dph [numHarmsMax]uint32
+	var phMemPrev, dph, regen, regenPrev [numHarmsMax]uint32
 
 	fundFreq := p.fundFreq
 	numHarms := p.numHarms
@@ -471,6 +507,11 @@ func (d *Decoder) vSynt(p *imbeParam, snd *[frameLen]int16) {
 	}
 	numHarmsMax4 := numHarmsMax >> 2
 
+	if d.regen {
+		regen, regenPrev = regenPhases(sa[:numHarms]), d.regenPrev
+		d.regenPrev = regen
+	}
+
 	freqFlag := lAbs(lSub(fundFreq, ffPrev)) >= lMpyLs(fundFreq, cnst0_1Q1_15)
 
 	var lPhStep, lPhStepPrev int32
@@ -478,7 +519,10 @@ func (d *Decoder) vSynt(p *imbeParam, snd *[frameLen]int16) {
 		lPhStep += fundFreq
 		lPhStepPrev += ffPrev
 
-		if i > numHarmsMax4 {
+		if d.regen {
+			dph[i] = regen[i] - regenPrev[i]
+			d.phMem[i] += dph[i]
+		} else if i > numHarmsMax4 {
 			if numUv == numHarms {
 				dph[i] = uint32(lDepositH(d.randGen()))
 			} else {

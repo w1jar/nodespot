@@ -322,7 +322,9 @@ type Decoder struct {
 
 // NewDecoder returns a Decoder for a new call.
 func NewDecoder() *Decoder {
-	return &Decoder{dec: imbe.NewDecoder(),
+	dec := imbe.NewDecoder()
+	dec.RegeneratePhases()
+	return &Decoder{dec: dec,
 		m: imbe.Model{W0: int32(fundamental[b0Noise]), L: int(harmonics[b0Noise])}}
 }
 
