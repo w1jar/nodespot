@@ -230,7 +230,8 @@ What you hear:
 - the audio that goes to the radio: the network's callers, tones and your station ID;
 - the return of a parrot (YSF reflector 22022, the DMR echo talkgroup, **nodespot**'s own Parrot mode, on a hat too), which goes to your radio like any other call. Your own transmissions are not played;
 - with the hat in DMR mode, the calls of BrandMeister, TGIF, YSF and NXDN, which the node decodes first (see below);
-- with the hat in P25 mode, the calls of P25, with no vocoder.
+- with the hat in P25 mode, the calls of P25, with no vocoder;
+- D-Star calls, on a hat and with no radio too, with no vocoder to install (see [D-Star](#d-star)).
 
 A few things to know:
 
@@ -295,7 +296,7 @@ While you talk the button turns red and pulses, with a small level meter that sh
 - **Grey, crossed out:** not available. The note says why (the page is not secure, Listen is off, the microphone is blocked).
 - **Dimmed, "Busy":** someone else is talking on that tile (a caller from the network, or a station on your radio), or the radio is receiving, or a test tone or a tuning test is running, or the Parrot is recording a radio call or playing back. Wait until they finish and try again. The tile shows who it is.
 - **Red:** you are sending.
-- **"Not sent":** the node refused. The note says why, for example that no mode is linked on the tile, or that the software vocoder is missing on a DMR, YSF or NXDN mode (see [The software AMBE vocoder](#the-software-ambe-vocoder)).
+- **"Not sent":** the node refused. The note says why, for example that no mode is linked on the tile, that the software vocoder is missing on a DMR, YSF or NXDN mode (see [The software AMBE vocoder](#the-software-ambe-vocoder)), or that talking on [D-Star](#d-star) needs an AMBE-3000 chip.
 - **"Time limit reached":** the transmit timeout ended your transmission (3 minutes unless you changed it in the Advanced settings). Let go and press again.
 
 #### Safety rules
@@ -547,7 +548,7 @@ After a mode switch the node says the mode's name when **Announce mode changes**
 
 #### Where your transmissions go
 
-On an analog radio the node cannot tell which talkgroup, reflector or node you mean, so a key-up always goes to the active mode's tuned target. The target on the tile is where it goes (a talkgroup, reflector, node or station). When the mode is active but nothing is tuned, a key-up goes nowhere, and the node tells you (see below). With an MMDVM hat this does not apply (a DMR radio sends its own talkgroup), nor with the Parrot. The node never replies to the last call you heard: tune the target you want to talk on, from the web page or by DTMF.
+On an analog radio the node cannot tell which talkgroup, reflector or node you mean, so a key-up always goes to the active mode's tuned target (D-Star is the exception: nothing is sent to it, see below). The target on the tile is where it goes (a talkgroup, reflector, node or station). When the mode is active but nothing is tuned, a key-up goes nowhere, and the node tells you (see below). With an MMDVM hat this does not apply (a DMR radio sends its own talkgroup), nor with the Parrot. The node never replies to the last call you heard: tune the target you want to talk on, from the web page or by DTMF.
 
 **When nothing is linked** the tile flashes amber while you transmit and shows "Not linked, transmission was not sent". After you unkey, the node says the same sentence on the air. A node or station that connected to you counts as linked.
 
@@ -556,7 +557,7 @@ On an analog radio the node cannot tell which talkgroup, reflector or node you m
 - The voice follows the **Announce mode changes** setting (see [Mode announcements](#mode-announcements)). The tile flashes with the setting off too.
 - You do not hear the voice after a key-up shorter than a second, a transmission with no sound, or a DTMF command, nor when part of your transmission did go out.
 - After three such transmissions in a row the node stops saying it, so that two nodes on one frequency do not answer each other without end. It speaks again once something is linked, or after a minute without such a transmission. The tile keeps flashing.
-- With D-Star active there is no warning: D-Star never uses the analog radio (see [D-Star](#d-star)), so what you transmit there goes nowhere.
+- With D-Star active there is no warning, linked or not: the radio only plays D-Star calls, and what you transmit there goes nowhere (see [D-Star](#d-star)).
 
 ### MMDVM hat
 
@@ -779,7 +780,7 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
 
 **Nextion pages.** The **Nextion pages** card, under the display card, picks the layout and says which page of it each mode's calls go to and which text box gets each field of the call.
 
-- **Layout** at the top of the card: the one you flashed, by its Pi-Star name. **G4KLX** is the standard layout. **ON7LDS L2** also shows the caller's name. **ON7LDS L3** is for DIY screens: the caller's details and the status numbers their scripts use. **ON7LDS L3 HS** is L3 at 115200 baud. **N5NZZ** is an L3 screen with its own boxes (on DMR the caller in `t2`, the country code in `t202`, and no TS1 boxes).
+- **Layout** at the top of the card: the one you flashed, by its Pi-Star name. **G4KLX** is the standard layout. **ON7LDS L2** also shows the caller's name. **ON7LDS L3** is for DIY screens: the caller's details and the status numbers their scripts use. **ON7LDS L3 HS** is L3 at 115200 baud. **N5NZZ** is an L3 screen with its own boxes (on DMR the caller in `t2`, the country code in `t202`, and no TS1 boxes; on D-Star, YSF, P25, NXDN and M17 the caller in `t0`, the destination in `t1`, and the first name, city, state and country in `t2` to `t5`).
 - The boxes below default to the chosen layout's. Picking another layout puts its defaults in; nothing is saved until you press **Save**, which saves the layout and the boxes together. You only change boxes for a layout of your own or one that differs from the stock ones.
 
 ![The Nextion pages card, DMR](images/manual/nextion-pages.png)
@@ -802,7 +803,7 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
 
 ## The modes
 
-**nodespot** has one radio and works in **one active mode at a time**: ASL, EchoLink, BrandMeister, TGIF, Beacon, DMR (other master), YSF, P25, NXDN, M17, D-Star or Parrot. Whatever mode is active, its audio goes out on the radio. Networks are never bridged to each other.
+**nodespot** has one radio and works in **one active mode at a time**: ASL, EchoLink, BrandMeister, TGIF, Beacon, DMR (other master), YSF, P25, NXDN, M17, D-Star or Parrot. Whatever mode is active, its audio goes out on the radio (on an MMDVM hat, every mode except D-Star). Networks are never bridged to each other.
 
 **Background modes.** A mode you switch away from is not stopped: it stays connected to its target in the **background**, so you can see where the action is. Only the active mode plays audio, goes out on the radio, takes push-to-talk and uses the vocoder; the voice of a background mode is dropped without being decoded. Its chip in the mode row has a green status dot, which pulses red while someone talks on it, and its calls are listed in **Last heard** with the mode's name. A tap on the chip makes it the active mode again, still linked (it does not dial its target again, and neither does a tap on a pin or favorite of the target a mode is already linked to); if a call is going on there, you hear it from that moment. To turn a mode off, make it active and press the power button on the tile: the first mode in the row that runs in the background then becomes the active mode, still linked (with none, no mode is active). Removing the active mode in **Edit modes** does the same, and removing a mode that runs in the background stops it (a mode that is not in the row never runs in the background). After an upgrade only the active mode is on; the others join the background once you have switched to them and away. After a restart every background mode connects again and the active mode becomes active again. **Parrot** always stops when you switch away from it. In **Split** timeslots there are no background modes: a switch stops the old mode as before. To turn background modes off, go to **Settings, Station, Radio** and, in the **Interface** card, switch off **Keep modes running in the background**, then press **Save**: the node then runs one mode at a time, as before 1.6.0. Switching stops the old mode, saving the setting stops every background mode, and none start at boot. Connecting a mode in the background keeps its login on the network: two modes on the same DMR network with the same hotspot ID will fight over it, and a talkgroup a network drops after a while without traffic is dropped in the background too.
 
@@ -816,7 +817,7 @@ The row lists only the modes you added, so it holds what you use. On a new node 
 
 ![A new node: the mode row is empty](images/manual/modes-empty.png)
 
-Press **+ Add mode**. The list holds the modes that are not in the row yet (a mode that still needs its settings says **Set up**) and, at the end, **DMR+ connection**, **FreeSTAR connection** and **IPSC3 connection**, each for another DMR+ login (see **DMR+ connections** above). Pick one: it joins the row and its settings popup opens right away (a connection asks for its preset and name first).
+Press **+ Add mode**. The list holds the modes that are not in the row yet (a mode that still needs its settings says **Set up**, and D-Star is marked **Experimental**) and, at the end, **DMR+ connection**, **FreeSTAR connection** and **IPSC3 connection**, each for another DMR+ login (see **DMR+ connections** above). Pick one: it joins the row and its settings popup opens right away (a connection asks for its preset and name first).
 
 ![Add mode](images/manual/modes-add.png)
 
@@ -860,9 +861,9 @@ BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN carry voice in a fo
 2. Press **Install**. A banner shows the progress. It can take a few minutes.
 3. When it finishes, all of those modes lose their **Needs vocoder** tag.
 
-You only do this once. (You can also install it during the install by running the installer with `NODESPOT_VOCODER=1`: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh`.) On an analog radio, P25 and M17 do not need it. On an MMDVM hat, a DMR radio needs it for ASL, EchoLink, P25 and M17; see [MMDVM hat](#mmdvm-hat).
+You only do this once. (You can also install it during the install by running the installer with `NODESPOT_VOCODER=1`: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh`.) On an analog radio, P25 and M17 do not need it. D-Star never uses it: received calls are decoded by **nodespot** itself. On an MMDVM hat, a DMR radio needs it for ASL, EchoLink, P25 and M17; see [MMDVM hat](#mmdvm-hat).
 
-**Never suggest installing a vocoder.** If you do not want the software vocoder, set `noVocoder` to `true` in `station.advanced` of the node's configuration (see [An AMBE-3000 chip](#an-ambe-3000-chip-experimental) for how): the install prompts go away. It only hides the prompts. Everything that needs a vocoder (**Listen** in the browser, the hat leveler and the bridges between modes) still does not work without one.
+**Never suggest installing a vocoder.** If you do not want the software vocoder, set `noVocoder` to `true` in `station.advanced` of the node's configuration (see [An AMBE-3000 chip](#an-ambe-3000-chip-experimental) for how): the install prompts go away. It only hides the prompts. Everything that needs a vocoder (**Listen** in the browser to a DMR, YSF or NXDN call, the hat leveler and the bridges between modes) still does not work without one.
 
 ### An AMBE-3000 chip (experimental)
 
@@ -897,7 +898,7 @@ A chip that stops answering is tried again by itself, so a stick that you plug b
 
 **One channel.** The chip can work for only one conversation at a time. With a single timeslot (Simplex) this makes no difference. In **Split** timeslots, or on a duplex hat, the chip follows the conversation: the timeslot that uses it first keeps it until 15 minutes after its last use, and the other timeslot has no vocoder meanwhile. The Dashboard then shows **Vocoder is pinned to TS2** (or TS1) with a **Release** button; press it to give the chip to the other timeslot at once. Push-to-talk in the browser on a timeslot's tile counts as that timeslot's conversation, and is refused while the chip is pinned to the other timeslot.
 
-**D-Star.** The chip also codes D-Star voice, and it switches between DMR and D-Star by itself as needed. See [D-Star](#d-star).
+**D-Star.** The chip also codes D-Star voice, which is the only way to talk on D-Star, and it switches between DMR and D-Star by itself as needed. See [D-Star](#d-star).
 
 ### ASL (AllStarLink)
 
@@ -1076,26 +1077,44 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 
 ### D-Star
 
-D-Star is experimental and has not been tested on the air or against a real reflector. It links your node to a D-Star reflector: **REF** (DPlus), **XRF** and **XLX** (DExtra) and **DCS**.
+D-Star is experimental. It links your node to a D-Star reflector: **REF** (DPlus), **XRF** and **XLX** (DExtra) and **DCS**. You hear the reflector's calls with nothing to install; talking needs an AMBE-3000 chip.
 
-1. Open the settings of **D-Star** (Dashboard, **Edit modes** in the mode row, its gear). Check **Callsign** and press **Save**.
-2. In the input row, type a reflector and module, such as `REF001C`, `REF001 C` or `XRF757 A`, or pick one from the list. Choose the module next to the box and press **Connect**.
+1. Add **D-Star** to the mode row (**Edit modes**, **+ Add mode**); its settings open. Check **Callsign** and press **Save**.
+2. Press **Connect** on the tile. Type a reflector, such as `REF001` or `XRF757`, or part of a name or country, and pick it from the list. Choose the module next to the box and press **Connect**. You can also type both at once, such as `REF001 C`.
 
-![D-Star linked to a REF reflector](images/manual/mode-dstar.png)
+![D-Star settings](images/manual/mode-dstar-settings.png)
 
-The list holds the DExtra, DCS and DPlus (REF) reflectors. If it is empty, it has not downloaded yet: open **Settings, Station, Host lists** and press **Refresh**.
+![Searching for a D-Star reflector by name](images/manual/dstar-picker.png)
+
+The list holds the DExtra, DCS and DPlus (REF) reflectors. Those that are in the public XLX directory show their country and description; the others, such as most REF reflectors, show only their number. If the list is empty, it has not downloaded yet: open **Settings, Station, Host lists** and press **Refresh**.
+
+**Where you hear it.**
+
+| Your node has | Received D-Star calls |
+| --- | --- |
+| an analog radio | go out on the radio like the calls of any other mode, and **Listen** plays what goes on the air |
+| an MMDVM hat | are heard with **Listen** in the browser only, never on the hat |
+| no radio | are heard with **Listen** in the browser |
+
+**nodespot** decodes the calls itself, or with an [AMBE-3000 chip](#an-ambe-3000-chip-experimental) if you have set one. Quiet and loud callers are brought to about the same level. Only the calls of the module you linked to are played. During a call the tile says **TX** when it goes out on an analog radio, and **Call** when it is heard in the browser only. A letter or suffix after a callsign (`N0CALL C`, `N0CALL/H`) is left out.
+
+![A D-Star call on an analog radio: the tile says TX](images/manual/dstar-tile.png)
+
+**Talking.** Only push-to-talk from the browser can talk on D-Star, and only with an AMBE-3000 chip. Without one the button says "Talking on D-Star needs an AMBE-3000 chip" and nothing is sent. It is also refused while the link is not up and while the chip is pinned to the other timeslot. A call goes only to the reflector module you keyed up on: if you retune, unlink or lose the link during the call, it ends.
+
+**What an analog radio or a hat sends never goes to a D-Star reflector**, with or without a chip. A D-Star radio cannot be used yet, because the hat has no D-Star mode.
 
 **REF reflectors.** The node logs in to the reflector by itself; you need no separate login program. The reflector's answer decides what you can do:
 
-- A normal login gives read and write access: you hear the reflector's calls and can talk to it.
+- A normal login gives read and write access: you hear the reflector's calls and, with a chip, can talk to it.
 - If the reflector lets the node in to listen only, you hear its calls but cannot send. The Dashboard tile says **listen only** under the reflector, and its row in the **Connect D-Star** window has a **Listen only** badge. Push-to-talk says "The reflector lets this node listen only" and nothing goes out.
 - If the reflector refuses the login (busy, failed), the node stays unlinked and shows the reason.
 
-Most REF reflectors want your callsign registered for D-Star. If the login is refused, check that first. Only the calls of the module you linked to are played and passed on.
+Most REF reflectors want your callsign registered for D-Star. If the login is refused, check that first.
 
-**Without an AMBE-3000 chip** you can link a reflector and see who talks on it, but there is no D-Star voice: push-to-talk in the browser is refused, with a message about the missing vocoder. A D-Star radio cannot be used yet, because the hat has no D-Star mode.
+![D-Star linked to a REF reflector](images/manual/mode-dstar.png)
 
-**With an AMBE-3000 chip** (see [An AMBE-3000 chip](#an-ambe-3000-chip-experimental)), D-Star works from the browser: **Listen** plays the reflector's calls and push-to-talk talks to the reflector. Push-to-talk is refused while the link is not up (still linking, or refused) and while the chip is pinned to the other timeslot. A call goes only to the reflector module you keyed up on: if you retune or unlink during the call, it ends. A call also ends when the link is lost. D-Star never plays on or keys an analog radio, and an analog radio's audio never goes to a reflector.
+D-Star has no mode code, so you cannot switch to it by DTMF or from a DMR radio, and the node does not say which reflector it linked to.
 
 ## Mode announcements
 

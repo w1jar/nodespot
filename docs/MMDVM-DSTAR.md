@@ -4,13 +4,14 @@ Status: **the D-Star hat mode is off in 1.8.** It is not offered in the web
 app, the node refuses it on save, and a node saved with it runs the hat as DMR
 and logs a warning. The code stays in place for a later version, and the
 sections below describe it as built. The **D-Star mode** itself can be used in
-1.8 from the browser and is marked Experimental: received calls are decoded by
-the built-in software vocoder or by an AMBE-3000 chip, and talking needs the
+1.8 and is marked Experimental: received calls are decoded by the built-in
+software vocoder or by an AMBE-3000 chip and are heard in the browser and on
+an analog radio, not on a hat. Talking is from the browser only and needs the
 chip.
 
-Both are implemented in software, **not tested on the air and not tried
-against a real chip or a real radio's voice**; a link to an XRF reflector
-has been seen to work. The hat mode was written without a
+Links to REF and XRF reflectors and the voice received from them have been
+tried. The hat mode and talking with the chip are implemented in software but
+**not tested on the air or against a real chip**. The hat mode was written without a
 D-Star radio, from the MMDVM serial protocol and the reflector protocols.
 This page says what was built, what the tests prove, what they do not, and
 how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are

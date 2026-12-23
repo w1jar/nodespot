@@ -13,7 +13,7 @@
 //   node scripts/manual-screenshots.mjs ber      (only the live BER on the tile: mmdvm-ber)
 //   node scripts/manual-screenshots.mjs linkdown (only the IPSC3 tile: ipsc3-linkup, ipsc3-linkdown)
 //   node scripts/manual-screenshots.mjs v1717    (only the 1.7.17 pictures: display-card, nextion-pages, modes-add, connection-ipsc3, radio-interface)
-//   node scripts/manual-screenshots.mjs v180     (only the 1.8.0 picture: mode-dstar)
+//   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile)
 //   node scripts/manual-screenshots.mjs v1718    (only the 1.7.18 pictures: display-card, nextion-pages, userlist)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
@@ -231,17 +231,31 @@ try {
 
   if (process.argv[2] === 'hat') { await hatPictures(browser); throw ONLY_DONE; }
 
-  // ---- 1.8.0 picture: the D-Star tuner linked to a made-up REF reflector (MOCK_DSTAR).
-  if (process.argv[2] === 'v180') {
+  // ---- D-Star: the tuner linked to a made-up REF reflector (MOCK_DSTAR=1), the settings popup, a search in the reflector list, and the
+  // tile with a call on an analog radio, linked to a reflector with a name (MOCK_DSTAR=named).
+  if (!process.argv[2] || process.argv[2] === 'v180') {
     const sd = await mock({ MOCK_DSTAR: '1', MOCK_TUNED: '1' }); servers.push(sd);
-    const p = await newPage(browser, sd.url);
+    let p = await newPage(browser, sd.url);
     await sleep(1200); await login(p);
     await go(p, sd.url, '/?panel=dstar', 2500);
     await p.waitForSelector('dialog[data-testid=tuner][open]', { timeout: 15000 });
     await sleep(500);
     await save(p.locator('dialog[data-testid=tuner]'), 'mode-dstar');
+    await p.locator('dialog[data-testid=tuner] input').first().fill('testland');
+    await sleep(800);
+    await save(p.locator('dialog[data-testid=tuner]'), 'dstar-picker');
+    await go(p, sd.url, '/?mode=dstar');
+    await save(p.locator('dialog[data-testid=mode-settings-dialog]'), 'mode-dstar-settings');
     await p.context().close();
-    throw ONLY_DONE;
+    const st = await mock({ MOCK_DSTAR: 'named', MOCK_TUNED: '1', MOCK_TALKER: 'remote' }); servers.push(st);
+    p = await newPage(browser, st.url);
+    await sleep(1200); await login(p);
+    await go(p, st.url, '/', 2500);
+    await p.waitForSelector('[data-testid=slot-talker][data-live]', { timeout: 15000 });
+    await sleep(600);
+    await save(p.locator('[data-testid=slot-card]').first(), 'dstar-tile');
+    await p.context().close();
+    if (process.argv[2] === 'v180') throw ONLY_DONE;
   }
 
   // ---- Beacon set up (MOCK_BEACON): its tuner, with the room list's names and places.
@@ -401,6 +415,8 @@ try {
   await go(page, main.url, '/settings/station/station');
   await save(section(page, 'Station'), 'settings-station');
   await go(page, main.url, '/settings/station/radio');
+  await page.locator('select:has(option[value=other])').first().selectOption(''); // the automatic port, not saved (the mock's saved path is an odd one)
+  await sleep(400);
   await save(section(page, 'Interface'), 'radio-interface');
   await save(section(page, 'Channel'), 'radio-channel');
   await go(page, main.url, '/settings/station/audio');
