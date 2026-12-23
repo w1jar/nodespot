@@ -92,7 +92,9 @@ var DefaultNextionPages = map[string]NextionPage{
 // TS1, t15 city, t16 state, t17 country, t202 the country's code, t11 the
 // talk group's name) and NXDN boxes for the callsign (t18) and name (t19).
 // N5NZZ's layout has the L3 boxes but no callsign box (t2, the caller line,
-// shows it) and no TS1 boxes, so a TS1 call takes the TS2 boxes.
+// shows it) and no TS1 boxes, so a TS1 call takes the TS2 boxes; its D-Star,
+// YSF, P25, NXDN and M17 pages all have the same boxes: t0 the caller, t1
+// the destination, t2 the first name, t3 city, t4 state, t5 country.
 func DefaultNextionPagesFor(layout string) map[string]NextionPage {
 	out := make(map[string]NextionPage, len(DefaultNextionPages))
 	for k, p := range DefaultNextionPages {
@@ -113,6 +115,9 @@ func DefaultNextionPagesFor(layout string) map[string]NextionPage {
 	if layout == LayoutN5NZZ {
 		dmr.Callsign = ""
 		dmr.Caller1, dmr.First1, dmr.Dest1, dmr.Alias1 = "", "", "", ""
+		for _, k := range []string{NxDStar, NxYSF, NxP25, NxNXDN, NxM17} {
+			out[k] = NextionPage{Page: out[k].Page, Caller: "t0", Dest: "t1", First: "t2", City: "t3", State: "t4", Country: "t5"}
+		}
 	}
 	out[NxDMR] = dmr
 	return out
