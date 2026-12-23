@@ -4,8 +4,9 @@ Status: **the D-Star hat mode is off in 1.8.** It is not offered in the web
 app, the node refuses it on save, and a node saved with it runs the hat as DMR
 and logs a warning. The code stays in place for a later version, and the
 sections below describe it as built. The **D-Star mode** itself can be used in
-1.8 from the browser and is marked Experimental; its voice is coded by the
-built-in software vocoder, or by an AMBE-3000 chip.
+1.8 from the browser and is marked Experimental: received calls are decoded by
+the built-in software vocoder or by an AMBE-3000 chip, and talking needs the
+chip.
 
 Both are implemented in software, **not tested on the air and not tried
 against a real chip or a real radio's voice**; a link to an XRF reflector
@@ -45,12 +46,13 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   no other radio. The exception is the Parrot, which replays the radio's own
   frames as they came.
 - **The browser's Listen and PTT.** Listen plays the reflector's calls, and
-  PTT sends D-Star frames to the reflector (coded voice, filler slow data,
-  the sync pattern every 21 frames).
+  PTT, which needs an AMBE-3000 chip, sends D-Star frames to the reflector
+  (coded voice, filler slow data, the sync pattern every 21 frames).
 - **In software** (experimental, `internal/dv/ambe2400`), when no AMBE-3000
-  chip is set: nothing to install, and never down. Each call has its own
-  encoder or decoder. A frame the encoder fails on goes out as D-Star's
-  silent frame. What was checked of its sound is in [DV.md](DV.md), "Voice
+  chip is set: Listen only, nothing to install, and never down. Each call has
+  its own decoder. The encoder is built and tested but switched off
+  (`dv.Options.SoftDStarTx`): nothing coded in software goes to a reflector,
+  and PTT is refused with `nochip`. What was checked of its sound is in [DV.md](DV.md), "Voice
   codecs".
 - **With an AMBE-3000 chip** (the experimental AMBE vocoder setting: a USB
   stick or an AMBEserver) the chip codes D-Star and the software does not,
@@ -252,9 +254,8 @@ networks, D-Star audio never reaching the
 analog radio in either direction (nor keying it), nothing decoded with no
 listener, Listen tagged with the mode's slot, and PTT refused with
 `pinned` while the chip is pinned elsewhere, then accepted once the chip is
-back. Without a chip: Listen and PTT coded in software, with a new codec for
-each call, PTT reaching the fake reflector, and a codec that fails costing
-one silent frame. With the AMBE-3000 emulator: a chip that refuses the
+back. Without a chip: Listen decoded in software, with a new codec for
+each call, and PTT refused with nothing reaching the fake reflector. With the AMBE-3000 emulator: a chip that refuses the
 D-Star rate asked once and never reset for it while DMR frames work in
 between, and with the mode and node stand-ins, PTT ending (`pinned`,
 `vocoder`) with nothing sent to the reflector when the chip is taken after

@@ -84,6 +84,8 @@ test('availability: idle, busy, tx and unavailable', () => {
   assert.equal(pin.why, 'pinned');
   assert.equal(pin.state, 'unavailable');
   assert.match(pin.reason ?? '', /pinned to the other timeslot/);
+  // D-Star without an AMBE-3000 chip: listening only.
+  assert.match(availability({ ...ok, server: { ptt: 'denied', slot: 0, why: 'nochip' } }).reason ?? '', /AMBE-3000 chip/);
   assert.equal(availability({ ...ok, server: { ptt: 'timeout', slot: 1 }, keyed: true }).why, 'timeout');
 });
 test('availability: a plain http page says PTT needs HTTPS before anything else', () => {

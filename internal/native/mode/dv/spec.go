@@ -362,9 +362,9 @@ var defs = []def{
 		legacy: []string{KeyAddress},
 	},
 	{
-		// D-Star is heard and talked on in the browser (Listen, PTT), coded
-		// by an AMBE-3000 chip or the software vocoder. Frames of a radio on
-		// a D-Star hat pass through as they are.
+		// D-Star is heard in the browser (Listen), decoded by an AMBE-3000
+		// chip or the software vocoder, and talked on (PTT) with a chip only.
+		// Frames of a radio on a D-Star hat pass through as they are.
 		experimental: true, name: mode.DStar, title: "D-Star", ctlMode: ctl.ModeDStar, target: targetDStar, needsHost: true,
 		label: "Reflector", help: `A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.`,
 		fields: []mode.Field{

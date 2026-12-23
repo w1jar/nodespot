@@ -54,9 +54,13 @@ type Options struct {
 	NewIMBE   func() vocoder.IMBE
 	NewCodec2 func() vocoder.Codec2
 	NewDStar  func() vocoder.DStarCodec // used without an AMBE-3000 chip
-	RxSilence time.Duration
-	TxTimeout time.Duration
-	LoginWait time.Duration
+	// SoftDStarTx lets the software D-Star vocoder code what is transmitted.
+	// Off (owner, 2026-12-23: not to the network for now): without an
+	// AMBE-3000 chip D-Star listens only (ErrNoDStarChip).
+	SoftDStarTx bool
+	RxSilence   time.Duration
+	TxTimeout   time.Duration
+	LoginWait   time.Duration
 	// Tick is the housekeeping interval (20 ms).
 	Tick time.Duration
 	// TuneHold is how long a dynamic tune of a mode with timeslot
@@ -892,7 +896,8 @@ func (m *Mode) ReceiveOnly() bool {
 // TxReady is the network's answer to whether a transmission could start
 // now (network.TxReady: D-Star): network.ErrReceiveOnly on a receive-only
 // link, network.ErrNotLinked while the link is not up (linking, logging
-// in, refused, dropped). Nil for a network that does not tell. The
+// in, refused, dropped). ErrNoDStarChip on D-Star without an AMBE-3000
+// chip. Nil for a network that does not tell. The
 // browser's push-to-talk is refused at the key-up on an error, before any
 // audio is coded.
 func (m *Mode) TxReady() error {
@@ -900,10 +905,20 @@ func (m *Mode) TxReady() error {
 	n := m.n
 	m.mu.Unlock()
 	if r, ok := n.(network.TxReady); ok {
-		return r.TxReady()
+		if err := r.TxReady(); err != nil {
+			return err
+		}
+	}
+	if n != nil && n.Codec() == network.CodecDStar && !m.opt.SoftDStarTx && m.dstarVocoder() == nil {
+		return ErrNoDStarChip
 	}
 	return nil
 }
+
+// ErrNoDStarChip refuses a coded D-Star transmission on a node without an
+// AMBE-3000 chip: the software vocoder only decodes D-Star
+// (Options.SoftDStarTx).
+var ErrNoDStarChip = errors.New("dv: talking on D-Star needs an AMBE-3000 chip")
 
 // SendSlot is Send for the browser's push-to-talk (docs/NATIVE_NODE.md
 // "webtx"): on a mode with a tune per slot, slot 1 or 2 sends on that slot's
@@ -1234,6 +1249,11 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 				f.Data = j.data
 			case j.codec == network.CodecDStar:
 				ds, ok := ambe.(vocoder.DStar)
+				if !ok && !m.opt.SoftDStarTx {
+					m.refusedOut(n, j.call, held == nil, ErrNoDStarChip)
+					failed, held = j.call, nil
+					continue
+				}
 				if !ok {
 					f.Data = dstarFrame(soft.encode(j.call, &pcm), nil)
 					break

@@ -40,6 +40,7 @@ const (
 	WebWhyRF      = "rf"       // the radio is receiving a local station
 	WebWhyNet     = "net"      // a network caller is talking
 	WebWhyVocoder = "vocoder"  // the software AMBE vocoder is missing, or the AMBE-3000 chip is down or does not code the mode
+	WebWhyNoChip  = "nochip"   // D-Star without an AMBE-3000 chip: listening only
 	WebWhyPinned  = "pinned"   // the AMBE-3000 chip is pinned to the other timeslot
 	WebWhyMode    = "mode"     // no mode (or no link up) on that slot, or it changed (or was retuned, unlinked or lost its link under a D-Star call)
 	WebWhyRO      = "readonly" // the reflector lets the node receive only (a D-Star REF login answered OKRO)
@@ -454,10 +455,12 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		// D-Star: only a link that is up with write access takes it. Not
 		// linked (linking, logging in, refused, dropped by the reflector)
 		// is "mode"; a receive-only link (a REF login answered OKRO) is
-		// "readonly".
+		// "readonly"; no AMBE-3000 chip to code with is "nochip".
 		switch err := r.TxReady(); {
 		case errors.Is(err, network.ErrReceiveOnly):
 			return refuse(WebDenied, WebWhyRO, "")
+		case errors.Is(err, dv.ErrNoDStarChip):
+			return refuse(WebDenied, WebWhyNoChip, "")
 		case err != nil:
 			return refuse(WebDenied, WebWhyMode, "")
 		}
@@ -640,6 +643,8 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 				why = WebWhyMode // retuned or unlinked under it
 			case errors.Is(err, network.ErrReceiveOnly):
 				why = WebWhyRO // relinked receive-only under it
+			case errors.Is(err, dv.ErrNoDStarChip):
+				why = WebWhyNoChip
 			}
 			e.logf(now, "web push-to-talk: ended: %v", err)
 			e.webEndLocked(now, WebEnded, why)
