@@ -119,6 +119,17 @@ func (e *Engine) startAir() {
 	})
 }
 
+// airGovOfLocked is what decides the air of mode in's network calls: nothing
+// for a mode that is never on the node's radio (offRadio), whose calls show
+// as the network times them, else airGovLocked. In Split each slot's mode
+// has its own answer. Called with mu.
+func (e *Engine) airGovOfLocked(in *instance) airGov {
+	if e.offRadio(in) {
+		return airNone
+	}
+	return e.airGovLocked()
+}
+
 // airGovLocked is what decides the air of the active mode's network calls.
 // Called with mu.
 func (e *Engine) airGovLocked() airGov {

@@ -8,7 +8,8 @@ sections below describe it as built. The **D-Star mode** itself can be used in
 built-in software vocoder, or by an AMBE-3000 chip.
 
 Both are implemented in software, **not tested on the air and not tried
-against a real reflector, a real chip or a real radio's voice**. The hat mode was written without a
+against a real chip or a real radio's voice**; a link to an XRF reflector
+has been seen to work. The hat mode was written without a
 D-Star radio, from the MMDVM serial protocol and the reflector protocols.
 This page says what was built, what the tests prove, what they do not, and
 how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
@@ -146,7 +147,15 @@ Three Pi-Star lists, downloaded like the others while digital modes are on:
 Each line is the reflector name and its address, tab separated; neither has a
 port. The node uses DExtra port 30001 for XRF and XLX (XLX reflectors are in
 the DCS list but are reached over DExtra), 30051 for DCS and 20001 for REF
-(DPlus). The D-Star picker shows the three lists. A reflector that is in neither list cannot be
+(DPlus). The D-Star picker shows the three lists.
+
+The names in the picker ("XLX038 – USA, Ohio") come from the public XLX
+directory (`http://xlxapi.rlx.lu/`, no https), kept as `XLX_Reflectors.xml`.
+A name is used only when both the number and the address are the same, because
+REF001 and XLX001 are different reflectors; the other reflectors, most of
+REF001 to REF097 among them, show their number alone. The directory is used for display text
+only, never for an address, and nothing else fails when it cannot be
+downloaded. It has no names of modules. A reflector that is in neither list cannot be
 tuned: the node has no address for it and says so.
 
 ## What was built

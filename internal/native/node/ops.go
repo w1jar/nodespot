@@ -332,7 +332,7 @@ func (e *Engine) Status() Status {
 		st.Active, st.Since = in.name, e.since
 	}
 	split, in1, since1 := e.splitFor(e.cfg), e.active1, e.since1
-	gov := e.airGovLocked()
+	gov, gov1 := e.airGovOfLocked(in), e.airGovOfLocked(in1)
 	bg := e.backgroundLocked()
 	e.mu.Unlock()
 	for _, b := range bg {
@@ -351,7 +351,7 @@ func (e *Engine) Status() Status {
 		if in1 != nil {
 			ms := in1.m.Status()
 			ms.Active = true
-			e.air.apply(in1.name, gov, &ms)
+			e.air.apply(in1.name, gov1, &ms)
 			ts1.Active, ts1.Since, ts1.Mode = in1.name, since1, &ms
 		}
 		st.Slots = []SlotStatus{ts1, {Slot: 2, Active: st.Active, Since: st.Since, Mode: st.Mode}}
@@ -550,7 +550,7 @@ func (e *Engine) Modes() []ModeInfo {
 			ms.Active = mi.Active
 			if mi.Active {
 				e.mu.Lock()
-				gov := e.airGovLocked()
+				gov := e.airGovOfLocked(in)
 				e.mu.Unlock()
 				e.air.apply(in.name, gov, &ms)
 			}

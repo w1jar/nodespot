@@ -74,7 +74,7 @@ func (e *Engine) adoptCalls(in *instance) {
 		return
 	}
 	e.mu.Lock()
-	gov, keyed := e.airGovLocked(), e.sx.ptt
+	gov, keyed := e.airGovOfLocked(in), e.sx.ptt
 	e.mu.Unlock()
 	if gov == airNone {
 		return // the mode's own talkers show as they are

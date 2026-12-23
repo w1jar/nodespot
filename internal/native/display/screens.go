@@ -81,7 +81,10 @@ func CallScreen(f *Frame, c Call, now time.Time) {
 	f.Clear()
 	f.Fill(0, 0, Width, 11, true)
 	dir := "RX"
-	if c.TX {
+	switch {
+	case c.TX && c.Kind == NxDStar:
+		dir = "Call" // in the browser only, never transmitted
+	case c.TX:
 		dir = "TX"
 	}
 	head := dir

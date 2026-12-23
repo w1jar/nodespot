@@ -703,7 +703,7 @@ func (e *Engine) setPTT(on bool, now time.Time) {
 		e.sx.netStart = time.Time{}
 	}
 	e.publishOn(EventPTT, on, now)
-	e.air.ptt(on, e.activeNameLocked(), e.airGovLocked(), now)
+	e.air.ptt(on, e.activeNameLocked(), e.airGovOfLocked(e.active), now)
 }
 
 // retryUnkey tries again to unkey a transmitter that failed to unkey.
@@ -729,7 +729,7 @@ func (e *Engine) dropPTT() {
 	if e.sx.ptt {
 		e.sx.ptt = false
 		e.publishOn(EventPTT, false, e.now())
-		e.air.ptt(false, e.activeNameLocked(), e.airGovLocked(), e.now())
+		e.air.ptt(false, e.activeNameLocked(), e.airGovOfLocked(e.active), e.now())
 	}
 	e.sx.id, e.sx.ann, e.sx.tp = nil, nil, nil
 	if e.sx.tone != nil {

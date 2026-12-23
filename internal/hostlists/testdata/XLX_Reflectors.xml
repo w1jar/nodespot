@@ -1,0 +1,38 @@
+
+<XLXAPI>
+   <query>GetReflectorList</query>
+   <answer>
+      <reflectorlist>
+         <reflector>
+            <name>XLX307</name>
+            <lastip>192.0.2.51</lastip>   
+            <dashboardurl>http://xlx307.example.net/</dashboardurl> 
+            <country>USA</country>
+            <comment>Ohio - XRF307 replacement</comment>
+         </reflector>
+         <reflector>
+            <name>XLX001</name>
+            <lastip>192.0.2.99</lastip>   
+            <country>Testland</country>
+            <comment>Not REF001: another address</comment>
+         </reflector>
+         <reflector>
+            <name>XLX050</name>
+            <lastip>192.0.2.60</lastip>   
+            <country>Testland</country>
+            <comment></comment>
+         </reflector>
+         <reflector>
+            <name>XLX060</name>
+            <lastip>192.0.2.60</lastip>   
+            <country></country>
+            <comment></comment>
+         </reflector>
+         <reflector>
+            <name>bad</name>
+            <lastip>192.0.2.61</lastip>   
+            <country>Testland</country>
+         </reflector>
+      </reflectorlist>
+   </answer>
+</XLXAPI>

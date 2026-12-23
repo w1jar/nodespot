@@ -175,6 +175,14 @@ func (e *Engine) ownMode(name string) bool {
 	return IsDMRNet(name)
 }
 
+// offRadio reports whether mode in has no way to the node's radio at all:
+// D-Star (mode.OffAir) on an analog radio and on every hat but a D-Star one.
+// It is for the browser's Listen and push-to-talk only: its audio is never
+// coded again for the radio, and the radio's calls are not passed to it.
+func (e *Engine) offRadio(in *instance) bool {
+	return in != nil && offAir(in.m) && !(e.o.RF != nil && e.ownMode(in.name))
+}
+
 // reflectorRadio reports whether the hat's radio reaches mode name through
 // calls repacked for its reflectors (rf.Reflector): the mode is YSF or NXDN
 // and the hat is another one with AMBE+2 voice frames.
@@ -365,7 +373,12 @@ func (e *Engine) syncRF(in *instance) {
 	bridge := in != nil && e.bridgedRadio(in.name)
 	parrot := in != nil && e.parrotRadio(in.name)
 	e.bridged.Store(bridge || parrot) // their audio goes to the hat's radio, not the analog one
-	if in != nil && !bridge && !parrot {
+	switch {
+	case in == nil || bridge || parrot:
+	case e.offRadio(in):
+		// Not left to Link's codec check: a mode has no codec until it runs.
+		note = "RF calls are not passed to " + in.name + ": it is for the browser only, never on the radio." + hint
+	default:
 		var ok bool
 		if fm, ok = in.m.(mode.FrameMode); !ok {
 			note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames." + hint
@@ -425,10 +438,12 @@ func (e *Engine) syncRF(in *instance) {
 				views[slots[i]] = v
 			}
 		}
-		linkErr := error(nil)
+		linkErr, linked := error(nil), false
 		for _, n := range slots {
 			if v, ok := views[n]; ok && v != nil {
-				if err := e.o.RF.Link(n, v); err != nil && linkErr == nil {
+				if err := e.o.RF.Link(n, v); err == nil {
+					linked = true
+				} else if linkErr == nil {
 					linkErr = err
 				}
 			}
@@ -436,6 +451,10 @@ func (e *Engine) syncRF(in *instance) {
 		e.rfKey = key
 		if linkErr != nil {
 			e.rfKey = ""
+			if !linked {
+				have = false // nothing reaches the radio: do not wait for its air
+				e.airLinked.Store(false)
+			}
 			if in != nil && note == "" {
 				note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames (" + linkErr.Error() + ")." + hint
 			}
