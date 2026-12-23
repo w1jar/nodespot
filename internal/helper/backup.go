@@ -125,7 +125,7 @@ func validSA818(b []byte) error {
 	if err := json.Unmarshal(b, &st); err != nil {
 		return fmt.Errorf("the SA818 settings are not valid: %w", err)
 	}
-	if st.Version != 1 {
+	if !sa818.KnownVersion(st.Version) {
 		return fmt.Errorf("the SA818 settings have version %d, which this nodespot does not know", st.Version)
 	}
 	return nil

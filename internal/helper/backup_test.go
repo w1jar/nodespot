@@ -17,6 +17,7 @@ import (
 	"github.com/w1jar/nodespot/internal/backup"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
+	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
 
 // Placeholder node config with two secrets.
@@ -30,7 +31,7 @@ const bkNodeJSON = `{
 }
 `
 
-const bkSA818 = `{"version":1,"settings":{"bandwidth":0,"rx_mhz":446.1,"tx_mhz":446.1}}` + "\n"
+const bkSA818 = `{"version":3,"applied_at":"2026-11-20T12:00:00Z","settings":{"bandwidth":0,"rx_mhz":446.1,"tx_mhz":446.1}}` + "\n"
 
 type bkNode struct {
 	t    *testing.T
@@ -339,6 +340,9 @@ func TestBackupRestore(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dst := newBkNode(t, tc.current)
+			if tc.current != "" {
+				dst.put("sa818.json", bkSA818) // this node's own record, cleared by the restore
+			}
 			res, err := dst.o.BackupRestore(context.Background(), &RestoreRequest{DryRun: tc.dryRun}, bytes.NewReader(tc.archive))
 			if tc.name == "not an archive" {
 				if err == nil {
@@ -384,14 +388,17 @@ func TestBackupRestore(t *testing.T) {
 			if pass != tc.wantPass {
 				t.Errorf("echolink password %q, want %q", pass, tc.wantPass)
 			}
-			if dst.get("sa818.json") != bkSA818 || dst.get("nodespot.conf") != conf {
-				t.Error("sa818.json or nodespot.conf not restored")
+			if dst.get("nodespot.conf") != conf {
+				t.Error("nodespot.conf not restored")
+			}
+			if _, err := os.Stat(filepath.Join(dst.dir, "sa818.json")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("sa818.json is there after the restore (%v): the node would not program the module", err)
 			}
 			var names []string
 			for _, s := range res.Steps {
 				names = append(names, s.Name)
 			}
-			if strings.Join(names, ",") != "Restore node settings,Restore SA818 settings,Restore nodespot.conf,Restart the node" {
+			if strings.Join(names, ",") != "Restore SA818 settings,Restore node settings,Restore nodespot.conf,Restart the node" {
 				t.Errorf("steps %v", names)
 			}
 		})
@@ -488,6 +495,37 @@ func TestBackupRestoreKeepsListen(t *testing.T) {
 	}
 }
 
+// A backup holds the SA818 file as the node wrote it. The file here comes from
+// sa818.SaveState, so a new file version cannot break restores unnoticed.
+func TestBackupRestoreSA818Versions(t *testing.T) {
+	src := newBkNode(t, bkNodeJSON)
+	if err := sa818.SaveState(filepath.Join(src.dir, "sa818.json"), sa818.State{
+		AppliedAt: time.Unix(1e9, 0).UTC(), Settings: sa818.Settings{RxMHz: 446.1, TxMHz: 446.1, Squelch: 4}}); err != nil {
+		t.Fatal(err)
+	}
+	bodies := map[string]string{
+		"as saved by this build": src.get("sa818.json"),
+		"version 1":              `{"version":1,"settings":{"rx_mhz":446.1,"tx_mhz":446.1}}`,
+		"version 2":              `{"version":2,"settings":{"rx_mhz":446.1,"tx_mhz":446.1}}`,
+	}
+	for name, body := range bodies {
+		t.Run(name, func(t *testing.T) {
+			src.put("sa818.json", body)
+			hdr, files := src.create(BackupRequest{Secrets: true})
+			if !hdr.Parts.SA818 {
+				t.Fatal("no SA818 part in the backup")
+			}
+			for _, dry := range []bool{true, false} {
+				res, err := newBkNode(t, "").o.BackupRestore(context.Background(), &RestoreRequest{DryRun: dry},
+					bytes.NewReader(archive(t, hdr, files, "", 0)))
+				if err != nil || !res.OK {
+					t.Fatalf("dry run %v: %+v %v", dry, res, err)
+				}
+			}
+		})
+	}
+}
+
 func TestBackupRestoreBadParts(t *testing.T) {
 	src := newBkNode(t, bkNodeJSON)
 	hdr, files := src.create(BackupRequest{Secrets: true})
@@ -497,6 +535,7 @@ func TestBackupRestoreBadParts(t *testing.T) {
 		{"node config not JSON", backup.PathNodeConfig, "{", "not valid"},
 		{"node config newer", backup.PathNodeConfig, `{"version": 99, "station": {}}`, "newer"},
 		{"sa818 unknown version", backup.PathSA818, `{"version": 7}`, "version 7"},
+		{"sa818 without a version", backup.PathSA818, `{}`, "version 0"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := map[string][]byte{}

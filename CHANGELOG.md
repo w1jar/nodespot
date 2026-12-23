@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.22] - 2026-12-23
+
+### Fixed
+
+- Restoring a backup from a node with an SA818 radio (SHARI and similar) was refused as "not a valid nodespot backup"; backups you already made restore now
+- After a restore the node always programs the SA818 with the restored frequency and tones
+
 ## [1.7.21] - 2026-12-22
 
 ### Fixed

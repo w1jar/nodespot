@@ -394,7 +394,7 @@ func checklist(m *backup.Manifest) []ChecklistItem {
 // cannot be read.
 func parseRadio(data []byte) *Radio {
 	var st sa818.State
-	if json.Unmarshal(data, &st) != nil || st.Version != 1 {
+	if json.Unmarshal(data, &st) != nil || !sa818.KnownVersion(st.Version) {
 		return nil
 	}
 	set := st.Settings
