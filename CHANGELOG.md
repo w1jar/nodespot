@@ -6,50 +6,27 @@ Release notes are taken from the section of the tag being released
 ## [1.8.0] - 2026-12-22
 
 ### Added
-- MMDVM hat, P25: network calls are leveled like the other modes, and the Radio volume works on a P25 hat
-- MMDVM hat, P25: Listen in the browser plays P25 calls
-- MMDVM hat, P25: the log says why a received transmission was ignored (another NAC, too many bit errors) and gives the bit error rate of each one
-- **D-Star** mode (experimental, not tried against a real reflector): links to XRF and XLX reflectors (DExtra) and DCS reflectors, for example `XRF757 A`, from the browser with an AMBE-3000 chip. A D-Star hat mode is not available yet. See docs/MMDVM-DSTAR.md.
-- MMDVM hat: the YSF hat mode works, receive and transmit, and no longer needs a setting to turn it on
-- MMDVM hat: the NXDN hat mode receives and transmits, and no longer needs a setting to turn it on
-- MMDVM hat: the P25 hat mode works, receive and transmit, and no longer needs a setting to turn it on (tried with one radio)
-- MMDVM hat: YSF, NXDN and P25 radios reach every mode except D-Star
-- YSF: V/D mode 1 voice is received, from the radio on a YSF hat and from reflectors; the node still sends DN
-- MMDVM hat, YSF: link, unlink and switch modes from the radio's Wires-X menu, with your favorites in its room list
-- MMDVM hat, YSF: a transmission with nothing linked shows and says "Not linked, transmission was not sent", as on SHARI
-- MMDVM hat: a receive offset of its own for each hat mode (DMR, YSF, NXDN and P25)
-- Parrot on YSF, NXDN and P25 hats: it plays back the radio's own frames
-- Host lists: the Pi-Star DExtra and DCS reflector lists (`dextra`, `dcs`), downloaded like the others; the D-Star picker shows both.
-- D-Star: REF reflectors (DPlus, experimental, not tried against a real reflector). Type `REF001C` or `REF001 C`, or pick the reflector and module from the list; the node links straight to it, with no separate login program. A reflector that answers the login with receive only is listened to only: the Dashboard tile and the reflector's row in the tuner say **Listen only**, PTT says "The reflector lets this node listen only" and nothing goes out. A refused login (busy, failed) leaves the node unlinked with the reason. Only the linked module's calls are played and passed on. Most REF reflectors want the callsign registered for D-Star; the reflector's answer says whether this node may log in. The REF list is the Pi-Star `DPlus_Hosts.txt` (`dplus`), downloaded like the others; the D-Star picker shows it with the DExtra and DCS lists.
-- AMBE-3000 chip (experimental): log lines for testing a chip. The startup line says how the chip is reached and how long its reset took; a line says when the chip takes the D-Star rate, or refuses it, with its answer; one line sums up each call (encodes, decodes, timeouts, damaged and late answers, answer times, rate switches); timeouts, damaged and late answers are logged as they happen, at most one line of each kind every 10 s with a count. With `-debug` every rate change and every problem is logged with its timings. See docs/MMDVM-DSTAR.md.
-- Experimental: an AMBE-3000 chip can replace the software vocoder: a USB stick (ThumbDV, DV3000U) or an AMBEserver on the network (UDP port 2460 by default), set with `vocoder` in `station.advanced` of `node.json` (its settings card is hidden for now). A stick runs at 460800 baud by default (230400 and 921600 can be chosen). Everything that used the software vocoder uses the chip instead. The chip has one channel, so in Split or on a duplex hat it follows the conversation, like the call hang: the timeslot that uses it first keeps it until 15 minutes after its last use, and the Dashboard shows "Vocoder is pinned to TS2" with a Release button. Browser PTT on a timeslot's tile counts as that timeslot's conversation, in Duplex too: it is refused while the chip is pinned to the other timeslot. A chip that stops answering is tried again on its own, so a stick plugged back in works again without a restart. As with the software vocoder (see 1.7.16), a transmission does not start on frames the chip did not answer in time, and a DMR, YSF or NXDN transmission ends when the chip goes down. It was tested against an emulator only, not a real chip yet.
-- With an AMBE-3000 chip (experimental, see above) the D-Star mode works from the browser: Listen plays the reflector's calls and PTT talks to the reflector. The chip switches between DMR and D-Star as needed. Without a chip there is no D-Star voice, and PTT says so, as it says when the chip is pinned to the other timeslot. If the other timeslot takes the chip after you key up, or the chip does not take D-Star, PTT stops and says why, and nothing goes to the reflector. If the chip stops working, nothing goes out before it has coded your first word, and a call already going ends once the chip is down; PTT says so. A call goes only to the reflector module you keyed up on: retune or unlink while talking, or before your first word has gone out, and the call ends there, nothing of it reaches the new module, and PTT says the mode changed; from the moment the node unlinks or retunes, nothing more of the call goes to the old reflector. PTT is refused while the link is not up (still linking, or refused), and a call ends when the link is lost (the reflector unlinks the node, or the link goes quiet), even when the node links again; the next key-up goes to the new link. This holds for XRF, XLX, DCS and REF reflectors alike. D-Star never plays on or keys an analog radio, and an analog radio's audio never goes to a reflector. The D-Star setup of the chip was not tried on a real chip yet.
-- A setting to never suggest installing a vocoder (`noVocoder` in `station.advanced` of `node.json` while the vocoder card is hidden): the install prompts go away for good. What needs a vocoder still does not work without one.
+
+- YSF, NXDN and P25 radios on an MMDVM hat, with every mode except D-Star
+- YSF hat: link, unlink and switch modes from the radio's Wires-X menu
+- YSF hat: a "Not linked" notice when you transmit with nothing linked
+- YSF: V/D mode 1 calls are received
+- MMDVM hat: a receive offset for each hat mode
+- Parrot on YSF, NXDN and P25 hats
+- D-Star mode (experimental): XRF, XLX, DCS and REF reflectors, with voice in the browser through an AMBE-3000 chip
+- AMBE-3000 chip in place of the software vocoder (experimental): a USB stick or an AMBEserver
+- A setting to never suggest installing a vocoder
 
 ### Changed
-- MMDVM hat, P25: the NAC is shown and typed in hex, as on radios (293, not 659)
-- Parrot on an MMDVM hat always plays back what the radio sent, for example "DMR (passthrough)"; the codec list is for analog radios only
+
+- The "MMDVM hat (DMR mode only)" radio interface is now "MMDVM hat"
+- The P25 NAC is typed in hex, as on radios (293, not 659)
+- Parrot on an MMDVM hat always plays back what the radio sent
 
 ### Fixed
-- MMDVM hat, P25: a received frame with a bit error in its sync or NAC was dropped, so a radio slightly off frequency showed nothing
-- MMDVM hat, YSF, NXDN and P25: the tile and Now calling stay on until the hat has finished playing a call
-- Removing a mode from the mode row right after switching modes could leave it running in the background.
-- MMDVM hat: the YSF and NXDN hat modes sent and expected the wrong command bytes (YSF used D-Star's, NXDN used YSF's), so they could not have worked with a real modem.
-- MMDVM hat: the YSF, NXDN and P25 hat modes dropped what the radio sent. The modem puts a byte in front of each received frame (and, when its firmware is built to send signal strength, two bytes after it), which the node did not expect. Both layouts are taken now.
-- MMDVM hat, YSF, NXDN and P25: what the node would send to the modem lacked the byte the modem expects in front of each frame, so a real modem would have refused it (and a P25 end-of-call frame was too short).
-- MMDVM hat, P25: received calls now decode the way MMDVMHost encodes them. Three bit-level faults were fixed: the last bit of the frame's identifier, one of the link control check bits, and where the low-speed data sits in the frame. All three are now checked against frames from MMDVMHost's own code.
-- MMDVM hat, P25: a NAC of 0 set in `node.json` was used as 0x293. It is now NAC 0. Leaving the setting out still gives 0x293.
-- MMDVM hat, YSF: in a Voice FR (VW) call, a frame whose header part was damaged was passed on as DN voice and came out as noise, also on the first VW frame after the radio switched from DN. Such a frame is now passed on only when the call's last good frame was DN and the frame's own content checks out as DN.
-- MMDVM hat, P25: a link control message that is not a voice call (for example a channel grant) was read as a new group call, so a made-up caller and talkgroup could show mid-call. Only group and unit to unit voice call messages name the caller now, and a group call's talkgroup is read from the right 16 bits.
-- MMDVM hat, NXDN and P25: a private call was listed as a group call once it ended.
-- MMDVM hat, NXDN and P25: when a call's end was missed and the same radio started another call before the timeout, the new call kept the old call's destination and type. A new destination or a switch between group and private now ends the old call and starts the new one.
-- MMDVM hat, NXDN and P25: a transmission joined after its start (no header heard, or a link control that does not name the caller) went to the network from unit 0 and was split into a second call when the caller turned up, adding silence on NXDN. Its voice is now held, up to 560 ms on NXDN and 450 ms on P25, until the caller is known, and goes out as one call; NXDN also reads the caller from the SACCH. If the hold runs out, the call starts from unit 0 and keeps running when the caller is named later. A held call is passed on only if the link it was keyed on is still there: after a tune, an unlink, a restart or another mode on the radio's slot, it goes nowhere. Silence longer than the receive timeout and a P25 header or terminator end what is held, so a gap between two transmissions does not join them; a P25 frame of another NAC does not count as activity. On NXDN a frame that does not decode, or a gap between SACCH parts, drops the parts read so far, so two callers' parts never make up a caller.
-- NXDN and P25: a transmission still waiting to go out when the reflector was changed (behind a slow vocoder, or held for late entry) went to the new reflector. It now goes to the reflector it was keyed on, or nowhere, as on D-Star; the browser's push-to-talk on D-Star, NXDN and P25 ends when its reflector is changed or unlinked, also when the change fails and the old link stays up.
-- DV modes (DMR, YSF, NXDN, P25, D-Star, M17): when a change of reflector or talkgroup failed (the node showed the new one with an error), the network stayed linked to the old one, and a new transmission from the radio or the browser went there. Nothing is transmitted now until a change succeeds: the browser's push-to-talk is refused and the radio's call is not passed on. The same holds while a change is still under way.
-- MMDVM hat, NXDN: a call heard from the middle now takes the source and destination from a voice call message carried in a voice frame, when there is one, rather than showing unit 0.
-- AMBE-3000 chip in Split: a chip that refuses the D-Star rate no longer keeps the other timeslot's DMR off the chip for 15 minutes. A refused D-Star frame leaves the chip's pin as it was.
-- AMBE-3000 chip: a D-Star encode and decode starting together asked the chip for the D-Star rate twice; it is asked once per link.
-- AMBE-3000 chip: waiting for the chip to start could, rarely, report a chip that had just started as down.
+
+- A mode removed right after switching modes could keep running in the background
+- A transmission could go to the wrong reflector or talkgroup while a change was under way or after it failed
 
 ## [1.7.21] - 2026-12-22
 

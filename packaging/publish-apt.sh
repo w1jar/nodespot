@@ -376,7 +376,7 @@ read -r -d '' page <<'EOH' || true
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>nodespot - native radio node and web control panel</title>
-<meta name="description" content="Install nodespot, a native radio node (AllStarLink, EchoLink and digital modes, no Asterisk) for MMDVM_HS hats in DMR and SHARI SA818 boards, with a web control panel, from the signed apt repository.">
+<meta name="description" content="Install nodespot, a native radio node (AllStarLink, EchoLink and digital modes, no Asterisk) for MMDVM_HS hats (DMR, YSF, NXDN, P25) and SHARI SA818 boards, with a web control panel, from the signed apt repository.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230ea5e9'/%3E%3Cpath d='M8 22a11 11 0 0 1 16 0M11.5 18.5a6 6 0 0 1 9 0' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='23' r='2' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#f3f5f8;--surface:#fff;--surface-2:#e9edf2;--line:#cfd6df;--fg:#0f172a;--muted:#566274;--accent:#0369a1;--accent-fg:#fff;--ok:#15803d;--warn:#a16207;--danger:#b91c1c;
@@ -456,7 +456,7 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 <main class="wrap" id="top">
 <section class="hero">
 <h1>A native radio node with a web control panel</h1>
-<p class="lead"><strong>A DMR hotspot on MMDVM_HS hats and an analog node on SHARI boards, in one install.</strong> nodespot lets you connect, monitor and manage favorites with live status from any browser, and it can set up digital modes for you. It runs on Debian 12 (bookworm), Debian 13 (trixie) and Raspberry Pi OS (64-bit arm64 and amd64, and 32-bit armhf for the Raspberry Pi Zero W).</p>
+<p class="lead"><strong>A DMR, YSF, NXDN or P25 hotspot on MMDVM_HS hats and an analog node on SHARI boards, in one install.</strong> nodespot lets you connect, monitor and manage favorites with live status from any browser, on AllStarLink, EchoLink and digital modes. It runs on Debian 12 (bookworm), Debian 13 (trixie) and Raspberry Pi OS (64-bit arm64 and amd64, and 32-bit armhf for the Raspberry Pi Zero W).</p>
 <ul class="badges">
 <li class="badge">Latest release <b>@STABLE@</b></li>
 <li class="badge">Latest beta <b>@BETA@</b>@BETA_NOTE@</li>
@@ -466,13 +466,14 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 
 <section class="card" aria-labelledby="h-hw">
 <h2 id="h-hw">Supported hardware</h2>
-<h3>MMDVM_HS compatible hats: DMR, simplex and duplex</h3>
+<h3>MMDVM_HS compatible hats: DMR, YSF, NXDN and P25</h3>
 <ul class="plain">
+<li>One kind of radio at a time: DMR (simplex and duplex), YSF, NXDN (4800 bit/s) or P25 (simplex).</li>
 <li>A DMR handheld talks through the hat to BrandMeister, TGIF, DMR+ and other Homebrew masters.</li>
-<li>Duplex hats get both timeslots with a talkgroup each, or <strong>Split</strong>: a different mode on each timeslot.</li>
+<li>With DMR, duplex hats get both timeslots with a talkgroup each, or <strong>Split</strong>: a different mode on each timeslot.</li>
 <li>Cross-mode from your DMR radio: YSF and NXDN directly (the same voice data), AllStarLink, EchoLink, P25 and M17 through the built-in software AMBE vocoder. Link a node or reflector with a group call to its number.</li>
 <li>nodespot's own MMDVM driver: no MMDVMHost, DMRGateway, Pi-Star or other hotspot software.</li>
-<li>YSF, NXDN and P25 on the hat are coming.</li>
+<li>A YSF, NXDN or P25 radio reaches every mode except D-Star, some through the software AMBE vocoder. A YSF radio can link and switch modes from its Wires-X menu.</li>
 </ul>
 <h3>Analog radio boards (SA818)</h3>
 <ul class="plain">
@@ -483,7 +484,8 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 <h3>Your own radio</h3>
 <ul class="plain"><li>A URI-type CM108 or CM119 USB interface</li></ul>
 <h3>Experimental (untested on hardware)</h3>
-<ul class="plain"><li>SHARI RevK PiX and PiHat with the Kits 4 Hams K4H818 module</li></ul>
+<ul class="plain"><li>SHARI RevK PiX and PiHat with the Kits 4 Hams K4H818 module</li>
+<li>D-Star reflectors, from the browser, with an AMBE-3000 chip (a USB stick or an AMBEserver)</li></ul>
 <h3>No radio</h3>
 <ul class="plain"><li>A network-only node</li></ul>
 </section>
@@ -494,7 +496,7 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 <div class="cmd">
 <pre tabindex="0"><code id="cmd-default">curl -fsSL @APT_URL@/install.sh | sudo sh</code></pre><button type="button" class="copy" data-copy="cmd-default" aria-label="Copy command" title="Copy" hidden><svg class="i-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><svg class="i-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
 </div>
-<p class="note">Run this on the node (over SSH or in a terminal). It works on plain Debian 12/13 or Raspberry Pi OS Lite (64-bit; on a Raspberry Pi Zero W or another 32-bit board it is a hotspot and network node, with no software vocoder and no analog radio audio). nodespot runs its own node: it does not need AllStarLink 3 or Asterisk.</p>
+<p class="note">It works on plain Debian 12/13 or Raspberry Pi OS Lite (64-bit; on a Raspberry Pi Zero W or another 32-bit board it is a hotspot and network node, with no software vocoder and no analog radio audio). nodespot runs its own node: it does not need AllStarLink 3 or Asterisk.</p>
 <p class="note warn">On a freshly flashed card, wait for its first-boot setup to finish before you install. The installer checks this.</p>
 <p class="note">At the end the installer prints a one-time setup link. Open it to create the account or to restore a backup from an existing node. <code>sudo nodespot admin setup-code</code> shows the code again.</p>
 </section>
@@ -523,7 +525,7 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 </fieldset>
 <fieldset>
 <legend>AMBE vocoder</legend>
-<div class="opt"><input type="checkbox" id="o-voc"><label for="o-voc">Also install the software AMBE vocoder<small>Needed for voice on BrandMeister, TGIF, DMR, YSF and NXDN. It can take a few minutes. You can also install it later from the Modes page.</small></label></div>
+<div class="opt"><input type="checkbox" id="o-voc"><label for="o-voc">Also install the software AMBE vocoder<small>Needed for voice on BrandMeister, TGIF, DMR, YSF and NXDN. It can take a few minutes. You can also install it later from a mode's settings.</small></label></div>
 </fieldset>
 </form>
 <h3>Your command</h3>
@@ -537,7 +539,7 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 <dt><code>NODESPOT_PORT=8181</code></dt><dd>Web port, 1024-65535, or 80. The default is 8080. Avoid 9090 (Cockpit).</dd>
 <dt><code>NODESPOT_TAKEOVER=1</code></dt><dd>Run nodespot on port 80 and turn off web services an earlier ASL install left (<code>yes</code> and <code>true</code> work too). See below.</dd>
 <dt><code>NODESPOT_CHANNEL=beta</code></dt><dd>Use the beta channel (new builds before they are promoted to stable). The default is <code>stable</code>.</dd>
-<dt><code>NODESPOT_VOCODER=1</code></dt><dd>Also install the software AMBE vocoder, which BrandMeister, TGIF, DMR, YSF and NXDN voice need. <code>yes</code> and <code>true</code> work too. If it fails, nodespot is still installed and the vocoder can be installed later from the Modes page.</dd>
+<dt><code>NODESPOT_VOCODER=1</code></dt><dd>Also install the software AMBE vocoder, which BrandMeister, TGIF, DMR, YSF and NXDN voice need. <code>yes</code> and <code>true</code> work too. If it fails, nodespot is still installed and the vocoder can be installed later from a mode's settings.</dd>
 </dl>
 <p style="margin-top:10px">Example with several options:</p>
 <div class="cmd"><pre tabindex="0"><code id="cmd-example">curl -fsSL @APT_URL@/install.sh | sudo NODESPOT_PORT=8181 NODESPOT_CHANNEL=beta sh</code></pre><button type="button" class="copy" data-copy="cmd-example" aria-label="Copy command" title="Copy" hidden><svg class="i-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><svg class="i-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
@@ -556,10 +558,10 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 <section class="card" aria-labelledby="h-later">
 <h2 id="h-later">Changing things later</h2>
 <h3>Web port</h3>
-<p>The web interface listens on port <strong>8080</strong> by default. To change it, run the installer again with <code>NODESPOT_PORT</code> (1024-65535, or 80), or edit <code>listen</code> in <code>/etc/nodespot/nodespot.conf</code> (for example <code>listen = :8181</code>) and run <code>sudo systemctl restart nodespot</code>. The installer warns if another program already uses the port. The secure page (HTTPS, self-signed certificate, switched on in Settings &rarr; System) listens on port <strong>8443</strong>, or on <strong>443</strong> when the web port is 80; <code>https_listen</code> in the same file changes it.</p>
+<p>The web interface listens on port <strong>8080</strong> by default. To change it, run the installer again with <code>NODESPOT_PORT</code> (1024-65535, or 80), or edit <code>listen</code> in <code>/etc/nodespot/nodespot.conf</code> (for example <code>listen = :8181</code>) and run <code>sudo systemctl restart nodespot</code>. The installer warns if another program already uses the port. The secure page (HTTPS, self-signed certificate, on by default; see Settings &rarr; System &rarr; Secure page) listens on port <strong>8443</strong>, or on <strong>443</strong> when the web port is 80; <code>https_listen</code> in the same file changes it.</p>
 <p>If firewalld is running, the installer and the package open the configured port and the HTTPS port for you (the packaged firewalld service covers 8080 and 8443). With another firewall (ufw, nftables, a router) open the TCP port yourself. If you edit <code>listen</code> or <code>https_listen</code> by hand while firewalld is running, open the new port too.</p>
 <h3>Update</h3>
-<p>Use Settings &rarr; Updates in the web UI, or:</p>
+<p>Use Settings &rarr; System &rarr; Updates in the web UI, or:</p>
 <div class="cmd"><pre tabindex="0"><code id="cmd-update">sudo apt update &amp;&amp; sudo apt upgrade</code></pre><button type="button" class="copy" data-copy="cmd-update" aria-label="Copy command" title="Copy" hidden><svg class="i-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><svg class="i-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
 <h3>Uninstall</h3>
 <div class="cmd"><pre tabindex="0"><code id="cmd-remove">sudo apt remove nodespot   # keeps users and favorites
@@ -578,7 +580,7 @@ sudo apt update &amp;&amp; sudo apt install nodespot</code></pre><button type="b
 <p>Every new version goes to the <code>beta</code> suite as soon as it is built. It becomes a release (suite <code>stable</code>) when it is promoted after testing: the same package, not a rebuild. The <code>beta</code> suite also carries every release, so beta users are never behind. Betas may be less stable.</p>
 <p>To use it, put <code>beta</code> instead of <code>stable</code> in the line above:</p>
 <div class="cmd"><pre tabindex="0"><code id="cmd-beta">echo "deb [signed-by=/usr/share/keyrings/nodespot-archive-keyring.gpg] @APT_URL@ beta main" | sudo tee /etc/apt/sources.list.d/nodespot.list</code></pre><button type="button" class="copy" data-copy="cmd-beta" aria-label="Copy command" title="Copy" hidden><svg class="i-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><svg class="i-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
-<p>Or install with <code>NODESPOT_CHANNEL=beta</code> (see the options above), or switch in Settings &rarr; Updates in the web UI. It is the same setting: it changes the suite in <code>/etc/apt/sources.list.d/nodespot.list</code>. Going back to <code>stable</code> does not downgrade: the node stays on the installed version until a release newer than it is promoted.</p>
+<p>Or install with <code>NODESPOT_CHANNEL=beta</code> (see the options above), or switch in Settings &rarr; System &rarr; Updates in the web UI. It is the same setting: it changes the suite in <code>/etc/apt/sources.list.d/nodespot.list</code>. Going back to <code>stable</code> does not downgrade: the node stays on the installed version until a release newer than it is promoted.</p>
 </section>
 </main>
 <footer><div class="wrap">nodespot &middot; <a href="https://github.com/w1jar/nodespot/blob/main/docs/MANUAL.md">Manual</a> &middot; <a href="https://github.com/w1jar/nodespot">GitHub</a> &middot; <a href="https://github.com/w1jar/nodespot/issues">Report a bug</a></div></footer>
