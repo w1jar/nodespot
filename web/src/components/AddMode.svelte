@@ -39,7 +39,7 @@
   <ul class="space-y-1" data-testid="add-mode-list">
     {#each options as m (m.name)}
       <li><button type="button" class="flex min-h-11 w-full items-center justify-between gap-2 rounded px-3 text-left text-sm font-semibold hover:bg-fg/5 disabled:opacity-50" disabled={busy} data-testid="add-mode-item" data-mode={m.name} onclick={() => add(m.name)}>
-        <span class="truncate">{m.title || modeTitle(m.name, app.modes)}</span>{#if !m.configured}<span class="text-xs font-normal text-muted">Set up</span>{/if}
+        <span class="flex min-w-0 items-center gap-2"><span class="truncate">{m.title || modeTitle(m.name, app.modes)}</span>{#if m.experimental}<span class="badge font-normal" data-testid="experimental-badge">Experimental</span>{/if}</span>{#if !m.configured}<span class="text-xs font-normal text-muted">Set up</span>{/if}
       </button></li>
     {/each}
     {#each CONN_KINDS as k (k.kind)}

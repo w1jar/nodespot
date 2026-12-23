@@ -52,6 +52,7 @@
   {#if info}
     <div class="space-y-3" data-testid="settings-section" data-mode={sel}>
       <div class="flex flex-wrap items-center gap-1.5 empty:hidden">
+        {#if info.experimental}<span class="badge" data-testid="experimental-badge">Experimental</span>{/if}
         {#if !info.configured}<span class="badge text-muted">Set up</span>{:else if rfNotPassedText(info, preset, hat)}<span class="badge text-muted" data-testid="rf-badge">{rfNotPassedText(info, preset, hat)}</span>{:else if vocNeeded}<span class="badge border-warn text-warn">{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</span>{/if}
       </div>
       <VocoderBanner />

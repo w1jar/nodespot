@@ -718,3 +718,15 @@ func TestDStarReceiveOnlyStatus(t *testing.T) {
 		t.Fatalf("read/write link reported as receive only: %+v", st)
 	}
 }
+
+// D-Star is the one digital mode marked experimental.
+func TestDStarExperimental(t *testing.T) {
+	for _, sp := range mode.Specs() {
+		if sp.Experimental != (sp.Name == mode.DStar) {
+			t.Errorf("%s: experimental %v", sp.Name, sp.Experimental)
+		}
+	}
+	if sp, ok := mode.Lookup(mode.DStar); !ok || !sp.Experimental {
+		t.Errorf("D-Star: %v %+v", ok, sp)
+	}
+}

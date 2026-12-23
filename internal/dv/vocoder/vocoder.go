@@ -18,9 +18,9 @@ type AMBE interface {
 	Decode(ctx context.Context, f [AMBEBytes]byte) ([PCMSamples]int16, error)
 }
 
-// DStar is a vocoder that also codes D-Star's AMBE (an AMBE-3000 chip; the
-// software vocoder cannot): 9-byte frames with their FEC, the voice part of a
-// D-Star frame as it goes on the air. A frame that failed comes with an error
+// DStar is an AMBE vocoder that also codes D-Star's AMBE (an AMBE-3000 chip;
+// without one D-Star has DStarCodec): 9-byte frames with their FEC, the voice
+// part of a D-Star frame as it goes on the air. A frame that failed comes with an error
 // (ErrTimeout when the chip did not answer in time) and silence PCM, or for an
 // encode a zero frame, which the caller drops or replaces with D-Star's silent
 // frame.
@@ -43,6 +43,14 @@ type IMBE interface {
 type Codec2 interface {
 	Encode(pcm *[PCMSamples]int16) [C2Bytes]byte
 	Decode(f *[C2Bytes]byte) [PCMSamples]int16
+}
+
+// DStarCodec is a D-Star coder in software (AMBE2400), with the frames of
+// DStar. Stateful and not safe for concurrent use: one instance per direction
+// and call.
+type DStarCodec interface {
+	Encode(pcm *[PCMSamples]int16) [DStarBytes]byte
+	Decode(f *[DStarBytes]byte) [PCMSamples]int16
 }
 
 // slotKey is the context key of WithSlot.

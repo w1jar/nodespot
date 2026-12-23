@@ -78,15 +78,19 @@ func (pinnedAMBE) Encode(context.Context, *[vocoder.PCMSamples]int16) ([vocoder.
 	return vocoder.SilenceAMBE, vocoder.ErrPinned
 }
 
-func startDStar(t *testing.T, ambe vocoder.AMBE) (*Mode, *fakeNet) {
+func startDStar(t *testing.T, ambe vocoder.AMBE, set ...func(*Options)) (*Mode, *fakeNet) {
 	t.Helper()
 	d, _ := lookupDef(mode.DStar)
 	s := mode.Settings{Values: map[string]string{"node_module": "c"}, Reflectors: reflectors}
 	fn := &fakeNet{codec: network.CodecDStar, ran: make(chan struct{})}
-	m, err := New(d.name, mode.Env{Callsign: "n0call", AMBE: ambe}, s, Options{
+	opt := Options{
 		NewNetwork: func(ctl.NetConfig, ctl.Identity) (network.Network, error) { return fn, nil },
 		RxSilence:  80 * time.Millisecond, TxTimeout: time.Hour, Tick: 5 * time.Millisecond,
-	})
+	}
+	for _, f := range set {
+		f(&opt)
+	}
+	m, err := New(d.name, mode.Env{Callsign: "n0call", AMBE: ambe}, s, opt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,20 +215,6 @@ func TestDStarNoListenersNoDecode(t *testing.T) {
 	case <-got:
 	case <-time.After(2 * time.Second):
 		t.Fatal("no audio once somebody listens")
-	}
-}
-
-// CanCode: D-Star codes the browser's audio only with a chip; the DMR modes
-// always.
-func TestDStarCanCode(t *testing.T) {
-	if m, _ := startDStar(t, fakeAMBE{}); m.CanCode() {
-		t.Error("D-Star codes without a chip")
-	}
-	if m, _ := startDStar(t, fakeChip{}); !m.CanCode() {
-		t.Error("D-Star does not code with a chip")
-	}
-	if m, _ := startSlotsAMBE(t, fakeAMBE{}); !m.CanCode() {
-		t.Error("a DMR mode does not code")
 	}
 }
 
@@ -450,21 +440,6 @@ func TestDStarChipDown(t *testing.T) {
 	})
 }
 
-// The software vocoder codes no D-Star: with it the mode stays frames only.
-func TestDStarSoftwareVocoderNotUsed(t *testing.T) {
-	m, fn := startDStar(t, fakeAMBE{})
-	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Room: "XRF757 A"})
-	waitFor(t, "talking", m.Talking)
-	fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: make([]byte, network.DStarFrameLen)})
-	time.Sleep(50 * time.Millisecond)
-	if len(m.Recv()) != 0 {
-		t.Fatal("D-Star frames were decoded without a chip")
-	}
-	if m.VocoderDown() {
-		t.Fatal("vocoder down without a D-Star vocoder")
-	}
-}
-
 // With a D-Star radio on the hat (SetFrames(true)) and a chip, a reflector
 // call reaches both: the radio gets the raw frames, and the chip decodes them
 // for the browser's Listen through the listen tap, never through Recv (that
@@ -534,28 +509,148 @@ func TestDStarChipFramesAndListen(t *testing.T) {
 	}
 }
 
-// Without a chip the radio still gets every frame and nothing is decoded.
-func TestDStarFramesNoChipNoListen(t *testing.T) {
-	m, fn := startDStar(t, fakeAMBE{})
-	got := make(chan struct{}, 1)
-	m.SetListenTap(func(uint64, *audio.Frame) { got <- struct{}{} }, func() bool { return true })
-	m.SetFrames(true)
-	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Room: "XRF757 A"})
-	waitFor(t, "talking", m.Talking)
-	<-m.RecvFrames()
-	fr := make([]byte, network.DStarFrameLen)
-	fr[0] = 9
-	fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: fr})
-	select {
-	case ev := <-m.RecvFrames():
-		if ev.Kind != mode.FrameVoice || !bytes.Equal(ev.Frame.Data, fr) {
-			t.Fatalf("radio got %+v", ev)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("the radio got no frame")
+// fakeSoft is a software D-Star vocoder that counts its frames: an encode's
+// frame starts with the count, a decode's samples are 3000 plus it.
+type fakeSoft struct{ n int }
+
+func (c *fakeSoft) Encode(*[vocoder.PCMSamples]int16) (f [vocoder.DStarBytes]byte) {
+	c.n++
+	if c.n == 3 {
+		panic("codec")
 	}
-	time.Sleep(30 * time.Millisecond)
-	if len(got) != 0 || len(m.Recv()) != 0 {
-		t.Fatal("decoded without a chip")
+	f[0] = byte(c.n)
+	return f
+}
+
+func (c *fakeSoft) Decode(*[vocoder.DStarBytes]byte) (p [vocoder.PCMSamples]int16) {
+	c.n++
+	for i := range p {
+		p[i] = 3000 + int16(c.n)
+	}
+	return p
+}
+
+// Without a chip the software vocoder codes D-Star, a new one for every call:
+// the browser's Listen hears the reflector's calls (never Recv), nothing is
+// decoded with nobody listening, a radio still gets the raw frames, and the
+// browser's push-to-talk goes out. A codec that panics costs one silent frame.
+func TestDStarSoftwareVocoder(t *testing.T) {
+	var made atomic.Int32
+	m, fn := startDStar(t, fakeAMBE{}, func(o *Options) {
+		o.NewDStar = func() vocoder.DStarCodec { made.Add(1); return &fakeSoft{} }
+	})
+	got := make(chan audio.Frame, 8)
+	var listening atomic.Bool
+	m.SetListenTap(func(_ uint64, f *audio.Frame) { got <- *f }, listening.Load)
+	m.SetFrames(true)
+	raw := make([]byte, network.DStarFrameLen)
+	raw[0] = 9
+	call := func(id uint64) {
+		t.Helper()
+		fn.sink.Header(network.CallHeader{Call: id, Src: "N1CALL", Room: "XRF757 A"})
+		waitFor(t, "talking", m.Talking)
+		<-m.RecvFrames()
+		for range 2 {
+			fn.sink.Voice(network.VoiceFrame{Call: id, Codec: network.CodecDStar, Data: raw})
+			select {
+			case ev := <-m.RecvFrames():
+				if ev.Kind != mode.FrameVoice || !bytes.Equal(ev.Frame.Data, raw) {
+					t.Fatalf("radio got %+v", ev)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("the radio got no frame")
+			}
+		}
+	}
+	silent := func() {
+		t.Helper()
+		waitFor(t, "rx silence", func() bool { return !m.Talking() })
+		<-m.RecvFrames()
+	}
+	call(50)
+	silent()
+	if len(got) != 0 || made.Load() != 0 {
+		t.Fatal("decoded with nobody listening")
+	}
+	listening.Store(true)
+	for id := uint64(51); id < 53; id++ {
+		call(id)
+		for k := range 2 {
+			select {
+			case a := <-got:
+				if a[0] != int16(3001+k) {
+					t.Fatalf("call %d frame %d: audio %d", id, k, a[0])
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("the browser's Listen got no audio")
+			}
+		}
+		silent()
+	}
+	if n := made.Load(); n != 2 {
+		t.Fatalf("%d decoders for 2 calls", n)
+	}
+	if len(m.Recv()) != 0 {
+		t.Fatal("D-Star audio went to Recv: an analog radio would transmit it")
+	}
+	if m.VocoderDown() {
+		t.Fatal("the software D-Star vocoder is never down")
+	}
+
+	for tx := 1; tx <= 2; tx++ {
+		for range 4 {
+			m.SendSlot(0, audio.Frame{5})
+		}
+		m.EndSlotTx()
+		waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == tx })
+	}
+	_, starts, voice, _ := fn.snapshot()
+	if len(starts) != 2 || len(voice) != 8 {
+		t.Fatalf("%d starts, %d frames", len(starts), len(voice))
+	}
+	for i, v := range voice {
+		want := []byte{1, 2, dstar.NullAMBE[0], 1}[i%4]
+		if v.Data[0] != want || !bytes.Equal(v.Data[vocoder.DStarBytes:], dstar.NullSlow[:]) {
+			t.Fatalf("frame %d: %x, want it to start with %x", i, v.Data, want)
+		}
+	}
+}
+
+// The real software vocoder, both ways: what the browser sends comes back
+// through Listen as sound.
+func TestDStarSoftwareVoice(t *testing.T) {
+	m, fn := startDStar(t, nil)
+	got := make(chan audio.Frame, 64)
+	m.SetListenTap(func(_ uint64, f *audio.Frame) { got <- *f }, func() bool { return true })
+	for k := range 20 {
+		var f audio.Frame
+		for i := range f {
+			f[i] = int16((k*len(f)+i)%50*200 - 5000) // a 160 Hz sawtooth
+		}
+		m.SendSlot(0, f)
+	}
+	m.EndSlotTx()
+	waitFor(t, "end", func() bool { _, _, _, e := fn.snapshot(); return len(e) == 1 })
+	_, _, voice, _ := fn.snapshot()
+	if len(voice) != 20 {
+		t.Fatalf("%d frames", len(voice))
+	}
+	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Room: "XRF757 A"})
+	var peak int16
+	for k, v := range voice {
+		fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: v.Data})
+		select {
+		case f := <-got:
+			if k == 15 {
+				for _, x := range f {
+					peak = max(peak, x)
+				}
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("no audio")
+		}
+	}
+	if peak < 1500 {
+		t.Fatalf("speech at 5000 came back at %d", peak)
 	}
 }

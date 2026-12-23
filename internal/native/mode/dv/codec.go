@@ -22,12 +22,9 @@ func codecLen(c network.Codec) int {
 	return 0
 }
 
-// hasVocoder is true for a codec the node can always decode to audio and
-// encode from it. D-Star needs an AMBE-3000 chip (Mode.codesLocked);
-// without one its frames are only passed between radio and network.
-func hasVocoder(c network.Codec) bool {
-	return c == network.CodecAMBE || c == network.CodecIMBE || c == network.CodecC2
-}
+// hasVocoder is true for a codec the node can decode to audio and encode
+// from it.
+func hasVocoder(c network.Codec) bool { return codecLen(c) != 0 }
 
 // imbeState is the IMBE codec of one direction, replaced at every new call
 // because the codec is stateful. Only that direction's worker uses it.
@@ -111,6 +108,41 @@ var silenceC2 = func() [vocoder.C2Bytes]byte {
 	var pcm [vocoder.PCMSamples]int16
 	return vocoder.NewCodec2().Encode(&pcm)
 }()
+
+// dstarState is imbeState for the software D-Star vocoder, used when no
+// AMBE-3000 chip codes D-Star.
+type dstarState struct {
+	newf func() vocoder.DStarCodec
+	call uint64
+	c    vocoder.DStarCodec
+}
+
+func (s *dstarState) get(call uint64) vocoder.DStarCodec {
+	if s.c == nil || s.call != call {
+		s.c, s.call = s.newf(), call
+	}
+	return s.c
+}
+
+func (s *dstarState) encode(call uint64, pcm *[vocoder.PCMSamples]int16) (out [vocoder.DStarBytes]byte) {
+	defer func() {
+		if recover() != nil {
+			s.c = nil
+			out = dstar.NullAMBE
+		}
+	}()
+	return s.get(call).Encode(pcm)
+}
+
+func (s *dstarState) decode(call uint64, f *[vocoder.DStarBytes]byte) (out [vocoder.PCMSamples]int16) {
+	defer func() {
+		if recover() != nil {
+			s.c = nil
+			out = [vocoder.PCMSamples]int16{}
+		}
+	}()
+	return s.get(call).Decode(f)
+}
 
 // dstarFrame is the 12-byte D-Star frame of an encoded voice part: the voice,
 // or the silent frame when the encode failed, and filler slow data (the

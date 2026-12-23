@@ -1,0 +1,355 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package ambe2400
+
+import (
+	"math"
+	"math/rand/v2"
+	"testing"
+
+	"github.com/w1jar/nodespot/internal/dv/dstar"
+)
+
+// randomIndexes is a valid set of indexes, the special pitches included.
+func randomIndexes(r *rand.Rand) (b indexes) {
+	for i, ps := range fields {
+		b[i] = r.IntN(1 << len(ps))
+	}
+	b[8] <<= 1
+	return b
+}
+
+// voice is frame k of a vowel-like signal: harmonics of f0 Hz falling with
+// frequency.
+func voice(f0, level float64, k int) (p [160]int16) {
+	for i := range p {
+		t, s := float64(k*160+i)/8000, 0.0
+		for h := 1; float64(h)*f0 < 3600; h++ {
+			s += math.Sin(2*math.Pi*float64(h)*f0*t+float64(h*h)) / float64(h)
+		}
+		p[i] = int16(level * s)
+	}
+	return p
+}
+
+func rms(p []int16) float64 {
+	s := 0.0
+	for _, v := range p {
+		s += float64(v) * float64(v)
+	}
+	return math.Sqrt(s / float64(len(p)))
+}
+
+func TestTables(t *testing.T) {
+	for b0, n := range harmonics {
+		sum := 0
+		for _, c := range blocks[n] {
+			if c < 1 || c > maxBlock {
+				t.Fatalf("%d harmonics: block of %d", n, c)
+			}
+			sum += int(c)
+		}
+		if sum != int(n) {
+			t.Errorf("%d harmonics: blocks hold %d", n, sum)
+		}
+		if n < 9 || n > maxHarm {
+			t.Errorf("b0 %d: %d harmonics", b0, n)
+		}
+		if f := uint64(fundamental[b0]); f*uint64(n) >= 1<<31 {
+			t.Errorf("b0 %d: harmonic %d is above 4 kHz", b0, n)
+		}
+		if b0 > 0 && fundamental[b0] >= fundamental[b0-1] {
+			t.Errorf("b0 %d: the pitch does not fall", b0)
+		}
+	}
+	seen := map[int]bool{}
+	for _, ps := range fields {
+		for _, p := range ps {
+			if p < 0 || p > 47 || seen[p] {
+				t.Errorf("voice bit %d is out of range or used twice", p)
+			}
+			seen[p] = true
+		}
+	}
+	if len(seen) != 48 {
+		t.Errorf("%d voice bits", len(seen))
+	}
+}
+
+func TestFrameRoundTrip(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	for range 5000 {
+		b := randomIndexes(r)
+		f := pack(&b)
+		if got, ok := unpack(&f); !ok || got != b {
+			t.Fatalf("%v came back as %v, %v", b, got, ok)
+		}
+	}
+}
+
+// D-Star's silent frame comes from real encoders, so it checks the order of
+// the bits, the mask and the parity against something not made here.
+func TestSilentFrame(t *testing.T) {
+	f := [FrameBytes]byte(dstar.NullAMBE)
+	b, ok := unpack(&f)
+	if !ok || b[0] != 124 {
+		t.Fatalf("read as %v, %v", b, ok)
+	}
+	if got := pack(&b); got != f {
+		t.Fatalf("packed as %x, want %x", got, f)
+	}
+}
+
+// Up to three wrong bits in the protected part are corrected; four in one
+// word are noticed in c0, and four in all are too many.
+func TestFrameErrors(t *testing.T) {
+	r := rand.New(rand.NewPCG(3, 4))
+	flip := func(f *[FrameBytes]byte, at int) { f[at/8] ^= 0x80 >> (at % 8) }
+	// The positions of c0 and c1; c1's last one is not read.
+	var c0, both []int
+	for g := range 12 {
+		c0 = append(c0, 6*g, 6*g+1)
+		both = append(both, 6*g, 6*g+1, 6*g+2)
+		if g < 11 {
+			both = append(both, 6*g+3)
+		}
+	}
+	try := func(n int, at []int) (b, got indexes, ok bool) {
+		b = randomIndexes(r)
+		f := pack(&b)
+		for _, k := range r.Perm(len(at))[:n] {
+			flip(&f, at[k])
+		}
+		got, ok = unpack(&f)
+		return
+	}
+	for range 2000 {
+		for n := 1; n <= 3; n++ {
+			if b, got, ok := try(n, both); !ok || got != b {
+				t.Fatalf("%d errors: %v came back as %v, %v", n, b, got, ok)
+			}
+		}
+		if _, _, ok := try(4, c0); ok {
+			t.Fatal("four errors in c0 were not noticed")
+		}
+	}
+	b := randomIndexes(r)
+	f := pack(&b)
+	flip(&f, 69) // c1's last bit: some senders do not fill it
+	if got, ok := unpack(&f); !ok || got != b {
+		t.Fatal("the last bit of c1 matters")
+	}
+	flip(&f, 0)
+	flip(&f, 6)
+	flip(&f, 2)
+	flip(&f, 8)
+	if _, ok := unpack(&f); ok {
+		t.Fatal("two errors in each word were let through")
+	}
+}
+
+// A voiced sound comes back at its level and its pitch.
+func TestVoice(t *testing.T) {
+	// Not 210 Hz: the pitch estimator, P25's, takes that one for 70 Hz.
+	for _, f0 := range []float64{95, 130, 170, 250} {
+		for _, level := range []float64{300, 3000} {
+			e, d := NewEncoder(), NewDecoder()
+			var in, out []int16
+			for k := range 60 {
+				p := voice(f0, level, k)
+				f := e.Encode(&p)
+				q := d.Decode(&f)
+				if k >= 20 {
+					in, out = append(in, p[:]...), append(out, q[:]...)
+				}
+			}
+			if db := 20 * math.Log10(rms(out)/rms(in)); math.Abs(db) > 3 {
+				t.Errorf("%v Hz at %v: %+.1f dB", f0, level, db)
+			}
+			// The strongest lag of the autocorrelation near one period.
+			best, lag := math.Inf(-1), 0
+			for l := 20; l <= 100; l++ {
+				if s := autocorr(out, l); s > best {
+					best, lag = s, l
+				}
+			}
+			// A multiple of the period does as well when it fits.
+			per := float64(lag) * f0 / 8000
+			if n := math.Round(per); n < 1 || math.Abs(per-n) > .08*n {
+				t.Errorf("%v Hz at %v: period of %d samples", f0, level, lag)
+			}
+		}
+	}
+}
+
+func autocorr(x []int16, lag int) (s float64) {
+	for i := lag; i < len(x); i++ {
+		s += float64(x[i]) * float64(x[i-lag])
+	}
+	return s / float64(len(x)-lag)
+}
+
+// Noise is sent unvoiced and keeps its level.
+func TestNoise(t *testing.T) {
+	r := rand.New(rand.NewPCG(5, 6))
+	e, d := NewEncoder(), NewDecoder()
+	var in, out []int16
+	unvoiced := 0
+	for k := range 100 {
+		var p [160]int16
+		for i := range p {
+			p[i] = int16(r.NormFloat64() * 1000)
+		}
+		f := e.Encode(&p)
+		if b, _ := unpack(&f); b[1] == 0 {
+			unvoiced++
+		}
+		q := d.Decode(&f)
+		if k >= 10 {
+			in, out = append(in, p[:]...), append(out, q[:]...)
+		}
+	}
+	if unvoiced < 80 {
+		t.Errorf("%d of 100 frames of noise are unvoiced", unvoiced)
+	}
+	if db := 20 * math.Log10(rms(out)/rms(in)); math.Abs(db) > 4 {
+		t.Errorf("noise: %+.1f dB", db)
+	}
+}
+
+func TestSilence(t *testing.T) {
+	e, d := NewEncoder(), NewDecoder()
+	for k := range 20 {
+		p := voice(130, 3000, k)
+		f := e.Encode(&p)
+		d.Decode(&f)
+	}
+	var zero, q [160]int16
+	for k := range 5 {
+		f := e.Encode(&zero)
+		if k > 0 && f != Silence {
+			t.Fatalf("silence %d is coded as %x", k, f)
+		}
+		q = d.Decode(&f)
+	}
+	if r := rms(q[:]); r > 1 {
+		t.Fatalf("silence plays at %.1f", r)
+	}
+	// Speech after it is whole again.
+	var last [160]int16
+	for k := range 10 {
+		p := voice(130, 3000, k)
+		f := e.Encode(&p)
+		last = d.Decode(&f)
+	}
+	if r := rms(last[:]); r < 1500 {
+		t.Fatalf("speech after silence plays at %.0f", r)
+	}
+}
+
+// Bad frames repeat the last good one, and too many of them are silent.
+func TestConcealment(t *testing.T) {
+	b0 := indexes{b0Bad}
+	marked := pack(&b0)
+	broken := pack(&indexes{40, 15, 30, 100, 50, 5, 5, 5, 4})
+	broken[0] ^= 0x82 // c0's bits at 0 and 6
+	broken[1] ^= 0x08 // and at 12
+	broken[2] ^= 0x20 // and at 18
+	for name, bad := range map[string][FrameBytes]byte{"marked": marked, "broken": broken} {
+		if b, ok := unpack(&bad); ok && b[0] != b0Bad {
+			t.Fatalf("%s: a good frame", name)
+		}
+		e, d := NewEncoder(), NewDecoder()
+		q := d.Decode(&bad)
+		if r := rms(q[:]); r != 0 {
+			t.Errorf("%s: a call that starts with it plays at %.0f", name, r)
+		}
+		for k := range 20 {
+			p := voice(130, 3000, k)
+			f := e.Encode(&p)
+			q = d.Decode(&f)
+		}
+		good := rms(q[:])
+		for k := range 6 {
+			q = d.Decode(&bad)
+			switch r := rms(q[:]); {
+			case k < maxRepeats && r < good/2:
+				t.Errorf("%s: bad frame %d plays at %.0f after %.0f", name, k, r, good)
+			case k > maxRepeats && r > 1:
+				t.Errorf("%s: bad frame %d plays at %.0f, not silent", name, k, r)
+			}
+		}
+	}
+}
+
+// Any frame and any audio is taken.
+func TestAnything(t *testing.T) {
+	r := rand.New(rand.NewPCG(7, 8))
+	d, e := NewDecoder(), NewEncoder()
+	for range 3000 {
+		b := randomIndexes(r)
+		f := pack(&b)
+		d.Decode(&f)
+		for i := range f {
+			f[i] = byte(r.Uint32())
+		}
+		d.Decode(&f)
+	}
+	for k := range 400 {
+		var p [160]int16
+		for i := range p {
+			switch k / 100 {
+			case 0:
+				p[i] = int16(r.Uint32())
+			case 1:
+				p[i] = math.MinInt16
+			case 2:
+				p[i] = int16(1-2*(i/20%2)*1) * math.MaxInt16 // a square wave
+			case 3:
+				p[i] = int16(r.IntN(3) - 1)
+			}
+		}
+		f := e.Encode(&p)
+		if _, ok := unpack(&f); !ok {
+			t.Fatal("the encoder made a bad frame")
+		}
+	}
+}
+
+// Two coders do not share state, and a frame costs no memory.
+func TestIndependentAndNoAllocs(t *testing.T) {
+	alone, a, b := NewEncoder(), NewEncoder(), NewEncoder()
+	da, dalone, db := NewDecoder(), NewDecoder(), NewDecoder()
+	for k := range 30 {
+		p, other := voice(130, 3000, k), voice(210, 900, k)
+		want, got, fb := alone.Encode(&p), a.Encode(&p), b.Encode(&other)
+		if want != got {
+			t.Fatalf("frame %d depends on another encoder", k)
+		}
+		db.Decode(&fb)
+		if dalone.Decode(&want) != da.Decode(&got) {
+			t.Fatalf("frame %d depends on another decoder", k)
+		}
+	}
+	p := voice(130, 3000, 30)
+	if n := testing.AllocsPerRun(20, func() { f := a.Encode(&p); da.Decode(&f) }); n != 0 {
+		t.Errorf("%v allocations a frame", n)
+	}
+}
+
+func BenchmarkEncode(b *testing.B) {
+	e := NewEncoder()
+	p := voice(130, 3000, 0)
+	for b.Loop() {
+		e.Encode(&p)
+	}
+}
+
+func BenchmarkDecode(b *testing.B) {
+	e, d := NewEncoder(), NewDecoder()
+	p := voice(130, 3000, 0)
+	f := e.Encode(&p)
+	for b.Loop() {
+		d.Decode(&f)
+	}
+}

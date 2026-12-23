@@ -8,7 +8,7 @@ import (
 )
 
 // modeTap is the browser's Listen of a mode that decodes its calls for the
-// listeners only (mode.ListenTapper: D-Star on an AMBE-3000 chip,
+// listeners only (mode.ListenTapper: D-Star,
 // docs/MMDVM-DSTAR.md), on a D-Star hat, a DMR hat or an analog radio alike:
 // its audio is never the radio's. (On a D-Star hat the hat's leveler, which
 // decodes DMR, YSF, NXDN and P25 calls for Listen, does not run.) The audio never

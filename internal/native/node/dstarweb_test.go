@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	dstarnet "github.com/w1jar/nodespot/internal/dv/network/dstar"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
 	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000/emu"
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -115,7 +117,13 @@ func dstarWebRig(t *testing.T) (*rig, *webXRF, *emu.Chip) {
 	if err := hw.WaitReady(ctx); err != nil {
 		t.Fatal(err)
 	}
+	g, r := dstarWebRigOn(t, hw)
+	return g, r, chip
+}
 
+// dstarWebRigOn is dstarWebRig with the vocoder ambe, nil for none.
+func dstarWebRigOn(t *testing.T, ambe vocoder.AMBE) (*rig, *webXRF) {
+	t.Helper()
 	r := newWebXRF(t)
 	refl := []mode.Target{{ID: "XRF757", Name: "XRF757", Host: "127.0.0.1", Port: r.conn.LocalAddr().(*net.UDPAddr).Port}}
 	cfg := quietConfig()
@@ -131,7 +139,7 @@ func dstarWebRig(t *testing.T) (*rig, *webXRF, *emu.Chip) {
 				return f, nil
 			}
 			s := mode.Settings{Values: map[string]string{"node_module": "c"}, Reflectors: refl}
-			return dv.New(n, mode.Env{Callsign: "n0call", AMBE: hw}, s, dv.Options{
+			return dv.New(n, mode.Env{Callsign: "n0call", AMBE: ambe}, s, dv.Options{
 				NewNetwork: func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) {
 					if cfg.Options == nil {
 						cfg.Options = map[string]string{}
@@ -153,7 +161,7 @@ func dstarWebRig(t *testing.T) (*rig, *webXRF, *emu.Chip) {
 	g.e = e
 	g.sel(mode.DStar, &mode.Target{ID: "xrf757 a"})
 	waitFor(t, func() bool { return r.linked('A') && e.dstarState() == mode.StateConnected })
-	return g, r, chip
+	return g, r
 }
 
 // dstarState is the state of the D-Star mode.
@@ -174,6 +182,27 @@ func dstarSpeech() audio.Frame {
 		f[i] = int16(i*37 - 900)
 	}
 	return f
+}
+
+// With no AMBE-3000 chip the browser's push-to-talk on D-Star is taken, and
+// its speech reaches the reflector, coded in software.
+func TestWebTxDStarNoChip(t *testing.T) {
+	g, r := dstarWebRigOn(t, nil)
+	o := NewWebOwner()
+	wantWeb(t, g.e.WebKey(o, 0), WebTX, "")
+	for range 20 {
+		g.e.WebFrame(o, 0, dstarSpeech())
+		g.step(1)
+	}
+	waitFor(t, func() bool { _, fr, _ := r.sent('A'); return fr >= 10 })
+	g.e.WebUnkey(o)
+	for range 10 {
+		g.step(1)
+	}
+	waitFor(t, func() bool { _, _, e := r.sent('A'); return e == 1 })
+	if h, _, _ := r.sent('A'); len(h) == 0 || !strings.HasPrefix(h[0].MY, "N0CALL") {
+		t.Fatalf("headers %+v", h)
+	}
 }
 
 // Codex finding 2 on 241d745d: the browser keyed up on A and its prebuffer

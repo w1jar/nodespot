@@ -197,6 +197,9 @@ func (e *Encoder) vUvDet(p *imbeParam, fb []int16) {
 	} else if numHarms > numHarmsMax {
 		numHarms = numHarmsMax
 	}
+	if e.mbe.numHarms != 0 {
+		numHarms = e.mbe.numHarms // Estimate: the caller's harmonics (not in the reference)
+	}
 
 	var numBands int16
 	if numHarms <= 36 {

@@ -320,6 +320,8 @@ type Spec struct {
 	// NeedsAMBE: the mode's voice is AMBE, which the software AMBE vocoder
 	// encodes and decodes (the UI offers to install it).
 	NeedsAMBE bool `json:"needsAmbe,omitempty"`
+	// Experimental: the mode works but is little tried; the UI says so.
+	Experimental bool `json:"experimental,omitempty"`
 	// AMBEFor, when set, decides NeedsAMBE from the saved settings (the
 	// echo test needs the vocoder only when its codec is AMBE). See
 	// Spec.AMBENeeded.

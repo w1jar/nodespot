@@ -15,18 +15,13 @@ import (
 )
 
 // offAirFake is a mode off the analog radio's path, as D-Star is
-// (mode.OffAir), that can code the browser's audio only when canCode is set
-// (D-Star with an AMBE-3000 chip).
-type offAirFake struct {
-	*modetest.Fake
-	canCode bool
-}
+// (mode.OffAir).
+type offAirFake struct{ *modetest.Fake }
 
-func (offAirFake) OffAir() bool    { return true }
-func (f offAirFake) CanCode() bool { return f.canCode }
+func (offAirFake) OffAir() bool { return true }
 
 // offAirRig is an analog rig whose D-Star mode is an offAirFake.
-func offAirRig(t *testing.T, canCode bool) *rig {
+func offAirRig(t *testing.T) *rig {
 	t.Helper()
 	cfg := quietConfig()
 	cfg.Modes[mode.DStar] = mode.Settings{Values: map[string]string{}}
@@ -38,7 +33,7 @@ func offAirRig(t *testing.T, canCode bool) *rig {
 			f := modetest.New(n)
 			g.fakes[n] = f
 			if n == mode.DStar {
-				return offAirFake{Fake: f, canCode: canCode}, nil
+				return offAirFake{f}, nil
 			}
 			return f, nil
 		}})
@@ -55,62 +50,45 @@ func offAirRig(t *testing.T, canCode bool) *rig {
 
 // D-Star is never on the analog radio: a reflector call neither keys the
 // transmitter nor plays, and the radio's receiver does not reach the
-// reflector, with a chip or without one. The test tone is not held back by
+// reflector. The test tone is not held back by
 // a D-Star call, which the radio does not carry.
 func TestOffAirModeNotOnAnalogRadio(t *testing.T) {
-	for _, chip := range []bool{true, false} {
-		g := offAirRig(t, chip)
-		g.sel(mode.DStar, &mode.Target{ID: "REF001 A"})
-		ds := g.fake(mode.DStar)
-		ds.Key("N1CALL", frame(1000), frame(1000), frame(1000), frame(1000))
-		g.step(25)
-		if n := keyings(g.r.PTTLog()); n != 0 || g.r.PTT() {
-			t.Fatalf("chip %v: a D-Star call keyed the analog transmitter %d times", chip, n)
-		}
-		if n := len(g.r.Played()); n != 0 {
-			t.Fatalf("chip %v: %d frames of a D-Star call played on the analog radio", chip, n)
-		}
-		if err := g.e.TestTone(time.Second); err != nil {
-			t.Fatalf("chip %v: test tone during a D-Star call: %v", chip, err)
-		}
-		g.e.StopTestTone()
-		ds.Unkey()
-		g.step(5)
-		g.r.SetCarrier(true)
-		for range 10 {
-			g.r.Inject(frame(500))
-			g.step(1)
-			if st := g.e.Status().Radio; st.RxActive || st.RxNotLinked {
-				t.Fatalf("chip %v: the analog receiver shows on the tile with D-Star active", chip)
-			}
-		}
-		g.r.SetCarrier(false)
-		g.step(2)
-		if n := len(ds.Sent()); n != 0 {
-			t.Fatalf("chip %v: %d frames of the analog receiver went to the reflector", chip, n)
-		}
-		if _, _, _, ends := ds.Counts(); ends != 0 {
-			t.Fatalf("chip %v: the analog receiver ended %d D-Star transmissions", chip, ends)
-		}
-		if g.e.Status().Radio.RxActive {
-			t.Fatalf("chip %v: the analog receiver shows as D-Star's", chip)
-		}
-	}
-}
-
-// Without a chip D-Star cannot code the browser's audio: push-to-talk is
-// refused (vocoder) rather than showing a transmission that sends nothing.
-func TestWebTxDStarNoChip(t *testing.T) {
-	g := offAirRig(t, false)
+	g := offAirRig(t)
 	g.sel(mode.DStar, &mode.Target{ID: "REF001 A"})
-	wantWeb(t, g.e.WebKey(NewWebOwner(), 0), WebDenied, WebWhyVocoder)
-	g2 := offAirRig(t, true)
-	g2.sel(mode.DStar, &mode.Target{ID: "REF001 A"})
-	o := NewWebOwner()
-	if st := g2.e.WebKey(o, 0); st.PTT != WebTX {
-		t.Fatalf("D-Star with a chip: %+v", st)
+	ds := g.fake(mode.DStar)
+	ds.Key("N1CALL", frame(1000), frame(1000), frame(1000), frame(1000))
+	g.step(25)
+	if n := keyings(g.r.PTTLog()); n != 0 || g.r.PTT() {
+		t.Fatalf("a D-Star call keyed the analog transmitter %d times", n)
 	}
-	g2.e.WebUnkey(o)
+	if n := len(g.r.Played()); n != 0 {
+		t.Fatalf("%d frames of a D-Star call played on the analog radio", n)
+	}
+	if err := g.e.TestTone(time.Second); err != nil {
+		t.Fatalf("test tone during a D-Star call: %v", err)
+	}
+	g.e.StopTestTone()
+	ds.Unkey()
+	g.step(5)
+	g.r.SetCarrier(true)
+	for range 10 {
+		g.r.Inject(frame(500))
+		g.step(1)
+		if st := g.e.Status().Radio; st.RxActive || st.RxNotLinked {
+			t.Fatalf("the analog receiver shows on the tile with D-Star active")
+		}
+	}
+	g.r.SetCarrier(false)
+	g.step(2)
+	if n := len(ds.Sent()); n != 0 {
+		t.Fatalf("%d frames of the analog receiver went to the reflector", n)
+	}
+	if _, _, _, ends := ds.Counts(); ends != 0 {
+		t.Fatalf("the analog receiver ended %d D-Star transmissions", ends)
+	}
+	if g.e.Status().Radio.RxActive {
+		t.Fatalf("the analog receiver shows as D-Star's")
+	}
 }
 
 // In Split, while the chip is pinned to the other timeslot, the browser's
