@@ -8,11 +8,11 @@ Release notes are taken from the section of the tag being released
 ### Added
 
 - YSF, NXDN and P25 radios on an MMDVM hat, with every mode except D-Star
-- YSF hat: link, unlink and switch modes from the radio's Wires-X menu
-- YSF hat: a "Not linked" notice when you transmit with nothing linked
+- MMDVM hat in YSF mode: link, unlink and switch modes from the radio's Wires-X menu
+- MMDVM hat in YSF mode: a "Not linked" notice when you transmit with nothing linked
 - YSF: V/D mode 1 calls are received
 - MMDVM hat: a receive offset for each hat mode, and the receive tuner finds it in DMR, YSF, NXDN and P25
-- Parrot on YSF, NXDN and P25 hats
+- Parrot on an MMDVM hat in YSF, NXDN and P25 mode
 - D-Star mode (experimental): XRF, XLX, DCS and REF reflectors, with voice in the browser through an AMBE-3000 chip
 - AMBE-3000 chip in place of the software vocoder (experimental): a USB stick or an AMBEserver
 - A setting to never suggest installing a vocoder
