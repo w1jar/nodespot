@@ -577,7 +577,7 @@ The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly
 
 ![Settings, Radio, MMDVM hat settings](images/manual/mmdvm-hat.png)
 
-- **Hat mode:** the kind of radio you use: **DMR**, **YSF**, **NXDN** or **P25**. The hat runs one of them at a time and both receives and transmits in it. Next to it are the settings of that mode: the **NXDN RAN** (NXDN), the **P25 NAC (hex)** (P25, as your radio shows it, usually 293) and the mode's own receive offset (see "Receive offset per mode" below). See [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
+- **Hat mode:** the kind of radio you use: **DMR**, **YSF**, **NXDN** or **P25**. The hat runs one of them at a time and both receives and transmits in it. Next to it are the settings of that mode: the **NXDN RAN** (NXDN), the **P25 NAC (hex)** (P25, as your radio shows it, usually 293) and the mode's own receive offset (see "Receive offset" below). See [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
 - **Experimental modes** is greyed out: no hat mode needs it now. It is there for D-Star, which is not available on a hat yet.
 - **Timeslots** (in the **Interface** card, with a DMR hat): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other hat modes don't show it.
 - **Transmit:** the hat sends network calls to your radio, in every hat mode, once the station callsign and DMR ID and the receive and transmit frequencies are set. **RF power** 0 makes the hat listen only; empty is 100. After a backup is restored the hat only listens until you check the frequencies and press **Save** in the **Channel** card; the modem card says so. The modem card also says why a hat is not transmitting. Test into a dummy load at low power first, and only transmit where your license allows.
@@ -622,8 +622,9 @@ No screenshots were added for this section yet.
 - **Color code:** 0 to 15, default 1. The radio's channel must use the same color code as the hat, or the hat ignores the radio.
 - **Timeslot:** on a simplex hat, calls go out on **TS2** unless the mode's **Timeslot** setting says TS1. This is the convention for hotspots, so set your radio's hotspot channel to slot 2. On a duplex hat a mode on one slot (its **Timeslot** setting, a DMR network set to **TS1 only** or **TS2 only** with **Timeslots**, or Beacon, which is TS2 only) hears your radio on either slot, and answers on the slot you last used, so the radio channel can be on TS1 or TS2. One call is heard at a time: a second radio call on the other slot is ignored. The Timeslot setting is in each mode's settings under **Advanced**.
 - **RF power (%):** default 100. For the first test, set a low value such as 5.
-- **Receive offset** and **Transmit offset (Hz):** these trim the frequency error of the hat's crystal. Empty is 0. Set the receive offset with the receive tuner (see **Calibration** below).
-- **Receive offset per mode:** a radio can be off frequency by another amount in each mode, so each hat mode can have its own receive offset, next to **Hat mode** (**DMR receive offset (Hz)**, **YSF receive offset (Hz)** and so on). Empty uses the **Receive offset** above; 0 is no offset. It does not change the transmit frequency.
+- **Receive offset (Hz):** trims the frequency error between the hat and your radio. A radio can be off by another amount in each mode, so each hat mode has its own, next to **Hat mode**: **DMR receive offset (Hz)**, **YSF receive offset (Hz)** and so on. Empty is 0. The receive tuner finds it (see [Calibration](#calibration) below). It does not change the transmit frequency: the hat transmits exactly on the **Transmit frequency**.
+
+> **Updating from 1.7.** The **Receive offset** you had is now the **DMR receive offset**. YSF, NXDN and P25 start at 0, so run the receive tuner in each one you use. The **Transmit offset** is gone: if you had set one, the hat's transmit frequency moves by that amount.
 
 In the codeplug of your DMR radio, create a hotspot channel with the hat's frequency, the same color code and the slot above. Add a receive group list with the talkgroups you use, and talkgroup 9990 (BrandMeister's echo test) for a first test on the network. To test the node alone, use the node's own Parrot mode (code 9999): it plays you back on any talkgroup.
 
@@ -635,7 +636,7 @@ With a YSF, NXDN or P25 radio, set **Hat mode** to its kind. These hat modes run
 - **NXDN:** the narrow kind only, 6.25 kHz (4800 bit/s); set the radio to it. The **NXDN RAN** must match the radio's; 0 is the default. Receiving was tried on the air with one radio; sending to the radio was not reported yet.
 - **P25:** the **P25 NAC (hex)** must match the radio's; 293 is the default, and F7E receives any NAC. Tried on the air with one radio.
 
-**If the hat shows nothing when you key up** although the RAN or NAC is right, the radio is probably too far off frequency in that mode. If the radio has a transmit offset setting for the mode, correct it there. If not, change the mode's own receive offset in **nodespot**, about 100 Hz at a time, until the calls come in, then set it to the middle of the range that works. Don't correct both. The receive tuner below works with DMR only, and the node shows no BER for these modes.
+**If the hat shows nothing when you key up** although the RAN or NAC is right, the radio is probably too far off frequency in that mode. If the radio has a transmit offset setting for the mode, correct it there. If not, run the receive tuner below in that mode: it searches up to 1000 Hz each way and finds the mode's own receive offset. Don't correct both.
 
 **What you can reach.** Every mode except D-Star:
 
@@ -666,15 +667,17 @@ The radio's room list has the favorites of the active mode first, then the modes
 
 #### Calibration
 
-Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the **Receive offset** with the **receive tuner** (with a DMR handheld and the hat on DMR) on **Settings, Station, Radio**, under the **MMDVM modem** card. You need your handheld on the hat's channel: the hat's receive frequency and color code, as the tuner shows them.
+Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the receive offset with the **receive tuner** on **Settings, Station, Radio**, under the **MMDVM modem** card. It tunes the hat mode that is saved, with a handheld of that kind, so do it once for each mode you use: to tune another mode, choose it in **Hat mode** and press **Save** first. In YSF, NXDN and P25 the tuner was tested only in simulation, not yet on the air.
+
+Put your handheld on the hat's channel, as the tuner shows it: the hat's receive frequency, with its color code (DMR) or NAC (P25). A YSF radio can use any DG-ID, and an NXDN radio any RAN.
 
 1. Press **Start receive tuner** and confirm. The node restarts into the tuner, which takes a few seconds. While it tunes, the hat only listens (it never transmits) and the modes do not use it.
-2. When the tuner says so, key up the handheld near the hat and hold PTT until it says **Done, release PTT**, about 50 seconds. You don't need to talk. The tuner tries every offset from -500 to +500 Hz in 50 Hz steps, 21 in all, and plots the bit errors at each one; the progress bar shows how far it is. An offset that is too far off decodes nothing and shows as **×** on the chart. If your radio's timeout timer stops the transmission, or you let go, the tuner waits: key up again and it carries on where it was.
-3. At the end it suggests an offset, the middle of the range where the errors were lowest. Press **Save** to keep it; the node restarts and uses it. It is saved as the **DMR receive offset** when you have set one, otherwise as the **Receive offset**. **Search again** runs the same search again; **Close without saving** leaves the offset as it was. The tuner closes by itself after 15 minutes without saving.
+2. When the tuner says so, key up the handheld near the hat and hold PTT until it says **Done, release PTT**, about 50 seconds. You don't need to talk. The tuner tries 21 offsets (in DMR from -500 to +500 Hz in 50 Hz steps, in YSF, NXDN and P25 from -1000 to +1000 Hz in 100 Hz steps) and plots the bit errors at each one; the progress bar shows how far it is. An offset that is too far off decodes nothing and shows as **×** on the chart. If your radio's timeout timer stops the transmission, or you let go, the tuner waits: key up again and it carries on where it was.
+3. At the end it suggests an offset, the middle of the range where the errors were lowest. Press **Save** to keep it; the node restarts and uses it. It is saved as the receive offset of the mode you tuned; the other modes keep theirs. **Search again** runs the same search again; **Close without saving** leaves the offset as it was. The tuner closes by itself after 15 minutes without saving.
 
 ![The receive tuner with its result](images/manual/mmdvm-rxtune.png)
 
-If the tuner says every offset was equally good, the offset you have is fine. If it says the good range reaches the end of the search, the hat is more than 500 Hz off: use the command line below to look further.
+If the tuner says every offset was equally good, the offset you have is fine. If it says the good range reaches the end of the search, the best offset may lie beyond it: use the command line below to look further.
 
 The same measurement is on the command line, for a Pi without the web app or for manual tuning with keys:
 
@@ -682,11 +685,11 @@ The same measurement is on the command line, for a Pi without the web app or for
 sudo nodespot-node calibrate
 ```
 
-It asks to stop the node while it runs and shows the live bit errors while you change the offset with the keys (`-sweep` steps through offsets, one key-up each). It only listens; it never transmits.
+It asks to stop the node while it runs and shows the live bit errors while you change the offset with the keys (`-sweep` steps through offsets, one key-up each). Like the tuner it measures the hat mode that is saved, and saves that mode's offset. It only listens; it never transmits.
 
 #### Signal quality (BER and loss)
 
-With a DMR hat the node measures how well the hat hears each radio, like Pi-Star does (the other hat modes have no such measure):
+With a DMR hat the node measures how well the hat hears each radio, like Pi-Star does (in the other hat modes only the receive tuner measures it):
 
 - **BER** (bit error rate) is the share of bits the radio's error correction had to fix. Under 1 % is good; a few percent is audible; above that the audio breaks up.
 - **Loss** is the share of voice bursts that were missing or too damaged to use.
@@ -700,7 +703,7 @@ You see them in four places:
 
 ![The live BER of your own transmission on the tile](images/manual/mmdvm-ber.png)
 
-A high BER from a handheld near the hat usually means the **Receive offset** is off: run the receive tuner. Network calls have no BER: the hat only measures what it receives on the air.
+A high BER from a handheld near the hat usually means the **DMR receive offset** is off: run the receive tuner. Network calls have no BER: the hat only measures what it receives on the air.
 
 #### The software AMBE vocoder on a hat
 
@@ -1355,9 +1358,9 @@ The message names the callsign **nodespot** used ("EchoLink refused the login fo
 The lists download once a day. Open **Settings, Station, Host lists** and press **Refresh**. The node needs internet access.
 
 **My hat's radio shows signal but nothing is decoded.**
-Check, in order: the radio's channel uses the same **color code** as the hat (default 1); the radio's channel frequency equals the hat's **Receive frequency**; the radio uses the right slot (TS2 for a simplex hat); and the radio sends a **group call** to a talkgroup in its list. If the audio breaks up, tune the **Receive offset** (see [Calibration](#calibration)). The **MMDVM modem** card must say the hat answers; if not, press **Prepare the Pi** and then **Reset modem**.
+Check, in order: the radio's channel uses the same **color code** as the hat (default 1); the radio's channel frequency equals the hat's **Receive frequency**; the radio uses the right slot (TS2 for a simplex hat); and the radio sends a **group call** to a talkgroup in its list. If the audio breaks up, tune the **DMR receive offset** (see [Calibration](#calibration)). The **MMDVM modem** card must say the hat answers; if not, press **Prepare the Pi** and then **Reset modem**.
 
-On a hat set to YSF, NXDN or P25 there is no color code or slot. Check the **NXDN RAN** or the **P25 NAC (hex)**, that an NXDN radio is on the narrow (4800, 6.25 kHz) kind, and the mode's own receive offset: see [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
+On a hat set to YSF, NXDN or P25 there is no color code or slot. Check the **NXDN RAN** or the **P25 NAC (hex)**, that an NXDN radio is on the narrow (4800, 6.25 kHz) kind, and the mode's own receive offset (run the receive tuner in that mode): see [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
 
 **I hear nothing from the network on my radio (MMDVM hat).**
 The hat must transmit: the callsign, DMR ID and frequencies set in **Settings, Station, Radio**, **RF power** above 0, and no restore hold (press **Save** after a restore), or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need the software vocoder. On a duplex hat the radio must be on a slot the mode is linked to.
