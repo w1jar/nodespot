@@ -23,6 +23,11 @@ const DefaultStatePath = "/etc/nodespot/sa818.json"
 // program the module again.
 const stateVersion = 3
 
+// KnownVersion reports whether v is a file format version this build or an
+// earlier one wrote. Backups hold such files, so a restore takes them all;
+// LoadState is stricter, because it answers what the module has.
+func KnownVersion(v int) bool { return v >= 1 && v <= stateVersion }
+
 // State is the saved copy of what the module was last programmed with.
 type State struct {
 	Version   int       `json:"version"`

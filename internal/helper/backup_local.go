@@ -57,7 +57,7 @@ func NewDemoOps(dir, nodeConfig string) (*Ops, error) {
 		TempDir:      dir,
 	}
 	files := map[string]string{
-		o.SA818State:   "{\"version\":1,\"applied_at\":\"2026-11-20T12:00:00Z\",\"settings\":{\"bandwidth\":0,\"rx_mhz\":146.52,\"tx_mhz\":146.52,\"squelch\":4}}\n",
+		o.SA818State:   "{\"version\":3,\"applied_at\":\"2026-11-20T12:00:00Z\",\"settings\":{\"bandwidth\":0,\"rx_mhz\":146.52,\"tx_mhz\":146.52,\"squelch\":4}}\n",
 		o.NodespotConf: "[server]\nlisten = 127.0.0.1:8080\n",
 		o.SourceList:   "deb [signed-by=/etc/apt/keyrings/nodespot.gpg] https://example.invalid/apt stable main\n",
 		o.OSRelease:    "ID=debian\nVERSION_CODENAME=trixie\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\n",
