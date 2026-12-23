@@ -116,7 +116,7 @@ func (e *Engine) play(name string, frames []audio.Frame, r *radioReply) bool {
 		return false
 	case !e.dmrHat():
 		e.annSkipOnce.Do(func() {
-			e.log.Info("announce: not played: the mode name is spoken on a DMR hat or a sound-chip radio only", "hat", e.o.ModemConfig.HatMode)
+			e.log.Info("announce: not played: the mode name is spoken on an MMDVM hat in DMR mode or a sound-chip radio only", "hat", e.o.ModemConfig.HatMode)
 		})
 		return false
 	}

@@ -243,7 +243,7 @@ func (e *Engine) HatOutStatus() HatOutTune {
 // to put back at the end.
 func (e *Engine) HatOutStart(ctx context.Context) (HatOutTune, error) {
 	if e.hatOut == nil {
-		return HatOutTune{}, errors.New("this node has no DMR, YSF or NXDN hat")
+		return HatOutTune{}, errors.New("this node has no MMDVM hat")
 	}
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
@@ -293,7 +293,7 @@ func (e *Engine) HatOutStart(ctx context.Context) (HatOutTune, error) {
 // Parrot and the node is still on it. Nothing else changes.
 func (e *Engine) HatOutEnd(ctx context.Context) (HatOutTune, error) {
 	if e.hatOut == nil {
-		return HatOutTune{}, errors.New("this node has no DMR, YSF or NXDN hat")
+		return HatOutTune{}, errors.New("this node has no MMDVM hat")
 	}
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
