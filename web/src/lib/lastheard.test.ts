@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callItems, collapseHeard, dedupeHeard, heardItems, mergeHeard, targetCell } from './lastheard.ts';
+import { callItems, collapseHeard, dedupeHeard, heardItems, mergeHeard, searchHeard, targetCell } from './lastheard.ts';
 import type { Heard, NowCall } from './types';
 
 const h = (o: Partial<Heard> = {}): Heard => ({ mode: 'bm', callsign: 'N0CALL', target: '91', start: '2026-11-20T10:00:00Z', end: '2026-11-20T10:00:05Z', ...o });
@@ -156,4 +156,59 @@ test('an RF row carries its quality, also when the same call is merged with a st
   const dup = dedupeHeard([{ ...rows[1], key: 'a', start: 1000, at: 1000 }, { ...rows[0], key: 'b', start: 1500, at: 1500, person: 'x' }]);
   assert.equal(dup.length, 1);
   assert.equal(dup[0].quality, 'BER 0.8 % \u00b7 loss 0.0 %');
+});
+
+const found = (rows: ReturnType<typeof heardItems>, q: string): string[] => searchHeard(rows, q).map((r) => r.call);
+
+test('searchHeard: finds a row by each of its fields, whatever the case', () => {
+  const rows = [
+    ...heardItems([h({ name: 'Pat Example', place: 'Springfield, XX' })]),
+    ...callItems([c({ node: '2001', desc: 'Example hub', targetName: 'Test net' })]),
+  ];
+  for (const q of ['n0call', 'N0C', 'pat', 'SPRINGFIELD', '91', 'brandmeister', 'bm']) assert.deepEqual(found(rows, q), ['N0CALL'], q);
+  for (const q of ['n1call', '2001', 'hub', '1000', 'test net', 'asl', 'AllStar']) assert.deepEqual(found(rows, q), ['N1CALL'], q);
+});
+
+test('searchHeard: accents do not matter, on either side', () => {
+  const rows = heardItems([h({ name: 'Pat Example', place: 'São Paulo' })]);
+  assert.equal(searchHeard(rows, 'sao').length, 1);
+  assert.equal(searchHeard(rows, 'SÃO').length, 1);
+  assert.equal(searchHeard(rows, 'pát exämple').length, 1);
+});
+
+test('searchHeard: every word must match, each in any field; blank keeps all; no match is empty', () => {
+  const rows = heardItems([h({ name: 'Pat Example', place: 'Springfield' }), h({ callsign: 'N1CALL', target: '3100', place: 'Springfield' })]);
+  assert.deepEqual(found(rows, 'springfield 91'), ['N0CALL']);
+  assert.deepEqual(found(rows, '  3100   n1 '), ['N1CALL']);
+  assert.deepEqual(found(rows, 'n1call pat'), []);
+  assert.deepEqual(found(rows, 'n0callpat'), []);
+  assert.equal(searchHeard(rows, ''), rows);
+  assert.equal(searchHeard(rows, '   '), rows);
+  assert.deepEqual(found(rows, 'nowhere'), []);
+});
+
+test('searchHeard: a DMR ID matches only from its start, with 6 digits or more', () => {
+  for (const callsign of ['N0CALL', '']) {
+    const rows = heardItems([h({ callsign, id: 3109100, target: '2' })]);
+    for (const q of ['91', '3109', '31091', '109100', 'id']) assert.equal(searchHeard(rows, q).length, 0, `${callsign}: ${q}`);
+    for (const q of ['310910', '3109100']) assert.equal(searchHeard(rows, q).length, 1, `${callsign}: ${q}`);
+  }
+  const recent = callItems([c({ kind: 'bm', call: '', dmrId: '3109100', target: '2' })]);
+  assert.equal(searchHeard(recent, '91').length, 0);
+  assert.equal(searchHeard(recent, '3109100').length, 1);
+});
+
+test('searchHeard: the key of a DMR+ connection is not searched', () => {
+  const rows = heardItems([h({ mode: 'dmr:k3x9a2', target: '8' })]);
+  assert.equal(searchHeard(rows, 'k3x9a2').length, 0);
+  assert.equal(searchHeard(rows, 'k3').length, 0);
+  assert.equal(searchHeard(rows, 'dmr').length, 1);
+});
+
+test('searchHeard: finds rows past the first page of 25', () => {
+  const heard = Array.from({ length: 40 }, (_, i) => h({ callsign: i === 39 ? 'N1CALL' : 'N0CALL', target: String(100 + i), start: new Date(Date.UTC(2026, 10, 20, 10, 59 - i)).toISOString(), end: '' }));
+  const rows = mergeHeard(undefined, heard, Infinity);
+  assert.equal(rows.length, 40);
+  assert.equal(rows[39].call, 'N1CALL');
+  assert.deepEqual(found(rows, 'n1call'), ['N1CALL']);
 });

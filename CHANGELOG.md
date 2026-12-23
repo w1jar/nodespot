@@ -8,6 +8,7 @@ Release notes are taken from the section of the tag being released
 ### Added
 
 - Settings: a "Find a setting" box that opens the page and marks the setting
+- Search in Last heard
 
 ### Changed
 
