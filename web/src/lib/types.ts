@@ -180,6 +180,8 @@ export interface TuneStatus {
 /** The settings the guided test of a hat changes: the leveler's target loudness (dBov), the Radio volume (dB, 0 or less) and the outgoing level (dB). */
 export interface HatTuneSettings { levelerTargetDb: number; voiceLevelDb: number; outLevelDb: number }
 export interface TuneAction { action: 'play' | 'stop' | 'next' | 'redo' | 'reference' | 'answer' | 'undo'; codec?: string; verdict?: 'comfortable' | 'quiet' | 'loud' }
+/** /api/dstar/record: the D-Star test recorder (test only, to be removed before 1.8.0). */
+export interface DStarRec { on: boolean; until?: string; calls: number; bytes: number; maxBytes: number; note?: string; files: string[] }
 /** GET/POST/DELETE /api/radio/autoset: the receive auto-set. */
 export interface AutosetStatus {
   state: 'idle' | 'waiting' | 'measuring' | 'done' | 'failed';

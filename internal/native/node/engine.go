@@ -239,6 +239,7 @@ type Engine struct {
 	sx          simplex
 	listen      ListenHub     // the tap of what the node hears (listen.go); its own lock, safe under mu
 	tap         modeTap       // a mode's own decode for the listeners (listentap.go)
+	dstarRec    *dstarRec     // the D-Star test recorder (dstarrec.go)
 	hatID       hatCWID       // the hat's CW ID timer (hatcwid.go)
 	web         webTx         // the browser's push-to-talk (webtx.go)
 	webHat      atomic.Uint32 // the hat's slot calls for webtx, as stepHat last read them (webHatSnap)
@@ -298,6 +299,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	e := &Engine{
 		info: info, o: o, log: o.Log, cfg: cfg, params: paramsFor(cfg, info.Interface.SA818),
 		modes: map[string]*instance{}, buildErr: map[string]string{}, tunes: map[string]Tune{},
+		dstarRec: newDStarRec(o.StateDir, o.Log),
 	}
 	if p := o.tunePath(); p != "" {
 		t, err := loadTunes(p)
@@ -371,6 +373,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	e.startHatMeter()
 	e.startTap()
 	e.startListenCapture()
+	e.startDStarRec()
 	e.startAir()
 	e.startHatCWID()
 	e.mu.Lock()
@@ -596,6 +599,7 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	in := &instance{name: n, m: m, settings: s, env: env, cancel: cancel, done: make(chan struct{})}
 	e.modes[n] = in
 	e.setListenTap(in)
+	e.setDStarRec(in)
 	if r, ok := m.(mode.SlotRetuner); ok {
 		r.OnSlotRetune(func(slot int, t *mode.Target) { go e.retunedSlot(in, slot, t) })
 	} else if r, ok := m.(mode.Retuner); ok {

@@ -3,6 +3,7 @@ import type {
   AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, RXTune, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, IPSC3Server, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
+  DStarRec,
 } from './types';
 import type { HttpsStatus, WebPortStatus } from './svcweb';
 import { tuneLeaveRequest } from './tuning';
@@ -106,6 +107,15 @@ async function downloadDiagnostics(maskIdentity: boolean): Promise<string> {
   return saveDownload(res, 'nodespot-diagnostics.tar.gz');
 }
 
+/** GET /api/dstar/record/zip: the calls of the D-Star test recorder (test only, to be removed before 1.8.0). */
+async function downloadDStarRec(): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch('/api/dstar/record/zip', { credentials: 'same-origin', headers: { Accept: 'application/zip' } });
+  } catch { throw new ApiError(0, 'network', 'Cannot reach the server'); }
+  return saveDownload(res, 'nodespot-dstar.zip');
+}
+
 /** POST /api/restore/upload with progress (fetch cannot report upload progress). `backupPassword` opens an encrypted backup (`400 backup_password_required` without it, `403 bad_backup_password` when wrong). */
 function restoreUpload(file: File, auth: { password?: string; code?: string; backupPassword?: string }, onProgress: (frac: number) => void): Promise<RestoreUpload> {
   return new Promise((resolve, reject) => {
@@ -166,6 +176,12 @@ export const api = {
   radioAutoset: () => req<AutosetStatus>('GET', '/radio/autoset'),
   startAutoset: () => req<AutosetStatus>('POST', '/radio/autoset'),
   cancelAutoset: () => req<AutosetStatus>('DELETE', '/radio/autoset'),
+  /** The D-Star test recorder (test only, to be removed before 1.8.0). */
+  dstarRec: () => req<DStarRec>('GET', '/dstar/record'),
+  dstarRecStart: () => req<DStarRec>('POST', '/dstar/record'),
+  dstarRecStop: () => req<DStarRec>('POST', '/dstar/record/stop'),
+  dstarRecDelete: () => req<DStarRec>('DELETE', '/dstar/record'),
+  dstarRecDownload: () => downloadDStarRec(),
   /** The guided Audio Tune test. Admin. */
   tuneStatus: () => req<TuneStatus>('GET', '/radio/tune'),
   tuneStart: () => req<TuneStatus>('POST', '/radio/tune'),

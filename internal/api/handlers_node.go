@@ -53,6 +53,7 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("GET /api/radio/autoset", s.authed(s.handleAutosetGet))
 	m.HandleFunc("POST /api/radio/autoset", s.authed(s.handleAutosetStart))
 	m.HandleFunc("DELETE /api/radio/autoset", s.authed(s.handleAutosetCancel))
+	s.dstarRecRoutes()
 	m.HandleFunc("GET /api/radio/tune", s.authed(s.handleTuneGet))
 	m.HandleFunc("POST /api/radio/tune", s.authed(s.handleTuneStart))
 	m.HandleFunc("DELETE /api/radio/tune", s.authed(s.handleTuneCancel))

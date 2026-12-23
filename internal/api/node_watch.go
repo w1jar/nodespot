@@ -52,6 +52,8 @@ type Node interface {
 	TuneCancel(ctx context.Context) (node.TuneStatus, error)
 	TuneApply(ctx context.Context) (node.TuneStatus, error)
 	TuneStep(ctx context.Context, a node.TuneAction) (node.TuneStatus, error)
+	DStarRec(ctx context.Context, action string) (node.DStarRec, error)
+	DStarRecRead(ctx context.Context, name string, offset int64) (node.DStarRecPart, error)
 	RadioInfo(ctx context.Context) (node.RadioDetail, error)
 	RadioProgram(ctx context.Context) (node.Status, error)
 	K4H818Read(ctx context.Context) (k4h818.Result, error)

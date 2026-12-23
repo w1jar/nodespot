@@ -204,7 +204,8 @@ type Mode struct {
 	// (SetListenTap): a chip-coded call is decoded for it only.
 	listenTap  func(call uint64, f *audio.Frame)
 	listenWant func() bool
-	muted      bool // in the background (SetMuted): received voice is dropped undecoded
+	netTap     atomic.Pointer[NetTap] // the D-Star test recorder (nettap.go)
+	muted      bool                   // in the background (SetMuted): received voice is dropped undecoded
 
 	// RX (network calls), guarded by mu: one per slot with perSlot (index
 	// 1 and 2, see rxKey), else at index 0.
@@ -1533,6 +1534,7 @@ func (m *Mode) loop(ctx context.Context, gen uint64) {
 
 func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 	now := m.Now()
+	m.tapNet(&ev)
 	switch {
 	case ev.login:
 		m.onLogin(ctx, ev.state, ev.detail)
