@@ -671,7 +671,7 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 		case ev := <-evs:
 			e.mu.Lock()
 			active := e.isHostLocked(in)
-			gov, keyed := e.airGovLocked(), e.sx.ptt
+			gov, keyed := e.airGovOfLocked(in), e.sx.ptt
 			e.mu.Unlock()
 			if s := in.slot.Load(); active && s != 0 && ev.Talker != nil {
 				// Split: the call is on the mode's radio slot, whatever
@@ -1171,7 +1171,7 @@ func (e *Engine) callingOn(in *instance) *Calling {
 	}
 	st := in.m.Status()
 	e.mu.Lock()
-	gov := e.airGovLocked()
+	gov := e.airGovOfLocked(in)
 	e.mu.Unlock()
 	e.air.apply(in.name, gov, &st)
 	if st.Talker == nil {

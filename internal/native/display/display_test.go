@@ -234,6 +234,12 @@ func TestScreens(t *testing.T) {
 		t.Error("call screens equal")
 	}
 	// The place is drawn on its own line, between the name and the mode.
+	// A D-Star call is never transmitted: the screen does not say TX.
+	CallScreen(&f, Call{Callsign: "N1CALL", Kind: NxDStar, TX: true, Since: now}, now)
+	CallScreen(&g, Call{Callsign: "N1CALL", Kind: NxM17, TX: true, Since: now}, now)
+	if f == g {
+		t.Error("a D-Star call shows as TX")
+	}
 	CallScreen(&f, Call{Callsign: "N1CALL", Name: "Pat", Mode: "BrandMeister", Since: now}, now)
 	CallScreen(&g, Call{Callsign: "N1CALL", Name: "Pat", Place: "Springfield, IL", Mode: "BrandMeister", Since: now}, now)
 	if f == g {

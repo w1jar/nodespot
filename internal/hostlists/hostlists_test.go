@@ -142,12 +142,12 @@ func TestRefreshResolveAndKeep(t *testing.T) {
 		}
 	}
 	for v, want := range map[string]ctl.Target{
-		"XRF757 C": {Room: "XRF757 C", Name: "XRF757", Host: "xrf757.example.net", Port: 30001},
-		"dcs001b":  {Room: "DCS001 B", Name: "DCS001", Host: "192.0.2.50", Port: 30051},
-		"XLX307 D": {Room: "XLX307 D", Name: "XLX307", Host: "xlx307.example.net", Port: 30001},
-		"REF050 C": {Room: "REF050 C", Name: "REF050", Host: "ref050.example.net", Port: 20001},
-		"REF050C":  {Room: "REF050 C", Name: "REF050", Host: "ref050.example.net", Port: 20001},
-		"ref050 c": {Room: "REF050 C", Name: "REF050", Host: "ref050.example.net", Port: 20001},
+		"XRF757 C": {Room: "XRF757 C", Host: "xrf757.example.net", Port: 30001},
+		"dcs001b":  {Room: "DCS001 B", Host: "192.0.2.50", Port: 30051},
+		"XLX307 D": {Room: "XLX307 D", Host: "xlx307.example.net", Port: 30001},
+		"REF050 C": {Room: "REF050 C", Host: "ref050.example.net", Port: 20001},
+		"REF050C":  {Room: "REF050 C", Host: "ref050.example.net", Port: 20001},
+		"ref050 c": {Room: "REF050 C", Host: "ref050.example.net", Port: 20001},
 	} {
 		if tg, ok := m.Resolve("DSTAR", v); !ok || tg != want {
 			t.Fatalf("dstar %q: %+v %v", v, tg, ok)

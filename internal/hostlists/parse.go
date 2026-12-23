@@ -187,7 +187,8 @@ func ParseM17(data []byte) []Item {
 // DCS_Hosts.txt: reflector (REF, XRF, XLX or DCS and three letters or
 // digits) and address, tab or space
 // separated, sometimes with a lock flag ("L") after. The files carry no port
-// (each protocol has its own) and no modules: the picker adds one.
+// (each protocol has its own), no modules (the picker adds one) and no names
+// (see nameDStar).
 func ParseDStar(data []byte) []Item {
 	var out []Item
 	eachLine(data, func(l string) {
@@ -195,7 +196,7 @@ func ParseDStar(data []byte) []Item {
 		if len(f) < 2 || !reDStar.MatchString(f[0]) || !reHost.MatchString(f[1]) {
 			return
 		}
-		out = append(out, Item{Value: f[0], Name: f[0], Address: f[1]})
+		out = append(out, Item{Value: f[0], Address: f[1]})
 	})
 	return out
 }
@@ -229,6 +230,8 @@ func parse(mode string, data []byte) []Item {
 		return ParseTalkgroups(data)
 	case ModeBeaconTG:
 		return ParseBeaconRooms(data)
+	case ModeXLX:
+		return ParseXLX(data)
 	default:
 		return ParseTG(data, "NXDN")
 	}
@@ -373,7 +376,7 @@ func LookupFile(dir, mode, value string) (Item, bool) {
 		}
 		for _, it := range ParseDStar(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
 			if it.Value == name {
-				return it, true
+				return nameFile(dir, it), true
 			}
 		}
 		return Item{}, false

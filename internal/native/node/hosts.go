@@ -235,7 +235,11 @@ func (e *Engine) linkSlot(s int, in *instance, key *string, br *atomic.Pointer[r
 	var fm mode.FrameMode
 	bridge := in != nil && e.bridgedRadio(in.name)
 	parrot := in != nil && e.parrotRadio(in.name)
-	if in != nil && !bridge && !parrot {
+	switch {
+	case in == nil || bridge || parrot:
+	case e.offRadio(in):
+		note = fmt.Sprintf("RF calls on TS%d are not passed to %s: it is for the browser only, never on the radio.", s, in.name)
+	default:
 		var ok bool
 		if fm, ok = in.m.(mode.FrameMode); !ok {
 			note = fmt.Sprintf("RF calls on TS%d are not passed to %s: it does not carry DMR frames.", s, in.name)
@@ -268,6 +272,7 @@ func (e *Engine) linkSlot(s int, in *instance, key *string, br *atomic.Pointer[r
 	if fm != nil {
 		if err := e.o.RF.Link(s, fm); err != nil {
 			*key = ""
+			have = false
 			if note == "" {
 				note = fmt.Sprintf("RF calls on TS%d are not passed to %s (%v).", s, in.name, err)
 			}

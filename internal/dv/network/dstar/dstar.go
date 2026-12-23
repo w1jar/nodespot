@@ -6,7 +6,7 @@
 // package internal/dv/dstar.
 //
 // The network carries D-Star frames (network.CodecDStar) as they are; the
-// mode codes them (internal/native/mode/dv). It has not been tried against a real reflector yet.
+// mode codes them (internal/native/mode/dv). A link to an XRF reflector has been seen to work; the voice has not been checked against a real one.
 //
 // # Link state machine
 //

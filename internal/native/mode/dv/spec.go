@@ -983,7 +983,7 @@ func (d def) netTarget(s mode.Settings, cfg ctl.NetConfig, t mode.Target) (ctl.T
 			if dt, err := dstar.ParseTarget(id); err == nil {
 				if r, ok := s.Reflector(dt.Reflector); ok {
 					nt.Host, nt.Port = r.Host, r.Port
-					if nt.Name == "" {
+					if nt.Name == "" || nt.Name == dt.Reflector { // a target saved before the reflectors had names
 						nt.Name = r.Name
 					}
 				}

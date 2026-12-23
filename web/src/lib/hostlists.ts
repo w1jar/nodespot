@@ -95,6 +95,17 @@ export function masterHint(kind: Kind, address: string, items: readonly HostItem
 /** The host lists that make up a mode's reflector list: D-Star merges DPlus (REF), DExtra (XRF) and DCS (DCS, XLX); every other mode has its own. */
 export const hostListModes = (mode: string): string[] => (mode === 'dstar' ? ['dplus', 'dextra', 'dcs'] : [mode]);
 
+/** The name of a D-Star reflector from the lists ("USA, Ohio"), '' when it has none. The module, when there is one, is left out. */
+export function dstarName(items: readonly HostItem[], text: string): string {
+  const id = text.trim().toUpperCase().slice(0, 6);
+  return items.find((it) => it.value === id)?.name ?? '';
+}
+
+/** How a reflector reads in the suggestions: "XLX038 – USA, Ohio" for D-Star, "12345 Name" for the others. */
+export function hostLabel(mode: string, it: HostItem): string {
+  return mode === 'dstar' && it.name ? `${it.value} – ${it.name}` : `${it.value} ${it.name}`.trim();
+}
+
 /** The note under a target search whose list is empty: the list has not been downloaded. */
 export function emptyListNote(mode: string, title: string): string {
   const what = mode === 'p25' || mode === 'nxdn' ? 'talkgroup' : 'reflector';
@@ -108,7 +119,7 @@ export function masterListNote(kind: Kind): string {
 
 export interface ListRow { id: string; label: string; count: number; updated: string; error: string }
 
-const ROWS: [string, string][] = [['dmr', 'DMR masters'], ['ysf', 'YSF reflectors'], ['p25', 'P25 talkgroups'], ['nxdn', 'NXDN talkgroups'], ['m17', 'M17 reflectors'], ['dplus', 'DPlus (REF) reflectors'], ['dextra', 'DExtra (XRF) reflectors'], ['dcs', 'DCS and XLX reflectors'], ['bmtg', 'BrandMeister talkgroup names'], ['tgiftg', 'TGIF talkgroup names'], ['beacontg', 'Beacon rooms'], ['ipsc3', 'IPSC3 servers and talkgroups']];
+const ROWS: [string, string][] = [['dmr', 'DMR masters'], ['ysf', 'YSF reflectors'], ['p25', 'P25 talkgroups'], ['nxdn', 'NXDN talkgroups'], ['m17', 'M17 reflectors'], ['dplus', 'DPlus (REF) reflectors'], ['dextra', 'DExtra (XRF) reflectors'], ['dcs', 'DCS and XLX reflectors'], ['bmtg', 'BrandMeister talkgroup names'], ['tgiftg', 'TGIF talkgroup names'], ['beacontg', 'Beacon rooms'], ['ipsc3', 'IPSC3 servers and talkgroups'], ['xlxnames', 'D-Star reflector names']];
 
 /** The rows of the Host lists card, AllStar nodes first. A list that was never fetched has no update time. */
 export function listRows(st: HostListsStatus | null): ListRow[] {

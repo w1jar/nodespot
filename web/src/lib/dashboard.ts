@@ -260,7 +260,8 @@ export function tileTitle(name: string, list?: ModeInfo[]): string {
   return node ? `${t} ${node}` : t;
 }
 
-export const toneText = (tone: TileTone, mode = ''): string => (tone === 'linked' && mode === 'echotest' ? 'Ready' : TONE_TEXT[tone]);
+/** A D-Star call is heard in the browser only and never transmitted, so its tile says "Call", not "TX". */
+export const toneText = (tone: TileTone, mode = ''): string => (tone === 'linked' && mode === 'echotest' ? 'Ready' : tone === 'tx' && mode === 'dstar' ? 'Call' : TONE_TEXT[tone]);
 
 /**
  * The pinned favorites that show on the Dashboard: those of the modes in the mode row. The others are only hidden (they stay stored, with their

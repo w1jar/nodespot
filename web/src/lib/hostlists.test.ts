@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { masterOptions, masterSearch, masterHint } from './hostlists.ts';
+import { dstarName, hostLabel, masterOptions, masterSearch, masterHint } from './hostlists.ts';
 import { MASTER_OTHER, splitAddress, masterChoice, masterAddress, masterPick, masterLabel, emptyListNote, masterListNote, listRows, whenText, refreshWait, tgListMode, tgName, tgLabel, tgSearch } from './hostlists.ts';
 import type { HostItem, HostListsStatus } from './types';
 
@@ -62,6 +62,14 @@ test('the notes point to Settings > Station > Host lists', () => {
   assert.match(masterListNote('bm'), /BrandMeister master list hasn't downloaded yet/);
 });
 
+test('D-Star reflector names: by reflector, with or without a module', () => {
+  const items = [{ value: 'REF001', name: '', address: '192.0.2.1', port: 0 }, { value: 'XLX038', name: 'USA, Ohio', address: '192.0.2.38', port: 0 }];
+  for (const s of ['XLX038', 'xlx038 b', ' XLX038C ']) assert.equal(dstarName(items, s), 'USA, Ohio', s);
+  for (const s of ['REF001 C', 'XLX03', 'XRF038', 'ohio', '']) assert.equal(dstarName(items, s), '', s);
+  assert.deepEqual(items.map((it) => hostLabel('dstar', it)), ['REF001', 'XLX038 – USA, Ohio']);
+  assert.equal(hostLabel('ysf', { value: '12345', name: 'Test', address: '', port: 0 }), '12345 Test');
+});
+
 const st: HostListsStatus = {
   lists: { dmr: { entries: 4, updated: '2026-11-26T06:12:00Z' }, ysf: { entries: 0, error: 'download failed: HTTP 503' } },
   nodelist: { count: 100, updated: null, source: 'none', error: 'no nodelist URL configured' },
@@ -69,13 +77,13 @@ const st: HostListsStatus = {
 
 test('rows: ASL nodes first, then the lists; a missing list is empty', () => {
   const rows = listRows(st);
-  assert.deepEqual(rows.map((r) => r.id), ['nodelist', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'dplus', 'dextra', 'dcs', 'bmtg', 'tgiftg', 'beacontg', 'ipsc3']);
+  assert.deepEqual(rows.map((r) => r.id), ['nodelist', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'dplus', 'dextra', 'dcs', 'bmtg', 'tgiftg', 'beacontg', 'ipsc3', 'xlxnames']);
   assert.equal(rows[0].error, 'no nodelist URL configured');
   assert.equal(rows[1].count, 4);
   assert.equal(rows[2].error, 'download failed: HTTP 503');
   assert.equal(rows[3].count, 0);
   assert.deepEqual(listRows(null), []);
-  assert.equal(listRows({ lists: {} }).length, 12);
+  assert.equal(listRows({ lists: {} }).length, 13);
 });
 
 test('update time and the wait for the next manual refresh', () => {

@@ -101,9 +101,9 @@ const HOSTS_ALL: Record<string, HostRow[]> = {
   p25: [{ value: '10100', name: 'Test talkgroup', address: 'p25.example.net', port: 41000 }],
   nxdn: [{ value: '65000', name: 'Test talkgroup', address: 'nxdn.example.net', port: 41400 }],
   beacontg: [{ value: '38001', name: 'Echo', address: '', port: 0 }, { value: '38305', name: 'Ragchew', address: '', port: 0 }, { value: '38306', name: 'Worldwide', address: '', port: 0 }, { value: '38401', name: 'Example Net', detail: 'Testland', address: '', port: 0 }, { value: '38402', name: 'Demo Room', detail: 'Testland > Demo County', address: '', port: 0 }, { value: '38403', name: 'Night Owls', address: '', port: 0 }],
-  dplus: [{ value: 'REF001', name: 'REF001', address: '192.0.2.61', port: 0 }, { value: 'REF050', name: 'REF050', address: '192.0.2.50', port: 0 }],
-  dextra: [{ value: 'XRF757', name: 'XRF757', address: '192.0.2.57', port: 0 }, { value: 'XRF012', name: 'XRF012', address: '192.0.2.12', port: 0 }],
-  dcs: [{ value: 'DCS001', name: 'DCS001', address: '192.0.2.101', port: 0 }, { value: 'XLX307', name: 'XLX307', address: '192.0.2.37', port: 0 }],
+  dplus: [{ value: 'REF001', name: '', address: '192.0.2.61', port: 0 }, { value: 'REF050', name: '', address: '192.0.2.50', port: 0 }],
+  dextra: [{ value: 'XRF757', name: 'Testland, Example Digital Group', address: '192.0.2.57', port: 0 }, { value: 'XRF012', name: '', address: '192.0.2.12', port: 0 }],
+  dcs: [{ value: 'DCS001', name: '', address: '192.0.2.101', port: 0 }, { value: 'XLX307', name: 'Testland, Demo County - multiprotocol reflector of the…', detail: 'Testland, Demo County - multiprotocol reflector of the Example Radio Club', address: '192.0.2.37', port: 0 }],
   m17: [{ value: 'M17-XXX C', name: 'Test reflector', address: 'm17.example.net', port: 17000 }, { value: 'M17-YYY A', name: 'Second reflector', address: 'm17b.example.net', port: 17000 }],
 };
 const HOSTS = new Proxy(HOSTS_ALL, { get: (t, k: string) => (hostListsLoaded ? t[k] : undefined) });
@@ -111,7 +111,7 @@ const hostListsStatus = () => {
   const at = hostListsLoaded ? '2026-11-26T06:12:00Z' : '';
   const row = (n: number) => (hostListsLoaded ? { entries: n, updated: at, checked: at } : { entries: 0, error: 'download failed: HTTP 503' });
   return {
-    lists: { dmr: row(HOSTS_ALL.bm.length + HOSTS_ALL['dmr-other'].length + 1), ysf: row(HOSTS_ALL.ysf.length), p25: row(HOSTS_ALL.p25.length), nxdn: row(HOSTS_ALL.nxdn.length), m17: row(HOSTS_ALL.m17.length), dplus: row(HOSTS_ALL.dplus.length), dextra: row(HOSTS_ALL.dextra.length), dcs: row(HOSTS_ALL.dcs.length), beacontg: row(HOSTS_ALL.beacontg.length) },
+    lists: { dmr: row(HOSTS_ALL.bm.length + HOSTS_ALL['dmr-other'].length + 1), ysf: row(HOSTS_ALL.ysf.length), p25: row(HOSTS_ALL.p25.length), nxdn: row(HOSTS_ALL.nxdn.length), m17: row(HOSTS_ALL.m17.length), dplus: row(HOSTS_ALL.dplus.length), dextra: row(HOSTS_ALL.dextra.length), dcs: row(HOSTS_ALL.dcs.length), beacontg: row(HOSTS_ALL.beacontg.length), xlxnames: row(2) },
     ...(hostListsNext > Date.now() ? { nextManual: new Date(hostListsNext).toISOString() } : {}),
     nodelist: { count: 21870, updated: '2026-11-26T04:30:00Z', source: 'download', error: null },
   };

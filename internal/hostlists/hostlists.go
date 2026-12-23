@@ -122,14 +122,15 @@ const (
 	BeaconRoomsURL = "https://qso1.net/guides/beacon-rooms"
 )
 
-// TGModes are the talkgroup lists, after Modes in the status.
-var TGModes = []string{ModeBMTG, ModeTGIFTG, ModeBeaconTG, ModeIPSC3}
+// TGModes are the optional lists, after Modes in the status: the talkgroup
+// lists and the names of the D-Star reflectors.
+var TGModes = []string{ModeBMTG, ModeTGIFTG, ModeBeaconTG, ModeIPSC3, ModeXLX}
 
 // allModes is Modes then TGModes.
 var allModes = append(append([]string{}, Modes...), TGModes...)
 
 func isTG(mode string) bool {
-	return mode == ModeBMTG || mode == ModeTGIFTG || mode == ModeBeaconTG || mode == ModeIPSC3
+	return mode == ModeBMTG || mode == ModeTGIFTG || mode == ModeBeaconTG || mode == ModeIPSC3 || mode == ModeXLX
 }
 
 var files = map[string]string{
@@ -149,10 +150,12 @@ var files = map[string]string{
 	ModeBeaconTG: "Beacon_Rooms.html",
 	// The IPSC3 servers and their talkgroups: a compact JSON file made by the node.
 	ModeIPSC3: "IPSC3_Servers.json",
+	// The XLX directory, as served (XML).
+	ModeXLX: "XLX_Reflectors.xml",
 }
 
 // ValidMode reports whether m is one of dmr, ysf, p25, nxdn, m17, dplus,
-// dextra, dcs, bmtg, tgiftg, beacontg, ipsc3.
+// dextra, dcs, bmtg, tgiftg, beacontg, ipsc3, xlxnames.
 func ValidMode(m string) bool { _, ok := files[m]; return ok }
 
 var (
@@ -207,10 +210,10 @@ type Options struct {
 	// document) is downloaded from, given the server's host name. Nil:
 	// https://<host>/api/ipsc3view.
 	IPSC3ViewURL func(host string) string
-	// TGURLs overrides where the talkgroup lists are downloaded from (keys
-	// ModeBMTG, ModeTGIFTG, ModeBeaconTG, ModeIPSC3). Without an entry the real URL is used, except
+	// TGURLs overrides where the optional lists are downloaded from (keys
+	// ModeBMTG, ModeTGIFTG, ModeBeaconTG, ModeIPSC3, ModeXLX). Without an entry the real URL is used, except
 	// when the base URL is overridden (a mirror, a test server): then
-	// the talkgroup list is not downloaded.
+	// the optional list is not downloaded.
 	TGURLs map[string]string
 }
 
@@ -336,6 +339,8 @@ func (m *Manager) tgURL(mode string) string {
 		return BeaconRoomsURL
 	case ModeIPSC3:
 		return IPSC3DirectoryURL
+	case ModeXLX:
+		return XLXDirectoryURL
 	}
 	return TGIFTalkgroupsURL
 }
@@ -448,10 +453,13 @@ func (m *Manager) Get(mode string) (List, error) {
 		return List{}, errors.New("invalid mode")
 	}
 	m.mu.Lock()
-	l := m.lists[mode]
+	l, names := m.lists[mode], m.lists[ModeXLX]
 	m.mu.Unlock()
 	if l == nil {
 		return List{}, ErrNoList
+	}
+	if isDStarList(mode) && names != nil {
+		return List{Mode: mode, Items: nameDStar(l.items, names.items), ETag: l.etag + "-" + names.etag}, nil
 	}
 	return List{Mode: mode, Items: append([]Item(nil), l.items...), ETag: l.etag, Truncated: false}, nil
 }
@@ -470,13 +478,16 @@ func (m *Manager) Resolve(mode, value string) (ctl.Target, bool) {
 			return ctl.Target{}, false
 		}
 		m.mu.Lock()
-		l := m.lists[dstarList(t.Reflector)]
+		l, names := m.lists[dstarList(t.Reflector)], m.lists[ModeXLX]
 		m.mu.Unlock()
 		if l == nil {
 			return ctl.Target{}, false
 		}
 		for _, it := range l.items {
 			if it.Value == t.Reflector {
+				if names != nil {
+					it = nameDStar([]Item{it}, names.items)[0]
+				}
 				return ctl.Target{Room: t.String(), Name: it.Name, Host: it.Address, Port: t.Proto.Port()}, true
 			}
 		}

@@ -35,7 +35,7 @@
   import FavoriteDialog from './FavoriteDialog.svelte';
   import Confirm from './Confirm.svelte';
   import NodePicker from './NodePicker.svelte';
-  import { emptyListNote, hostListModes, tgLabel, tgName, tgSearch } from '../lib/hostlists';
+  import { dstarName, emptyListNote, hostLabel, hostListModes, tgLabel, tgName, tgSearch } from '../lib/hostlists';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import { ipsc3Lists, loadIPSC3 } from '../lib/ipsc3.svelte';
   import { ipsc3Items, ipsc3Label, ipsc3Note, ipsc3Server, ipsc3Statics, ipsc3TagOf } from '../lib/ipsc3';
@@ -118,6 +118,7 @@
   const tgs = $derived(ipsc3?.talkgroups?.length ? ipsc3Items(ipsc3) : kind === 'talkgroups' ? tgItems(sel) : []);
   $effect(() => { if (kind === 'talkgroups') loadTGList(sel); });
   $effect(() => { if (kind === 'talkgroups') pickedName = tgName(tgs, text); });
+  $effect(() => { if (sel === 'dstar') pickedName = dstarName(hosts, text); }); // typed or picked: the name always belongs to the reflector in the box
   function pickHost(o: HostItem) {
     pickedName = o.name;
     const s = reflectorPick(sel, o.value, module);
@@ -451,7 +452,7 @@
                     {#if kind === 'nodes'}
                       <NodePicker id="mtarget" bind:value={text} source={sel === 'echolink' ? 'echolink' : 'allstar'} testid="target-search" placeholder={targetPlaceholder(info)} onenter={() => connect()} onpick={pickNode} onpickecho={pickEcho} inputmode="text" inputClass="!min-h-11 !pl-9" />
                     {:else if kind === 'hosts'}
-                      <NodePicker id="mtarget" bind:value={text} options={hosts} placeholder={targetPlaceholder(info)} label={(o) => `${o.value} ${o.name}`.trim()} onpickoption={pickHost} onenter={() => connect()} inputmode="text" inputClass="!min-h-11 !pl-9" />
+                      <NodePicker id="mtarget" bind:value={text} options={hosts} placeholder={targetPlaceholder(info)} label={(o) => hostLabel(sel, o)} onpickoption={pickHost} onenter={() => connect()} inputmode="text" inputClass="!min-h-11 !pl-9" />
                     {:else if kind === 'talkgroups'}
                       <NodePicker id="mtarget" bind:value={text} options={tgs} search={(q) => tgSearch(tgs, q)} placeholder={targetPlaceholder(info)} label={ipsc3 ? ipsc3Label : tgLabel} onpickoption={pickTG} onenter={() => connect()} testid="tg-search" inputmode="text" inputClass="!min-h-11 !pl-9" />
                     {:else}
