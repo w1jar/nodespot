@@ -14,6 +14,7 @@
 //   node scripts/manual-screenshots.mjs linkdown (only the IPSC3 tile: ipsc3-linkup, ipsc3-linkdown)
 //   node scripts/manual-screenshots.mjs v1717    (only the 1.7.17 pictures: display-card, nextion-pages, modes-add, connection-ipsc3, radio-interface)
 //   node scripts/manual-screenshots.mjs v1718    (only the 1.7.18 pictures: display-card, nextion-pages, userlist)
+//   node scripts/manual-screenshots.mjs heard    (only the pictures with the Last heard list: dashboard, last-heard, dashboard-phone, brandmeister-timeslots-dark)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
@@ -103,6 +104,37 @@ async function go(page, base, hash, wait = 1800) {
 }
 const section = (page, label) => page.locator(`section[aria-label="${label}"]`).first();
 
+/** The Dashboard and its Last heard list, on a signed-in page of the main mock. */
+async function dashboardShots(page, url) {
+  await go(page, url, '/');
+  // The mock's ASL node hears a caller now and then; wait for one so this shot always shows the tile's single live call (TX).
+  await page.waitForSelector('main :text-is("TX")', { timeout: 60000 }).catch(() => {});
+  await page.setViewportSize({ width: 1280, height: 940 });
+  await sleep(500);
+  await save(page, 'dashboard');
+  await page.setViewportSize({ width: 1280, height: 1500 });
+  {
+    const b = await section(page, 'Last heard').evaluate((e) => { const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left - 12), y: Math.max(0, r.top - 8), width: r.width + 24, height: r.height + 16 }; });
+    await save({ screenshot: (o) => page.screenshot({ ...o, clip: b }) }, 'last-heard');
+  }
+}
+/** The Dashboard on a phone; returns the page. */
+async function phoneShot(browser, url) {
+  const phone = await newPage(browser, url, 390, 900);
+  await sleep(1200); await login(phone);
+  await go(phone, url, '/');
+  await save(phone, 'dashboard-phone');
+  return phone;
+}
+/** The README's Dashboard on a duplex hat; returns the page. */
+async function timeslotsShot(browser, url) {
+  const p = await newPage(browser, url, 1280, 900);
+  await sleep(1200); await login(p);
+  await go(p, url, '/', 3500);
+  await saveReadme(p, 'brandmeister-timeslots-dark');
+  return p;
+}
+
 const ONLY_DONE = new Error('done'); // thrown to stop after the one picture asked for on the command line
 const browser = await chromium.launch();
 const servers = [];
@@ -149,6 +181,18 @@ try {
     await save(p.locator('.tile-nolink').first(), 'not-linked');
     await p.context().close();
     if (process.argv[2] === 'notlinked') throw ONLY_DONE;
+  }
+
+  // ---- Only the pictures that show the Last heard list (the full run takes them further down).
+  if (process.argv[2] === 'heard') {
+    const sh = await mock(); servers.push(sh);
+    const p = await newPage(browser, sh.url);
+    await sleep(1200); await login(p);
+    await dashboardShots(p, sh.url);
+    await phoneShot(browser, sh.url);
+    const sd = await mock({ MOCK_HAT: '1' }); servers.push(sd);
+    await timeslotsShot(browser, sd.url);
+    throw ONLY_DONE;
   }
 
   // ---- 1.7.18 pictures: the Nextion display cards (MOCK_NEXTION; the layout is now picked in the pages card) and the radioid.net
@@ -349,18 +393,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 1500 });
   await login(page);
 
-  // Dashboard
-  await go(page, main.url, '/');
-  // The mock's ASL node hears a caller now and then; wait for one so this shot always shows the tile's single live call (TX).
-  await page.waitForSelector('main :text-is("TX")', { timeout: 60000 }).catch(() => {});
-  await page.setViewportSize({ width: 1280, height: 940 });
-  await sleep(500);
-  await save(page, 'dashboard');
-  await page.setViewportSize({ width: 1280, height: 1500 });
-  {
-    const b = await section(page, 'Last heard').evaluate((e) => { const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left - 12), y: Math.max(0, r.top - 8), width: r.width + 24, height: r.height + 16 }; });
-    await save({ screenshot: (o) => page.screenshot({ ...o, clip: b }) }, 'last-heard');
-  }
+  await dashboardShots(page, main.url);
 
   // Settings, Station
   await go(page, main.url, '/settings/station/station');
@@ -506,10 +539,7 @@ try {
   await save(page.locator('main'), 'diagnostics');
 
   // A phone-size view of the dashboard (the mode row is a grid of three columns), its tuner (opened from the tile's Connect button) and the Modes popup
-  const phone = await newPage(browser, main.url, 390, 900);
-  await sleep(1200); await login(phone);
-  await go(phone, main.url, '/');
-  await save(phone, 'dashboard-phone');
+  const phone = await phoneShot(browser, main.url);
   await phone.click('[data-testid=slot-more]');
   await sleep(600);
   await save(phone, 'mode-switch-phone');
@@ -634,13 +664,7 @@ try {
   // ---- README shot: BrandMeister on a duplex MMDVM hat (MOCK_HAT=1: TG 91 static on TS1, TG 93 dynamic on TS2, favorites
   // TG 91-98, N1CALL talking), the Dashboard at the README's desktop size. Written to docs/images, not the manual's folder.
   const duplex = await mock({ MOCK_HAT: '1' }); servers.push(duplex);
-  page = await newPage(browser, duplex.url, 1280, 900);
-  await sleep(1200); await login(page);
-  await go(page, duplex.url, '/', 3500);
-  const readme = join(root, 'docs/images/brandmeister-timeslots-dark.png');
-  await page.screenshot({ path: readme });
-  optimize(readme);
-  made.push(`../brandmeister-timeslots-dark.png (${Math.round(statSync(readme).size / 1024)} KB)`);
+  page = await timeslotsShot(browser, duplex.url);
 
   // The Connect dialog on the same hat (opened from the tile's Connect button): TS1 / TS2 in the title bar, the list headed "TALKGROUPS · TS1".
   await page.locator('[data-testid=slot-more]').first().click();
