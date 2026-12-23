@@ -22,6 +22,7 @@ Release notes are taken from the section of the tag being released
 - The "MMDVM hat (DMR mode only)" radio interface is now "MMDVM hat"
 - The P25 NAC is typed in hex, as on radios (293, not 659)
 - Parrot on an MMDVM hat always plays back what the radio sent
+- Nextion, N5NZZ layout: D-Star, YSF, P25, NXDN and M17 calls show the destination and the caller's first name, city, state and country
 
 ### Fixed
 
