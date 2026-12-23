@@ -1,66 +1,84 @@
-// The Settings area: THE one list. Five groups (#/settings/<group>); a group is either a page of stacked cards or a
-// set of tabs (#/settings/<group>/<tab>). A new page is one component plus one line here; the shell does not change.
+// The Settings area: THE one list. Five groups, each with its pages (#/settings/<group>/<page>), as the sidebar shows them.
+// A page is one or more units (components), stacked in this order. A new page is one component plus one line here; the shell does not change.
 import type { Component } from 'svelte';
 
 type Loader = () => Promise<{ default: Component<any> }>;
+
+export interface SettingsUnit {
+  /** Unique among the units. Two pages that name the same key share one component; it gets the open page's id as `part`. */
+  key: string;
+  /** Heading above the component, where a page stacks several and this one draws none itself. */
+  title?: string;
+  /** Lazy, so a page's code loads only when it is opened. */
+  load: Loader;
+}
 
 export interface SettingsTab {
   /** URL part: #/settings/<group>/<id>. Lowercase letters, digits and hyphens. */
   id: string;
   label: string;
-  /** Longer name of the page; the shell draws no heading, so the page uses it itself if it wants one. */
-  title?: string;
-  /** The component draws its own heading, so the shell adds none. */
-  bare?: boolean;
-  /** Props for the page component. */
-  props?: Record<string, unknown>;
-  /** Lazy, so a page's code loads only when it is opened. */
-  load: Loader;
+  units: SettingsUnit[];
 }
 
 export interface SettingsGroup {
   /** URL part: #/settings/<id>. */
   id: string;
   label: string;
-  /** Tabbed group: a tab bar, one page per tab. The first visible tab opens when the URL names none. */
-  tabs?: SettingsTab[];
-  /** Single-page group: these components, stacked in this order. */
-  pages?: Loader[];
+  /** The first page opens when the URL names none. */
+  tabs: SettingsTab[];
 }
+
+// Interface and Channel are one saved form (one save writes the whole radio setup), so they are one component.
+const radioTune: SettingsUnit = { key: 'radio-tune', load: () => import('./RadioTune.svelte') };
 
 export const groups: SettingsGroup[] = [
   { id: 'station', label: 'Station', tabs: [
-    { id: 'station', label: 'Station', title: 'Station', bare: true, load: () => import('./Station.svelte') },
-    { id: 'radio', label: 'Radio', bare: true, load: () => import('./RadioTune.svelte') },
-    { id: 'audio', label: 'Audio', bare: true, load: () => import('./AudioTune.svelte') },
-    { id: 'display', label: 'Display', bare: true, load: () => import('./DisplayTune.svelte') },
-    { id: 'lookup', label: 'Caller lookup', bare: true, load: () => import('./CallerLookup.svelte') },
-    { id: 'hostlists', label: 'Host lists', bare: true, load: () => import('./HostLists.svelte') },
+    { id: 'callsign', label: 'Callsign and ID', units: [{ key: 'station', load: () => import('./Station.svelte') }] },
+    { id: 'lookup', label: 'Caller lookup', units: [{ key: 'lookup', load: () => import('./CallerLookup.svelte') }] },
+    { id: 'hostlists', label: 'Host lists', units: [{ key: 'hostlists', load: () => import('./HostLists.svelte') }] },
+  ] },
+  { id: 'radio', label: 'Radio', tabs: [
+    { id: 'interface', label: 'Interface', units: [radioTune] },
+    { id: 'channel', label: 'Channel', units: [radioTune] },
+    { id: 'timing', label: 'Timing', units: [{ key: 'timing', load: () => import('./RadioTimers.svelte') }] },
+    { id: 'dial-plan', label: 'Dial plan', units: [{ key: 'dial-plan', load: () => import('./DialPlanCard.svelte') }] },
+    { id: 'display', label: 'Display', units: [{ key: 'display', load: () => import('./DisplayTune.svelte') }] },
+  ] },
+  { id: 'sound', label: 'Sound', tabs: [
+    { id: 'levels', label: 'Levels', units: [
+      { key: 'levels', load: () => import('./AudioTune.svelte') },
+      { key: 'audio-advanced', load: () => import('./AudioAdvanced.svelte') },
+    ] },
+    { id: 'mic', label: 'Browser mic and PTT', units: [{ key: 'mic', load: () => import('./MicPtt.svelte') }] },
+  ] },
+  { id: 'network', label: 'Network', tabs: [
+    { id: 'connection', label: 'Connection', units: [{ key: 'network', load: () => import('./Network.svelte') }] },
+    { id: 'wifi', label: 'WiFi', units: [{ key: 'wifi', load: () => import('./Wifi.svelte') }] },
+    { id: 'web', label: 'Web page', units: [
+      { key: 'web-port', load: () => import('./WebPort.svelte') },
+      { key: 'https', title: 'Secure page (HTTPS)', load: () => import('./Https.svelte') },
+    ] },
   ] },
   { id: 'system', label: 'System', tabs: [
-    { id: 'overview', label: 'Overview', title: 'Host and time', load: () => import('./Overview.svelte') },
-    { id: 'updates', label: 'Updates', bare: true, load: () => import('./Updates.svelte') },
-    { id: 'network', label: 'Network', load: () => import('./Network.svelte') },
-    { id: 'wifi', label: 'WiFi', load: () => import('./Wifi.svelte') },
-    { id: 'web-port', label: 'Web port', title: 'Web port of nodespot', load: () => import('./WebPort.svelte') },
-    { id: 'https', label: 'Secure page', title: 'Secure page (HTTPS)', load: () => import('./Https.svelte') },
-    { id: 'node', label: 'Node service', load: () => import('./NodeService.svelte') },
-    { id: 'terminal', label: 'Terminal', load: () => import('./Terminal.svelte') },
+    { id: 'overview', label: 'Overview', units: [{ key: 'overview', load: () => import('./Overview.svelte') }] },
+    { id: 'updates', label: 'Updates', units: [{ key: 'updates', load: () => import('./Updates.svelte') }] },
+    { id: 'backup', label: 'Backup and restore', units: [{ key: 'backup', load: () => import('../Backup.svelte') }] },
+    { id: 'services', label: 'Services and logs', units: [
+      { key: 'node-service', title: 'Node service', load: () => import('./NodeService.svelte') },
+      { key: 'logs', load: () => import('./LogsServices.svelte') },
+      { key: 'audit', title: 'Audit log', load: () => import('./AuditLog.svelte') },
+    ] },
+    { id: 'diagnostics', label: 'Diagnostics', units: [{ key: 'diagnostics', load: () => import('./Diagnostics.svelte') }] },
+    { id: 'terminal', label: 'Terminal', units: [{ key: 'terminal', load: () => import('./Terminal.svelte') }] },
+    { id: 'account', label: 'Account and about', units: [
+      { key: 'account', load: () => import('./Account.svelte') },
+      { key: 'about', load: () => import('./About.svelte') },
+    ] },
   ] },
-  { id: 'maintenance', label: 'Maintenance', tabs: [
-    { id: 'backup', label: 'Backup & restore', load: () => import('../Backup.svelte') },
-    { id: 'logs', label: 'Logs & services', load: () => import('./LogsServices.svelte') },
-    { id: 'diagnostics', label: 'Diagnostics', load: () => import('./Diagnostics.svelte') },
-    { id: 'audit', label: 'Audit log', load: () => import('./AuditLog.svelte') },
-  ] },
-  { id: 'about', label: 'About', pages: [() => import('./About.svelte')] },
-  { id: 'account', label: 'Account', pages: [() => import('./Account.svelte')] },
 ];
+
+/** Every unit once, in sidebar order. */
+export const units: SettingsUnit[] = [...new Map(groups.flatMap((g) => g.tabs.flatMap((t) => t.units)).map((u) => [u.key, u])).values()];
 
 /** Where "#/settings" lands. */
 export const defaultGroup = 'station';
-
-/** A group's tabs. */
-export function visibleTabs(g: SettingsGroup): SettingsTab[] {
-  return g.tabs ?? [];
-}

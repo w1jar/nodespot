@@ -18,11 +18,11 @@
   }
 </script>
 
-<div class="space-y-1 border-t border-line pt-3" role="group" aria-label="Look up callsigns on hamdb.org" data-testid="dv-hamdb">
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-    {#if st}<span class="inline-flex items-center gap-2 text-sm"><Toggle tap checked={st.enabled} disabled={busy} label={st.enabled ? 'Stop looking up callsigns on hamdb.org' : 'Look up callsigns on hamdb.org'} onchange={toggle} />Look up callsigns on hamdb.org</span>
-    {:else}<span class="text-sm">Look up callsigns on hamdb.org</span>{/if}
-    <span class="text-xs text-muted" data-testid="dv-hamdb-summary">{st ? summary : err || 'Loading…'}</span>
+<div class="card space-y-2 p-4" role="group" aria-label="Look up callsigns on hamdb.org" data-testid="dv-hamdb">
+  <div class="flex items-center gap-3">
+    <h3 class="min-w-0 flex-1 text-base font-semibold">Look up callsigns on hamdb.org</h3>
+    {#if st}<Toggle tap checked={st.enabled} disabled={busy} label={st.enabled ? 'Stop looking up callsigns on hamdb.org' : 'Look up callsigns on hamdb.org'} onchange={toggle} />{/if}
   </div>
+  <p class="text-xs text-muted" data-testid="dv-hamdb-summary">{st ? summary : err || 'Loading…'}</p>
   <p class="text-xs text-muted">{HINT}</p>
 </div>

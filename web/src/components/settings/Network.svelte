@@ -22,7 +22,7 @@
 {:else if !net.available}
   <p class="text-sm text-muted">Not available: the ip tool is missing on this system.</p>
 {:else}
-  <section class="card overflow-x-auto" aria-label="Interfaces">
+  <section class="card overflow-x-auto" aria-label="Interfaces" data-find="Interfaces">
     <table class="tbl">
       <thead><tr><th>Interface</th><th>State</th><th>Addresses</th><th>MAC</th><th>MTU</th></tr></thead>
       <tbody>

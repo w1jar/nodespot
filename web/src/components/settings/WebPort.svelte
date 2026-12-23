@@ -35,7 +35,7 @@
       if (!lostConnection(e)) { toastError(e); busy = false; await load(); return; }
     }
     busy = false;
-    const link = webAddress(location, port, '/#/settings/system/web-port');
+    const link = webAddress(location, port, '/#/settings/network/web');
     wait = { port, link, state: 'ready' };
     // The old address goes away; if it comes back, the helper undid the move.
     const r = await watchOldAddress({ probe: () => probeServer(3000), timeoutMs: 100000 });
@@ -79,7 +79,7 @@
       </div>
     {:else if st.pending}
       <p class="text-sm text-warn" role="status">A move to port 80 is waiting for confirmation ({st.pending.seconds} s left). Open the new address to confirm it, or nodespot goes back to its old port.</p>
-      <a class="btn btn-primary" href={webAddress(location, 80, '/#/settings/system/web-port')}>Open the new address</a>
+      <a class="btn btn-primary" href={webAddress(location, 80, '/#/settings/network/web')}>Open the new address</a>
     {/if}
     {#if st.reverted && !wait}
       <p class="text-sm text-warn" role="status">The last move was not confirmed in time and was undone, so nodespot is on its old port.</p>

@@ -13,11 +13,13 @@
   }
 </script>
 
-<form class="card max-w-md space-y-3 p-4" onsubmit={changePw}>
+<form class="card space-y-3 p-4" onsubmit={changePw}>
   <h2 class="flex items-center gap-2 text-base font-semibold"><Key size={16} />Change password</h2>
-  <div><label class="label" for="cur">Current password</label><input id="cur" class="input" type="password" autocomplete="current-password" bind:value={cur} required /></div>
-  <div><label class="label" for="nw">New password</label><input id="nw" class="input" type="password" autocomplete="new-password" bind:value={nw} required /></div>
-  <div><label class="label" for="nw2">Confirm new password</label><input id="nw2" class="input" type="password" autocomplete="new-password" bind:value={nw2} required /></div>
+  <div class="set-rows">
+    <div class="set-row"><label class="label" for="cur">Current password</label><input id="cur" class="input" type="password" autocomplete="current-password" bind:value={cur} required /></div>
+    <div class="set-row"><label class="label" for="nw">New password</label><input id="nw" class="input" type="password" autocomplete="new-password" bind:value={nw} required /></div>
+    <div class="set-row"><label class="label" for="nw2">Confirm new password</label><input id="nw2" class="input" type="password" autocomplete="new-password" bind:value={nw2} required /></div>
+  </div>
   {#if perr}<p class="text-sm text-danger" role="alert">{perr}</p>{/if}
   <button class="btn btn-primary" disabled={pbusy}>Change password</button>
 </form>

@@ -46,7 +46,7 @@
   $effect(() => { const t = setInterval(() => { nowMs = Date.now(); }, 30000); return () => clearInterval(t); });
   const alerts = $derived.by(() => {
     const a: { key: string; text: string; href: string; act: string }[] = [];
-    if (node && !node.running) a.push({ key: 'node', text: `The node is not running${node.error ? `: ${node.error}` : ''}`, href: '/settings/system/node', act: 'Open' });
+    if (node && !node.running) a.push({ key: 'node', text: `The node is not running${node.error ? `: ${node.error}` : ''}`, href: '/settings/system/services', act: 'Open' });
     if (hatSplit) { const c = node?.slots?.find((x) => x.slot === 1); if (c?.active && c.mode?.state === 'error') a.push({ key: 'mode1', text: `TS1 ${modeTitle(c.active, app.modes)}: ${c.mode.error || c.mode.detail || 'error'}`, href: `/?mode=${encodeURIComponent(c.active)}`, act: 'Fix' }); }
     if (node?.mode?.state === 'error') a.push({ key: 'mode', text: `${hatSplit ? 'TS2 ' : ''}${modeTitle(node.active ?? '', app.modes)}: ${node.mode.error || node.mode.detail || 'error'}`, href: `/?mode=${encodeURIComponent(node.active ?? '')}`, act: 'Fix' });
     const reg = regAlertText(node);

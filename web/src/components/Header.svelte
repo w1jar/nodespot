@@ -57,7 +57,7 @@
   const connLabel = $derived({ live: 'Live', connecting: 'Connecting…', reconnecting: 'Reconnecting…', offline: 'Offline' }[app.conn]);
   const nextTheme = $derived(theme.value === 'dark' ? 'light' : theme.value === 'light' ? 'system' : 'dark');
   const autoLabel = $derived(`Auto Listen: ${auto.on ? 'on' : 'off'}. Keeps listening while you change reflector or mode.`);
-  const armShown = $derived(app.pttOn); // PTT stays the Settings > Station switch's call; always shown then, so the header does not shift
+  const armShown = $derived(app.pttOn); // PTT stays the Settings > Sound switch's call; always shown then, so the header does not shift
   const armOff = $derived(!auto.on); // disabled until Auto Listen is on
   const armLabel = $derived(armOff ? 'Arm PTT: turn on Auto Listen to arm push-to-talk.' : `Arm PTT: ${auto.ptt ? 'on' : 'off'}. Lets the push-to-talk buttons work while Auto Listen follows the tiles.`);
   const themeLabel = $derived(`Theme: ${theme.value}. Switch to ${nextTheme}.`);
@@ -109,8 +109,8 @@
         {#if menu}
           <div role="menu" class="absolute right-0 mt-1 w-48 rounded border border-line bg-surface p-1 shadow-md">
             <div class="px-3 py-1.5 text-xs text-muted">{app.user?.username}</div>
-            <button role="menuitem" class="btn w-full justify-start border-transparent" onclick={() => { menu = false; navigate('/settings/account'); }}>Account</button>
-            <button role="menuitem" class="btn w-full justify-start border-transparent" onclick={() => { menu = false; navigate('/settings/about'); }}>About</button>
+            <button role="menuitem" class="btn w-full justify-start border-transparent" onclick={() => { menu = false; navigate('/settings/system/account'); }}>Account</button>
+            <button role="menuitem" class="btn w-full justify-start border-transparent" onclick={() => { menu = false; navigate('/settings/system/account?find=About'); }}>About</button>
             <button role="menuitem" class="btn w-full justify-start border-transparent" onclick={logout}><LogOut size={15} />Sign out</button>
           </div>
         {/if}
@@ -134,8 +134,8 @@
             <a href={'#' + path} onclick={() => (open = false)} aria-current={isHere(path) ? 'page' : undefined} class={item(isHere(path))}>{label}</a>
           {/each}
           <div class="mt-2 border-t border-line pt-2">
-            <a href="#/settings/account" onclick={() => (open = false)} aria-current={router.path === '/settings/account' ? 'page' : undefined} class={item(router.path === '/settings/account')}>Account</a>
-            <a href="#/settings/about" onclick={() => (open = false)} aria-current={router.path === '/settings/about' ? 'page' : undefined} class={item(router.path === '/settings/about')}>About</a>
+            <a href="#/settings/system/account" onclick={() => (open = false)} aria-current={router.path === '/settings/system/account' ? 'page' : undefined} class={item(router.path === '/settings/system/account')}>Account</a>
+            <a href="#/settings/system/account?find=About" onclick={() => (open = false)} class={item(false)}>About</a>
           </div>
         </nav>
         <div class="mt-2 border-t border-line pt-2 sm:ml-auto sm:max-w-xs">

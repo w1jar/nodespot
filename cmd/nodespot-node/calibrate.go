@@ -25,7 +25,7 @@ const calibrateUsage = `usage: sudo nodespot-node calibrate [-sweep] [-from -200
        sudo nodespot-node calibrate -rxfreq 433500000 [-mode dmr|ysf|nxdn|p25] [-txfreq Hz] [-offset Hz] [-cc 1] [-nac 293] [-baud 115200] [-dev /dev/serial0] [-sweep ...]
 
 Finds the receive offset that gives the fewest bit errors on a call from a
-handheld, in the mode the hat runs (Hat mode in Settings > Station > Radio:
+handheld, in the mode the hat runs (Hat mode in Settings > Radio > Channel:
 DMR, YSF, NXDN or P25), and saves it for that mode only. It stops nodespot-node while it runs (the node
 holds the serial port) and starts it again on the way out. It only receives:
 RF power is 0 and nothing is ever transmitted.
@@ -37,7 +37,7 @@ RF power is 0 and nothing is ever transmitted.
 
 Standalone (-rxfreq given): for a Pi with no node installed. No config is
 read and nothing is saved; s and the sweep end print the offset to enter in
-Settings > Station > Radio. The modem is simplex on -rxfreq (-txfreq defaults
+Settings > Radio > Channel. The modem is simplex on -rxfreq (-txfreq defaults
 to it), starting at -offset Hz. The service is only stopped if it is running.
 `
 

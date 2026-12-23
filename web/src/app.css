@@ -8,6 +8,8 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-line: var(--line);
+  --color-field: var(--field);
+  --color-edge: var(--edge);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
@@ -20,14 +22,14 @@
 }
 
 :root {
-  --bg: #f3f5f8; --surface: #ffffff; --surface-2: #e9edf2; --line: #cfd6df;
-  --fg: #0f172a; --muted: #566274; --accent: #0369a1; --accent-fg: #ffffff;
+  --bg: #e6ebf1; --surface: #ffffff; --surface-2: #edf1f6; --line: #cbd4df; --field: #ffffff; --edge: #75849a;
+  --fg: #0f172a; --muted: #4b586b; --accent: #0369a1; --accent-fg: #ffffff;
   --tx: #c2410c; --rx: #15803d; --ok: #15803d; --warn: #a16207; --danger: #b91c1c;
   --row-tx: #b91c1c; --row-rx: #166534; --row-fg: #ffffff;
 }
 .dark {
-  --bg: #0a0e14; --surface: #111821; --surface-2: #19222e; --line: #273344;
-  --fg: #e6edf6; --muted: #93a1b5; --accent: #38bdf8; --accent-fg: #04121c;
+  --bg: #090d13; --surface: #1a2532; --surface-2: #233142; --line: #33445a; --field: #0d141d; --edge: #66799a;
+  --fg: #eef3f9; --muted: #aebbcc; --accent: #38bdf8; --accent-fg: #04121c;
   --tx: #fb923c; --rx: #4ade80; --ok: #4ade80; --warn: #facc15; --danger: #f87171;
   --row-tx: #a11d24; --row-rx: #166a34; --row-fg: #ffffff;
 }
@@ -93,6 +95,33 @@ html.mouse *:focus-visible:not(input, textarea, select, [contenteditable="true"]
 /* Touch padding of a small control (the Toggle with `tap`): a 34 x 40 px hit area around the 20 px switch. */
 .tap::after { content: ''; position: absolute; inset: -10px -6px; }
 
+/* Settings rows, the one layout of every setting: name and help on the left, control on the right; stacked on phones.
+   .set-row is <div><label class="label">, the control (.input or .ctl), then the help. .set-switch is <label><input type=checkbox><span>name<span>help. */
+.set-rows > * { padding-block: 0.7rem; }
+.set-rows > * + * { border-top: 1px solid var(--line); }
+.set-rows > :first-child { padding-top: 0; } .set-rows > :last-child { padding-bottom: 0; }
+.set-row { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 1.5rem; }
+.set-row > .label, .set-switch { font-size: 14px; font-weight: 500; color: var(--fg); }
+.set-row > .label { margin-bottom: 0.15rem; }
+@media (min-width: 640px) {
+  .set-row { grid-template-columns: minmax(0, 1fr) 17rem; align-items: start; }
+  .set-row > * { grid-column: 1; }
+  .set-row > :is(.input, .ctl) { grid-column: 2; grid-row: 1 / span 4; max-width: none; }
+}
+.set-switch { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: flex-start; gap: 1.5rem; cursor: pointer; }
+.set-switch > span { flex: 1; min-width: 0; } .set-switch > span > span { font-weight: 400; }
+.set-switch:has(> input:disabled) { cursor: not-allowed; }
+.set-switch > input[type=checkbox] { appearance: none; position: relative; flex: none; width: 2.25rem; height: 1.25rem; margin: 0; border: 1px solid var(--edge); border-radius: 999px; background: var(--field); transition: background-color .15s; }
+.set-switch > input[type=checkbox]::before { content: ''; position: absolute; left: 2px; top: 2px; width: 0.875rem; height: 0.875rem; border-radius: 999px; background: var(--muted); transition: transform .15s; }
+.set-switch > input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.set-switch > input[type=checkbox]:checked::before { background: var(--accent-fg); transform: translateX(1rem); }
+.set-switch > input[type=checkbox]:disabled { opacity: 0.5; }
+/* Card headings in Settings carry the accent, so a card's start is easy to find. Yellow, green and red stay for warnings and states. */
+.settings :is(h2, h3.text-base, fieldset > legend) { color: var(--accent); }
+@keyframes set-found { 0%, 60% { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); } }
+.set-found { border-radius: 4px; animation: set-found 3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .set-found { animation: none; outline: 2px solid var(--accent); outline-offset: 4px; } }
+
 @layer components {
   .btn { @apply inline-flex items-center justify-center gap-1 rounded border border-line bg-surface px-2.5 py-1 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45; min-height: 1.9rem; }
   .btn-primary { @apply border-transparent bg-accent text-accent-fg hover:opacity-90 hover:bg-accent; }
@@ -105,7 +134,7 @@ html.mouse *:focus-visible:not(input, textarea, select, [contenteditable="true"]
   .btn-xs { @apply px-1.5 py-0 text-[11px]; min-height: 1.35rem; }
   .btn-off { @apply border-transparent bg-neutral-600 text-neutral-200 hover:bg-neutral-600 disabled:opacity-100; }
   .btn-icon { @apply px-1.5; }
-  .input { @apply w-full rounded border border-line bg-surface px-2.5 py-1 text-sm text-fg placeholder:text-muted; min-height: 1.9rem; }
+  .input { @apply w-full rounded border border-edge bg-field px-2.5 py-1 text-sm text-fg placeholder:text-muted; min-height: 1.9rem; }
   /* Own chevron for single-select dropdowns: the native arrow sits tight to the border in Chrome on Windows. */
   select.input {
     appearance: none;

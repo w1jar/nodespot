@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Browser mic" on the Audio tab: how this browser's microphone sounds when you talk from the Dashboard (push-to-talk from the browser).
+  // "Browser mic" under Sound: how this browser's microphone sounds when you talk from the Dashboard (push-to-talk from the browser).
   // The settings are this browser's own (localStorage): every device has its own microphone. The mic check opens the mic here and sends nothing.
   import { onDestroy, untrack } from 'svelte';
   import { router } from '../../lib/router.svelte';
@@ -11,8 +11,8 @@
   import SwitchRow from './SwitchRow.svelte';
 
   onDestroy(() => stopMicCheck(false));
-  // Opened from a "Browser mic" link (#/settings/station/audio?mic=1): the card scrolls into view and is highlighted for a few seconds.
-  // The cards above it fill in as the chip's levels load, so it is scrolled to again once they have settled.
+  // Opened from a "Browser mic" link (#/settings/sound/mic?mic=1): the card scrolls into view and is highlighted for a few seconds.
+  // The card above it can still change its height, so it is scrolled to again once it has settled.
   const focusMe = wantsMicFocus(untrack(() => router.query));
   let box = $state<HTMLElement | null>(null), emphasize = $state(false);
   $effect(() => {
@@ -38,10 +38,10 @@
     <p class="text-xs text-muted">How you sound when you talk from this browser. These settings are for this device only; each device has its own microphone.</p>
   </div>
   {#if !app.pttOn}
-    <p class="text-xs text-warn" role="status" data-testid="mic-off">Push-to-talk from the browser is off. Turn it on in <a class="underline" href="#/settings/station/station" data-testid="mic-off-link">Settings, Station</a> to use it.</p>
+    <p class="text-xs text-warn" role="status" data-testid="mic-off">Push-to-talk from the browser is off. Turn it on above to use it.</p>
   {/if}
 
-  <div class="space-y-3 border-t border-line pt-3">
+  <div class="set-rows border-t border-line pt-3">
     <SwitchRow label="Browser auto-gain" checked={mic.autoGain} testid="mic-auto" onchange={(on) => setAutoGain(on)}
       help="Lets the browser raise a quiet microphone and lower a loud one. Turn it off if your voice pumps up and down, or to set the level yourself with the slider. Takes effect the next time you press the mic button." />
     <LevelSlider id="mic-gain" label="Mic gain" testid="mic-gain" sliderTestid="mic-gain-slider" min={GAIN_MIN} max={GAIN_MAX} step={1} bind:value={mic.gainDb}

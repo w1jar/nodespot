@@ -57,12 +57,12 @@ AllStarLink 3 and Asterisk
   uses the radio (sudo systemctl disable --now asterisk).
 
 Updates
-  Settings > Updates in the web UI, or the usual:
+  Settings > System > Updates in the web UI, or the usual:
       sudo apt update && sudo apt install --only-upgrade nodespot
   The repository is added by the install script; see https://w1jar.github.io/nodespot/
 
 Reporting bugs
-  Settings > About > Report a bug (prefilled form), and Download diagnostics
+  Settings > System > Account and about > Report a bug (prefilled form), and Download diagnostics
   for a log file with IP addresses and secrets removed. https://github.com/w1jar/nodespot
 
 Removal

@@ -4,36 +4,46 @@ import { movedPath, MOVED, OLD_IDS, isSettingsPath, settingsRoute, clampLines, a
 
 test('movedPath redirects every legacy route', () => {
   assert.equal(movedPath('/updates'), '/settings/system/updates');
-  assert.equal(movedPath('/tune'), '/settings/station/audio');
+  assert.equal(movedPath('/tune'), '/settings/sound/levels');
   assert.equal(movedPath('/digital'), '/');
-  assert.equal(movedPath('/backup'), '/settings/maintenance/backup');
+  assert.equal(movedPath('/backup'), '/settings/system/backup');
   assert.equal(movedPath('/system'), '/settings/system/overview');
   assert.equal(movedPath('/system/'), '/settings/system/overview');
-  assert.equal(movedPath('/settings/station/audio-tuning'), '/settings/station/audio');
-  assert.equal(movedPath('/settings/station/audio-tuning/'), '/settings/station/audio');
+  assert.equal(movedPath('/settings/station/audio-tuning'), '/settings/sound/levels');
+  assert.equal(movedPath('/settings/station/audio-tuning/'), '/settings/sound/levels');
 });
 
 test('movedPath maps each old System section to its tab', () => {
   assert.equal(movedPath('/system/updates'), '/settings/system/updates');
-  assert.equal(movedPath('/system/wifi'), '/settings/system/wifi');
-  assert.equal(movedPath('/system/logs'), '/settings/maintenance/logs');
-  assert.equal(movedPath('/system/diagnostics'), '/settings/maintenance/diagnostics');
-  assert.equal(movedPath('/system/audit'), '/settings/maintenance/audit');
+  assert.equal(movedPath('/system/wifi'), '/settings/network/wifi');
+  assert.equal(movedPath('/system/logs'), '/settings/system/services');
+  assert.equal(movedPath('/system/diagnostics'), '/settings/system/diagnostics');
+  assert.equal(movedPath('/system/audit'), '/settings/system/services');
   assert.equal(movedPath('/system/nope'), '/settings/system/overview');
 });
 
 test('movedPath maps every flat settings id of the first Settings layout', () => {
   assert.equal(Object.keys(OLD_IDS).length, 19);
-  assert.equal(movedPath('/settings/audio-levels'), '/settings/station/audio');
+  assert.equal(movedPath('/settings/audio-levels'), '/settings/sound/levels');
   for (const id of ['dv-engine', 'dv-identity', 'dv-bridge', 'dv-audio']) assert.equal(movedPath('/settings/' + id), '/');
   assert.equal(movedPath('/settings/dv-user-list'), '/settings/station/lookup');
-  assert.equal(movedPath('/settings/web-port'), '/settings/system/web-port');
-  assert.equal(movedPath('/settings/backup/'), '/settings/maintenance/backup');
-  assert.equal(movedPath('/settings/audit'), '/settings/maintenance/audit');
+  assert.equal(movedPath('/settings/web-port'), '/settings/network/web');
+  assert.equal(movedPath('/settings/backup/'), '/settings/system/backup');
+  assert.equal(movedPath('/settings/audit'), '/settings/system/services');
+});
+
+test('movedPath maps the two rows of tabs to the sidebar pages', () => {
+  const want: Record<string, string> = {
+    'station/station': 'station/callsign', 'station/radio': 'radio/interface', 'station/audio': 'sound/levels', 'station/display': 'radio/display',
+    'system/network': 'network/connection', 'system/wifi': 'network/wifi', 'system/web-port': 'network/web', 'system/https': 'network/web', 'system/node': 'system/services',
+    'maintenance': 'system/backup', 'maintenance/backup': 'system/backup', 'maintenance/logs': 'system/services', 'maintenance/audit': 'system/services', 'maintenance/diagnostics': 'system/diagnostics',
+    'about': 'system/account', 'account': 'system/account',
+  };
+  for (const [from, to] of Object.entries(want)) assert.equal(movedPath('/settings/' + from), '/settings/' + to);
 });
 
 test('movedPath leaves current routes alone', () => {
-  for (const p of ['/', '/settings', '/settings/about', '/settings/account', '/settings/system', '/settings/system/updates', '/schedules', '/systematic']) assert.equal(movedPath(p), null);
+  for (const p of ['/', '/settings', '/settings/network', '/settings/network/wifi', '/settings/system/account', '/settings/system', '/settings/system/updates', '/schedules', '/systematic']) assert.equal(movedPath(p), null);
 });
 
 test('every redirect target is a settings route', () => {

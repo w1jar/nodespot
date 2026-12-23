@@ -3,6 +3,20 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.1] - 2026-12-23
+
+### Added
+
+- Settings: a "Find a setting" box that opens the page and marks the setting
+
+### Changed
+
+- Settings: one list of pages in five groups (Station, Radio, Sound, Network, System) in place of the two rows of tabs, with the current value next to a page
+- Settings: every setting has the same layout, and headings are one blue; yellow is only for warnings
+- Settings: one save bar per page that names what changed; pages with unsaved changes are marked in the list
+- Settings on phones: the list first, then one page at a time
+- Clearer cards and borders in the dark and light themes
+
 ## [1.8.0] - 2026-12-23
 
 ### Added

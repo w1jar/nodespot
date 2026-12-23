@@ -100,13 +100,13 @@ export function countdown(left: number): string {
 }
 
 export const WHY_TEXT: Record<Why, string> = {
-  disabled: 'Push-to-talk from the browser is off (Settings, Station)', rf: 'The radio is receiving', net: 'Someone is talking on the network', vocoder: "Digital voice can't be sent without the vocoder",
+  disabled: 'Push-to-talk from the browser is off (Settings, Sound)', rf: 'The radio is receiving', net: 'Someone is talking on the network', vocoder: "Digital voice can't be sent without the vocoder",
   pinned: 'The vocoder is pinned to the other timeslot. Release it to talk here.',
   mode: "This mode can't send from the browser", readonly: 'The reflector lets this node listen only', nochip: 'Talking on D-Star needs an AMBE-3000 chip', target: 'Pick a talkgroup to talk on. Statics are listen-only.', tone: 'A test tone or tuning is running', other: 'The node cannot transmit now',
 };
 
 export interface AvailIn {
-  /** The switch in Settings > Station is on. */
+  /** The switch in Settings > Sound is on. */
   enabled: boolean;
   /** window.isSecureContext. */
   secure: boolean;
@@ -128,7 +128,7 @@ export interface Avail { state: 'idle' | 'busy' | 'tx' | 'unavailable'; reason?:
 
 /** What the PTT button shows. Order: switch off, no secure page, no mic API, Listen off, not armed, mic blocked, then the node's own word, then who talks. */
 export function availability(a: AvailIn): Avail {
-  if (!a.enabled) return { state: 'unavailable', reason: 'Push-to-talk from the browser is off. Turn it on in Settings, Station.', why: 'off' };
+  if (!a.enabled) return { state: 'unavailable', reason: 'Push-to-talk from the browser is off. Turn it on in Settings, Sound.', why: 'off' };
   if (!a.secure) return { state: 'unavailable', reason: 'PTT needs HTTPS', why: 'https' };
   if (!a.hasMedia) return { state: 'unavailable', reason: 'This browser cannot use a microphone', why: 'media' };
   if (!a.listening) return { state: 'unavailable', reason: 'Turn on Listen first', why: 'listen' };
