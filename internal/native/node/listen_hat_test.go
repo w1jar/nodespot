@@ -13,6 +13,8 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/modetest"
+	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
@@ -482,4 +484,60 @@ func TestHatListenSwitchDropsBacklog(t *testing.T) {
 		return len(e.hatLvl.netJobs) == 0 && f == 0
 	})
 	quiet(t, l, 150*time.Millisecond, "the old call was flushed")
+}
+
+// Switching to a mode that is slow to connect does not play the old call's
+// backlog meanwhile: it is dropped before the new mode is dialed.
+func TestSwitchDropsListenBacklogBeforeConnect(t *testing.T) {
+	cfg := quietConfig()
+	mc := &MMDVMConfig{RXFreqHz: 441000000}
+	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
+	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
+	fakes := map[string]*modetest.Fake{}
+	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station),
+		RF: &tapRF{slotRF: slotRF{slots: []int{2}}}, Now: time.Now, AMBE: &toneAMBE{},
+		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
+			fakes[n] = modetest.New(n)
+			return &frameFake{Fake: fakes[n], ch: make(chan mode.FrameEvent, 4)}, nil
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := e.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { e.Close() })
+	for _, n := range []string{mode.YSF, mode.BM} {
+		if err := e.Select(ctx, n, &mode.Target{ID: "12345"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l, ok := e.Listen().Add()
+	if !ok {
+		t.Fatal("no listener")
+	}
+	defer l.Close()
+	hatWait(t, "the flushes of the first switches", func() bool { return len(e.hatLvl.flush) == 0 })
+	time.Sleep(50 * time.Millisecond)
+	p := e.hatLvl.pace
+	for range 200 { // four seconds, on the radio already
+		p.push(0, 7, &audio.Frame{1000}, true, time.Now())
+	}
+	p.decide(0, 7, true, 200)
+	if n, _, _, _, _ := paceCount(e.hatLvl, 0); n < 50 {
+		t.Fatalf("only %d frames queued before the switch", n)
+	}
+	left := -1
+	fakes[mode.YSF].ConnectFn = func(mode.Target) error {
+		left, _, _, _, _ = paceCount(e.hatLvl, 0)
+		return nil
+	}
+	if err := e.Select(ctx, mode.YSF, &mode.Target{ID: "54321"}); err != nil {
+		t.Fatal(err)
+	}
+	if left != 0 {
+		t.Fatalf("%d frames of the old call still queued while the new mode connects", left)
+	}
 }

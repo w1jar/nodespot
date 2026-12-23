@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.24] - 2026-12-23
+
+### Fixed
+
+- After switching modes, the old call could play on for a few seconds, on an MMDVM hat and in the browser
+
 ## [1.7.23] - 2026-12-23
 
 ### Changed

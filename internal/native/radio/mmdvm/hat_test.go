@@ -3,6 +3,7 @@ package mmdvm_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"math"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
@@ -628,6 +630,60 @@ func TestHatGainDbIgnoredOnP25(t *testing.T) {
 	for j, v := range l.Voice {
 		if !bytes.Equal(v[:], imbeN(j)) {
 			t.Errorf("voice %d was changed", j)
+		}
+	}
+}
+
+// AbortSlot drops what is queued for a YSF, NXDN or P25 hat, mid-call and
+// after the call's end: only what the modem holds and an ending follow.
+func TestHatAbortSlot(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		hat   byte
+		cmd   byte
+		codec network.Codec
+		frame func(int) []byte
+	}{
+		{"YSF", mmdvm.ModeYSF, mmdvm.CmdYSFData, network.CodecAMBE, ambeN},
+		{"NXDN", mmdvm.ModeNXDN, mmdvm.CmdNXDNData, network.CodecAMBE, ambeN},
+		{"P25", mmdvm.ModeP25, mmdvm.CmdP25LDU, network.CodecIMBE, imbeN},
+	} {
+		for _, ended := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s ended=%v", c.name, ended), func(t *testing.T) {
+				t.Parallel()
+				h, _ := hatStart(t, c.hat, false)
+				if err := h.d.StartTX(network.CallHeader{Call: 7, Src: "N0CALL", SrcID: 1234, TG: 100, Slot: 2}); err != nil {
+					t.Fatal(err)
+				}
+				for i := range 450 { // nine seconds, far more than the modem takes
+					if err := h.d.WriteVoice(network.VoiceFrame{Call: 7, Codec: c.codec, Data: c.frame(i)}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if ended {
+					if err := h.d.EndTX(2); err != nil {
+						t.Fatal(err)
+					}
+				}
+				h.waitModem(func(fake.State) bool { return len(h.m.HatSent(c.cmd)) > 0 })
+				if err := h.d.AbortSlot(2); err != nil {
+					t.Fatal(err)
+				}
+				before := len(h.m.HatSent(c.cmd))
+				for range 40 { // the modem plays on, faster than on the air
+					time.Sleep(25 * time.Millisecond)
+					h.m.DrainHat()
+				}
+				// Frames on their way at the abort, a pair of P25 units being
+				// filled up, and the ending; not the 50 to 100 queued.
+				got := h.m.HatSent(c.cmd)
+				if n := len(got) - before; n > 12 {
+					t.Errorf("%d frames after the abort", n)
+				}
+				if err := h.d.EndTX(2); err == nil {
+					t.Error("the call is still open after the abort")
+				}
+			})
 		}
 	}
 }
