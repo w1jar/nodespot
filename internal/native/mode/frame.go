@@ -114,27 +114,36 @@ type SlotBlockedError struct{ Msg string }
 func (e *SlotBlockedError) Error() string { return e.Msg }
 
 // ListenHeadroomDb is how far under its level a ListenTapper hands over its
-// audio, so that a loud call does not clip before it is leveled.
+// audio, on the tap and on Recv (Headroomer), so that a loud call does not
+// clip before it is leveled.
 const ListenHeadroomDb = vocoder.DStarHeadroomDb
 
-// ListenTapper is a FrameMode that decodes its calls for the browser's Listen
-// only: D-Star, whose audio never reaches the node's
-// analog radio (OffAir), and whose radio side, when a D-Star hat plays the
-// frames, has no decoded copy to tap (the hat's leveler decodes only DMR, YSF
-// and NXDN). The decoded audio never goes to Recv, which is what an analog
-// radio would transmit.
+// ListenTapper is a FrameMode that can decode its calls for the browser's
+// Listen only: D-Star, on a node with no analog radio. A hat of another mode
+// never plays it (PlayOnly), and a D-Star hat plays the frames and has no
+// decoded copy to tap (its leveler decodes only DMR, YSF and NXDN). With a tap
+// set the decoded audio never goes to Recv. With none (a node with an analog
+// radio) it goes to Recv, as that of the other modes, and Listen hears what
+// the radio transmits.
 type ListenTapper interface {
 	// SetListenTap sets where the decoded audio of a call (the FrameEvent.Call
 	// id) goes, and want, which says whether anybody listens: with nobody,
 	// nothing is decoded and the vocoder is left alone. tap must not block.
-	// Nil tap: no decoding. The audio is ListenHeadroomDb under its level.
+	// Nil tap: every call is decoded to Recv. Either way the audio is
+	// ListenHeadroomDb under its level.
 	SetListenTap(tap func(call uint64, f *audio.Frame), want func() bool)
 }
 
-// OffAir is a mode whose audio never reaches the node's analog radio, and
-// which never gets the radio's: D-Star (docs/MMDVM-DSTAR.md), which only a
-// D-Star radio (a hat, as coded frames) and the browser's Listen and
-// push-to-talk reach. Its calls do not key the transmitter.
-type OffAir interface {
-	OffAir() bool
+// PlayOnly is a mode the node's analog radio plays but never talks to: D-Star
+// (docs/MMDVM-DSTAR.md). The radio's audio is not sent to it, and its calls are
+// never coded again for an MMDVM hat: only a hat of its own mode gets them, as
+// they came.
+type PlayOnly interface {
+	PlayOnly() bool
+}
+
+// Headroomer is a mode whose audio on Recv is under its level by
+// RecvHeadroomDb, which the node makes up for when it levels it.
+type Headroomer interface {
+	RecvHeadroomDb() float64
 }

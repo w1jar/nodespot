@@ -16,9 +16,12 @@ type Call struct {
 	Slot int // 0 when the mode has no slots
 	// TX is true for a call from the network to the radio (we transmit),
 	// false for a call from the radio to the network (we receive).
-	TX    bool
-	Since time.Time
-	Mode  string
+	TX bool
+	// Analog is true when the node has an analog radio, which plays D-Star
+	// calls too; no other radio does.
+	Analog bool
+	Since  time.Time
+	Mode   string
 	// Kind is the mode's key in the Nextion map (NextionMapModes); "" leaves
 	// it to the title in Mode.
 	Kind string
@@ -82,8 +85,8 @@ func CallScreen(f *Frame, c Call, now time.Time) {
 	f.Fill(0, 0, Width, 11, true)
 	dir := "RX"
 	switch {
-	case c.TX && c.Kind == NxDStar:
-		dir = "Call" // in the browser only, never transmitted
+	case c.TX && c.Kind == NxDStar && !c.Analog:
+		dir = "Call" // in the browser only, not transmitted
 	case c.TX:
 		dir = "TX"
 	}

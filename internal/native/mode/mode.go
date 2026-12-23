@@ -32,7 +32,7 @@ const (
 	P25      = "p25"
 	NXDN     = "nxdn"
 	M17      = "m17"
-	DStar    = "dstar"    // D-Star reflectors (DExtra, DCS); needs a D-Star hat
+	DStar    = "dstar"    // D-Star reflectors (DPlus, DExtra, DCS); the radio never talks to it (PlayOnly)
 	EchoTest = "echotest" // local echo test, no network
 	// RFOnly is the pseudo mode name of an RF call heard while no mode is
 	// selected: it is shown (Via "rf", Talker.NoMode) and nothing is passed

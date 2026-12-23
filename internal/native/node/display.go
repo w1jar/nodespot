@@ -640,6 +640,7 @@ func (s *displaySource) call(modeName, title string, t mode.Talker, target *mode
 	}
 	c := callFrom(modeName, title, t, target, look)
 	c.Station = !mode.NamesPerson(modeName, t.Callsign)
+	c.Analog = s.e != nil && s.e.analogRadio()
 	if modeName == mode.AllStar {
 		nodeCall(c, t, s.nodes)
 	}

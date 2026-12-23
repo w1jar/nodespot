@@ -163,14 +163,15 @@ func TestDStarChipListenAndPTT(t *testing.T) {
 	}
 }
 
-// D-Star is off the analog radio's path both ways (mode.OffAir): the radio's
-// audio (Send) opens no reflector transmission, even with a chip, and a
-// reflector call gives the radio nothing to play (Recv). The DMR modes are on
-// it.
-func TestDStarOffAir(t *testing.T) {
+// The analog radio only plays D-Star (mode.PlayOnly): its audio (Send) opens
+// no reflector transmission, even with a chip. With no listen tap (a node with
+// an analog radio) a reflector call is decoded to Recv, on the chip or in
+// software, mode.ListenHeadroomDb under its level. The DMR modes take the
+// radio's audio.
+func TestDStarPlayOnly(t *testing.T) {
 	m, fn := startDStar(t, fakeChip{})
-	if !m.OffAir() {
-		t.Fatal("D-Star is on the analog radio's path")
+	if !m.PlayOnly() || m.RecvHeadroomDb() != mode.ListenHeadroomDb {
+		t.Fatalf("D-Star: play only %v, headroom %v", m.PlayOnly(), m.RecvHeadroomDb())
 	}
 	var f audio.Frame
 	f[0] = 5
@@ -184,12 +185,37 @@ func TestDStarOffAir(t *testing.T) {
 	if _, starts, voice, ends := fn.snapshot(); len(starts)+len(voice)+len(ends) != 0 {
 		t.Fatalf("the radio's audio reached the reflector: %d starts, %d frames, %d ends", len(starts), len(voice), len(ends))
 	}
-	if len(m.Recv()) != 0 {
-		t.Fatal("a reflector call reached Recv")
+	recv := func(m *Mode, want int16) {
+		t.Helper()
+		select {
+		case f := <-m.Recv():
+			if f[0] != want || f[159] != want {
+				t.Fatalf("the radio got %d..%d, want %d", f[0], f[159], want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("a reflector call did not reach the radio")
+		}
+		if len(m.Recv()) != 0 {
+			t.Fatal("a frame reached the radio twice")
+		}
 	}
+	recv(m, 500) // the chip's 2000 at a quarter
+	m.SetMuted(true)
+	fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: make([]byte, network.DStarFrameLen)})
+	time.Sleep(50 * time.Millisecond)
+	if len(m.Recv()) != 0 {
+		t.Fatal("a call in the background reached the radio")
+	}
+
+	s, sn := startDStar(t, nil, func(o *Options) { o.NewDStar = func() vocoder.DStarCodec { return &fakeSoft{} } })
+	sn.sink.Header(network.CallHeader{Call: 51, Src: "N1CALL", Room: "XRF757 A"})
+	waitFor(t, "talking", s.Talking)
+	sn.sink.Voice(network.VoiceFrame{Call: 51, Codec: network.CodecDStar, Data: make([]byte, network.DStarFrameLen)})
+	recv(s, 3001)
+
 	d, _ := startSlotsAMBE(t, fakeAMBE{})
-	if d.OffAir() {
-		t.Fatal("a DMR mode is off the analog radio's path")
+	if d.PlayOnly() || d.RecvHeadroomDb() != 0 {
+		t.Fatal("a DMR mode is play only, or has headroom")
 	}
 }
 

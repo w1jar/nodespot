@@ -246,7 +246,8 @@ test('tile state words and the set-up label', () => {
   assert.equal(toneText('linked', 'echotest'), 'Ready');
   assert.equal(toneText('linked', 'bm'), 'Linked');
   assert.equal(toneText('idle', 'echotest'), 'Idle');
-  assert.equal(toneText('tx', 'dstar'), 'Call'); // never transmitted
+  assert.equal(toneText('tx', 'dstar'), 'Call'); // not transmitted
+  assert.equal(toneText('tx', 'dstar', true), 'TX'); // on an analog radio
   assert.equal(toneText('tx', 'bm'), 'TX');
   assert.equal(SETUP_TEXT, 'Set up');
 });

@@ -206,7 +206,7 @@ type Mode struct {
 	// decoder (guarded by mu).
 	frames bool
 	// listenTap and listenWant are the browser's Listen of D-Star
-	// (SetListenTap): a chip-coded call is decoded for it only.
+	// (SetListenTap): with a tap, a call is decoded for it only.
 	listenTap  func(call uint64, f *audio.Frame)
 	listenWant func() bool
 	netTap     atomic.Pointer[NetTap] // the D-Star test recorder (nettap.go)
@@ -868,19 +868,27 @@ func (m *Mode) Stop() error {
 // transmission on the first. It never blocks: StartTX, the encoding and
 // the network writes run on the encoder goroutine, so a slow network
 // cannot hold up the node's 20 ms step. D-Star takes no radio audio
-// (OffAir): only the browser's (SendSlot).
+// (PlayOnly): only the browser's (SendSlot).
 func (m *Mode) Send(f audio.Frame) {
-	if m.OffAir() {
+	if m.PlayOnly() {
 		return
 	}
 	m.send(0, f, false, nil, nil)
 }
 
-// OffAir implements mode.OffAir: D-Star never reaches the node's analog
-// radio, nor the radio's audio D-Star (docs/MMDVM-DSTAR.md). Only a D-Star
-// radio (a hat, as coded frames) and the browser's Listen and push-to-talk
-// reach it.
-func (m *Mode) OffAir() bool { return m.d.name == mode.DStar }
+// PlayOnly implements mode.PlayOnly: the node's analog radio plays D-Star,
+// but its audio never goes to D-Star (docs/MMDVM-DSTAR.md). Only a D-Star
+// radio (a hat, as coded frames) and the browser's push-to-talk do.
+func (m *Mode) PlayOnly() bool { return m.d.name == mode.DStar }
+
+// RecvHeadroomDb implements mode.Headroomer: D-Star is decoded
+// mode.ListenHeadroomDb under its level, the other modes at it.
+func (m *Mode) RecvHeadroomDb() float64 {
+	if m.d.name == mode.DStar {
+		return mode.ListenHeadroomDb
+	}
+	return 0
+}
 
 // ReceiveOnly is true while the network's link lets the node receive
 // only (network.ReceiveOnly: a D-Star REF login answered "OKRO"). The
@@ -1593,13 +1601,13 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			m.pushFrame(mode.FrameEvent{Kind: mode.FrameVoice, Call: id,
 				Frame: network.VoiceFrame{Call: id, Seq: f.Seq, Codec: f.Codec, Data: f.Data}})
 		}
-		if f.Codec == network.CodecDStar {
-			// D-Star never reaches the node's analog radio (OffAir,
-			// docs/MMDVM-DSTAR.md), so its audio never goes to Recv. It is
-			// decoded for the browser's Listen, which has no other copy of
-			// it, and only while somebody listens: a decode on an AMBE-3000
-			// chip takes the chip's pin for this mode's timeslot.
-			if tap != nil && want != nil && want() {
+		if f.Codec == network.CodecDStar && tap != nil {
+			// No analog radio plays it (docs/MMDVM-DSTAR.md), so its audio
+			// does not go to Recv. It is decoded for the browser's Listen,
+			// which has no other copy of it, and only while somebody listens:
+			// a decode on an AMBE-3000 chip takes the chip's pin for this
+			// mode's timeslot.
+			if want != nil && want() {
 				select {
 				case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data, tap: true}:
 				default:
@@ -2026,8 +2034,9 @@ func (m *Mode) FrameCodec() (network.Codec, bool) {
 }
 
 // SetListenTap implements mode.ListenTapper: a D-Star call is decoded for
-// the browser's Listen only, as long as want says somebody listens. A radio's
-// raw frames (SetFrames) are not changed.
+// the browser's Listen only, as long as want says somebody listens. With no
+// tap it is decoded to Recv, for the analog radio. A radio's raw frames
+// (SetFrames) are not changed.
 func (m *Mode) SetListenTap(tap func(call uint64, f *audio.Frame), want func() bool) {
 	m.mu.Lock()
 	m.listenTap, m.listenWant = tap, want

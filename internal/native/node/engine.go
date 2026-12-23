@@ -319,6 +319,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	e.sx.modeAGC, e.sx.radioAGC = audio.NewAGC(), audio.NewAGC()
 	e.sx.rxAcc = audio.NewRxAccum()
 	e.sx.rxPL, e.sx.rxDeemph, e.sx.txPre = audio.NewPLFilter(), audio.NewDeemphasisNode(), audio.NewPreemphasisNode()
+	e.sx.txEss = audio.NewDeEsser()
 	e.noteSecrets(cfg)
 	e.log = slog.New(secretLog{next: o.Log.Handler(), secrets: &e.secrets})
 	e.o.Log = e.log
@@ -1065,6 +1066,7 @@ func (e *Engine) resetRadioLocked() {
 	e.sx.netPlaying, e.sx.prebufAt = false, time.Time{}
 	e.sx.netDropped = 0
 	e.sx.modeAGC.Reset()
+	e.sx.txEss.Reset()
 }
 
 // Connect connects the active mode to t (in Split the mode on TS2).

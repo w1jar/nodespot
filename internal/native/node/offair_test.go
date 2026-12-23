@@ -3,6 +3,8 @@ package node
 import (
 	"context"
 	"errors"
+	"math"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,29 +16,43 @@ import (
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
-// offAirFake is a mode off the analog radio's path, as D-Star is
-// (mode.OffAir).
-type offAirFake struct{ *modetest.Fake }
+// playOnlyFake is a mode the radio only plays, as D-Star is (mode.PlayOnly),
+// that decodes under its level (mode.Headroomer) and, with a tap set, for the
+// listeners only (mode.ListenTapper).
+type playOnlyFake struct {
+	*modetest.Fake
+	tapped *atomic.Bool
+}
 
-func (offAirFake) OffAir() bool { return true }
+func (playOnlyFake) PlayOnly() bool          { return true }
+func (playOnlyFake) RecvHeadroomDb() float64 { return mode.ListenHeadroomDb }
+func (f playOnlyFake) SetListenTap(tap func(uint64, *audio.Frame), _ func() bool) {
+	f.tapped.Store(tap != nil)
+}
 
-// offAirRig is an analog rig whose D-Star mode is an offAirFake.
-func offAirRig(t *testing.T) *rig {
+// playOnlyRig is a rig whose D-Star mode is a playOnlyFake, and whether it
+// got a listen tap. set changes the config and the options.
+func playOnlyRig(t *testing.T, set ...func(*Config, *Options)) (*rig, *atomic.Bool) {
 	t.Helper()
 	cfg := quietConfig()
 	cfg.Modes[mode.DStar] = mode.Settings{Values: map[string]string{}}
 	g := &rig{t: t, r: radio.NewFake(), now: t0, fakes: map[string]*modetest.Fake{}}
-	e, err := New(cfg, Options{Radio: g.r, Now: g.clock,
+	tapped := new(atomic.Bool)
+	o := Options{Radio: g.r, Now: g.clock,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			g.mu.Lock()
 			defer g.mu.Unlock()
 			f := modetest.New(n)
 			g.fakes[n] = f
 			if n == mode.DStar {
-				return offAirFake{f}, nil
+				return playOnlyFake{f, tapped}, nil
 			}
 			return f, nil
-		}})
+		}}
+	for _, f := range set {
+		f(cfg, &o)
+	}
+	e, err := New(cfg, o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,49 +61,137 @@ func offAirRig(t *testing.T) *rig {
 	}
 	t.Cleanup(func() { e.Close() })
 	g.e = e
-	return g
+	return g, tapped
 }
 
-// D-Star is never on the analog radio: a reflector call neither keys the
-// transmitter nor plays, and the radio's receiver does not reach the
-// reflector. The test tone is not held back by
-// a D-Star call, which the radio does not carry.
-func TestOffAirModeNotOnAnalogRadio(t *testing.T) {
-	g := offAirRig(t)
+// An analog radio plays D-Star like the other modes: a reflector call keys the
+// transmitter and goes out, Listen hears it from there (no tap), and the test
+// tone waits for it. The radio's receiver does not reach the reflector, nor
+// does the node answer it.
+func TestPlayOnlyModeOnAnalogRadio(t *testing.T) {
+	g, tapped := playOnlyRig(t)
+	if tapped.Load() {
+		t.Fatal("a listen tap on a node with an analog radio: the radio gets nothing to play")
+	}
 	g.sel(mode.DStar, &mode.Target{ID: "REF001 A"})
 	ds := g.fake(mode.DStar)
 	ds.Key("N1CALL", frame(1000), frame(1000), frame(1000), frame(1000))
-	g.step(25)
-	if n := keyings(g.r.PTTLog()); n != 0 || g.r.PTT() {
-		t.Fatalf("a D-Star call keyed the analog transmitter %d times", n)
-	}
-	if n := len(g.r.Played()); n != 0 {
-		t.Fatalf("%d frames of a D-Star call played on the analog radio", n)
-	}
-	if err := g.e.TestTone(time.Second); err != nil {
+	if err := g.e.TestTone(time.Second); !errors.Is(err, ErrToneTalking) {
 		t.Fatalf("test tone during a D-Star call: %v", err)
 	}
-	g.e.StopTestTone()
+	g.step(25)
+	if n := keyings(g.r.PTTLog()); n != 1 || !g.r.PTT() {
+		t.Fatalf("a D-Star call keyed the analog transmitter %d times (keyed %v)", n, g.r.PTT())
+	}
+	loud := 0
+	for _, f := range g.r.Played() {
+		if f[80] != 0 {
+			loud++
+		}
+	}
+	if loud != 4 {
+		t.Fatalf("%d of the 4 frames of a D-Star call played on the analog radio", loud)
+	}
 	ds.Unkey()
-	g.step(5)
+	g.step(200)
+	if g.r.PTT() {
+		t.Fatal("still keyed after the call")
+	}
+	keyed := keyings(g.r.PTTLog())
 	g.r.SetCarrier(true)
-	for range 10 {
-		g.r.Inject(frame(500))
+	for range 100 {
+		g.r.Inject(frame(5000))
 		g.step(1)
 		if st := g.e.Status().Radio; st.RxActive || st.RxNotLinked {
 			t.Fatalf("the analog receiver shows on the tile with D-Star active")
 		}
 	}
 	g.r.SetCarrier(false)
-	g.step(2)
+	g.step(100)
 	if n := len(ds.Sent()); n != 0 {
 		t.Fatalf("%d frames of the analog receiver went to the reflector", n)
 	}
 	if _, _, _, ends := ds.Counts(); ends != 0 {
 		t.Fatalf("the analog receiver ended %d D-Star transmissions", ends)
 	}
-	if g.e.Status().Radio.RxActive {
-		t.Fatalf("the analog receiver shows as D-Star's")
+	if n := keyings(g.r.PTTLog()); n != keyed {
+		t.Fatalf("the node transmitted %d times after a transmission into it", n-keyed)
+	}
+}
+
+// A mode that decodes under its level goes out at the level of the others,
+// a loud call and a quiet one, with the AGC; without it, at the level it has.
+func TestPlayOnlyModeLevels(t *testing.T) {
+	for _, agc := range []bool{true, false} {
+		for _, flat := range []bool{false, true} {
+			for _, in := range []float64{-10, -20, -35} {
+				g, _ := playOnlyRig(t, func(c *Config, _ *Options) {
+					c.Station.Advanced.ModeAGC, c.Station.Advanced.FlatAudio = &agc, &flat
+				})
+				g.sel(mode.DStar, &mode.Target{ID: "REF001 A"})
+				ds := g.fake(mode.DStar)
+				amp := 32768 * math.Sqrt2 * math.Pow(10, (in-mode.ListenHeadroomDb)/20)
+				tone := func(k int) (f audio.Frame) {
+					for i := range f {
+						f[i] = int16(amp * math.Sin(2*math.Pi*1000/8000*float64(k*len(f)+i)))
+					}
+					return f
+				}
+				ds.Key("N1CALL", tone(0), tone(1), tone(2))
+				g.step(1)
+				for k := 3; k < 150; k++ {
+					ds.Deliver(tone(k))
+					g.step(1)
+				}
+				var sum float64
+				played := g.r.Played()
+				for _, f := range played[len(played)-25:] {
+					for _, v := range f {
+						sum += float64(v) * float64(v) / 32768 / 32768
+					}
+				}
+				got := 10 * math.Log10(sum/(25*audio.FrameSamples)+1e-12)
+				want := in
+				if agc {
+					want = TargetToRadioDb
+				} else if flat {
+					continue // the pre-emphasis changes the level
+				}
+				if math.Abs(got-want) > 1 {
+					t.Errorf("AGC %v, flat audio %v: a call at %v plays at %.1f, want %v", agc, flat, in, got, want)
+				}
+			}
+		}
+	}
+}
+
+// With no analog radio (none at all, or an MMDVM hat of another mode, even if
+// its frames got to Recv) a D-Star call is for Listen alone: a tap is set, and
+// nothing keys or plays.
+func TestPlayOnlyModeWithoutAnalogRadio(t *testing.T) {
+	hat := func(c *Config, o *Options) {
+		mc := &MMDVMConfig{RXFreqHz: 441000000, TXFreqHz: 446000000}
+		c.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
+		iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
+		o.RadioInfo = radio.Info{Interface: iface, Present: true}
+		o.Modem, o.ModemConfig, o.RF = &testModem{st: radio.ModemStatus{Open: true}}, mc.ResolvedFor(c.Station), &slotRF{slots: []int{1, 2}}
+	}
+	for name, set := range map[string]func(*Config, *Options){
+		"DMR hat":  hat,
+		"no radio": func(_ *Config, o *Options) { o.RadioAbsent = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			g, tapped := playOnlyRig(t, set)
+			if !tapped.Load() {
+				t.Fatal("no listen tap")
+			}
+			g.sel(mode.DStar, &mode.Target{ID: "REF001 A"})
+			g.fake(mode.DStar).Key("N1CALL", frame(1000), frame(1000), frame(1000), frame(1000))
+			g.step(25)
+			if n := keyings(g.r.PTTLog()); n != 0 || g.r.PTT() || len(g.r.Played()) != 0 {
+				t.Fatalf("a D-Star call keyed %d times and played %d frames", n, len(g.r.Played()))
+			}
+		})
 	}
 }
 

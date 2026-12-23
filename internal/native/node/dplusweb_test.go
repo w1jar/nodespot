@@ -128,8 +128,9 @@ func dplusRig(t *testing.T, answer string, chip bool) (*rig, *webREF, *emu.Chip)
 }
 
 // dplusRigTuned is dplusRig without waiting for the link, the D-Star
-// network's options set from opts.
-func dplusRigTuned(t *testing.T, answer string, chip bool, opts map[string]string) (*rig, *webREF, *emu.Chip) {
+// network's options set from opts. The node has no analog radio, unless set
+// says so.
+func dplusRigTuned(t *testing.T, answer string, chip bool, opts map[string]string, set ...func(*Options)) (*rig, *webREF, *emu.Chip) {
 	t.Helper()
 	var hw vocoder.AMBE
 	var c *emu.Chip
@@ -156,7 +157,7 @@ func dplusRigTuned(t *testing.T, answer string, chip bool, opts map[string]strin
 	cfg := quietConfig()
 	cfg.Modes[mode.DStar] = mode.Settings{Values: map[string]string{}}
 	g := &rig{t: t, r: radio.NewFake(), now: t0, fakes: map[string]*modetest.Fake{}}
-	e, err := New(cfg, Options{Radio: g.r, Now: g.clock,
+	o := Options{Radio: g.r, RadioAbsent: true, Now: g.clock,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			if n != mode.DStar {
 				g.mu.Lock()
@@ -180,7 +181,11 @@ func dplusRigTuned(t *testing.T, answer string, chip bool, opts map[string]strin
 				},
 				RxSilence: 80 * time.Millisecond, TxTimeout: time.Hour, Tick: 5 * time.Millisecond,
 			})
-		}})
+		}}
+	for _, f := range set {
+		f(&o)
+	}
+	e, err := New(cfg, o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,6 +247,32 @@ func TestDPlusListenModuleC(t *testing.T) {
 	}
 	if n := chip.Decodes.Load(); n == 0 {
 		t.Fatal("module C not decoded")
+	}
+}
+
+// On a node with an analog radio a reflector call plays on it, decoded by the
+// chip or in software, with nobody listening; another module's does not.
+func TestDPlusPlaysOnAnalogRadio(t *testing.T) {
+	for name, withChip := range map[string]bool{"chip": true, "software": false} {
+		t.Run(name, func(t *testing.T) {
+			g, r, _ := dplusRigTuned(t, "OKRW", withChip, nil, func(o *Options) { o.RadioAbsent = false })
+			waitFor(t, func() bool { return r.loggedIn() && g.e.dstarState() == mode.StateConnected })
+			run := func() (played int) {
+				for range 100 {
+					time.Sleep(5 * time.Millisecond)
+					g.step(1)
+				}
+				return len(g.r.Played())
+			}
+			r.call('B', 0x0B01, 30)
+			if n := run(); n != 0 || keyings(g.r.PTTLog()) != 0 {
+				t.Fatalf("module B: %d frames played", n)
+			}
+			r.call('C', 0x0C01, 30)
+			if n := run(); n < 30 || keyings(g.r.PTTLog()) != 1 {
+				t.Fatalf("module C: %d frames played, keyed %d times", n, keyings(g.r.PTTLog()))
+			}
+		})
 	}
 }
 

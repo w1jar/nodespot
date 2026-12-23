@@ -8,9 +8,9 @@ import (
 )
 
 // modeTap is the browser's Listen of a mode that decodes its calls for the
-// listeners only (mode.ListenTapper: D-Star,
-// docs/MMDVM-DSTAR.md), on a D-Star hat, a DMR hat or an analog radio alike:
-// its audio is never the radio's. (On a D-Star hat the hat's leveler, which
+// listeners only (mode.ListenTapper: D-Star, docs/MMDVM-DSTAR.md), on a hat of
+// any mode or with no radio: its audio is never the radio's. (An analog radio
+// plays D-Star, and Listen hears that. On a D-Star hat the hat's leveler, which
 // decodes DMR, YSF, NXDN and P25 calls for Listen, does not run.) The audio never
 // goes through Step: there it would be audio for an analog radio to transmit.
 // It is paced like the leveler's (listenpace.go), on the clock: the
@@ -65,13 +65,14 @@ func (s *tapSound) Process(call uint64, f *audio.Frame, emph bool) {
 }
 
 // setListenTap gives in's mode, if it can decode for the listeners, the
-// engine's listen tap. The audio is tagged with the slot the mode is
-// selected on (listenTagOf: the TS1 or TS2 tile in Split, else the one
+// engine's listen tap, except on a node with an analog radio, which plays the
+// mode's calls (Step) and Listen with it. The audio is tagged with the slot
+// the mode is selected on (listenTagOf: the TS1 or TS2 tile in Split, else the one
 // tile, tag 0), read at each frame, as the mode can move between slots.
 // Called from build.
 func (e *Engine) setListenTap(in *instance) {
 	t, ok := in.m.(mode.ListenTapper)
-	if !ok {
+	if !ok || e.analogRadio() {
 		return
 	}
 	p, snd := e.tap.pace, newTapSound()
