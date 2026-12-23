@@ -140,3 +140,20 @@ export function mergeHeard(recent: NowCall[] | undefined, heard: Heard[] | undef
   const all = [...callItems(recent, slotsOf), ...heardItems(heard, slotsOf)].filter((r) => !keep?.size || keep.has(r.modeName)).sort((a, b) => b.at - a.at);
   return collapseHeard(dedupeHeard(all)).slice(0, limit);
 }
+
+/** Lower case without accents, so "sao" finds "São Paulo". */
+const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** The rows matching the Last heard search box: every word of `text` has to be in the row, each in any field; blank text keeps every row.
+ * A DMR ID matches only from its start and only for a word of 6 or more digits, so a talkgroup search ("91", "3100") does not turn up
+ * unrelated IDs; for the same reason the callsign cell and the tooltip are not searched (they can read "ID 1234567"). */
+export function searchHeard(rows: HeardItem[], text: string): HeardItem[] {
+  const words = fold(text).split(/\s+/).filter(Boolean);
+  if (!words.length) return rows;
+  return rows.filter((r) => {
+    const c = r.caller;
+    // One line per field, so a word cannot match across two. Of the raw mode name only the part before ':' ("dmr:k3x9a2" has a random key).
+    const hay = fold([c.call, c.node, r.person, c.name, c.place, r.target, c.targetName, r.mode, r.modeName.split(':')[0]].map((x) => x ?? '').join('\n'));
+    return words.every((w) => hay.includes(w) || (/^\d{6,}$/.test(w) && !!c.dmrId?.startsWith(w)));
+  });
+}

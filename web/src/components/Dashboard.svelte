@@ -9,7 +9,7 @@
   import { isDismissed, loadDismissed, saveDismissed, withDismissed } from '../lib/dismissed';
   import { hasSlots, modeTitle } from '../lib/modes';
   import { regAlertText, refusedAlertText } from '../lib/dashboard';
-  import { mergeHeard } from '../lib/lastheard';
+  import { mergeHeard, searchHeard } from '../lib/lastheard';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
   import { slotUi } from '../lib/slotactions.svelte';
   import { trackVocoder } from '../lib/vocoder.svelte';
@@ -36,8 +36,14 @@
   const HEARD_PAGE = 25;
   let heardShown = $state(HEARD_PAGE);
   const heardRows = $derived(mergeHeard(app.nowcalling?.recent, app.heard, Infinity, (k) => hasSlots(app.modes.find((m) => m.name === k)), heardAll ? undefined : activeModes));
-  const feed = $derived(heardRows.slice(0, heardShown));
-  const heardMore = $derived(heardRows.length > heardShown);
+  // The search box: not remembered. It looks through every row the list could show, not only the pages already opened.
+  let heardQuery = $state('');
+  const heardFound = $derived(searchHeard(heardRows, heardQuery));
+  const feed = $derived(heardFound.slice(0, heardShown));
+  const heardMore = $derived(heardFound.length > heardShown);
+  const heardSearching = $derived(!!heardQuery.trim());
+  // Shown once any mode has a heard call, and kept while it holds text so it never goes away under the typing.
+  const heardSearch = $derived(!!app.heard?.length || !!app.nowcalling?.recent?.length || heardQuery !== '');
   const heardChoice = (v: boolean) => { heardAll = v; saveHeardAll(v); heardShown = HEARD_PAGE; };
   $effect(() => trackVocoder());
 
@@ -129,8 +135,12 @@
     </section>
 
     <section aria-label="Last heard" class="pt-1">
-      <div class="mb-0.5 flex items-center justify-between gap-2">
-        <h2 class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Last heard</h2>
+      <div class="mb-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+        <h2 class="mr-auto text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Last heard</h2>
+        {#if heardSearch}
+          <!-- Its own line on a phone, at 16px so that iOS does not zoom in on it. -->
+          <input type="search" class="input order-last min-h-11 text-base sm:order-none sm:min-h-7 sm:w-48 sm:py-0.5 sm:text-sm" aria-label="Search last heard" placeholder="Search" data-testid="heard-search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" bind:value={heardQuery} oninput={() => { heardShown = HEARD_PAGE; }} />
+        {/if}
         {#if app.modes.length > 1}
           <div class="flex gap-2 text-[11px] text-muted" role="group" aria-label="Last heard modes">
             <button type="button" class="px-1 {heardAll ? 'hover:text-fg' : 'font-semibold text-fg underline underline-offset-2'}" aria-pressed={!heardAll} data-testid="heard-filter-active" onclick={() => heardChoice(false)}>Active mode</button>
@@ -138,7 +148,16 @@
           </div>
         {/if}
       </div>
-      {#if feed.length === 0}
+      {#if feed.length === 0 && heardSearching}
+        <p class="py-4 text-sm text-muted" data-testid="activity-empty">
+          {#if !heardAll && activeModes.length > 0 && app.modes.length > 1}
+            No match on the active {activeModes.length > 1 ? 'modes' : 'mode'}.
+            <button type="button" class="px-1 py-1 font-semibold text-fg underline underline-offset-2" data-testid="heard-search-all" onclick={() => heardChoice(true)}>Search all modes</button>
+          {:else}
+            No match.
+          {/if}
+        </p>
+      {:else if feed.length === 0}
         <p class="py-4 text-sm text-muted" data-testid="activity-empty">{heardAll || activeModes.length === 0 ? 'Nothing heard yet.' : 'Nothing heard on the active mode yet.'}</p>
       {:else}
         <HeardList rows={feed} testid="activity" tag={hatSplit} />
