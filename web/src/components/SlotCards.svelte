@@ -48,7 +48,6 @@
   import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
   import { releaseAfterPointer } from '../lib/focusmode';
   import EchoCodec from './EchoCodec.svelte';
-  import DStarRecord from './DStarRecord.svelte';
   import Mic from '@lucide/svelte/icons/mic';
   import MicOff from '@lucide/svelte/icons/mic-off';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -411,7 +410,6 @@
       <button type="button" class="flex min-h-12 w-full items-center justify-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:w-auto sm:shrink-0" aria-haspopup="dialog" data-testid="slot-more" aria-label="Connect{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><Plug size={16} aria-hidden="true" />Connect</button>
     </div>
     {/if}
-    {#if c.mode === 'dstar'}<DStarRecord />{/if}
   </article>
   {/each}
 </div>
