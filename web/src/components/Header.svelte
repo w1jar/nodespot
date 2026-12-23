@@ -5,6 +5,7 @@
   import { theme, cycleTheme } from '../lib/theme.svelte';
   import { auto, setArmPtt, setAuto } from '../lib/listen.svelte';
   import { releaseAfterPointer } from '../lib/focusmode';
+  import { clickOutside } from '../lib/outsideclick';
   import Headphones from '@lucide/svelte/icons/headphones';
   import Mic from '@lucide/svelte/icons/mic';
   import Logo from './Logo.svelte';
@@ -62,7 +63,7 @@
   const themeLabel = $derived(`Theme: ${theme.value}. Switch to ${nextTheme}.`);
 </script>
 
-<svelte:window onclick={(e) => { if (menu && !(e.target as HTMLElement).closest('[data-usermenu]')) menu = false; }} onkeydown={onKey} />
+<svelte:window onclick={(e) => { if (menu && clickOutside(e, (t) => !(t as HTMLElement).closest?.('[data-usermenu]'))) menu = false; }} onkeydown={onKey} />
 
 {#if open}
   <div class="fixed inset-0 z-20 cursor-pointer bg-black/50 xl:hidden" aria-hidden="true" onclick={() => (open = false)} transition:fade={{ duration: dur() }}></div>

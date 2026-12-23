@@ -4,6 +4,7 @@
   import { app, clock } from '../lib/store.svelte';
   import { startQso } from '../lib/qso.svelte';
   import { callSheet, closeCaller } from '../lib/callsheet.svelte';
+  import { clickOutside } from '../lib/outsideclick';
   import { callerLinks, callerRows, callerTitle } from '../lib/nowcalling';
   import X from '@lucide/svelte/icons/x';
   import History from '@lucide/svelte/icons/history';
@@ -26,7 +27,7 @@
   });
 </script>
 
-<dialog bind:this={dlg} onclose={closeCaller} onclick={(e) => { if (e.target === dlg) closeCaller(); }}
+<dialog bind:this={dlg} onclose={closeCaller} onclick={(e) => { if (clickOutside(e, (t) => t === dlg)) closeCaller(); }}
   aria-labelledby="nc-title"
   class="nc-sheet m-auto w-[calc(100%-1.5rem)] max-w-md rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/50 max-sm:mb-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
   {#if c}
