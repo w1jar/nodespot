@@ -380,13 +380,15 @@ type BackgroundStatus struct {
 
 // ModeInfo describes one mode for the settings UI.
 type ModeInfo struct {
-	Name        string       `json:"name"`
-	Title       string       `json:"title"`
-	TargetLabel string       `json:"targetLabel,omitempty"`
-	TargetHelp  string       `json:"targetHelp,omitempty"`
-	NeedsHost   bool         `json:"needsHost,omitempty"`
-	NeedsAmbe   bool         `json:"needsAmbe,omitempty"` // needs the software AMBE vocoder
-	Fields      []mode.Field `json:"fields"`
+	Name        string `json:"name"`
+	Title       string `json:"title"`
+	TargetLabel string `json:"targetLabel,omitempty"`
+	TargetHelp  string `json:"targetHelp,omitempty"`
+	NeedsHost   bool   `json:"needsHost,omitempty"`
+	NeedsAmbe   bool   `json:"needsAmbe,omitempty"` // needs the software AMBE vocoder
+	// Experimental: the UI marks the mode as such (D-Star).
+	Experimental bool         `json:"experimental,omitempty"`
+	Fields       []mode.Field `json:"fields"`
 	// Base is the kind of mode: the name itself, except for a DMR+
 	// connection, whose base is "dmr" (see mode.BaseOf).
 	Base string `json:"base"`
@@ -499,7 +501,7 @@ func (e *Engine) Modes() []ModeInfo {
 		red, set := sp.Redact(shown)
 		mi := ModeInfo{
 			Name: sp.Name, Title: sp.Title, Base: mode.BaseOf(sp.Name), Conn: connInfo(cfg, sp.Name), TargetLabel: sp.TargetLabel,
-			TargetHelp: sp.TargetHelp, NeedsHost: sp.NeedsHost, NeedsAmbe: sp.AMBENeeded(s), Fields: sp.Fields,
+			TargetHelp: sp.TargetHelp, NeedsHost: sp.NeedsHost, NeedsAmbe: sp.AMBENeeded(s), Experimental: sp.Experimental, Fields: sp.Fields,
 			Settings: red, SecretsSet: set, Saved: ok, Error: errs[sp.Name],
 			Last: cloneTarget(tunes[sp.Name].Target), LastSlots: lastSlotsOf(tunes[sp.Name]),
 			Unlinked: tunes[sp.Name].Unlinked, OffSlots: append([]int(nil), tunes[sp.Name].Off...),

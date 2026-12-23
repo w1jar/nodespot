@@ -44,6 +44,8 @@ type Encoder struct {
 	dcRmvMem      int32
 	fftBuf        [2 * fftLength]int16 // Cmplx16 fft_buf[FFTLENGTH], interleaved
 	peLpfMem      [peLpfOrd]int16
+
+	mbe mbeState // Analyze and Estimate only (mbe.go)
 }
 
 // NewEncoder returns an Encoder in the reference's initial state
@@ -88,6 +90,16 @@ func (e *Encoder) Encode(pcm *[160]int16) [11]byte {
 // instead of packed bytes.
 func (e *Encoder) EncodeVectors(pcm *[160]int16, fv *[8]int16) {
 	p := &e.param
+	e.analyze(pcm)
+	e.vUvDet(p, e.fftBuf[:])
+	e.saEncode(p)
+	encodeFrameVector(p, fv)
+}
+
+// analyze is the first half of imbe_vocoder::encode: it filters the frame,
+// leaves its spectrum in fftBuf and finds its pitch.
+func (e *Encoder) analyze(pcm *[160]int16) {
+	p := &e.param
 
 	copy(e.pitchEstBuf[:pitchEstBufSize-frameLen], e.pitchEstBuf[frameLen:])
 	copy(e.pitchRefBuf[:pitchEstBufSize-frameLen], e.pitchRefBuf[frameLen:])
@@ -124,9 +136,6 @@ func (e *Encoder) EncodeVectors(pcm *[160]int16, fv *[8]int16) {
 	fft(fb[:], fftLength, 1)
 
 	pitchRef(p, fb[:])
-	e.vUvDet(p, fb[:])
-	e.saEncode(p)
-	encodeFrameVector(p, fv)
 }
 
 // Decoder is a stateful IMBE decoder (the decoder half of imbe_vocoder).

@@ -113,7 +113,7 @@ type SlotBlockedError struct{ Msg string }
 func (e *SlotBlockedError) Error() string { return e.Msg }
 
 // ListenTapper is a FrameMode that decodes its calls for the browser's Listen
-// only: D-Star on an AMBE-3000 chip, whose audio never reaches the node's
+// only: D-Star, whose audio never reaches the node's
 // analog radio (OffAir), and whose radio side, when a D-Star hat plays the
 // frames, has no decoded copy to tap (the hat's leveler decodes only DMR, YSF
 // and NXDN). The decoded audio never goes to Recv, which is what an analog

@@ -58,6 +58,19 @@ License: ISC
 Comment: npm package @lucide/svelte in the web UI bundle. Full text:
  THIRD-PARTY-NOTICES.
 
+Files: usr/libexec/nodespot/nodespot-node
+Copyright: 2010 mbelib Author
+           2010 DSD Author
+License: ISC
+Comment: D-Star vocoder codebooks and voice interleaving
+ (internal/dv/ambe2400). Full texts: THIRD-PARTY-NOTICES.
+
+Files: usr/libexec/nodespot/nodespot-node
+Copyright: 2026 lyra XE1POC
+License: GPL-3.0+
+Comment: parts of the D-Star vocoder (internal/dv/ambe2400), from
+ https://github.com/donttellmeimcute/dm32-nxdn-p25. See THIRD-PARTY-NOTICES.
+
 Files: usr/libexec/nodespot/nodespot-dv
 Copyright: David Rowe and the other Codec2 contributors
 License: GPL-3.0+

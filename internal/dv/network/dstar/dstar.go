@@ -5,9 +5,8 @@
 // (port 30051) or DPlus (REF reflectors, port 20001). Packet layouts are in
 // package internal/dv/dstar.
 //
-// The network carries D-Star frames (network.CodecDStar) as they are, with
-// no vocoder: it is only useful with a D-Star radio (an MMDVM modem in the
-// D-Star hat mode). It has not been tried against a real reflector yet.
+// The network carries D-Star frames (network.CodecDStar) as they are; the
+// mode codes them (internal/native/mode/dv). It has not been tried against a real reflector yet.
 //
 // # Link state machine
 //

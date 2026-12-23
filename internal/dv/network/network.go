@@ -21,10 +21,9 @@ const (
 	CodecAMBE Codec = iota
 	CodecIMBE
 	CodecC2 // Codec2 3200, 8 bytes per frame (M17)
-	// CodecDStar is a D-Star voice frame, 12 bytes: 9 bytes of AMBE (the
-	// older AMBE 2020 codec, which no vocoder of the node speaks) and 3 bytes
-	// of slow data, as on the air. It is only passed between a D-Star radio
-	// and a D-Star network, never decoded.
+	// CodecDStar is a D-Star voice frame, 12 bytes: 9 bytes of AMBE (not
+	// AMBE+2: vocoder.DStar, vocoder.DStarCodec) and 3 bytes of slow data, as
+	// on the air.
 	CodecDStar
 )
 

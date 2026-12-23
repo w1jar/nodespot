@@ -77,16 +77,17 @@ const (
 
 // def is one DV mode.
 type def struct {
-	name, title string
-	ctlMode     string
-	login       bool // logs in to a master (DMR networks)
-	target      targetKind
-	needsHost   bool // a target must resolve to a host (P25)
-	ambe        bool // the network carries AMBE voice, so the software AMBE vocoder is needed
-	label, help string
-	fields      []mode.Field
-	legacy      []string // setting keys of older configs, ignored (see mode.Spec.Legacy)
-	check       func(mode.Settings) error
+	name, title  string
+	ctlMode      string
+	login        bool // logs in to a master (DMR networks)
+	target       targetKind
+	needsHost    bool // a target must resolve to a host (P25)
+	ambe         bool // the network carries AMBE voice, so the software AMBE vocoder is needed
+	label, help  string
+	experimental bool // the UI says so
+	fields       []mode.Field
+	legacy       []string // setting keys of older configs, ignored (see mode.Spec.Legacy)
+	check        func(mode.Settings) error
 }
 
 var dmrIDField = mode.Field{Key: KeyDMRID, Label: "DMR ID", Kind: mode.FieldNumber, Required: true,
@@ -361,11 +362,10 @@ var defs = []def{
 		legacy: []string{KeyAddress},
 	},
 	{
-		// D-Star passes the radio's frames through as they are: there is no
-		// software D-Star vocoder, so without an AMBE-3000 chip it works
-		// only with a D-Star hat and only between the radio and the
-		// reflector. With a chip the browser's Listen and PTT work too.
-		name: mode.DStar, title: "D-Star", ctlMode: ctl.ModeDStar, target: targetDStar, needsHost: true,
+		// D-Star is heard and talked on in the browser (Listen, PTT), coded
+		// by an AMBE-3000 chip or the software vocoder. Frames of a radio on
+		// a D-Star hat pass through as they are.
+		experimental: true, name: mode.DStar, title: "D-Star", ctlMode: ctl.ModeDStar, target: targetDStar, needsHost: true,
 		label: "Reflector", help: `A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.`,
 		fields: []mode.Field{
 			callsignField(true),
@@ -396,7 +396,7 @@ func (d def) specAs(id, title string) mode.Spec {
 	d.name = id
 	return mode.Spec{
 		Name: id, Title: title, TargetLabel: d.label, TargetHelp: d.help,
-		Fields: d.fields, Legacy: d.legacies(), NeedsHost: d.needsHost || d.target == targetReflector, NeedsAMBE: d.ambe,
+		Fields: d.fields, Legacy: d.legacies(), NeedsHost: d.needsHost || d.target == targetReflector, NeedsAMBE: d.ambe, Experimental: d.experimental,
 		Validate: func(s mode.Settings) error { return d.validate(s) },
 		Compat:   d.compat(), Needs: d.needs, Warn: d.warn, Normalize: d.normalize(),
 		New: func(env mode.Env, s mode.Settings) (mode.Mode, error) {

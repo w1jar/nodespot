@@ -92,7 +92,7 @@
       {@const title = modeTitle(m.name, app.modes)}
       {@const c = modeChipState(m, split, node)}
       <div class="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-1 text-sm font-semibold text-fg" data-testid="mode-row" data-mode={m.name}>
-        <span class="size-2 shrink-0 rounded-full {MODE_DOT[c.tone]}" aria-hidden="true"></span><span class="truncate">{title}</span>
+        <span class="size-2 shrink-0 rounded-full {MODE_DOT[c.tone]}" aria-hidden="true"></span><span class="truncate">{title}</span>{#if m.experimental}<span class="badge" data-testid="experimental-badge">Experimental</span>{/if}
       </div>
       <button type="button" class="grid size-11 shrink-0 place-items-center rounded text-muted hover:bg-fg/5 hover:text-fg" aria-label="{title} settings" title="{title} settings" data-testid="mode-gear" data-mode={m.name} onclick={() => openModeSettings(m.name)}><SettingsIcon size={16} aria-hidden="true" /></button>
       <button type="button" class="grid size-11 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger" disabled={busy} data-testid="mode-remove" aria-label="Remove {title}" title="Remove {title}" onclick={() => askRemove(m.name)}><X size={16} aria-hidden="true" /></button>

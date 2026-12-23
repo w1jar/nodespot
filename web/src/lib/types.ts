@@ -283,6 +283,8 @@ export interface ModeInfo {
   name: string; title: string; targetLabel?: string; targetHelp?: string; needsHost?: boolean;
   /** The mode's voice is AMBE: it needs the software AMBE vocoder (see Vocoder). */
   needsAmbe?: boolean;
+  /** The mode is marked Experimental (D-Star). */
+  experimental?: boolean;
   /** The BrandMeister mode's connection: "homebrew" or the other one. Only the BrandMeister mode has it. */
   connection?: string;
   /** The kind of mode: "dmr" for every DMR+ connection, else the name itself. */

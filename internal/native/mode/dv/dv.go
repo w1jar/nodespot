@@ -52,6 +52,7 @@ type Options struct {
 	AMBE      vocoder.AMBE
 	NewIMBE   func() vocoder.IMBE
 	NewCodec2 func() vocoder.Codec2
+	NewDStar  func() vocoder.DStarCodec // used without an AMBE-3000 chip
 	RxSilence time.Duration
 	TxTimeout time.Duration
 	LoginWait time.Duration
@@ -329,6 +330,9 @@ func New(name string, env mode.Env, s mode.Settings, opt Options) (*Mode, error)
 	if opt.NewCodec2 == nil {
 		opt.NewCodec2 = func() vocoder.Codec2 { return vocoder.NewCodec2() }
 	}
+	if opt.NewDStar == nil {
+		opt.NewDStar = func() vocoder.DStarCodec { return vocoder.NewAMBE2400() }
+	}
 	if opt.RxSilence <= 0 {
 		opt.RxSilence = DefaultRxSilence
 	}
@@ -391,16 +395,6 @@ func (m *Mode) dstarVocoder() vocoder.AMBE {
 	return nil
 }
 
-// codesLocked reports whether the mode can code c to and from audio: D-Star
-// only with an AMBE-3000 chip. Called with mu.
-func (m *Mode) codesLocked(c network.Codec) bool {
-	if c == network.CodecDStar {
-		_, ok := m.ambe.(vocoder.DStar)
-		return ok
-	}
-	return hasVocoder(c)
-}
-
 // Start builds a fresh network client and runs it. A DMR network logs in
 // to its master; the others wait for a target.
 func (m *Mode) Start(context.Context) error {
@@ -443,8 +437,8 @@ func (m *Mode) Start(context.Context) error {
 	case network.CodecAMBE:
 		m.ambe = m.vocoder()
 	case network.CodecDStar:
-		// Only an AMBE-3000 chip codes D-Star: without one the mode passes
-		// the radio's frames and nothing else.
+		// Nil without an AMBE-3000 chip: the software vocoder (dstarState)
+		// codes then.
 		m.ambe = m.dstarVocoder()
 	}
 	// The goroutines keep their own copy of the vocoder: Stop clears the
@@ -882,13 +876,6 @@ func (m *Mode) Send(f audio.Frame) {
 // reach it.
 func (m *Mode) OffAir() bool { return m.d.name == mode.DStar }
 
-// CanCode reports whether the mode can code the browser's audio for its
-// network: D-Star only with an AMBE-3000 chip (the software vocoder codes no
-// D-Star), every other mode always (a vocoder that is down is VocoderDown).
-func (m *Mode) CanCode() bool {
-	return m.d.name != mode.DStar || m.dstarVocoder() != nil
-}
-
 // ReceiveOnly is true while the network's link lets the node receive
 // only (network.ReceiveOnly: a D-Star REF login answered "OKRO"). The
 // browser's push-to-talk is refused then.
@@ -990,7 +977,7 @@ func (m *Mode) EndSlotTx() {
 
 // VocoderDown reports whether the mode codes AMBE (or D-Star on a chip) and
 // its vocoder is down (it stopped answering): a transmission would carry no
-// speech.
+// speech. The software D-Star vocoder is never down.
 func (m *Mode) VocoderDown() bool {
 	m.mu.Lock()
 	n, ambe := m.n, m.ambe
@@ -1009,8 +996,7 @@ func (m *Mode) VocoderDown() bool {
 func (m *Mode) send(want int, f audio.Frame, web bool, keyed *uint64, dest *mode.Target) bool {
 	m.mu.Lock()
 	n := m.n
-	if n != nil && !m.codesLocked(n.Codec()) {
-		// D-Star without a chip: no vocoder, so the node's own audio cannot go out.
+	if n != nil && !hasVocoder(n.Codec()) {
 		m.mu.Unlock()
 		return true
 	}
@@ -1170,6 +1156,7 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 	defer m.wg.Done()
 	im := &imbeState{newf: m.opt.NewIMBE}
 	c2 := &c2State{newf: m.opt.NewCodec2}
+	soft := &dstarState{newf: m.opt.NewDStar}
 	var failed uint64            // a call that failed to start, was refused or lost its vocoder: its frames are dropped
 	var held *network.CallHeader // the header of a call that has no frame coded yet
 	var keyed keyedOn            // the call's link session
@@ -1246,7 +1233,8 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 			case j.codec == network.CodecDStar:
 				ds, ok := ambe.(vocoder.DStar)
 				if !ok {
-					continue // without a chip nothing encodes D-Star
+					f.Data = dstarFrame(soft.encode(j.call, &pcm), nil)
+					break
 				}
 				b, err := ds.EncodeDStar(ctx, &pcm)
 				if refusal(err) {
@@ -1439,6 +1427,7 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 	defer m.wg.Done()
 	im := &imbeState{newf: m.opt.NewIMBE}
 	c2 := &c2State{newf: m.opt.NewCodec2}
+	soft := &dstarState{newf: m.opt.NewDStar}
 	for {
 		select {
 		case <-ctx.Done():
@@ -1455,11 +1444,16 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 				copy(b[:], j.data)
 				pcm = c2.decode(j.call, &b)
 			case network.CodecDStar:
-				ds, ok := ambe.(vocoder.DStar)
-				if !ok || len(j.data) < vocoder.DStarBytes {
+				if len(j.data) < vocoder.DStarBytes {
 					continue
 				}
-				p, err := ds.DecodeDStar(ctx, [vocoder.DStarBytes]byte(j.data[:vocoder.DStarBytes]))
+				b := [vocoder.DStarBytes]byte(j.data)
+				ds, ok := ambe.(vocoder.DStar)
+				if !ok {
+					pcm = soft.decode(j.call, &b)
+					break
+				}
+				p, err := ds.DecodeDStar(ctx, b)
 				if err != nil && !errors.Is(err, vocoder.ErrTimeout) { // a timed out frame plays as silence
 					continue
 				}
@@ -1560,7 +1554,6 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			id = m.rx[k].id
 		}
 		frames, muted := m.frames, m.muted
-		codes := m.codesLocked(f.Codec)
 		tap, want := m.listenTap, m.listenWant
 		m.mu.Unlock()
 		if !ok || muted || codecLen(f.Codec) == 0 || len(f.Data) != codecLen(f.Codec) {
@@ -1573,11 +1566,11 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		}
 		if f.Codec == network.CodecDStar {
 			// D-Star never reaches the node's analog radio (OffAir,
-			// docs/MMDVM-DSTAR.md), so its audio never goes to Recv. With a
-			// chip it is decoded for the browser's Listen, which has no other
-			// copy of it, and only while somebody listens: a decode takes the
-			// chip's pin for this mode's timeslot.
-			if codes && tap != nil && want != nil && want() {
+			// docs/MMDVM-DSTAR.md), so its audio never goes to Recv. It is
+			// decoded for the browser's Listen, which has no other copy of
+			// it, and only while somebody listens: a decode on an AMBE-3000
+			// chip takes the chip's pin for this mode's timeslot.
+			if tap != nil && want != nil && want() {
 				select {
 				case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data, tap: true}:
 				default:
@@ -1585,7 +1578,7 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			}
 			return
 		}
-		if frames || !codes {
+		if frames {
 			return // the other codecs on a radio are heard through the hat's leveler
 		}
 		select {
@@ -2003,9 +1996,9 @@ func (m *Mode) FrameCodec() (network.Codec, bool) {
 	return m.n.Codec(), true
 }
 
-// SetListenTap implements mode.ListenTapper: a call the chip codes (D-Star)
-// is decoded for the browser's Listen only, as long as want says somebody
-// listens. A radio's raw frames (SetFrames) are not changed.
+// SetListenTap implements mode.ListenTapper: a D-Star call is decoded for
+// the browser's Listen only, as long as want says somebody listens. A radio's
+// raw frames (SetFrames) are not changed.
 func (m *Mode) SetListenTap(tap func(call uint64, f *audio.Frame), want func() bool) {
 	m.mu.Lock()
 	m.listenTap, m.listenWant = tap, want

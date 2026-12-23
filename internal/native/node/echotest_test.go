@@ -304,3 +304,17 @@ func TestEchoTestRecordsWebPTT(t *testing.T) {
 		t.Fatalf("%d loud frames in Listen, want about 72", n)
 	}
 }
+
+// The mode list marks D-Star, and nothing else, as experimental.
+func TestModesExperimental(t *testing.T) {
+	seen := false
+	for _, mi := range newEchoRig(t, nil).e.Modes() {
+		if mi.Experimental != (mi.Name == mode.DStar) {
+			t.Errorf("%s: experimental %v", mi.Name, mi.Experimental)
+		}
+		seen = seen || mi.Name == mode.DStar
+	}
+	if !seen {
+		t.Error("no D-Star in the mode list")
+	}
+}
