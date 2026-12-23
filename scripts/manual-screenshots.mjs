@@ -9,7 +9,7 @@
 //   node scripts/manual-screenshots.mjs beacon   (only the Beacon tuner picture: mode-beacon)
 //   node scripts/manual-screenshots.mjs refused  (only the "node refused the link" Dashboard warning: dashboard-refused)
 //   node scripts/manual-screenshots.mjs parrot   (only the Parrot tile: mode-parrot)
-//   node scripts/manual-screenshots.mjs rxtune   (only the receive tuner: mmdvm-rxtune)
+//   node scripts/manual-screenshots.mjs hat      (only the MMDVM hat pictures: mmdvm-hat, mmdvm-modem, mmdvm-rxtune)
 //   node scripts/manual-screenshots.mjs ber      (only the live BER on the tile: mmdvm-ber)
 //   node scripts/manual-screenshots.mjs linkdown (only the IPSC3 tile: ipsc3-linkup, ipsc3-linkdown)
 //   node scripts/manual-screenshots.mjs v1717    (only the 1.7.17 pictures: display-card, nextion-pages, modes-add, connection-ipsc3, radio-interface)
@@ -103,6 +103,25 @@ async function go(page, base, hash, wait = 1800) {
   await page.goto(base + '#' + hash); await sleep(wait);
 }
 const section = (page, label) => page.locator(`section[aria-label="${label}"]`).first();
+
+/** The MMDVM hat pictures (MOCK_HAT=1): the Channel card, the modem card, then the receive tuner: Start, confirm, wait for the
+ *  mock search to finish (about 25 s), and its box with the chart and the suggestion. */
+async function hatPictures(browser) {
+  const sx = await mock({ MOCK_HAT: '1' }); servers.push(sx);
+  const p = await newPage(browser, sx.url);
+  await sleep(1200); await login(p);
+  await go(p, sx.url, '/settings/station/radio', 2500);
+  await p.waitForSelector('[data-testid=rxtune-start]', { timeout: 15000 });
+  await p.fill('#rt-mm-rx', '438.8000'); await p.fill('#rt-mm-tx', '438.8000'); await p.evaluate(() => document.activeElement?.blur());
+  await save(section(p, 'Channel'), 'mmdvm-hat');
+  await save(section(p, 'MMDVM modem'), 'mmdvm-modem');
+  await p.click('[data-testid=rxtune-start]');
+  await p.click('dialog[open] button:has-text("Start")');
+  await p.waitForSelector('[data-testid=rxtune-save]', { timeout: 60000 });
+  await sleep(600);
+  await save(p.locator('[data-testid=rxtune]'), 'mmdvm-rxtune');
+  await p.context().close();
+}
 
 const ONLY_DONE = new Error('done'); // thrown to stop after the one picture asked for on the command line
 const browser = await chromium.launch();
@@ -209,6 +228,8 @@ try {
     await p.context().close();
     throw ONLY_DONE;
   }
+
+  if (process.argv[2] === 'hat') { await hatPictures(browser); throw ONLY_DONE; }
 
   // ---- 1.8.0 picture: the D-Star tuner linked to a made-up REF reflector (MOCK_DSTAR).
   if (process.argv[2] === 'v180') {
@@ -592,7 +613,7 @@ try {
   await save(section(page, 'Interface'), 'pihat-serial-restart');
   await page.context().close();
 
-  // ---- MMDVM hat: the modem card and the DMR dial plan card. The mock has no dial plan endpoint, so the page is given
+  // ---- MMDVM hat: the dial plan cards. The mock has no dial plan endpoint, so the page is given
   // a placeholder answer for it (the card is the real UI; only the data is made up).
   const mm = await mock(); servers.push(mm);
   page = await newPage(browser, mm.url);
@@ -610,30 +631,13 @@ try {
   await page.click('section[aria-label="Interface"] button:has-text("Save")').catch(() => {});
   await sleep(1500);
   await go(page, mm.url, '/settings/station/radio', 2500);
-  await page.fill('#rt-mm-rx', '438.8000'); await page.fill('#rt-mm-tx', '438.8000'); await page.evaluate(() => document.activeElement?.blur());
-  await save(section(page, 'Channel'), 'mmdvm-hat');
-  await save(section(page, 'MMDVM modem'), 'mmdvm-modem');
   await save(page.locator('[data-testid=dialplan-card]'), 'dialplan-card');
   ysf = true;
   await page.reload(); await sleep(2500);
   await save(page.locator('[data-testid=dialplan-card]'), 'wiresx-card');
   await page.context().close();
 
-  // ---- The receive tuner (MOCK_HAT=1): Start, confirm, wait for the mock search to finish (about 25 s), then the tuner box
-  // with its chart and suggestion.
-  if (!process.argv[2] || process.argv[2] === 'rxtune') {
-    const sx = await mock({ MOCK_HAT: '1' }); servers.push(sx);
-    const p = await newPage(browser, sx.url);
-    await sleep(1200); await login(p);
-    await go(p, sx.url, '/settings/station/radio', 2500);
-    await p.click('[data-testid=rxtune-start]');
-    await p.click('dialog[open] button:has-text("Start")');
-    await p.waitForSelector('[data-testid=rxtune-save]', { timeout: 60000 });
-    await sleep(600);
-    await save(p.locator('[data-testid=rxtune]'), 'mmdvm-rxtune');
-    await p.context().close();
-    if (process.argv[2] === 'rxtune') throw ONLY_DONE;
-  }
+  await hatPictures(browser);
 
   // ---- Live BER on the tile (MOCK_HAT=1, MOCK_TALKER=local): your own radio keyed to the Parrot, BER and loss at the right.
   if (!process.argv[2] || process.argv[2] === 'ber') {
