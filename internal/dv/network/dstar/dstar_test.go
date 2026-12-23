@@ -224,10 +224,10 @@ func TestDExtraLinkRXTX(t *testing.T) {
 	f.next(func(p []byte) bool { return bytes.Equal(p, []byte("N0CALL B\x00")) }, time.Second)
 
 	// RX: header, frames 0..2, frame 4 (3 lost), last
-	hdr := proto.Header{RPT2: "XRF757 A", RPT1: "XRF757 G", UR: proto.CQ, MY: "N0ABC", Suffix: "ID51"}
+	hdr := proto.Header{RPT2: "XRF757 A", RPT1: "XRF757 G", UR: proto.CQ, MY: "N0ABC  C", Suffix: "ID51"}
 	f.send(proto.DSVTHeader(7, hdr))
 	h := s.wait(t, "header").h
-	if h.Src != "N0ABC" || h.Suffix != "ID51" || h.Room != "XRF757 A" {
+	if h.Src != "N0ABC" || h.Suffix != "" || h.Room != "XRF757 A" {
 		t.Fatalf("header %+v", h)
 	}
 	var want [][proto.FrameLen]byte
@@ -302,7 +302,7 @@ func TestDCS(t *testing.T) {
 	s.waitLogin(t, ctl.LoginOK)
 	f.next(func(p []byte) bool { return string(p) == "N0CALL C\x00DCS001 C" }, time.Second)
 
-	hdr := proto.Header{RPT2: "DCS001 C", RPT1: "DCS001 G", UR: proto.CQ, MY: "N0ABC", Suffix: "    "}
+	hdr := proto.Header{RPT2: "DCS001 C", RPT1: "DCS001 G", UR: proto.CQ, MY: "N0ABC/H", Suffix: "    "}
 	for i := 0; i < 3; i++ {
 		fr := proto.NullFrame(i)
 		f.send(proto.DCSVoice(hdr, 5, byte(i), fr[:], uint32(i)))
@@ -756,5 +756,19 @@ func waitUnlinking(t *testing.T, n *Net) {
 			t.Fatal("no unlink wait")
 		}
 		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+// A received callsign loses its suffix, however it is written.
+func TestBareCall(t *testing.T) {
+	for my, want := range map[string]string{
+		"N0ABC   ": "N0ABC", "N0ABC C ": "N0ABC", "N0ABC  C": "N0ABC", "N0ABCD C": "N0ABCD",
+		"N0ABC/H ": "N0ABC", "N0ABC/P ": "N0ABC", "N0ABC-7 ": "N0ABC", "N0ABC/ ": "N0ABC",
+		"N0ABC /H": "N0ABC", "N0A/P/H ": "N0A", "F/N0ABC ": "F/N0ABC", "F/N0AB/P": "F/N0AB",
+		" N0ABC  ": "N0ABC", "N0ABC\x00\x00\x00": "N0ABC", "        ": "", "": "", "/H      ": "/H",
+	} {
+		if got := bareCall(my); got != want {
+			t.Errorf("bareCall(%q) = %q, want %q", my, got, want)
+		}
 	}
 }
