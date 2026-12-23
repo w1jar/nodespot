@@ -221,3 +221,29 @@ func TestDataCall(t *testing.T) {
 	none(t, asks, "a command")
 	none(t, h.m[0].hdrs, "SendHeader")
 }
+
+// A mode switch right after an answer does not cut the answer, though a
+// network call that has ended came before it.
+func TestWiresXAnswerNotCutBySwitch(t *testing.T) {
+	h, asks := wxStart(t)
+	h.m[0].header(5, replySrc)
+	for i := range DefaultPrebuffer {
+		h.m[0].frame(5, i)
+	}
+	recv(t, h.r.starts, "StartTX")
+	h.m[0].end(5)
+	recv(t, h.r.ends, "EndTX")
+	h.clk.add(time.Minute)
+	h.tick()
+	h.command(10)
+	a := recv(t, asks, "the command")
+	h.sync()
+	if err := h.e.WiresXReply(h.ctx, a.token, wxFrames); err != nil {
+		t.Fatal(err)
+	}
+	recv(t, h.r.ysf, "SendYSF")
+	if err := h.e.Link(2, nil); err != nil {
+		t.Fatal(err)
+	}
+	none(t, h.r.cuts, "AbortSlot of the answer")
+}

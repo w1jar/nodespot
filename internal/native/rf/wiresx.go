@@ -159,6 +159,7 @@ func (e *Endpoint) wxReply(token uint64, frames [][]byte) error {
 		return err
 	}
 	e.txAt = now
+	s.netQueued = false
 	s.wx.air = true
 	s.wx.until = now.Add(time.Duration(len(frames))*wxFrame + wxModem)
 	s.state, s.hangRF, s.since, s.until = StateHang, false, now, s.wx.until
