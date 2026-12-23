@@ -633,7 +633,7 @@ In the codeplug of your DMR radio, create a hotspot channel with the hat's frequ
 With a YSF, NXDN or P25 radio, set **Hat mode** to its kind. These hat modes run in simplex and need no timeslot or color code.
 
 - **YSF:** tried on the air with one radio.
-- **NXDN:** the narrow kind only, 6.25 kHz (4800 bit/s); set the radio to it. The **NXDN RAN** must match the radio's; 0 is the default. Receiving was tried on the air with one radio; sending to the radio was not reported yet.
+- **NXDN:** the narrow kind only, 6.25 kHz (4800 bit/s); set the radio to it. The **NXDN RAN** must match the radio's; 0 is the default. Tried on the air with one radio, in both directions.
 - **P25:** the **P25 NAC (hex)** must match the radio's; 293 is the default, and F7E receives any NAC. Tried on the air with one radio.
 
 **If the hat shows nothing when you key up** although the RAN or NAC is right, the radio is probably too far off frequency in that mode. If the radio has a transmit offset setting for the mode, correct it there. If not, run the receive tuner below in that mode: it searches up to 1000 Hz each way and finds the mode's own receive offset. Don't correct both.

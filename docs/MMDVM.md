@@ -70,7 +70,7 @@ Status: **have** means **nodespot** already has it, **M*n*** is the milestone be
 | RF to Parrot, any hat mode | have (on NXDN and P25 hats not tested on the air): the radio's frames are recorded and replayed as they came, no vocoder (see "Hat radio to Parrot") |
 | DMR RF to YSF or NXDN through AMBE repack | M8 (done: see "DMR radio to a YSF or NXDN reflector") |
 | YSF on RF | have: used on the air with one radio |
-| NXDN on RF | have: one radio received on the air (see [MMDVM-NXDN.md](MMDVM-NXDN.md)) |
+| NXDN on RF | have: tried on the air with one radio, both directions (see [MMDVM-NXDN.md](MMDVM-NXDN.md)) |
 | P25 on RF | have: tried on the air with one radio (see [MMDVM-P25.md](MMDVM-P25.md), "Frequency error") |
 | YSF, NXDN and P25 RF to every other mode | have: tried on the air with a YSF radio on DMR networks only (see "Other hats to every mode") |
 | M17 on RF | later |
