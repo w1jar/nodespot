@@ -21,8 +21,9 @@ import (
 )
 
 // TEST ONLY, to be removed before 1.8.0. The D-Star test recorder saves every
-// call the D-Star mode receives, while it is on, to judge the software codec
-// (internal/dv/ambe2400) on real calls. A call makes two files in
+// call of 5 seconds or more that the D-Star mode receives, while it is on, to
+// judge the software codec (internal/dv/ambe2400) on real calls. A call makes
+// two files in
 // <StateDir>/dstarrec:
 //
 //	<UTC time>-<callsign>-<reflector>.txt  the frames as they came, a line each
@@ -36,6 +37,7 @@ const (
 	dstarRecMaxTime = 2 * time.Hour
 	dstarRecMaxSize = 24 << 20          // of files: about 25 minutes of calls
 	dstarRecMaxCall = 5 * time.Minute   // of audio; a longer call goes on in another pair of files
+	dstarRecMinCall = 5 * time.Second   // of audio; a shorter recording is not kept
 	dstarRecIdle    = 5 * time.Second   // a call with no frame this long has ended
 	dstarRecQueue   = 1024              // events
 	dstarRecChunk   = 512 << 10         // bytes of a file per read
@@ -222,7 +224,7 @@ func (r *dstarRec) finish() {
 		return
 	}
 	r.call, r.ended = nil, c.id
-	if c.frames == 0 {
+	if time.Duration(c.frames)*audio.FrameDuration < dstarRecMinCall {
 		return
 	}
 	src := c.src

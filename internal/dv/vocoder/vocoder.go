@@ -2,7 +2,11 @@
 // client that provides AMBE+2.
 package vocoder
 
-import "context"
+import (
+	"context"
+
+	"github.com/w1jar/nodespot/internal/dv/ambe2400"
+)
 
 const (
 	PCMSamples = 160 // 20 ms at 8 kHz
@@ -50,8 +54,13 @@ type Codec2 interface {
 // and call.
 type DStarCodec interface {
 	Encode(pcm *[PCMSamples]int16) [DStarBytes]byte
+	// Decode plays a frame DStarHeadroomDb under its level.
 	Decode(f *[DStarBytes]byte) [PCMSamples]int16
 }
+
+// DStarHeadroomDb is how far under its level DStarCodec decodes a call, so
+// that a loud one does not clip.
+const DStarHeadroomDb = ambe2400.HeadroomDb
 
 // slotKey is the context key of WithSlot.
 type slotKey struct{}

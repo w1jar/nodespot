@@ -7,6 +7,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/audio"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 )
 
 // FrameKind says what a FrameEvent carries.
@@ -112,6 +113,10 @@ type SlotBlockedError struct{ Msg string }
 
 func (e *SlotBlockedError) Error() string { return e.Msg }
 
+// ListenHeadroomDb is how far under its level a ListenTapper hands over its
+// audio, so that a loud call does not clip before it is leveled.
+const ListenHeadroomDb = vocoder.DStarHeadroomDb
+
 // ListenTapper is a FrameMode that decodes its calls for the browser's Listen
 // only: D-Star, whose audio never reaches the node's
 // analog radio (OffAir), and whose radio side, when a D-Star hat plays the
@@ -122,7 +127,7 @@ type ListenTapper interface {
 	// SetListenTap sets where the decoded audio of a call (the FrameEvent.Call
 	// id) goes, and want, which says whether anybody listens: with nobody,
 	// nothing is decoded and the vocoder is left alone. tap must not block.
-	// Nil tap: no decoding.
+	// Nil tap: no decoding. The audio is ListenHeadroomDb under its level.
 	SetListenTap(tap func(call uint64, f *audio.Frame), want func() bool)
 }
 

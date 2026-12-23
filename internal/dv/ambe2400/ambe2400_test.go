@@ -148,7 +148,7 @@ func TestFrameErrors(t *testing.T) {
 	}
 }
 
-// A voiced sound comes back at its level and its pitch.
+// A voiced sound comes back at its pitch, HeadroomDb under its level.
 func TestVoice(t *testing.T) {
 	// Not 210 Hz: the pitch estimator, P25's, takes that one for 70 Hz.
 	for _, f0 := range []float64{95, 130, 170, 250} {
@@ -163,7 +163,7 @@ func TestVoice(t *testing.T) {
 					in, out = append(in, p[:]...), append(out, q[:]...)
 				}
 			}
-			if db := 20 * math.Log10(rms(out)/rms(in)); math.Abs(db) > 3 {
+			if db := 20*math.Log10(rms(out)/rms(in)) + HeadroomDb; math.Abs(db) > 3 {
 				t.Errorf("%v Hz at %v: %+.1f dB", f0, level, db)
 			}
 			// The strongest lag of the autocorrelation near one period.
@@ -212,7 +212,7 @@ func TestNoise(t *testing.T) {
 	if unvoiced < 80 {
 		t.Errorf("%d of 100 frames of noise are unvoiced", unvoiced)
 	}
-	if db := 20 * math.Log10(rms(out)/rms(in)); math.Abs(db) > 4 {
+	if db := 20*math.Log10(rms(out)/rms(in)) + HeadroomDb; math.Abs(db) > 4 {
 		t.Errorf("noise: %+.1f dB", db)
 	}
 }
@@ -242,8 +242,61 @@ func TestSilence(t *testing.T) {
 		f := e.Encode(&p)
 		last = d.Decode(&f)
 	}
-	if r := rms(last[:]); r < 1500 {
+	if r := rms(last[:]); r < 400 {
 		t.Fatalf("speech after silence plays at %.0f", r)
+	}
+}
+
+// Pitches 120 to 123 are speech: they play, and the frame after one goes on
+// from its gain and shape. 124 is silence.
+func TestLowestPitches(t *testing.T) {
+	speech := indexes{40, 15, 30, 100, 50, 5, 5, 5, 4}
+	for b0 := sent; b0 <= pitches; b0++ {
+		d := NewDecoder()
+		for range 10 {
+			f := pack(&speech)
+			d.Decode(&f)
+		}
+		low := speech
+		low[0], low[1] = b0, 0
+		f := pack(&low)
+		var out []int16
+		for range 3 {
+			q := d.Decode(&f)
+			out = append(out, q[:]...)
+		}
+		gain := d.h.gamma
+		if plays := rms(out[320:]) > 100; plays != (b0 < pitches) {
+			t.Errorf("b0 %d plays at %.0f", b0, rms(out[320:]))
+		}
+		if b0 < pitches && gain == 0 {
+			t.Errorf("b0 %d: the gain was forgotten", b0)
+		}
+	}
+}
+
+// The encoder leaves those pitches out: other software plays them as silence.
+func TestEncoderPitches(t *testing.T) {
+	for _, w0 := range []uint32{1, fundamental[pitches-1], fundamental[sent]} {
+		if b0 := nearestPitch(int32(w0)); b0 != sent-1 {
+			t.Errorf("w0 %d is sent as %d", w0, b0)
+		}
+	}
+}
+
+// Speech at full scale has room for its peaks.
+func TestHeadroom(t *testing.T) {
+	e, d := NewEncoder(), NewDecoder()
+	var peak int16
+	for k := range 60 {
+		p := voice(130, 9000, k)
+		f := e.Encode(&p)
+		for _, s := range d.Decode(&f) {
+			peak = max(peak, s, -s)
+		}
+	}
+	if peak < 2000 || peak > 20000 {
+		t.Fatalf("the peak is %d", peak)
 	}
 }
 

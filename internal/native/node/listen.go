@@ -82,6 +82,9 @@ func (h *ListenHub) SetEmphasis(on bool) {
 	}
 }
 
+// Emphasised reports whether Publish adds the pre-emphasis.
+func (h *ListenHub) Emphasised() bool { return h.emph.Load() }
+
 // ResetEmphasis clears the emphasis memory of tag, or of every tag when tag
 // is negative: a call began or ended.
 func (h *ListenHub) ResetEmphasis(tag int) {
@@ -204,11 +207,13 @@ const (
 // and a gain cap, and keeps its gain while gated, so silence does not wind it
 // up.
 type listenAGC struct {
-	agc  *audio.AGC
-	gate float64 // 0..1: the fade of the last frame
+	agc      *audio.AGC
+	gate     float64 // 0..1: the fade of the last frame
+	headroom float64 // dB: how far under its level the audio comes in
+	maxGain  float64 // dB
 }
 
-func newListenAGC() *listenAGC { return &listenAGC{agc: audio.NewAGC()} }
+func newListenAGC() *listenAGC { return &listenAGC{agc: audio.NewAGC(), maxGain: listenMaxGainDb} }
 
 // Reset starts a new call.
 func (l *listenAGC) Reset() { l.agc.Reset(); l.gate = 0 }
@@ -216,17 +221,22 @@ func (l *listenAGC) Reset() { l.agc.Reset(); l.gate = 0 }
 // GainDb is the AGC's gain.
 func (l *listenAGC) GainDb() float64 { return l.agc.GainDb() }
 
-// Process levels f in place.
-func (l *listenAGC) Process(f *audio.Frame) {
+// levelDb is the level of f, as if it came in without the headroom.
+func (l *listenAGC) levelDb(f *audio.Frame) float64 {
 	var sum float64
 	for _, v := range f {
 		x := float64(v) / 32768
 		sum += x * x
 	}
-	db := 20 * math.Log10(math.Sqrt(sum/audio.FrameSamples)+1e-9)
+	return 20*math.Log10(math.Sqrt(sum/audio.FrameSamples)+1e-9) + l.headroom
+}
+
+// Process levels f in place.
+func (l *listenAGC) Process(f *audio.Frame) {
+	db := l.levelDb(f)
 	g1 := 1.0
 	if db >= listenGateDb {
-		l.agc.Process(f, audio.AGCParams{TargetDb: audio.DefaultTargetDb, MaxGainDb: listenMaxGainDb})
+		l.agc.Process(f, audio.AGCParams{TargetDb: audio.DefaultTargetDb, MaxGainDb: l.maxGain, HeadroomDb: l.headroom})
 	} else if g1 = l.gate * 0.5; g1 < 0.01 { // gated: the gain stays, the sound fades out
 		g1 = 0
 	}

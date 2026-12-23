@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"math"
 	"sync"
 	"testing"
 	"time"
@@ -67,16 +68,18 @@ func TestListenTapReachesListeners(t *testing.T) {
 	if !want() {
 		t.Fatal("no want with a listener")
 	}
-	for k := range 4 {
-		var f audio.Frame
-		f[0] = int16(100 + k)
+	for range 4 {
+		var f audio.Frame // the leveler changes the samples
+		for i := range f {
+			f[i] = int16(1000 * (1 - i%2*2)) // loud enough for the gate
+		}
 		tap(7, &f)
 	}
 	for k := range 4 {
 		select {
 		case lf := <-l.C:
-			if lf.Slot != 0 || lf.PCM[0] != int16(100+k) {
-				t.Fatalf("frame %d: slot %d sample %d", k, lf.Slot, lf.PCM[0])
+			if lf.Slot != 0 || lf.PCM[159] == 0 {
+				t.Fatalf("frame %d: slot %d sample %d", k, lf.Slot, lf.PCM[159])
 			}
 		case <-time.After(2 * time.Second):
 			t.Fatalf("frame %d did not reach the listener", k)
@@ -144,17 +147,19 @@ func TestListenTapTaggedWithSlot(t *testing.T) {
 		if tap == nil || !want() {
 			t.Fatal("no listen tap, or no want with a listener")
 		}
-		for k := range 3 {
+		for range 3 {
 			var fr audio.Frame
-			fr[0] = int16(10*slot + k)
+			for i := range fr {
+				fr[i] = int16(1000 * (1 - i%4/2*2))
+			}
 			tap(uint64(slot), &fr)
 		}
 		for k := range 3 {
 			select {
 			case lf := <-l.C:
-				// (A hat's Listen is pre-emphasized: the samples change.)
-				if int(lf.Slot) != slot || lf.PCM[0] == 0 {
-					t.Fatalf("D-Star on TS%d, frame %d: tag %d sample %d", slot, k, lf.Slot, lf.PCM[0])
+				// (A hat's Listen is leveled and pre-emphasized: the samples change.)
+				if int(lf.Slot) != slot || lf.PCM[159] == 0 {
+					t.Fatalf("D-Star on TS%d, frame %d: tag %d sample %d", slot, k, lf.Slot, lf.PCM[159])
 				}
 			case <-time.After(2 * time.Second):
 				t.Fatalf("D-Star on TS%d: frame %d did not reach the listener", slot, k)
@@ -163,5 +168,42 @@ func TestListenTapTaggedWithSlot(t *testing.T) {
 		if n := len(f.Recv()); n != 0 {
 			t.Fatalf("%d frames in Recv", n)
 		}
+	}
+}
+
+// tapCall plays seconds of a 300 Hz tone at db (dBFS, before the headroom)
+// through s as a new call and returns the level of the last second.
+func tapCall(s *tapSound, call uint64, db float64, seconds int) float64 {
+	var sum float64
+	amp := 32768 * math.Sqrt2 * math.Pow(10, (db-mode.ListenHeadroomDb)/20)
+	for k := range seconds * 50 {
+		var f audio.Frame
+		for i := range f {
+			f[i] = int16(amp * math.Sin(2*math.Pi*300/8000*float64(k*len(f)+i)))
+		}
+		s.Process(call, &f, false)
+		if k >= (seconds-1)*50 {
+			for _, v := range f {
+				sum += float64(v) * float64(v) / 32768 / 32768
+			}
+		}
+	}
+	return 10 * math.Log10(sum/8000+1e-12)
+}
+
+// Callers come out at one level, whoever spoke before, but a very quiet one
+// is raised by listenMaxGainDb at most, and noise is silent.
+func TestTapSoundLevels(t *testing.T) {
+	s := newTapSound()
+	for i, c := range []struct{ in, want, tol float64 }{
+		{-6, audio.DefaultTargetDb, 1}, {-16, audio.DefaultTargetDb, 1}, {-28, audio.DefaultTargetDb, 1},
+		{-40, -40 + listenMaxGainDb, 1}, {-6, audio.DefaultTargetDb, 1},
+	} {
+		if got := tapCall(s, uint64(i+1), c.in, 3); math.Abs(got-c.want) > c.tol {
+			t.Errorf("a call at %v plays at %.1f, want %v", c.in, got, c.want)
+		}
+	}
+	if got := tapCall(s, 99, -56, 2); got > -90 {
+		t.Errorf("noise plays at %.1f", got)
 	}
 }
