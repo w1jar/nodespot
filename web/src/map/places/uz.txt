@@ -1,0 +1,188 @@
+68917,37613
+tashkent||69227,37395
+namangan||69909,37493
+samarkand||68600,37983
+andijon||70096,37573
+bukhara||67897,37939
+nukus||66558,36952
+qarshi||68275,38268
+qo qon||69706,37665
+chirchiq||69328,37319
+fergana||69940,37718
+jizzax||68841,37813
+urganch||66843,37289
+tirmiz||68688,38845
+marg ilon||69924,37686
+navoiy||68161,37827
+angren||69484,37486
+olmaliq||69333,37550
+bekobod||69242,37778
+denov||68861,38478
+chust||69788,37491
+kogon shahri||67932,37957
+yangiyul||69180,37451
+koson||68218,38205
+kattaqorgon shahri||68407,37892
+oltinko l||66362,36719
+shahrisabz||68565,38197
+asaka||70066,37624
+khiwa||66768,37353
+guliston||69107,37680
+beruniy||66876,37237
+xo jayli shahri||66513,36968
+chortoq||69951,37467
+novyy turtkul||66949,37289
+urgut shahri||68684,38068
+kosonsoy||69874,37401
+kitob||68579,38174
+gijduvon shahri||67967,37821
+oqtosh||68313,37886
+parkent||69355,37384
+ohangaron||69344,37527
+uchqurghon shahri||70022,37451
+quva||70020,37668
+yangiyer||69117,37758
+quvasoy||69995,37750
+manghit||66683,37078
+uychi||69979,37463
+nurota||68247,37654
+muborak||68098,38127
+toshbuloq||69883,37523
+yangiqo rg on||69923,37421
+piskent||69264,37530
+to rqao rg on||69864,37493
+qibray||69296,37349
+iskandar||69361,37288
+gurlan||66776,37180
+zomin shaharchasi||68999,37872
+showot||66751,37250
+sirdaryo||69073,37550
+bulungur shahri||68687,37945
+toshloq||69935,37684
+shofirkon shahri||67917,37814
+salor||69273,37355
+bektemir||69259,37415
+haqqulobod||70032,37523
+qo rg ontepa||70212,37591
+oltiariq||69854,37715
+g uzor||68402,38353
+boysun||68669,38499
+yangirabot||68322,37849
+sho rchi||68830,38573
+yangiobod||69471,37449
+gagarin shahri||68935,37616
+zafar||69139,37499
+payshamba shahri||68398,37854
+g azalkent||69381,37286
+chinoz||69100,37516
+karakul||67731,38027
+pop||69752,37539
+beshariq||69614,37699
+paxtakor shahri||68877,37745
+tuytepa||69267,37481
+kirguli||69935,37699
+yaypan||69671,37721
+juma shahri||68518,37961
+dashtobod||69026,37812
+bo ka||69221,37562
+chiroqchi||68492,38206
+hazorasp||66965,37375
+beshkent||68237,38282
+qushkupir||66763,37295
+xo jaobod||70156,37614
+chelak||68573,37887
+vobkent shahri||67917,37858
+dostlik shahri||68898,37665
+galaosiyo shahri||67902,37910
+marhamat||70087,37683
+jomboy shahri||68637,37967
+kegeyli shahar||66558,36830
+yangi marg ilon||69922,37703
+urtaowul||69207,37424
+charxin||68563,37969
+qiziltepa||68014,37846
+hamza||69863,37702
+ishtixon shahri||68468,37870
+muynoq||66395,36451
+romitan shahri||67883,37883
+olot shahri||67723,38069
+gazli||67627,37810
+nishon tumani||68243,38327
+qorovulbozor||67998,38038
+dahbed||68588,37943
+shohimardon||69946,37864
+kyzyldzhar||69449,37283
+qanliko l||66389,36806
+qozonketkan||66490,36738
+oqmang it||66537,36897
+qo ng irot shahri||66346,36725
+chimboy shahri||66606,36772
+mo ynoq shahri||66397,36447
+shumanay shahri||66370,36883
+jondor shaharchasi||67828,37951
+usmat shaharchasi||68791,37952
+mug lon shahar||68170,38247
+toyloq qishlogi||68636,38002
+nurobod shahri||68413,37999
+payariq shahri||68569,37861
+yangi mirishkor||68133,38271
+loyish shaharchasi||68542,37902
+qorako l shahri||67736,38036
+oqtosh shahri||68314,37884
+qorovulbozor shahri||68003,38037
+samarqand shahri||68600,37983
+qorashina||68490,38452
+shahrisabz shahri||68561,38199
+koson shahri||68220,38202
+kitob shahri||68577,38174
+muborak shahri||68099,38126
+beshkent shahri||68234,38285
+g uzor shahri||68401,38351
+qamashi shahri||68462,38282
+chiroqchi shahri||68495,38208
+yakkabog shahri||68525,38226
+yangi nishon shahri||68247,38344
+ravon||69760,37866
+ziyodin shaharchasi||68241,37847
+zarbdor shaharchasi||68935,37829
+zafarobod shaharchasi||68839,37716
+goliblar qishlogi||68854,37678
+yozyovon||69929,37617
+yangiqishloq shaharchasi||68661,37707
+yangibozor qishlogi||67882,37856
+vodil||69925,37795
+uchtepa qishlogi||68862,37784
+uchko prik||69739,37661
+tomdibuloq||67949,37215
+taxtako pir||66750,36740
+shahrixon||70016,37598
+rishton||69801,37728
+poytug||70068,37530
+paxtaobod||70138,37519
+navbahor||69659,37683
+kuyganyor||70085,37546
+qorao zak||66671,36737
+konimex||68096,37758
+gallaorol shahri||68774,37848
+amir timur||69150,37485
+dang ara||69698,37645
+buloqboshi||70139,37629
+beshrabot||68149,37786
+baliqchi||69958,37528
+bag dod||69781,37689
+oxunboboyev||70179,37595
+oqoltin||69917,37586
+beruniy shahri||66876,37234
+to rtko l shahri||66945,37285
+bo ston shahri||66930,37179
+mang it shahri||66684,37076
+uchquduq shahri||67653,37066
+karmana shahri||68160,37808
+qiziltepa shahri||68008,37849
+nurota shahri||68244,37651
+kosonsoy shahri||69873,37396
+chortoq shahri||69949,37464
+pop shahri||69751,37538
+turagurghon shahri||69864,37491
+langar||69906,37668
+qoshrabod||68525,37766

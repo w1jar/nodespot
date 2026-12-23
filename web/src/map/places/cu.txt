@@ -1,0 +1,180 @@
+27773,43698
+havana||27116,43392
+santiago de cuba||28937,44322
+camaguey||28356,43918
+holguin||28816,44065
+guantanamo||29109,44285
+santa clara||27788,43611
+diez de octubre||27122,43406
+arroyo naranjo||27117,43421
+las tunas||28625,44043
+bayamo||28710,44217
+boyeros||27111,43430
+pinar del rio||26751,43608
+cienfuegos||27654,43688
+ciudad camilo cienfuegos||27131,43384
+san miguel del padron||27131,43403
+centro habana||27121,43391
+matanzas||27340,43420
+ciego de avila||28122,43781
+cerro||27115,43400
+manzanillo||28577,44227
+sancti spiritus||27933,43754
+guanabacoa||27139,43394
+palma soriano||28891,44266
+alamar||27145,43385
+cardenas||27443,43421
+la habana vieja||27124,43393
+moa||29180,44133
+puerto padre||28721,43973
+contramaestre||28821,44240
+guira de melena||27081,43494
+consolacion del sur||26802,43582
+guines||27215,43481
+artemisa||27011,43488
+san luis||28930,44272
+moron||28159,43701
+colon||27526,43516
+florida||28271,43875
+sagua la grande||27757,43491
+trinidad||27782,43792
+san cristobal||26929,43518
+placetas||27874,43639
+san jose de las lajas||27180,43444
+jaguey grande||27464,43575
+nuevitas||28537,43869
+banes||28966,44043
+bartolome maso||28627,44279
+corralillo||27615,43438
+jesus menendez||28756,43983
+jobabo||28533,44059
+baracoa||29307,44225
+jovellanos||27447,43491
+bauta||27070,43438
+santo domingo||27710,43557
+cabaiguan||27917,43709
+regla||27130,43395
+san german||28852,44150
+ranchuelo||27736,43621
+san antonio de los banos||27083,43465
+cacocum||28798,44109
+yaguajay||27990,43635
+manicaragua||27784,43688
+amancio||28450,44085
+jiguani||28770,44219
+cifuentes||27764,43538
+guaimaro||28514,44016
+caibarien||27926,43577
+cumanayagua||27721,43687
+condado||27822,43770
+camajuani||27847,43588
+santiago de las vegas||27115,43441
+santa cruz del sur||28334,44116
+minas de matahambre||26682,43557
+remedios||27904,43584
+madruga||27262,43459
+union de reyes||27351,43494
+vertientes||28292,43955
+ciro redondo||28138,43727
+mariel||27013,43435
+yara||28625,44247
+la salud||27105,43471
+maisi||29402,44255
+gibara||28852,43999
+vinales||26748,43547
+pedro betancourt||27420,43515
+cueto||28908,44136
+encrucijada||27815,43547
+rio guayabal de yateras||29162,44220
+los palacios||26876,43556
+limonar||27386,43447
+guanajay||27031,43454
+campechuela||28533,44259
+cruces||27703,43630
+chambas||28080,43674
+perico||27495,43502
+rio cauto||28634,44162
+aguada de pasajeros||27542,43617
+calimete||27525,43573
+palmira||27669,43661
+lajas||27696,43608
+jimaguayu||28382,43959
+cauto cristo||28758,44163
+minas||28442,43886
+esmeralda||28301,43777
+nueva gerona||26998,43767
+jaruco||27220,43419
+colombia||28493,44035
+varadero||27432,43385
+fomento||27855,43702
+bahia honda||26900,43461
+florencia||28063,43689
+jatibonico||28009,43750
+rodas||27623,43630
+niquero||28450,44314
+guisa||28739,44253
+santa cruz del norte||27243,43386
+sagua de tanamo||29100,44155
+bejucal||27114,43454
+primero de enero||28214,43749
+la sierpe||27981,43801
+sibanicu||28465,43961
+media luna||28490,44286
+abreus||27620,43650
+venezuela||28113,43812
+guane||26643,43672
+alquizar||27060,43491
+baragua||28160,43828
+jamaica||27175,43440
+guayos||27927,43718
+san nicolas de bari||27246,43497
+batabano||27142,43517
+marti||27522,43448
+manati||28629,43939
+quivican||27123,43486
+quemado de guines||27708,43496
+candelaria||26956,43510
+los arabos||27578,43514
+mantua||26587,43646
+esperanza||27751,43599
+calabazar de sagua||27807,43539
+topes de collantes||27772,43758
+zaza del medio||27954,43734
+soroa||26940,43493
+bolondron||27376,43504
+cabanas||26966,43438
+alacranes||27342,43502
+el cobre||28904,44314
+el caney||28199,43942
+rancho veloz||27669,43468
+puerto esperanza||26741,43501
+isabela de sagua||27774,43451
+manguito||27524,43557
+san diego de los banos||26842,43539
+taguasco||27982,43732
+san juan y martinez||26711,43649
+san antonio del sur||29219,44311
+santa lucia||28890,44023
+pilon||28522,44356
+palenque||29175,44220
+nueva paz||27290,43504
+najasa||28404,44010
+melena del sur||27180,43496
+mayari||28978,44134
+majagua||28055,43758
+la palma||26791,43508
+imias||29269,44308
+guara||27166,43490
+manalich||27181,43489
+gaspar||28182,43811
+cayo mambi||29092,44131
+carlos manuel de cespedes||28255,43860
+calixto||28647,44055
+caimito||27057,43447
+buey arriba||28679,44277
+bolivia||28239,43708
+baguanos||28882,44106
+antilla||28962,44082
+segundo frente||29029,44206
+cubitas||28400,43819
+la maquina||29381,44271

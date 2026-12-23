@@ -1,0 +1,24 @@
+65405,55995
+st denis||65403,55933
+st paul||65353,55971
+st pierre||65411,56070
+le tampon||65422,56051
+st andre||65458,55958
+st louis||65392,56054
+le port||65359,55950
+st benoit||65477,55980
+st joseph||65449,56081
+ste marie||65431,55938
+piton st leu||65365,56034
+st leu||65358,56019
+la possession||65371,55947
+ste suzanne||65447,55941
+petite ile||65435,56074
+bras panon||65466,55968
+les avirons||65371,56040
+salazie||65428,55977
+les trois bassins||65361,55998
+ste rose||65499,56007
+cilaos||65409,56009
+entre deux||65407,56038
+st philippe||65491,56076

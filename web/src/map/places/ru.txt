@@ -1,0 +1,4299 @@
+64690,31834
+moscow||60449,31262
+moskva||60449,31262
+st petersburg||58421,29074
+novosibirsk||73037,31610
+yekaterinburg||66837,30711
+nizhniy novgorod||62223,30975
+samara||63931,32483
+omsk||70380,31633
+kazan||63645,31244
+rostov na donu||61034,35078
+chelyabinsk||67064,31555
+ufa||65547,31754
+volgograd||62362,34461
+perm||65625,30114
+krasnoyarsk||75796,31130
+saratov||62780,33238
+voronezh||60885,33179
+tolyatti||63707,32329
+krasnodar||60827,35955
+ulyanovsk||63441,31952
+izhevsk||64779,30712
+yaroslavl||61076,30312
+barnaul||73268,32408
+vladivostok||86632,36705
+irkutsk||78971,32897
+khabarovsk||87523,34560
+khabarovsk vtoroy||87537,34579
+orenburg||65305,33134
+novokuznetsk||74197,32223
+ryazan||61025,31810
+tyumen||68202,30558
+lipetsk||60992,32758
+penza||62501,32482
+naberezhnyye chelny||64559,31275
+kalininskiy||58442,29042
+astrakhan||63345,35436
+makhachkala||63195,36754
+tomsk||73604,30890
+kemerovo||73912,31468
+tula||60450,32015
+kirov||63794,29804
+cheboksary||63126,31074
+kaliningrad||55697,31771
+bryansk||59548,32458
+ivanovo||61381,30637
+magnitogorsk||66402,32381
+kursk||60052,33150
+tver||59972,30708
+nizhny tagil||66657,30161
+stavropol||61659,35956
+ulan ude||79891,33109
+arkhangelsk||61262,26324
+belgorod||60161,33649
+kurgan||68148,31411
+kaluga||60077,31856
+krasnogvargeisky||58466,29055
+sochi||61035,36516
+orel||60022,32591
+volzhskiy||62439,34433
+smolensk||58900,31735
+murmansk||59192,23189
+vladikavkaz||62408,36731
+cherepovets||60528,29515
+vologda||61079,29466
+vladimir||61221,31071
+chita||81528,33017
+saransk||62549,32021
+surgut||70394,28332
+tambov||61512,32699
+yoshkar ola||63303,30819
+taganrog||60805,35076
+kostroma||61369,30241
+komsomolsk on amur||88058,33675
+nalchik||62116,36555
+sterlitamak||65542,32285
+petrozavodsk||59541,28020
+bratsk||78226,31073
+orsk||66269,33387
+nizhnevartovsk||71265,28513
+angarsk||78857,32788
+marino||60477,31312
+novorossiysk||60491,36081
+khimki||60397,31190
+yakutsk||86037,27874
+nizhnekamsk||64396,31319
+dzerzhinsk||62071,31019
+syktyvkar||64115,28091
+staryy oskol||60512,33346
+groznyy||62691,36626
+shakhty||61171,34882
+blagoveshchensk||85428,33793
+prokopyevsk||74089,32153
+rybinsk||60790,30096
+vykhino zhulebino||60503,31287
+zelenograd||60328,31148
+biysk||73669,32788
+velikiy novgorod||58686,29844
+centralniy||58434,29078
+vasylevsky ostrov||58404,29073
+pskov||57875,30216
+severnyy||60430,31171
+balakovo||63278,33019
+armavir||61423,35977
+engels||62807,33263
+severodvinsk||61064,26309
+zlatoust||66570,31547
+syzran||63463,32502
+petropavlovsk kamchatsky||94070,32555
+kamensk uralskiy||67204,30930
+yasenevo||60422,31334
+podolsk||60432,31423
+yuzhno sakhalinsk||89649,35191
+lyublino||60489,31299
+berezniki||65783,29365
+volgodonsk||61709,34962
+miass||66697,31608
+abakan||75397,32242
+novocherkassk||61137,35000
+nazran||62437,36659
+rubtsovsk||72557,33249
+mytishchi||60481,31183
+salavat||65530,32397
+khoroshevo mnevniki||60409,31247
+bibirevo||60444,31197
+golyanovo||60504,31227
+admiralteisky||58412,29091
+ussuriysk||86652,36438
+lyubertsy||60526,31299
+kovrov||61478,30961
+strogino||60392,31229
+balashikha||60544,31234
+zhulebino||60514,31288
+kolomna||60772,31591
+nakhodka||86909,36816
+elektrostal||60680,31244
+maykop||61141,36126
+biryulevo||60466,31344
+orekhovo borisovo||60480,31331
+novyye kuzminki||60486,31288
+kuzminki||60500,31288
+pyatigorsk||61961,36343
+chertanovo yuzhnoye||60443,31342
+zheleznodorozhnyy||60560,31266
+norilsk||74501,22897
+almetyevsk||64532,31676
+korolev||60507,31182
+kolpino||58497,29178
+odintsovo||60355,31299
+nevinnomyssk||61651,36116
+pervouralsk||66651,30684
+kislovodsk||61867,36395
+dimitrovgrad||63783,32007
+novomoskovsk||60635,32103
+petrogradka||58420,29059
+ramenki||60417,31288
+zyablikovo||60491,31329
+kamyshin||62616,33872
+novocheboksarsk||63188,31084
+serpukhov||60392,31671
+orekhovo borisovo severnoye||60468,31329
+ivanovskoye||60509,31255
+murom||61679,31349
+khasavyurt||62941,36649
+neftekamsk||65074,31094
+tyoply stan||60415,31327
+tsaritsyno||60458,31325
+veshnyaki||60505,31276
+presnenskiy||60431,31263
+zyuzino||60436,31309
+solntsevo||60384,31319
+orekhovo zuyevo||60823,31235
+troparevo||60412,31309
+achinsk||75139,31005
+cherkessk||61683,36276
+taganskiy||60463,31271
+noginsk||60679,31206
+yelets||60695,32748
+novo peredelkino||60371,31315
+ochakovo matveyevskoye||60402,31296
+tobolsk||68960,30015
+shchelkovo||60548,31177
+nefteyugansk||70168,28419
+novokuybyshevsk||63874,32531
+noyabrsk||70955,27173
+bataysk||61042,35116
+seversk||73580,30839
+arzamas||62178,31438
+sergiyev posad||60593,30990
+leninsk kuznetsky||73937,31795
+kyzyl||76237,33162
+oktyabrskiy||64853,31879
+obninsk||60169,31583
+elista||62293,35453
+cheremushki||60434,31305
+novotroitsk||66202,33388
+derbent||63414,37096
+izmaylovo||60500,31245
+kiselevsk||74073,32113
+akademicheskoe||58443,29032
+velikiye luki||58485,30970
+bogorodskoye||60477,31232
+pushkino||60519,31131
+artem||86719,36608
+ukhta||64912,26942
+shchukino||60403,31238
+brateyevo||60490,31319
+kansk||76588,31039
+mezhdurechensk||74461,32252
+ryazanskiy||60491,31271
+novyye cheremushki||60440,31288
+solikamsk||65769,29244
+glazov||64627,30046
+ust ilimsk||78517,30119
+tekstilshchiki||60484,31288
+zelenodolsk||63477,31217
+novoshakhtinsk||61093,34861
+sarapul||64944,30901
+votkinsk||64996,30611
+serov||66827,29259
+balashov||61991,33233
+zheleznogorsk||59825,32882
+zhukovskiy||60589,31339
+ramenskoye||60620,31353
+magadan||91890,29281
+ozerki||58420,29018
+novogireyevo||60505,31261
+vostochnoe degunino||60433,31199
+novyy urengoy||71287,25297
+novouralsk||66690,30511
+michurinsk||61247,32622
+kineshma||61702,30411
+krasnogorsk||60369,31228
+pushkin||58443,29198
+bugulma||64666,31852
+yaroslavskiy||60477,31197
+lefortovo||60472,31255
+kuznetsk||62945,32521
+kirovo chepetsk||63900,29826
+berdsk||73082,31748
+gatchina||58369,29274
+biryulevo zapadnoye||60456,31343
+sarov||62034,31661
+yeysk||60632,35292
+buzuluk||64518,32676
+gubkin||60429,33353
+chaykovskiy||65032,30754
+lianozovo||60441,31190
+babushkin||60480,31204
+usolye sibirskoye||78790,32689
+svetlanovskiy||58425,29038
+yegoryevsk||60842,31443
+yurga||73579,31276
+komendantsky aerodrom||58410,29037
+anzhero sudzhensk||73897,31099
+troitsk||67105,32062
+azov||60949,35129
+kaspiysk||63233,36790
+ozersk||66862,31260
+yessentuki||61906,36345
+klin||60204,30973
+vorkuta||67792,24299
+fili||60411,31264
+kropotkin||61271,35800
+shadrinsk||67676,31097
+vyborg||57987,28643
+reutov||60516,31258
+alekseyevka||60500,31322
+voskresensk||60737,31475
+mineralnye vody||61982,36281
+birobidzhan||86923,34430
+nagornyy||60449,31312
+kamensk shakhtinskiy||61183,34629
+belovo||73972,31910
+chekhov||60410,31558
+asbest||67072,30631
+peterhof||58306,29105
+dachnoye||58404,29128
+minusinsk||75469,32245
+georgiyevsk||62075,36303
+yelabuga||64462,31258
+naro fominsk||60204,31441
+finlyandskiy||58434,29058
+sunzha||62514,36623
+chernogorsk||75357,32191
+zelenogorsk||76277,31083
+grazhdanka||58446,29020
+kopeysk||67119,31573
+kurortnyy||58308,28948
+volsk||63161,33011
+beloretsk||66222,32126
+ishimbay||65567,32364
+adler||61090,36581
+chapayevsk||63808,32586
+tuymazy||64919,31819
+lysva||66057,30062
+borisoglebsk||61690,33315
+sosnovyy bor||58079,29096
+dolgoprudnyy||60417,31164
+dorogomilovo||60435,31263
+budennovsk||62268,36057
+belogorsk||85688,33515
+khanty mansiysk||69167,28473
+ishim||69303,31083
+kstovo||62277,31066
+aleksin||60297,31868
+parnas||58430,29001
+kungur||65822,30412
+klintsy||58955,32686
+neryungri||84622,30805
+leninogorsk||64572,31821
+sosnovka||58431,29031
+gukovo||61093,34736
+lesosibirsk||75690,29995
+polevskoy||66719,30918
+meleuz||65537,32591
+kumertau||65495,32683
+slavyansk na kubani||60590,35872
+tikhoretsk||61146,35634
+rossosh||60698,33424
+tuapse||60856,36321
+aleksandrov||60753,30942
+kotlovka||60446,31308
+zarechnyy||62553,32481
+pavlovo||61970,31155
+novaya balakhna||62111,30894
+gus khrustalnyy||61292,31332
+buynaksk||63089,36814
+krasnoturinsk||66725,29169
+belebey||65032,32053
+rzhev||59536,31009
+chistopol||64067,31453
+tikhvin||59314,29236
+petrodvorets||58278,29098
+labinsk||61315,36116
+iskitim||73140,31805
+revda||66647,30737
+lobnya||60412,31135
+vyksa||61715,31475
+dmitrov||60422,30967
+sibay||66296,32705
+apatity||59279,24252
+novoaltaysk||73316,32394
+svobodnyy||85595,33311
+salsk||61539,35386
+stupino||60575,31678
+prokhladnyy||62230,36455
+shuya||61497,30713
+shchekino||60423,32106
+bor||62243,30961
+dubna||60324,30772
+pavlovskiy posad||60736,31247
+sviblovo||60454,31214
+ostankinskiy||60449,31224
+mikhaylovsk||61674,35922
+kotlas||62958,28328
+verkhnyaya pyshma||66828,30651
+talnakh||74555,22792
+mikhaylovka||62011,33889
+solnechnogorsk||60273,31048
+arsenyev||87022,36303
+uzlovaya||60603,32117
+volzhsk||63433,31206
+kogalym||70689,27736
+krymsk||60553,36000
+cheremkhovo||78630,32503
+zhigulevsk||63749,32390
+sokolniki||60464,31237
+sokol||60421,31238
+roslavl||59129,32130
+borovichi||59421,29915
+chernaya rechka||58418,29048
+kirishi||58895,29345
+ezhva||64091,28004
+liski||60977,33485
+vyazma||59526,31528
+nazarovo||75111,31134
+klimovsk||60425,31453
+lesnoy||67522,30317
+rybatskoye||58472,29129
+uritsk||58382,29129
+zamoskvorechye||60454,31271
+pokrovskoye streshnevo||60405,31234
+berezovskiy||73944,31337
+gorno altaysk||73866,33049
+belorechensk||61077,36062
+krasnokamensk||82788,33872
+kupchino||58432,29122
+altufyevskiy||60440,31197
+timashevsk||60818,35729
+severomorsk||59282,23120
+domodedovo||60487,31415
+vyshniy volochek||59601,30332
+anapa||60366,36014
+buguruslan||64567,32270
+fryazevo||60685,31271
+livny||60446,32839
+yartsevo||59082,31597
+krasnokamsk||65488,30077
+fryazino||60568,31159
+zarinsk||73597,32246
+nyagan||68165,27810
+kimry||60375,30704
+levoberezhnyy||60412,31214
+vidnoye||60475,31360
+tulun||77939,31840
+ivanteyevka||60534,31154
+donetsk||61100,34620
+gelendzhik||60579,36144
+lytkarino||60529,31346
+kingisepp||57948,29385
+kizlyar||62976,36421
+chusovoy||66059,29960
+otradnyy||64263,32401
+snezhinsk||66870,31097
+novovladykino||60440,31214
+vatutino||60470,31197
+vagonoremont||60431,31189
+semenovskoye||60431,31296
+novokuzminki||60495,31280
+novokhovrino||60417,31205
+nikolskoye||60412,31296
+likhobory||60435,31214
+kozhukhovo||60463,31288
+kozeyevo||60449,31205
+akademgorodok||73085,31701
+metrogorodok||60496,31234
+untolovo||58391,29033
+sayanogorsk||75389,32535
+kanash||63192,31381
+monchegorsk||59132,23976
+satka||66400,31609
+ruzayevka||62486,32078
+verkhnyaya salda||66822,30093
+osinniki||74267,32285
+megion||71143,28459
+torzhok||59712,30614
+kuybyshev||71756,31412
+sosnovaya polyana||58374,29131
+vsevolozhsk||58520,29032
+ust kut||79380,30741
+kurganinsk||61277,36020
+raduzhny||71521,27837
+mtsensk||60159,32447
+belaya kalitva||61326,34684
+shelekhov||78914,32936
+gryazi||61093,32806
+mozhga||64508,30917
+dzerzhinsky||60516,31324
+beryozovsky||66889,30683
+amursk||88023,33812
+kurchatov||59903,33184
+chebarkul||66768,31642
+nadym||70144,25670
+staryy malgobek||62388,36537
+pechora||65896,25927
+safonovo||59231,31576
+rasskazovo||61635,32733
+kolchugino||60940,30990
+volkhov||58983,29081
+obukhovo||58459,29126
+yefremov||60583,32507
+kanevskaya||60822,35542
+spassk dalniy||86896,36130
+shebekino||60254,33737
+chernyakhovsk||56060,31806
+strezhevoy||71552,28628
+avtovo||58407,29111
+kamen na obi||72595,32208
+akhtubinsk||62826,34645
+krasnoye selo||58358,29185
+krasnyy sulin||61131,34806
+ust labinsk||61025,35890
+myski||74389,32245
+usinsk||65980,25358
+rtishchevo||62163,32914
+alapayevsk||67138,30197
+kachkanar||66523,29748
+sayansk||78379,32057
+tutayev||60983,30179
+pashkovskiy||60862,35963
+sertolovo||58389,28960
+malgobek||62386,36550
+morshansk||61614,32369
+sovetsk||56077,31589
+mariinsk||74374,31033
+krasnoufimsk||66046,30836
+kronstadt||58269,29043
+zavolzhye||62054,30818
+novodvinsk||61337,26403
+sharypovo||74778,31366
+koryazhma||63103,28295
+novozybkov||58869,32787
+lomonosov||58270,29092
+partizansk||86979,36699
+konakovo||60213,30788
+alatyr||62939,31706
+izberbash||63296,36908
+zainsk||64464,31474
+lesozavodsk||87063,35784
+korenovsk||60959,35788
+irbit||67520,30291
+uryupinsk||61671,33564
+kyshtym||66820,31281
+gay||66238,33271
+pyt yakh||70238,28619
+urus martan||62649,36695
+lyudinovo||59569,32171
+pugachev||63556,33025
+zelenokumsk||62189,36204
+dzerzhinskiy||60516,31323
+birsk||65429,31425
+frolovo||62128,34013
+mozdok||62403,36461
+yelizovo||93995,32488
+apsheronsk||61037,36182
+mirny||81656,27574
+pereslavl zalesskiy||60793,30768
+tosno||58577,29294
+luga||58290,29729
+kashira||60602,31705
+korkino||67055,31682
+yagry||61058,26289
+langepas||70892,28329
+kolomyagi||58412,29026
+uray||67997,28967
+svetlograd||61904,35840
+vyatskiye polyany||64185,31027
+tavda||68131,30097
+sampsonievskiy||58429,29048
+vyazniki||61710,31019
+yuzhnouralsk||67015,31898
+muravlenko||70701,26802
+vichuga||61647,30527
+izobilnyy||61586,35826
+aksay||61074,35067
+nizhneudinsk||77508,31674
+leningradskaya||60941,35447
+millerovo||61221,34375
+kandalaksha||59003,24542
+dalnegorsk||87672,36146
+furmanov||61419,30506
+lyantor||70043,28117
+bolshoy kamen||86765,36702
+salekhard||68501,24988
+uchaly||66510,31938
+tayshet||77223,31172
+uglich||60648,30365
+kulebaki||61815,31429
+baksan||62094,36482
+rezh||67057,30446
+novovoronezh||60894,33342
+tynda||84646,31554
+protvino||60338,31694
+sestroretsk||58323,28985
+rostokino||60463,31222
+serdobsk||62282,32824
+bogorodsk||62087,31087
+temryuk||60385,35866
+novokubansk||61396,35926
+sukhoy log||67230,30682
+slantsy||57803,29523
+teykovo||61260,30708
+blagodarnyy||62066,35934
+chernushka||65577,30886
+yalutorovsk||68417,30812
+valuyki||60585,33826
+beslan||62373,36672
+kasimov||61499,31658
+shumerlya||62892,31386
+korsakov||89660,35321
+goryachevodskiy||61970,36353
+staraya derevnya||58401,29046
+gulkevichi||61304,35833
+abinsk||60599,36024
+dinskaya||60896,35888
+baltiysk||55530,31796
+karabulak||62472,36629
+trekhgornyy||66239,31719
+nurlat||64113,31905
+ostrogozhsk||60854,33537
+kondopoga||59517,27772
+kinel||64064,32471
+staraya russa||58711,30122
+slavgorod||71846,32576
+kushva||66600,29966
+ust dzheguta||61660,36330
+artemovskiy||67186,30454
+krasnoznamensk||60289,31337
+petrovsk||62609,32893
+severouralsk||66653,28955
+yablonovskiy||60818,35977
+kizilyurt||63024,36673
+nartkala||62181,36532
+istra||60241,31179
+segezha||59534,26832
+zima||78346,32146
+dobryanka||65670,29874
+verkhniy ufaley||66733,31112
+dyatkovo||59538,32297
+primorsko akhtarsk||60604,35556
+kotovsk||61528,32765
+asha||65909,31631
+marks||62986,33161
+gudermes||62808,36611
+kholmsk||89458,35153
+maloyaroslavets||60131,31623
+velikiy ustyug||62865,28612
+yubileyny||60509,31172
+desnogorsk||59245,32037
+lukhovitsy||60846,31641
+udomlya||59720,30182
+slobodskoy||63938,29731
+bogdanovich||67236,30748
+donskoy||60649,32122
+kimovsk||60703,32122
+znamensk||62704,34518
+privolzhskiy||62791,33296
+gorodets||62076,30811
+nakhabino||60327,31214
+sosnovoborsk||75927,31079
+kudymkar||65182,29580
+mozhaysk||60008,31385
+barabinsk||71766,31456
+pavlovskaya||61051,35521
+likino dulevo||60821,31284
+dyurtyuli||65241,31391
+rostov||60948,30538
+yugorsk||67592,28296
+sorochinsk||64766,32835
+mednogorsk||65999,33295
+topki||73782,31495
+kirzhach||60793,31063
+starominskaya||60847,35363
+borzya||82366,33748
+bogoroditsk||60590,32216
+kostomuksha||58494,26304
+karpinsk||66666,29167
+shatura||60982,31351
+divnogorsk||75659,31160
+vostryakovo||60403,31304
+vorobyovo||60426,31280
+annino||60444,31345
+petrovskaya||60495,31362
+nikulino||60407,31303
+mikhalkovo||60398,31296
+matveyevskoye||60410,31282
+luzhniki||60432,31280
+leonovo||60458,31214
+leninskiye gory||60435,31288
+lazarevskoye||60925,36397
+kuskovo||60507,31271
+kuryanovo||60472,31312
+kolomenskoye||60468,31304
+davydkovo||60409,31279
+aminyevo||60407,31288
+zagorye||60463,31349
+kushchevskaya||61009,35351
+sasovo||61644,31940
+yemanzhelinsk||67034,31748
+sharya||62643,29925
+sovetskaya gavan||88969,34354
+kirovsk||59354,24215
+kapotnya||60498,31318
+sosnogorsk||64967,26920
+mirnyy||62371,28284
+morozovsk||61618,34614
+zernograd||61197,35236
+ipatovo||61918,35689
+unecha||59076,32646
+krasnoarmeyskaya||60614,35828
+kokhma||61414,30669
+gagarin||59721,31360
+inozemtsevo||61970,36326
+uvarovo||61739,33038
+kuvandyk||65932,33266
+gusev||56167,31826
+karasuk||71678,32232
+buturlinovka||61280,33553
+isakogorka||61293,26384
+kartaly||66847,32551
+kochubeyevskoye||61624,36112
+zheleznogorsk ilimskiy||78923,30851
+tomilino||60541,31309
+pokhvistnevo||64480,32272
+dalnerechensk||87150,35604
+bezhetsk||60193,30231
+argun||62743,36632
+poykovskiy||70370,28342
+goryachiy klyuch||60869,36117
+shcherbinka||60433,31386
+polysayevo||73957,31822
+aleysk||72995,32808
+aleksandrovskoye||61945,36085
+kamyshlov||67420,30716
+yanaul||65259,31002
+kolpashevo||73030,29954
+dagestanskiye ogni||63387,37078
+neftekumsk||62498,36068
+rodniki||61592,30582
+novoaleksandrovsk||61450,35777
+kotelnich||63430,29956
+atkarsk||62502,33089
+kalach na donu||62091,34473
+sol iletsk||65275,33406
+kayyerkan||74373,22877
+krasnouralsk||66678,29927
+nikolayevsk on amure||89090,32507
+asino||73929,30636
+labytnangi||68450,24899
+dedovsk||60312,31204
+zarya||60582,31260
+zeya||85349,32233
+tara||70659,30690
+kotovo||62445,33775
+gubakha||65987,29674
+pavlovsk||61141,33716
+okha||89709,32301
+buy||61538,29865
+oktyabrsk||63528,32498
+metallostroy||58485,29150
+semiluki||60842,33174
+kubinka||60196,31347
+kaltan||74235,32327
+ozery||60709,31697
+nevyansk||66725,30382
+krasnoarmeysk||62694,33467
+fokino||86779,36755
+severobaykalsk||80367,31319
+zavodoukovsk||68487,30887
+ekazhevo||62451,36664
+kireyevsk||60536,32140
+omutninsk||64498,29764
+nerekhta||61271,30401
+nelidovo||59105,31029
+vilyuchinsk||94001,32607
+mostovskoy||61332,36202
+tatarsk||71106,31523
+bologoye||59458,30179
+ust katav||66160,31660
+volokolamsk||59992,31123
+shali||62751,36689
+guryevsk||73870,31974
+zverevo||61145,34753
+zaraysk||60800,31745
+zheleznovodsk||61950,36308
+ostrov||57876,30460
+tbilisskaya||61164,35829
+aldan||84832,29796
+novopavlovsk||62121,36377
+skopin||60986,32191
+tayga||73784,31108
+semenov||62359,30744
+nikolsk||62798,32241
+ob||72977,31636
+balabanovo||60184,31542
+gusinoozyorsk||79583,33352
+kalachinsk||70715,31604
+davlekanovo||65287,32003
+nizhniy lomov||62132,32329
+troitskaya||62496,36628
+raychikhinsk||85947,34005
+bezenchuk||63731,32583
+lensk||81924,28633
+sovetskiy||67662,28268
+yershov||63410,33322
+olenegorsk||59237,23825
+bogotol||74871,31036
+dudinka||73938,22856
+semikarakorsk||61335,34961
+lyskovo||62512,31123
+lgovskiy||59799,33197
+kabanovo||60815,31264
+fedorovskiy||70476,28125
+lermontov||61937,36321
+osa||65405,30491
+velsk||61694,28436
+otradnaya||61533,36210
+bavly||64795,31922
+lebedyan||60880,32566
+ilskiy||60713,36034
+mendeleyevsk||64525,31185
+dankov||60877,32459
+severskaya||60744,36030
+tashtagol||74414,32683
+kozmodemyansk||62934,30969
+onega||60586,26728
+kirovgrad||66683,30416
+novotitarovskaya||60828,35879
+nizhnyaya tura||66614,29786
+gorelovo||58371,29166
+vikhorevka||78105,31079
+vereshchagino||65182,30078
+shakhunya||62948,30288
+sergach||62629,31371
+bryukhovetskaya||60833,35654
+nyandoma||61167,28090
+novaya usman||60948,33198
+lodeynoye pole||59320,28632
+svetlyy||55593,31787
+losino petrovskiy||60611,31204
+staraya kupavna||60606,31234
+pikalevo||59491,29306
+ryazhsk||61142,32248
+igra||64737,30351
+chishmy||65382,31834
+roshal||61076,31303
+sysert||66894,30888
+toguchin||73441,31516
+luchegorsk||87276,35385
+linevo||73160,31890
+kizel||66013,29562
+bakal||66336,31658
+khadyzhensk||60982,36197
+shimanovsk||85466,33029
+kovylkino||62198,32090
+otradnoye||58561,29163
+sheksna||60697,29474
+abdulino||64907,32249
+yarovoye||71828,32609
+terek||62260,36561
+zelenchukskaya||61553,36417
+suvorov||60138,32050
+novyy oskol||60518,33582
+dugulubgey||62094,36492
+berezovka||75864,31124
+kurchaloy||62802,36668
+khotkovo||60554,31011
+priyutovo||64981,32155
+novomichurinsk||61041,32090
+sortavala||58530,28063
+elektrogorsk||60774,31197
+surovikino||61902,34508
+bobrov||61118,33434
+nytva||65372,30148
+chernogolovka||60657,31139
+gubkinskiy||71251,26392
+sobinka||61114,31147
+kalach||61396,33730
+buinsk||63414,31644
+karachayevsk||61643,36449
+sredneuralsk||66796,30642
+cherepanovo||73161,32003
+tyrnyauz||61922,36599
+beloyarskiy||68520,26851
+pushchino||60448,31710
+rayevskiy||65263,32077
+slobodka||60440,31205
+setun||60394,31280
+rublevo||60376,31246
+novaya derevnya||58413,29047
+khosta||61075,36549
+kastanayevo||60417,31280
+elektrougli||60614,31276
+bolshaya setun||60394,31280
+andreyevskoye||60535,31359
+dagomys||61019,36489
+vnukovo||60360,31331
+vrangel||86968,36847
+krestovskiy ostrov||58405,29056
+yessentukskaya||61911,36349
+yeniseysk||75605,29882
+usman||61036,33010
+yuryev polskiy||61022,30888
+monino||60609,31217
+kusa||66511,31465
+karachev||59718,32518
+inza||62877,32176
+petrovsk zabaykalskiy||80234,33356
+zhukovka||59368,32328
+alagir||62284,36729
+bikin||87292,35249
+kotelnikovo||61984,34914
+borodino||76363,31186
+podporozhye||59492,28527
+ostashkov||59197,30561
+yaransk||63302,30481
+neftegorsk||64213,32666
+kovdor||58465,24250
+yuzhnyy||73248,32458
+gorodishche||62354,34425
+kozelsk||59937,32090
+proletarsk||61591,35293
+akhtyrskiy||60640,36030
+ivdel||66783,28652
+novopokrovskaya||61306,35596
+katav ivanovsk||66165,31749
+orlovskiy||61683,35225
+yelizavetinskaya||60776,35954
+novoanninskiy||61853,33685
+agidel||64982,31185
+shchigry||60251,33088
+nesterovskaya||62514,36654
+kurovskoye||60811,31346
+rybnoye||60977,31761
+anna||61231,33263
+uva||64496,30641
+talitsa||66673,30697
+vorgashor||67721,24237
+talmenka||73213,32194
+skhodnya||60360,31165
+konstantinovsk||61415,34934
+manturovo||62434,29946
+slyudyanka||78807,33185
+staroshcherbinovskaya||60743,35322
+shushenskoye||75538,32425
+vyselki||61018,35743
+kalininsk||62354,33256
+bronnitsy||60628,31425
+stroitel||60134,33572
+vanino||88959,34300
+agryz||64721,30879
+galich||61763,29919
+tarko sale||71604,26079
+turinsk||67693,30095
+valday||59235,30130
+barysh||63087,32270
+starodub||59101,32766
+shumikha||67582,31520
+trudovoye||86686,36631
+kyakhta||79570,33759
+chegem||62109,36532
+nezlobnaya||62056,36316
+malakhovka||60562,31314
+kinel cherkassy||64298,32357
+avtury||62778,36683
+ardon||62305,36678
+priozersk||58369,28453
+kotelniki||60512,31320
+beloozerskiy||60679,31406
+kharabali||63127,35001
+afipskiy||60790,36012
+krasnovishersk||65856,28812
+seltso||59473,32404
+abaza||75026,32734
+naryan mar||64723,24197
+yasnogorsk||60472,31880
+povorino||61735,33392
+izluchinsk||71368,28488
+belaya glina||61352,35545
+yegorlykskaya||61293,35349
+kirsanov||61867,32734
+kurtamysh||67898,31673
+kasli||66878,31193
+zhirnovsk||62437,33485
+privolzhsk||61469,30438
+kosaya gora||60429,32052
+nevel||58313,31129
+raduzhnyy||61205,31137
+zapolyarnyy||58559,22848
+aprelevka||60300,31361
+markova||78949,32938
+kedrovka||73915,31376
+bolotnoye||73444,31302
+volgorechensk||61432,30411
+zimovniki||61798,35113
+reftinskiy||67132,30590
+enem||60807,36001
+svobody||61958,36352
+aginskoye||81814,33434
+kholmskiy||60663,36033
+baymak||66201,32762
+nizhnyaya salda||66867,30078
+saraktash||65656,33127
+chudovo||58801,29524
+boksitogorsk||59402,29330
+kantyshevo||62398,36658
+yasnyy||66632,33463
+kommunar||58442,29250
+gavrilov yam||61070,30481
+polyarnyy||59291,23018
+suvorovskaya||61850,36288
+arsk||63855,31094
+gribanovskiy||61660,33275
+promyshlennaya||73788,31670
+kondrovo||59980,31723
+pallasovka||63023,33893
+novoulyanovsk||63441,32037
+pokachi||70936,28059
+plast||66893,31933
+rylsk||59634,33227
+kudepsta||61081,36556
+nevelsk||89405,35303
+kavalerovo||87515,36257
+medvedovskaya||60840,35794
+novouzensk||63373,33715
+pridonskoy||60852,33174
+krasnoobsk||73053,31669
+menzelinsk||64751,31274
+tuchkovo||60130,31336
+danilov||61159,30019
+vasilyevo||63533,31224
+kukmor||64137,31047
+achkhoy martan||62579,36673
+plavsk||60359,32245
+lakinsk||61097,31130
+poronaysk||89749,34248
+ilanskiy||76685,31023
+balezino||64726,30130
+kashin||60447,30452
+severo zadonsk||60667,32092
+medvezhyegorsk||59571,27343
+kochenevo||72834,31619
+medvedevo||63279,30822
+yemva||64128,27541
+zvenigorod||60239,31271
+kupino||71472,31934
+surkhakhi||62473,36674
+chunskiy||77676,31099
+kamyzyak||63354,35532
+krasnogvardeyskoye||61533,35638
+shilovo||61354,31956
+gryazovets||61181,29652
+trubchevsk||59379,32768
+sukhinichi||59817,32061
+belidzhi||63448,37162
+golitsyno||60273,31332
+nikolayevsk||62628,33902
+zherdevka||61517,33100
+tsotsin yurt||62778,36653
+bodaybo||81720,30197
+pestovo||59945,29805
+melenki||61564,31467
+pokrov||60881,31180
+petushki||60961,31176
+mezgore||66060,32085
+arzgir||62283,35826
+svetogorsk||58018,28411
+persianovka||60950,34956
+venev||60630,31940
+divnoye||62043,35613
+kodinsk||77548,29798
+gornyak||72629,33480
+zelenogradsk||55688,31650
+uzhur||74954,31478
+sim||66027,31633
+karabash||66727,31396
+kataysk||67384,30995
+karabanovo||60750,30981
+baykalsk||78928,33249
+nikel||58395,22850
+razumnoye||60190,33682
+shushary||58439,29146
+aleksandrovsk||65992,29502
+strunino||60718,30953
+donskoye||61659,35793
+moskovskiy||60376,31337
+mayma||73864,33024
+borovskiy||68256,30615
+ocher||65200,30176
+suzun||72864,32210
+nerchinsk||82384,33039
+kulunda||71927,32775
+tsimlyansk||61695,34908
+belev||60037,32197
+bagayevskaya||61219,35040
+degtyarsk||66691,30786
+aykhal||80968,25399
+udachny||81223,25058
+sofrino||60537,31065
+chernyanka||60505,33507
+vyazemskiy||87432,34953
+novosilikatnyy||73229,32432
+aramil||66899,30790
+dubovka||62453,34318
+nizhnesortymskiy||69933,27632
+yashkino||73730,31202
+yelan||62149,33500
+giaginskaya||61131,36027
+leninsk||62555,34468
+uchkeken||61809,36386
+pochep||59291,32606
+polyarnyye zori||59027,24395
+boguchar||61263,33942
+peresvet||60604,30928
+krasnyy kut||63046,33500
+ladozhskaya||61094,35851
+zavodskoy||86746,36569
+chegdomyn||86947,33421
+petrov val||62558,33852
+navashino||61721,31364
+pervomaysk||62167,31693
+dzhalil||64649,31618
+bachi yurt||62832,36660
+belokurikha||73608,33033
+svirsk||78703,32536
+ust abakan||75386,32185
+chaltyr||60967,35056
+slavyanka||86497,36796
+yuzha||61670,30847
+kuleshovka||60988,35141
+kalyazin||60512,30513
+novosineglazovskiy||67049,31611
+bachatskiy||73925,31969
+krylovskaya||61103,35448
+ust ordynskiy||79097,32665
+dalmatovo||67482,31010
+roza||67072,31670
+klimovo||58942,32859
+korablino||61115,32148
+varenikovskaya||60456,35925
+arkadak||62083,33062
+matveyev kurgan||60797,34941
+krasnoslobodsk||62383,34466
+sukhodol||64225,32155
+tovarkovo||59983,31786
+gorokhovets||61859,31039
+novaya lyalya||66833,29558
+solnechnyy||87955,33599
+gadzhiyevo||59260,22974
+lopatinskiy||60757,31464
+toropets||58788,30890
+murmashi||59114,23316
+mamadysh||64280,31280
+borisovka||60004,33653
+shilka||82231,33099
+akhty||63259,37323
+kuragino||75745,32161
+kaspiyskiy||63159,35818
+stepnoye||63014,33309
+gramoteino||73996,31853
+oboyan||60078,33385
+chernigovka||86825,36229
+anapskaya||60385,36013
+iglino||65670,31711
+kameshkovo||61392,30963
+leninkent||63153,36757
+verkhnedneprovskiy||59263,31639
+srednyaya akhtuba||62463,34465
+babayurt||62994,36516
+okulovka||59247,29908
+altayskoye||73703,33053
+malaya vishera||58951,29671
+kem||59605,26053
+navlya||59583,32656
+somovo||60935,33147
+tyazhinskiy||74590,31082
+vuktyl||65919,26760
+kletnya||59227,32395
+krasnokumskoye||62084,36293
+likhovskoy||61161,34698
+krasnogorskiy||67009,31821
+pospelikha||72713,33054
+chkalovsk||62014,30754
+arti||66259,30928
+abalak||69054,30051
+opochka||57962,30782
+chaplygin||61101,32463
+ruza||60054,31288
+khvalynsk||63363,32809
+zaozersk||59013,22860
+yuryuzan||66228,31696
+golyshmanovo||68992,30941
+baley||82398,33219
+talovskiy||61313,33427
+kalininskaya||60740,35781
+udelnaya||60556,31325
+chuguyevka||87185,36298
+inskoy||74011,31904
+skuratovskiy||60446,32060
+kirensk||80031,30231
+syasstroy||59047,28964
+znamenskoye||70508,30571
+sudogda||61351,31162
+tsivilsk||63189,31204
+goyty||62673,36682
+pechory||57670,30215
+yaya||74011,31037
+vetluzhskiy||62629,29913
+karabudakhkent||63213,36855
+zavitinsk||85956,33866
+pervomayskiy||61191,32460
+novosergiyevka||64904,32989
+uyar||76201,31233
+svetlyy yar||62439,34563
+taldom||60426,30772
+starovelichkovskaya||60759,35803
+pitkyaranta||58744,28144
+gvardeysk||55851,31800
+tavricheskoye||70455,31830
+bulanash||67221,30494
+sorsk||75069,32107
+vostochnyy||60519,31230
+maslyanino||73392,31945
+polazna||65671,29965
+selyatino||60272,31379
+vychegodskiy||63027,28334
+staroderevyankovskaya||60824,35525
+lukoyanov||62355,31616
+mikhaylov||60841,31999
+zavolzhsk||61705,30388
+vasyurinskaya||60951,35926
+strelna||58343,29122
+gornozavodsk||66200,29921
+oyskhara||62847,36644
+kantemirovka||61072,34040
+nyazepetrovsk||66556,31113
+nartan||62139,36550
+uglegorsk||89462,34308
+yakhroma||60412,30990
+livadiya||86854,36795
+mogocha||83268,32233
+lyangasovo||63735,29846
+ertil||61335,33103
+ak dovurak||75167,33397
+pokrovskoye||60805,35003
+zaprudnya||60398,30856
+neman||56118,31615
+zvenigovo||63337,31152
+sosenskiy||59990,32080
+chernyshevsk||82505,32795
+kambarka||65057,31006
+uglovoye||86691,36620
+volokonovka||60516,33705
+vaskelovo||58432,28819
+konosha||61183,28491
+petukhovo||68862,31596
+vorsma||62020,31144
+verkhniy tagil||66654,30445
+starotitarovskaya||60321,35886
+blagoveshchenka||72185,32652
+uren||62718,30402
+zhukovo||60207,31614
+babayevo||59983,29374
+dorogobuzh||59249,31671
+likhoslavl||59851,30571
+nazyvayevsk||69820,31352
+kamenolomni||61168,34899
+zakamensk||78691,33752
+kasumkent||63374,37242
+adygeysk||60886,36018
+belomorsk||59657,26335
+mayskiy||61140,34887
+cherlak||70779,32035
+shlisselburg||58622,29069
+kandry||65032,31839
+volosovo||58191,29346
+gremyachinsk||66070,29823
+nizhniye sergi||66473,30808
+siverskiy||58355,29395
+bolsherechye||70730,31093
+novominskaya||60822,35449
+kurskaya||62347,36343
+aleksandrovsk sakhalinskiy||89489,33522
+snezhnogorsk||59237,23023
+yemetsk||61606,27001
+digora||62266,36685
+znamenka||59994,32622
+kremenki||60311,31685
+dolinsk||89665,35038
+chulym||72488,31581
+surazh||58998,32567
+pargolovo||58410,28995
+zuyevka||64204,29905
+sibirskiy||73266,32307
+cherdakly||63568,31938
+luza||63125,28686
+tyukalinsk||70055,31202
+ilovlya||62217,34213
+pogranichnyy||86494,36203
+zemetchino||61838,32344
+narimanov||63292,35297
+bolkhov||60002,32370
+karymskoye||81764,33204
+porkhov||58210,30242
+pionerskiy||55619,31654
+lokot||59605,32775
+sagopshi||62386,36560
+uspenskoye||61498,36039
+dubinino||74748,31328
+kraskovo||60552,31313
+tetyushi||63566,31660
+kayakent||63306,36976
+seryshevo||85662,33436
+nizhneye kazanishche||63100,36835
+magdagachi||84947,32365
+pochinki||62463,31775
+platnirovskaya||60940,35817
+kozlovka||63403,31217
+krasnozavodsk||60616,30914
+kavkazskaya||61299,35797
+belaya kholunitsa||64126,29673
+mokshan||62393,32373
+markha||86040,27826
+borovsk||60135,31530
+shalushka||62102,36542
+kaduy||60319,29479
+krasnobrodskiy||74014,32033
+kugesi||63137,31125
+bazhovo||67112,31601
+zmeinogorsk||72832,33408
+mulino||61922,30995
+redkino||60082,30815
+khor||87485,34808
+mikun||63910,27682
+pribrezhnyy||63850,32349
+kamen rybolov||86680,36072
+yuryevets||61973,30472
+nogir||62399,36714
+mikhaylovskoye||72144,33111
+shipunovo||72852,32933
+praskoveya||62279,36073
+shagonar||75814,33241
+drezna||60791,31267
+kirs||64512,29404
+levokumskoye||62406,36042
+ust donetskiy||61353,34910
+peschanokopskoye||61412,35498
+urzhum||63889,30578
+khanskaya||61100,36099
+uvelskiy||67044,31897
+urussu||64851,31823
+tatsinskiy||61465,34680
+khorol||86688,36197
+pogar||59239,32780
+glubokiy||61203,34541
+chekmagush||65182,31566
+vinzili||68270,30657
+novoorsk||66384,33309
+volchikha||72321,33025
+boguchany||77070,29918
+anastasiyevskaya||60526,35888
+lvovskiy||60423,31475
+suzdal||61235,30928
+nizhniy odes||65238,26893
+starokamyshinsk||67108,31611
+mesker yurt||62752,36649
+muromtsevo||70900,30953
+neya||62186,29963
+mezhdurechenskiy||68315,29261
+kharovsk||61164,29060
+vyritsa||58430,29366
+vytegra||60124,28472
+fryanovo||60681,31073
+troitskiy||67708,30605
+bisert||66403,30706
+tselina||61398,35362
+ivangorod||57838,29386
+soldato aleksandrovskoye||62154,36259
+belozersk||60502,29024
+kursavka||61808,36185
+svetlogorsk||55599,31659
+kupavna||60592,31265
+chertkovo||61152,34179
+novoye devyatkino||58468,29005
+vorotynsk||60013,31905
+baranchinskiy||66583,30034
+kargopol||60819,28185
+verkhnyaya sinyachikha||67130,30132
+kuvshinovo||59492,30621
+navoloki||61657,30397
+chegem vtoroy||62111,36518
+novospasskoye||63264,32507
+starokorsunskaya||60921,35950
+roschinskiy||64027,32552
+islamey||62071,36487
+pangody||70691,25456
+troitskoye||73522,32583
+kargat||72300,31535
+krasnyy yar||63429,35362
+plesetsk||61192,27470
+volodarsk||61997,31024
+samashki||62583,36635
+suoyarvi||58986,27844
+vurnary||63046,31391
+kolyvan||72983,31481
+yemelyanovo||75743,31056
+kazanskaya||61232,35811
+kez||64920,30174
+nadvoitsy||59532,26754
+mayrtup||62814,36668
+vysokovsk||60153,30981
+yadrin||62835,31169
+beloyarsk||73307,32368
+mikhnevo||60543,31568
+gorodoviki||61657,35522
+psebay||61336,36314
+bykovo||60578,31319
+novaya igirma||78864,30568
+yuzhno sukhokumsk||62679,36106
+lokomotivnyy||66825,32570
+bologoye 4||59347,30171
+kushnarenkovo||65375,31579
+samarskoye||61024,35198
+kenzhe||62098,36555
+khilok||80686,33315
+staromyshastovskaya||60854,35837
+soltsy||58423,30054
+imeni morozova||58622,29053
+ayutinskiy||61152,34852
+ozherelye||60629,31730
+yayva||65905,29406
+pokrovka||86565,36380
+verkhnyaya tura||66613,29929
+davydovo||60795,31333
+pudozh||60147,28009
+nizhnyaya maktama||64563,31696
+kola||59172,23266
+rakitnoye||59959,33549
+ustyuzhna||60120,29674
+kuytun||78197,31946
+zabaykalsk||82590,34065
+zayukovo||62037,36510
+tarki||63193,36766
+moshkovo||73225,31481
+totma||61879,29055
+staronizhestebliyevskaya||60679,35821
+onokhoy||80019,33064
+nekrasovskiy||60416,31093
+lyubinskiy||70192,31555
+bredy||66761,32843
+konobeyevo||60740,31431
+arkhara||86135,34162
+belyye berega||59629,32479
+volchansk||66689,29074
+bazarnyy karabulak||62893,32910
+kaa khem||76315,33174
+pravdinskiy||60517,31109
+novomikhaylovskiy||60794,36260
+serafimovskiy||64943,31907
+taksimo||81917,30969
+shakhovskaya||59863,31124
+krasnozerskoye||72010,32116
+anadyr||99308,26198
+vakhrushi||63896,29757
+zadonsk||60813,32855
+ordynskoye||72750,31935
+nolinsk||63871,30348
+aleksandriyskaya||62040,36274
+inzhavino||61804,32887
+dvubratskiy||61057,35878
+novopodrezkovo||60373,31169
+assinovskaya||62551,36653
+verkhneuralsk||66447,32166
+novonikolayevskiy||61768,33489
+alleroy||62856,36662
+chulman||84697,30714
+lysogorskaya||62021,36321
+krivyanskaya||61157,35010
+tyulgan||65602,32877
+mariinskiy posad||63255,31082
+tolbazy||65523,32097
+staryye atagi||62706,36699
+tarusa||60326,31763
+yekaterinoslavka||85864,33752
+alkhan kala||62650,36646
+sovetskaya||61437,36060
+kormilovka||70584,31629
+melnikovo||73357,30860
+prokhorovka||60203,33461
+bolshevo||60508,31172
+zubova polyana||61899,32072
+sheregesh||74441,32612
+solnechniy||70328,28315
+yermolino||60165,31535
+shakhtersk||89482,34269
+nogliki||89761,33122
+argayash||66910,31392
+pyshma||67570,30660
+bolokhovo||60508,32069
+dobrinka||61243,32957
+sholokhovskiy||61402,34645
+yelnya||59218,31833
+gigant||61484,35373
+skovorodino||84428,32115
+olonets||59158,28485
+lakhtinskiy||58374,29043
+golovinskiy||60416,31212
+koltushi||58512,29079
+klyuchi||94679,30980
+noginsk 9||60694,31106
+krasnyy oktyabr||60801,31081
+zalukokoazhe||62004,36399
+dalakovo||62386,36655
+koltsovo||73106,31660
+nyurba||82870,27117
+aktyubinskiy||64668,31720
+zapadnaya dvina||58910,31010
+malysheva||67057,30575
+vilyuysk||83787,26829
+isheyevka||63407,31905
+aleksandrov gay||63492,33851
+novomyshastovskaya||60717,35894
+novoagansk||71295,27926
+varna||66937,32398
+ilek||64829,33244
+luzino||70288,31655
+sernovodsk||62544,36626
+puchezh||61991,30647
+ikryanoye||63259,35539
+bessonovka||62511,32432
+serafimovich||61871,34096
+kizner||64308,31002
+leninskiy||60405,31972
+pankovka||58667,29855
+kokoshkino||60325,31338
+gorodovikovsk||61648,35541
+gornyy||73307,31574
+zvezdnyy||65643,30259
+zalari||78474,32316
+mesyagutovo||66181,31371
+pokrovsk||85871,28200
+buzdyak||65153,31831
+alekseyevskoye||63920,31481
+kresttsy||59032,29990
+staryye ozinki||63799,33399
+vargashi||68291,31457
+gekhi||62631,36683
+koptevo||60421,31230
+kievskiy||60241,31420
+makushino||68679,31528
+novaya ladoga||58973,28983
+aban||76685,30799
+perevolotskiy||65054,33087
+bashmakovo||61954,32476
+romodanovo||62592,31905
+novosemeykino||63987,32403
+rudnya||58637,31655
+dno||58323,30209
+dedovichi||58319,30353
+plastunovskaya||60907,35857
+shelkovskaya||62872,36551
+kuanda||82245,30982
+vinogradovo||60431,30670
+naryshkino||59924,32590
+sosva||67182,29492
+omutinskiy||68797,30902
+sarmakovo||62000,36460
+bogandinskiy||68304,30690
+sokolovo kundryuchenskiy||61096,34830
+biryusinsk||77173,31158
+dergachi||63546,33375
+morki||63610,30924
+mga||58630,29178
+kuyeda||65441,30924
+nizhnyaya poyma||77002,31058
+bichura||79890,33659
+dombarovskiy||66539,33584
+igrim||67893,27175
+rodino||72279,32806
+zheshart||63770,27850
+bakaly||64945,31543
+oblivskaya||61806,34538
+miasskoye||67192,31494
+volodarskiy||63484,35415
+vatutinki||60369,31388
+chamzinka||62718,31917
+zavyalovo||72478,32650
+kirovskiy||87084,35936
+ugleuralskiy||65998,29617
+kamenka||61880,33335
+maksatikha||59967,30225
+smolenskoye||73633,32894
+taman||60199,35889
+suzemka||59466,32887
+verkhniye achaluki||62416,36613
+novokruchininskiy||81604,33129
+yershovo||60239,31254
+shira||74987,31875
+verkhneyarkeyevo||65087,31410
+urengoy||71769,25378
+mendeleyevskiy||60441,32043
+kosterevo||61004,31174
+roshchino||58225,28899
+pochinok||59011,31915
+grigoropolisskaya||61405,35855
+veshenskaya||61593,34074
+topchikha||73088,32658
+gornyatskiy||61368,34638
+germenchuk||62756,36674
+mamontovo||72673,32711
+tisul||74531,31257
+chadan||75440,33352
+perevoz||62374,31339
+krasnaya gorbatka||61601,31204
+andreapol||58963,30813
+katyr yurt||62603,36680
+ulyanovka||58546,29239
+pokoynoye||62292,36047
+nekrasovka||87565,34615
+imeni sverdlova||58518,29153
+ust nera||89788,26305
+zavety ilicha||88964,34326
+torbeyevo||62013,32070
+energetik||66332,33146
+staritsa||59704,30886
+borskoye||64366,32560
+ibresi||63066,31483
+preobrazheniye||87196,36782
+purpe||71303,26362
+salair||73833,31999
+pervomayskoye||62975,36393
+atamanovka||81565,33062
+neklyudovo||62216,30932
+novyye lyady||65725,30090
+tommot||85081,29610
+novosokolniki||58377,30967
+trudobelikovskiy||60598,35867
+krivodanovka||72960,31587
+pontonnyy||58504,29158
+gostagayevskaya||60418,35964
+malmyzh||64078,30879
+komsomolsk||61215,30621
+mamedkala||63366,37059
+burayevo||65391,31218
+lev tolstoy||60957,32476
+serebryanyye prudy||60756,31885
+povolzhskiy||63823,32303
+belyy yar||75386,32294
+vinsady||61935,36331
+tarasovskiy||61212,34457
+masalovka||61184,34593
+knyaze volkonskoye||87627,34567
+balakirevo||60790,30886
+rodnikovskaya||61296,36065
+chany||71324,31478
+sernur||63654,30670
+roslyakovo||59222,23140
+yermakovskoye||75667,32448
+lukhovka||62571,32038
+alkhan yurt||62659,36657
+liman||63118,35662
+rebrikha||72872,32541
+insar||62326,32172
+veselyy||61317,35135
+mamontovka||60505,31149
+olyokminsk||83450,28831
+fastovetskaya||61155,35609
+belinskiy||62060,32591
+proletarskiy||59937,33570
+novovelichkovskaya||60789,35864
+shatki||62257,31538
+novyye atagi||62715,36693
+verkhniy baskunchak||62978,34668
+novoselitskoye||62066,36070
+potanino||67117,31543
+mishkino||67755,31465
+ardatov||61971,31512
+yutsa||61948,36379
+razvilka||60484,31341
+spassk ryazanskiy||61216,31916
+yelanskiy||67362,30716
+bolgar||63630,31654
+suntar||82676,27808
+pachelma||62042,32462
+kuzovatovo||63246,32321
+temirgoyevskaya||61189,35928
+samoylovka||62141,33396
+kargasok||72460,29557
+novo talitsy||61350,30634
+naurskaya||62587,36496
+chermen||62420,36687
+novobureyskiy||86076,34002
+pereyaslovskaya||60840,35640
+strugi krasnyye||58086,29978
+rayevskaya||60432,36037
+demidov||58754,31498
+sychevka||59520,31226
+verkhoturye||66890,29661
+taseyevo||76359,30526
+koksovyy||61290,34679
+nizhniy ingash||76816,31040
+vetluga||62717,30194
+chernomorskiy||60693,36031
+lakhdenpokhya||58389,28176
+togur||73007,29928
+rogovskaya||60761,35683
+dubrovka||59308,32254
+nadezhda||62389,36323
+molochnoye||61022,29429
+belousovo||60187,31584
+mogoytuy||81921,33352
+troitsko pechorsk||65610,27470
+lobva||66811,29487
+orlov||63581,29834
+andreyevka||60315,31149
+mrakovo||65729,32706
+dunay||86760,36791
+shamkhal||63149,36722
+kolyshley||62371,32713
+meget||78903,32843
+mglin||59124,32548
+tavrichanka||86629,36621
+kalinovskaya||62645,36526
+kideksha||61256,30928
+nizhniye vyazovyye||63479,31239
+sargatskoye||70416,31332
+suksun||65943,30563
+staraya stanitsa||61193,34617
+ilinskiy||60588,31328
+srednyaya yelyuzan||62765,32564
+barda||65443,30672
+verkhniy mamon||61218,33844
+lyambir||62535,31975
+parfino||58791,30133
+temnikov||62004,31808
+milkovo||94061,31776
+argudan||62198,36586
+olovyannaya||82102,33500
+chontaul||63017,36629
+lunino||62563,32300
+sosnovskoye||61991,31236
+vesyegonsk||60350,29768
+yagunovskiy||73883,31492
+abatskoye||69571,30996
+arkhipo osipovka||60703,36218
+sergokala||63239,36951
+aktanysh||65023,31277
+velizh||58666,31334
+novogornyy||66887,31322
+zhatay||86063,27799
+smolenskaya||60779,36056
+pesochnyy||58379,28972
+karsun||63051,32014
+krasnokholmskiy||65291,31146
+verkhovye||60345,32662
+yarega||64882,27024
+novoshakhtinskiy||86713,36352
+koshki||64019,32009
+novosinkovo||60369,30951
+sharlyk||65208,32614
+dylym||62954,36718
+kumylzhenskaya||61831,33966
+mikhaylovskaya||61277,35975
+tymovskoye||89629,33544
+dubovskoye||61880,35003
+sengiley||63554,32126
+vysokaya gora||63695,31183
+chyorny yar||62808,34736
+gubden||63213,36908
+murygino||63738,29728
+adamovka||66650,33246
+arkhonskaya||62365,36703
+storozhevaya||61514,36409
+khorinsk||80493,32956
+yenotayevka||63063,35072
+namtsy||86019,27463
+lezhnevo||61359,30750
+kozhevnikovo||73325,31010
+mendeleyevo||60338,31123
+aniva||89591,35288
+beregovoy||70339,31546
+tovarkovskiy||60614,32258
+chirkey||63050,36760
+tamala||62014,32786
+myskhako||60491,36106
+krasnoye na volge||61455,30372
+zalesovo||73540,32111
+yukhnov||59786,31753
+ramon||60926,33074
+khankala||62710,36630
+krasnaya yaruga||59905,33565
+okhansk||65386,30265
+tomarovka||60065,33617
+krasavino||62912,28497
+novyy khushet||63211,36783
+novotroitskaya||61535,35844
+krapivinskiy||74115,31630
+mayna||63229,32054
+priargunsk||83084,33754
+karatuzskoye||75796,32293
+yurgamysh||67906,31448
+lakha nevre||62594,36507
+vniissok||60337,31309
+verkhnyaya khava||61093,33105
+volya||60982,33135
+staraya sunzha||62707,36617
+karmaskaly||65607,31932
+vyyezdnoye||62163,31444
+suponevo||59527,32480
+zaterechnyy||62558,36054
+polessk||55862,31696
+tambovka||85571,33871
+kardonikskaya||61587,36414
+krasnaya polyana||64207,31019
+osinovo||63578,31198
+ivnya||60037,33450
+stavrovo||61115,31073
+vkhodnoy||70325,31653
+levashi||63145,36960
+muchkapskiy||61798,33098
+orichi||63627,29906
+terekli mekteb||62742,36297
+medyn||59961,31645
+yavas||61903,31911
+yugo kamskiy||65442,30274
+duminichi||59753,32139
+dzerzhinskoye||76452,30720
+tolstoy yurt||62716,36575
+kambileyevskoye||62431,36715
+kokuy||82654,32938
+darasun||81660,33185
+krutinka||69864,31137
+romanovka||61876,33147
+laishevo||63764,31433
+balakhta||75450,31443
+sretensk||82697,32919
+podgornoye||60875,33150
+kirgiz miyaki||65222,32281
+uyskoye||66668,31929
+alkhan churt||62441,36611
+sylva||65770,30102
+gorelki||60447,31987
+novozavidovskiy||60120,30864
+magistralnyy||79845,31054
+sursk||62690,32540
+ryzdvyanyy||61622,35868
+olgino||58312,29130
+makaryev||62168,30179
+sevsk||59581,32964
+ali yurt||62459,36691
+kamennomostskiy||61163,36250
+novyye lapsary||63115,31105
+petropavlovka||79255,33649
+novyy rogachik||62239,34479
+razdolnoye||86638,36539
+gorbunki||58329,29144
+novyy chirkey||63071,36683
+povarovo||60292,31106
+mishelevka||78659,32641
+maslovka||60901,33233
+zagoryanskiy||60544,31173
+semibratovo||60982,30480
+konokovo||61480,36027
+leninaul||62937,36710
+lysyye gory||62456,33233
+kakhun||62188,36538
+igarka||74056,24323
+kirillov||60661,29116
+isyangulovo||65717,32947
+nizhniy dzhengutay||63124,36859
+shatsk||61587,32096
+gidrotorf||62094,30902
+muslyumovo||64776,31482
+zavidovo||60148,30873
+priobye||68221,27583
+zubtsov||59608,31052
+kabardinka||60540,36109
+tatishchevo||62665,33180
+remontnoye||62125,35351
+susuman||91154,27426
+rumyantsevo||60148,31153
+surskoye||62978,31879
+korenevo||60558,31302
+nyrob||65756,28628
+koshekhabl||61253,36013
+krasnyye baki||62544,30569
+pestretsy||63793,31262
+bagrationovsk||55734,31924
+grabovo||62518,32396
+kharp||68280,24798
+chagoda||59813,29499
+veydelevka||60680,33849
+churapcha||86787,27894
+vladimirskaya||61331,36150
+mamonovo||55538,31888
+cheremukhovo||66663,28845
+tevriz||70112,30375
+ilyinogorsk||61932,31026
+gayduk||60472,36057
+kurlovo||61246,31419
+darovskoy||63321,29711
+gizel||62381,36730
+sherbakul||70110,31807
+latnaya||60805,33189
+malka||62034,36438
+bogatyye saby||64013,31134
+zelenoborskiy||58990,24767
+yashkul||62595,35508
+elin yurt||62489,36488
+bakchar||72798,30627
+ust barguzin||80286,32384
+dolzhanskaya||60501,35321
+rybnaya sloboda||63928,31405
+murashi||63600,29370
+bezopasnoye||61649,35716
+spassk||61996,32143
+isetskoye||68145,30896
+panino||61149,33190
+shamilkala||63018,36864
+totskoye||64656,32793
+chikola||62200,36671
+konstantinovskaya||61988,36344
+chechen aul||62719,36669
+yar||64474,29990
+smirnykh||89677,34024
+mordovo||61325,32994
+ivolginsk||79801,33144
+vokhtoga||61406,29690
+poltavka||69934,31934
+vozdvizhenka||86652,36403
+kromy||59935,32719
+selizharovo||59291,30711
+komarichi||59664,32843
+veshkayma||63092,32086
+kolpny||60288,32928
+chelbasskaya||60937,35584
+vengerovo||71319,31295
+chaadayevka||62753,32509
+vidyayevo||59112,22924
+novyy urgal||86834,33446
+baksanenok||62126,36481
+alzamay||77407,31359
+nikolina gora||60290,31271
+achikulak||62455,36148
+berezovo||68067,26709
+murino||58459,29013
+ytyk kyuyel||87100,27679
+voznesenskaya||61398,36148
+baltasi||63946,30967
+poyarkovo||85737,34075
+tarkhovka||58326,29003
+novokhopersk||61563,33435
+gzhel||60665,31332
+bolshoye murashkino||62438,31247
+korotchaevo||71725,25415
+kovernino||62170,30571
+sennoy||63045,32963
+dolgoderevenskoye||67040,31462
+beloomut||60928,31657
+kachug||79412,32127
+urazovo||60567,33878
+ketovo||68146,31457
+psedakh||62380,36567
+vikulovo||69614,30729
+gavrilov posad||61145,30859
+mokhsogollokh||85816,28247
+sudzha||59798,33390
+terbuny||60634,32964
+galashki||62497,36700
+askiz||75146,32514
+staraya mayna||63592,31821
+endirey||62959,36683
+yarkovo||68629,30429
+knyaginino||62510,31227
+melekhovo||61470,31001
+staroyuryevo||61308,32429
+poshekhonye||60871,29855
+lebyazhye||68471,31499
+soligalich||61746,29544
+verkhniye kigi||66279,31431
+romanovskaya||61675,34950
+psygansu||62164,36587
+pelagiada||61673,35891
+askino||65716,31095
+vysokiy||59283,23830
+novoleushkovskaya||61109,35578
+kagalnitskaya||61152,35221
+psyzh||61672,36272
+pilna||62756,31360
+leninskoye||86839,34788
+krasnyy chikoy||80210,33757
+turki||62020,33037
+gedzhukh||63351,37074
+kochubey||62940,36212
+malaya purga||64723,30861
+sulak||63199,36641
+bekovo||62142,32820
+kratovo||60605,31338
+nizhniy kuranakh||84867,29682
+khandyga||87657,27503
+mayya||86189,28048
+tumbotino||61951,31140
+vizinga||63918,28433
+novorozhdestvenskaya||61097,35632
+krutaya gorka||70340,31452
+pytalovo||57754,30601
+gorshechnoye||60566,33245
+andzhiyevskiy||61968,36270
+orshanka||63304,30679
+peskovka||64545,29563
+verkhnebakanskiy||60460,36032
+mokrous||63198,33373
+bolshoye kozino||62143,30938
+novoderevyankovskaya||60763,35447
+girey||61294,35814
+borovikha||73288,32340
+zavetnoye||62192,35124
+nizhnyaya tavda||68381,30290
+reshetikha||62024,31032
+sharanga||62928,30545
+verbilki||60444,30873
+magaramkent||63430,37265
+vozhega||61173,28776
+krasnogorskoye||73944,32898
+staryy cherek||62182,36565
+vad||62281,31371
+shalya||66314,30510
+chern||60254,32365
+shikhany||63111,32978
+sebezh||57912,30997
+glazunovka||60089,32804
+makarov||89661,34500
+sinegorskiy||61346,34756
+ust kalmanka||73140,32977
+podgorenskiy||61012,33739
+tashla||64651,33134
+ternevskaya||61226,35636
+spirovo||59716,30421
+khvoynaya||59593,29641
+petropavlovskaya||61236,35940
+motygino||76304,30022
+pestravka||63878,32851
+kichmengskiy gorodok||62718,29050
+shemysheyka||62609,32625
+vacha||61881,31237
+dondukovskaya||61212,36019
+paranga||63724,30786
+shentala||64301,31894
+pregradnaya||61441,36380
+stromyn||60690,31118
+staroye arakchino||63603,31236
+karagay||65260,29979
+lipovtsy||86590,36285
+kalnibolotskaya||61238,35574
+volno nadezhdinskoye||86666,36602
+domna||81433,33078
+gritsovskiy||60600,32043
+berezanskaya||60998,35694
+severo yeniseyskiy||75842,28830
+kuloy||61803,28458
+iskateley||64764,24167
+tsiolkovskiy||85587,33136
+zmeyskaya||62266,36617
+poletayevo||66976,31614
+abagur||74237,32235
+sharkan||64964,30483
+verkhniye sergi||66543,30815
+mechetinskaya||61238,35266
+kshenskiy||60476,33103
+sheremetyevskiy||60415,31151
+muranovo||60528,31048
+novovarshavka||70748,32027
+zaokskiy||60390,31759
+kapustin yar||62707,34519
+sokolskoye||61989,30564
+novyye burasy||62798,32972
+krasnaya gora||58778,32575
+tyube||63141,36726
+yuzhno kurilsk||90517,36351
+uglekamensk||87009,36661
+trunovskoye||61704,35780
+kizhinga||80530,33100
+dedenevo||60422,31018
+russkaya polyana||70522,32212
+vershino darasunskiy||82091,32866
+novaya mayna||63819,32037
+borodinskiy||60505,32109
+verkhneye kazanishche||63094,36845
+kurumoch||63899,32348
+sarai||61395,32228
+yekaterinovka||62318,33009
+tuma||61265,31558
+poretskoye||62869,31534
+nikolayevka||63112,32517
+novoshcherbinovskaya||60735,35385
+korkmaskala||63137,36736
+bogatoye||64259,32547
+diveyevo||62012,31609
+buturlino||62471,31353
+odoyev||60191,32137
+bizhbulyak||65073,32251
+mullovka||63722,32013
+duldurga||81554,33620
+tashtyp||74971,32669
+dmitrovsk orlovskiy||59763,32802
+gundelen||61992,36517
+agapovka||66426,32437
+yermolayevo||65500,32706
+nekrasovskoye||61213,30288
+ola||92027,29273
+verkhniye tatyshly||65516,30994
+verkhnevilyuysk||83419,27017
+markovo||79747,30472
+sarmanovo||64608,31506
+tereze||61790,36387
+sadovoye||62367,34854
+nizhnedevitsk||60657,33237
+klyavlino||64452,31983
+kamennomostskoye||61959,36463
+ashukino||60542,31056
+vodnyy||64836,26980
+dzhalka||62774,36624
+shatrovo||67953,30879
+ivot||59497,32261
+talakan||86185,33800
+smolyaninovo||86793,36635
+alakurtti||58430,24681
+kashary||61390,34325
+zmiyevka||60104,32728
+zyryanskoye||74063,30722
+poputnaya||61511,36163
+krasnyye barrikady||63293,35494
+turuntayevo||79901,32940
+kabansk||79626,33010
+urmary||63318,31298
+voznesenskoye||61877,31683
+nikologory||61664,31069
+timiryazevskoye||73577,30894
+parabel||72634,29750
+rozhdestvenskiy||60436,31968
+mutsalaul||62981,36640
+bereznik||61863,27382
+grayvoron||59910,33707
+pirogovskiy||60482,31150
+kamennogorsk||58093,28502
+alnashi||64578,31046
+sorokino||73588,32226
+rodionovo nesvetaiskoye||61028,34927
+rodionovo nesvetayskaya||61031,34923
+sokolovyy||62731,33225
+madzhalis||63287,37076
+polyany||61064,31766
+yetkul||67108,31716
+bugry||58442,29000
+promyshlennovskiy||73944,31394
+vorotynets||62740,31109
+amga||86661,28533
+khlevnoye||60859,32943
+demyanovo||63079,28844
+pavlogradka||70433,32012
+srednebelaya||85558,33628
+zarechye||60387,31294
+tugulym||67956,30606
+savino||61449,30843
+umba||59540,24878
+krasnyy kholm||60311,30087
+saratovskaya||60895,36087
+temizhbekskaya||61346,35797
+molchanovo||73269,30337
+vityazevo||60356,35972
+khadzhalmakhi||63106,36964
+plastun||87856,36066
+petra dubrava||63990,32438
+ulety||81246,33320
+zhirnov||61424,34690
+tatarka||61653,35989
+lyubim||61301,29928
+romanovo||72563,32751
+barguzin||80455,32288
+prokudskoye||72905,31625
+baykalovo||67713,30432
+krasnokholm||65044,33212
+bazarnyy syzgan||62987,32225
+spasskoye||86889,36124
+voskresenskoye||62620,30718
+kadom||61797,31842
+valerik||62613,36677
+odesskoye||70268,32006
+turinskaya sloboda||67885,30315
+staraya kulatka||63227,32700
+chelno vershiny||64191,31911
+pioner||73875,31476
+krivosheino||73313,30460
+talitsy||61759,30875
+shuvalovo||58415,29013
+mariyenburg||58351,29277
+borinskoye||60936,32824
+novokayakent||63329,36974
+nikolo berezovka||65043,31078
+tazovsky||71866,24319
+tsementnyy||66709,30395
+sukhobezvodnoye||62469,30611
+novyy||86673,36606
+danilovka||62255,33760
+kilmez||64185,30665
+kunashak||67097,31286
+izhmorskiy||74067,31044
+berdigestyakh||85193,27835
+pavlovka||63095,32718
+kurkino||60738,32378
+dukhovnitskoye||63393,32812
+spas klepiki||61160,31564
+borovoy||73912,31419
+pavlovskaya sloboda||60301,31231
+atyashevo||62797,31840
+ageyevo||60130,32033
+myshkin||60682,30229
+yazykovo||65593,31523
+novoukrainskoye||61258,35823
+zalegoshch||60247,32622
+sosnovo||58393,28731
+novobelokatay||66376,31285
+ozernyy||59004,31347
+pushkinskiye gory||58031,30625
+kirovskaya||61122,35183
+untsukul||62996,36854
+talovyy||61142,34841
+smyshlyayevka||63997,32465
+ulluaya||63160,36982
+yurty||77121,31115
+mari turek||63784,30743
+khabary||72093,32284
+shenkursk||61916,27829
+korocha||60329,33560
+shemordan||63999,31047
+novoivanovskoye||60379,31286
+ubinskoye||72133,31481
+divnomorskoye||60593,36167
+bilimbay||66615,30652
+zilair||65955,32926
+karagach||62160,36437
+mundybash||74250,32478
+novomalorossiyskaya||61082,35722
+lesnikovo||68144,31493
+toksovo||58477,28955
+kolodeznyy||60884,33330
+shirochanka||60666,35315
+kazanskoye||69232,31315
+kurumkan||80641,31956
+bereza||63928,32334
+krasnoturansk||75434,31957
+davydovka||60953,33408
+sosnovo ozerskoye||80984,32793
+besskorbnaya||61475,36112
+tselinnoye||73793,32539
+kyzburun pervyy||62054,36496
+borisoglebskiy||60875,30504
+malyye derbety||62411,34780
+konstantinovskoye||61844,35855
+lesogorsk||77643,31117
+khabez||61603,36345
+bagan||71574,32061
+debesy||64947,30301
+vishnevogorsk||66849,31144
+kuzhener||63587,30732
+kuybyshevo||60808,34839
+chesma||66848,32197
+sterlibashevo||65349,32372
+magnitka||66582,31461
+sigayevo||64938,30929
+edissiya||62372,36342
+shamkhal termen||63142,36732
+tsagan aman||62978,34942
+loukhi||59180,25302
+velikovechnoye||61043,35998
+tyumentsevo||72638,32426
+kolosovka||70447,30906
+tirlyanskiy||66272,32008
+bilibino||96233,23891
+sokur||73144,31528
+duba yurt||62703,36732
+zhizdra||59650,32228
+staroleushkovskaya||61044,35582
+kosh agach||74632,33918
+pavlodolskaya||62355,36470
+kyakhulay||63190,36757
+kyshtovka||71285,30862
+fatezh||59962,32991
+smidovich||87169,34512
+konstantinovskiy||60997,30208
+barsovo||70330,28330
+samus||73529,30766
+konstantinovka||85553,34079
+tiksi||85796,20948
+demyansk||59018,30305
+rzhaksa||61674,32971
+rasshevatskaya||61399,35746
+polotnyanyy zavod||59991,31764
+strelka||75843,30081
+subkhankulovo||64948,31843
+tsentoroy||62840,36742
+istok||66883,30742
+maslova pristan||60200,33716
+obsharovka||63570,32517
+starokucherganovka||63321,35446
+ansalta||62811,36863
+korfovskiy||87517,34669
+levokumka||61986,36272
+batyrevo||63225,31597
+ust charyshskaya pristan||73240,32853
+cheremshan||64306,31791
+zavoronezhskoye||61265,32630
+mitrofanovka||61026,33927
+benoy yurt||62514,36480
+sverdlovskiy||60597,31184
+berezovyy||87685,33180
+priyutnoye||62085,35536
+berdyaush||66430,31551
+verkh tula||72993,31686
+idritsa||58027,30974
+glushkovo||59620,33327
+palekh||61626,30736
+starobaltachevo||65536,31138
+kosikha||73495,32408
+novovyazniki||61714,31041
+krasnomayskiy||59558,30317
+georgiyevskaya||62081,36319
+salym||69855,29005
+staraya vichuga||61633,30499
+dolgorukovo||60651,32887
+kondratovo||65585,30129
+cherdyn||65689,28815
+syumsi||64337,30579
+suda||60433,29505
+altud||62185,36469
+dubki||63010,36737
+aromashevo||69066,30707
+yelovo||65256,30609
+okhotsk||89782,29391
+vavozh||64425,30750
+belyye stolby||60515,31469
+ukholovo||61247,32206
+sharan||65000,31718
+rudnichnyy||64575,29252
+dobroye||61059,32636
+perelyub||63987,33093
+ak yar||66173,33095
+urkarakh||63231,37061
+sanchursk||63125,30666
+monetnyy||66911,30612
+zdvinsk||71850,31774
+khurba||88023,33738
+issa||62461,32169
+barsukovskaya||61616,36065
+turan||76089,32966
+yantarnyy||55539,31692
+selty||64482,30476
+gdov||57728,29725
+udobnaya||61542,36287
+turochak||74201,32915
+zaigrayevo||80074,33106
+engel yurt||62878,36621
+novoutkinsk||66544,30640
+kislyakovskaya||61021,35399
+okoneshnikovo||70857,31708
+mukhorshibir||79953,33456
+idrinskoye||75593,31932
+gofitskoye||61957,35941
+nizhneangarsk||80439,31242
+linda||62249,30831
+urvan||62157,36558
+moskovskoye||61642,35861
+khrenovoye||61192,33425
+kikvidze||61959,33591
+demikhovo||60801,31240
+mstera||61644,30950
+pristen||60193,33374
+krasnoshchekovo||72980,33179
+yaroslavskaya||61240,36125
+chernyshkovskiy||61731,34586
+novyy sulak||63007,36676
+alkhazurovo||62681,36721
+vladimiro aleksandrovskoye||86966,36786
+tura||77838,26493
+sovetskoye||73726,32902
+piterka||63179,33618
+skoropuskovskiy||60602,30956
+tarnogskiy gorodok||62104,28760
+kalevala||58664,25893
+chukhloma||61856,29720
+rostovka||69969,31443
+yerofey pavlovich||83877,32126
+tonkino||62906,30445
+onguday||73931,33588
+sars||65871,30864
+krasnoarmeyskoye||63898,32704
+usolye||65746,29358
+sredniy||78747,32627
+krotovka||64214,32443
+bavtugay||63009,36681
+kutulik||78551,32413
+bokhan||78825,32504
+chernolesskoye||62143,36084
+martan chu||62656,36721
+bureya||86059,33996
+severnoye||71767,30965
+kargalinskaya||62911,36461
+kashkhatau||62113,36624
+novodzhereliyevskaya||60742,35666
+zykovo||75878,31162
+kletskaya||61961,34209
+golovchino||59944,33682
+yumaguzino||65665,32619
+bazarnyye mataki||63870,31686
+beya||75254,32551
+podgornaya||62064,36283
+novozavedennoye||62122,36260
+kyren||78372,33174
+shalazhi||62600,36709
+andi||62850,36827
+dzhubga||60752,36238
+kadnikov||61205,29314
+azovo||70284,31775
+usogorsk||63524,27039
+molochnyy||59172,23286
+melioratorov||68224,30528
+krasnolesnyy||60994,33084
+russkiy kameshkir||62802,32640
+imeni vorovskogo||60645,31272
+falenki||64332,29929
+vydrino||79067,33272
+uporovo||68408,30984
+spokoynaya||61500,36266
+lotoshino||59901,31022
+rzhanitsa||59423,32376
+borogontsy||86434,27492
+sambek||61064,34868
+zhigalovo||79211,31721
+yelan koleno||61453,33410
+orda||65808,30536
+shigony||63522,32396
+asekeyevo||64666,32308
+obolensk||60340,31641
+zlynka||58816,32838
+lenina||61051,35550
+olginskaya||61097,35096
+pustoshka||58158,30972
+kropachevo||66108,31624
+zelenogorskiy||74167,31614
+slavsk||56021,31609
+nizhniye achaluki||62433,36591
+kiknur||63111,30481
+nizhnyaya omka||70817,31419
+tarumovka||62927,36333
+ikovka||68038,31333
+proletariy||58807,29890
+lms||60329,31477
+sudislavl||61586,30181
+novodmitriyevskaya||60800,36038
+blagodatnoye||61830,35815
+veseloyarsk||72530,33351
+rovnoye||62792,33576
+gumrak||62328,34434
+verkh chebula||74339,31124
+shkotovo||86765,36623
+manas||63244,36848
+mosrentgen||60407,31327
+amurzet||86415,34888
+stanovoye||60655,32684
+rechka vydrino||79124,33262
+makhalino||62839,32536
+gundorovskiy||61638,35262
+grivenskaya||60604,35717
+ust kulom||64914,28078
+andreyevo||61431,31166
+kamyshevatskaya||60543,35410
+verkhovazhye||61680,28620
+krasnoyarskaya||61679,34906
+bobrovskiy||66939,30802
+alpatovo||62567,36476
+lyubokhna||59552,32342
+peno||59095,30674
+dorgeli||63137,36871
+novopetrovskoye||60131,31143
+karaidel||65807,31222
+ust uda||78620,32026
+turgenevo||62869,31704
+pankrushikha||72317,32187
+priladozhskiy||58699,29111
+ryazanskaya||60997,35990
+verkh neyvinskiy||66705,30498
+sechenovo||62747,31521
+teploye||60442,32287
+bada||80517,33304
+bamut||62555,36684
+avsyunino||60868,31354
+starozhilovo||61088,32001
+antipino||68266,30581
+gornyye klyuchi||87085,35877
+stolbovaya||60415,31508
+kedrovyy||75427,30999
+ostrovskoye||61734,30221
+tyukhtet||74809,30870
+chernyshevskiy||81241,27282
+chiri yurt||62706,36711
+bayevo||72439,32450
+novokorsunskaya||60874,35719
+gremyachevo||61952,31439
+novosmolinskiy||61959,30998
+doschatoye||61695,31441
+dvurechensk||66971,30840
+pryamitsyno||59981,33186
+takhtamukay||60832,36003
+pravokumskoye||62402,36063
+ladovskaya balka||61501,35724
+sotnikovskoye||62160,35971
+spas demensk||59451,31912
+belyayevka||65671,33302
+primorsk||57946,28835
+gergebil||63074,36932
+neverkino||62984,32674
+polovinnoye||68330,31731
+chistyye bory||61563,29927
+ust tsilma||64486,25732
+nezhinka||65380,33136
+bolshoye boldino||62587,31627
+tayturka||78739,32635
+komsomolskiy||62790,35842
+novobataysk||61051,35214
+ali berdukovskiy||61595,36366
+kumeny||63866,30062
+vygonichi||59463,32530
+shvartsevskiy||60553,32065
+opalikha||60348,31226
+sergeyevka||87044,36612
+russkiy||86628,36736
+olenino||59302,31035
+uryv pokrovka||60879,33427
+nozhay yurt||62883,36710
+nesterov||56270,31808
+vorontsovka||61210,33648
+grebenskaya||62881,36542
+yasnaya polyana||61876,36353
+tayzhina||74288,32264
+starocherkasskaya||61123,35074
+lesnoy gorodok||60336,31318
+pindushi||59606,27344
+novaya tavolzhanka||60231,33762
+nogamerzin yurt||62469,36495
+karakulino||64919,31133
+turtas||69204,29620
+gornopravdinsk||69417,29012
+seshcha||59261,32232
+staroaleyskoye||72778,33475
+lakkha nevre||62568,36512
+achit||66083,30739
+kalashnikovo||59785,30491
+bokovskaya||61620,34245
+agalatovo||58409,28918
+pervomayskaya||62645,36591
+baryshevo||73106,31651
+pokrovo prigorodnoye||61505,32720
+shkurinskaya||60933,35341
+rozhdestveno||63905,32465
+kyzyl mazhalyk||75161,33413
+tuzha||63316,30324
+chemodanovka||62569,32468
+volnyy aul||62119,36562
+vardane||60987,36465
+uchkulan||61693,36571
+lyamino||66035,29970
+gorodnya||60088,30786
+dubrovitsy||60413,31416
+barybino||60526,31500
+atlasovo||94345,31334
+nezhdaninskoe||88625,27592
+ust ishim||69768,30279
+pyatigorskiy||62016,36372
+yakovlevka||87076,36197
+star||59487,32285
+oparino||63411,29122
+plotnikovo||73873,31618
+nagorsk||64113,29415
+kayasula||62500,36236
+avdon||65477,31791
+pshekhskaya||61055,36092
+svecha||63199,29972
+letnyaya stavka||62069,35803
+sasykoli||63055,34947
+tlyustenkhabl||60860,35980
+aushiger||62149,36595
+vyshneye dolgoye||60390,33003
+kardymovo||59009,31683
+vagay||69172,30153
+zaymishche||58954,32701
+ishcherskaya||62537,36472
+zakan yurt||62618,36645
+shebalino||73799,33349
+ust kamchatsk staryy||95133,31026
+nemchinovka||60378,31277
+togul||73865,32358
+khomutovka||59601,33067
+khamamatyurt||62917,36513
+malaya serdoba||62486,32820
+zubutli miatli||63003,36669
+khomutovo||79001,32820
+vereya||60048,31462
+prochnookopskaya||61422,35946
+arsenyevo||60185,32231
+dzhida||79495,33620
+tomari||89464,34859
+chastyye||65270,30488
+novosysoyevka||87046,36271
+khvorostyanka||63600,32755
+prechistoye||61206,29897
+niny||62208,36173
+vakhtan||62969,30137
+zolotukhino||60105,32993
+yar sale||69677,24753
+bolshiye vyazemy||60271,31327
+primalkinskoye||62225,36460
+kukushtan||65693,30303
+prigorodnoye||62711,36647
+novaya bryan||80075,33159
+yasenskaya||60630,35432
+pyatnitskoye||60508,33731
+novobiryusinskiy||77141,30658
+kaz||74253,32616
+krasnyy bor||58519,29216
+novaya lyada||61566,32707
+mokrousovo||68546,31233
+radishchevo||63299,32642
+amzya||65107,31022
+fornosovo||58487,29278
+komsomolskoye||63207,31505
+krasnoborsk||62759,28152
+karata||62872,36898
+detchino||60085,31722
+pevek||97306,22620
+zharkovskiy||58964,31214
+bereslavka||62235,34500
+nekrasovskaya||61041,35916
+leshukonskoye||62713,26091
+akusha||63150,37021
+nachalovo||63389,35441
+verkhoshizhemye||63640,30113
+teguldet||74489,30479
+kamyshla||64484,32053
+goragorskiy||62524,36554
+turukhansk||74431,25494
+serzhen yurt||62774,36698
+uni||64303,30249
+rassvet||61319,35240
+nizhniy chir||61968,34612
+berkakit||84660,30852
+kadoshkino||62339,32096
+loknya||58374,30723
+strelitsa||60807,33209
+kemlya||62567,31776
+arya||62769,30384
+lisiy nos||58339,29031
+kalininaul||62935,36718
+ostrovnoy||60976,23892
+krasnogvardeyskiy||67311,30442
+moryakovskiy zaton||73514,30791
+siva||65106,29918
+uglovskoye||72276,33320
+deyskoye||62267,36564
+zasechnoye||62522,32525
+zaykovo||67432,30348
+is||66588,29700
+kiyevskoye||60525,35957
+yashalta||61743,35440
+temirtau||74293,32512
+selikhino||88195,33755
+ugra||59535,31737
+nikolo pavlovskoye||66683,30232
+soloneshnoye||73422,33187
+nekhayevskiy||61599,33736
+kuznechnoye||58299,28410
+russko vysotskoye||58318,29206
+bezhanitsy||58303,30648
+trudarmeyskiy||74003,32046
+armizonskoye||68798,31166
+vadinsk||61960,32253
+ternovka||61566,33176
+miloslavskoye||60956,32305
+stantsionno oyashinskiy||73285,31403
+vlasikha||73215,32438
+kommunarka||60414,31352
+urshelskiy||61171,31298
+uspenskaya||61407,35670
+burla||71758,32419
+irbeyskoye||76514,31318
+bagdarin||81556,31902
+kulary||62640,36654
+bykov||89601,35041
+tuim||74985,31947
+lomintsevskiy||60462,32115
+chinar||63373,37081
+vokhma||62988,29625
+anuchino||86961,36375
+soldatskaya||62171,36432
+gornyy shchit||66811,30794
+surovatikha||62194,31256
+bogoslovka||62445,32479
+sangar||85409,26718
+listvyagi||74153,32260
+bograd||75231,31997
+novogagatli||62912,36571
+mukhen||87813,34680
+kokino||59661,32806
+orel izumrud||61090,36570
+starobachaty||73946,31993
+shumyachi||59007,32175
+ispravnaya||61558,36336
+yurginskoye||68720,30728
+knevichi||86719,36593
+selezni||61455,32665
+telma||78809,32714
+yermish||61742,31742
+verkhneye dubrovo||66957,30762
+sakmara||65371,33039
+gurbuki||63222,36892
+ponyri vtoryye||60062,32905
+novosheshminsk||64232,31598
+saryg sep||76545,33260
+uvat||69136,29510
+mukhtolovo||62000,31402
+manaskent||63248,36843
+apastovo||63475,31531
+tonshayevo||63059,30257
+saltykovka||60538,31255
+ponazyrevo||62865,29930
+kashirskoye||60997,33297
+krasnogorodsk||57856,30720
+zyukayka||65197,30012
+utevka||64153,32620
+peleduy||81317,29245
+kurmanayevka||64463,32800
+sukhobuzimskoye||75909,30889
+myurego||63248,36968
+tsibanobalka||60373,35980
+ulukulevo||65645,31901
+novaya maka||63434,37207
+khvastovichi||59748,32357
+khatukay||61018,35897
+palatka||91926,28983
+parkovyy||61152,35643
+pravdinsk||55838,31898
+ust omchug||91565,28399
+tonshalovo||60541,29482
+imeni pervogo maya||60998,33526
+overyata||65519,30075
+monastyrshchina||58844,31942
+sebrovo||62027,33872
+khislavichi||58933,32020
+ilaskhan yurt||62806,36639
+lyuban||58671,29398
+dukhovshchina||59003,31537
+zavetnyy||61427,35999
+dalneye konstantinovo||62249,31233
+lermontovka||87315,35112
+losevo||61125,33620
+krym||60977,35050
+novoomskiy||70362,31706
+novolakskoye||62912,36699
+buribay||66155,33049
+urdoma||63485,28039
+novichikha||72608,32939
+cheremnoye||73115,32497
+bystryy istok||73441,32863
+kaltasy||65223,31155
+yanino 1||58489,29069
+kyra||81105,34096
+nalobikha||73500,32482
+tarskoye||62438,36758
+novonikolsk||86628,36418
+staraya||58508,29080
+usisha||63165,37028
+karpogory||62346,26668
+rudnogorsk||78820,30501
+irtyshskiy||68926,29943
+sonkovo||60321,30235
+kortkeros||64328,28005
+bytosh||59470,32194
+miatli||63008,36714
+kholmogory||61571,26528
+isakly||64315,32045
+vershina tei||74878,32451
+ust kishert||65903,30449
+chuchkovo||61513,31980
+fershampenuaz||66614,32334
+teplaya gora||66409,29842
+lalsk||63218,28623
+zverinogolovskoye||68015,31892
+sotnikovo||79856,33084
+nizhniy kislyay||61159,33542
+orgtrud||61282,31048
+verkhniy lomov||62098,32358
+kastornoye||60594,33108
+devitsa||60821,33196
+inzer||65988,32005
+spiridonovka||64068,32532
+meshchovsk||59800,31954
+balakhonovskoye||61607,36060
+oranzherei||63213,35637
+novaya chara||82861,30729
+belozerskoye||68218,31228
+gamovo||65585,30190
+urukh||62230,36633
+starosubkhangulovo||65956,32528
+ferzikovo||60210,31861
+uinskoye||65717,30696
+narovchat||62137,32166
+lechinkay||62065,36529
+kanelovskaya||60887,35339
+gayny||65090,28869
+yakovlevskoye||60541,31415
+mednogorskiy||61440,36394
+olga||87581,36459
+malino||60604,31575
+kishpek||62122,36495
+karagayla||74042,32027
+ust tarka||71029,31353
+nyuksenitsa||62287,28810
+ilinskoye||60544,31509
+lopatino||62726,32750
+krasyukovskaya||61141,34947
+belozernyy||60757,35946
+dorokhovo||60104,31361
+vyshestebliyevskaya||60283,35895
+kumysh||61637,36407
+serebryanyy bor||84677,30803
+izoplit||60062,30826
+shelabolikha||72949,32384
+krutikha||72558,32127
+zasosna||60666,33640
+sapozhok||61300,32136
+yukamenskoye||64513,30178
+paraul||63154,36843
+kafyr kumukh||63098,36807
+novobirilyussy||75189,30660
+batagay||87400,24184
+verkhniy uslon||63606,31253
+mogzon||81102,33148
+pritomskiy||74336,32215
+roshni chu||62626,36711
+urusha||84135,32083
+borgustanskaya||61814,36341
+kozlovo||60076,30884
+chistogorskiy||74273,32116
+mama||81361,29955
+rutul||63173,37295
+glyadyanskoye||68080,31675
+kultayevo||65538,30174
+itatskiy||74732,31105
+marfino||60433,31103
+kurdzhinovo||61376,36366
+tengushevo||61866,31742
+kholm||59125,29443
+aleksandriya||62013,35935
+pronsk||61003,32059
+ikon khalk||61643,36244
+borzoy||62674,36805
+urozhaynoye||62479,36056
+yermekeyevo||64909,32072
+meshcherino||60656,31535
+alekseyevskaya||61718,33788
+peredovaya||61521,36317
+novaya zaimka||68590,30897
+omsukchan||93275,27586
+shemetovo||60576,30875
+ilinka||79797,32978
+yurino||62862,30993
+shalinskoye||76044,31278
+russkiy aktash||64478,31611
+balagansk||78626,32105
+ventsy||61343,35824
+barvikha||60355,31267
+monastyrishche||86806,36286
+ust kachka||65464,30117
+belyy||59151,31219
+safakulevo||67373,31635
+sumkino||68979,30061
+syrtych||63397,37184
+novyy uoyan||81029,31061
+beshpagir||61772,35964
+kytmanovo||73736,32362
+khotynets||59832,32516
+kokrek||62980,36655
+bira||86797,34342
+tarbagatay||79823,33264
+vodstroy||62377,34409
+pestyaki||61853,30784
+maykopskoye||61324,35817
+yushala||67850,30597
+krasnyy kommunar||65380,33048
+kondinskoye||68725,29234
+semiletka||65171,31455
+kvarkeno||66590,32994
+fosforitnyy||60804,31470
+pryazha||59339,28075
+glinishchevo||59463,32434
+livenka||60638,33720
+vakhrushevo||67144,31517
+ustye||61038,29244
+kultuk||78804,33157
+podlesnoye||63058,33114
+shimorskoye||61674,31470
+tinskoy||76921,31064
+shatalovo||59013,31950
+pashiya||66182,29891
+golubitskaya||60353,35844
+kostek||63015,36614
+germenchik||62157,36518
+dobrun||59513,32490
+tsilna||63373,31825
+bogolyubovo||61256,31044
+yemanzhelinka||67027,31726
+topolevo||87549,34552
+yelan kolenovskiy||61431,33406
+rameshki||60013,30460
+martyush||67189,30940
+podosinovets||63074,28885
+starodubskoye||62226,36144
+novopavlovka||80337,33382
+malinovoye ozero||72162,33177
+kochki||72356,31949
+botayurt||62968,36624
+otkaznoye||62184,36236
+volovo||60556,32316
+maloye verevo||58381,29253
+rzhavki||60347,31139
+zirgan||65533,32472
+tyret pervaya||78420,32263
+krasnaya gorka||65741,31535
+dzhiginka||60372,35920
+chermoz||65599,29705
+verkhnyaya balkariya||62071,36697
+izmalkovo||60546,32718
+aknada||62826,36971
+staraya poltavka||62912,33707
+olkhovatka||60913,33792
+starotimoshkino||63203,32240
+yurla||65091,29411
+yalkhoy mokhk||62831,36705
+druzhba||60484,31196
+dauriya||82463,33943
+krasnyye tkachi||61043,30383
+koyelga||66918,31797
+atemar||62614,32022
+sandata||61600,35468
+orlovo||60997,33140
+chornoye||60575,31265
+kyzyl khaya||74966,33893
+grushevskaya||61098,34992
+leskolovo||58460,28893
+konyshevka||59804,33103
+inderka||62850,32460
+aleksandro nevskiy||61169,32355
+imeni babushkina||61980,29174
+solnechnoye||62919,36640
+krasnoye||60776,32638
+velikent||63351,37051
+adil yangiyurt||62940,36530
+bokino||61517,32742
+burtunay||62953,36749
+aleksandrovka||62124,36557
+volchanets||86878,36778
+mugur aksy||75121,33749
+abadzekhskaya||61173,36209
+babynino||59930,31923
+yelantsy||79557,32666
+kopanskaya||60689,35465
+ust koksa||73781,33798
+krasnoyarka||70310,31468
+pamyat parizhskoy kommuny||62360,31087
+pechersk||58898,31701
+ilinskiy pogost||60808,31397
+ferapontovo||60713,29065
+aleksandrovskaya||58328,29011
+novyy kostek||63007,36617
+sagan nur||80124,33326
+irgakly||62432,36222
+pizhma||63088,30190
+bezhta||62813,37072
+nezhinskiy||61857,36390
+novosil||60289,32587
+novorzhev||58148,30621
+novoplatnirovskaya||60950,35534
+kazachinskoye||75911,30275
+cheremisinovo||60351,33083
+mosalsk||59717,31876
+krasnovka||61137,34419
+maloarkhangelsk||60140,32850
+severomuysk||81507,31066
+susanino||61554,30041
+azovskaya||60730,36055
+baltay||62953,32820
+khunzakh||62974,36918
+chupa||59182,25169
+kitoy||78861,32759
+kalinovskoye||61934,36026
+tabuny||71886,32678
+aksha||81469,33793
+kesova gora||60359,30336
+novopokrovka||87361,35635
+arbazh||63418,30286
+kudryashovskiy||72993,31583
+goreloye||61529,32604
+gagino||62509,31517
+atamanskaya||61010,35505
+yarensk||63637,27794
+ladushkin||55603,31837
+korzhevskiy||60478,35896
+imeni tsyurupy||60736,31388
+vysokogornyy||88645,33872
+makkaveyevo||81652,33143
+tolmachevo||72982,31638
+yagodnoye||91563,27581
+sovkhoznyy||60587,35856
+partizanskoye||76220,31387
+lokosovo||70782,28399
+nizhniy mamon||61252,33831
+shishkin les||60330,31430
+khumalag||62354,36653
+karamakhi||63128,36889
+kilemary||63018,30749
+muyezerskiy||58885,26696
+pizhanka||63484,30400
+voyskovitsy||58316,29298
+vvedenskoye||68079,31399
+novodugino||59523,31322
+kuli||63123,37115
+kotlyarevskaya||62239,36526
+bolshoye selo||60815,30266
+strizhi||63691,29878
+terney||87947,35952
+shabrovskiy||66828,30821
+budogoshch||59020,29435
+bammatyurt||62947,36613
+yertsevo||61135,28592
+bystrogorskiy||61428,34675
+syamzha||61406,29031
+chernoyerkovskaya||60491,35802
+khorlovo||60782,31468
+staryy urukh||62227,36615
+shablykino||59777,32641
+vitim||81269,29347
+atig||66506,30792
+krasnogvardeyets||64545,32722
+krasnorechenskiy||87598,36118
+koltubanovskiy||64452,32603
+shovgenovskiy||61174,35968
+garbolovo||58471,28849
+verkhnyaya maksakovka||64158,28108
+betlitsa||59433,32104
+kishcha||63217,37056
+melikhovo||60458,31574
+agronom||60887,35917
+sandovo||60115,29876
+prudy||62853,30341
+salmi||58848,28263
+gorskaya||58325,29014
+bekeshevskaya||61785,36318
+akhunovo||66556,32010
+nema||64028,30376
+dmitriyevka||65370,31750
+pereleshino||61150,33150
+foki||65097,30792
+verkhnyaya toyma||62500,27754
+sakharovo||60014,30687
+misheronskiy||61038,31278
+botashyurt||62919,36628
+nizhnetroitskiy||64912,31948
+kadyy||61997,30230
+golynki||58718,31693
+shipitsyno||62922,28314
+primorka||60851,35057
+gerga||63323,36992
+syava||62867,30111
+bogashevo||73651,30956
+lipin bor||60550,28893
+zhireken||82585,32655
+dorogino||73144,31937
+platonovka||61653,32708
+shimsk||58531,30008
+plyussa||58157,29892
+baykit||76772,28084
+pleshanovo||64856,32652
+koshurnikovo||75917,32029
+novyy yegorlyk||61631,35419
+antropovo||61946,29909
+khazar||63426,37123
+novolabinskaya||61082,35929
+teeli||75057,33472
+samur||63468,37187
+voyvozh||65268,27358
+kholm zhirkovskiy||59298,31377
+seredka||57829,30036
+chamlykskaya||61355,36084
+ovsyanka||75714,31160
+novochernorechenskiy||75303,31006
+pasha||59179,28819
+krasnoarmeyskiy||61724,35168
+sinyavskoye||60911,35059
+utamysh||63264,36969
+bolshaya izhora||58216,29074
+duvan||66084,31290
+iki burul||62402,35648
+iksha||60416,31054
+cherskiy||94814,23364
+peski||60767,31525
+izhevskoye||61354,31843
+podkumskiy||62003,36333
+novogurovskiy||60371,31886
+yelatma||61597,31646
+nebug||60834,36296
+mortka||68339,29407
+otrado kubanskoye||61345,35876
+log||62184,34136
+lesnyye polyany||60519,31156
+gorin||87962,33390
+zaplavnoye||62506,34467
+nizhnepavlovka||65223,33160
+shemursha||63200,31685
+petrokamenskoye||66847,30267
+babstovo||86800,34712
+ostrovtsy||60557,31343
+slavgorodskoye||71845,32565
+komsomolets||61469,32682
+baturinskaya||60936,35659
+skorodnoye||60341,33446
+pozhva||65581,29538
+druzhnaya gorka||58369,29436
+khatassy||86009,27949
+khovu aksy||76031,33419
+nizhniy kurkuzhin||62042,36459
+tim||60312,33201
+im telmana posyolok||60566,31354
+mezen||62293,25463
+pregradnoye||61596,35647
+palana||94432,29542
+adyge khabl||61650,36232
+ullubiyaul||63255,36898
+levashovo||58391,28982
+putevka||59524,32456
+zolotkovo||61418,31372
+barashevo||61911,31855
+stolbishchi||63671,31314
+sukpak||76287,33181
+uglyanets||60999,33112
+pelym||67222,28470
+chernoistochinsk||66631,30257
+kizema||62453,28411
+georgiyevka||64166,32448
+khuchni||63319,37140
+burlatskoye||62121,35950
+breytovo||60517,29961
+novyy nekouz||60575,30170
+kalmanka||73206,32622
+zyryanka||91915,25534
+yefimovskiy||59631,29318
+pinega||62053,26220
+lukino||62119,30919
+erpeli||63049,36819
+kamenskiy||62636,33528
+de kastri||89103,33267
+silikatnyy||63424,32113
+nikolayevskaya||61528,34921
+kondol||62516,32659
+miskindzha||63291,37336
+chkalovskoye||86956,36036
+shamary||66172,30460
+kologriv||62310,29680
+kyzyl oktyabrskiy||61607,36429
+barabash||86526,36669
+verkhnyaya tishanka||61258,33334
+pinerovka||61964,33228
+novobeysugskaya||61079,35786
+elton||63013,34288
+arkhangelskoye||59814,31211
+abzakovo||66276,32189
+satinka||61578,32860
+izhma||64975,26019
+gimry||63011,36836
+sabnova||63404,37098
+suslonger||63404,30982
+peshkovo||60941,35165
+uyemskiy||61348,26366
+sinyavino||58631,29091
+bulgakovo||65523,31872
+vilya||61725,31510
+udarnyy||61906,31946
+novoalekseyevskaya||61371,36044
+tyubuk||66928,31112
+kalga||83028,33511
+novoukrainskiy||60569,36014
+lyaskelya||58613,28033
+konstantinovo||60565,30864
+lobanovo||65640,30192
+gostilitsy||58228,29179
+ilinskoye khovanskoye||61047,30650
+bobrovka||67152,32086
+priamurskiy||87473,34541
+balyaga||80258,33410
+begunitsy||58144,29269
+kuzhorskaya||61197,36100
+staropesterevo||74003,31870
+lazo||87196,36598
+zandak||62904,36723
+ust kan||73545,33510
+khokhryaki||64812,30679
+arshan||62283,35467
+lyubuchany||60431,31508
+kevsala||61858,35657
+gerzel aul||62890,36651
+sukhaya buyvola||61943,35912
+temyasovo||66139,32578
+sloboda||61195,33415
+urma||63135,36919
+atlashevo||63210,31133
+yurovka||60394,35927
+butka||67719,30779
+tygda||85091,32524
+naushki||79474,33748
+sazonovo||59785,29538
+novyy buyan||63902,32256
+murmino||61126,31820
+mayachnyy||65468,32721
+gaptsakh||63314,37326
+volodarskogo||60539,31384
+sviyazhsk||63517,31252
+barsuki||60413,31982
+kangly||61953,36264
+sven||59598,32491
+kysyl syr||84102,26736
+bershet||65661,30260
+stulovo||63929,29736
+deputatsky||88882,22932
+planovskoye||62276,36593
+tatarskaya kargala||65326,33054
+samagaltay||76390,33653
+gorbatovka||62152,31011
+gusevskiy||61267,31307
+uglovka||59309,29993
+volga||60663,30144
+novyye zori||73174,32460
+kostino||64797,29636
+brodokalmak||67245,31349
+snegiri||60285,31195
+utsmiyurt||62908,36541
+pichayevo||61723,32466
+srednekolymsk||92695,24330
+sladkovo||69538,31372
+seymchan||92331,27332
+syrskoye||60971,32771
+levikha||66639,30336
+vostok||87730,35395
+mshinskaya||58318,29579
+savinka||63083,33881
+chernukha||62154,31338
+kuzedeyevo||74223,32422
+shudayag||64891,26967
+novobessergenovka||60791,35097
+raditsa krylovka||59544,32428
+gagatli||62859,36820
+dmitriyevskoye||61638,35654
+kama||65026,30987
+cherkizovo||60497,31151
+zarubino||86414,36884
+tishchenskoye||61576,35791
+rechitsy||60686,31338
+porosozero||59091,27463
+taldan||84671,32254
+cherkasskoye||63114,32837
+siukh||62929,36896
+kuzhenkino||59431,30244
+belaya rechka||62093,36578
+ateptsevo||60208,31472
+kalinin||60975,35072
+gereykhanovskoye||63411,37233
+shelopugino||82656,33188
+romny||85914,33601
+dmitriyevskaya||61324,35713
+yandyki||63090,35668
+gornorechenskiy||87532,36259
+emmaus||60032,30748
+ferma||65641,30171
+grakhovo||64435,31114
+ust bagaryak||67180,31073
+abramovka||61394,33394
+ponezhukay||60940,36017
+kudinovo||60070,31630
+uchkent||63078,36701
+oyek||79015,32765
+rogachevo||60324,30923
+natyrbovo||61285,36078
+mugi||63172,37010
+novoseleznevo||69224,31297
+yaksatovo||63338,35479
+undory||63442,31818
+spitsevka||61809,35924
+kozhva||65846,25953
+aktash||74370,33784
+bukachacha||82477,32583
+uzunovo||60727,31852
+nuradilovo||62905,36637
+charyshskoye||73211,33301
+kraskino||86328,36855
+kurakh||63273,37276
+tashara||73197,31377
+pirogovo||64764,30748
+tabaga||86000,27979
+kara tyube||62621,36116
+aykino||63887,27760
+kulotino||59273,29882
+kalikino||61063,32599
+upornaya||61394,36210
+melikhovskaya||61246,34976
+akhtanizovskaya||60306,35846
+balgazyn||76444,33478
+staroye drozhzhanoye||63213,31762
+chesnokovka||65540,31817
+bekhteyevka||60338,33563
+yantikovo||63308,31228
+temiraul||63007,36649
+dyshne vedeno||62810,36758
+severka||66750,30703
+priupskiy||60482,32151
+pavlovskiy||65234,30201
+aksarayskiy||63337,35257
+chernyshevka||86981,36285
+burmakino||61177,30422
+yelizavetinskoye||62042,35970
+mochishche||73090,31553
+galyugayevskaya||62482,36479
+shaturtorf||60950,31353
+zabolotovka||60921,33794
+ilovka||60733,33607
+novolugovoye||73087,31640
+veshchevo||58106,28629
+essoyla||59208,27970
+elbrus||61846,36647
+chashnikovo||60324,31123
+zonalnoye||73593,32729
+ishnya||60933,30539
+novocheremshansk||63935,31939
+ryabovo||58648,29370
+novaya malykla||63875,32013
+ulu telyak||65829,31671
+rognedino||59322,32202
+krechevitsy||58723,29793
+ashitkovo||60721,31410
+chemal||73890,33295
+sokolovo||73553,32790
+sapernoye||58321,28639
+varnavino||62525,30429
+nizhniy tsasuchey||81981,33690
+brusyanka||60566,32115
+matveyevka||65606,32964
+kurort darasun||81588,33390
+sredniy ikorets||61044,33448
+soluno dmitriyevskoye||61868,36204
+zhemtala||62127,36637
+kiyasovo||64757,30965
+varlamovo||63451,32487
+lutkun||63246,37315
+savasleyka||61756,31405
+kochevo||65087,29262
+ufimskiy||66125,30784
+pereleshinskiy||61165,33160
+nurma||58616,29288
+katunino||61286,26423
+belgatoy||62731,36673
+vinogradnyy||60367,35950
+kruglolesskoye||61893,36106
+podsineye||75427,32265
+ordzhonikidzevskiy||61638,36423
+yam||60485,31392
+voroshnevo||60005,33188
+kanashevo||67240,31524
+krasnyy kurgan||61836,36384
+glebychevo||57977,28795
+pirovskoye||75629,30312
+chunoyar||77036,30406
+yershichi||59098,32262
+zhigansk||84271,24823
+orlovka||62271,36093
+maykor||65522,29585
+dneprovskaya||60780,35726
+kuznechikha||61760,30525
+kazaki||60629,32748
+pyshchug||62698,29648
+lyubytino||59276,29688
+kurkent||63365,37229
+prigorodnyy||65352,33137
+revyakino||60462,31935
+krasnoyarskiy||66638,33047
+nizhniy bestyakh||86087,27916
+uspenka||69230,30737
+otrada||90518,36336
+kuzino||66511,30625
+khryashchevka||63637,32197
+azanka||67997,30098
+shaami yurt||62608,36659
+bavleny||60990,30942
+muzhi||67973,25759
+lesogorskiy||58036,28450
+gusinoye ozero||79517,33427
+khatanga||78464,20690
+parfenyevo||62058,29864
+kubanskiy||61272,35604
+kharlu||58594,28006
+peremyshl||60045,31983
+stodolishche||59069,32020
+zhitnevo||60532,31463
+reshetnikovo||60157,30914
+iset||66770,30647
+besleney||61594,36269
+staroutkinsk||66482,30518
+sary tyuz||61638,36400
+bolshoe isakovo||55723,31766
+perepravnaya||61329,36232
+kochkurovo||62616,32091
+pychas||64567,30888
+afonino||62249,31009
+kuba taba||62067,36448
+aksakovo||65042,32092
+lomovka||66213,32146
+gubskaya||61288,36239
+svetlopolyansk||64545,29360
+solyanka||63338,35420
+prikubanskiy||61439,35972
+krasnyy tkach||60856,31400
+ishley||63070,31128
+lukh||61738,30630
+zaton||73280,32439
+blizhne pesochnoye||61695,31462
+gornoye loo||61001,36473
+kvitok||77356,31103
+kardzhin||62303,36641
+nizhniy baskunchak||63009,34670
+timiryazevskiy||66878,31664
+tunoshna||61146,30356
+etoka||61958,36393
+shepsi||60874,36348
+lososina||88976,34344
+tatarskaya pishlya||62472,32079
+zenzeli||63069,35607
+novoblagodarnoye||61910,36307
+nagutskoye||61910,36191
+khandagayty||75569,33595
+vyartsilya||58526,27789
+zudilovo||73304,32346
+yelkhovka||63968,32171
+shedok||61347,36278
+letnik||61463,35572
+privodino||62917,28432
+prigorodka||61031,33011
+podstepki||63649,32336
+kovalevskoye||61382,35896
+sokolovskoye||61300,35871
+poim||61996,32563
+uvarovka||59891,31372
+gari||67319,29354
+repnoye||61996,33215
+khambi irze||62626,36655
+verkhniy kurkuzhin||62021,36479
+olym||60605,33174
+filimonovo||76517,31039
+surok||63367,30916
+severomorsk 3||59368,23267
+podgorodnyaya pokrovka||65274,33109
+solton||74022,32648
+novonukutskiy||78531,32249
+krasnaya poyma||60856,31629
+chervishevo||68174,30663
+palkino||57781,30358
+zemlyansk||60759,33075
+pokosnoye||78070,31373
+starodzhereliyevskaya||60638,35785
+dubovyy umet||63968,32586
+osinki||63754,32647
+likhoy||61168,34709
+poyakonda||59117,24943
+kipen||58292,29220
+nizhniy cherek||62198,36549
+grazhdanskoye||61881,36273
+solomenskoye||62320,36278
+shcheglovo||58542,29024
+mirskoy||61222,35758
+shumskiy||77537,31711
+vysokoye||61102,36568
+artyshta||73970,32050
+vanavara||78412,28846
+drovyanaya||81400,33222
+sinegorye||91812,27842
+lugovaya||60412,31114
+aysha||63509,31204
+khelyulya||58518,28042
+staropavlovskaya||62120,36420
+molokovo||60518,31356
+krasnyy gulyay||63426,32095
+balasheyka||63357,32444
+almaznyy||61124,34743
+vysotskoye||61918,35963
+kabakovo||65598,31853
+lepley||61906,31961
+drakino||60945,33416
+podkletnoye||60961,33217
+terskaya||62423,36468
+poselki||62918,32514
+irkliyevskaya||61015,35634
+beloye||61014,35954
+solovjevsk||84565,31998
+novopistsovo||61626,30471
+rogovatoye||60662,33376
+ust maya||87373,28808
+usvyaty||58543,31265
+shikhazany||63165,31356
+taremskoye||61957,31175
+arsaki||60690,30948
+bay khaak||76240,33407
+partsa||61906,31935
+burevestnik||62163,31068
+kavkazskiy||61732,36259
+ishkhoy yurt||62886,36664
+sut khol||75359,33297
+srostki||73805,32841
+froly||65631,30160
+zhdankovskiy||60605,32224
+putyatino||61421,32032
+shchelkun||66930,30988
+zelenets||64097,27962
+satis||62008,31667
+glotovka||62973,32132
+yelizavetino||58273,29320
+kardailovo||64973,33239
+blechepsin||61250,36043
+khodz||61310,36164
+antipovka||62587,33988
+fedorovskoye||58481,29226
+onokhino||68205,30674
+nerchinskiy zavod||83227,33341
+chaykovskaya||65426,30051
+pesochnoye||60883,30116
+gordeyevka||58881,32595
+kazinka||61062,32787
+yanisyarvi||58597,27958
+umet||61860,32053
+sychevo||60754,31600
+ruskeala||58497,27934
+chkalovskiy||60577,31191
+abrau dyurso||60445,36090
+baklashi||78899,32930
+voznesenskiy||77529,31680
+emar||86710,36667
+zhiletovo||60006,31778
+yuganets||62009,31014
+kerchevskiy||65638,29070
+golovino||61229,31159
+uglerodovskiy||61129,34701
+pyatovskiy||60016,31780
+saranpaul||66917,26503
+letka||63729,29260
+novoorlovsk||81868,33444
+novaya chigla||61244,33379
+podyuga||61351,28421
+kubachi||63223,37090
+volkhovskiy||58699,29812
+suslovo||74477,31031
+ilinsko podomskoye||63327,28410
+pravokubanskiy||61634,36394
+lugovskoy||67925,30657
+gorki vtoryye||60323,31275
+lovozero||59727,23927
+prosvet||68078,31352
+chernitsyno||60014,33253
+tsentralnyy||61886,30991
+mindyak||66330,32097
+krasnyye chetai||62816,31293
+erzin||76434,33802
+konevo||60925,27824
+tyulyachi||63956,31193
+pavino||62817,29526
+petrovskiy||61200,30818
+mizur||62237,36801
+kitovo||61467,30704
+smolenka||81527,32970
+vazhiny||59451,28496
+koygorodok||64166,28791
+novyy byt||60448,31601
+morgaushi||62993,31157
+itum kali||62660,36845
+mezhevoy||66328,31547
+kuybyshevskiy zaton||63658,31552
+pinyug||63273,28900
+kolobovo||61484,30787
+kalinovo||66707,30569
+rabocheostrovsk||59660,26034
+zhavoronki||60306,31313
+druzhinino||66532,30743
+neyvo rudyanka||66704,30460
+babugent||62097,36639
+imeni vladimira ilicha lenina||63050,32313
+alikovo||62987,31269
+agirish||67506,27938
+vakhrushev||89709,34346
+zakharovo||60911,31934
+vyshkov||58802,32815
+sindor||64414,27376
+novyye gorki||61406,30776
+aya||73834,33056
+pshada||60667,36180
+kudeyevskiy||65766,31690
+cherusti||61114,31362
+kuminskiy||68491,29766
+bayanday||79309,32545
+ignatovka||63237,32133
+petrovo dalneye||60326,31265
+polunochnoye||66782,28550
+dvinskoy||62533,27804
+petropavlovskoye||73363,32999
+semkhoz||60574,30998
+singapay||70184,28387
+novoraychikhinsk||85997,34008
+firsanovka||60345,31162
+tpig||63219,37204
+nizhniy ufaley||66662,31181
+belaya||59921,33454
+ushumun||85149,32674
+tarasovka||60512,31161
+pasegovo||63754,29852
+kolchanovo||59052,29031
+georgiyevskoye||62507,29732
+pechenga||58658,22761
+ples||61532,30401
+kamenetskiy||60617,32102
+kerva||60994,31331
+blagovetschenskaya||60315,35951
+pistsovo||61258,30544
+shakhta||66016,29538
+staryy nadym||70190,25617
+razdolinsk||76296,29897
+khebda||62931,36955
+firovo||59362,30389
+stepantsevo||61584,31074
+ostashevo||59962,31208
+milyutinskaya||61574,34499
+belyy gorodok||60420,30654
+rakhmanovo||60725,31266
+alabushevo||60319,31131
+kolyubakino||60148,31304
+trudfront||63241,35602
+mnogovershinnyy||88869,32140
+rettikhovka||86881,36296
+lukovetskiy||61645,26481
+gavrilovka vtoraya||61880,32632
+moshenskoye||59609,29850
+temkino||59726,31577
+kommunisticheskiy||67912,28083
+nauchnyy gorodok||73200,32380
+shalakusha||61182,27760
+kalanguy||82366,33470
+voznesenye||59855,28470
+listvyanskiy||73194,31899
+malinovskiy||67455,28364
+chufarovo||63149,32063
+litovko||87548,34241
+volgo kaspiyskiy||63311,35495
+kumukh||63088,37058
+gornyy balykley||62519,34108
+baryatino||59589,31960
+sarana||66035,30901
+lovlinskaya||61178,35769
+taytsy||58365,29225
+yakovlevo||60124,33539
+trosna||59939,32830
+ust ulagan||74433,33639
+begichevskiy||60626,32204
+ozernovskiy||93473,33258
+luknovo||61678,31049
+shafranovo||65213,32124
+zelenyy bor||75449,32286
+neyvo shaytanskiy||67014,30261
+zhilevo||60559,31623
+kostrovo||60193,31192
+pivovarikha||79013,32909
+bolshaya rechka||79093,33052
+udimskiy||62754,28394
+sannikovo||73326,32415
+verkhniy avzyan||65983,32330
+verkh suetka||72235,32434
+gunib||63046,36976
+aksarka||68833,24967
+verkh usugli||81991,32713
+marevo||58911,30475
+rudnyy||87489,36255
+maloye isakovo||55718,31759
+selenduma||79511,33516
+orotukan||92131,27737
+koslan||63583,27010
+povenets||59674,27384
+arkul||63901,30492
+kholbon||82292,33084
+provideniya||1882,26399
+pyaozerskiy||58636,25511
+mursalimkino||66266,31611
+amazar||83578,32174
+ledmozero||58897,26507
+aleksandrovskiy zavod||82760,33511
+klichka||82777,33721
+blagoyevo||63324,27031
+urman||65798,31686
+chokurdakh||91083,21870
+magas||62437,36660
+shabelskoye||60687,35233
+nazaryevo||60289,31301
+mstikhino||60035,31842
+vostochny||62277,36240
+tumak||63474,35482
+uglegorskiy||61459,34660
+solotcha||61065,31731
+smolino||61970,31002
+sivaki||85208,32743
+imeni poliny osipenko||87913,32840
+sinodskoye||62964,33035
+repino||58297,28944
+khokhlovo||60389,29507
+kalino||66002,29987
+velikooktyabrskiy||59393,30414
+kuchugury||60266,35812
+yagunovo||73892,31510
+solvychegodsk||63032,28285
+birakan||86589,34345
+partizan||60583,32132
+novoye||60811,31322
+babino||62118,31027
+zmeyka||61978,36307
+tyrma||86708,33894
+sinegorsk||89588,35102
+krasnaya pahra||60353,31419
+berezayka||59418,30125
+verkhnechusovskiye gorodki||65864,30031
+severo kurilsk||93369,33621
+ossora||95297,29453
+nikitinskiy||73892,31830
+imeni stepana razina||62305,31681
+yug||65603,30260
+pravda||89446,35197
+khulimsunt||67123,27375
+kokorevka||59519,32765
+kirya||63017,31591
+khiv||63314,37213
+vistino||57910,29164
+suna||63905,30206
+novoasbest||66747,30254
+shuyskoye||61397,29385
+gorshkovo||60392,30952
+yantal||79237,30714
+belaya gora||90607,23528
+gus zheleznyy||61435,31602
+tataurovo||79845,32967
+yelshanka||62889,33115
+mumra||63237,35667
+ovoshchi||62034,35828
+shiringushi||61880,32180
+vasilyevskiy mokh||59977,30629
+shitkino||77321,30954
+rochegda||62059,27494
+gazimurskiy zavod||82874,33232
+pitelino||61615,31833
+sheragul||78031,31888
+krasnyy klyuch||65737,31442
+never||84488,32118
+uk||77461,31591
+irganay||63031,36879
+ivanino||59882,33192
+rudnaya pristan||87726,36223
+kosino||64244,29901
+bogovarovo||63062,29599
+zhiryatino||59370,32472
+zelyony gorod||62243,31051
+sudoverf||60734,30058
+yepifan||60709,32191
+khvatovka||62934,32872
+inya||72964,32341
+manzya||76739,29859
+baksheyevo||61077,31284
+nerl||61219,30807
+pudem||64491,29959
+medvezhi ozera||60552,31204
+volot||58528,30157
+yuzhnyy kospashskiy||66044,29602
+sura||62706,32161
+turgoyak||66700,31557
+orsha||60064,30681
+olenyok||81236,23553
+ust shonosha||61484,28388
+zelenoborsk||67790,28204
+radumlya||60319,31105
+egvekinot||244,25133
+shugurovo||64481,31866
+podsosnovo||71922,32403
+ilichevo||75511,32446
+nizhneivkino||63756,30017
+staraya toropa||58797,31000
+barzas||73978,31273
+mamakan||81667,30215
+mochalishche||63432,30974
+korzhovka golubovka||58987,32682
+batetskiy||58417,29777
+velikodvorskiy||61297,31508
+tugolesskiy bor||61062,31361
+toora khem||76699,32820
+novokizhinginsk||80445,33204
+severnyy kospashskiy||66057,29539
+pervoye maya||62126,30932
+zubovo||60270,28862
+mago||88940,32456
+vinnitsy||59659,28687
+parizh||66695,32437
+smolenshchina||78923,32916
+povedniki||60444,31154
+kosa||65275,29071
+sadovyy||73046,31564
+nebolchi||59263,29520
+shumikhinskiy||66026,29724
+losinyy||66963,30565
+bolshoy karay||61858,33209
+bilyarsk||63996,31638
+bagramovo||60959,31763
+novyy karachay||61640,36431
+belogorye||61114,33701
+ivanovka||86801,36374
+shangaly||62037,28402
+kedrovoye||66825,30555
+izvestkovyy||86542,34350
+agvali||62811,36920
+zelenogradskiy||60532,31090
+valerianovsk||66544,29716
+pavelets||60902,32208
+rabotki||62390,31119
+ivanishchi||61230,31251
+uptar||91909,29096
+khrabrovo||55717,31680
+lozhki||60308,31093
+tsementnozavodskiy||67803,24205
+tretiy severnyy||66656,28924
+oksovskiy||61083,27531
+mezinovskiy||61211,31384
+shilda||66604,33115
+vyazovaya||66210,31676
+nelazskoye||60455,29485
+yeldigino||60505,31081
+dmitrovskiy pogost||61065,31477
+obukhovskoye||67392,30720
+ilka||80145,33157
+shikotan||90756,36439
+zhadovka||63042,32308
+soskovo||59829,32691
+khingansk||86443,34288
+puksoozero||61280,27541
+beloostrov||58334,28956
+nyda||70256,24922
+kanadey||63202,32498
+cherepet||60105,32052
+bylym||61957,36568
+krivtsovo||60245,31065
+tabory||67930,29845
+yablochnyy||89460,35111
+ural||76320,31186
+dzhebariki khaya||87736,27768
+purshevo||60565,31277
+medvedok||63899,30437
+predivinsk||75955,30604
+evensk||94232,27943
+radchenko||60103,30798
+filippovka||65839,30412
+yerbogachen||80004,28315
+khrebtovaya||78958,30787
+andra||68302,27586
+imeni m i kalinina||62314,31050
+verkhniy landekh||61833,30718
+orlik||77729,32797
+fakel||64729,30311
+yeyskoye ukrepleniye||60726,35292
+ust luga||57858,29224
+tersa||63205,32992
+staraya ladoga||58971,29041
+sista palkino||58031,29151
+port katon||60766,35222
+bakhchivandzhi||60579,31197
+nizhniy arkhyz||61517,36486
+kushelevka||58434,29044
+ilich||60215,35805
+abram mys||59172,23190
+kontenko||60231,35831
+verkh katunskoye||73731,32827
+tashanta||74776,34037
+lesnoye||73682,32819
+khudoyelanskoye||77675,31773
+gonba||73215,32382
+tulyushka||78103,31890
+novyy zagan||79934,33465
+budagovo||77814,31810
+popovo||60463,31593
+novozhivotinnoye||60882,33083
+kikerino||58230,29335
+tigil||94078,30244
+pyra||62042,30992
+vzmorye||55621,31776
+vypolzovo||59361,30184
+myaundzha||90885,27261
+verkhnyaya inta||66753,25367
+chara||82851,30684
+sedkyrkeshch||64153,28056
+anopino||61296,31289
+volochayevka vtoraya||87384,34525
+kodino||61012,26846
+myatlevo||59910,31680
+sozimskiy||64513,29183
+malaya dubna||60821,31200
+tilichiki||96127,28801
+usukhchay||63309,37337
+esso||94085,31175
+glinka||59133,31803
+biskamzha||74869,32367
+kuldur||86566,34255
+klyuchevsk||66928,30574
+chupryakovo||60174,31360
+porechye rybnoye||60940,30586
+ust karsk||83000,32712
+nedvigovka||60930,35063
+tanais||60926,35063
+lopandino||59671,32820
+slashchevskaya||61760,33975
+zagorskie dali||60553,30944
+kanayevka||62656,32525
+gorbatov||61962,31074
+dobryatino||61478,31383
+vysokinichi||60259,31674
+novorudnyy||66163,33255
+choya||74041,33027
+samoded||61253,26916
+seredeyskiy||59787,32084
+opechenskiy posad||59477,29974
+saskylakh||81692,20705
+tsurib||63009,37033
+poddorye||58643,30395
+altukhovo||59546,32724
+lazarev||89309,32931
+korotoyak||60882,33484
+novoterskiy||61970,36305
+inta||66713,25332
+cherga||73767,33225
+lubyany||64278,31121
+tlyarata||62877,37083
+oster||59112,32100
+verkhnetulomskiy||58832,23475
+radovitskiy||61054,31568
+urazovka||62672,31434
+iznoski||59809,31636
+vysotsk||57936,28687
+slavniy||60132,32321
+yamkino||60668,31179
+beringovskiy||99820,27255
+sukkozero||58985,27188
+svatkovo||60616,30948
+plekhanovo||61069,32741
+kimiltey||78328,32045
+syntul||61471,31628
+bystryanka||73841,32902
+terskol||61810,36647
+maromitsa||63337,29113
+sargazy||67014,31620
+shirokovskiy||66051,29673
+purekh||61963,30815
+kungurtug||77090,33654
+fedurnovo||60569,31261
+tukan||65960,32183
+atagay||77608,31580
+solginskiy||61484,28447
+krasnaya zarya||60467,32675
+olginka||60803,36282
+borok||60621,30085
+agoy||60844,36305
+afrikanda||59106,24340
+novotyryshkino||73586,32994
+zhemchug||78461,33173
+galbshtadt||71940,32470
+torfyanoy||63666,29860
+shatoy||62691,36794
+vishnyakovskiye dachi||60593,31256
+paratunka||93960,32593
+asanovo||65414,31681
+bedeyeva polyana||65664,31473
+verkhozim||62616,32708
+michurinskoye||58295,28724
+vladimirskoye||62533,30728
+podlesnyy||60630,32136
+mys kamennyy||70442,23587
+tanzybey||75818,32514
+chebsara||60788,29479
+arkhipovka||61460,30807
+oselki||58471,28926
+kurilovo||60383,31448
+katyn||58803,31739
+achisu||63245,36877
+lashma||61429,31663
+kusak||71926,32472
+kangalassy||86101,27686
+kurilsk||91077,35883
+gorki leninskiye||60493,31382
+primorskiy||86553,36707
+sukko||60395,36051
+glafirovka||60669,35269
+ashilta||62981,36832
+manzherok||73826,33108
+ursk||73722,31892
+shamanka||78840,32999
+listvyanka||79130,33097
+dostoyevka||87078,36236
+visim||66528,30302
+russkinskiye||70445,27802
+magan||85981,27830
+anastasiyevka||60702,34943
+staropyshminsk||66917,30667
+pervoavgustovskiy||59738,32929
+berendeyevo||60839,30839
+shakhi||73156,32419
+balakhninskiy||81744,30113
+netinka||59498,32414
+kosmynino||61323,30337
+batagay alyta||86223,24080
+shevlyakovo||60239,30941
+yubileynyy||66051,29706
+lermontovo||62128,32579
+teya||75730,28832
+kaminskiy||61520,30559
+karinskoye||60191,31283
+novki||61413,30958
+ous||67089,28530
+vershino shakhtaminskiy||82747,33345
+mgachi||89519,33456
+yambirno||61692,32050
+klyuchevskiy||83181,32327
+loyga||62391,28431
+zolnoye||63833,32370
+krasnofarfornyy||58847,29514
+yertarskiy||67861,30743
+uglezavodsk||89620,35041
+grishkovka||71875,32506
+shunga||59707,27533
+sharalday||79901,33467
+nizhniy sayantuy||79865,33150
+badar||77943,31918
+kichera||80584,31170
+girvas||59357,27608
+yelizavetinka||66595,33136
+zhiguli||63695,32409
+savinskaya||61109,31450
+molodezhnoye||58199,28930
+volochayevskoye||55617,31774
+sizyy bugor||63474,35491
+priiskovyy||82398,33062
+elekmonar||73885,33274
+novoye leushino||61254,30734
+podosinki||60430,31036
+voloshka||61135,28285
+talashkino||58940,31796
+spas zaulok||60157,30898
+uralets||66569,30296
+chernaya kholunitsa||64365,29667
+khonkholoy||80063,33419
+yekimovichi||59249,32055
+biorki||60725,31604
+tyarlevo||58457,29202
+poselok turisticheskogo pansionata klyazminskoe vodohranilische||60464,31142
+shirokiy||85978,34018
+ust kuyga||87652,22378
+khvalovo||59094,29069
+komarikhinskiy||65866,30068
+semiozerje||58138,28861
+sivakovka||86769,36176
+vybor||58102,30520
+utorgosh||58404,29971
+skolkovo||60380,31294
+pomary||63431,31155
+kormezhka||63338,33076
+koporye||58067,29202
+staryy togul||73861,32376
+sheberta||77748,31803
+malougrenevo||73705,32779
+bayunovskiye klyuchi||73384,32423
+antonyevka||73326,33033
+nikolayevskiy||79945,33186
+kotik||77904,31798
+ikey||77800,32017
+guran||77957,31745
+gadaley||77984,31917
+poselok marino||60367,31362
+karpushikha||66638,30378
+kurba||60972,30348
+dvortsy||59999,31815
+boshnyakovo||89492,34067
+gryaznovskoye||67140,30747
+starobelokurikha||73635,33008
+novyy izborsk||57770,30239
+medveditskiy||62420,33572
+kudara somon||79834,33848
+logovskoye||73389,32346
+vedeno||62804,36757
+turka||80062,32599
+krasnyy profintern||61232,30252
+korsakovo||60377,32451
+kuzminskiye otverzhki||60964,32715
+dulyapino||61337,30504
+luppolovo||58411,28954
+krasnyy luch||58358,30602
+lorino||2304,25690
+yemtsa||61204,27247
+zavodouspenskoye||68060,30706
+vorsha||61133,31115
+irsha||76333,31175
+bayangol||78740,33611
+ileza||62195,28445
+frolishchi||61848,30929
+alandskoye||66609,32929
+vidim||78642,30935
+besleneyevskaya||61313,36273
+tayginka||66808,31325
+spasskoye lutovinovo||60173,32404
+arman||91703,29222
+dubrovino||73136,31400
+maginsk||65824,31257
+kharitonovo||63194,28245
+matrosy||59392,28023
+usyatskoye||73822,32774
+selezyan||67173,31675
+martynovo||73856,32452
+bratovshchina||60523,31114
+tubinskiy||66173,32626
+verkhoyansk||87053,24259
+lyubovsho||58762,32582
+sapernyy||58517,29164
+shumeyka||62847,33227
+krapivna||60322,32135
+goritsy||60628,29112
+ust isha||73880,32949
+sherkaly||68188,27439
+ust izhora||58495,29144
+teryayevo||60035,31055
+churovichi||58887,32955
+zharikovo||86591,36134
+orudyevo||60426,30923
+filimonki||60374,31358
+selishche||59241,30693
+bolshoye gryzlovo||60455,31726
+privolzhskoye||62979,33170
+zhankhoteko||62003,36530
+iogach||74240,33130
+mordino||64415,28272
+tungor||89710,32394
+sitniki||62241,30912
+parma||66028,25354
+mnogoudobnoye||86796,36566
+zamishevo||58892,32787
+petro slavyanka||58474,29150
+izumrud||67055,30596
+chumikan||87588,31766
+yushkozero||58917,26187
+tolstopaltsevo||60338,31332
+teriberka||59763,23048
+zyuzelskiy||66704,30897
+urik||78956,32823
+perfilovo||77912,31913
+mugun||77847,31884
+lyalichi||86775,36334
+algatuy||77849,31918
+londoko||86664,34335
+novyy ropsk||58976,32897
+mikulino||59891,30914
+vilovatovo||62945,31054
+ayan||88383,30908
+shtykovo||86767,36597
+popova||86590,36760
+leonidovo||89686,34221
+novy||61158,35999
+budenovetc||60452,30950
+stukovo||73149,32477
+staraya akkermanovka||66178,33369
+imeni zhelyabova||60165,29612
+khanino||60173,32008
+kiritsy||61210,31972
+bernovo||59640,30795
+bolshoy kunaley||79891,33286
+kholodnyy||91087,27467
+lavrentiya||2494,25635
+kozyrevsk||94409,31115
+karalat||63419,35610
+savvinskaya sloboda||60223,31276
+razliv||58326,28996
+komarovo||58280,28936
+vilenka||60810,31980
+sarany||66356,29855
+puteyets||65859,25911
+lebedinyy||84859,29861
+asbestovskiy||67055,30247
+podnovye||62248,30987
+levashevo||61257,30304
+yelkino||66620,29753
+syrostan||66639,31599
+shalskiy||60005,28013
+nudol||60144,31090
+nizhnyaya irga||65951,30704
+nikola lenivets||59889,31751
+korobitsyno||58257,28751
+bolshoye skuratovo||60234,32372
+verkhniy bekhtemir||73864,32683
+shubenka||73638,32734
+novikovo||73879,32749
+souzga||73847,33082
+belyashi||74284,34040
+artybash||74243,33125
+dukat||93153,27552
+avtopoligon||60367,30965
+mayskoye||63898,32908
+bolshoy khomutets||61076,32675
+bakhilovo||63788,32389
+pad melnichnaya||78994,32959
+yaropolets||59954,31073
+ekimchan||86928,32543
+shebunino||89405,35404
+kuyvozi||58455,28862
+dzhayrakh||62411,36813
+kadaya||83137,33508
+yedrovo||59339,30165
+velikopetrovka||66802,32459
+grebnevo||60578,31164
+cheremshanka||66741,31080
+kobrinskoye||58368,29358
+shaburnovo||60537,30864
+baraba||67157,30763
+ilir||77968,31521
+bereznyaki||78774,30668
+myaksa||60609,29647
+podsolnechnoye||64450,32506
+poldnevoye||63320,35634
+shirokaya rechka||66801,30738
+luchki||86739,36251
+perevoloki||63661,32461
+danki||60436,31669
+tokur||86914,32513
+takhtamygda||84336,32056
+shonguy||59207,23364
+khuzhir||79817,32485
+verkhnyaya sysert||66877,30919
+dikson||72369,19258
+promyshlennyy||67755,24238
+bolshaya tura||81698,33204
+svetlaya||88425,35358
+putyatin||86782,36797
+chekalin||60068,32062
+verkhniy fiagdon||62307,36808
+vydropuzhsk||59679,30449
+kvartsitnyy||59730,28191
+issad||58984,29002
+grecheskoye||61947,36195
+topolnoye||73467,33251
+shulgin log||73849,32955
+bastan||72076,33095
+yedogon||77844,31987
+okino klyuchi||79753,33656
+afanasyeva||77949,31804
+stan bekhtemir||73785,32756
+bogatyr||63874,32376
+cheremushskiy||63129,28319
+sachkovichi||58951,32875
+ustyanka||71873,32365
+shestakovo||78878,30894
+malyshevo||60654,31389
+kaltay||73577,31000
+yanishpole||59519,27828
+shuvakish||66799,30677
+chistoye||61946,30870
+peshki||60296,31073
+vysha||61772,32180
+galitsy||61902,31051
+vaskovo||61240,26406
+novopesterevo||73817,31898
+talaya||92436,28262
+kukoboy||61087,29748
+stantsia staritsa||59659,30873
+novo nikolskoye||60426,30856
+deshovki||59941,32107
+kazachka||60575,32406
+gastello||89711,34300
+kholtoson||78697,33785
+vasilsursk||62782,31074
+uvary||63343,35558
+borisova griva||58605,28990
+tankhoy||79202,33230
+verkhniye oselki||58458,28901
+olyavidovo||60487,30888
+pavshino||60375,31230
+krasnyy bogatyr||61425,31132
+sheltozero||59824,28264
+synya||66122,25778
+manzurka||79460,32350
+izborsk||57740,30272
+yaroslavichi||59586,28764
+zvony||58004,30827
+vorobyevka||61375,33632
+velye||57939,30651
+varygino||57926,30757
+tulskiy||61161,36163
+tomsino||57928,30913
+rovenki||60803,33948
+polyane||58024,30697
+osyno||57966,31064
+mostishche||57990,30994
+matyushkino||57951,30706
+laptevo||58010,30767
+kresty||57803,30750
+glubokoye||58061,30834
+glembochino||57883,31046
+dedino||57847,31017
+cherneya||57928,31015
+orekhovo borisovo yuzhnoye||60481,31321
+bolshaya martynovka||61574,35061
+bolgatovo||58041,30736
+gorod shebekino||60255,33734
+blyasino||57863,30664
+norkino||58064,30804
+petrovskoye||57957,30790

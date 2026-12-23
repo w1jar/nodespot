@@ -1,0 +1,118 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { KEEP_MAX, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, parsePlaces, spotOf } from './callermap.ts';
+import type { NowCall } from './types';
+
+const places = (cc: string) => parsePlaces(readFileSync(new URL(`../map/places/${cc}.txt`, import.meta.url), 'utf8'));
+const at = (c: Partial<NowCall>) => { const s = spotOf(c); return s && locate(places(s.cc), s); };
+/** Within about a tenth of a degree of the real place. */
+const near = (c: Partial<NowCall>, lon: number, lat: number) => {
+  const r = at(c), p = mercator(lon, lat);
+  assert.ok(r && !r.near, `found: ${JSON.stringify(c)}`);
+  assert.ok(Math.hypot(r.at.x - p.x, r.at.y - p.y) < 0.0005, `${JSON.stringify(c)} at ${JSON.stringify(r)}`);
+};
+
+test('normPlace folds accents, case, dots and the usual short forms', () => {
+  assert.equal(normPlace('Québec'), 'quebec');
+  assert.equal(normPlace('Saint Louis'), normPlace('St. Louis'));
+  assert.equal(normPlace("Coeur d'Alene"), 'coeur dalene');
+  assert.equal(normPlace('Łódź'), 'lodz');
+});
+
+test('countryCode knows names and the usual aliases', () => {
+  for (const [n, c] of [['United States', 'us'], ['USA', 'us'], ['UK', 'gb'], ['Germany', 'de'], ['Korea, Republic of', 'kr'], ['Atlantis', ''], ['', '']]) assert.equal(countryCode(n), c, n);
+});
+
+test('a city is found in its own state, by code or name', () => {
+  near({ city: 'Springfield', state: 'Illinois', country: 'United States', cc: 'US' }, -89.64, 39.8);
+  near({ city: 'Springfield', state: 'MO', country: 'United States', cc: 'US' }, -93.29, 37.21);
+  near({ city: 'New York', state: 'New York', cc: 'us' }, -74.0, 40.71);
+  near({ city: 'St Louis', state: 'Missouri' }, -90.2, 38.63);
+  near({ city: 'London', state: 'Ontario', country: 'Canada', cc: 'CA' }, -81.23, 42.98);
+  near({ city: 'London', state: 'England', country: 'United Kingdom', cc: 'GB' }, -0.13, 51.51);
+});
+
+test('a city elsewhere is found whatever its region says, under its own or its English name', () => {
+  near({ city: 'München', state: 'Bayern', country: 'Germany' }, 11.58, 48.14);
+  near({ city: 'Muenchen', country: 'Germany' }, 11.58, 48.14);
+  near({ city: 'Koeln', country: 'Germany' }, 6.95, 50.93);
+  near({ city: 'Osaka', country: 'Japan', cc: 'JP' }, 135.5, 34.69);
+});
+
+test('an unknown town falls back to the state, then the country', () => {
+  const s = at({ city: 'Nowhere Corners', state: 'Texas', country: 'United States', cc: 'US' });
+  assert.ok(s?.near);
+  assert.ok(s.at.x > mercator(-106.6, 0).x && s.at.x < mercator(-93.5, 0).x);
+  assert.ok(at({ city: 'Nirgendwo', country: 'Germany' })?.near);
+});
+
+test('the free text of the node list is read only when it names a state or a country', () => {
+  near({ location: 'Springfield, IL' }, -89.64, 39.8);
+  near({ location: 'Toronto, ON' }, -79.42, 43.7);
+  near({ location: 'Leeds, England, UK' }, -1.55, 53.8);
+  near({ location: 'San Juan, PR' }, -66.11, 18.47);
+  for (const location of ['', 'Hub (fake)', 'In the shack', 'Exampleton, ST']) assert.equal(spotOf({ location }), null, location);
+});
+
+test('nothing known means no place and no link', () => {
+  assert.equal(spotOf({}), null);
+  assert.equal(mapsUrl({}), '');
+  assert.equal(mapsUrl({ city: 'Tampa', state: 'FL', country: 'United States' }), 'https://www.google.com/maps/search/?api=1&query=Tampa%2C%20Florida%2C%20United%20States');
+});
+
+const T0 = Date.parse('2026-01-01T00:00:00Z');
+const call = (id: string, who: string, min: number, on = false): NowCall => ({ id, kind: 'bm', call: who, start: new Date(T0 + min * 60e3).toISOString(), active: on, ...(on ? {} : { end: new Date(T0 + min * 60e3 + 5000).toISOString() }) });
+
+test('mergeCallers keeps one call per caller, newest first, for half an hour before the newest call', () => {
+  const first = mergeCallers([], { current: call('c', 'N3CALL', 20, true), recent: [call('b', 'N0CALL', 10), call('a', 'N1CALL', 5), call('z', 'N0CALL', 1)] });
+  assert.deepEqual(first.map((c) => c.id), ['c', 'b', 'a']);
+  // The server has dropped the older ones; the page still shows them, and the call that vanished is over.
+  const next = mergeCallers(first, { current: call('d', 'N4CALL', 36, true), recent: [] });
+  assert.deepEqual(next.map((c) => [c.id, c.active]), [['d', true], ['c', false], ['b', false]]);
+});
+
+test('mergeCallers shows both calls of a duplex node, ends a call, and has a limit', () => {
+  const a = call('a', 'N0CALL', 1, true), b = call('b', 'N1CALL', 2, true);
+  const both = mergeCallers([], { current: b, calls: [a, b], recent: [] });
+  assert.deepEqual(both.map((c) => c.active), [true, true]);
+  assert.equal(mergeCallers(both, { current: b, recent: [call('a', 'N0CALL', 1)] }).find((c) => c.id === 'a')?.active, false);
+  assert.equal(mergeCallers([], { current: null, recent: Array.from({ length: 40 }, (_, i) => call(`x${i}`, `N${i}CALL`, 1)) }).length, KEEP_MAX);
+  assert.deepEqual(mergeCallers([], null), []);
+});
+
+const scr = { w: 1180, h: 820, v: 600 };
+type S = { w: number; h: number; v: number; south?: boolean };
+const onScreen = (v: { x: number; y: number; k: number }, p: { x: number; y: number }, s: S) => { const x = (mapX(p.x) - v.x) * v.k + s.w / 2, y = (p.y - v.y) * v.k + s.v / 2; return x >= 0 && x <= s.w && y >= 0 && y <= s.v; };
+const SCREENS: S[] = [scr, { w: 1920, h: 1080, v: 860 }, { w: 820, h: 1180, v: 940 }, { w: 390, h: 844, v: 560 }];
+
+test('fitView holds every caller, near or far apart', () => {
+  const sets = [[mercator(-89, 39)], [mercator(-89, 39), mercator(-1, 53)], [mercator(135, 34), mercator(-122, 47)], [mercator(25, 65), mercator(175, -41), mercator(-122, 47), mercator(-58, -34)]];
+  for (const s of SCREENS) for (const ps of sets) { const v = fitView(ps, s)!; for (const p of ps) assert.ok(onScreen(v, p, s), JSON.stringify([s, v, p])); }
+  assert.equal(fitView([], scr), null);
+});
+
+test('the map runs from the Americas on the left to the east end of Russia, once', () => {
+  assert.ok(mapX(mercator(-160, 60).x) < mapX(mercator(0, 51).x));
+  assert.ok(mapX(mercator(0, 51).x) < mapX(mercator(135, 34).x) && mapX(mercator(135, 34).x) < mapX(mercator(-171, 66).x));
+  for (const s of SCREENS) for (const x of [-5, 0.5, 5]) {
+    const v = clampView({ x, y: 0.4, k: 1 }, s), left = v.x - s.w / 2 / v.k, right = v.x + s.w / 2 / v.k;
+    assert.ok(left >= 0.028 && right <= 1.029 && right - left <= 1 + 1e-9);
+  }
+});
+
+test('Antarctica shows only while a caller is there', () => {
+  const p = mercator(166.7, -77.85);
+  assert.ok(!onScreen(clampView({ ...p, k: 9000 }, scr), p, scr));
+  assert.ok(onScreen(fitView([p], { ...scr, south: true })!, p, scr));
+});
+
+test('a flight starts and ends where it should', () => {
+  const a = fitView([mercator(-89, 39)], scr)!;
+  for (const b of [fitView([mercator(-89, 39), mercator(135, 34)], scr)!, { ...a, k: a.k / 3 }]) {
+    const f = flight(a, b, scr), s = f.at(0), e = f.at(1 - 1e-9);
+    for (const [p, q] of [[s, a], [e, b]] as const) { assert.ok(Math.abs(p.x - q.x) < 1e-5 && Math.abs(p.y - q.y) < 1e-5); assert.ok(Math.abs(p.k / q.k - 1) < 1e-4); }
+    assert.ok(f.ms >= 900 && f.ms <= 3000);
+  }
+  assert.equal(clampView({ x: 0, y: 0.5, k: 1 }, scr).k, kMin(scr));
+});

@@ -18,8 +18,10 @@
 
   const settingsOpen = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultGroup) !== null);
 
+  const onMap = $derived(router.path === '/map');
+
   // The one place that sets the tab title: callsign and short host name, live. Signed out, no host name is shown.
-  const pageName = $derived(router.path === '/schedules' ? 'Schedules' : router.path === '/qso' ? 'QSO log' : settingsOpen ? 'Settings' : '');
+  const pageName = $derived(router.path === '/schedules' ? 'Schedules' : router.path === '/qso' ? 'QSO log' : router.path === '/map' ? 'Map' : settingsOpen ? 'Settings' : '');
   $effect(() => {
     if (!app.ready) return;
     document.title = app.user ? pageTitle(app.node?.callsign, app.system?.hostname, pageName) : pageTitle('');
@@ -43,6 +45,8 @@
 {:else if stationSetupOpen()}
   <Header />
   <main class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4"><NodeSetup /></main>
+{:else if onMap}
+  {#await import('./components/CallerMap.svelte') then m}<m.default />{/await}
 {:else}
   <Header />
   <main class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4">
@@ -52,6 +56,7 @@
     {:else}<Dashboard />{/if}
   </main>
 {/if}
-{#if app.user && !app.setupNeeded}<QsoWindow /><ListenKeeper /><ModeSettingsDialog />{/if}
+<!-- The map is a display nobody types at: the QSO window stays with the pages that have the Header. -->
+{#if app.user && !app.setupNeeded}{#if !onMap}<QsoWindow />{/if}<ListenKeeper /><ModeSettingsDialog />{/if}
 <Toasts />
 <RestartBanner />

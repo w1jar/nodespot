@@ -11,7 +11,7 @@ npm run dev:mock   # no backend needed: in-memory API + simulated keying (mock/p
 npm run check      # svelte-check / TypeScript
 ```
 
-Mock login: `admin`, password `pass`. `MOCK_SETUP=1 npm run dev:mock` starts in first-run setup mode (setup code `123456`). `MOCK_32BIT=1` pretends to be a 32-bit board, so the radio picker shows the 32-bit note.
+Mock login: `admin`, password `pass`. `MOCK_SETUP=1 npm run dev:mock` starts in first-run setup mode (setup code `123456`). `MOCK_32BIT=1` pretends to be a 32-bit board, so the radio picker shows the 32-bit note. `npm run dev:mock:map` plays made-up callers at real places, for the Now Calling map (`#/map`).
 
 ## Build and embed
 
@@ -26,4 +26,5 @@ The repository Makefile copies `web/dist` into `internal/webui/dist`, which the 
 - `src/lib/` API client (`api.ts`), SSE + state stores (`store.svelte.ts`), actions, theme, router, toasts.
 - `src/components/` pages and widgets (Dashboard, ConnectBar, LinksTable, Favorites, Lookup, ...).
 - `src/components/settings/` the Settings area: the shell (a row of seven group buttons, plus a tinted tab strip under it for the tabbed groups; each row scrolls sideways on phones) and `sections.ts`, the one list of groups and tabs. A new page is one component plus one line there. Old routes (`#/config`, `#/tune`, `#/digital`, `#/backup`, `#/system/...`, `#/updates`) and the flat `#/settings/<id>` links of the first Settings layout are rewritten to their group and tab by `MOVED` and `OLD_IDS` in `src/lib/sysnav.ts`.
+- `src/map/` outlines and city lists of the Now Calling map, made by `scripts/map/build.mjs` (run by hand; the header says how). `src/lib/callermap.ts` has the place lookup and the camera.
 - `mock/plugin.ts` dev-only Vite plugin, enabled with `VITE_MOCK=1`; never included in the build output.

@@ -1,0 +1,99 @@
+65997,55739
+port louis||65972,55720
+beau bassin rose hill||65963,55741
+vacoas||65966,55760
+curepipe||65979,55766
+quatre bornes||65966,55750
+triolet||65986,55689
+goodlands||66014,55683
+centre de flacq||66032,55728
+bel air riviere seche||66042,55748
+mahebourg||66028,55793
+st pierre||65978,55736
+bambous||65946,55748
+le hochet||65978,55712
+rose belle||65999,55790
+chemin grenier||65963,55816
+riviere du rempart||66024,55702
+grand baie||65994,55677
+plaine magnien||66019,55799
+pailles||65969,55729
+surinam||65974,55823
+lalmatie||66017,55728
+new grove||66004,55793
+riviere des anguilles||65986,55816
+terre rouge||65979,55709
+petit raffray||66006,55678
+moka||65971,55737
+pamplemousses||65992,55703
+montagne blanche||66016,55756
+grand bois||65984,55796
+long mountain||65990,55714
+plaine des papayes||65992,55691
+pointe aux piments||65979,55691
+brisee verdiere||66013,55720
+nouvelle france||65989,55782
+grand gaube||66017,55674
+poste de flacq||66036,55720
+beau vallon||66026,55796
+dagotiere||65989,55744
+bon accueil||66016,55722
+quartier militaire||65999,55745
+laventure||66021,55715
+morcellement st andre||65991,55693
+port mathurin||67616,55578
+ecroignard||66038,55739
+piton||66008,55699
+fond du sac||65996,55686
+sebastopol||66024,55758
+roches noire||66031,55705
+quatre cocos||66048,55732
+petite riviere||65957,55730
+camp diable||65994,55809
+chamouny||65963,55815
+cap malheureux||66004,55667
+calebasses||65987,55705
+midlands||65992,55766
+camp ithier||66040,55736
+souillac||65977,55825
+plaines des roches||66025,55705
+st hubert||66011,55780
+olivia||66036,55757
+notre dame||65987,55714
+tamarin||65936,55768
+the vale||66001,55681
+cottage||66008,55690
+quatre soeurs||66047,55760
+gros cailloux||65953,55733
+albion||65947,55734
+roche terre||66012,55677
+st julien||66010,55739
+providence||66003,55744
+creve coeur||65988,55728
+queen victoria||66030,55737
+amaury||66016,55711
+dubreuil||66000,55761
+camp de masque||66018,55742
+cascavelle||65946,55757
+arsenal||65982,55703
+baie aux huitres||67613,55582
+grande riviere sud est||66049,55757
+grande riviere noire||65935,55779
+esperance trebuchet||66012,55693
+camp thorel||66004,55735
+verdun||65987,55741
+grand sable||66046,55765
+mare la chaux||66042,55731
+flic en flac||65934,55753
+melrose||66009,55752
+bois des amourettes||66036,55779
+congomah||65997,55716
+clemencia||66029,55750
+st aubin||65986,55819
+cluny||66001,55781
+bambous virieux||66044,55773
+petite case noyale||65935,55788
+mapou||66000,55694
+ebene||65970,55744
+vingt cinq||65727,52902
+cargados carajos||66572,54678

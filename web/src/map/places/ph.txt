@@ -1,0 +1,3569 @@
+84003,46589
+quezon city||83625,45886
+manila||83606,45899
+caloocan city||83602,45886
+budta||84567,47994
+davao||84892,48030
+malingao||84576,48006
+cebu city||84414,47119
+general santos||84770,48299
+taguig||83633,45922
+pasig city||83628,45904
+las pinas||83606,45943
+antipolo||83645,45892
+makati city||83620,45914
+zamboanga||83909,48076
+bacolod city||84153,47020
+mansilingan||84161,47030
+cagayan de oro||84624,47635
+dasmarinas||83594,45977
+pasay||83612,45918
+iloilo||84046,47011
+san jose del monte||83624,45838
+bacoor||83594,45940
+lapu lapu city||84430,47120
+iligan||84512,47706
+mandaue city||84423,47117
+calamba||83657,46011
+iligan city||84556,47700
+butuan||84873,47504
+cabuyao||83646,45994
+mandaluyong city||83622,45905
+binan||83634,45974
+angeles city||83495,45742
+santol||83491,45738
+cainta||83645,45906
+baguio||83498,45376
+san pedro||83624,45969
+mantampay||84505,47724
+san fernando||83523,45775
+libertad||84862,47505
+navotas||83597,45881
+tacloban||84724,46857
+batangas||83627,46141
+magugpo poblacion||84946,47925
+taytay||83648,45912
+lucena||83783,46091
+puerto princesa||82982,47282
+olongapo||83412,45834
+cabanatuan city||83602,45645
+binangonan||83665,45939
+santa rosa||83642,45982
+imus||83594,45949
+lipa city||83656,46089
+san pablo||83702,46052
+malolos||83558,45830
+ormoc||84613,46924
+panalanoy||84724,46854
+mabalacat city||83492,45721
+pagadian||84288,47819
+meycauayan||83600,45861
+tarlac city||83499,45647
+legaspi||84372,46317
+cotabato||84513,47988
+naga||84217,46181
+dagupan||83426,45484
+toledo||84344,47102
+guyong||83605,45832
+bago city||84120,47057
+marawi city||84523,47770
+kabankalan||84115,47213
+baliuag||83582,45798
+rodriguez||83667,45854
+san mateo||83645,45872
+talisay||84403,47139
+muricay||84300,47819
+bulaon||83517,45761
+cadiz||84247,46941
+koronadal||84680,48190
+hagonoy||83537,45833
+san juan||83620,45900
+silang||83603,46010
+san jose||83630,46542
+digos||84821,48121
+cavite city||83583,45933
+tuguegarao||83812,45028
+dumaguete||84251,47403
+santiago||83764,45297
+santa cruz||83727,45991
+mati||85060,48063
+tanza||83594,45878
+roxas city||84098,46760
+laoag||83499,44858
+pulong santa cruz||83632,45994
+urdaneta||83492,45504
+jolo||83612,48316
+bocaue||83591,45843
+general trias||83578,45961
+los banos||83678,46023
+iriga city||84281,46234
+dipolog||84260,47611
+ozamiz city||84400,47729
+calumpit||83546,45809
+mangaldan||83445,45476
+arayat||83547,45742
+surigao||84860,47268
+angono||83654,45921
+victorias||84186,46953
+tagbilaran city||84403,47305
+panabo||84912,47964
+mariveles||83468,45948
+binonga||84162,46990
+nia valencia||84748,47797
+marilao||83597,45855
+sorsogon||84443,46365
+kidapawan||84747,48048
+norzagaray||83625,45811
+gapan||83596,45696
+daet||84154,46040
+apalit||83547,45798
+pulilan||83569,45813
+polangui||84302,46274
+guiguinto||83579,45833
+kawit||83584,45945
+balanga||83482,45878
+ilagan||83858,45164
+sagay||84284,46941
+capas||83497,45690
+solana||83803,45017
+bulacan||83577,45844
+tagaytay||83593,46045
+plaridel||83571,45817
+mariano||84755,47537
+danao||84452,47061
+magalang||83517,45723
+libon||84289,46272
+tanauan||83653,46047
+catbalogan||84691,46706
+calbayog city||84610,46623
+subic||83398,45820
+bislig||85088,47710
+city of isabela||83881,48133
+dinalupihan||83459,45820
+calapan||83661,46240
+san ildefonso||83595,45762
+san miguel||83604,45744
+bais||84201,47323
+talavera||83589,45615
+concepcion||83516,45691
+polomolok||84740,48268
+nasugbu||83509,46053
+tinongan||84176,47147
+minglanilla||84388,47139
+malaybalay||84758,47726
+candelaria||83729,46092
+ualog||84276,47046
+tanay||83690,45929
+obando||83593,45868
+balagtas||83574,45838
+manaoag||83468,45484
+banga||84661,48212
+tabaco||84370,46255
+santo tomas||83650,46041
+kalibo poblacion||83990,46725
+lingayen||83398,45490
+carmona||83627,45982
+lubao||83500,45802
+naic||83546,45981
+tacurong||84632,48137
+batac city||83490,44899
+patuto||83602,46038
+limay||83500,45911
+malungun||84800,48252
+monkayo||85015,47822
+dapitan||84284,47586
+balayan||83537,46090
+cabiao||83571,45713
+morong||83677,45923
+liloan||84444,47095
+port area||83602,45905
+consolacion||84433,47102
+vigan||83441,45040
+paniqui||83495,45592
+bayombong||83653,45357
+masbate||84340,46536
+catarman||84622,46500
+candaba||83563,45757
+santa ana||83546,45757
+orion||83495,45894
+bagong pagasa||83620,45882
+bugo||84655,47628
+sariaya||83757,46083
+parang||84519,47947
+orani||83483,45842
+canlaon||84229,47099
+binmaley||83408,45487
+mexico||83533,45766
+samal||84919,48030
+pinamalayan||83739,46344
+alabel||84803,48302
+passi||84067,46895
+recodo||83879,48064
+compostela||85025,47862
+bustos||83588,45797
+paombong||83553,45833
+masantol||83530,45815
+la trinidad||83497,45365
+angat||83619,45805
+indang||83577,46016
+la carlota||84145,47088
+malita||84892,48214
+gerona||83499,45610
+pagbilao||83805,46081
+carcar||84345,47178
+bayugan||84935,47558
+mamatid||83655,46005
+taal||83590,46106
+jaen||83589,45691
+camiling||83448,45587
+hinigaran||84125,47132
+banaybanay||83667,46115
+san pascual||83617,46126
+pantubig||83599,45794
+oroquieta||84390,47634
+escalante||84305,46971
+tanjay||84211,47344
+papaya||83565,45693
+binalbagan||84127,47153
+sablayan||83547,46405
+calaca||83559,46091
+tayabas||83776,46064
+del pilar||83528,45775
+noveleta||83578,45949
+munoz||83584,45579
+calauan||83699,46029
+ramon||83760,45270
+solano||83661,45346
+bongabon||83651,45603
+bayawan||84112,47387
+tagudin||83457,45226
+abucay||83482,45862
+pandi||83599,45824
+san leonardo||83601,45680
+teresa||83672,45911
+pila||83712,46005
+manapla||84201,46937
+san nicolas||83499,44865
+san antonio||83357,45800
+aliaga||83568,45641
+pandan||83917,46714
+maramag||84724,47837
+hermosa||83474,45833
+malilipot||84372,46267
+bauan||83613,46131
+bay||83690,46019
+san luis||83552,45773
+aparri||83789,44811
+midsayap||84592,47997
+general tinio||83624,45684
+mauban||83814,46017
+jagna||84547,47306
+guimba||83547,45595
+kabacan||84675,48021
+isulan||84613,48154
+alaminos||83680,46054
+maluso||83854,48179
+cabadbaran||84871,47455
+surallah||84651,48225
+pagalungan||84550,48011
+lucban||83765,46039
+paraiso||84267,46958
+pililla||83696,45933
+tagoloan||84654,47619
+lumbang||83739,45987
+cardona||83674,45932
+buhi||84310,46234
+malvar||83655,46059
+aringay||83432,45383
+tangub||84374,47753
+atimonan||83867,46071
+cordova||84428,47139
+san simon||83550,45785
+tandag||85055,47468
+agoo||83361,45473
+bah bah||84976,47600
+pandacaqui||83515,45735
+bulan||84410,46451
+itogon||83521,45391
+narra||82890,47414
+burgos||83492,45575
+sibulan||84246,47389
+masinloc||83320,45630
+buluan||84667,48129
+santa maria||83457,45221
+penaranda||83612,45684
+pulupandan||84112,47061
+castillejos||83388,45804
+lupon||85003,48079
+quezon||84750,47846
+manolo fortich||84685,47667
+tabuk||83741,45069
+iba||83327,45691
+paete||83745,45967
+catanauan||83978,46188
+calabanga||84225,46156
+bongao||83270,48601
+santa catalina||84129,47396
+rizal||83641,45580
+telabastagan||83502,45751
+maao||84164,47070
+la paz||83536,45658
+lopez||83961,46105
+nabua||84270,46241
+concepcion ibaba||83739,46094
+cabagan||83825,45083
+himamaylan||84131,47180
+baggabag b||83664,45350
+alicia||83805,45271
+manibaug pasig||83490,45757
+nagcarlan||83727,46033
+victoria||83703,46007
+la castellana||84173,47117
+pio||83477,45771
+calasiao||83433,45493
+glan||84779,48379
+sipalay||84001,47278
+mamburao||83499,46294
+palayan city||83635,45629
+bogo||84446,46911
+asia||84032,47335
+quiapo||83606,45900
+pinamungahan||84329,47132
+mansalay||83733,46494
+botolan||83340,45702
+maragondon||83538,45994
+guihulngan||84243,47174
+bambang||83641,45385
+apas||84417,47112
+gumaca||83917,46094
+bignay uno||83747,46111
+balamban||84365,47066
+mendez nunez||83585,46035
+guiset east||83523,45477
+loma de gato||83611,45846
+malanday||83647,45869
+cogan||84449,47041
+lake sebu||84642,48267
+porac||83484,45764
+cuenca||83626,46100
+bansalan||84781,48111
+jose panganiban||84081,45989
+sexmoan||83506,45801
+molave||84303,47747
+goa||84303,46158
+calauag||83969,46084
+irosin||84453,46443
+new corella||84951,47886
+don carlos||84724,47860
+taloc||84138,47046
+manay||85150,47991
+baras||83685,45924
+sampaloc||83711,45917
+ternate||83532,45989
+pacol||84116,47081
+pangil||83740,45956
+suay||84123,47193
+baao||84268,46228
+san francisco||83567,45683
+malabanban norte||83731,46088
+malapatan||84803,48339
+laur||83662,45616
+ipil||84052,47831
+saravia||84158,46960
+bantayan||84367,46878
+sumag||84144,47038
+san marcelino||83377,45792
+san mariano||85000,47911
+buenavista||84836,47496
+general mamerto natividad||83625,45611
+maasin||84679,47170
+veruela||84988,47750
+labo||84120,46028
+wao||84630,47859
+pilar||83490,45883
+laguilayan||84590,48142
+baybay||84667,47016
+palo||84720,46881
+carigara||84633,46841
+murcia||84178,47037
+maganoy||84567,48089
+sitangkai||83166,48704
+mahayag||84290,47737
+bauang||83426,45343
+mercedes||84170,46041
+bato||84269,46257
+tiwi||84356,46227
+laoang||84726,46480
+nabunturan||84991,47880
+roxas||83783,45172
+amadeo||83590,46023
+magsaysay||84773,48116
+cabayangan||84926,47937
+tupi||84709,48237
+borongan||84842,46753
+jasaan||84654,47587
+jalajala||83701,45971
+loboc||84454,47310
+aurora||84033,46258
+san vicente||83515,45701
+calatagan||83509,46120
+trento||85018,47758
+isabela||84164,47150
+mankayan||83551,45247
+bayambang||83460,45551
+san narciso||83356,45781
+abuyog||84725,46997
+calumpang||83636,45893
+talacogon||84940,47643
+diadi||83711,45286
+boroon||84494,47719
+bunawan||84997,47724
+santa barbara||83445,45496
+romblon||83964,46479
+tagas||84366,46310
+lilio||83732,46034
+magarao||84219,46169
+dologon||84735,47815
+domalanoan||83392,45496
+virac||84510,46191
+ramos||83511,45593
+babo pangulo||83477,45761
+pikit||84631,48035
+poblacion san felipe||83353,45767
+guiljungan||84076,47214
+lusacan||83707,46085
+new visayas||84895,47904
+agusan||84649,47633
+lalig||83702,46077
+sangali||83945,48031
+santa elena||83995,46023
+buayan||84787,48298
+margosatubig||84213,47889
+kansipati||83676,48330
+bigaa||84377,46301
+kalilangan||84652,47842
+eustaquio lopez||84178,46977
+oton||84020,47012
+burauen||84692,46932
+dalipuga||84515,47682
+bacacay||84387,46274
+gubat||84479,46380
+bulihan||83610,45992
+dalican||84556,48060
+ocana||84340,47190
+makilala||84749,48064
+manggahan||83584,45988
+bansud||83738,46396
+casisang||84757,47732
+bula||84244,46223
+maranding||84381,47792
+magapit aguiguican||83799,44884
+nibaliw central||83445,45460
+lianga||85026,47593
+vinzons||84141,46022
+pagsangahan||84040,46296
+minalin||83523,45794
+daanbantayan||84449,46856
+pio duran||84290,46349
+tucuran||84326,47812
+villasis||83497,45525
+payocpoc sur||83424,45354
+rosales||83509,45527
+lutayan||84689,48157
+codcod||84236,47077
+toboso||84310,47006
+labuan||83862,48023
+sipocot||84160,46138
+janiuay||84029,46940
+malandag||84791,48244
+kalamansig||84459,48176
+norala||84628,48184
+urbiztondo||83425,45548
+tigbauan||83994,47018
+caburan||84900,48353
+siasi||83560,48457
+south upi||84486,48097
+maco||84960,47949
+tigaon||84305,46177
+guihing proper||84820,48139
+barra||84612,47627
+mabitac||83730,45950
+mangatarem||83414,45558
+amungan||83322,45680
+buluangan||84261,47099
+general emilio aguinaldo||83554,46019
+naval||84555,46767
+palompon||84551,46911
+biao||84867,48005
+bugallon||83393,45510
+bulalacao||83707,46550
+sibonga||84338,47203
+nattapian||83806,45010
+aguisan||84128,47163
+pamplona||84200,47357
+baculongan||83565,45265
+medellin||84434,46889
+cambanugoy||84932,47899
+libog||84383,46291
+barotac nuevo||84085,46955
+tayug||83540,45489
+lun pequeno||84801,48320
+trapiche||84009,47015
+manukan||84194,47621
+santa ignacia||83454,45607
+calintaan||83593,46481
+titay||84037,47823
+malaya||83705,45958
+padada||84818,48151
+pigcawayan||84563,47973
+majayjay||83742,46030
+sapang||83479,45582
+bilog bilog||83636,46039
+luna||84234,46934
+tibigan||84434,47222
+candon||83459,45150
+magapit||83797,44876
+talibon||84535,47166
+mapandan||83460,45489
+caminauit||83634,46548
+lourdes||83523,45794
+guadalupe||84335,47175
+tuyum||84044,47215
+bulog||83445,45508
+bangar||83451,45238
+estancia||84209,46797
+guiuan||84923,46917
+del monte||83616,45888
+carranglan||83629,45508
+lambayong||84735,48185
+lupao||83583,45532
+damilag||84670,47671
+quisao||83704,45947
+kiamba||84618,48333
+tubod||84386,47755
+perrelos||84354,47175
+buanoy||84361,47076
+suyo||83479,45214
+president roxas||84738,48007
+halapitan||84814,47794
+pambujan||84702,46482
+labangan||84309,47808
+pulo||83591,45714
+cabinuangan||85009,47859
+dao||84079,46814
+astorga||84849,48077
+pakil||83744,45962
+tagbina||85048,47644
+masalukot uno||83727,46085
+katipunan||84120,47888
+halayhay||83559,45965
+claveria||83634,44738
+baloc||83579,45600
+pasacao||84179,46211
+san jacinto||83455,45476
+panacan||82891,47420
+placer||84890,47306
+bontoc||83605,45182
+tantangan||84652,48158
+tinambac||84257,46124
+ligao||84311,46296
+rajal norte||83573,45657
+siquijor||84310,47429
+carmen||83500,45529
+pototan||84065,46941
+vallehermoso||84257,47113
+cagsiay||83819,46010
+dulag||84731,46939
+montevista||84997,47857
+pasil||83648,45095
+baganga||85156,47890
+bantay||83441,45037
+mambajao||84643,47419
+hinatuan||85093,47666
+anuling||83613,48320
+inayauan||84009,47236
+initao||84529,47630
+barobo||85034,47620
+balabac||82514,47775
+san manuel||83788,45200
+dancalan||84094,47213
+san enrique||84125,47091
+aguilar||83399,45529
+sapu padidu||84796,48353
+matalam||84695,48027
+cavinti||83752,46002
+maddela||83801,45398
+socorro||84991,47315
+santa rita aplaya||83621,46137
+bahay pare||83578,45776
+balingasag||84660,47562
+laurel||83589,46056
+batobato||85023,48100
+nangka||84118,47376
+nalundan||84185,47279
+kapatagan||84380,47798
+santo nino||84638,48209
+vitali||83969,47947
+jaclupan||84393,47123
+enrile||83805,45044
+bacarra||83503,44842
+san roque dau first||83494,45791
+tulunan||84688,48097
+canubing no 2||83648,46258
+palangue||83559,45990
+lu uk||83698,48339
+guagua||83509,45795
+calatrava||84301,47040
+loon||84387,47264
+alfonso||83571,46031
+ibaan||83648,46124
+dalumangcob||84528,47990
+cantilan||84994,47396
+nasipit||84804,47498
+upi||84491,48043
+cabaritan east||83747,44793
+manalongon||84135,47428
+pulungmasle||83488,45785
+dolores||84856,46631
+lala||84374,47778
+dos hermanas||84177,46998
+sison||83476,45446
+balucuc||83560,45798
+medina||84729,47514
+lambakin||83574,45857
+bonawon||84144,47452
+general luna||83936,46161
+real||83779,45881
+payao||84145,47158
+san isidro||84412,47232
+gamay||84805,46532
+andop||84932,47809
+ambulong||83628,46047
+tampakan||84745,48193
+lagonglong||84664,47544
+castanas||83765,46108
+bangkirohan||84374,46342
+palampas||84284,47060
+corocotan||84937,47939
+oras||84844,46602
+ragay||84109,46124
+lunao||84738,47532
+paradahan||83572,45980
+dumangas||84087,46975
+rio tuba||82620,47628
+tungao||84880,47552
+languyan||83356,48536
+asingan||83519,45495
+alcala||83479,45541
+new batu batu||83301,48591
+miagao||83954,47026
+lepa||83459,45530
+cauayan||84062,47216
+dapa||85015,47276
+milaor||84216,46187
+damulog||84706,47915
+coron||83390,46642
+langcangan||84377,47636
+ajuy||84172,46877
+santo cristo||83581,45699
+balete||83638,46066
+sampao||84906,47884
+santa lucia||83468,45679
+bialong||84691,48056
+nieves||83597,45690
+barotac viejo||84126,46914
+alicante||84172,46955
+casiguran||84447,46394
+tuy||83536,46067
+isabel||84565,46946
+cuyapo||83518,45560
+naguilian||83844,45200
+buug||84183,47846
+conel||84774,48274
+kalawit||84032,47752
+maitum||84583,48319
+katangawan||84784,48282
+malangas||84175,47874
+capoocan||84623,46842
+ligaya||83581,46454
+awang||84506,48008
+palapag||84754,46487
+manicahan||83945,48045
+lasang||84907,47976
+bolo||83606,46132
+sogod||84717,47099
+tamugan||84827,47986
+paracale||84108,45992
+jordan||84055,47022
+gupitan||84900,47833
+sibul||83628,45736
+tuburan||83965,48150
+datu piang||84584,48043
+binalonan||83498,45482
+sagang||84187,47106
+dalaguete||84315,47275
+bolanon||84298,46949
+san basilio||83496,45775
+laminusa||83587,48455
+salinungan proper||83782,45245
+kisolon||84716,47678
+alangalang||84680,46867
+alejal||84906,47943
+echague||83799,45293
+molugan||84601,47620
+miranda||84133,47122
+pagsanghan||84645,46652
+bulacnin||83650,46075
+talagutong||84908,48256
+sigaboy||85020,48147
+aritao||83621,45410
+manticao||84524,47657
+tubay||84868,47443
+jaro||84662,46873
+kibungan||83515,45295
+alabat||83892,46043
+llorente||84874,46809
+silway 7||84756,48281
+pontevedra||84130,47102
+lumbia||84609,47659
+talakag||84611,47705
+basey||84742,46846
+tibanbang||85029,48154
+camingawan||84128,47237
+pitogo||83914,46134
+catmon||84444,47006
+mabini||83606,45612
+cataingan||84442,46641
+tutay||84328,47139
+olingan||84256,47619
+el nido||83165,46873
+tayud||84446,47101
+tapilon||84453,46847
+asturias||84366,47048
+minuyan||84196,47063
+bugasan||84516,47927
+mamungan||84505,47738
+tagkawayan sabang||84036,46074
+colipapa||84045,47357
+kananya||84600,46873
+magnaga||84970,48003
+mulanay||84001,46208
+wangan||84846,48006
+nilombot||83455,45488
+barili||84308,47176
+masaya||83689,46028
+maya||84460,46848
+dahay||84643,48221
+culianin||83583,45809
+carabalan||84152,47181
+cuyo||83614,46967
+malinao ilaya||83843,46073
+sarangani||84851,48497
+bacuyangan||84020,47310
+laiya||83722,46163
+allen||84524,46500
+lian||83514,46062
+balite segundo||83604,46019
+tuding||83512,45378
+tambulig||84315,47751
+nagsaing||83427,45502
+saguday||83768,45340
+guinticgan||84201,46766
+taligaman||84904,47517
+mamala||83755,46067
+villanueva||84660,47605
+camias||83604,45737
+dulao||84150,47055
+sumpong||84755,47725
+agupit||84257,46237
+zaragoza||83318,45385
+lugait||84516,47675
+taluksangay||83940,48064
+lurugan||84713,47766
+hilongos||84653,47102
+siaton||84176,47471
+lagonoy||84311,46148
+dingalan||83720,45673
+kalayaan||83769,45972
+alimodian||84009,46976
+baracatan||84838,48060
+basco||83881,44195
+sibalom||83894,46985
+batal||83778,45298
+karungdong||83684,48363
+caranan||84171,46210
+patin ay||84983,47616
+gabaldon||83705,45655
+panitian||82802,47463
+maigo||84433,47725
+guimbal||83979,47021
+suyan||84829,48313
+gonzaga||83887,44840
+leyte||84578,46822
+kitcharao||84881,47362
+cabacungan||84204,47117
+pangobilian||82739,47546
+matanao||84793,48140
+lugus||83561,48413
+kulase||83599,48357
+cut cut primero||83496,45646
+olutanga||84124,47964
+quilo quilo||83672,46111
+clarin||84405,47714
+balimbing||83324,48586
+carusucan||83510,45506
+lumbangan||83519,46057
+dinahican||83810,45866
+nabulao||84016,47303
+tortosa||84192,46944
+bibiclat||83573,45635
+pasong kawayan primero||83578,45974
+malabag||83602,46027
+kadingilan||84697,47882
+can asujan||84349,47171
+cabarroguis||83756,45349
+pura||83513,45605
+lanot||84099,46778
+gibong||83900,46681
+el salvador||84590,47612
+patnanungan||83940,45847
+taytayan||85139,47845
+malaiba||84255,47114
+subusub||83471,45431
+minapasoc||84264,47011
+cabugao||83461,44976
+kumalarang||84207,47841
+dingras||83527,44886
+pantao||84258,46302
+puelay||83493,45529
+panglao||84374,47327
+coronon||84847,48085
+kauswagan||84468,47717
+sagpon||84370,46315
+tiglauigan||84266,46939
+linamon||84490,47718
+moalboal||84278,47224
+maulawin||83731,45995
+lagawe||83644,45265
+lipayran||84343,46909
+digal||84666,48120
+maria aurora||83743,45555
+licab||83545,45628
+curuan||83954,47993
+salug||84106,47738
+orong||84119,47226
+bagontapay||84697,48090
+ilog||84102,47201
+bunguiao||83943,48021
+matnog||84469,46475
+binubusan||83510,46081
+balogo||84642,46958
+minante segundo||83823,45235
+bau||84625,47937
+rimus||83444,45243
+daraga||84365,46315
+jimenez||84400,47676
+barugo||84650,46834
+badak||84645,48093
+bulusan||84478,46429
+magallanes||84866,47484
+dagumba an||84609,47728
+ponot||84173,47644
+cateel||85126,47829
+inayagan||84380,47142
+sulop||84818,48163
+bone south||83610,45426
+paringao||83423,45331
+bonga||84377,46278
+boac||83844,46230
+polonoling||84714,48251
+rancheria payau||84211,47811
+kibangay||84693,47757
+dumingag||84264,47723
+caramutan||83503,45520
+mayabon||84215,47463
+salawagan||84754,47853
+balele||83637,46053
+andres bonifacio||84236,46949
+managok||84775,47762
+caibiran||84606,46764
+cambuga||84014,46181
+salay||84664,47529
+barahan||83545,46354
+lamba||84672,48232
+lingig||85115,47760
+madridejos||84263,47267
+cuambog||84958,47964
+pansol||83679,46104
+atulayan||83804,45013
+loacan||83519,45337
+cayang||84440,46907
+lasam||83778,44897
+basiawan||84857,48181
+mambulo||84181,46153
+talugtug||83559,45561
+tamnag||84689,48170
+tago||85064,47484
+san ignacio||85136,48017
+tongouson||83370,48603
+mayantoc||83438,45606
+babatngon||84679,46805
+santo rosario||83573,45599
+culaba||84595,46739
+reina mercedes||83841,45211
+malicboy||83830,46077
+amas||84718,48035
+donsol||84332,46384
+santa catalina sur||83731,46108
+esperanza||84902,47580
+buguias||83563,45287
+candoni||84057,47260
+malalag||84833,48164
+bayang||84498,47829
+dingle||84075,46926
+batarasa||82674,47581
+barlig||83640,45196
+zamboanguita||84222,47461
+maninihon||84122,47385
+manat||85005,47902
+camp flora||84073,46257
+tabu||84086,47238
+vito||84310,46953
+loqueb este||83457,45513
+gloria||83741,46362
+bonbon||84321,47145
+lamitan city||83925,48149
+minien east||83467,45503
+argao||84332,47242
+cabatuan||84024,46960
+punay||83666,48341
+salvacion||85035,47771
+odiongan||83887,46528
+mantalongon||84295,47261
+nampicuan||83507,45574
+macalelon||83927,46144
+dassun||83809,44990
+liboro||84092,46122
+butig||84528,47848
+sinamar||83769,45236
+milagros||84308,46580
+talaban||84130,47173
+bugang||84276,46999
+punao||84280,47048
+patao||84359,46863
+manoc manoc||83873,46659
+calabugao||84766,47642
+talipaw||83637,48355
+buga||83963,47006
+tinaan||84375,46850
+piat||83744,44977
+pantabangan||83651,45551
+camaligan||84213,46180
+cabcaben||83498,45942
+magtaking||83384,45501
+salapungan||83591,45746
+pavia||84040,46989
+can avid||84846,46643
+culianan||83930,48056
+claver||84926,47329
+alegria||84883,47358
+mambusao||84055,46803
+balingcanaway||83524,45646
+malasila||84758,48066
+linabo||84765,47755
+maasim||84724,48370
+matlang||84571,46957
+natividad||83555,45484
+sarrat||83513,44870
+santa ines west||83462,45625
+cabano||84083,47042
+patnongon||83887,46950
+baliton||84788,48402
+tabango||84548,46838
+bilao||84044,46787
+macalong||83516,45493
+lloren||83454,45400
+pantay na matanda||83645,46038
+lunas||84376,47027
+talusan||84114,47931
+baligang||84345,46314
+kauit||84429,46873
+magatos||84924,47895
+pasuquin||83505,44818
+tamayo||83412,45532
+lucapon||83314,45583
+gulod||83672,45973
+aglayan||84759,47755
+buluang||84262,46270
+bitin||83673,46038
+binuangan||84663,47513
+igpit||84607,47627
+lubang||83368,46112
+banisilan||84646,47913
+glad||84588,48009
+guisguis||83755,46108
+suklayin||83764,45567
+new washington||84009,46741
+loreto||84959,47718
+pansoy||84056,46306
+sindangan||84166,47704
+tamayong||84828,48013
+yuni||84024,46240
+libona||84649,47675
+santa justina||84298,46244
+sulucan||83591,45844
+tulay na lupa||84107,46045
+kampokpok||84557,46842
+nagtipunan||83778,45434
+pinugay||83684,45901
+balsic||83467,45825
+anonang||84454,46925
+imelda||84154,47869
+la libertad||84232,47201
+san policarpio||84603,46623
+libungan||84589,47983
+ungca||84042,46996
+balangiga||84830,46894
+pulung santol||83489,45772
+ballesteros||83754,44795
+nato||84315,46183
+obong||84308,47281
+lopez jaena||84282,46969
+rosario||83965,46111
+calinog||84046,46892
+cawayan||84030,46253
+gamu||83843,45192
+maria cristina||84501,47724
+langtad||84371,47156
+rogongon||84537,47705
+san andres||83671,46058
+novallas||84201,47346
+masaya sur||83819,45352
+mainit||84868,47339
+columbio||84705,48136
+bacag||83495,45517
+mabinay||84139,47285
+busay||84135,47056
+polillo||83875,45866
+lambunao||84021,46910
+maydolong||84861,46784
+tigpalay||83985,47912
+santa monica||83533,45682
+semirara||83722,46622
+bagong sikat||83628,46538
+santa catalina norte||83710,46109
+talisayan||83869,48054
+puro||84273,46504
+napoles||84138,47066
+maguyam||83613,45997
+kajatian||83609,48322
+cebuano||84713,48222
+kinablangan||85153,47857
+cabanglasan||84813,47736
+mapalacsiao||83515,45662
+bacuag||84900,47318
+soyung||83796,45294
+magpet||84754,48023
+dumpay||83441,45530
+bantilan||83797,45854
+tajao||84329,47119
+tabuan||84125,47345
+mailag||84760,47779
+putol||83535,46074
+nailong||84455,46910
+bantogon||84454,48181
+monamon||83579,45241
+taltal||83318,45616
+inawayan||84854,48062
+carpenter hill||84689,48206
+domampot||83514,45497
+sumilao||84707,47690
+dulangan||84154,46796
+dorongan punta||83423,45550
+caromatan||84365,47828
+infanta||83792,45858
+bien unido||84549,47169
+janopol||83637,46047
+taysan||83638,46109
+sanga sanga||83274,48589
+litayan||84454,47957
+bacolod||84421,47738
+sual||83359,45477
+liwan||83787,45056
+calibutbut||83499,45752
+la granja||84164,47093
+tabuc pontevedra||84116,46789
+ibabang tayuman||84032,46242
+lapuyan||84221,47872
+vintar||83513,44849
+eraan||82695,47472
+pangyan||84800,48414
+giporlos||84847,46892
+pandasan||84959,47971
+tapon||84290,47190
+basud||84157,46053
+tartaro||83616,45737
+jones||83806,45335
+la union||85024,48133
+aga||83556,46044
+hibaiyo||84256,47131
+cumadcad||84386,46363
+entablado||83573,45702
+munoz east||83782,45161
+mondragon||84653,46495
+moog||84574,47602
+tuban||84830,48100
+bolong||83955,48023
+dado||84572,48037
+pantijan no 2||83556,46005
+janagdong||83754,46099
+leon||83997,46987
+tamontaka||84507,48000
+conduaga||82636,47528
+panitan||84103,46794
+bulata||84000,47248
+baquero norte||83487,45579
+sabang||83403,45873
+canturay||84015,47266
+puloypuloy||84471,48153
+llanera||83616,45594
+alae||84670,47651
+kauran||84575,48108
+nagbalaye||84132,47420
+maloh||84163,47474
+camindangan||84064,47231
+aras asan||85086,47521
+umiray||83725,45721
+dayap||83704,46020
+catablan||83471,45504
+bacong||84249,47420
+bayanga||84515,47905
+kibawe||84719,47891
+ipilan||82751,47534
+tabina||84280,47920
+saguing||84744,48056
+siocon||83926,47853
+kipalbig||84702,48216
+simod||84817,47917
+tumcon ilawod||84074,46949
+san gabriel||84194,46196
+balibago||83499,45738
+tayaman||83492,46292
+santo domingo||83540,45787
+tiaong||83700,46082
+sinilian first||83461,45585
+ivisan||84081,46778
+gansing||84626,48129
+valencia||84337,47170
+batobalane||84097,46005
+arteche||84835,46567
+lantapan||84730,47771
+sulit||84728,48264
+calubcub dos||83728,46146
+bacon||84456,46347
+sirib||84835,48013
+calolbon||84472,46187
+manlucahoc||84027,47281
+maayon||84107,46816
+salamanca||84314,46997
+santa rita||83503,45785
+agutaya||83595,46884
+alamada||84602,47957
+manuk mangkaw||83292,48665
+malino||83521,45748
+bagay||84454,46870
+malagos||84840,47999
+bintawan||83663,45330
+albuera||84637,46949
+batasan bata||83595,45743
+sergio osmena sr||84306,47724
+blingkong||84692,48166
+pagudpud||83552,44751
+carmen grande||84143,47101
+alua||83582,45695
+lucap||83334,45442
+sagbayan||84470,47232
+yumbing||84627,47422
+sinayawan||84808,48131
+san roque||83594,45782
+little baguio||84799,47800
+benito soliven||83878,45212
+maayong tubig||84235,47443
+sapian||84056,46786
+bombon||84224,46161
+maturanoc||83553,45596
+san anton||83589,45685
+mangas||83574,46038
+sandiat centro||83788,45186
+garchitorena||84360,46106
+cullalabo del sur||83807,45177
+siayan||84194,47696
+dalwangan||84733,47714
+taluya||84770,48383
+palma gil||84897,47871
+san joaquin||83928,47042
+ramon magsaysay||84308,47770
+consuelo||84528,47029
+boot||83633,46059
+wawa||83540,46225
+santa teresa first||83488,45806
+gubaan||84323,47778
+babug||83623,46536
+osmena||83313,47061
+sibagat||84916,47540
+dancagan||84723,47880
+palimbang||84497,48272
+limbaan||84950,47872
+kabalen||84725,48241
+binahaan||83821,46074
+limbo||84512,47980
+tagbacan ibaba||83991,46185
+kaliling||84023,47214
+port barton||83124,47074
+san teodoro||83615,46234
+santa margarita||84627,46631
+hamtic||83884,47010
+kisante||84765,48072
+comillas||83528,45670
+tinagacan||84786,48275
+san agustin||83608,46523
+caba||83429,45372
+binitayan||84377,46273
+villa aglipay||83459,45651
+matti||84808,48115
+libacao||84143,47157
+umingan||83555,45525
+caramoran||84482,46076
+limanancong||83155,46929
+aborlan||82930,47368
+perez||83868,46016
+liloy||84072,47738
+taclobo||84052,46555
+maslog||84787,46599
+kibureau||84787,47855
+bobon||84601,46493
+dunguan||84684,48065
+balasing||83615,45827
+unisan||83882,46117
+monreal||84351,46459
+capul||84495,46522
+batasan||83551,46424
+bitungol||83620,45818
+bual||84697,48108
+tambilil||84630,48341
+manubul||83555,48477
+katuli||84505,47929
+soledad||83607,45662
+catubig||84737,46526
+minalabac||84218,46195
+simbahan||83495,48246
+belison||83878,46971
+katidtuan||84532,47998
+wright||84728,46707
+palali||84024,45984
+borbon||84453,46971
+umanday centro||83393,45515
+biliran||84576,46793
+pulong gubat||83585,45825
+balabag||83866,46651
+azagra||84205,47355
+guindulman||84580,47275
+sulat||84848,46696
+bantuanon||84742,47766
+simunul||83292,48638
+anao||83525,45744
+odiong||84181,47127
+simuay||84530,47973
+talaga||83497,45674
+colongulo||84645,48236
+rapu rapu||84479,46304
+malabugas||84103,47386
+san carlos||83678,46117
+capitan ramon||84199,46993
+canayan||84762,47716
+dinganen||84550,47959
+salcedo||83741,46411
+makiwalo||84641,46497
+luksuhin||83578,46044
+alangilan||84133,47411
+kaytitinga||83564,46041
+sangat||84358,47170
+bacnar||83429,45529
+baliuag nuevo||84223,46209
+salaza||83321,45654
+mungo||83742,44996
+hondagua||83956,46087
+pinagsabangan||83686,46282
+president quirino||84649,48134
+sulangan||84367,46887
+union||84535,47019
+masapang||83706,46015
+bilaran||83531,46062
+ponso||84310,46274
+magsingal||83451,45008
+palsong||84249,46236
+kinangan||84885,48246
+dansuli||84606,48151
+tinambacan||84584,46615
+luisiana||83753,46019
+paluan||83462,46239
+burdeos||83880,45830
+calatugas||82840,47442
+malacampa||83448,45600
+laguit centro||83386,45512
+mandili||83577,45733
+cato||83310,45544
+balagunan||84867,47913
+paatan||84701,48017
+lombocan||84863,47487
+calantas||83477,45779
+payuhan||83584,48347
+cordon||83741,45301
+pinayagan norte||84431,47227
+bangad||83619,45640
+batan||84027,46760
+tinago||84347,46305
+parabcan||84374,46155
+general macarthur||84872,46856
+pinokawan||84248,47112
+linao||84713,48004
+jetafe||84487,47166
+angadanan||83819,45278
+cabacao||83516,46262
+manuel roxas||84629,48207
+aranas sur||83997,46766
+estacion||83502,45583
+talipan||83801,46091
+sapad||84398,47813
+prosperidad||84252,47062
+cabanbanan||83732,46003
+glamang||84746,48285
+kiblawan||84788,48159
+bocana||84089,47205
+estrella||83620,45569
+ibung||83663,45320
+maricalom||84005,47291
+malisbeng||84543,48297
+balatan||84231,46266
+alcantara||84279,47215
+alibago||83852,45173
+maquiling||84276,46987
+paddaya||83816,44821
+santa clara||83628,46142
+maloma||83351,45752
+manuangan||84557,47973
+taft||84839,46670
+palestina||84236,46183
+cadlan||84238,46187
+rebe||84393,47796
+caraga||85158,47958
+tayabo||83620,45544
+gabuyan||84908,47880
+andili||84992,47921
+uson||84384,46578
+monching||84130,47850
+buhangin||84874,48193
+dagami||84695,46908
+bundoc||83533,45645
+banaba||83569,46010
+tagana an||84885,47293
+culasi||83904,46805
+carrascal||84986,47385
+sapadun||84514,47915
+camohaguin||83935,46098
+balite||83512,45599
+payapa||83581,46072
+guinabsan||84838,47518
+malabang||84464,47885
+estipona||83510,45615
+digkilaan||84533,47700
+salimbao||84515,47988
+abuyon||84033,46180
+kalbay||84861,48408
+lambontong||84670,48244
+matalom||84663,47128
+luklukan||84087,45979
+larap||84070,45986
+lapinigan||84995,47652
+miliroc||84362,46259
+lingion||84614,47718
+badoc||83466,44937
+gumalang||84834,47992
+candating||83561,45742
+basay||84067,47375
+acao||83438,45345
+bulatukan||84767,48078
+padre garcia||83671,46106
+mozon||83608,46114
+kinamayan||84909,47911
+bairan||84369,47152
+sumabnit||83495,45488
+bancal||84210,46767
+pasian||85019,47791
+salvador||84401,47800
+pagsabangan||84930,47916
+bayog||84185,47808
+burias||84042,46799
+pagsanjan||83738,45994
+valderrama||83912,46811
+del carmen surigao del norte||84992,47245
+paiisa||83709,46093
+maligaya||83580,45591
+goma||84811,48109
+biton||84444,46860
+jaena||84000,46808
+dimataling||84271,47901
+tala||84052,46279
+malinao||84641,47894
+lucsuhin||83511,46106
+tuyan||84801,48330
+minlagas||84733,47524
+paracelis||83741,45129
+biga||83603,45998
+santa cecilia||83945,46042
+calaba||83576,45698
+caticlan||83878,46661
+bugcaon||84754,47758
+tinang||83515,45677
+ragan norte||83826,45113
+labasan||83741,46421
+flora||83727,44852
+binantocan||84128,46810
+cabatang||83713,46081
+alanib||84718,47763
+bagong barrio||83595,45817
+castillo||84199,46149
+kapaya||84601,48179
+mapaniqui||83590,45754
+santisimo rosario||83697,46073
+katubao||84675,48361
+cantao an||84375,47140
+tagnanan||84956,47971
+tubalan||84879,48192
+tignoan||83783,45910
+santa josefa||85008,47773
+blinsung||84495,48046
+bobon second||83439,45596
+tagburos||82981,47256
+kabac||84361,46859
+tagbak||83358,46117
+irahuan||82970,47262
+panay||84622,48191
+camangcamang||84163,47157
+matingain||83578,46097
+siraway||83928,47887
+candijay||84583,47259
+tabuating||83595,45672
+tagdanua||84968,47994
+caruray||83059,47121
+guinsadan||83574,45217
+lanipao||84382,47783
+bantog||83526,45494
+arenas||83524,45736
+hindang||84647,47085
+pindangan centro||83486,45537
+tignapalan||84604,47696
+malanay||83447,45494
+mancilang||84374,46845
+viga||84530,46108
+lamut||83674,45309
+bungsuan||84083,46857
+lavezares||84536,46490
+jiabong||84709,46709
+juban||84441,46401
+pance||83506,45587
+del gallego||84054,46094
+midsalip||84241,47771
+satan||84558,48089
+kotkot||84445,47088
+antagan segunda||83853,45125
+pangdan||84372,47143
+sara||84171,46852
+bagumbayan||83735,44997
+aanislag||84362,46336
+camandag||84185,47114
+tuganay||84923,47947
+san ramon||83530,45087
+los angeles||84891,47486
+del carmen||83482,45783
+batuan||84486,47270
+balasan||84191,46792
+guipos||84256,47850
+balagtasin||83636,46100
+uling||84364,47129
+davan||85043,48075
+puncan||83609,45523
+puting kahoy||83620,46010
+polo||84217,47354
+sillon||84380,46869
+viejo daan banua||84183,46953
+puro pinget||83433,45009
+dilan||83478,45471
+banilad||83537,46053
+totolan||84402,47312
+tagakpan||84841,48019
+sinawilan||84791,48119
+diaz||83565,45541
+legrada||84251,47873
+basdiot||84271,47223
+niugan||83602,45800
+maygatasan||84922,47571
+san pedro one||83651,46057
+dugcal||84211,46179
+haguimit||84172,47095
+algeciras||83560,46808
+bitag grande||83847,44944
+parian dakula||83548,48454
+canaoalan||83416,45488
+tuka||84608,48185
+pangian||84874,48201
+santa teresa||84045,47043
+bogtong||83425,45567
+muladbucad||84335,46289
+tabuelan||84408,46976
+talitay||84639,48041
+liciada||83592,45809
+gandara||84670,46638
+alupay||83696,46116
+tungol||84654,48028
+matacon||84288,46264
+agay||84885,47475
+bacungan||82973,47233
+dolo||84775,48104
+lacson||84845,47991
+idtig||84659,48107
+bagac||83442,45901
+dumalinao||84269,47821
+banocboc||84051,45986
+bicos||83623,45595
+ampatuan||84574,48088
+alitagtag||83612,46111
+malabog||84357,46308
+sagasa||84137,47076
+calituban||84526,47140
+kimaya||84678,47612
+atipuluhan||84156,47063
+gabi||85026,47877
+calepaan||83505,45491
+iraga||83793,45003
+lamian||84680,48244
+jovellar||84333,46338
+limulan||84462,48167
+katico||84648,48118
+san guillermo||83836,45287
+irirum||83592,46467
+adela||83604,46517
+nalus||84607,48327
+sico uno||83714,46120
+manapa||84844,47496
+agdangan||83865,46107
+santa magdalena||84475,46458
+punta||84817,47493
+bankaw||83336,48604
+bugaan||83593,46060
+tibagon||84962,47986
+siempre viva||83787,45140
+bangao||83567,45259
+dalupaon||84152,46200
+capalonga||84026,45977
+kitaotao||84725,47872
+dasol||83301,45499
+bungabon||84965,47989
+lumazal||84680,48362
+putat||84402,46986
+mangero||84077,46280
+mahanob||85141,47890
+linmansangan||83416,45546
+tubigagmanoc||84375,47031
+himaao||84250,46202
+buray||84017,47006
+cabangahan||84152,47468
+talomo||84923,47903
+cagbang||84027,47010
+tal i mun doc||83524,45724
+datu paglas||84681,48116
+cabul an||84457,47164
+binidayan||84491,47825
+sagnay||84312,46185
+guinsang an||84635,48200
+cagayan||82921,48058
+san rafael||84333,46296
+tuao||83683,45326
+catayauan||83792,44869
+panganiban||84527,46100
+marupit||84213,46179
+bagtic||84170,47296
+halayhayin||83724,46018
+libato||83704,46125
+masaling||84038,47213
+marihatag||85082,47544
+lapuan||84917,48290
+anakan||84764,47532
+ichon||84695,47181
+tugos||84097,45995
+polanco||84267,47621
+marawa||83566,45665
+kabulusan||83722,45968
+cogon||84112,46794
+sagud bahley||83442,45463
+bincongan||84931,47948
+cansilayan||84172,47050
+san remigio||84427,46903
+new baclayon||84825,48167
+leuteboro||83715,46340
+tabon||82776,47422
+ubay||84576,47192
+hipadpad||84788,46561
+hacienda santa rosa||84195,47046
+diliman primero||83598,45778
+upper san mateo||84606,48002
+pias||83632,45686
+laya||83741,45069
+marogong||84486,47864
+daguma||84603,48162
+agbannawag||83634,45589
+basak||84486,48127
+sangay||84457,48206
+maimbung||83618,48349
+jugno||84223,47358
+tarragona||85124,48037
+naguilayan||83414,45496
+bunga||84609,46788
+lingating||84619,47677
+leon postigo||84148,47727
+upper klinan||84756,48267
+tampocon||84204,47250
+manquiring||84241,46148
+villareal||84702,46765
+gayaman||83419,45493
+lumuyon||84663,48354
+famy||83736,45946
+mauraro||84332,46315
+limpapa||83864,48017
+mobo||84349,46546
+new bohol||84955,47904
+balatero||83590,46214
+daraitan||83731,45899
+baleno||84305,46507
+sumisip||83881,48213
+bato bato||83596,48321
+mababanaba||83461,45642
+alim||84024,47331
+prinza||83515,46073
+malabanan||83648,46072
+aplaya||84658,47600
+buensuseso||83520,45729
+solsona||83547,44888
+mambog||83342,45695
+la hacienda||84553,47241
+masaraway||84337,46293
+tinoto||84742,48362
+oslob||84287,47343
+balaoang||83476,45594
+tibiao||83899,46843
+salvacion i||83588,45543
+balingasay||83293,45393
+san eugenio||83432,45393
+barira||84528,47914
+glan peidu||84783,48371
+ayusan uno||83697,46084
+buliok||84639,48046
+canauay||84181,47471
+sebaste||83915,46758
+mangusu||83966,47960
+san felipe old||83586,45641
+new iloilo||84664,48177
+tublay||83503,45339
+duenas||84060,46907
+sinisian||83568,46096
+banog sur||83305,45449
+gumian||83783,45868
+lumbayao||84769,47766
+tumalim||83534,46049
+caridad||84653,46973
+lapinig||84806,46552
+manga||84808,48249
+guinlo||83177,46982
+macalaya||84381,46389
+ineangan||83637,45405
+dacudao||84853,47990
+linaon||84013,47222
+isugod||82811,47394
+catabangan||84073,46107
+paldit||83481,45448
+malocloc||84077,46782
+kudanding||84620,48166
+dalirig||84695,47665
+armenia||84373,46570
+bingawan||84046,46860
+bakulong||83511,45630
+san patricio||83536,45757
+adlaon||84417,47123
+samboan||84252,47341
+allacapan||83766,44850
+tominhao||84454,46859
+logon||84476,46832
+barangobong||83486,45532
+tuli||84838,47985
+naawan||84525,47649
+sandolot||84172,47460
+lobong||83464,45473
+fabrica||84248,46218
+casay||84319,47259
+bateria||84452,46885
+magallon cadre||84192,47127
+paagahan||83723,45944
+lapolapo||83649,46119
+malabago||83433,45502
+quipot||83700,46085
+dumanjog||84288,47192
+badian||84277,47246
+punta silum||84519,47663
+gattaran||83790,44898
+bulawin||83321,45665
+bactad proper||83503,45503
+bancasi||84852,47499
+cawayan bugtong||83549,45602
+barong barong||82748,47531
+tungawan||83992,47908
+baon||85024,48108
+gabao||84438,46435
+payabon||84206,47276
+nabannagan west||83760,44895
+dorsalanam||84607,47684
+palkan||84731,48247
+bungoy||83713,46072
+prado siongco||83476,45820
+kimanuit||84646,47838
+jayubo||83995,46911
+dumarais||83526,45660
+cabaluay||83939,48050
+balud||84360,47166
+aramawayan||82823,47393
+tawan tawan||84826,48003
+san policarpo||84863,46591
+buyo||84407,46325
+bayanan||83658,46255
+tampilisan||84079,47766
+mapanas||84793,46507
+tumauini||83836,45127
+marantao||84509,47785
+unzad||83483,45520
+quiling||83484,44896
+merida||84594,46951
+matabao||84833,47502
+espiritu||83516,44921
+nancamarinan||83482,45590
+montilla||84146,47151
+yeban norte||83873,45201
+talabaan||83937,48067
+maticmatic||83459,45501
+baylo||85015,47811
+timpas||84092,46790
+bical norte||83454,45550
+ransang||82662,47501
+nagrumbuan||83808,45236
+balanacan||83852,46207
+tigtabon||83935,48080
+ilihan||83631,46177
+tabio||83556,45250
+landang laum||83958,48059
+barcelona||85121,47726
+afusing centro||83785,44959
+mandaon||84246,46578
+balutu||83526,45699
+tangke||84407,47136
+tandayag||84231,47362
+general nakar||83788,45853
+siari||84163,47679
+balocawehay||84713,47004
+calizo||83996,46761
+culaman||84905,48341
+cuartero||84075,46829
+langatian||84231,47624
+parista||83591,45539
+aroroy||84277,46497
+quinipot||83950,48000
+piddig||83533,44867
+taguitic||84342,47788
+pag asa||84912,47890
+dicabisagan||84004,45183
+isabang||83770,46084
+sumagui||83743,46416
+rimpeso||84472,48044
+kalian||84917,48296
+aramayuan||82830,47442
+pawa||84369,46307
+taloy||83472,45400
+putlod||83574,45678
+umabay||84355,46554
+gamut||85067,47621
+maanas||84731,47519
+calidngan||84343,47180
+buliran segundo||83574,45708
+lapining||84358,47792
+quinapundan||84867,46881
+caramoan||84406,46137
+bualan||84519,47841
+arcangel||83985,46773
+opol||84603,47624
+igang||84066,46949
+cabitan||84261,46558
+arminia||83490,45659
+labog||82792,47474
+tabacao||83595,45598
+mambagatan||84136,47177
+davila||83493,44777
+dona remedios trinidad||83634,45785
+busok||84611,48188
+digdig||83605,45511
+brgy bulwang numancia||83989,46721
+bawison||83576,48348
+managa||84797,48122
+ilangay||85014,48075
+talubatib||84107,46020
+bangan oda||83286,45465
+cassanayan||84181,46779
+san diego||83507,46060
+maan||84649,48349
+santor||83641,46044
+paulba||84236,46154
+manaloal||84906,47948
+ninoy||83402,45537
+binon an||84206,46814
+lanna||83806,45004
+mindupok||84562,48305
+batutitik||84792,48268
+san martin||84659,47613
+cabadiangan||84021,47278
+sula||83443,45653
+linabuan||83988,46741
+alac||83557,45500
+lazi||84343,47453
+semut||83950,48145
+pongol||84652,47692
+pili||83756,46339
+javalera||83588,45998
+mandih||84171,47712
+bulasa||84338,47227
+las navas||84731,46546
+monbon||84450,46434
+palahanan uno||83710,46120
+lipahan||83723,46119
+mat i||84540,47658
+marbel||84698,48018
+doyong||83432,45505
+aumbay||84940,48022
+malasin||83641,45409
+hilantagaan||84393,46870
+cartagena||84000,47259
+sibutao||84302,47604
+hagnaya||84429,46899
+daguit||84091,46018
+caloc an||84870,47476
+ticala an||84617,47761
+sandayong sur||84444,47068
+looc||83887,46568
+indulang||84607,47745
+san alfonso||85117,47832
+caoayan||83444,45043
+talahiban i||83717,46127
+akle||83631,45771
+santa fe||84661,47674
+kulaman||84469,48202
+adtugan||84682,47823
+pinambaran||83605,45727
+madulao||83984,46195
+uacon||83317,45589
+malinta||84322,46556
+libas||84995,47241
+hobo||84216,46212
+okiot||84213,47330
+gambang||83551,45279
+almaguer north||83637,45395
+calape||84410,47238
+cayhagan||84009,47299
+nangan||85035,48198
+padong||83543,44900
+maltana||84705,48212
+la curva||83624,46527
+palanit||84540,46551
+bukay pait||84658,48173
+mapalad||83634,45655
+unidad||85064,47620
+catungawan sur||84575,47270
+bungahan||83517,46088
+sapang buho||83646,45615
+tangal||83361,46116
+diplahan||84171,47850
+consuegra||84587,46841
+songculan||84397,47312
+sinubong||84981,47751
+tiling||84071,47215
+san pedro apartado||83490,45544
+damatulan||84579,48040
+sibuco||83907,47969
+patrocinio||84679,47599
+ani e||84686,47598
+alemanguan||83146,47035
+limaong||83991,47950
+alubijid||84576,47610
+gang||84518,47982
+pawing||84723,46875
+boljoon||84300,47313
+maagnas||84352,46152
+maribong||84037,46897
+tindog||84448,46890
+malapag||84671,48013
+batitang||83556,45670
+pinoma||83807,45243
+dauin||84240,47436
+bantacan||85036,47882
+binabalian||83313,45375
+silab||84216,47366
+himaya||84120,47081
+caningay||84068,47256
+tulay||83547,45995
+paitan||84687,48146
+montecillo||83743,46103
+paoay||83478,44898
+bitangan||83577,45999
+lomboy||83533,45643
+tabug||83486,44906
+pinit||84282,46195
+casambalangan||83924,44806
+maluko||84709,47665
+cabay||83717,46109
+talangnan||84260,47311
+puerto galera||83598,46214
+iguig||83816,44988
+tiniguiban||83196,46824
+labu o||84735,48019
+villaba||84553,46865
+kilim||84666,47007
+tumarbong||83183,47102
+cabra||83347,46104
+bascaron||84361,46328
+gigmoto||84553,46135
+napnapan||83998,47008
+tambo||84177,46201
+bukal||83757,46097
+zarraga||84058,46976
+magbay||83636,46525
+mangarine||83638,46542
+anticala||84901,47488
+liozon||83315,45670
+jabonga||84865,47393
+tombongon||84986,48029
+kabalantian||84535,47666
+lamitan||84917,48306
+tapayan||84518,47968
+lemery||84147,46862
+ignit||84803,48134
+nanyo||84899,47957
+bacayawan||84509,47836
+calero||84444,47103
+butazon||84573,46839
+palguyod||83478,45461
+damabalas||84587,48046
+baguer||84584,47979
+kalbugan||84628,48062
+trinidad||84540,47186
+osias||84671,47883
+sigma||84074,46806
+pattao||83837,44843
+japitan||84307,47172
+inangatan||84556,46855
+babag||85020,47845
+mabay||84574,48314
+jimalalud||84222,47214
+luzon||85026,48185
+lintangan||83876,47990
+calingcuan||83495,45689
+bal os||84063,47365
+lungaog||84913,47902
+owak||84361,47053
+maindang||84680,48165
+ilaya||84785,48382
+san cristobal||83546,45625
+pasibi west||83439,45537
+malinaw||84776,47539
+buansa||83600,48323
+dian ay||84319,46973
+baroy||84383,47763
+butubut norte||83454,45264
+tandoc||83425,45508
+tagasilay||83961,47966
+pandan niog||83490,48267
+mogpog||83850,46222
+limbuhan||84458,46675
+miaray||84735,47890
+dumarao||84080,46850
+dimaluna||84389,47736
+bakung||83276,48640
+tondod||83602,45578
+dungon||83977,46722
+baluyot||83461,45556
+caraycaray||84560,46768
+malaruhatan||83522,46063
+magdalena||83730,46015
+natalungan||84729,47902
+igmaya an||84228,47053
+quintong||83423,45509
+pandakan||83657,48333
+linan||84716,48210
+anda||83319,45413
+balangkayan||84864,46792
+binuang||83628,48342
+pawican||84436,46621
+bagacay||84484,46363
+laug||83542,45772
+nalsian norte||83459,45541
+canhaway||84576,47278
+malawag||84245,46248
+tidman||85094,47687
+tabid||84383,47740
+josefina||84315,47714
+san aquilino||83746,46472
+new panay||84600,48123
+manalad||84105,47206
+malitbog||84690,47621
+patabog||84015,46231
+bulu||83824,45110
+comillas norte||83541,45219
+taguisa||84454,48135
+lagasit||83554,45499
+de la paz||84407,47293
+lennec||83537,45588
+bacnotan||83431,45288
+tubod dugoan||84305,47196
+polloc||84506,47952
+nagpandayan||83547,45612
+dalangin||84050,47812
+tudela||84401,47701
+tacub||84474,47718
+pina||84556,46588
+bagakay||84393,47730
+mataya||84548,47919
+san dionisio||84193,46849
+san juan de mata||83481,45631
+bolitoc||83299,45572
+kapingkong||84618,48142
+gitagum||84557,47603
+caditaan||84403,46413
+mahaba||84320,46281
+naguelguel||83407,45495
+sinait||83461,44955
+balitoc||83510,46111
+lagindingan||84567,47609
+hagdan||84417,46831
+bugko||84665,46490
+tigbaw||84331,46600
+madrid||84990,47416
+sumalig||84351,47771
+talahib payap||83649,46169
+cosina||84617,47741
+maluanluan||83729,46330
+uddiawan||83653,45335
+buguey||83843,44831
+araceli||83331,47052
+chambrey||84213,46932
+tarusan||82642,47587
+lantangan||84257,46759
+binitinan||84660,47571
+aranda||84152,47141
+ocoy||84387,46877
+cervantes||83538,45210
+polopina||84213,46867
+malamote||84706,48030
+progreso||83914,46098
+duran||84053,46851
+bautista||83472,45559
+taywanak ilaya||83568,46027
+cabangan||83349,45739
+lapaz||84439,46929
+concordia||84042,47065
+san felipe||84147,46067
+hamoraon||84320,46578
+bayaoas||83407,45545
+malibago||83895,46278
+tabunok||84449,46989
+masipi west||83844,45097
+sillawit||83822,45244
+toboy||83510,45489
+padre burgos||83837,46094
+pagatin||84576,48058
+lonoy||84043,46780
+porais||83623,45567
+alabug||83741,44994
+manika||83966,46816
+cogtong||84591,47254
+san julian||84849,46712
+daram||84665,46746
+bayuin||83719,46346
+san gregorio||83684,46063
+tocok||83417,45569
+bani||83315,45617
+solo||83584,46144
+ibarra||84690,47173
+san alejandro||83569,45623
+gigaquit||84916,47322
+polong norte||83450,45525
+banawa||84685,48008
+cabungan||83332,45398
+baud||84362,46866
+talospatang||83456,45521
+nueva vida sur||84493,47269
+buyuan||83988,47019
+sankanan||84683,47682
+minapan||84683,48102
+lobo||83670,46172
+pajo||84447,46857
+guyam malaki||83573,46028
+liliongan||84665,47949
+odala||83562,46221
+baay||83493,44881
+ramos west||83782,45294
+mianay||84084,46792
+dapdapan||84064,46786
+langub||84315,46983
+dumalag||84062,46838
+namuac||83657,44737
+makato||83970,46724
+sagrada||84292,46206
+binanwanaan||84250,46158
+eguia||83302,45524
+balinad||84318,46274
+agcogon||83878,46625
+cortes||85053,47411
+bunol||83565,45593
+mangili||84912,48329
+barucboc norte||83779,45132
+san clemente||83433,45580
+pines||84391,47644
+narvacan||83465,45086
+tiguion||83850,46262
+dimasalang||84405,46587
+klinan||84760,48278
+caraycayon||84301,46181
+bitadtun||83913,46785
+batana||84323,46286
+padapada||83477,45626
+alcoy||84307,47290
+hiju maco||84952,47943
+tunggol||83654,48374
+manaul||83725,46513
+larion alto||83822,45023
+canaman||84214,46173
+manito||84408,46322
+bao||84120,46174
+pinahan||83628,45604
+torrijos||83912,46267
+dodan||83832,45020
+cabodiongan||84735,46453
+sugcad||84361,46253
+brgy new buswang kalibo||83996,46724
+mabunga||83908,46111
+julita||84712,46933
+san gabriel first||83460,45564
+buyabod||83904,46224
+lucero||83309,45379
+barurao||84610,48079
+bayasong||84687,48149
+noling||84472,48146
+lamisahan||83933,48031
+barongis||84601,47978
+bagombong||83716,45974
+penablanca||83828,45023
+labnig||84355,46250
+tipo tipo||83939,48168
+taypano||84600,47666
+sierra bullones||84526,47262
+malasugui||84124,46031
+maguinao||83593,45778
+naro||84354,46671
+naghalin||84602,46884
+kiupo||84811,48374
+bolo bolo||84592,47614
+panalingaan||82618,47550
+nabangig||84431,46614
+botigues||84352,46897
+baculin||85162,47924
+abra de ilog||83536,46231
+cabog||83714,45694
+suba||83613,46975
+batu||84119,47840
+tubao||84404,47677
+culacling||84132,46134
+latung||83579,48470
+santa juliana||83452,45690
+tagusao||82726,47436
+almeria||84550,46750
+calog norte||83718,44809
+palacpalac||83481,45459
+kalamangog||84464,48127
+palagao norte||83811,44903
+linoan||84993,47875
+tambalisa||84213,46849
+pato o||83907,46520
+capulaan||83483,45524
+ogod||84338,46386
+bugho||84705,46984
+dagatan||83716,46071
+motrico||83521,45666
+damolog||84446,46990
+palauig||83307,45660
+apurawan||82875,47321
+maonon||84270,46347
+lalagsan||84170,47128
+binlod||84335,47231
+carot||83328,45397
+sibulao||83955,47960
+suz on||84900,47865
+tunga||84653,46856
+santa filomena||84262,47278
+cabiraoan||83913,44821
+macalamcam a||83702,46113
+balilihan||84437,47277
+dapawan||83897,46526
+buan||83345,48565
+balaoan||83446,45259
+pung pang||84851,48191
+kitapak||84563,48064
+carig||83818,45015
+aya||83643,46102
+balayang||83526,45627
+mambatangan||84676,47649
+manamrag||84474,46148
+calbiga||84727,46749
+hilotongan||84345,46885
+bukal sur||83718,46090
+moriones||83463,45652
+comagascas||84878,47450
+gocoton||84636,48007
+mambago||84915,48021
+wines||84830,47996
+tagcatong||84794,47489
+biking||84401,47323
+tubajon||84878,47114
+baro||83520,45497
+balingueo||83447,45509
+tamiso||84191,47312
+tablac||83460,45144
+baco||83638,46256
+kapatan||84788,48358
+gadu||83781,45024
+cogon cruz||84436,47064
+tiparak||84314,47761
+new cebu||84732,48024
+matagbak||83565,46034
+lubuagan||83660,45104
+tobias fornier||83874,47063
+maguilling||83749,44983
+boston||85101,47807
+parion||84083,46791
+puerto bello||84593,46933
+bailan||84119,46796
+baliwagan||84136,47096
+capissayan sur||83838,44901
+culit||84821,47504
+panikian||85007,48048
+malway||84228,47453
+lanao||84451,46853
+casala an||84181,47457
+binucayan||84921,47700
+macalva norte||83441,45396
+labayug||83491,45452
+guiling||83504,45542
+bugsoc||84520,47269
+tangnan||84382,47319
+malayo an||84169,46898
+aglalana||84072,46874
+tamisan||85083,48094
+montaneza||84258,47297
+silongin||84034,46272
+palian||84697,48226
+langob||84370,47045
+guinacotan||84130,46027
+catmondaan||84449,47014
+anoring||84176,46855
+cabalawan||84431,46999
+simimbaan||83773,45172
+don pedro||83453,45530
+conversion||83647,45526
+taviran||84533,48016
+santa teresita||83606,46110
+pamatawan||83393,45806
+lapi||83860,44999
+basiad||83983,46027
+mabuhay||84121,47934
+limbalod||84666,48014
+pambisan||83726,46354
+nugas||84289,47293
+atop atop||84378,46860
+tiblawan||85030,48197
+mabayo||83411,45862
+sadsadan||83574,45226
+ocampo||84271,46198
+bitanjuan||84657,47040
+balaogan||84245,46234
+sapol||83664,46253
+tampayan||84037,46502
+sinolon||84671,48262
+maliig||83375,46116
+kumalisquis||84223,47065
+panukulan||83838,45804
+polong||83389,45503
+guiddam||83741,44818
+san casimiro||83550,45626
+utabi||84419,46460
+butag||84426,46463
+inabaan sur||83466,45421
+sagada||83583,45183
+sibucao||84135,47090
+mayo||85092,48050
+cabulay||83749,45281
+mapulo||83662,46149
+bugasong||83907,46913
+binay||84055,46214
+paitan este||83342,45472
+matangad||84547,47609
+macrohon||84706,47186
+kolape||83305,48590
+malamig||83713,46372
+tabonok||84410,46968
+ambuclao||83542,45357
+agos||84277,46260
+yook||83879,46293
+tikiw||83573,45695
+talaibon||83650,46118
+balutakay||84820,48129
+pudoc||83451,45230
+jandayan norte||84495,47160
+ganapi||83851,45148
+matiao||84982,48028
+jalaud||84067,46970
+busilak||83646,45358
+margen||84591,46921
+malainen luma||83552,45994
+malabuyoc||84257,47306
+san jose de buan||84729,46627
+malayal||83873,47992
+tawagan||84299,47814
+calomboyan||83418,45512
+bilwang||84574,46958
+san salvador||84121,46925
+tigbinan||84019,46018
+tadian||83561,45208
+sabang indan||84143,46009
+sinala||83604,46127
+bolisong||84209,47295
+capaga||84097,46801
+basag||84895,47511
+cabayaoasan||83486,45594
+alibunan||84016,46884
+dampol||83562,45813
+telbang||83350,45447
+san sebastian||83434,45026
+banugao||83783,45857
+campoyo||84208,47305
+naujan||83695,46265
+mahabang parang||83634,46077
+iraray||82792,47491
+linabuan sur||83985,46741
+lanigay||84306,46267
+kaligutan||84948,47854
+new leyte||84931,47911
+hinlayagan ilaud||84537,47199
+naagas||84355,46233
+kulay kulay||83676,48346
+mambayaan||84662,47551
+mahinog||84663,47445
+basista||83444,45539
+canan norte||83466,45523
+tebag east||83463,45502
+tanolong||83448,45553
+maricaban||84380,46883
+tuod||84543,47674
+nagbacalan||83479,44882
+bilad||83454,45573
+vargas||83469,45614
+pamantingan||84550,48131
+cigaras||83731,46007
+banag||84362,46249
+communal||83649,46285
+cagmanaba||84249,46342
+tobuan||83364,45481
+liboran||84625,47671
+castilla||84412,46372
+paco roman||83635,45595
+cotmon||84351,46324
+pinamopoan||84604,46836
+el pardo||84304,47304
+camachile||83495,45887
+tairan camp||83844,48151
+luntal||83533,46063
+tarangnan||84652,46670
+doljo||84370,47324
+villarosa||83542,45627
+sugal||84850,48425
+salunayan||84583,48007
+paypay||84438,46865
+mileb||84607,48079
+lookan||83362,48599
+kibonsod||84780,47488
+balading||84364,46246
+apad||84102,46125
+canomoy||84242,46597
+buliran||83600,45628
+lacaron||84883,48205
+calabaca||84009,45986
+salimbalan||84645,47694
+panguiranan||84255,46622
+doos||84647,47077
+bigaan||85078,47682
+sapang dalaga||84323,47619
+patique||84139,47141
+jamabalod||84061,46960
+dagohoy||84523,47236
+mandangoa||84664,47554
+cajimos||83965,46473
+kaliliog||84248,46099
+pangulayan||83736,46346
+osiao||84439,46331
+mano||84429,46914
+altavas||84024,46773
+pidigan||83497,45041
+guinayangan fourth district of quezon||84013,46100
+polahongon||84714,47059
+pastrana||84690,46887
+matayumtayum||83531,45636
+alburquerque||84433,47318
+sionogan||83597,48329
+uyong||83367,45482
+bangahan||84648,47828
+timonan||84186,47711
+macatbong||83633,45640
+iraya||84310,46286
+maluid||83515,45627
+la dicha||84167,47861
+egana||83892,46997
+mayorga||84722,46954
+aloguinsan||84319,47145
+dulian||83939,48017
+tapia||85003,47839
+silvino lobos||84676,46557
+kapatalan||83747,45936
+botao||83449,45521
+san vincente||83660,46241
+parioc segundo||83463,45156
+laylay||83839,46232
+daykitin||83864,46280
+lipay||83311,45654
+magdiwang||84032,46505
+leones east||83442,45392
+constancia||84067,47040
+calaya||84063,47069
+rotonda||84691,48193
+pangal sur||83797,45323
+vista alegre||84102,47208
+calilayan||83869,46115
+alimono||84087,46873
+bulo||84324,46525
+kinatakutan||84019,46085
+macaas||84448,47011
+asturga||84112,46853
+siclong||83673,45618
+cabucgayan||84604,46792
+anopog||84236,47137
+ginatilan||84254,47329
+inapatan||84256,46244
+kablalan||84777,48392
+carles||84204,46763
+tawala||84380,47334
+hinapalanan||84687,47591
+hinundayan||84792,47109
+canjulao||84543,47304
+amacalan||83503,45617
+balagon||84233,47769
+tambac||84003,46736
+panique||83893,46506
+palanas||84423,46601
+malabor||83902,46848
+ula||84859,48014
+pakiad||84034,47007
+east migpulao||84266,47874
+cagamotan||84801,46541
+tolosa||83934,48042
+toong||83545,46052
+darapidap||83449,45149
+bongued||84556,48018
+saysain||83442,45911
+panabingan||83546,45676
+manogpi||83668,46269
+nueva valencia||84037,47064
+tondol||83337,45407
+sambuluan||84639,48083
+panalipan||84450,47025
+dipolo||84199,47831
+malhiao||84280,47240
+carmelo||84116,46921
+jibao an||84028,46987
+casian||83254,46916
+anilao||83753,46439
+cagdianao||84908,47230
+kalugmanan||84683,47693
+guruyan||84428,46432
+esmeralda||83532,45535
+cabalaoangan||83551,45501
+loyola||85093,47677
+pinagsibaan||83700,46119
+calamagui east||83825,45065
+bulualto||83598,45721
+tabonoc||84667,47109
+masiga||83841,46255
+mapulot||84039,46062
+macarthur||84721,46972
+cabilao||84207,46773
+balugo||83733,46477
+danlugan||84270,47801
+mina||84048,46945
+liberty||84620,48185
+basicao coastal||84279,46344
+estaca||84520,47294
+dumlan||84967,47931
+bachauan||84434,46867
+cambanay||84441,47055
+linay||84204,47625
+ibajay||83934,46693
+tabaan||83477,45410
+giawang||84586,47267
+bolilao||84093,46959
+malingin||84440,46911
+bagahanlad||84352,46477
+sinonoc||84402,47684
+cantel||83754,46466
+polange||84620,46529
+tuhian||83949,46180
+tingloy||83575,46169
+pangascasan||83357,45463
+andalan||83720,48342
+tambongon||84423,46935
+garcia hernandez||84526,47317
+bangonay||84876,47401
+lacdayan||84037,46186
+aliang||83579,45991
+dalorong||84759,47887
+malabon||83316,45602
+binabaan||84034,46920
+anahawan||84688,47111
+gammad||83818,45000
+taganak||82865,48310
+longos||83443,45466
+agno||83278,45463
+kabulohan||84799,47758
+tugbong||84611,46921
+maglamin||84795,47756
+tinawagan||84301,46172
+mulauin||83616,46110
+araal||84179,47090
+tubigan||84531,47621
+kinabhangan||84822,47498
+burirao||82806,47433
+almendras||83527,45706
+magalalag||83815,45039
+espana||84028,46533
+gutad||83469,45806
+poro||84558,47030
+buclad||84931,47903
+simanu sur||83843,45066
+lawang kupang||83572,45685
+ochanado||84023,46752
+bacsay||83429,45606
+malbug||84261,47283
+maugat west||83690,46112
+cabcab||84459,46179
+ayugan||84256,46201
+caracal||84124,47735
+tomado||84613,47997
+nuing||84843,48433
+canmaya diot||84471,47225
+teresita||84641,48215
+sanlibo||83486,45521
+kitango||84567,48065
+haligue||83644,46167
+aquino||83919,46693
+guijalo||84408,46147
+abis||84151,47288
+pangapisan||83321,45434
+uyaan||84456,47809
+masoli||84275,46255
+lapuz||84620,48192
+morales||83993,46771
+dinagat||84887,47220
+guindarohan||84379,47134
+alpaco||84356,47139
+alacaygan||84183,46971
+matala||83654,46121
+biri||84545,46448
+panlaitan||83291,46608
+joroan||84339,46218
+tipaz||83729,46121
+banganan||83626,45406
+tacligan||83629,46244
+caronoan west||83457,45421
+bintacay||83855,46215
+pangpang||83419,45514
+batas||83560,46015
+tinampo||84308,46292
+dumabato||83806,45405
+del rosario||84254,46270
+layog||84647,48029
+colonia||83933,48150
+paitan norte||83539,45545
+evangelista||83638,46262
+datagon||84191,47364
+nunguan||84636,48015
+mabilog||83518,45671
+dalupirip||83534,45402
+mayngaran||84333,46543
+bagupaye||83997,46196
+putingkahoy||83702,46120
+kamanga||84738,48370
+alibug||83674,46577
+quinabigan||83744,46359
+panaytayon||84440,47222
+tiguib||84204,47264
+lapase||84406,47717
+sapa||83423,48566
+dulig||83380,45496
+lawigan||83901,47071
+dimayon||84486,47752
+marsada||83641,48349
+inicbulan||83607,46123
+simala||84338,47216
+kabuynan||84729,46903
+bolingit||83430,45509
+patpata segundo||83454,45154
+luuk datan||83290,48662
+maibu||84665,48171
+beddeng||83357,45791
+masonogan||84076,46821
+cabilauan||84072,46956
+pang||83691,48345
+karligan||83901,45792
+macabugos||84251,46290
+inobulan||84665,47522
+mauboh||83637,48333
+pando||83524,45672
+pagangan||84610,48019
+tagum norte||84553,47187
+mozzozzin sur||83818,45074
+quinarayan||83465,45078
+fuerte||83436,45052
+caticugan||84167,47462
+tabontabon||84711,46914
+lumbayan||83928,48065
+lukatan||85117,48048
+buhatan||84458,46364
+pawak||84516,47766
+acli||83512,45750
+doong||84344,46903
+dauis||84407,47314
+lumangbayan||83750,46344
+cantoria||83446,45252
+aguada||84398,46410
+nenita||84668,46502
+san benito||83452,45828
+bosdak||84028,46243
+tapel||83897,44831
+kolumbug||84613,48184
+adlay||84972,47374
+minuri||83849,45343
+buenlag||83495,45604
+tigui||83900,46281
+piape i||83881,47002
+alad||83958,46467
+lalab||84008,46763
+santander poblacion||84261,47370
+santa brigida||83747,46481
+calantac||83812,44942
+hacienda||83383,45515
+panlinlang||83528,45732
+camalobalo||84153,47131
+mayapusi||84172,47314
+puricay||84464,48139
+pena||84427,46617
+sinuknipan||84066,46103
+saraza||82717,47564
+punang||82792,47485
+masalipit||83621,45742
+lope de vega||84618,46557
+tayum||83515,45027
+vizal santo nino||83585,45776
+potot||84287,46584
+panabuan||83601,48341
+saaban||83714,46320
+pambuhan||84190,46079
+calangain||83489,45814
+carriedo||83543,45488
+caramay||83121,47157
+tabinay||83599,46218
+aganan||84037,46987
+balas||83496,45771
+ponong||84063,46902
+lumil||83614,46020
+bularit||83506,45621
+maloco||83931,46704
+bamban||83425,45591
+balila||84726,47770
+tambong||83746,46368
+sanghan||84881,47466
+patonan||84298,47048
+napuro||84641,46634
+motiong||84722,46704
+salinas||83616,45390
+magliman||83518,45775
+platagata||84210,46840
+guirang||84755,46826
+bataquil||83480,45452
+anambongan||83441,45535
+guinoaliuan||83996,46739
+calamundingan||83742,46377
+balagui||84592,46791
+tugaya||84493,47803
+tagbita||82597,47570
+san ricardo||83604,45613
+bahay||84178,46202
+sambayanihan peoples village||83611,45941
+naisud||83943,46697
+lanas||83866,46628
+san lorenzo||83323,45645
+patong||84801,46546
+talang||83566,45778
+patayac||83451,45507
+banaue||83628,45232
+sagana||83653,45621
+la fortuna||84723,47692
+halog west||83449,45391
+limon||83894,46557
+gappal||83839,45254
+sugbongkogon||84664,47502
+robonkon||84283,47840
+kalaisan||84735,48048
+navatat||83442,45540
+maluno sur||83879,45207
+minallo||83848,45211
+tagbubungang diot||84556,46890
+caabiangan||83312,45471
+aguining||84610,47184
+tiguisan||83739,46403
+rominimbang||84528,47911
+dalaoig||83810,44931
+balili||84370,47800
+kiloloran||83779,45890
+feliciano||83988,46762
+dukay||84599,48144
+ebcor town||84555,47927
+vigo||83383,46121
+sablig||83330,45419
+pidsandawan||84609,48070
+masaguisi||83736,46427
+imbatug||84801,47755
+abaca||84585,47230
+bodega||83467,45807
+amucao||83524,45651
+guiong||83896,48213
+gibgos||84380,46112
+bay ang||84150,46916
+maribojoc||84401,47281
+gines patay||84026,46944
+culasian||84614,46839
+basiao||84066,46770
+malusay||84242,47167
+lepanto||84279,47297
+gimampang||84527,47638
+calaoagan||83812,44903
+bued||83333,45450
+binodegahan||84294,46340
+balayong||84184,47356
+punolu||84606,48037
+anibongan||84922,47941
+mangoso||84066,46807
+sampiro||83718,46134
+new agutaya||83141,47050
+leganes||84053,46986
+kungtad||83569,48454
+patria||83894,46716
+tariric||84229,46194
+capandanan||83526,45508
+macabuboni||83272,45441
+jaguimitan||84090,46886
+bangui||83546,44758
+sablan||83471,45354
+masaba||84435,47057
+la roxas||84691,47809
+gadung||84450,48106
+pudoc north||83436,45030
+cabittaogan||83433,45039
+bobonan||83480,45458
+lupi viejo||84142,46132
+calancuasan norte||83511,45554
+tubli||84486,46091
+baybayin||83686,46123
+yapak||83870,46656
+malbang||84735,48371
+lumbac||84515,47845
+isla||83417,45527
+calasgasan||84148,46048
+tomas oppus||84718,47137
+tranca||83627,46038
+east valencia||84086,47019
+manikling||85017,48085
+lubigan||84149,46146
+palusapis||83573,45588
+amagbagan||83479,45470
+tamorong||83454,45110
+morobuan||84043,47031
+mainit norte||83885,46024
+brgy mabilo new washington||84002,46733
+odicon||84183,46206
+bolboc||83543,46066
+cansuje||84305,47230
+butulan||84842,48438
+buagsong||84428,47137
+olea||83470,45536
+manup||84027,46775
+guiwanon||84363,46870
+barayong||84366,46329
+parangan||83316,48586
+macayug||83453,45470
+impalutao||84730,47698
+villahermosa||84365,46344
+pau||83535,45777
+bocos||83627,45228
+mahala||83648,48354
+kolambugan||84416,47738
+tucdao||84576,46727
+panikihan||83925,46098
+balabagan||84476,47903
+malangabang||84224,46858
+lingasan||84278,47631
+sigay||83500,45183
+calabasa||83954,47982
+sindon||83893,45189
+lut od||84342,47135
+dumalaguing||84738,47673
+becerril||84287,47306
+lunen||84696,48230
+tomingad||83895,46516
+ganassi||84473,47819
+abulug||83737,44785
+batiano||85136,47896
+villamor||84589,48134
+palaroo||84579,46811
+mabilbila sur||83456,45059
+alayao||84042,45991
+cansolungon||84166,47165
+candabong||84593,47283
+amlimay||83566,45296
+usab||84328,46548
+balinsacayao||84711,47016
+baka||84518,47973
+bagong tanza||83781,45212
+tacadang||83511,45286
+cavite||83547,45590
+buang||84345,46269
+apitong||83669,46289
+conner||83702,44975
+bagalangit||83579,46155
+magsalangi||84324,46590
+malilinao||84584,46895
+mabilao||83451,45452
+labungan||84510,48022
+kinalaglagan||83638,46071
+tamparan||84537,47804
+dayapan||83588,46090
+bitoon||84294,47185
+mamali||84624,48114
+abiera||83914,46763
+barong||83537,44899
+takub||84840,48091
+ginabuyan||84557,46858
+cortez||83999,46775
+aloleng||83273,45459
+abut||83778,45104
+bolaoit||83453,45516
+gatbo||84273,46191
+kulempang||84553,47905
+dibuluan||83824,45346
+begang||83894,48137
+lampari||84689,48243
+gabawan||83893,46521
+calampisauan||84299,47036
+biabas||84574,47264
+hipona||84134,46807
+buliwao||83676,45357
+langpas||83597,48337
+accusilian||83740,44989
+tarong||84203,46775
+quibal||83836,44999
+taungoh||83192,48691
+mataywanac||83536,46063
+yubo||84186,47098
+tugdan||83913,46553
+kambing||83697,48345
+sinacaban||84400,47690
+lugo||84441,46977
+makir||84529,48042
+tupsan||84660,47434
+nagiba||83687,46263
+dicamay||83890,45278
+igbon||84213,46865
+diamantina||83785,45231
+kandabong||84187,47297
+basing||83408,45501
+san bernardo||83820,45089
+alangilanan||84196,47309
+aggugaddah||83834,45003
+atabayan||84005,47015
+tipolo||84587,47202
+maguling||84556,48304
+bagroy||84149,47151
+tinaogan||84208,47270
+gibato||84115,46862
+banhigan||84275,47248
+angatel||83429,45553
+curry||84250,46186
+cama juan||83547,45672
+malim||84286,47924
+nama||83484,45456
+minolos||84298,47179
+pugo||83463,45403
+amulung||83812,44964
+tilik||83389,46125
+siay||84129,47856
+silanga||84679,46694
+battung||83739,44997
+harrison||83454,46229
+avila||84086,47013
+amio||84150,47389
+balut||83486,45876
+sonquil||83442,45500
+talokgangan||84124,46923
+paclolo||83659,46535
+gumaus||84090,45983
+tabing||84542,46812
+santa angel||84067,46839
+ungus ungus||83289,48595
+magdug||85026,48177
+himensulan||84523,47040
+furao||83832,45197
+maypangdan||84847,46741
+mabuttal east||83754,44806
+tumalaytay||84231,46564
+tapas||84038,46852
+banos||83586,46458
+santa nino||84386,47013
+calumboyan||84452,46985
+cafe||83530,45688
+salingogan||84220,46234
+libuganon||84938,47953
+kabugao||83662,44911
+pilig||83826,45107
+daragutan||83898,45207
+boton||84458,46378
+tablas||83937,48154
+san fabian||83585,45613
+pulong sampalok||83628,45796
+daliao||84709,48369
+biwang||84595,48161
+tariji||83504,45635
+kalanganan||84513,47747
+guintubhan||84156,47149
+binuatan||84262,47879
+namboongan||83438,45409
+kaongkod||84377,46855
+balangonan||84821,48449
+jubasan||84524,46504
+capuy||84426,46362
+mabahin||85047,47437
+kipit||84037,47758
+dadus||84534,48035
+panadtaban||84623,48078
+calongbuyan||83452,45159
+maxingal||83797,44853
+dualing||84602,48008
+candiis||84773,47498
+basa||85018,47750
+bacundao weste||83466,45521
+kalang||83712,48353
+vizal san pablo||83583,45767
+jantianon||84213,47365
+pulangbato||83720,46142
+bood||84397,47280
+ligayan||83186,48706
+kagay||83585,48328
+catungan||83893,46990
+matiompong||84602,48136
+lunec||83469,45510
+pangao||83646,46096
+hipasngo||84669,47021
+manacsac||83553,45613
+malibong east||83424,45541
+tabiauan||83859,48322
+pontian||84695,47692
+kanluran||83569,45952
+talon||84078,46767
+macarse||83549,45663
+pinili||83480,44930
+new sibonga||84981,47894
+mauhao||83695,46560
+mampurog||84134,46059
+banalo||83662,46173
+buracan||84306,46186
+muti||83967,47973
+lugui||84109,46039
+damayan||84043,46786
+baloy||83548,45553
+maquiapo||83488,45789
+kabungahan||84440,47062
+telafas||84715,48154
+banawang||83442,45896
+tinutulan||84625,48023
+purac||83338,45712
+mayana||84542,47277
+oaqui||83448,45248
+maputi||84525,47644
+ermita||84088,46954
+putiao||84365,46352
+daliciasao||84101,47212
+malidong||84294,46354
+ag ambulong||84030,46821
+dawa dawa||84121,47920
+panayacan||83951,46710
+lais||84902,48237
+nangalisan||83466,45371
+igcocolo||83978,47013
+camaley||83417,45497
+santa rosa sur||84090,45998
+tigbao||84261,46484
+tabalong||84392,47315
+panan||83341,45724
+binulasan||83805,45862
+lupo||84022,46782
+manatal||83588,45820
+hacienda refugio||84290,47061
+topdac||83531,45336
+bangkal||83630,48312
+burabod||84282,46281
+calayaan||83476,45622
+napalitan||84667,47553
+santa||83454,45066
+caigangan||83870,46284
+macapsing||83648,45590
+mantiquil||84181,47443
+magay||84448,47075
+suso||83461,45102
+patawag||84061,47741
+guindapunan||84641,46840
+pedtad||84671,48006
+calachuchi||84314,46580
+silago||84767,47059
+nena||84838,46708
+lombog||84560,47270
+javier||85024,47633
+binalan||83763,44820
+tamlang||84293,46975
+sadsalan||84614,48099
+bayas||84217,46803
+damortis||83446,45427
+padre zamora||84236,47189
+dobdoban||83920,46479
+casuguran||83993,45866
+cabiguan||84370,46384
+granada||84264,46746
+cabusao||84199,46151
+damawato||84662,48135
+culubasa||83515,45743
+san lucas||84223,46156
+tococ east||83452,45547
+lampitak||84737,48210
+nambalan||83461,45612
+camambugan||84566,47192
+margos||84350,47790
+balibagan oeste||84032,46982
+upig||83609,45778
+tumbagaan||83421,48507
+pancol||83171,46962
+bugas||84279,47237
+baugo||84422,47118
+cantapoy||84843,47352
+tambak||84618,48128
+biay||83307,45572
+villa isla||83574,45563
+gabas||84666,47002
+baheli||82992,47204
+maravilla||84414,46953
+lupi||84208,46205
+lajong||84435,46405
+gambalidio||84136,46180
+cabalitian||83553,45471
+beberon||84206,46202
+mabusag||83472,44937
+pinaring||84531,47987
+pawili||84245,46210
+mangga||83586,45713
+amdos||84194,47241
+marao||83840,46096
+sagurong||84155,46135
+erenas||84534,46521
+cuevas||85026,47765
+mabasa||83646,45404
+viriato||84543,46560
+malitubog||84622,47962
+besao||83572,45179
+salogon||84312,46169
+dumaguil||84626,48157
+poctol||83734,46123
+binday||83459,45460
+los arcos||84996,47593
+capuluan||84032,46124
+marawis||84135,47139
+corrooy||83457,45266
+belance||83681,45444
+tiring||84030,46968
+tapikan||84534,48092
+bukid||84835,48450
+manaulanan||84617,48037
+hukay||83529,46116
+baunu timbangan||83609,48329
+bagan||84561,48072
+amaga||85020,47622
+mabilang||83469,45590
+tayabas ibaba||83967,46180
+gasan||83846,46265
+cabognon||84355,46305
+bunog||82717,47450
+nahawan||84458,47216
+intampilan||84095,46789
+causwagan||84956,47645
+pata||83751,44999
+nuyo||84559,47934
+new lagao||84623,48134
+dapdap||84858,46624
+angad||83507,45037
+kagawasan||84276,47808
+san celestio||83676,46093
+naili||83938,46708
+limot||85076,48039
+mapolopolo||83437,45531
+butigui||83731,45173
+bulit||84664,48018
+bil loca||83491,44890
+allangigan primero||83470,45156
+tinalmud||84133,46188
+ragandang||84478,48145
+bacnor east||83807,45197
+silae||84801,47726
+pogonsili||83406,45548
+tupang||83789,44943
+mckinley||84239,47184
+cadagmayan norte||84028,46977
+siguinon||84634,46942
+kanlagay||83692,48365
+guibodangan||84304,47175
+ugac sur||83810,45029
+tinogboc||83726,46640
+sampagar||84710,47907
+lusong||83456,45246
+lacag||84356,46313
+abangay||84069,46935
+kuanos||84383,47128
+kitobo||84751,47890
+magtangol||83588,45567
+abucayan||84421,47228
+mabiton||84239,46405
+new pandanon||84208,47051
+ogtongon||84311,46990
+lamak||84650,47095
+herrera||84327,46281
+malajog||84578,46611
+guisijan||83902,46899
+guba||84241,47120
+caterman||83451,45144
+balbalan||83667,45079
+abilay||84028,47001
+nueva fuerza||84491,47251
+minanga norte||83829,45075
+saavedra||84270,47212
+kabasalan||84625,48032
+bacabac||83452,45576
+monpon||84066,46950
+jampang||84333,47234
+camudmud||84915,48001
+hapao||83616,45242
+padang||84379,46295
+talalora||84677,46776
+maddarulug norte||83799,45030
+palhi||84668,47025
+mananum||84708,47537
+tanlad||84846,48162
+laguitas||84758,47746
+esperanza east||83801,45200
+cayanga||83444,45463
+bongalon||83378,45497
+tiep||83295,45428
+mamonit||83443,45616
+lanat||83501,45557
+anulid||83469,45547
+sagrada familia||84277,46281
+sibaguan||84087,46768
+buadtasan||84615,48329
+gainza||84206,46182
+banquero||83827,45200
+manjoy||84074,46825
+lumatil||84691,48365
+aurelliana||83882,46958
+irasan||84224,47623
+canroma||84133,47106
+ganyangan||84142,47861
+tigum||84046,46987
+busdi||84792,47693
+tran||84460,48129
+dangcalan||84329,46381
+ugad||83833,45118
+estefania||83812,44974
+bayabas||83477,45366
+san eduardo||84847,46594
+baikingon||84598,47638
+biasong||84371,47060
+tambalan||84192,47234
+malusac||83506,45826
+jamindan||84027,46812
+campusong||84453,46978
+pan an||84400,47709
+hernani||84894,46833
+malatap||84031,46018
+jagupit||84877,47422
+calsib||83407,45541
+malaga||84549,46575
+panognawan||84446,46880
+lao||84600,46920
+kawayan||84131,47900
+quinagaringan||84052,46891
+calibungan||83534,45613
+capalayan||84873,47281
+labney||83463,45467
+agpangi||84284,47045
+miaga||84394,46575
+catuday||83280,45412
+palomoc||84051,47794
+cabannungan second||83847,45171
+guiniculalay||84275,47867
+tinubuan||84447,46873
+natubleng||83550,45295
+bitaogan||85021,48115
+dugongan||84141,46042
+awallan||83865,44938
+pondaguitan||85049,48229
+pimbalayan||84631,48087
+maduao||84896,47968
+balucawi||84401,46585
+tiguha||84225,47853
+tango||84784,48364
+panalo on||84375,47794
+bulod||84208,47297
+laparay||84116,47938
+nancalobasaan||83567,45516
+kinalansan||84320,46157
+kalandagan||84646,48141
+lim oo||84620,46883
+eden||83777,45196
+balangbalang||84895,47474
+madalag||84162,46954
+betwagan||83602,45183
+alijis||84121,47079
+alugan||84856,46580
+seres||84240,47636
+alannay||83774,44898
+lumbog||84223,47894
+apoya||84140,47428
+dalipey||83532,45265
+bolila||84881,48226
+limao||84909,48029
+ilioilio||83268,45508
+buawan||84529,47682
+bail||83445,45414
+bagu||83710,44792
+surup||85040,48221
+rissing||83454,45243
+valle hermoso||84510,47266
+manaring||83862,45157
+munai||84462,47777
+samon||83514,45515
+ranao||83282,45437
+patindeguen||84583,47989
+unidos||84352,47604
+marintoc||84367,46561
+panubigan||84263,47931
+labrador||83373,45489
+taboc||84666,47524
+tagoytoy||84355,46239
+jarigue||83733,46680
+callaguip||83469,44895
+mapili||84094,46895
+canhandugan||84661,46887
+malawa||83411,45509
+lallayug||83734,45001
+idio||83916,46749
+pualas||84402,47766
+pangabuan||84360,47755
+lungog||83466,45072
+lono||84092,46780
+sungai||84556,47644
+atok||83528,45328
+dagup||83457,45312
+pagsanahan norte||83457,44939
+masarayao||84616,46900
+disod||84171,47697
+da an sur||84006,46852
+calinaoan malasin||83817,45105
+bagulin||83455,45321
+sagunto||83476,45439
+cayungnan||83288,45458
+binguang||83832,45073
+taguing||83821,44931
+mantang||84841,46679
+sugod||84467,46361
+baguinge||83641,45271
+tigao||85049,47431
+tara||84162,46124
+kabilauan||84048,46965
+ampusungan||83535,45271
+toritori||83332,45428
+mabua||84845,47263
+dicayong||84176,47709
+guinisiliban||84662,47463
+sagacad||84261,47859
+tugas||83995,46752
+apud||84248,46318
+anito||84802,46514
+cayanguan||83970,46730
+bariw||84370,46319
+divisoria||83826,45055
+gueset||83509,45511
+tombod||83491,45516
+getulio||84074,46997
+busing||84159,46314
+bacalan||83912,46771
+quitang||84181,46200
+capucnasan||84227,46186
+santa paz||84662,47133
+oracon||84051,47073
+ondoy||83924,46693
+badlan||84033,46885
+imbang||84173,46983
+lanuza||85018,47424
+causip||84245,46210
+umaganhan||84549,46832
+tutubigan||84739,46688
+bantiqui||84560,46947
+lalawigan||84853,46759
+locmayan||84033,47075
+hingatungan||84774,47043
+bulad||84166,47136
+brgy tinigao kalibo||83991,46727
+brgy nalook kalibo||83991,46731
+malabonot||83867,46651
+agsungot||84418,47085
+brgy bachaw norte kalibo||83994,46722
+zumarraga||84678,46745
+villaviciosa||83507,45080
+villa verde||83663,45323
+valladolid||84118,47078
+valenzuela||83602,45871
+uyugan||83872,44224
+tubungan||83977,46992
+tubaran||84491,47836
+tuba||83486,45405
+tinglayan||83656,45127
+tboli||84676,48274
+tayasan||84214,47229
+tanudan||83677,45121
+tangalan||83962,46705
+talipao||83643,48337
+talayan||84551,48056
+patikul||83640,48305
+tagapul an||84486,46628
+tabogon||84452,46942
+sultan kudarat||84516,47987
+sugpon||83477,45252
+sudipen||83462,45234
+siruma||84236,46072
+siniloan||83735,45951
+sikatuna||84438,47296
+sevilla||84458,47292
+santa praxedes||83611,44750
+santa marcela||83731,44833
+san quintin||83478,45049
+san jorge||84673,46647
+catigbian||84444,47250
+san esteban||83457,45111
+san emilio||83503,45141
+st bernard||84773,47128
+saguiaran||84519,47761
+sadanga||83616,45159
+sabtang||83853,44229
+sabangan||83590,45206
+ronda||84280,47208
+ramain||84540,47779
+quirino||83519,45162
+prieto diaz||84498,46346
+pozorrubio||83484,45465
+potia||83745,45250
+poona piagapo||84477,47747
+pantukan||84972,48005
+pola||83734,46316
+pinukpuk||83722,45028
+pintuyan||84792,47224
+penarrubia||83514,45043
+pateros||83631,45917
+pantar||84516,47752
+pantao ragat||84481,47747
+pangantocan||84670,47813
+pananaw||83671,48336
+numancia||83980,46726
+nueva era||83518,44940
+new panamao||83667,48344
+natonin||83688,45175
+nagbukel||83479,45077
+nabas||83913,46690
+muntinlupa||83624,45960
+moncada||83493,45573
+moises padilla||84188,47132
+mawab||84995,47892
+matungao||84490,47732
+matanog||84516,47906
+mataas na kahoy||83643,46084
+masiu||84533,47823
+maripipi||84541,46705
+mariano marcos||84630,48125
+maria||84348,47434
+marcos||83525,44900
+manabo||83529,45081
+mallig||83781,45145
+malimono||84834,47316
+malay||83864,46670
+malasiqui||83448,45520
+mahatao||83874,44205
+mahaplag||84712,47037
+madamba||84475,47816
+madalum||84478,47811
+macabebe||83532,45811
+kabayan||83567,45316
+lumbayanague||84522,47832
+lumbatan||84516,47831
+luba||83526,45114
+loay||84448,47321
+lila||84471,47323
+lidlidda||83478,45129
+licuan||83585,45030
+libmanan||84183,46160
+libjo||84871,47152
+libagon||84738,47123
+lebak||84463,48150
+lawa an||84806,46886
+larena||84332,47421
+langiden||83490,45039
+lagayan||83530,44997
+lagangilang||83538,45029
+labason||84034,47751
+kinogitan||84665,47494
+kiangan||83635,45272
+kayapa||83580,45393
+kasibu||83693,45405
+kaputian||84924,48060
+kapangan||83499,45330
+ivana||83865,44219
+itbayat||83845,44095
+inabanga||84463,47199
+igbaras||83963,47006
+hinunangan||84777,47097
+gutalac||84001,47775
+guinobatan||84333,46303
+gregorio del pilar||83503,45169
+galimuyod||83464,45153
+floridablanca||83480,45791
+ferrol||83873,46546
+enrique villanueva||84346,47412
+dumaran||83269,47060
+dumalneg||83558,44762
+duero||84557,47290
+ditsaan||84542,47776
+dinalongan||83877,45456
+dinaig||84532,48044
+dimiao||84490,47319
+bonifacio||84337,47756
+diffun||83752,45326
+danglas||83515,45003
+daguioman||83588,45076
+currimao||83469,44910
+corella||84423,47296
+corcuera||83902,46419
+carasi||83575,44858
+camalig||84348,46306
+camalaniugan||83799,44836
+caluya||83763,46662
+calubian||84563,46799
+calanogas||84472,47841
+calanasan||83621,44841
+cajidiocan||84078,46538
+cagwait||85084,47513
+cagayancillo||83669,47327
+busuanga||83311,46597
+buruanga||83858,46686
+bumbaran||84625,47827
+buldon||84548,47908
+bucloc||83572,45079
+bucay||83533,45050
+buadiposo buntong||84551,47780
+boliney||83550,45088
+bolinao||83303,45384
+bokod||83564,45355
+bilar||84474,47290
+bauko||83574,45210
+batad||84197,46807
+basilisa||84861,47208
+barbaza||83900,46870
+bangued||83511,45030
+banayoyo||83468,45139
+banate||84116,46925
+balungao||83525,45526
+balingoan||84681,47489
+balindong||84500,47794
+baler||83767,45566
+bakun||83518,45268
+bagamanoc||84525,46089
+bagabag||83682,45321
+badiangan||84028,46924
+bacolor||83514,45785
+baclayon||84415,47313
+babak||84913,48013
+ayungon||84207,47248
+antequera||84416,47270
+anini y||83869,47086
+almagro||84524,46667
+alilem||83481,45240
+agoncillo||83592,46090
+aglipay||83790,45355
+adams||83583,44779
+kapalong||84877,47835
+molundo||84547,47788
+tubo||83538,45129
+subic bay freeport zone||83411,45846
+cambarus||84034,47148
+hanggan||83694,46018
+city of ligao||84309,46296
+paranas||84754,46685
+roseller lim||84019,47867

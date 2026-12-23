@@ -1,0 +1,136 @@
+59991,40610
+amman||59985,40624
+zarqa||60024,40585
+irbid||59958,40427
+russeifa||60013,40604
+wadi as sir||59950,40624
+ajlun||59931,40500
+aqaba||59724,41409
+rukban||60751,40176
+madaba||59943,40702
+as salt||59924,40597
+ar ramtha||60002,40426
+mafraq||60058,40497
+maan||59926,41195
+al jubayhah||59972,40606
+sahab||60001,40652
+hayy al quwaysimah||59986,40639
+jarash||59972,40517
+at tafilah||59890,40988
+izra||59915,40884
+qir moav||59917,40876
+karak city||59934,40882
+judita||59919,40475
+aydun||59961,40443
+umm as summaq||59960,40647
+kurayyimah||59889,40519
+anjarah||59932,40509
+safi||59852,40923
+al azraq ash shamali||60231,40648
+at turrah||59997,40399
+petra||59855,41154
+suf||59955,40506
+at tayyibah||59922,40431
+sakib||59947,40516
+ash shajarah||59984,40398
+jawa||59983,40658
+sakhrah||59956,40488
+rehab||60025,40503
+ayn janna||59934,40500
+al karamah||59883,40624
+al mazar al janubi||59915,40913
+samma||59914,40422
+kafr asad||59920,40413
+bayt yafa||59941,40438
+al quwayrah||59809,41321
+ayy||59901,40892
+busayra||59892,41022
+kafr sawm||59945,40384
+hakama||59968,40414
+sal||59976,40422
+malka||59930,40387
+kafr abil||59906,40472
+dayr yusuf||59943,40449
+al hamra||60042,40465
+saham al kaffarat||59937,40380
+raymun||59952,40517
+waqqas||59890,40431
+al kittah||59956,40519
+hayy al bunayyat||59968,40643
+hatim||59938,40397
+kharja||59969,40392
+halawah||59906,40483
+sabha||60139,40502
+kitim||59971,40465
+al khinzirah||59891,40919
+tibnah||59925,40453
+balila||59983,40481
+qumaym||59926,40421
+yarqa||59916,40617
+burma||59940,40537
+bayt idis||59916,40466
+adir||59934,40870
+qafqafa||59983,40495
+al jizah||59988,40708
+umm qays||59912,40395
+ar rabbah||59927,40848
+umm al qittayn||60175,40506
+zahar||59938,40423
+al qasr||59929,40833
+al jafr||60049,41155
+tala bay||59716,41447
+ash shawbak||59881,41090
+umm ar rasas||59977,40769
+umm al jimal||60102,40501
+umm al basatin||59966,40667
+adhruh||59888,41151
+ash shunah al janubiyah||59894,40645
+samma ar rawsan||59952,40400
+sama as sirhan||60068,40455
+rujm ash shami al gharbi||60001,40663
+na ur||59951,40650
+mulayh||59946,40745
+al mughayyir||59936,40803
+ma in||59926,40714
+kufrinjah||59917,40512
+al faysaliyah||59936,40691
+birayn||59988,40577
+al murayghah||59868,41227
+juraynah||59943,40688
+irjan||59926,40480
+hisban||59947,40675
+hawsha||60028,40461
+fuqu||59917,40816
+dhiban||59940,40773
+dayr alla||59895,40545
+dayr abu sa id||59913,40446
+bal ama||60024,40532
+muthallath al azraq||60226,40664
+ayn al basha||59953,40591
+ayl||59871,41191
+as subayhi||59918,40561
+ash shunah ash shamaliyah||59893,40405
+ar ruwayshid||60612,40445
+ar rusayfah||60009,40604
+al qatranah||60014,40854
+ghawr al mazra ah||59866,40849
+al mazar ash shamali||59944,40455
+al mastabah||59960,40549
+manshiyat bani hasan||60022,40488
+allan||59929,40571
+al juwayyidah||59981,40646
+al husayniyah||59923,40927
+al hisn||59968,40450
+al hashimiyah||60034,40567
+al hasa||59993,40993
+al fuhays||59939,40608
+al arid||59905,40754
+al khalidiyah||60084,40551
+ar rishah||59782,41185
+al muwaqqar||60030,40670
+ad disah||59864,41369
+muthallath sabha||60130,40524
+muthallath jami at al al bayt||60065,40496
+az zulayl||60078,40570
+al abdalli||59975,40621
+dayr al kahf||60233,40519

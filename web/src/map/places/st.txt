@@ -1,0 +1,6 @@
+51873,49899
+sao tome||51869,49907
+santo antonio||52061,49545
+trindade||51856,49918
+sao joao dos angolares||51847,49963
+guadalupe||51844,49895

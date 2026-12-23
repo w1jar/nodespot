@@ -1,0 +1,1403 @@
+52238,35139
+zurich||52375,35023
+geneve||51707,35495
+geneva||51707,35495
+basel||52104,34944
+basle||52104,34944
+bern||52069,35194
+lausanne||51842,35369
+winterthur||52423,34966
+sankt gallen||52604,34999
+lugano||52489,35572
+luzern||52307,35152
+zurich kreis 11||52367,35000
+biel bienne||52013,35117
+zurich kreis 3||52362,35026
+zurich kreis 9||52356,35016
+thun||52117,35274
+koniz||52060,35203
+la chaux de fonds||51896,35132
+zurich kreis 10||52361,35006
+rapperswil||52451,35081
+schaffhausen||52399,34887
+zurich kreis 7||52383,35020
+fribourg||51986,35253
+chur||52648,35234
+neuchatel||51925,35176
+vernier||51690,35489
+zurich kreis 6||52373,35012
+zurich kreis 2||52367,35035
+zurich kreis 9 altstetten||52357,35013
+zurich kreis 12||52382,35008
+sitten||52043,35485
+lancy||51698,35500
+zurich kreis 4 aussersihl||52367,35018
+emmen||52298,35141
+kriens||52302,35160
+yverdon les bains||51845,35263
+zug||52366,35102
+uster||52422,35031
+montreux||51920,35402
+frauenfeld||52472,34944
+zurich kreis 3 sihlfeld||52364,35020
+dietikon||52333,35008
+baar||52369,35093
+zurich kreis 6 unterstrass||52371,35011
+riehen||52124,34936
+dubendorf||52394,35010
+meyrin||51689,35482
+carouge||51705,35504
+wettingen||52310,34980
+allschwil||52093,34947
+zurich kreis 11 oerlikon||52373,35006
+zurich kreis 11 seebach||52374,35000
+renens||51830,35359
+kreuzlingen||52549,34906
+jona||52455,35079
+onex||51695,35502
+zurich kreis 11 affoltern||52365,35002
+zurich kreis 10 hongg||52360,35008
+gossau||52571,35003
+muttenz||52124,34959
+wil||52513,34984
+nyon||51733,35422
+bellinzona||52505,35499
+zurich kreis 9 albisrieden||52358,35020
+olten||52195,35030
+oberwinterthur kreis 2||52436,34961
+kloten||52385,34988
+pully||51851,35371
+stadt winterthur kreis 1||52422,34970
+littau||52295,35152
+baden||52307,34979
+zurich kreis 2 wollishofen||52370,35034
+horgen||52388,35067
+grenchen||52054,35094
+vevey||51901,35390
+sierre||52093,35459
+zurich kreis 10 wipkingen||52368,35011
+zurich kreis 8||52378,35028
+aarau||52235,35012
+herisau||52578,35015
+seen kreis 3||52436,34978
+adliswil||52368,35046
+steffisburg||52120,35263
+monthey||51932,35474
+zurich kreis 3 alt wiedikon||52365,35025
+pratteln||52137,34959
+solothurn||52094,35088
+burgdorf||52119,35149
+martigny ville||51965,35535
+locarno||52444,35508
+freienbach||52433,35089
+langenthal||52166,35085
+schwyz||52404,35164
+binningen||52103,34951
+morges||51805,35371
+wohlen||52299,35029
+cham||52351,35098
+thalwil||52379,35053
+wadenswil||52408,35080
+bulach||52372,34959
+einsiedeln||52430,35120
+thonex||51722,35501
+zurich kreis 4 hard||52364,35016
+wetzikon||52444,35039
+arbon||52620,34961
+liestal||52148,34974
+schlieren||52347,35010
+wulflingen kreis 6||52412,34964
+spiez||52136,35301
+muri||52080,35201
+horw||52308,35166
+uzwil||52537,34994
+bulle||51960,35328
+kussnacht||52345,35138
+zurich kreis 5||52367,35014
+wallisellen||52388,35003
+munchenstein||52114,34960
+kusnacht||52384,35043
+ebikon||52317,35140
+versoix||51712,35462
+zofingen||52207,35055
+amriswil||52582,34949
+zurich kreis 12 hirzenbach||52385,35008
+delemont||52040,35023
+worb||52101,35201
+mattenbach kreis 7||52430,34973
+davos||52733,35252
+lyss||52030,35142
+munsingen||52100,35224
+rheinfelden||52165,34946
+gland||51742,35407
+altstatten||52652,35018
+spreitenbach||52324,35000
+plan les ouates||51699,35509
+prilly||51835,35360
+la tour de peilz||51905,35394
+chene bougeries||51718,35497
+zurich kreis 12 schwamendingen mitte||52381,35007
+rotkreuz||52342,35114
+uster kirch uster||52422,35031
+buchs||52633,35104
+oftringen||52201,35044
+zurich kreis 4 langstrasse||52369,35018
+le locle||51875,35150
+ecublens||51823,35364
+birsfelden||52118,34946
+richterswil||52416,35088
+oberwil||52099,34962
+aesch||52110,34980
+effretikon||52414,34999
+villars sur glane||51977,35258
+neuhausen||52393,34891
+zurich kreis 7 hottingen||52379,35021
+zurich kreis 3 friesenberg||52362,35024
+zurich kreis 6 oberstrass||52375,35014
+zurich kreis 5 gewerbeschule||52369,35015
+arth||52368,35147
+munchenbuchsee||52070,35164
+veyrier||51718,35509
+le grand saconnex||51700,35483
+bernex||51688,35505
+flawil||52551,35004
+therwil||52099,34968
+ruti||52460,35068
+weinfelden||52528,34941
+sarnen||52290,35215
+mohlin||52179,34944
+suhr||52244,35021
+belp||52083,35217
+arlesheim||52117,34970
+zuchwil||52102,35090
+urdorf||52341,35015
+gstaad||52024,35387
+brugg||52280,34976
+eschenbach||52478,35075
+zollikofen||52072,35173
+zurich kreis 7 witikon||52386,35027
+goldach||52630,34979
+hunenberg||52340,35101
+rorschach||52636,34977
+romanshorn||52605,34941
+affoltern am albis||52348,35059
+veltheim kreis 5||52421,34962
+langnau||52163,35197
+lutry||51857,35374
+altdorf||52401,35221
+toss kreis 4||52417,34977
+wittenbach||52607,34984
+steinhausen||52357,35093
+zurich kreis 2 enge||52370,35025
+hochdorf||52303,35104
+kirchberg||52511,35004
+wattwil||52524,35050
+chiasso||52509,35643
+sursee||52253,35103
+pfaffikon||52442,35024
+obersiggenthal||52305,34973
+unterageri||52385,35117
+ingenbohl||52393,35173
+hegnau||52408,35012
+chene bourg||51721,35498
+neuenhof||52313,34989
+mannedorf||52416,35068
+biberist||52101,35099
+reinach||52272,35068
+giubiasco||52502,35507
+schubelbach||52480,35102
+aigle||51935,35449
+moutier||52047,35059
+epalinges||51852,35356
+oberriet||52658,35042
+payerne||51927,35245
+marly||51990,35264
+aadorf||52472,34971
+oberentfelden||52235,35027
+naters||52219,35446
+pregassona||52493,35568
+regensdorf||52352,34995
+stans||52324,35190
+rothrist||52192,35048
+bussigny||51821,35355
+lenzburg||52271,35014
+lengnau||52047,35099
+mendrisio||52495,35628
+dudingen||51998,35234
+siebnen||52472,35101
+embrach||52387,34966
+bassersdorf||52397,34991
+zurich kreis 7 fluntern||52378,35017
+langnau am albis||52373,35055
+wollerau||52422,35093
+thalwil dorfkern||52380,35054
+igis||52659,35195
+aarburg||52194,35042
+domat||52625,35240
+zurich kreis 7 hirslanden||52380,35025
+nidau||52011,35121
+windisch||52283,34977
+lachen||52459,35094
+au||52676,34996
+frutigen||52125,35340
+ollon||51943,35458
+minusio||52449,35505
+conthey||52029,35487
+zermatt||52152,35568
+bagnes||52005,35543
+saanen||52017,35380
+crissier||51827,35357
+visp||52189,35458
+granichen||52251,35026
+bremgarten||52317,35029
+meggen||52326,35154
+porrentruy||51965,35002
+blecherette||51840,35359
+kilchberg||52374,35040
+sirnach||52499,34984
+dornach||52116,34976
+thal||52657,34982
+ruswil||52257,35138
+grabs||52623,35098
+viganello||52491,35571
+untersiggenthal||52293,34967
+trimbach||52191,35023
+zurich kreis 1||52373,35021
+malters||52273,35158
+frenkendorf||52143,34965
+dietlikon dietlikon dorf||52394,35002
+horgen horgen dorfkern||52389,35068
+derendingen||52108,35092
+bolligen||52082,35183
+losone||52433,35509
+neuenkirch||52279,35132
+bex||51947,35476
+mattenbach kreis 7 deutweg||52428,34970
+collombey||51930,35466
+fully||51976,35521
+bottmingen||52103,34958
+biasca||52492,35432
+sissach||52169,34983
+balsthal||52137,35043
+zollikon||52382,35034
+oberengstringen||52351,35006
+murten morat||51977,35202
+massagno||52484,35571
+stafa||52423,35074
+les avanchets||51697,35487
+peseux||51914,35178
+gelterkinden||52181,34982
+teufen||52607,35013
+glarus||52519,35156
+uetendorf||52103,35265
+appenzell||52614,35037
+oberuzwil||52535,34996
+pfaffikon pfaffikon dorfkern||52440,35022
+adligenswil||52323,35146
+saviese||52040,35476
+zurich kreis 8 muhlebach||52377,35027
+uznach||52495,35081
+buochs||52340,35183
+herzogenbuchsee||52141,35096
+heimberg||52112,35256
+wurenlos||52323,34992
+villmergen||52291,35030
+hinwil||52457,35052
+chavannes||51825,35363
+hergiswil||52308,35179
+menziken||52275,35075
+basse nendaz||52031,35500
+diepoldsau||52682,35015
+sankt margrethen||52677,34988
+oberwinterthur kreis 2 guggenbuhl||52433,34963
+oberwinterthur kreis 2 talacker||52431,34966
+buchrain||52319,35133
+goldau||52374,35153
+altendorf||52455,35095
+le mont sur lausanne||51842,35352
+urtenen||52084,35162
+blonay||51916,35388
+kuttigen||52236,35003
+st imier||51944,35110
+alpnach||52298,35196
+kerns||52299,35213
+laufen||52083,35000
+zurich kreis 12 saatlen||52379,35004
+sumiswald||52151,35161
+unterseen||52180,35300
+rumlang||52369,34988
+orbe||51814,35284
+uster ober uster||52426,35030
+chatel st denis||51917,35364
+ascona||52437,35514
+interlaken||52185,35301
+bad ragaz||52640,35170
+estavayer le lac||51902,35234
+sargans||52623,35153
+greifensee||52411,35023
+wallisellen wallisellen ost||52388,35003
+herrliberg||52393,35054
+walenstadt||52587,35122
+brig||52218,35449
+zurich kreis 8 seefeld||52376,35028
+ettingen||52096,34975
+echallens||51843,35318
+st moritz||52734,35376
+zurich kreis 8 weinegg||52381,35029
+oetwil||52422,35062
+flamatt||52034,35217
+mannedorf dorfkern||52414,35068
+lausen||52156,34980
+boudry||51899,35193
+gerlafingen||52103,35103
+schattdorf||52404,35227
+ebnat kappel||52535,35066
+flums||52595,35136
+bettlach||52062,35091
+birmensdorf||52345,35027
+sennwald||52640,35066
+hombrechtikon||52437,35069
+veltheim kreis 5 rosenberg||52421,34962
+langnau langnau dorf||52371,35056
+schonenwerd||52223,35022
+preverenges||51813,35368
+wangen||52186,35032
+dielsdorf||52350,34976
+ruschlikon||52375,35047
+meiringen||52274,35283
+huttwil||52184,35126
+vechigen||52100,35195
+stadt winterthur kreis 1 lind||52426,34966
+munchwilen||52499,34977
+oensingen||52143,35055
+frick||52229,34963
+konolfingen||52117,35222
+bubendorf||52149,34990
+berikon||52326,35029
+ehrendingen||52319,34967
+erlenbach||52388,35049
+sachseln||52287,35227
+bronschhofen||52510,34977
+romont||51922,35296
+stansstad||52315,35182
+st prex||51794,35384
+kerzers||51999,35182
+fullinsdorf||52148,34965
+rolle||51760,35392
+zumikon||52395,35037
+meilen||52402,35061
+oberrieden||52383,35061
+cortaillod||51901,35196
+seon||52267,35030
+sevelen||52635,35123
+wetzikon kempten||52447,35036
+villeneuve||51924,35416
+strengelbach||52202,35059
+moudon||51888,35308
+sigriswil||52143,35288
+hagendorf||52178,35036
+morbio inferiore||52505,35636
+wulflingen kreis 6 oberfeld||52416,34969
+le landeron||51964,35149
+zuzwil||52531,34978
+ennetburgen||52336,35179
+mellingen||52298,35001
+ste croix||51806,35245
+bad zurzach||52304,34932
+feusisberg||52430,35096
+triengen||52243,35076
+zollikerberg||52389,35032
+tramelan||51973,35082
+schwerzenbach||52405,35016
+egnach||52606,34950
+aarwangen||52158,35075
+rebstein||52663,35010
+dietikon oberdorf||52332,35009
+vetroz||52022,35487
+rupperswil||52258,35009
+veltheim kreis 5 blumenau||52421,34965
+uster nieder uster||52417,35031
+thayngen||52419,34866
+gebenstorf||52289,34976
+seen kreis 3 waser||52433,34972
+marin epagnier||51944,35168
+le chenit||51731,35332
+kolliken||52228,35036
+wangi||52487,34969
+wolhusen||52243,35148
+klosters serneus||52733,35218
+schmitten||52014,35231
+obfelden||52339,35065
+lutzelfluh||52137,35170
+jegenstorf||52086,35153
+niederlenz||52271,35009
+balgach||52669,35007
+egg||52414,35050
+engelberg||52334,35245
+oberrohrdorf||52311,35002
+heiden||52648,34992
+burglen||52407,35223
+speicher||52623,35005
+nafels||52518,35133
+gordola||52463,35503
+seuzach dorf||52426,34953
+cheseaux||51835,35340
+reiden||52214,35072
+stabio||52482,35637
+aarberg||52021,35155
+zurich kreis 4 werd||52368,35021
+root||52331,35126
+birr||52280,34995
+menzingen||52387,35100
+erstfeld||52403,35246
+troistorrents||51921,35484
+bevaix||51893,35201
+weggis||52342,35160
+niederbipp||52138,35062
+wetzikon ober wetzikon||52444,35040
+niedergosgen||52219,35021
+wichtrach||52105,35234
+hilterfingen||52128,35280
+horgen allmend||52391,35072
+kaltbrunn||52507,35085
+degersheim||52556,35020
+rudolfstetten||52328,35021
+fehraltorf||52431,35014
+sempach||52275,35117
+lostorf||52207,35016
+wurenlingen||52294,34954
+brittnau||52207,35067
+feldmeilen||52395,35059
+grindelwald||52232,35325
+schupfheim||52227,35192
+st maurice||51945,35489
+bruttisellen||52398,35000
+la tour de treme||51962,35331
+fleurier||51828,35212
+geroldswil||52336,35000
+matten||52186,35303
+bellevue||51710,35473
+roggwil||52173,35074
+niederurnen||52515,35121
+caslano||52466,35587
+agno||52472,35577
+kehrsatz||52075,35209
+niederglatt||52361,34972
+toss kreis 4 eichliacker||52419,34973
+utzenstorf||52098,35119
+ruti dorfzentrum sudl teil||52460,35069
+wettswil wettswil dorf||52353,35033
+sins||52332,35094
+kaiseraugst||52146,34952
+oberglatt||52366,34978
+giswil||52272,35240
+muotathal||52435,35182
+adelboden||52100,35379
+rumlang rumlang dorfkern||52370,34989
+langendorf||52087,35083
+wallisellen wallisellen west||52385,35001
+ibach||52401,35168
+lens||52069,35463
+morschwil||52617,34980
+la neuveville||51971,35146
+saxon||51993,35516
+balerna||52502,35638
+savigny||51870,35360
+magden||52170,34956
+uetikon||52411,35065
+poschiavo||52794,35446
+eschlikon||52490,34983
+confignon||51690,35507
+muhen||52238,35035
+tagerwilen||52539,34903
+schanis||52513,35107
+butschwil||52520,35025
+leuk||52121,35449
+tavannes||51999,35083
+sulgen||52552,34952
+zurich kreis 10 rutihof||52355,35003
+pieterlen||52038,35101
+schoftland||52236,35048
+schmerikon||52486,35081
+bassecourt||52012,35034
+dagmersellen||52218,35085
+rheineck||52664,34982
+vouvry||51914,35441
+entlebuch||52240,35174
+luterbach||52107,35085
+richterswil richterswil dorfkern||52418,35090
+seengen||52280,35040
+uitikon||52349,35022
+elgg||52463,34969
+walchwil||52366,35131
+hausen am albis hausen dorf||52370,35073
+hegnau sunnebuel eich||52411,35012
+schupfen||52049,35158
+ayent||52058,35463
+breitenbach||52096,35006
+gachnang||52459,34952
+rafz||52373,34925
+schotz||52219,35104
+steckborn||52495,34899
+oberkirch||52254,35109
+kusnacht heslibach||52386,35045
+stein am rhein||52461,34902
+jonschwil||52524,34999
+beringen||52382,34887
+safenwil||52217,35041
+escholzmatt||52204,35208
+schindellegi||52420,35101
+prangins||51736,35418
+neftenbach dorf neftenbach||52407,34957
+samstagern||52412,35094
+randogne||52083,35452
+hermiswil||52077,35241
+stadt winterthur kreis 1 neuwiesen||52421,34967
+waldkirch||52580,34981
+willisau||52221,35123
+dottikon||52289,35016
+romanel sur lausanne||51835,35349
+bosingen||52008,35216
+turbenthal||52457,34994
+gipf oberfrick||52224,34969
+unterkulm||52254,35046
+vallorbe||51772,35289
+zurich kreis 1 rathaus||52374,35021
+st blaise||51941,35166
+courroux||52048,35025
+ruti westlicher dorfteil||52457,35068
+klingnau||52291,34934
+leysin||51948,35439
+wald||52476,35060
+erlen||52565,34948
+satigny||51677,35490
+beckenried||52354,35186
+murgenthal||52178,35062
+steinen||52392,35152
+tann||52458,35063
+chateau doex||51981,35386
+stadt winterthur kreis 1 heiligberg||52423,34970
+mollis||52520,35136
+givisiez||51980,35249
+zizers||52657,35199
+belmont sur lausanne||51855,35368
+bachenbulach||52374,34967
+turgi||52293,34971
+gams||52623,35089
+illnau||52423,35004
+embrach embrach dorfkern||52387,34966
+berg||52546,34936
+grosswangen||52236,35118
+mosnang||52512,35024
+egerkingen||52162,35042
+mattenbach kreis 7 gutschick||52431,34972
+seedorf||52031,35159
+nottwil||52260,35118
+oberburg||52119,35158
+selzach||52071,35089
+netstal||52516,35147
+brienz||52233,35272
+buttisholz||52248,35126
+stettlen||52090,35190
+hausen||52281,34983
+reichenburg||52494,35103
+beromunster||52276,35089
+ruti oberdorf||52463,35067
+obermeilen||52404,35064
+oberdiessbach||52116,35237
+subingen||52117,35092
+rohr||52209,35005
+niederhasli||52357,34976
+chavornay||51825,35293
+hedingen||52347,35051
+tafers||52005,35248
+trimmis||52656,35213
+vandoeuvres||51723,35487
+ins||51974,35170
+dietikon hofacker||52338,35010
+signau||52146,35205
+muralto||52445,35507
+hegnau dammboden grindel||52407,35014
+zweisimmen||52048,35353
+couvet||51842,35203
+grossaffoltern||52044,35146
+mettmenstetten||52351,35072
+cossonay||51807,35329
+wattenwil||52086,35266
+niederrohrdorf||52307,34999
+gommiswald||52507,35078
+monchaltorf||52422,35046
+gais||52626,35025
+zurich kreis 2 unter leimbach||52365,35036
+laupen||52011,35212
+chermignon den haut||52076,35461
+toss kreis 4 schlosstal||52417,34971
+schafisheim||52262,35019
+avenches||51956,35221
+batterkinden||52094,35119
+muhleberg||52017,35191
+grandson||51846,35250
+orsieres||51985,35565
+volketswil volketswil dorf||52414,35013
+quarten||52567,35129
+rickenbach bei wil||52514,34989
+wadenswil buelen||52407,35077
+anieres||51728,35465
+aubonne||51775,35377
+samedan||52742,35362
+lauperswil||52151,35187
+ennenda||52522,35159
+sementina||52498,35503
+horgen scheller stockerstrasse||52385,35064
+unterengstringen||52347,35003
+tuggen||52486,35090
+niederhelfenschwil||52552,34978
+chalais||52087,35469
+chardonne||51896,35385
+bonaduz||52611,35249
+lauterbrunnen||52197,35338
+glattbrugg||52379,34996
+zunzgen||52169,34989
+effretikon watt||52416,34998
+seen kreis 3 buelwiesen||52435,34974
+menznau||52233,35139
+chamoson||52006,35495
+dietikon vorstadt||52333,35006
+schenkon||52259,35100
+lenzerheide||52655,35285
+kusnacht goldbach||52384,35039
+wulflingen kreis 6 harti||52412,34963
+marstetten dorf||52519,34930
+schlieren spital||52342,35011
+glattfelden||52362,34944
+thusis||52622,35296
+au mittel dorf||52402,35073
+eggiwil||52165,35223
+wadenswil dorf wadenswil||52409,35079
+wulflingen kreis 6 lindenplatz||52415,34963
+kirchlindach||52060,35173
+fischingen||52491,35003
+schwanden||52519,35174
+adliswil adliswil stadtkern||52369,35045
+flims||52579,35239
+horgen oberdorf||52386,35067
+wetzikon unter wetzikon||52443,35043
+ringgenberg||52193,35294
+kloten rutlen||52386,34990
+stein||52209,34950
+villars sur ollon||51960,35457
+mullheim||52501,34926
+tauffelen||52000,35146
+orpund||52030,35116
+merenschwand||52327,35067
+st aubin sauges||51881,35216
+birmenstorf||52291,34984
+munsterlingen||52565,34914
+meisterschwanden||52286,35052
+ermatingen||52524,34898
+maienfeld||52648,35171
+rubigen||52096,35214
+staufen||52269,35016
+schiers||52691,35185
+benken||52502,35091
+russikon||52438,35010
+wolfhausen||52444,35068
+yvonand||51873,35254
+matzingen||52482,34960
+puidoux||51884,35375
+kusnacht itschnach||52389,35039
+novazzano||52495,35640
+lotzwil||52164,35095
+riva san vitale||52492,35616
+attalens||51903,35373
+pfungen||52401,34962
+seen kreis 3 ganzenbuhl||52434,34976
+camorino||52502,35510
+domdidier||51948,35227
+sankt niklaus||52168,35505
+elgg stadtchen und umgebung||52463,34971
+krauchthal||52102,35169
+monte carasso||52500,35501
+grimisuat||52051,35472
+ruderswil||52145,35179
+evilard||52011,35111
+sarmenstorf||52292,35046
+ilanz||52557,35264
+courrendlin||52048,35034
+nurensdorf||52403,34989
+unteriberg||52446,35147
+arosa||52688,35263
+ardon||52017,35492
+urnasch||52578,35043
+wilderswil||52184,35309
+untervaz||52648,35202
+montana||52080,35451
+montagnola||52477,35583
+claro||52506,35473
+reconvilier||52006,35077
+belfaux||51974,35245
+ballwil||52312,35110
+ebmatingen||52400,35030
+toffen||52081,35229
+horn||52628,34970
+lenk||52067,35392
+othmarsingen||52282,35009
+wallisellen rieden||52389,35002
+bonstetten||52352,35044
+erlinsbach||52224,35010
+founex||51720,35443
+udligenswil||52334,35136
+holstein||52158,35000
+oberdorf||52153,35012
+courtetelle||52033,35033
+kilchberg kilchberg dorfkern||52373,35042
+silenen||52409,35258
+penthalaz||51813,35331
+nebikon||52216,35094
+kloten holberg||52382,34990
+wimmis||52122,35304
+bonigen||52193,35300
+hettlingen||52418,34949
+wiedlisbach||52124,35070
+riddes||52007,35507
+mogelsberg||52538,35025
+wetzikon robenhausen||52441,35037
+eggersriet||52630,34992
+stadt winterthur kreis 1 tossfeld||52421,34971
+pfeffingen||52108,34985
+saignelegier||51943,35068
+leytron||52002,35501
+wilchingen||52352,34899
+disentis||52459,35293
+waltenschwil||52305,35036
+lucens||51900,35291
+troinex||51708,35511
+scuol||52861,35255
+hagglingen||52292,35014
+bulach seematt||52374,34961
+mattenbach kreis 7 endliker||52430,34973
+geuensee||52252,35091
+hitzkirch||52296,35081
+feuerthalen||52401,34890
+inwil||52319,35122
+puplinge||51731,35492
+zwingen||52092,34993
+castel san pietro||52502,35631
+broc||51972,35333
+gattikon||52375,35056
+kaisten||52234,34951
+deitingen||52116,35085
+affeltrangen||52509,34957
+ueberstorf||52031,35227
+chexbres||51883,35383
+seen kreis 3 oberseen||52437,34975
+coppet||51720,35449
+walzenhausen||52668,34989
+dietikon almend||52331,35007
+courgenay||51979,35007
+fallanden||52400,35021
+rothenthurm||52410,35130
+wynigen||52130,35129
+hohenrain||52311,35099
+felsberg||52632,35235
+wolfenschiessen||52332,35212
+cernier||51917,35149
+tann tann dorfkern||52458,35064
+wolfwil||52166,35063
+obergosgen||52209,35023
+gontenschwil||52262,35062
+bubikon||52449,35064
+malans||52660,35180
+pfaffnau||52194,35080
+worben||52026,35131
+wigoltingen||52509,34928
+thierachern||52104,35273
+ottenbach||52335,35057
+grone||52072,35475
+pfaffikon irgenhausen||52442,35025
+diemtigen||52101,35315
+seftigen||52094,35259
+illnau unter illnau||52424,35006
+bilten||52507,35111
+riggisberg||52078,35250
+verbier||52007,35536
+laufenburg||52240,34943
+hallau||52350,34887
+fluelen||52396,35211
+caux||51927,35403
+aeschi b spiez||52138,35311
+lauffohr brugg||52286,34967
+hindelbank||52095,35155
+madiswil||52166,35105
+affoltern unterdorf||52348,35057
+sonnhalde||52350,34987
+gersau||52368,35175
+koppigen||52113,35119
+wadenswil untermosen fuhr||52406,35080
+weisslingen||52436,34997
+bas vully||51976,35188
+oberrieden berg||52381,35060
+dietikon kreuzacker||52334,35009
+buron||52248,35086
+ruthi||52650,35052
+lichtensteig||52524,35040
+wangen an der aare||52126,35078
+zell||52201,35117
+kloten geissberg||52386,34987
+nunningen||52117,35012
+plaffeien||52024,35277
+st leonard||52060,35475
+fluhli||52227,35220
+benglen||52399,35025
+endingen||52303,34953
+rueggisberg||52066,35245
+oberurnen||52516,35126
+gunzwil||52272,35087
+eiken||52219,34954
+lungern||52267,35260
+arzier||51724,35392
+malleray||52020,35075
+neunkirch||52361,34890
+werthenstein||52251,35150
+cadenazzo||52485,35515
+raron||52167,35451
+riaz||51962,35318
+thalwil see||52380,35053
+zurich kreis 2 mittel leimbach||52365,35040
+altnau||52573,34923
+romerswil||52290,35104
+hildisrieden||52285,35111
+bottighofen||52558,34912
+oberlunkhofen||52331,35045
+schlieren engstingerquartier||52345,35008
+canobbio||52491,35562
+pontresina||52750,35377
+busserach||52095,35011
+bulach gstuckt||52375,34958
+binzikon||52433,35060
+alterswil||52016,35256
+sankt antoni||52017,35245
+kollbrunn||52440,34985
+zurich kreis 5 escher wyss||52365,35013
+cevio||52390,35450
+oberwinterthur kreis 2 zinzikon||52432,34960
+urdorf bodenfeld||52340,35014
+pfyn||52487,34928
+vuadens||51949,35329
+gorgier||51883,35213
+brissago||52420,35528
+wadenswil leihof muhlebach||52409,35081
+oberegg||52653,34999
+walkringen||52117,35194
+st cergue||51710,35397
+acquarossa||52484,35394
+sankt gallenkappel||52490,35073
+meinier||51732,35477
+otelfingen||52331,34984
+oberbuchsiten||52158,35045
+oberrieden mitte||52383,35061
+ormalingen||52187,34981
+ettiswil||52227,35111
+rorbas||52382,34955
+uerikon||52433,35076
+cully||51869,35380
+bioggio||52475,35571
+killwangen||52320,34996
+glattbrugg rohr platten balsberg||52380,34994
+rehetobel||52634,34998
+grellingen||52108,34992
+uster gschwader||52421,35025
+biglen||52118,35203
+affoltern oberdorf||52349,35059
+effretikon rappenhalde bannhalde||52416,34999
+weiningen||52343,35001
+roschenz||52078,34999
+thalwil nord||52377,35051
+itingen||52163,34982
+vicques||52059,35030
+dallenwil||52330,35203
+andwil||52576,34993
+schinznach dorf||52261,34990
+bevilard||52023,35076
+la sarraz||51809,35311
+kunten||52314,35014
+martigny combe||51959,35545
+erlenbach im simmental||52098,35311
+comano||52488,35562
+hasle||52237,35182
+schleitheim||52356,34866
+waldstatt||52579,35027
+knutwil||52243,35091
+vionnaz||51917,35451
+charmey||51990,35327
+erlenbach links des dorfbachs oberhalb bahnlinie||52389,35050
+corminboeuf||51974,35250
+corsier||51729,35471
+ruschegg||52053,35262
+alle||51981,34999
+affoltern hasenbuel||52348,35061
+pfaffhausen||52395,35024
+jonen||52331,35051
+danikon||52335,34990
+kloten kloten zentrum||52385,34988
+uttigen||52105,35256
+laupersdorf||52126,35045
+teufenthal||52255,35038
+stadt winterthur kreis 1 altstadt||52425,34968
+vordemwald||52195,35060
+dombresson||51933,35143
+wauwil||52228,35097
+chezard st martin||51926,35146
+koblenz||52288,34923
+wiesendangen wiesendangen dorf||52442,34959
+fontainemelon||51913,35150
+gruyeres||51967,35342
+cazis||52620,35287
+diegten||52170,35003
+sorengo||52483,35577
+guggisberg||52036,35267
+eich||52269,35111
+trogen||52629,35006
+le noirmont||51933,35081
+freienstein||52385,34954
+fraubrunnen||52091,35137
+vernayaz||51955,35521
+buhler||52618,35020
+saas fee||52202,35533
+wynau||52171,35068
+auw||52324,35087
+tagelswangen||52409,34996
+gunzgen||52175,35044
+binz||52396,35027
+saillon||51997,35508
+sattel||52399,35139
+cadro||52496,35558
+schwarzenberg||52270,35166
+kloten freienberg chanzler chlini chaseren||52384,34982
+dallikon dallikon dorf||52344,34993
+melide||52485,35594
+riedholz||52102,35078
+grolley||51964,35240
+henggart||52412,34942
+arch||52064,35105
+kusnacht dorf||52384,35043
+sellenburen||52356,35032
+marsens||51961,35312
+heimiswil||52130,35145
+thalwil berg||52377,35053
+marthalen||52404,34915
+giffers||52002,35269
+grut||52440,35045
+nanikon||52414,35021
+airolo||52392,35364
+evolene||52082,35530
+cornaux||51950,35156
+amden||52540,35112
+chippis||52094,35464
+brutten||52410,34979
+auvernier||51911,35183
+adliswil hundli zopf||52366,35043
+glattbrugg wydacker bettacker lattenwiesen||52380,34997
+kallnach||52010,35164
+oberwinterthur kreis 2 hegi||52436,34965
+magadino||52460,35517
+arisdorf||52157,34963
+wadenswil boller giessen||52412,35082
+zaziwil||52128,35213
+tesserete||52490,35549
+trubschachen||52179,35204
+luchsingen||52510,35186
+lodrino||52494,35456
+fulenbach||52175,35062
+wagenhausen||52458,34902
+ligornetto||52487,35631
+cugy||51914,35248
+froideville||51856,35334
+schwellbrunn||52569,35029
+attinghausen||52397,35229
+faido||52445,35385
+reigoldswil||52135,35010
+eschenz||52465,34907
+courfaivre||52023,35036
+ersigen||52110,35134
+trub||52189,35196
+corgemont||51985,35093
+hittnau hittnau dorf||52451,35024
+genolier||51727,35401
+buchholterberg||52132,35248
+vitznau||52357,35168
+adliswil sood||52368,35042
+brislach||52095,35002
+uttwil||52595,34933
+bach||52426,35089
+oberengstringen sonnenberg||52350,35004
+lutisburg||52523,35011
+stadt winterthur kreis 1 bruhlberg||52420,34969
+toss kreis 4 vorder dattnau||52416,34976
+villnachern||52267,34980
+dachsen||52394,34900
+erlenbach rechts des dorfbachs oberhalb bahnlinie||52390,35047
+montagny||51837,35257
+melchnau||52181,35098
+embrach kellersacker||52387,34962
+les geneveys sur coffrane||51903,35166
+gimel||51752,35372
+krummenau||52547,35072
+boltigen||52053,35323
+hochfelden||52365,34959
+visperterminen||52195,35472
+oberbipp||52129,35066
+wettswil ausser dorf||52355,35037
+steinmaur||52348,34969
+boniswil||52275,35043
+neerach||52353,34964
+bulach soliganter||52373,34957
+uster nossikon||52424,35033
+biere||51759,35360
+leukerbad||52119,35424
+mumpf||52200,34949
+jongny||51900,35384
+seuzach seuzach dorf||52427,34953
+vex||52055,35491
+niederburen||52557,34982
+eriswil||52181,35141
+bowil||52138,35216
+seltisberg||52145,34983
+adliswil oberleimbach||52365,35042
+gockhausen||52389,35017
+wadenswil hangenmoos||52403,35077
+homburg||52502,34913
+gonten||52596,35039
+oberglatt oberglatt dorfkern||52366,34978
+la roche||51983,35296
+weesen||52527,35118
+egliswil||52274,35030
+elsau raterschen||52444,34967
+luthern||52199,35149
+kloten horainli||52384,34987
+dubendorf vogelquartier||52392,35011
+attiswil||52115,35072
+kloten balsberg||52382,34992
+wila||52457,35001
+rohrbach||52170,35117
+gampel||52151,35449
+dietlikon eichwiesen||52395,35001
+wahlen||52088,35008
+villigen||52282,34957
+huttwilen||52465,34924
+lyssach||52106,35146
+veltheim||52263,34994
+altishofen||52214,35091
+grachen||52177,35498
+jussy||51741,35482
+sankt stephan||52054,35372
+paudex||51852,35373
+cadempino||52482,35561
+treyvaux||51983,35283
+breil||52517,35266
+pery||52014,35093
+rodersdorf||52072,34976
+waldenburg||52153,35016
+guttingen||52580,34925
+muntschemier||51985,35174
+oberglatt bahnhofquartier||52365,34980
+heremence||52057,35504
+dardagny||51665,35498
+andelfingen||52411,34929
+court||52038,35075
+schinznach bad||52269,34989
+sales||51937,35321
+avry sur matran||51963,35259
+begnins||51735,35399
+seeberg||52129,35109
+hadlikon||52460,35055
+oberhelfenschwil||52531,35027
+ramsen||52447,34882
+perroy||51765,35389
+linden||52133,35235
+schonenbuch||52085,34952
+baretswil||52460,35035
+aristau||52323,35055
+dietikon guggenbuhl||52336,35009
+bellmund||52013,35128
+ferenbalm||52003,35193
+boncourt||51948,34970
+uerkheim||52229,35049
+zurich kreis 1 lindenhof||52372,35021
+kleinlutzel||52060,34999
+salmsach||52603,34946
+malvaglia||52495,35413
+fontenais||51967,35008
+leibstadt||52271,34932
+dubendorf kunklerstrasse||52396,35009
+adliswil sonnenberg||52367,35046
+matzendorf||52119,35049
+frauenkappelen||52038,35191
+les ponts de martel||51870,35174
+schachen||52353,35040
+opfikon||52382,34996
+les breuleux||51947,35087
+laufelfingen||52182,35011
+oberengstringen zentrum||52351,35006
+oberruti||52332,35105
+urdorf moos||52341,35013
+muhlethurnen||52086,35248
+unterlunkhofen||52328,35041
+mesocco||52565,35418
+affoltern sonnenberg||52350,35058
+eichberg||52648,35032
+andermatt||52387,35321
+rhazuns||52610,35254
+thalwil sud||52380,35056
+hochwald||52123,34987
+laax||52572,35252
+wadenswil eichweid||52410,35083
+wyssachen||52175,35141
+au unter dorf||52398,35072
+sulz||52441,34952
+trun||52496,35277
+grusch||52680,35181
+celerina||52738,35370
+schlieren boden||52349,35010
+salgesch||52103,35451
+travers||51854,35197
+stalden||52187,35483
+emmetten||52365,35190
+wulflingen kreis 6 niederfeld||52411,34964
+dorf||52427,35075
+praroman||51994,35274
+wildhaus||52598,35089
+flurlingen||52397,34892
+muhlehalde||52371,35057
+wikon||52213,35065
+radelfingen||52020,35164
+dietikon schonenwerd||52340,35010
+haggenschwil||52596,34970
+richterswil dorfkern||52418,35088
+churwalden||52651,35261
+schlieren freiestrasse||52345,35011
+liesberg||52063,35007
+zuoz||52767,35334
+palezieux||51900,35358
+sankt peterzell||52549,35043
+schlieren zentrum||52347,35010
+varen||52113,35448
+esslingen||52420,35057
+cugnasco||52477,35506
+apples||51786,35354
+mauensee||52241,35104
+glovelier||52002,35036
+oron la ville||51896,35347
+meinisberg||52041,35107
+champery||51908,35506
+lumino||52518,35484
+bettingen||52129,34939
+beatenberg||52165,35295
+arzo||52484,35626
+gutenswil||52422,35016
+durrenasch||52266,35042
+buttwil||52309,35063
+seen kreis 3 waldegg||52432,34975
+orvin||52004,35107
+haag rheintal||52636,35087
+welschenrohr||52091,35058
+thundorf||52490,34949
+nanikon nanikon dorfkern||52415,35021
+mannedorf ausserfeld||52418,35072
+les brenets||51862,35145
+lavertezzo||52455,35472
+leuzigen||52072,35101
+courtelary||51965,35100
+langnau vitaquartier||52372,35053
+tamins||52613,35242
+baltschieder||52185,35452
+charrat||51981,35526
+blumenstein||52089,35277
+luzein||52711,35205
+kloten spitz||52385,34991
+brusio||52812,35472
+niederglatt niederglatt dorfkern||52361,34972
+kilchberg bachler stocken||52372,35039
+obfelden toussen||52342,35064
+ganterschwil||52526,35017
+zurich kreis 11 schwandenholz||52367,34999
+seglingen||52367,34938
+zurich kreis 12 auzelg||52381,35003
+uhwiesen||52399,34898
+richterswil burghalde||52414,35087
+greifensee pfisterholzli||52414,35024
+melano||52496,35607
+jenaz||52698,35202
+schlieren kamp||52346,35012
+meierskappel||52345,35122
+salvan||51950,35529
+oberengstringen rauchacher||52349,35005
+adliswil tal||52371,35045
+tanay||51897,35438
+lohningen||52376,34885
+kandersteg||52131,35377
+gryon||51961,35466
+regensdorf feldblumen riedthofstrasse||52352,34994
+effretikon rikon||52413,34996
+muolen||52590,34959
+saas grund||52205,35527
+kriegstetten||52111,35101
+grand savagnier||51932,35152
+hofstetten||52363,34977
+rue||51895,35327
+erlach||51971,35155
+hinteregg||52412,35047
+kindhausen kindhausen dorf||52412,35006
+heitenried||52028,35243
+le vaud||51732,35384
+les bois||51918,35100
+obfelden oberlunnern||52338,35066
+aire la ville||51679,35500
+oberschrot||52023,35278
+kleinandelfingen||52412,34927
+villaz st pierre||51932,35286
+trelex||51724,35409
+regensdorf obstgarten||52352,34998
+zurich kreis 1 city||52371,35020
+wegenstetten||52203,34969
+linthal||52499,35205
+schwerzenbach blatten||52403,35016
+knonau||52351,35081
+monchaltorf dorf||52423,35048
+grossacker opfikon||52383,34998
+kappelen||52019,35148
+elsau raterschen raterschen||52443,34968
+pura||52464,35582
+trachselwald||52149,35166
+neudorf||52280,35100
+birchwil||52399,34987
+stetten||52406,34869
+greifensee mullerwis seilerwis||52412,35021
+wittnau||52215,34976
+gravesano||52477,35559
+mezieres||51924,35303
+dubendorf wasserfurren||52391,35012
+staffelbach||52234,35057
+rechthalten||52011,35267
+burgistein||52083,35260
+courgevaux||51976,35211
+zernez||52804,35295
+langenbruck||52158,35030
+stettfurt||52487,34957
+hori||52364,34965
+tegerfelden||52303,34944
+uetikon grossdorf||52410,35064
+kollbrunn kollbrunn dorfkern||52437,34985
+regensdorf hofacher geeren||52351,34995
+durrenroth||52164,35136
+bariswil||52091,35165
+kusnacht schiedhalden||52386,35041
+durnten||52456,35059
+langrickenbach||52569,34930
+bottens||51850,35328
+bauma||52466,35022
+turtmann||52139,35456
+schwerzenbach chimli||52405,35015
+messen||52068,35135
+dubendorf sonnenberg||52398,35011
+seuzach dorf breite weid||52426,34954
+goldingen||52489,35065
+kloten hostrass||52387,34988
+verscio||52426,35502
+urdorf oberurdorf||52340,35017
+vorderthal||52473,35123
+vals platz||52550,35328
+ependes||51985,35273
+buus||52184,34965
+fiesch||52260,35416
+himmelried||52111,35000
+evionnaz||51951,35504
+bodio||52475,35424
+silvaplana||52721,35392
+chancy||51659,35516
+wolflinswil||52222,34984
+scharans||52628,35287
+pampigny||51786,35343
+densburen||52237,34987
+schwaderloch||52262,34933
+bavois||51824,35301
+haslen||52602,35022
+st livres||51774,35372
+pailly||51854,35294
+darligen||52169,35310
+ballens||51770,35353
+saubraz||51758,35369
+grancy||51796,35338
+gottlieben||52537,34901
+mollens||51768,35344
+tiefencastel||52661,35311
+sottens||51873,35313
+bauen||52383,35199
+hinterrhein||52556,35362
+arvigo||52531,35455
+buseno||52530,35466
+cauco||52534,35442
+santa maria in calanca||52540,35471
+promontogno||52655,35440
+la punt chamues ch||52756,35343
+ostermundigen||52081,35190
+landquart||52657,35193
+st legier la chiesaz||51909,35387
+labbaye||51755,35315
+diessenhofen||52430,34890
+rottenschwil||52323,35044
+munchenwiler||51979,35208
+veyras||52093,35455
+kanerkinden||52177,35004
+st saphorin||51888,35386
+cuarnens||51788,35325
+bunzen||52312,35046
+biberstein||52246,35002
+braggio||52534,35455
+st george||51739,35370
+berolle||51760,35352
+mauraz||51784,35333
+chavannes le veyron||51792,35332
+la chaux||51798,35328
+chevilly||51799,35318
+moiry||51793,35315
+ferreyres||51801,35311
+orny||51813,35308
+pompaples||51808,35308
+penthereaz||51834,35302
+vuarrens||51847,35300
+rueyres||51859,35297
+tagertschi||52107,35223
+kirchleerau||52241,35060
+matran||51972,35260
+oberhof||52223,34989
+besenburen||52318,35044
+tenniken||52170,34994
+gansingen||52260,34950
+vuisternens devant romont||51925,35313
+wettswil||52354,35035
+oberkulm||52256,35050
+savosa||52484,35569
+aeugst am albis||52357,35064
+pont la ville||51975,35295
+servion||51883,35347
+cheserex||51715,35416
+hohentannen||52563,34964
+valeyres sous montagny||51836,35255
+bedigliora||52456,35575
+uebeschi||52099,35279
+kleinbosingen||52001,35216
+niedermuhlern||52074,35230
+cheseaux noreaz||51853,35261
+rochefort||51891,35182
+corcelles le jorat||51873,35332
+ruegsau||52132,35163
+auswil||52176,35117
+rumligen||52082,35242
+donat||52619,35323
+surpierre||51905,35276
+oberhunigen||52127,35221
+les clees||51795,35281
+busswil bei melchnau||52176,35097
+walliswil bei niederbipp||52136,35076
+ruti bei lyssach||52105,35149

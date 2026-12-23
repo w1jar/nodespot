@@ -1,0 +1,336 @@
+24798,45851
+guatemala city||24857,45888
+mixco||24831,45891
+villa nueva||24837,45921
+petapa||24844,45928
+san juan sacatepequez||24821,45866
+quetzaltenango||24578,45832
+villa canales||24852,45933
+escuintla||24782,45986
+chinautla||24861,45870
+chimaltenango||24772,45882
+chichicastenango||24691,45801
+huehuetenango||24591,45693
+amatitlan||24824,45935
+totonicapan||24622,45810
+santa catarina pinula||24861,45908
+santa lucia cotzumalguapa||24716,45976
+puerto barrios||25390,45575
+san francisco el alto||24599,45801
+coban||24897,45649
+san jose pinula||24885,45915
+san pedro ayampuc||24874,45848
+jalapa||25003,45890
+coatepeque||24482,45870
+solola||24671,45850
+mazatenango||24582,45919
+chiquimula||25126,45842
+san pedro sacatepequez||24511,45794
+salama||24912,45755
+antigua guatemala||24796,45911
+retalhuleu||24534,45918
+zacapa||25130,45793
+jutiapa||25029,45988
+jacaltenango||24525,45593
+santiago atitlan||24659,45889
+momostenango||24609,45772
+palin||24807,45956
+san benito||25023,45231
+barberena||24900,45984
+ciudad vieja||24788,45922
+ostuncalco||24550,45823
+fraijanes||24878,45938
+nahuala||24634,45830
+cantel||24596,45839
+panzos||25100,45670
+san marcos||24502,45795
+santiago sacatepequez||24812,45890
+la gomera||24707,46048
+santa cruz del quiche||24681,45776
+nebaj||24681,45668
+tecpan guatemala||24724,45853
+sumpango||24796,45887
+comalapa||24753,45859
+esquipulas||25180,45910
+flores||25028,45229
+chicacao||24632,45916
+san pablo jocopilas||24597,45903
+comitancillo||24514,45759
+san cristobal verapaz||24843,45671
+gualan||25179,45751
+nuevo san carlos||24529,45902
+colomba||24519,45869
+morales||25322,45649
+patzun||24718,45876
+puerto san jose||24772,46093
+san andres itzapa||24766,45893
+palencia||24901,45881
+tiquisate||24622,45991
+san lucas sacatepequez||24818,45897
+jocotenango||24795,45906
+alotenango||24777,45933
+poptun||25162,45401
+chisec||24920,45551
+patzicia||24743,45891
+cuilapa||24917,45993
+la esperanza||24566,45822
+sanarate||24945,45846
+el estor||25186,45632
+el tejar||24780,45886
+asuncion mita||25080,45976
+santa maria de jesus||24803,45930
+el palmar||24562,45885
+malacatan||24428,45810
+san sebastian||24542,45911
+santa catarina ixtahuacan||24623,45843
+san lucas toliman||24682,45901
+livingston||25347,45546
+patulul||24678,45951
+barillas||24634,45553
+san francisco zapotitlan||24577,45903
+san miguel chicaj||24890,45758
+san pablo||24443,45804
+guastatoya||24981,45827
+san pedro carcha||24914,45647
+san mateo ixtatan||24589,45545
+joyabaj||24777,45787
+santa lucia milpas altas||24812,45907
+santa barbara||24659,45947
+panajachel||24679,45859
+chiquimulilla||24893,46048
+san andres xecul||24588,45812
+el quetzal||24495,45851
+sacapulas||24697,45702
+flores costa cuca||24482,45891
+salcaja||24595,45820
+cabrican||24542,45763
+san juan chamelco||24908,45663
+almolonga||24585,45838
+chajul||24712,45645
+atescatempa||25072,46022
+melchor de mencos||25235,45188
+ciudad tecun uman||24405,45878
+nueva concepcion||24639,46015
+san juan cotzal||24713,45660
+san antonio suchitepequez||24607,45917
+soloma||24603,45595
+cuyotenango||24563,45917
+santa catarina mita||25071,45942
+rabinal||24863,45760
+dolores||25162,45349
+jalpatagua||24997,46033
+pastores||24790,45901
+monjas||25037,45929
+san agustin acasaguastlan||25009,45799
+san luis jilotepeque||25076,45886
+oratorio||24951,46007
+nueva santa rosa||24923,45963
+masagua||24764,46014
+zunil||24588,45847
+huitan||24545,45771
+san martin jilotepeque||24780,45848
+cubulco||24825,45755
+san pedro la laguna||24647,45873
+parramos||24777,45897
+santa ana||25046,45265
+ocos||24391,45926
+zaragoza||24753,45886
+zacualpa||24756,45777
+san cristobal cucho||24505,45812
+sayaxche||24948,45345
+tactic||24902,45692
+samayac||24594,45905
+casillas||24932,45952
+yepocapa||24735,45928
+estanzuela||25119,45786
+concepcion huista||24537,45605
+san felipe||24557,45893
+santo domingo xenacoj||24806,45877
+san raimundo||24835,45853
+la libertad||24968,45268
+chiantla||24595,45683
+san miguel duenas||24778,45922
+cunen||24715,45688
+pajapita||24435,45865
+moyuta||24978,46061
+nuevo progreso||24467,45845
+san jeronimo||24933,45768
+concepcion chiquirichapa||24549,45827
+san luis ixcan||24696,45558
+santa cruz balanya||24745,45875
+san antonio aguas calientes||24783,45915
+san antonio la paz||24921,45854
+champerico||24469,45988
+rio bravo||24634,45957
+el tumbador||24463,45824
+san miguel siguila||24552,45815
+mataquescuintla||24949,45920
+chahal guatemala||25110,45557
+el progreso||25042,45972
+san andres||25023,45217
+san vicente pacaya||24823,45953
+chuarrancho||24857,45837
+santo tomas la union||24608,45891
+guazacapan||24884,46051
+acatenango||24738,45913
+santa maria chiquimula||24631,45776
+san carlos sija||24570,45789
+san luis||25155,45439
+taxisco||24870,46053
+tacana||24426,45716
+teculutan||25078,45788
+san jose acatempa||24965,45996
+santo domingo suchitepequez||24588,45935
+san bartolome milpas altas||24812,45898
+santa cruz naranjo||24897,45961
+san pablo la laguna||24647,45865
+el asintal||24520,45901
+rio hondo||25115,45772
+san jose poaquil||24747,45837
+santa rosa de lima||24918,45961
+santa cruz verapaz||24881,45677
+san antonio huista||24508,45598
+senahu||25046,45670
+magdalena milpas altas||24813,45915
+aguacatan||24636,45686
+san mateo||24558,45826
+san bernardino||24595,45916
+la democracia||24737,46006
+purulha||24935,45717
+santa clara la laguna||24638,45867
+ipala||25106,45894
+san andres villa seca||24560,45906
+usumatlan||25060,45799
+jocotan||25169,45836
+santa eulalia||24595,45574
+san jose del golfo||24897,45853
+la reforma||24494,45842
+tucuru||24967,45700
+uspantan||24758,45685
+cabanas||25056,45804
+cahabon||25051,45622
+san juan la laguna||24643,45873
+jerez||25069,46046
+san martin zapotitlan||24554,45898
+tajumulco||24466,45761
+san rafael pie de la cuesta||24468,45805
+el jicaro||25028,45809
+pueblo nuevo vinas||24868,46007
+san cristobal totonicapan||24600,45809
+quezaltepeque||25155,45890
+san gabriel||24581,45925
+iztapa||24803,46091
+san francisco||25019,45265
+pochuta||24697,45916
+sansare||24968,45858
+genova||24491,45895
+ixtahuacan||24509,45665
+la union||25197,45795
+san miguel ixtahuacan||24514,45706
+san martin sacatepequez||24544,45835
+santa maria ixhuatan||24924,46017
+san antonio palopo||24690,45873
+san pedro necta||24510,45643
+los amates||25251,45711
+conguaco||24991,46059
+san pedro pinula||25042,45881
+concepcion||24681,45847
+todos santos cuchumatan||24554,45639
+santa catarina barahona||24782,45914
+pueblo nuevo||24572,45886
+catarina||24423,45827
+yupiltepeque||25058,46015
+santiago chimaltenango||24529,45648
+santa catarina palopo||24685,45864
+cajola||24551,45807
+guanagazapa||24821,46007
+agua blanca||25097,45929
+san miguel acatan||24556,45582
+zunilito||24581,45896
+huite||25079,45806
+santa cruz mulua||24549,45905
+chinique||24715,45773
+san marcos la laguna||24650,45864
+san juan bautista||24672,45951
+tejutla||24498,45750
+san manuel chaparron||25065,45924
+san andres semetabaj||24685,45858
+san rafael las flores||24950,45935
+morazan||24960,45804
+san juan ixcoy||24598,45612
+nenton||24513,45554
+san jose el idolo||24605,45943
+chiche||24705,45782
+santa apolonia||24730,45845
+el chol||24864,45796
+san jose la arada||25115,45865
+pachalum||24816,45807
+ixchiguan||24463,45738
+quesada||24989,45994
+san juan tecuaco||24926,46048
+san cristobal acasaguastlan||25032,45809
+san lorenzo||24580,45933
+malacatancito||24584,45715
+chicaman||24778,45685
+san miguel panan||24620,45920
+san antonio ilotenango||24658,45769
+lanquin||25009,45622
+santa ana huista||24494,45589
+san andres sajcabaja||24738,45734
+el adelanto||25048,46023
+san juan atitan||24549,45661
+el rodeo||24451,45809
+pasaco||24943,46078
+cuilco||24459,45668
+canilla||24763,45737
+palestina de los altos||24529,45804
+olopa||25181,45873
+colotenango||24524,45668
+san antonio sacatepequez||24519,45796
+sibinal||24431,45742
+san juan ermita||25158,45853
+san bartolome jocotenango||24701,45730
+zapotitlan||25048,46032
+camotan||25174,45837
+esquipulas palo gordo||24493,45802
+san rafael petzal||24538,45668
+san jacinto||25138,45878
+comapa||25024,46040
+santa maria visitacion||24637,45866
+santa cruz la laguna||24665,45858
+santa lucia la reforma||24657,45748
+san sebastian huehuetenango||24551,45673
+santa lucia utatlan||24648,45851
+concepcion las minas||25151,45922
+san bartolo||24596,45761
+san jose ojetenan||24454,45723
+san jose||25028,45212
+sibilia||24549,45787
+concepcion tutuapa||24488,45716
+san francisco la union||24572,45807
+san rafael la independencia||24573,45583
+san pedro jocopilas||24680,45758
+tamahu||24934,45696
+patzite||24664,45795
+granados||24855,45809
+san jose chacaya||24662,45851
+rio blanco||24532,45774
+san sebastian coatan||24566,45573
+tectitan||24428,45697
+sipacapa||24546,45724
+san diego||25062,45845
+san gaspar ixchil||24521,45673
+union||24507,45519
+siquinala||24731,45984
+san jose ojetenam||24452,45717
+san jorge||25114,45806
+san carlos alzatate||24983,45929
+raxruha||24991,45535
+playa grande||24796,45516
+olintepeque||24579,45818
+la tinta||25032,45694
+la blanca||24405,45906
+el chal||25096,45311
+san juan ostuncalco||24531,45821
+la maquina||24565,45985
+fray bartolome de las casas||25039,45553

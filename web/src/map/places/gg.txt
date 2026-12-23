@@ -1,0 +1,9 @@
+49296,34147
+st peter port||49296,34147
+torteval||49264,34158
+st sampson||49299,34136
+st anne||49387,34037
+st saviour||49268,34148
+castel||49278,34143
+st andrew||49283,34153
+st martin||49290,34156

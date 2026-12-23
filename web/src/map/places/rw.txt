@@ -1,0 +1,15 @@
+58302,50552
+kigali||58350,50542
+butare||58261,50722
+gitarama||58266,50576
+musanze||58232,50417
+gisenyi||58127,50473
+byumba||58352,50438
+cyangugu||58030,50690
+kibuye||58152,50572
+rwamagana||58454,50541
+kibungo||58484,50600
+nzega||58210,50689
+eglise catholique centrale giko||58279,50538
+gikongoro||58215,50685
+nyanza||58264,50653

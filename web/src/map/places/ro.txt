@@ -1,0 +1,3828 @@
+57040,35730
+bucharest||57252,36194
+bucuresti||57252,36194
+sector 3||57269,36198
+sector 6||57227,36193
+sector 2||57259,36186
+iasi||57667,35105
+cluj napoca||56556,35267
+timisoara||55896,35674
+craiova||56611,36239
+constanta||57954,36292
+galati||57792,35800
+sector 4||57256,36216
+brasov||57113,35716
+sector 5||57242,36212
+ploiesti||57227,35992
+sector 1||57236,36171
+braila||57771,35866
+oradea||56088,35154
+bacau||57476,35348
+arad||55921,35503
+pitesti||56907,36031
+sibiu||56708,35656
+targu mures||56822,35358
+baia mare||56547,34903
+buzau||57454,35914
+botosani||57407,34865
+satu mare||56351,34845
+ramnicu valcea||56769,35933
+suceava||57292,34913
+piatra neamt||57315,35207
+drobeta turnu severin||56292,36119
+targu jiu||56468,35953
+tulcea||58001,35902
+targoviste||57071,36002
+bistrita||56806,35118
+resita||56080,35854
+slatina||56769,36194
+focsani||57551,35696
+vaslui||57704,35321
+hunedoara||56361,35676
+giurgiu||57212,36406
+roman||57480,35205
+barlad||57686,35483
+deva||56361,35623
+alba iulia||56551,35550
+zalau||56403,35091
+sfantu gheorghe||57162,35629
+turda||56606,35348
+medias||56764,35509
+slobozia||57601,36143
+alexandria||57037,36368
+pascani||57423,35072
+petrosani||56491,35808
+medgidia||57856,36265
+lugoj||56084,35700
+campina||57149,35923
+miercurea ciuc||57167,35436
+tecuci||57621,35636
+sighetu marmatiei||56635,34790
+mangalia||57940,36439
+ramnicu sarat||57514,35821
+dej||56630,35111
+odorheiu secuiesc||57028,35456
+reghin sat||56866,35261
+sighisoara||56887,35487
+caracal||56764,36317
+navodari||57944,36239
+fetesti||57731,36213
+curtea de arges||56854,35920
+dorohoi||57333,34782
+fagaras||56935,35636
+lupeni||56455,35831
+voluntari||57270,36172
+sacele||57142,35729
+falticeni||57306,34989
+husi||57794,35305
+mioveni||56928,35989
+vulcan||56463,35821
+turnu magurele||56908,36460
+tarnaveni||56749,35443
+aiud||56589,35452
+caransebes||56171,35808
+rosiorii de vede||56940,36317
+sebes||56547,35594
+borsa||56851,34904
+campia turzii||56634,35355
+oltenita||57398,36330
+petrila||56505,35795
+zarnesti||57033,35751
+cugir||56492,35641
+codlea||57069,35696
+moinesti||57358,35385
+radauti||57199,34824
+fetesti gara||57729,36199
+gherla||56644,35159
+comanesti||57343,35407
+motru||56381,36050
+carei||56241,34893
+orastie||56444,35643
+buftea||57208,36144
+dragasani||56741,36110
+bals||56694,36226
+moreni||57123,35979
+targu neamt||57324,35091
+blaj||56643,35506
+targu secuiesc||57259,35576
+corabia||56806,36449
+baicoi||57181,35959
+gheorgheni||57111,35285
+campulung moldovenesc||57102,34954
+bailesti||56486,36356
+filiasi||56532,36149
+calafat||56370,36366
+cernavoda||57787,36230
+buhusi||57417,35288
+breaza||57130,35900
+salonta||56014,35254
+adjud||57546,35536
+ludus||56694,35382
+viseu de sus||56787,34879
+urziceni||57398,36084
+baia sprie||56581,34901
+bocsa||56030,35825
+pantelimon||57278,36188
+vatra dornei||57046,35030
+brad||56329,35523
+gura humorului||57194,34947
+simleu silvaniei||56333,35077
+mizil||57347,35966
+ocna mures||56625,35422
+popesti leordeni||57269,36213
+rasnov||57069,35742
+zimnicea||57046,36494
+cisnadie||56708,35689
+gaesti||57032,36084
+pucioasa||57065,35942
+darmanesti||57356,35429
+vicovu de sus||57134,34789
+avrig||56773,35689
+marghita||56204,35030
+simeria||56394,35636
+targu frumos||57500,35091
+dabuleni||56690,36439
+negresti oas||56509,34817
+valenii de munte||57231,35900
+moldova noua||56019,36075
+ovidiu||57934,36262
+comarnic||57120,35874
+targu ocna||57393,35464
+sannicolau mare||55731,35543
+stefanesti||56930,36025
+pecica||55852,35509
+chitila||57217,36165
+calan||56384,35683
+santana||55972,35436
+poiana mare||56407,36394
+scornicesti||56819,36142
+orsova||56221,36081
+oravita||56025,35960
+rovinari||56440,36005
+tandarei||57685,36110
+draganesti olt||56815,36298
+jilava||57244,36233
+sinaia||57097,35835
+darabani||57384,34685
+tomesti||57690,35125
+videle||57090,36254
+storesti||57463,34947
+urlati||57287,35979
+holboca||57694,35111
+bolintin vale||57155,36188
+matca||57648,35636
+strehaia||56444,36123
+otelu rosu||56213,35762
+sovata||56963,35342
+boldesti scaeni||57231,35959
+nehoiu||57306,35808
+belcesti||57523,35050
+harlau||57472,34995
+pechea||57722,35722
+ianca||57625,35920
+jibou||56460,35067
+lipova||56027,35540
+topoloveni||56968,36044
+dolhasca||57389,34995
+covasna||57273,35636
+liesti||57644,35729
+beclean||56718,35098
+murfatlar||57894,36291
+breaza de sus||57127,35894
+hateg||56375,35729
+jimbolia||55755,35659
+dofteana||57366,35449
+beius||56208,35308
+costesti||56912,36103
+agnita||56838,35590
+deleni||57468,34982
+vladimirescu||55945,35510
+bumbesti jiu||56500,35907
+calinesti||56958,36044
+seini||56468,34865
+nasaud||56778,35057
+valea calugareasca||57264,35986
+otopeni||57241,36149
+macin||57815,35877
+bucov||57245,35986
+alesd||56227,35145
+cormaia||56856,35023
+victoria||56862,35684
+valea lui mihai||56153,34961
+sabaoani||57463,35168
+filipestii de padure||57153,35973
+nicolae balcescu||57477,35389
+ciurea||57657,35152
+babadag||57977,36012
+titu||57093,36110
+harsova||57764,36096
+ineu||56067,35402
+negresti||57620,35240
+sascut||57528,35496
+mihail kogalniceanu||57906,36219
+uricani||56431,35840
+busteni||57093,35815
+homocea||57565,35523
+poienile de sub munte||56787,34837
+liteni||57278,34941
+munteni||57620,35603
+podu iloaiei||57574,35084
+cumpana||57935,36317
+modelu||57608,36286
+ivesti||57644,35702
+curtici||55917,35436
+budesti||57352,36271
+oituz||57394,35496
+cristuru secuiesc||56954,35463
+borcea||57708,36233
+cernica||57301,36201
+zorleni||57699,35469
+eforie sud||57958,36353
+marginea||57171,34837
+berca||57412,35861
+tasnad||56273,34975
+simian||56308,36124
+baraolt||57111,35546
+huedin||56403,35227
+magurele||57231,36226
+babeni||56731,35986
+iernut||56736,35395
+siret||57241,34782
+barcanesti||57236,36018
+branesti||57060,35959
+preutesti||57338,34989
+vadu pasii||57472,35907
+intorsura buzaului||57231,35702
+cobadin||57838,36330
+borlesti||57356,35267
+moisei||56817,34904
+puchenii mari||57245,36044
+lovrin||55770,35589
+marasesti||57565,35623
+panciu||57523,35616
+hotarele||57325,36295
+aricestii rahtivani||57176,35992
+bascov||56894,36012
+valu lui traian||57907,36298
+vanatori neamt||57310,35091
+anina||56071,35941
+roznov||57366,35240
+apahida||56597,35247
+salcea||57324,34906
+targu carbunesti||56532,35992
+dragalina||57588,36194
+joita||57182,36170
+vernesti||57426,35887
+pipirig||57241,35071
+milcovul||57569,35716
+recas||55972,35656
+calimanesti||56759,35881
+targsoru vechi||57199,36025
+turceni||56491,36097
+brazii de sus||57227,36025
+milisauti||57222,34851
+zlatna||56453,35534
+popesti||56227,35077
+roata de jos||57095,36203
+bicaz||57241,35207
+vidra||57269,36261
+razvad||57093,35999
+potlogi||57106,36149
+tamaseni||57481,35179
+sadova||56653,36401
+bragadiru||57216,36218
+corbii mari||57083,36149
+sangeorz bai||56853,35022
+baleni sarbi||57120,36044
+raucesti||57338,35071
+orbeasca de sus||57032,36304
+dragomiresti||57037,36005
+chisineu cris||55977,35365
+dumbraveni||56824,35483
+miroslava||57644,35111
+saveni||57463,34782
+prejmer||57157,35689
+chiajna||57215,36184
+buruenesti||57319,35848
+nadlac||55764,35509
+cudalbi||57694,35663
+baciu||56532,35254
+margineni munteni||57472,35335
+odobesti||57514,35669
+chirnogi||57380,36317
+siria||56009,35469
+gataia||55953,35803
+vorona teodoru||57389,34947
+cotnari||57495,35030
+balcani||57375,35321
+segarcea||56597,36323
+poduri||57370,35389
+campeni||56403,35429
+motatei||56444,36330
+corod||57671,35616
+piatra soimului||57343,35240
+vasilati||57347,36251
+racaciuni||57495,35442
+1 decembrie||57238,36249
+peretu||56968,36343
+castelu||57870,36265
+vacaresti||57079,36031
+filipestii de targ||57162,35979
+adancata||57306,34872
+pogoanele||57500,36005
+sangeorgiu de mures||56832,35347
+suraia||57611,35702
+tismana||56380,35953
+gilau||56489,35281
+plopeni||57209,35953
+comana||57263,36296
+raducaneni||57759,35193
+brahasestii de sus||57597,35556
+murgeni||57783,35494
+tibanesti||57593,35207
+blejoi||57227,35973
+buzias||56001,35716
+scobinti||57481,35016
+cornesti||57185,36057
+ulmi||57161,36173
+band||56773,35342
+brebu manastirei||57157,35900
+somcuta mare||56519,34961
+fieni||57060,35920
+amara||57588,36123
+scheia||57287,34906
+floresti||57162,35953
+mihailesti||57197,36235
+tulucesti||57787,35749
+sarichioi||58014,35992
+sagna||57505,35179
+asau||57333,35402
+girov||57366,35193
+sarmasu||56713,35274
+bixad||56500,34789
+doljesti||57495,35159
+balesti||56449,35966
+vadu moldovei||57324,35016
+insuratei||57667,36005
+cornu luncii||57264,34982
+balan||57169,35315
+maieru||56875,35009
+armasesti||57384,36070
+cajvana||57213,34886
+peris||57226,36096
+glina||57292,36213
+tarlungeni||57153,35722
+cojasca||57181,36084
+ciacova||55869,35772
+helegiu||57431,35436
+manesti||57181,36025
+halmeu||56394,34775
+gruiu||57287,36077
+udesti||57338,34941
+lumina||57935,36252
+blagesti||57403,35301
+malini||57245,34982
+merei||57412,35920
+pancota||56028,35442
+faget||56162,35636
+cordun||57463,35193
+mediesu aurit||56431,34851
+umbraresti||57630,35689
+teius||56579,35496
+daneti||56681,36368
+dumbrava rosie||57343,35220
+tibana||57593,35179
+maracineni||57444,35894
+veresti||57343,34927
+copalau||57454,34920
+varbilau||57208,35900
+techirghiol||57944,36343
+sacueni||56139,35030
+carpinis||55807,35661
+luncavita||57852,35861
+ulmeni||56472,34982
+cogealac||57935,36149
+cioranii de jos||57338,36044
+grivita||57579,36077
+smeeni||57458,35979
+tileagd||56167,35145
+volovat||57194,34837
+mircea voda||57824,36252
+todiresti||57454,35043
+slanic||57204,35874
+feldru||56833,35057
+cosereni||57380,36097
+ungureni jianu||57440,34810
+vlahita||57088,35436
+dragodana||57042,36077
+dancu||57685,35110
+izvoarele||57019,35959
+livada||56426,34817
+racari||57148,36116
+cleja||57472,35409
+siculeni||57153,35409
+dor marunt||57477,36188
+mircesti||57454,35139
+bucsani||57125,36025
+balotesti||57255,36123
+paunesti||57528,35563
+doftana||57167,35914
+barbuletu||57028,35920
+baia||57282,35002
+popricani||57644,35050
+horezu||56671,35914
+vanju mare||56353,36197
+praid||56981,35355
+orasu nou||56468,34831
+arbore||57204,34872
+valeni||57795,35338
+poiana lacului||56870,36044
+afumati||57296,36162
+laza||57662,35315
+turt||56449,34768
+parjol||57389,35342
+calarasi||57587,36283
+crevedia||57204,36129
+fundulea||57366,36181
+brezoi||56736,35839
+letcani||57616,35098
+baltatesti||57306,35125
+agas||57282,35382
+visina||57037,36136
+dobroesti||57273,36188
+starchiojd||57273,35848
+brosteni||57139,35077
+albesti||57519,34886
+plopsoru||56486,36057
+periam||55796,35556
+borca||57157,35098
+rediu||57639,35084
+lehliu gara||57458,36194
+stei||56236,35362
+diosig||56111,35050
+cosmesti||57586,35628
+corni||57384,34906
+frasin||57167,34954
+magureni||57148,35946
+botoroaga||57096,36305
+lunca||56880,36426
+gugesti||57537,35749
+ungheni||56796,35382
+gheraesti||57449,35166
+calugareni||57221,36296
+varasti||57291,36270
+ciprian porumbescu||57241,34941
+plosca||56981,36349
+sarmasag||56343,35030
+domnesti sarbi||57199,36213
+hudesti||57361,34699
+telega||57162,35920
+ardud||56356,34913
+tamasi||57495,35382
+piatra olt||56741,36220
+feldioara||57111,35649
+sandominic||57161,35341
+viziru||57694,35966
+podari||56606,36265
+ighiu||56532,35516
+ghidigeni||57639,35556
+tuzla||57954,36362
+lucieni||57065,36031
+vinga||55889,35570
+buzoesti||56921,36136
+gurghiu||56903,35267
+babaita||57051,36298
+zvoristea||57301,34831
+bosanci||57310,34934
+barsana||56685,34837
+valea stanciului||56630,36368
+mihaesti||56736,35959
+deta||55896,35819
+stulpicani||57157,34982
+crasna||56361,35105
+biled||55822,35622
+remetea||57069,35261
+ruginoasa||57458,35071
+rodna||56894,35002
+galanesti||57167,34796
+baiculesti||56861,35946
+cefa||56037,35207
+falciu||57817,35457
+sacalaz||55865,35673
+sebis||56144,35429
+voinesti||57616,35145
+sancraiu de mures||56813,35355
+nicoresti||57586,35603
+tarnova||56056,35449
+rucar||56991,35815
+bolintin deal||57173,36184
+lespezi||57417,35023
+snagov||57273,36090
+suciu de sus||56676,34995
+manastirea||57472,36278
+abrud||56406,35466
+sancraieni||57178,35450
+corund||56995,35389
+zanesti||57375,35247
+rozavlea||56727,34872
+gura vaii||57426,35442
+frumusica||57472,34954
+macea||55917,35422
+varias||55819,35570
+halchiu||57097,35669
+focuri||57560,35030
+islaz||56879,36470
+potcoava||56847,36175
+baile herculane||56226,36020
+petresti||57037,36110
+leordeni||56977,36057
+savinesti||57352,35234
+vama||57134,34941
+scorteni||57181,35933
+tanacu||57727,35301
+barcea||57630,35676
+posta calnau||57458,35881
+berceni||57255,35999
+parscov||57375,35861
+vicovu de jos||57148,34803
+teaca||56810,35207
+ciupercenii noi||56375,36397
+gura vitioarei||57231,35914
+corcova||56403,36090
+lechinta||56764,35166
+geoagiu||56444,35609
+cetate||56403,36323
+aninoasa||57065,35986
+adamus||56731,35456
+facaeni||57750,36142
+panet||56797,35353
+stanilesti||57825,35328
+draganesti||57630,35663
+pietrosani||56903,35900
+amarastii de jos||56713,36381
+ditrau||57088,35247
+urechesti||57519,35736
+talmaciu||56740,35709
+roseti||57625,36279
+sasciori||56551,35629
+halaucesti||57444,35132
+albestii pamanteni||56852,35887
+valea moldovei||57231,34982
+tulnici||57407,35609
+sipote||57560,34982
+barla||56883,36197
+gornesti||56847,35306
+viisoara||56644,35355
+vedea||57162,36445
+tufesti||57727,35953
+mugeni||57005,35476
+sanpetru mare||55783,35558
+jijila||57819,35854
+calafindesti||57255,34824
+runcu||56426,35927
+maglavit||56417,36349
+trusesti||57505,34858
+secusigiu||55829,35543
+copalnic manastur||56579,34968
+dudestii vechi||55690,35556
+miercurea nirajului||56889,35362
+ostroveni||56639,36439
+matasaru||57060,36084
+lunguletu||57125,36123
+cochirleanca||57509,35887
+albesti paleologu||57282,35992
+balcesti||56653,36123
+zetea||57046,35422
+beresti tazlau||57407,35389
+saliste||56635,35657
+drajna de jos||57236,35887
+mihai viteazu||56597,35362
+erbiceni||57565,35064
+tatarusi||57389,35030
+banesti||57157,35933
+paltinoasa||57208,34947
+joseni||57083,35294
+mavrodin||57014,36349
+stolniceni prajescu||57430,35092
+tutova||57653,35529
+predeal||57102,35775
+corbeni||56847,35854
+rupea||57005,35563
+stefanesti sat||57551,34851
+berbesti||56634,35979
+lenauheim||55778,35627
+banca||57722,35456
+fantanele||55940,35527
+berezeni||57819,35425
+negru voda||57833,36433
+baneasa||57240,36344
+petricani||57352,35105
+dobresti||56194,35234
+brusturi||57329,35057
+perisoru||57653,36188
+fratesti||57213,36375
+vanatori||57569,35683
+podoleni||57394,35254
+ostrov||57602,36317
+fratautii noi||57179,34785
+cristesti||56801,35375
+tudor vladimirescu||57681,35749
+avrameni||57486,34755
+colceag||57319,35992
+rafov||57259,36025
+bratca||56282,35200
+gorgota||57245,36057
+nimigea de sus||56755,35057
+gaiseni||57124,36162
+piscu vechi||56435,36401
+fundeni||57319,36213
+nusfalau||56315,35091
+sageata||57495,35933
+domnesti||57199,36207
+tatarani||57019,35973
+zagon||57255,35669
+cosesti||56907,35946
+matasari||56412,36031
+carta||57153,35362
+agigea||57947,36326
+leu||56667,36291
+rasinari||56685,35696
+comisani||57106,36018
+tiganesti||57046,36401
+grumazesti||57324,35118
+greci||57843,35900
+isaccea||57907,35868
+recea||56532,34913
+giarmata||55920,35641
+caiuti sat||57481,35503
+suharau||57338,34706
+gura sutii||57088,36070
+sihlea||57532,35775
+ciocanesti||57181,36129
+osica de sus||56755,36265
+copsa mica||56736,35529
+caianu mic||56708,35077
+satulung||56509,34941
+cotusca||57458,34706
+sirna||57208,36051
+certeze||56519,34803
+topraisar||57903,36356
+corbasca||57546,35463
+celaru||56704,36343
+telciu||56778,34995
+maicanesti||57639,35775
+gogosu||56276,36217
+targu trotus||57407,35469
+straja||57097,34796
+mogosoaia||57222,36157
+sanandrei||55880,35635
+jebel||55893,35753
+draguseni||57708,35590
+chiscani||57759,35900
+bordusani||57750,36175
+berzunti||57398,35416
+sangeru||57319,35920
+plenita||56440,36278
+perieni||57671,35456
+garla mare||56326,36281
+livezi vale||57426,35409
+poiana campina||57134,35920
+ticleni||56500,36018
+ghimes faget||57241,35342
+lazuri||56352,34824
+trifesti||57644,34989
+gradistea||57560,36272
+bucu||57637,36127
+vurpar||56519,35576
+frumusita||57796,35709
+ceptura de sus||57310,35966
+tifesti||57528,35636
+viseu de jos||56768,34875
+mastacani||57787,35663
+ruscova||56746,34847
+corbu||57958,36213
+bran||57042,35769
+zemes||57338,35342
+curcani||57384,36285
+lunca de jos||57218,35348
+poiana teiului||57213,35132
+bucecea||57343,34858
+batar||56060,35294
+faraoani||57472,35402
+ernei||56845,35333
+tudora||57398,34961
+horodnic de sus||57173,34828
+jurilovca||58019,36064
+dragutesti||56454,35986
+delesti||57653,35294
+bodesti||57338,35159
+salistea de sus||56764,34906
+frumusani||57313,36247
+dridu||57347,36090
+dersca||57278,34768
+cerasu||57231,35848
+mocesti||57292,35953
+felnac||55875,35529
+dobrotesti||56912,36252
+motca||57394,35071
+bradu||56917,36057
+izbiceni||56847,36426
+stalpeni||56935,35953
+havarna||57403,34734
+podu turcului||57606,35496
+suseni||57097,35308
+sanislau||56204,34913
+cavnic||56630,34899
+pades||56347,35966
+paulesti||57218,35973
+bezdead||57088,35914
+tartasesti||57170,36138
+radovanu||57366,36285
+lungani||57542,35098
+cornetu||57206,36230
+baltati||57542,35084
+slobozia bradului||57514,35775
+miresu mare||56481,34968
+puiesti||57639,35409
+farcasele||56787,36304
+moroeni||57065,35887
+mihaileni||57264,34775
+duda||57788,35273
+cosoveni||56648,36265
+baluseni||57444,34899
+ludesti||57009,36025
+rachitoasa||57602,35402
+tritenii de jos||56667,35342
+josenii bargaului||56856,35084
+piscu||57704,35775
+ghindari||56921,35375
+malu mare||56626,36268
+clinceni||57210,36217
+beceni||57440,35821
+moldovita||57093,34893
+lipanesti||57227,35953
+topolog||57880,36018
+desa||56398,36413
+scoarta||56514,35966
+ciorogarla||57190,36190
+balauseri||56856,35416
+ghimbav||57083,35709
+jiana veche||56297,36211
+vanatorii mici||57100,36172
+vladeni||57366,34879
+cislau||57324,35874
+azuga||57097,35795
+strejnicu||57209,36005
+leresti||56963,35841
+slanic moldova||57354,35487
+mogosesti||57648,35159
+schitu golesti||56944,35894
+bistra||56417,35424
+peciu nou||55849,35733
+bogati||56981,36025
+crevedia mare||57118,36196
+granicesti||57241,34837
+hartiesti||56972,35927
+forasti||57352,35030
+costuleni||57736,35159
+tataranu||57588,35769
+ogrezeni||57158,36199
+letea veche||57486,35355
+hodac||56921,35267
+botosana||57208,34893
+mahmudia||58079,35940
+hoghiz||57028,35583
+argetoaia||56491,36162
+poienile||57551,35200
+ghiroda||55917,35670
+dulcesti||57435,35186
+tia mare||56843,36413
+mitreni||57389,36298
+selimbar||56722,35669
+ciucsangeorgiu||57208,35449
+rusanesti||56833,36388
+galicea mare||56472,36323
+malnas||57176,35570
+pargaresti||57403,35476
+sangeorgiu de padure||56901,35403
+caseiu||56630,35098
+sita buzaului||57241,35716
+codaesti||57708,35227
+cotesti||57514,35716
+botiz||56375,34831
+padina||57532,36038
+galda de jos||56560,35503
+movilita||57356,36110
+odoreu||56389,34844
+becicherecu mic||55848,35644
+malureni||56889,35933
+danes||56861,35489
+maldaeni||56926,36317
+cenei||55807,35690
+jegalia||57676,36246
+comlosu mare||55730,35620
+suhaia||57014,36465
+sutesti||57620,35887
+draganesti vlasca||57111,36323
+seica mare||56708,35570
+poarta alba||57889,36278
+boroaia||57315,35030
+ziduri||57523,35854
+buhoci||57505,35348
+rosia||56755,35649
+dumesti||57597,35098
+zabala||57273,35616
+independenta||57708,35782
+doicesti||57056,35979
+studina||56782,36375
+baile dranceni||57806,35248
+acatari||56843,35383
+vinderei||57722,35516
+plopii slavitesti||56856,36375
+bucesti||57647,35715
+prundu||57285,36325
+ghelinta||57287,35596
+niculitel||57912,35900
+repedea||56778,34831
+stanisesti||57583,35402
+glodeanu sarat||57403,36025
+pui||56417,35769
+moeciu de jos||57032,35782
+filipesti||57468,35274
+goicea||56560,36394
+buntesti||56241,35328
+horgesti||57519,35402
+traian||57509,35321
+limanu||57926,36439
+iara||56532,35355
+magura||57384,35868
+calinesti oas||56472,34803
+vatra moldovitei||57102,34906
+turburea||56532,36084
+dorna candrenilor||57014,35030
+icusesti||57481,35254
+podenii noi||57269,35927
+rebrisoara||56792,35057
+fratautii vechi||57190,34803
+sanzieni||57259,35556
+rona de sus||56681,34803
+mica||56782,35429
+bradesti||56565,36175
+garoafa||57556,35663
+manasia||57407,36090
+spantov||57440,36317
+bradut||57116,35523
+finta mare||57167,36051
+buciumeni||57069,35914
+supuru de jos||56333,34982
+eforie nord||57953,36337
+romani||57412,35261
+prundeni||56741,36077
+luizi calugara||57454,35362
+orlea||56773,36458
+satchinez||55845,35601
+glodeanu silistea||57444,36038
+curtisoara||56759,36168
+titesti||56944,35966
+bala||56343,36018
+bolotesti||57519,35643
+baia de aries||56467,35424
+baile olanesti||56731,35894
+fartatesti||56667,36057
+comarna||57718,35152
+tomsani||57301,35992
+mogosani||57056,36097
+poroschia||57046,36388
+stoenesti||56991,35874
+ceplenita||57505,35016
+bivolari||57620,34954
+zatreni||56625,36064
+ciolpani||57245,36077
+ipotesti||57301,34920
+foglas||56259,35071
+agapia||57301,35105
+voila||56901,35649
+strunga||57495,35105
+sicula||56042,35402
+andrieseni||57579,34954
+banloc||55871,35820
+alunu||56616,35966
+uliesti||57060,36136
+tinca||56093,35264
+ozun||57181,35656
+vorniceni||57407,34768
+poiana cracaoani||57310,35145
+nojorid||56079,35179
+dumitra||56801,35084
+magiresti||57375,35369
+tintesti||57463,35946
+somova||57963,35900
+sag||55882,35716
+adjudeni||57486,35167
+danesti||57153,35369
+batanii mari||57134,35543
+sulina||58237,35911
+ruginesti||57532,35550
+cacica||57194,34913
+bara||57514,35159
+dumbravita||57065,35669
+pleasa||57242,35970
+ibanesti||56926,35267
+savadisla||56514,35301
+branistea||57106,36097
+melinesti||56588,36142
+ciumani||57088,35301
+gurahont||56208,35469
+sona||56671,35489
+capleni||56250,34879
+ciumeghiu||55995,35281
+zimandu nou||55944,35463
+garbovi||57435,36057
+radaseni||57292,34982
+tibucani||57370,35132
+lipovat||57694,35348
+barca||56560,36375
+cornu de sus||57139,35907
+bocicoiu mare||56667,34775
+ulmu||57588,35992
+maruntei||56796,36285
+patulele||56326,36228
+dumbrava||57273,36018
+ciucea||56338,35193
+zabrani||55986,35550
+solca||57181,34886
+silistea||57042,36213
+merisani||56873,35985
+lopatari||57384,35782
+corbi||56889,35861
+simnicu de sus||56611,36213
+ionesti||56731,36031
+uivar||55807,35712
+ciortesti||57731,35213
+tauteu||56204,35064
+secuieni||57528,35315
+iancu jianu||56676,36168
+topliceni||57500,35808
+dornesti||57223,34815
+salva||56764,35050
+glodeni||57074,35966
+vetis||56324,34844
+balilesti||56926,35946
+tesila||57145,35853
+beresti sat||57745,35536
+iclod||56611,35179
+ocnita||57097,35979
+nucet||57097,36057
+schitu duca||57713,35159
+prundu bargaului||56873,35083
+sanmihaiu roman||55858,35694
+mehadia||56213,36011
+cojocna||56620,35274
+rachiti||57412,34858
+tiha bargaului||56880,35077
+curtesti||57403,34879
+dragomiresti vale||57204,36178
+baia de fier||56602,35907
+marzanesti||57074,36388
+mironeasa||57616,35186
+frata||56681,35294
+harman||57134,35689
+stoilesti||56773,36012
+calvini||57306,35874
+vadu crisului||56255,35179
+moara carp||57287,34941
+saru dornei||57042,35057
+craciunelu de jos||56620,35503
+cuza voda||57574,36259
+sanduleni||57426,35395
+ciceu giurgesti||56671,35071
+tiganasi||57630,35036
+patrauti||57278,34879
+falcoiu||56769,36272
+craciunesti||56828,35384
+cerna||57866,35940
+sanmartin||57204,35469
+pancesti||57523,35442
+tichilesti||57750,35927
+mosnita noua||55924,35689
+mosoaia||56880,36044
+sinesti||57551,35125
+deda||56917,35200
+plataresti||57324,36226
+rusetu||57560,35992
+giroc||55899,35698
+livezile||56824,35098
+ceanu mare||56653,35308
+scanteia||57657,35207
+scrioastea||56931,36304
+buzescu||57009,36356
+moftinu mare||56296,34899
+ganeasa||57301,36175
+vata de jos||56278,35503
+baba ana||57347,35986
+criscior||56352,35529
+poporogi||56995,36220
+cerat||56574,36336
+unirea||56440,36304
+cenad||55718,35523
+bicazu ardelean||57204,35234
+zapodeni||57681,35274
+teregova||56190,35914
+zavoi||56227,35769
+nereju||57421,35689
+vizantea manastireasca||57440,35583
+sendriceni||57313,34781
+vaideeni||56648,35907
+romanesti||57116,36142
+pestisani||56398,35946
+stefanestii de jos||57278,36155
+baita||56361,35563
+pufesti||57556,35576
+musatesti||56883,35887
+bucovat||56597,36246
+vadeni||57759,35828
+giubega||56502,36313
+slobozia mandra||56861,36394
+stramtura||56704,34851
+brastavatu||56780,36398
+mereni||57880,36343
+blejesti||57074,36246
+ocna sugatag||56648,34851
+durnesti||57528,34858
+orbeni||57505,35463
+ieud||56732,34895
+fundu moldovei||57056,34954
+corlateni||57375,34789
+salcioara||57106,36084
+targu bujor||57750,35629
+salard||56125,35084
+teremia mare||55701,35602
+batos||56852,35220
+jaristea||57519,35663
+moara vlasiei||57279,36113
+buturugeni||57176,36220
+borod||56287,35179
+sarmas||57074,35220
+simand||55958,35402
+micesti||56907,35992
+dudesti||57620,36012
+galicea||56745,36005
+straoane||57514,35603
+siretel||57426,35009
+hangu||57231,35152
+mogosesti siret||57440,35118
+faurei||57574,35940
+ortisoara||55888,35591
+paulis||55995,35529
+berzovia||56008,35804
+ceica||56162,35234
+ocna sibiului||56681,35623
+bacesti||57565,35234
+jina||56579,35663
+galbinasi||57477,35940
+urecheni||57366,35105
+motoseni||57606,35442
+campurile de jos||57440,35570
+timisesti||57375,35077
+breznita ocol||56283,36103
+ghioroc||55995,35516
+radomiresti||56856,36317
+margineni||57398,35213
+cernatesti||57435,35868
+miercurea sibiului||56611,35623
+bogdanesti||57301,35023
+mitocu dragomirnei||57292,34872
+valea nucarilor||58037,35959
+teisani||57218,35881
+gherghita||57296,36051
+ilia||56292,35603
+perieti||56819,36207
+cernat||57231,35596
+valea mare||56787,36181
+smardan||57759,35782
+axente sever||56727,35536
+sanpaul||56764,35395
+isalnita||56593,36207
+bobota||56324,35016
+cernisoara||56662,35959
+culciu mic||56398,34858
+mera||57486,35669
+iana||57653,35422
+masloc||55958,35577
+surduc||56486,35071
+lunca banului||57825,35337
+poiana||57134,36142
+iedera de jos||57120,35959
+barnova||57671,35145
+selaru||57028,36177
+satu nou calopar||56602,36298
+valea ursului||57523,35247
+rasova||57760,36267
+santandrei||56070,35146
+butea||57477,35145
+oinacu||57227,36381
+gohor||57611,35550
+bucovineni||57315,34824
+amarastii de sus||56708,36368
+susani||56694,36136
+breasta||56579,36233
+solont||57366,35355
+cristinesti||57329,34720
+bretcu||57306,35556
+albota de jos||56898,36064
+solesti||57718,35267
+ciorasti||57583,35802
+tunari||57264,36149
+farcasesti||56444,36025
+sinmartin||56104,35170
+stancuta||57731,36012
+dealu||57028,35416
+cristian||57074,35729
+turia||57236,35563
+oteleni||57509,35139
+bralostita||56532,36168
+movileni||56847,36220
+bod||57125,35669
+parincea||57528,35382
+iacobeni||57032,34995
+gura teghii||57338,35782
+ip||56292,35077
+sieu magherus||56773,35139
+bujoreni||56764,35920
+ditesti||57146,35980
+muntenii de jos||57713,35328
+munteni buzau||57495,36116
+bechet||56655,36446
+bazna||56745,35496
+colibasi||57276,36284
+dobrosloveni||56769,36291
+fulga de sus||57347,36012
+cetariu||56116,35118
+eremitu||56926,35308
+daneasa||56824,36304
+turulung||56412,34789
+cartojani||57081,36194
+sintereag||56750,35098
+mintiu gherlii||56653,35152
+dobra||57144,36057
+ileana||57407,36162
+costeiu||56069,35679
+barbatesti||56699,35900
+pastraveni||57380,35105
+sagu||55912,35556
+lupsanu||57472,36213
+frecatei||57963,35933
+barcani||57245,35696
+chiojdu||57278,35835
+budeasa mica||56903,35992
+corbeanca||57236,36129
+stolnici||56884,36142
+perisani||56778,35821
+pildesti||57452,35174
+slivilesti||56426,36057
+blidesti||56426,35456
+pausesti maglasi||56736,35920
+ganesti||56764,35442
+vulturesti||57347,34961
+ghioca||56870,36239
+rosiesti||57745,35402
+lapus||56671,34968
+segarcea vale||56889,36433
+magura ilvei||56889,35016
+lupsa||56444,35429
+feleacu||56560,35288
+murighiol||58102,35959
+glavanesti||57606,35476
+cernesti||56597,34961
+maxineni||57676,35815
+hlipiceni||57542,34927
+contesti||57079,36439
+bahnea||56801,35429
+barbulesti||57389,36080
+jilavele||57370,36064
+gradinari||57171,36210
+palanca||57255,35362
+cujmir||56369,36282
+piatra||56991,36433
+ungureni||57486,35369
+astileu||56218,35159
+semlac||55815,35529
+putna||57116,34817
+cupseni||56648,34947
+cocora||57514,36077
+zagra||56745,35036
+sacel||56787,34913
+lipnita||57667,36323
+farcasa||56481,34934
+vadastrita||56759,36420
+palazu mare||57945,36273
+cateasca||56968,36064
+casin||57431,35496
+bahna||57440,35261
+micula||56375,34803
+manoleasa||57519,34768
+liebling||55923,35744
+livezeni||56843,35355
+horodniceni||57269,34954
+raciu||56778,35301
+plugari||57528,34975
+rapanasu||56718,35016
+pietroasele||57380,35933
+ion roata||57435,36103
+paltin||57421,35663
+simonesti||56972,35442
+probota||57639,35016
+hereclean||56394,35071
+hiliseu horia||57292,34748
+batarci||56435,34748
+alunis||57185,35894
+toflea||57593,35551
+george enescu||57356,34748
+dumbravesti||57222,35940
+bustuchin||56593,35986
+tamna||56394,36142
+brodina||57060,34810
+pielesti||56653,36233
+valcele||57134,35636
+turcoaia||57829,35927
+storobaneasa||57069,36407
+capusu mare||56472,35261
+dobreni||57338,35179
+borascu||56468,36090
+tigveni||56829,35920
+vadastra||56769,36413
+lungesti||56718,36142
+steierdorf||56070,35948
+finis||56199,35321
+fauresti||56671,36142
+apateu||56051,35328
+oboga||56694,36201
+moldovenesti||56569,35375
+dracsani||56940,36278
+tunelu teliu||57181,35696
+sintea mare||56000,35369
+gighera||56611,36420
+rebricea||57653,35227
+cazanesti||57505,36123
+mihalt||56593,35516
+viperesti||57352,35881
+i l caragiale||57140,36008
+frumoasa||57181,35395
+chilia veche||58134,35808
+slimnic||56713,35609
+poienari||56958,35887
+gorbanesti||57458,34851
+priboieni||56968,36018
+optasi||56847,36136
+todireni||57532,34920
+prisacani||57745,35139
+atel||56796,35516
+manastirea humorului||57185,34927
+ciochina||57519,36136
+uriu||56681,35091
+galbenu||57546,35887
+frumosu||57125,34920
+baraganul||57644,36051
+cilieni||56838,36401
+lazarea||57093,35274
+schela||57727,35775
+cavadinesti||57782,35550
+produlesti||57083,36090
+gura raului||56662,35683
+nanov||57028,36362
+tulghes||57157,35193
+muntele mic||56204,35821
+costisa||57403,35274
+berveni||56241,34865
+chiselet||57458,36291
+chirnogeni||57843,36401
+sotrile||57144,35887
+devesel||56296,36180
+crangeni||56884,36349
+comani||56803,36291
+ciresu||57597,35992
+chiochis||56718,35179
+damoc||57463,35389
+balc||56259,35057
+sohatu||57361,36239
+rau de mori||56347,35782
+halmagiu||56273,35469
+tarcau||57259,35227
+troianul||56944,36362
+soimus||56361,35609
+masca||56023,35456
+catalina||57264,35590
+pestera||57815,36291
+holod||56148,35261
+bocsig||56097,35409
+biharia||56088,35111
+soldanu||57366,36278
+racova||57431,35294
+teliu||57182,35696
+bucium orlea||56380,35742
+ghiosesti||57119,35877
+zavoaia||57634,35992
+prigoria||56579,35946
+ostrovu mare||56254,36215
+brusturoasa||57278,35369
+singureni||57206,36272
+ciobanu||57774,36083
+remetea mare||55938,35664
+lueta||57079,35469
+balacita||56426,36213
+bobicesti||56708,36213
+ojdula||57292,35583
+rosia de amaradia||56597,35953
+racoasa||57468,35576
+bilca||57153,34796
+mociu||56676,35254
+pungesti||57593,35294
+marasu||57769,36031
+vetrisoaia||57836,35404
+humulesti||57320,35092
+golesti||57537,35709
+sinca veche||56991,35669
+suncuius||56259,35200
+verguleasa||56755,36110
+gologanu||57575,35732
+butoiesti||56491,36136
+maeriste||56333,35043
+predesti||56556,36226
+dorobantu||57486,36278
+ilva mica||56852,35043
+broscauti||57347,34782
+hulubesti||57009,36038
+crangurile de sus||57009,36064
+dorolt||56338,34824
+buteni||56144,35449
+adunatii copaceni||57236,36264
+certeju de sus||56380,35590
+carcaliu||57819,35900
+dobrun||56727,36259
+costestii din vale||57079,36110
+lemnia||57296,35556
+ruseni||57372,35255
+gropnita||57569,35030
+clejani||57139,36238
+crucea||57843,36155
+tacuta||57690,35207
+cornu de jos||57140,35911
+valea crisului||57157,35609
+budila||57167,35709
+strejesti||56741,36155
+sansimion||57190,35476
+jirlau||57546,35907
+oglinzi||57320,35070
+stefan cel mare||57364,35179
+pietroasa||56264,35342
+lunca cetatuii||57656,35133
+chislaz||56176,35057
+berevoesti||56921,35881
+balcauti||57242,34806
+vlasinesti||57468,34789
+baldovinesti||56681,36213
+pogana||57657,35449
+bogdan voda||56741,34889
+beresti bistrita||57454,35288
+lunca de sus||57213,35362
+scortoasa||57406,35829
+gostavatu||56815,36330
+orlesti||56727,36051
+ratesti||56981,36077
+vintila voda||57421,35788
+parava||57500,35456
+diosti||56718,36317
+plesoiu||56741,36181
+casimcea||57880,36077
+buruienesti||57494,35174
+cervenia||57074,36426
+trivalea mosteni||57009,36259
+marginenii de jos||57156,35989
+olteni||57023,36291
+lunca corbului||56877,36096
+bors||56060,35125
+vulturu||57616,35729
+rast||56468,36407
+salcia||56369,36308
+reviga||57528,36084
+poeni||57037,36207
+ciuani||57125,36272
+sahateni||57366,35959
+godeni||56940,35881
+giulesti||56648,34837
+bertea||57185,35881
+ormenis||57097,35570
+punghina||56371,36253
+brancoveni||56750,36239
+ghirdoveni||57132,35996
+poiana marului brasov||57028,35736
+podgoria||57505,35808
+pomezeu||56190,35261
+sanpetru||57121,35692
+beriu||56440,35663
+pianu de sus||56523,35616
+paltinis||57403,34671
+deveselu||56773,36336
+iaslovat||57216,34861
+pietrosita||57065,35900
+capatanesti||57444,35900
+gropeni||57744,35943
+foltesti||57792,35676
+plopana||57560,35301
+cornereva||56227,35946
+abram||56218,35043
+jamu mare||55949,35872
+crivina||57218,35742
+braesti||57528,35111
+tufeni||56884,36220
+bolbosi||56449,36070
+oniceni||57542,35247
+grojdibodu||56741,36458
+stauceni||57431,34879
+cotofanesti||57495,35516
+horia||57478,35210
+lunca ilvei||56940,35023
+beliu||56106,35382
+prajeni||57505,34961
+grajduri||57644,35186
+cerneti||56308,36116
+hidiselu de sus||56125,35193
+racovita||56010,35696
+pietrari||56704,35933
+buda||57472,35775
+bertestii de jos||57708,36038
+sura mare||56713,35636
+lugasu de jos||56208,35145
+varfurile||56255,35449
+gheraseni||57442,35962
+gioseni||57498,35404
+savarsin||56176,35570
+parcovaci||57459,34994
+sapanta||56583,34775
+beltiug||56347,34947
+valcau de jos||56315,35125
+mateesti||56625,35946
+loamnes||56694,35603
+stanesti||57176,36394
+viseu de mijloc||56780,34879
+scarisoara||56824,36362
+nuseni||56722,35132
+marsa||56770,35696
+roma||57389,34831
+redea||56750,36343
+vitanesti||57060,36362
+valea dragului||57307,36280
+darlos||56778,35503
+crampoia||56874,36245
+vartoapele de jos||57000,36291
+piscolt||56194,34934
+giurgita||56565,36356
+rotunda||56755,36368
+orlat||56657,35676
+aghiresu fabrici||56464,35227
+hoceni||57780,35360
+cozmesti||57773,35220
+gherta mica||56454,34789
+pojejena||55994,36061
+mosna||56778,35543
+bozovici||56112,35996
+osorhei||56125,35159
+bogdand||56370,35002
+viile satu mare||56375,34899
+zamostea||57278,34817
+sugag||56565,35669
+stalpu||57421,35940
+galateni||57042,36278
+nuci||57306,36084
+cociuba mare||56111,35281
+cotu vames||57488,35211
+porumbacu de jos||56792,35676
+lita||56894,36439
+urdari||56472,36051
+voitinel||57155,34810
+slobozia campineanca||57537,35696
+sapoca||57431,35874
+coarnele caprei||57528,35016
+carasova||56075,35894
+lipovu||56565,36323
+denta||55903,35833
+laslea||56847,35489
+osesti||57630,35267
+ostra||57157,35009
+poienesti||57648,35328
+seleus||56032,35422
+alexandru vlahuta||57676,35409
+salacea||56199,34982
+obreja||56181,35782
+sarulesti||57403,36201
+hodod||56398,35009
+soimari||57278,35900
+sendreni||57755,35815
+gruia||56307,36258
+brateiu||56782,35509
+rieni||56235,35345
+gavojdia||56116,35729
+sacosu turcesc||55952,35715
+serbanesti||56861,36233
+vagiulesti||56412,36084
+metes||56505,35536
+vintu de jos||56524,35578
+urzicuta||56542,36356
+schitu||56824,36226
+horlesti||57602,35125
+gura calitei||57505,35742
+siminicea||57333,34886
+pojorata||57069,34961
+sieu||56833,35166
+valea mare podgoria||56918,36018
+negri||57491,35294
+ciocile||57565,36044
+salsig||56472,34954
+gramesti||57264,34796
+nicolae titulescu||56889,36246
+salatig||56426,35023
+dangeni||57491,34824
+rasuceni||57129,36327
+daia||57218,36362
+valea danului||56847,35900
+morteni||57009,36103
+apold||56894,35529
+damuc||57194,35254
+rosiori||57606,36051
+hida||56468,35145
+bicaz chei||57190,35247
+tansa||57565,35207
+stroesti||56639,35940
+gornet||57241,35927
+gura ocnitei||57102,35995
+bunesti||57769,35240
+gaiceana||57560,35442
+borosneu mare||57222,35649
+alexandru odobescu||57523,36259
+izvoru barzii||56298,36087
+daia romana||56574,35570
+branceni||57056,36407
+bozieni||57542,35240
+milosesti||57565,36077
+malu||57172,36433
+slobozia conachi||57718,35742
+stejari||56579,36064
+copaceni||57248,36260
+tintea||57196,35959
+oltenesti||57750,35342
+pecineaga||57917,36401
+slatina timis||56190,35874
+cetateni||56995,35894
+berislavesti||56782,35874
+unguras||56681,35125
+oprisor||56412,36252
+oltina||57685,36298
+rebra||56806,35043
+darova noua||56046,35722
+bucosnita||56185,35854
+belint||56045,35674
+valea voievozilor||57079,35997
+unteni||57440,34844
+vrancioaia||57426,35636
+salcia tudor||57644,35828
+mesesenii de jos||56384,35111
+bordei verde||57657,35940
+stoicanesti||56843,36291
+aliman||57736,36291
+baru mic||56431,35788
+bethausen||56098,35643
+grunji||57403,35775
+tazlau||57352,35288
+remeti||56565,34768
+otesani||56676,35946
+logresti||56583,36012
+partestii de jos||57213,34913
+ciocarlia||57856,36323
+gratia||57069,36194
+tetoiu||56644,36070
+eselnita||56212,36090
+somes odorhei||56463,35043
+giulvaz||55829,35756
+gorban||57800,35223
+darvari||56403,36285
+sercaia||56981,35643
+malusteni||57755,35503
+bughea de jos||56944,35868
+rauseni||57556,34941
+creaca||56458,35091
+baia de cris||56310,35509
+rosiile||56648,36025
+mileanca||57417,34727
+feliceni||57019,35469
+lazareni||56130,35227
+rociu||56954,36103
+picior de munte||57053,36058
+bontida||56615,35207
+carpen||56458,36233
+auseu||56250,35159
+caldararu||56931,36188
+barzava||56106,35529
+pischia||55927,35615
+tarsoltel||56486,34782
+vulcana bai||57051,35941
+darasti ilfov||57227,36242
+cosbuc||56775,35023
+rosu||57225,36187
+dealu morii||57565,35449
+bogdana||56968,36388
+tuglui||56616,36291
+martinis||57051,35483
+gangiova||56625,36401
+remetea chioarului||56542,34954
+pomarla||57310,34734
+madaras||56023,35240
+derna||56194,35091
+abramut||56181,35043
+napradea||56477,35023
+miclesti||57731,35247
+malu spart||57144,36190
+lesu||56875,35043
+coteana||56796,36246
+calnic||56574,35623
+morunglav||56699,36181
+almas||56176,35463
+lehliu||57449,36181
+soimi||56144,35301
+matei||56741,35179
+carligele||57528,35702
+botiza||56708,34899
+seitin||55792,35536
+malovat||56314,36088
+topolovatu mare||56005,35666
+izvoru||56962,36170
+biertan||56810,35523
+persinari||57083,36050
+targusor||57894,36188
+imper||57250,35489
+apata||57088,35596
+gheaba||57224,35851
+tomnatic||55739,35581
+lupac||56059,35862
+luciu||57523,35986
+hantesti||57326,34863
+beresti||57745,35536
+aroneanu||57667,35091
+bisoca||57417,35762
+axintele||57440,36129
+polovragi||56611,35900
+sant||56917,34989
+olcea||56106,35301
+ponoarele||56323,35983
+brebeni||56792,36220
+suici||56815,35874
+nadrag||56162,35716
+dobarceni||57519,34837
+galesti||56875,35369
+marca||56269,35084
+poian||57264,35550
+ramnicelu||57531,35829
+prigor||56143,35997
+victor vlad delamarina||56081,35719
+nicseni||57398,34817
+brebu megiesesc||57160,35907
+petrachioaia||57309,36137
+budacu de jos||56810,35139
+bradeanu||57458,35999
+apalina||56860,35273
+baile govora||56718,35940
+movila miresii||57667,35887
+mandra||56958,35649
+racos||57059,35566
+putineiu||57148,36401
+constantin daicoviciu||56153,35755
+carlogani||56708,36162
+stiubieni||57440,34775
+fitionesti||57514,35583
+bivolarie||57126,34797
+oarja sat||56937,36065
+tulca||56051,35261
+23 august||57940,36394
+bughea de sus||56954,35855
+chetani||56676,35389
+apa||56444,34858
+harsesti||56884,36155
+curtuiseni||56167,34949
+valea seaca||57513,35479
+babeti||57329,35848
+orbeasca de jos||57036,36315
+gheorghe doja||56806,35389
+romos||56468,35643
+magesti||56236,35166
+teslui||56769,36162
+dolhesti||57750,35227
+bilbor||57088,35152
+albeni||56556,35959
+visani||57579,35914
+davidesti||56954,35966
+borsec||57102,35193
+toplet||56221,36052
+negrasi||56977,36129
+cermei||56069,35355
+nasturelu||57074,36490
+babana||56861,36012
+hinova||56327,36152
+almasu||56425,35195
+solovastru||56880,35267
+seaca||56963,36458
+atid||56958,35395
+greaca||57317,36320
+vadu izei||56634,34789
+suplacu de barcau||56259,35068
+stoina||56565,36097
+nalbant||57949,35953
+mirosi||56926,36201
+horoatu crasnei||56356,35118
+cernele||56595,36233
+poiana tapului||57095,35817
+daesti||56704,35986
+pericei||56356,35077
+gherghesti||57644,35375
+telesti||56412,35973
+valea iasului||56866,35900
+buciumi||56407,35159
+poiana cristei||57495,35716
+camarasu||56704,35261
+gaujani||57139,36465
+tautii magheraus||56523,34906
+stremt||56565,35489
+movila banului||57412,35979
+sepreus||56037,35347
+reteag||56672,35093
+valea argovei||57440,36226
+danciulesti||56597,36077
+sieut||56847,35179
+amaru||57384,35999
+salasu de sus||56375,35769
+poiana sibiului||56593,35656
+bacani||57685,35442
+dragosloveni||57407,35576
+crivat||57344,36287
+chinteni||56537,35227
+sancel||56653,35496
+petelea||56863,35283
+leorda||57347,34837
+boteni||56977,35900
+arpasu de jos||56838,35663
+plopis||56301,35118
+cainenii mici||56750,35782
+bautar||56269,35769
+doba||56310,34872
+surdila gaiseanca||57593,35946
+ghergheasa||57556,35868
+sic||56634,35200
+vetel||56338,35616
+vascau||56241,35389
+gostinari vacaresti||57282,36291
+mija||57132,36006
+balta doamnei||57269,36070
+mihai bravu||57240,36308
+galgau almasului||56481,35091
+traisteni||57147,35839
+goranu||56773,35931
+tormac||55970,35767
+dealu alunis||56630,35979
+malu cu flori||57000,35914
+ghimpati||57162,36286
+novaci||56574,35900
+baleni||57731,35649
+catina||57292,35854
+luminis||57348,35249
+calatele||56394,35267
+ploiestiori||57227,35980
+dragotesti||56435,36051
+mozaceni||56991,36142
+garcov||56838,36455
+cretesti||57260,36253
+tasca||57227,35213
+magherani||56917,35348
+santimbru||56569,35523
+vitomiresti||56778,36025
+reghiu||57454,35663
+barza||56884,36233
+giuvarasti||56861,36439
+curatele||56227,35294
+vulpeni||56644,36181
+ghindaresti||57787,36110
+patarlagele||57323,35846
+petrova||56726,34832
+vladesti||56921,35914
+cazasu||57747,35866
+cocu||56847,36025
+alimanesti||56816,36263
+smardioasa||57065,36420
+burila mare||56270,36186
+tarcea||56162,34989
+harmaneasa||57463,35091
+baiut||56667,34920
+trestieni||57155,36166
+gornet cricov||57296,35940
+amzacea||57889,36381
+ograda||57658,36123
+dobrovat||57694,35193
+sichevita||56069,36076
+ciofrangeni||56815,35940
+izvoru de sus||56847,36044
+urleta||57165,35938
+capu codrului||57219,34955
+sivita||57794,35730
+brahasesti||57602,35563
+popeni||57724,35477
+silistea gumesti||56944,36213
+zarand||56014,35416
+strugari||57421,35362
+caraula||56458,36291
+andrid||56208,34961
+budureasa||56250,35308
+galautas||57065,35207
+lunca muresului||56639,35402
+scutelnici||57477,36031
+fizesu gherlii||56662,35166
+covasint||56000,35496
+ciugud||56560,35556
+ceptura de jos||57313,35964
+armenis||56199,35894
+nocrich||56792,35616
+belin||57102,35603
+parva||56819,35009
+rus||56556,35057
+campani de pomezeu||56199,35254
+nana||57384,36259
+lalosu||56671,36149
+nedelea||57171,35984
+creteni||56718,36097
+calmatuiu||56907,36375
+sabareni||57191,36167
+dobromir||57718,36356
+ceamurlia de jos||57977,36077
+dascalu||57287,36129
+cotofenii din dos||56560,36194
+muereasca||56759,35900
+istria||57977,36142
+camarzana||56477,34761
+livezi||56618,36035
+vlad tepes||57523,36226
+sucevita||57144,34851
+tautii de sus||56572,34904
+costache negri||57699,35696
+santau||56255,34961
+desesti||56625,34858
+cuca||57745,35683
+tamadau mare||57375,36181
+turnu rosu||56750,35722
+halmasd||56282,35111
+cioranii de sus||57332,36036
+ciupercenii vechi||56360,36383
+chiesd||56356,35016
+lisa||56981,36439
+priponesti||57620,35543
+ilva mare||56917,35023
+spermezeu||56708,35050
+grinties||57185,35152
+sirineasa||56722,35999
+prajila||56714,35940
+laceni||57037,36329
+ghidfalau||57181,35616
+uda||56824,36005
+iablanita||56198,35992
+garceni||57579,35267
+ploscuteni||57575,35545
+comana de sus||57019,35616
+maureni||55973,35813
+tinosu||57227,36044
+bagaciu||56769,35469
+tanganu||57309,36205
+graniceri||55917,35369
+ileanda||56565,35036
+tureni||56584,35323
+cungrea||56773,36103
+boldur||56049,35698
+ciceu||57162,35410
+tepu||57602,35590
+leordina||56736,34851
+toporu||57126,36358
+suletea||57750,35463
+socond||56375,34941
+mariselu||56810,35166
+balasesti||57685,35536
+batarasti||56708,36044
+ardeoani||57389,35362
+prunisor||56365,36125
+ciulnita||57597,36155
+valea caselor||56991,35835
+slatioara||56755,36207
+teliucu inferior||56356,35689
+sofronea||55917,35469
+sieu odorhei||56748,35111
+scurtesti||57473,35918
+dragesti||56148,35220
+boldu||57565,35841
+provita de jos||57125,35927
+ardusat||56491,34906
+ghindaoani||57316,35128
+cata||57019,35543
+salcuta||56509,36265
+moldoveni||57435,35240
+gura vadului||57352,35953
+daeni||57810,36038
+certesti||57671,35570
+vorona||57397,34936
+costinesti||57954,36381
+rastoaca||57580,35711
+campulung la tisa||56604,34767
+cauas||56264,34941
+grosi||56560,34920
+spring||56606,35590
+chiraftei||57785,35667
+cosoba||57172,36159
+balaci||56921,36226
+hanu conachi||57665,35741
+prajesti||57493,35313
+avramesti||56949,35442
+vulcana pandele||57054,35966
+dragoslavele||56991,35835
+alexeni||57417,36097
+viscri||56971,35554
+isverna||56286,35980
+gheorghe lazar||57625,36116
+maierus||57093,35616
+crucisor||56458,34893
+tureac||56891,35079
+slon||57234,35833
+jibert||56963,35576
+stefan voda||57588,36239
+balteni||56465,36024
+bodoc||57181,35596
+apele vii||56685,36336
+dealu danicei||56787,36012
+galatii bistritei||56778,35179
+ceahlau||57213,35152
+saravale||55761,35548
+valea rosie||57398,36293
+brezoaia||57163,36146
+saulesti||56523,36051
+barsau de sus||56449,34927
+chiojdeni||57463,35755
+bistret||56528,36401
+sarasau||56619,34780
+darasti vlasca||57225,36248
+filipeni||57551,35362
+vinerea||56487,35622
+mihalaseni||57519,34810
+cherechiu||56148,35016
+valeni dambovita||56995,35907
+radna||56024,35538
+capreni||56560,36070
+sadu||56718,35709
+orastioara de sus||56435,35683
+sibot||56481,35596
+nanesti||57639,35755
+copacel||56157,35179
+godinesti||56380,35973
+cozieni||57356,35841
+catelu||57283,36206
+cizer||56356,35145
+blajel||56755,35489
+stroiesti||57259,34920
+grindu||57477,36064
+corocaiesti||57356,34913
+frasinet||57051,36292
+ogra||56755,35402
+voiteg||55900,35788
+garcina||57318,35182
+garbou||56509,35111
+maneciu ungureni||57218,35848
+teis||57056,35987
+zau de campie||56703,35329
+luna||56644,35373
+vutcani||57769,35389
+criseni||56403,35077
+tupilati||57398,35145
+nufaru||58032,35914
+gostinu||57255,36362
+zlatunoaia||57502,34906
+banisor||56344,35130
+micasasa||56699,35543
+stancea||57448,36309
+niculesti||57206,36097
+fratostita||56547,36134
+turcinesti||56481,35933
+namoloasa sat||57662,35762
+visinesti||57097,35933
+nades||56870,35449
+moravita||55908,35872
+umbraresti deal||57630,35696
+poboru||56806,36103
+stefesti||57194,35887
+dragoesti||56750,36044
+buces||56370,35503
+bulz||56301,35207
+negoi||56492,36395
+silistea snagovului||57272,36075
+lanurile||57708,35956
+homorod||57019,35556
+decindeni||57035,36007
+tanasoaia||57602,35536
+oarja||56938,36066
+slobozia moara||57144,36129
+vacareni||57832,35845
+hanesti||57495,34796
+ion creanga||57495,35225
+babiciu||56824,36349
+gheboaia||57152,36050
+valea marului||57692,35641
+nistoresti||57426,35643
+butimanu||57194,36097
+iepuresti||57190,36262
+provita de sus||57120,35920
+margina||56185,35633
+cut||57339,35220
+suplac||56810,35422
+unguriu||57398,35863
+salistea deal||56500,35616
+ciucurova||57912,35999
+iratosu||55889,35449
+husasau de tinca||56088,35247
+belciugatele||57343,36175
+satu nou||57840,36258
+gura foii||57023,36070
+baisoara||56519,35342
+coroiesti||57634,35476
+tiream||56241,34920
+poiana stampei||56981,35043
+varciorog||56194,35186
+pomi||56477,34886
+sura mica||56685,35643
+apostolache||57296,35920
+voineasa||56704,36252
+talpa trivalea||57023,36252
+panaci||57051,35064
+bucinisu||56736,36381
+stejaru||57931,36064
+dobarlau||57190,35683
+miraslau||56588,35429
+grosii tiblesului||56684,34972
+iecea mare||55804,35636
+breaza de jos||57132,35905
+cucuieti||57376,35445
+conop||56078,35535
+ceauru||56445,35968
+scaesti||56551,36181
+botesti||57745,35254
+salciile||57356,36044
+ulma||57028,34810
+dragugesti||57437,35429
+condeesti||57414,36118
+dragos voda||57542,36194
+plopu||57264,35966
+suditi||57667,36136
+icoana||56866,36201
+roesti||56690,36005
+maxut||57470,34993
+aiudul de sus||56581,35449
+moacsa||57213,35629
+campuri||57441,35570
+andrasesti||57537,36142
+musetesti||56519,35914
+tariceni||57214,36052
+rabagani||56176,35274
+luica||57384,36272
+biliesti||57597,35687
+capu campului||57217,34965
+fierbintii de sus||57332,36094
+dudestii noi||55862,35640
+izvoarele sucevei||56995,34865
+balusesti||57500,35247
+ripiceni||57537,34782
+iclanzel||56745,35362
+heci||57406,35032
+urmenis||56769,35267
+valea chioarului||56523,34995
+pacureti||57259,35914
+gagesti||57769,35442
+salatrucu||56810,35841
+albestii ungureni||56853,35884
+socodor||55954,35369
+miorcani||57459,34677
+vaculesti||57338,34810
+adamclisi||57764,36330
+ocna dejului||56628,35125
+mirsid||56426,35077
+gogosari||57139,36413
+sipotu||57227,35956
+oarda||56546,35563
+seimeni||57796,36213
+adunati||57116,35920
+seaca de camp||56449,36388
+draganesti de vede||56958,36310
+rascaeti||57019,36132
+musenita||57222,34775
+alimpesti||56611,35940
+cotmeana||56838,35986
+garbesti||57583,35179
+socol||55936,36027
+bosorod||56412,35702
+oreavu||57506,35827
+lipia||57296,36086
+moieciu de jos||57038,35774
+valea vinului||56440,34879
+muncelu de sus||57426,35122
+grozesti||56477,36110
+rusii munti||56903,35207
+traian vuia||56130,35656
+vela||56505,36252
+chiuza||56736,35077
+dragomiresti deal||57207,36183
+beica de jos||56889,35281
+salatrucel||56773,35874
+valea rece||57211,35327
+reci||57204,35636
+liliesti||57190,35959
+stanita||57528,35166
+scundu||56722,36038
+carpinet||56245,35395
+pucheni||57023,35900
+moraresti||56824,35966
+iazu||57175,36083
+cascioarele||57122,36168
+harseni||56949,35676
+vladila||56778,36362
+movila||57694,36149
+rastolita||56942,35184
+oveselu||56671,36070
+pauca||56639,35570
+ladesti||56681,36018
+vadu parului||57280,35999
+cezieni||56741,36291
+farliug||56069,35780
+colonesti||56852,36110
+vladaia||56398,36226
+varlezi||57736,35616
+letca||56514,35036
+grosani||57208,35875
+tataru||57620,36033
+sascut sat||57519,35501
+grebanu||57491,35821
+haghig||57106,35643
+cordareni||57384,34768
+vultureni||57579,35429
+visina noua||56783,36410
+jiblea veche||56764,35877
+cuci||56708,35389
+albac||56375,35395
+sabasa||57172,35090
+negrilesti||57418,35601
+ghermanesti||57800,35242
+topile||57408,35065
+suceveni||57783,35571
+pesteana jiu||56473,36033
+vintileasca||57426,35736
+campineanca||57536,35691
+razvani||57467,36199
+jiu paroseni||56461,35830
+mihoveni||57273,34894
+feresti||57695,35261
+craidorolt||56306,34920
+inotesti||57322,35988
+barabant||56551,35536
+baia de arama||56336,35973
+ghioroiu||56620,36090
+sintesti||57256,36246
+taut||56088,35463
+sarata||56676,36449
+ion corvin||57722,36317
+dochia||57380,35210
+saelele||56869,36418
+bradulet||56880,35861
+herasti||57322,36280
+balaceanca||57303,36210
+tutora||57718,35118
+ilisesti||57236,34923
+berghin||56594,35545
+taga||56681,35193
+telec||57188,35222
+lunca bradului||56975,35191
+magula||57306,35999
+zam||56236,35576
+izvoare||56471,36305
+dobroteasa||56773,36057
+vad||56597,35091
+glodenii gandului||57583,35192
+varfu campului||57314,34825
+gageni||57207,35964
+mislea||57173,35934
+hoghilag||56838,35483
+viforata||57072,35988
+amarasti||56708,36064
+valea ciresului||57101,36297
+dodeni||57248,35203
+tarcaia||56213,35321
+nenciulesti||57000,36349
+racasdia||56005,35975
+adanca||57114,36003
+vatava||56880,35186
+harau||56375,35616
+cornea||56199,35959
+nisiporesti||57427,35141
+ipatele||57616,35207
+batrani||57264,35849
+matacina||57444,35623
+cracaoani||57309,35133
+bratila||57437,35446
+corbita||57583,35516
+rona de jos||56671,34796
+varfuri||57088,35933
+tusnad||57194,35496
+saulia||56727,35321
+varadia de mures||56153,35570
+valea lupului||57639,35100
+slobozia ciorasti||57556,35729
+cuzdrioara||56644,35105
+subcetate||57069,35234
+buchin||56181,35828
+pustiana||57397,35339
+ucea de sus||56856,35676
+lazaresti||56943,35911
+scurtu mare||57019,36226
+iugani||57452,35155
+moldova sulita||57014,34893
+schitu frumoasa||57358,35321
+stamate||57366,34924
+cricau||56546,35503
+berchisesti||57231,34959
+caldarasti||57509,36014
+concesti||57375,34692
+osebiti||57455,35360
+hartop||57326,34972
+cabesti||56213,35267
+peceneaga||57815,35966
+maxenu||57460,35952
+rapoltu mare||56407,35629
+ciughes||57255,35366
+mihai voda||57172,36192
+sohodol||56397,35433
+tatarastii de jos||56994,36217
+vale||57050,35193
+maldaresti||56667,35927
+zadareni||55894,35523
+homoraciu||57227,35866
+cetatea de balta||56715,35477
+nazna||56806,35361
+gostinari||57286,36290
+dolhestii mari||57365,34988
+mitoc||57509,34720
+garbova||56593,35629
+tarnava||57101,36306
+homorodu de jos||56412,34899
+poieni solca||57193,34891
+bujoru||57102,36471
+pesceana||56708,36018
+verendin||56178,35942
+luna de sus||56510,35277
+grecesti||56468,36188
+tur||56497,34810
+colonia bod||57111,35674
+crasna viseului||56731,34832
+boranesti||57390,36105
+saschiz||56935,35503
+birchis||56157,35590
+naeni||57356,35933
+miroslavesti||57246,36049
+horodnic de jos||57172,34817
+gainesti||57199,35001
+andreiasu de jos||57454,35676
+cuzaplac||56444,35186
+luncoiu de jos||56324,35536
+vlasca||57736,36208
+valea ciorii||57657,36084
+remus||57217,36384
+bordeasca veche||57588,35758
+galsa||56014,35461
+noslac||56648,35416
+voivozi||56220,35085
+valea viilor||56745,35543
+maia||57334,36076
+dragomir||57398,35410
+totesti||56356,35749
+iscroni||56484,35824
+panticeu||56546,35159
+valea ramnicului||57512,35829
+baldana||57161,36128
+arsura||57784,35249
+ungra||57019,35583
+serbauti||57261,34833
+pesac||55788,35578
+sperieteni||57070,36064
+dognecea||56044,35865
+chiriacu||57160,36343
+glogova||56363,36001
+doclin||56015,35856
+vargata||56889,35348
+cehal||56278,35016
+micfalau||57177,35555
+capalna||56139,35281
+beleti||56968,36012
+vermesti||57355,35407
+teasc||56629,36298
+marcesti||57142,36049
+carlibaba||56981,34934
+draganu olteni||56866,35999
+scurta||57504,35471
+ideciu de jos||56875,35254
+beiu||57071,36411
+capalnita||57088,35429
+terpezita||56529,36249
+sanpetru german||55847,35531
+pogaceaua||56750,35301
+boldesti||57375,36025
+bijghir||57505,35334
+lelesti||56444,35933
+tarna mare||56443,34723
+zizin||57161,35721
+tuta||57414,35473
+samarinesti||56403,36070
+livadia||56734,35892
+jorasti||57741,35583
+bulzesti||56634,36155
+pilu||55931,35348
+castranova||56671,36317
+miron costin||57446,35205
+merenii de jos||57123,36272
+bania||56124,36013
+cheveresu mare||55970,35709
+mosteni||57086,36285
+intorsura||56549,36319
+ologeni||57208,36077
+turdas||56421,35636
+voivodeni||56843,35294
+lapusnicu mare||56096,36007
+ghindeni||56645,36280
+vrata||56347,36288
+buduslau||56185,35009
+padina mica||56387,36196
+suatu||56657,35267
+naipu||57156,36303
+ghiorac||56023,35289
+priseaca||56792,36162
+nepos||56815,35059
+bogata||56685,35395
+naruja||57440,35643
+romanu||57704,35861
+fundu racaciuni||57469,35432
+miroslovesti||57403,35111
+dersida||56334,35014
+baita de sub codru||56431,34954
+cilibia||57519,35946
+rafaila||57601,35254
+bucuresci||56361,35523
+valea mare pravat||56970,35858
+olari||55986,35422
+udupu||56985,36208
+strejestii de sus||56730,36151
+ciohorani||57414,35117
+barsa||56130,35422
+bestepe||58060,35936
+fardea||56157,35683
+mastacan||57357,35258
+hunia||56416,36341
+gemenele||57671,35861
+valea larga||56688,35326
+damienesti||57495,35281
+vanjulet||56331,36191
+ticvaniu mare||56011,35919
+stolniceni||56752,35957
+topalu||57790,36151
+grozavesti||57070,36141
+pasareni||56861,35382
+carbunesti||57278,35881
+valcelele||57597,35837
+malaia||56676,35835
+draghiceni||56736,36310
+burla||57202,34848
+bajura||57372,34678
+grabat||55762,35625
+talpigi||57631,35573
+sacadat||56153,35159
+podenii vechi||57254,35937
+varghis||57093,35523
+farcasu de jos||56794,36310
+arieseni||56322,35385
+zambreasca||56940,36239
+toaca||56934,35254
+soars||56925,35605
+pantelimon de jos||57884,36142
+gusoeni||56699,36077
+darza||57208,36128
+farau||56671,35442
+nadab||55975,35383
+glimboca||56199,35782
+ciuperceni||56931,36452
+albota||56903,36057
+sard||56538,35525
+petrestii de jos||56569,35342
+dumbrava de sus||56421,36162
+retevoiesti||56899,35917
+bratesti||57413,35095
+valea lunga alba romania||56679,35526
+negoiesti||57217,36022
+sandulesti||56588,35342
+negreni||56323,35191
+forotic||55997,35882
+camar||56282,35050
+carjoaia||57475,35034
+chibed||56934,35362
+zebil||57991,35994
+teiu||56972,36103
+malu rosu||57383,36058
+margau||56380,35274
+brodoc||57688,35314
+petris||56218,35556
+ghilad||55872,35789
+mischii||56625,36213
+dorobanti||55901,35436
+rancaciov||57044,36016
+lazuri de beius||56222,35342
+surani||57269,35894
+bacioiu||57544,35450
+foieni||56218,34886
+dichiseni||57648,36272
+stelnica||57745,36201
+sacelu||56537,35933
+cleanov||56447,36225
+boghesti||57611,35509
+aschileu dorna||56523,35179
+bascenii de jos||57311,35875
+agighiol||58021,35959
+chisoda||55893,35694
+ramniceni||57625,35770
+sancraiu||56384,35240
+silistea crucii||56523,36349
+ilieni||57157,35656
+hurezani||56569,36051
+dumeni||57373,34758
+dabaca||56574,35179
+bilciuresti||57167,36077
+andrei saguna||55942,35461
+fulga de jos||57345,36019
+garda de sus||56338,35395
+stiuca||56105,35747
+garliciu||57801,36064
+rusca montana||56238,35748
+tortoman||57838,36226
+leleasca||56787,36057
+vartop||56486,36282
+varteju||57220,36224
+bosia||57713,35084
+draxini||57449,34906
+checea||55788,35675
+ciresoaia||57375,35477
+branisca||56329,35609
+bordesti||57514,35755
+avram iancu||56329,35422
+cicarlau||56501,34889
+sarulesti gara||57405,36190
+cocorastii mislii||57201,35939
+barticesti||57442,35147
+tabarasti||57478,35941
+beidaud||57935,36084
+bodestii de jos||57346,35161
+oneaga||57426,34937
+brabova||56509,36220
+puscasi||57679,35326
+prapor||56715,36383
+cogeasca||57607,35105
+chiojdeanca||57296,35907
+catamaresti deal||57389,34857
+golaiesti||57694,35077
+pristol||56308,36275
+balaceanu||57542,35868
+bacia||56394,35656
+manastireni||56412,35267
+peregu mare||55806,35483
+farcaseni||57471,35107
+largu||57542,35986
+gottlob||55753,35602
+potlogeni||56842,36408
+tiur||56636,35512
+cincu||56889,35609
+eftimie murgu||56137,36012
+breznita motru||56449,36142
+florica||57435,36009
+sanmihaiu almasului||56472,35166
+ciclova romana||56033,35967
+manastiur||56130,35649
+calina||56737,36089
+densus||56333,35742
+rojiste||56650,36336
+fierbinti||57024,36165
+valea viseului||56711,34798
+bulgarus||55784,35608
+voicesti||56745,36129
+cornatelu||57130,36070
+gulia||57391,35004
+aita mare||57097,35590
+paraie||57241,34983
+salciua de sus||56505,35416
+garleni||57444,35308
+bucium||56449,35483
+mofleni||56600,36245
+perisor||56521,36307
+poplaca||56681,35689
+tutana||56848,35956
+sarbeni||57051,36181
+pir||56213,34982
+romuli||56787,34954
+carna||56556,36406
+benesat||56469,35005
+mijlocenii bargaului||56858,35084
+dobrin||56426,35057
+balint||56070,35651
+geaca||56694,35227
+viile||57763,35653
+rasesti||57817,35265
+talpos||56056,35298
+samsud||56375,35030
+lapugiu de jos||56245,35623
+dieci||56181,35449
+cergau mic||56648,35543
+ramna||56025,35800
+chiheru de jos||56912,35301
+balaceana||57235,34909
+madulari||56667,35959
+jitia||57421,35742
+segarcea deal||56900,36429
+vestem||56733,35689
+chiuiesti||56632,35051
+boinesti||56486,34796
+pauleni ciuc||57176,35416
+gvardinita||56430,36209
+sambateni||55980,35520
+seica mica||56704,35556
+vermes||56017,35767
+epureni||57788,35291
+cernetu||57071,36398
+husnicioara||56345,36099
+criciova||56130,35722
+izvoru berheciului||57560,35342
+foeni||55799,35776
+carani||55877,35612
+crevenicu||57108,36269
+rachiteni||57477,35151
+macesu de sus||56583,36394
+maritei||57263,34864
+nucsoara||56884,35841
+chiscareni||57555,34980
+oncesti||57569,35389
+buhalnita||57477,35018
+ocna de jos||56980,35365
+basarabi||57344,34987
+bulbucata||57168,36252
+recea cristur||56537,35145
+cucerdea||56741,35416
+valea teilor||57913,35929
+solonet||57231,34891
+nisipari||57888,36261
+copacelu||56753,35946
+chichis||57167,35663
+marculesti||57643,36142
+baile tusnad||57181,35516
+utvin||55869,35691
+gardani||56475,34947
+batesti||57233,36032
+ghelari||56329,35689
+archis||56125,35382
+somusca||57476,35415
+runcu salvei||56757,35032
+galdau||57686,36244
+dracea||56959,36420
+sasar||56527,34909
+saceni||56963,36272
+rosia de secas||56634,35556
+vladeni deal||57465,34959
+branet||56716,36236
+uzunu||57213,36305
+tilisca||56625,35656
+ceuasu de campie||56810,35321
+boboc||57495,35895
+boisoara||56773,35802
+macesu de jos||56588,36407
+marisel||56426,35315
+dunareni||57720,36283
+caciulati||57270,36118
+almasu mare||56421,35532
+valea leurzii||57079,35909
+osoi||57722,35134
+pocola||56190,35301
+boita||56739,35722
+puturi||56669,36308
+bascoveni||57044,36267
+saros pe tarnave||56819,35496
+gurbanesti||57417,36213
+neagra sarului||57036,35075
+izvoru crisului||56417,35240
+bordenii mari||57186,35937
+surdila greci||57574,35946
+poiana ilvei||56873,35027
+caprioru||57023,35979
+fibis||55951,35587
+sacu||56144,35749
+halmagel||56282,35469
+giurgeni||57745,36064
+faragau||56810,35267
+chendu||56869,35419
+lilieci||57464,35323
+garlenii de sus||57443,35313
+sticlaria||57455,35009
+hamcearca||57880,35927
+boian||56730,35495
+vima mica||56588,35009
+topolita||57329,35104
+boboiesti||57233,35069
+slaveni||56813,36329
+rogoz||56648,34981
+gura padinii||56754,36456
+dobrusa||56724,36119
+serboeni||56915,36114
+berzasca||56098,36111
+sincai||56773,35315
+frunzi||56759,35213
+grebenisu de campie||56750,35335
+listeava||56645,36426
+smulti||57708,35603
+sarateni||56948,35350
+bacea||56844,36208
+lunga||57281,35569
+spiru haret||57707,36025
+nou||56745,35643
+atintis||56694,35402
+borosoaia||57527,34983
+dragoiesti||57245,34947
+iapa||56618,34793
+beznea||56283,35189
+turnu ruieni||56204,35818
+pietrarii de sus||56693,35927
+alba||57355,34696
+comanca||56766,36332
+padureni||57168,36228
+gheboieni||57030,35978
+nemtisor||57298,35075
+potoceni||57438,35895
+hodosa||57068,35227
+sarafinesti||57391,34920
+balanesti||56801,36265
+anies||56880,35004
+radeni||57371,35114
+brezoaele||57148,36136
+beba veche||55644,35523
+basesti||56431,34975
+asuaju de sus||56440,34941
+progresu||57350,36223
+verbita||56435,36246
+coltau||56535,34928
+monor||56861,35186
+ribita||56324,35503
+cuvin||55998,35508
+apa asau||57327,35380
+poienarii apostoli||57237,36062
+loloiasca||57303,35985
+sisesti||56586,34912
+gherta mare||56447,34774
+bogdanita||57690,35395
+dodesti||57748,35434
+cerdac||57366,35481
+beregsau mare||55841,35672
+dealu mare||57069,35909
+frumuseni||55962,35535
+veza||56646,35509
+nitchidorf||55981,35742
+poiana codrului||56458,34916
+budacu de sus||56849,35148
+stancesti||57479,35923
+potelu||56724,36452
+necsesti||56986,36265
+baisesti||57253,34976
+porumbesti||56384,34768
+oancea||57806,35609
+rosia montana||56426,35453
+crusovu||56782,36391
+corlatel||56370,36208
+terebesti||56310,34893
+frumuselu||57598,35465
+cazaci||57098,36050
+chisindia||56139,35463
+cerchezu||57806,36433
+vadu soresti||57466,35848
+milas||56787,35247
+campurelu||57274,36271
+dragu||56500,35166
+boiu||56909,35469
+fildu de jos||56407,35200
+borlova||56209,35828
+caiuti||57479,35504
+boghis||56316,35109
+brehuiesti||57374,34885
+nereju mic||57416,35693
+barna||56125,35689
+badesti||56906,35905
+beuca||56935,36264
+odaia manolache||57775,35756
+brates||57241,35643
+slava rusa||57946,36031
+vadu motilor||56380,35416
+rascruci||56602,35211
+agarbiciu||56721,35549
+neaua||56898,35382
+pogonele||57462,35939
+petreu||56193,35035
+cristolt||56509,35091
+blajeni||56361,35483
+puiestii de jos||57561,35814
+cosani||56720,35969
+urzica||56747,36417
+gura suhasului||56750,35938
+bucsoaia||57170,34952
+valea macrisului||57453,36073
+oar||56314,34842
+nimigea de jos||56750,35069
+motaieni||57060,35933
+mineri||57977,35908
+zanoaga||56694,36302
+razboieni cetate||56631,35410
+adjudu vechi||57552,35522
+vartoapele de sus||57000,36288
+secui||56629,36288
+pausesti||57591,35108
+holbav||57052,35712
+ciurila||56542,35315
+apoldu de jos||56625,35629
+merenii de sus||57117,36274
+ciumbrud||56601,35453
+barati||57464,35345
+urleasca||57680,35919
+dobretu||56653,36168
+ilba||56488,34880
+burias||57217,36077
+argeselu||56909,36001
+cotofenii din fata||56571,36184
+valea grecului||57806,35286
+susenii bargaului||56863,35082
+totoesti||57580,35070
+pociovalistea||56568,35912
+varsag||57042,35369
+suhurlui||57730,35684
+cotatcu||57504,35789
+bursuceni||57354,34906
+lancram||56544,35581
+corni albesti||57742,35368
+haghiac||57366,35451
+dezna||56181,35416
+purcareni||57164,35718
+calopar||56600,36298
+varadia||55985,35942
+scortaru nou||57667,35848
+gelu||55850,35574
+vanatorii mari||57096,36172
+girisu de cris||56045,35146
+rusca||56205,35915
+garnic||56054,36056
+bobohalma||56731,35435
+dragodanesti||57010,35951
+suciu de jos||56662,34990
+posada||57116,35859
+habeni||57119,36029
+negostina||57245,34793
+badeuti||57218,34843
+crivesti||57440,35040
+plescuta||56231,35456
+mamaia sat||57952,36241
+minieri||57156,35979
+bradeni||56898,35543
+ceacu||57570,36259
+pestis||56226,35143
+rachitova||56319,35736
+sinca noua||57012,35698
+serdanu||57120,36118
+sambata de sus||56895,35671
+furcenii noi||57594,35652
+saraiu||57819,36084
+rogova||56335,36179
+deparati||57006,36253
+coroisanmartin||56833,35416
+racoviteni||57472,35828
+potigrafu||57250,36057
+pietrele||57256,36338
+radesti||57719,35547
+valea stramba||57111,35297
+maderat||56031,35458
+lapos||57351,35418
+cucuteni||57481,35057
+santion||56066,35133
+valea lui ion||57396,35293
+surdesti||56602,34926
+cotumba||57275,35376
+dalga gara||57514,36194
+oestii pamanteni||56849,35873
+chirpar||56833,35616
+domasnea||56199,35940
+mironu||57225,34973
+matesti||57432,35889
+camin||56244,34874
+lunca priporului||57308,35799
+cucuruzu||57148,36331
+zerind||55977,35328
+cordau||56106,35193
+puchenii mosneni||57246,36046
+sfintesti||56972,36291
+sadina||57092,36203
+sauca||56245,34982
+burca||57486,35611
+vulcana de sus||57044,35933
+budeni||57405,35003
+valea lunga ogrea||57108,35949
+osica de jos||56744,36267
+beciu||56852,36360
+bacalesti||56893,36339
+gheja||56685,35397
+garvan||57823,35836
+dambu||57191,35955
+varatec||57334,34910
+colelia||57502,36066
+sateni||57060,35984
+fagetelu||56815,36057
+muntenii de sus||57716,35299
+boureni||57494,35064
+bohotin||57772,35197
+ocna de sus||56986,35364
+dedrad||56849,35243
+bacova||55987,35710
+arcani||56426,35940
+olanesti||56739,35901
+drajna noua||57606,36198
+cernu||57385,35387
+parta||55872,35724
+balta verde||56277,36229
+letca veche||57135,36285
+sovarna||56331,36030
+bengesti||56556,35946
+darova||56048,35719
+biia||56668,35484
+doboseni||57109,35526
+fierbintii de jos||57332,36092
+varbila||57277,35954
+cozmeni||57206,35485
+lamaseni||57286,34971
+tipar||56010,35385
+soci||57401,35097
+milcovatu||57139,36259
+bichigiu||56761,34999
+satmarel||56332,34871
+gemeni||56412,36295
+boianu mare||56259,35016
+poloboc||57375,35270
+perii brosteni||57018,36283
+mlenauti||57358,34709
+sopotu nou||56073,36035
+ilovita||56242,36068
+brazii||56204,35483
+izvin||55961,35656
+cegani||57750,36183
+pietriceaua||57169,35886
+meresti||57069,35483
+suhulet||57572,35212
+pangaracior||57282,35200
+tohanu nou||57052,35755
+sprancenata||56843,36330
+furculesti||56984,36411
+crisan||58185,35986
+studinita||56785,36371
+balta||56288,36017
+saniob||56147,35065
+brancoveanca||56859,36385
+brabeti||56670,36377
+doanca||56847,36420
+zlatarei||56738,36117
+trip||56493,34793
+oarta de jos||56424,34985
+hodora||57505,35035
+bacu||57191,36175
+poroina mare||56371,36170
+moscu||57759,35615
+comanda||56434,36110
+turcesti||56629,35957
+ocland||57060,35509
+talmacel||56734,35717
+nedeia||56605,36420
+coas||56552,34952
+jirov||56413,36101
+ciumesti||56206,34901
+belis||56398,35315
+cristur||56373,35644
+aghiresu||56455,35225
+saucesti||57484,35327
+buza||56708,35213
+agrij||56416,35145
+iernuteni||56866,35269
+crizbav||57074,35650
+araci||57126,35651
+gura ialomitei||57709,36084
+giarmata vii||55917,35656
+corlatesti||57246,36006
+valisoara||56347,35556
+sarmizegetusa||56329,35769
+icuseni||57388,34930
+palatca||56662,35234
+dorgos||56065,35556
+radu voda||57479,36213
+posaga de sus||56495,35389
+tatarastii de sus||56978,36204
+piteasca||57314,36171
+luncani||56653,35386
+ezeris||56079,35811
+ciomagesti||56792,36038
+baltesti||57258,35929
+plevna||57504,35823
+danceu||56311,36221
+deaj||56778,35437
+sulita||57477,34906
+soporu de campie||56668,35296
+abrud sat||56406,35463
+basca rozilei||57316,35793
+banita||56463,35795
+obrejita||57525,35775
+costana||57255,34889
+gurba||56052,35388
+rasi||57479,36154
+bancu||57207,35455
+spatarei||56982,36405
+uioara de jos||56622,35427
+pietrosu||57433,35949
+jugur||56968,35897
+prajani||57209,35892
+piscu sadovei||56649,36409
+meziad||56230,35278
+valenii de mures||56888,35216
+secaria||57134,35861
+valea canepii||57727,35940
+bratovoesti||56639,36310
+lunca lesului||56882,35046
+jugureanu||57577,35995
+sindrilari||57467,35660
+ocolna||56704,36409
+moara nica||57284,34927
+bungetu||57094,36034
+tantava||57173,36201
+zarnestii de slanic||57432,35863
+ciuruleasa||56398,35476
+baru||56434,35786
+coronini||56024,36098
+parepa rusani||57321,36009
+aiton||56593,35301
+ighisu nou||56764,35532
+moiseni||56519,34791
+valea arini||57304,35121
+talpa ograzile||57026,36251
+berliste||55962,35978
+tatulesti||56843,36116
+lapusel||56522,34919
+tisa||56655,34783
+gura vulcanei||57054,35963
+secu||56472,36181
+sacaseni||56301,34975
+hartoape||57423,35041
+herla||57226,34991
+liubcova||56082,36106
+hemeius||57460,35324
+bobulesti||57563,34864
+colti||57329,35821
+badeni||57486,35007
+simon||57044,35781
+pusta||56312,35072
+filia||57117,35518
+poiana blenchii||56597,35050
+giera||55831,35812
+dolhestii mici||57375,34994
+curtea||56194,35649
+sannicoara||56590,35258
+galbeni||57485,35393
+cuzap||56226,35090
+copacele||56139,35775
+ivanesti||57628,35321
+breb||56640,34866
+pribesti||57721,35209
+geamana||56914,36043
+voetin||57541,35798
+jichisu de jos||56611,35125
+valea borcutului||56848,35019
+cosula||57438,34916
+clit||57182,34863
+ciocanari||57216,36091
+jieni||56832,36381
+arefu||56833,35841
+sat sugatag||56641,34845
+rucareni||57404,35578
+carand||56134,35395
+coseiu||56384,35043
+cocoreni||56476,36040
+cosmestii vale||57580,35628
+paltineni||57312,35816
+dranic||56624,36341
+arini||57551,35436
+telcisor||56792,34984
+larga||57370,35436
+dobrita||56437,35919
+cuejdiu||57304,35177
+crovu||57094,36133
+zdrapti||56353,35514
+schiulesti||57209,35860
+pestisu mare||56369,35655
+comosteni||56629,36411
+brebu||56109,35807
+robeasca||57537,35907
+ghizela||56038,35646
+conduratu||57343,35983
+cataloi||57980,35935
+ceardac||57546,35708
+bogei||56211,35064
+dambovicioara||57098,36100
+chircesti||57736,35235
+arpasu de sus||56839,35682
+stanca||57259,35078
+valcani||55666,35575
+lapusnicel||56174,35979
+ghimes||57247,35348
+chelinta||56477,34987
+brazi||56345,35780
+valea parului||57438,35829
+valea arinilor||57364,35376
+vadu rosca||57627,35720
+poiana vadului||56356,35416
+milcoiu||56796,35953
+glod||57069,35877
+papauti||57259,35663
+libotin||56658,34966
+basca chiojdului||57273,35826
+tritenii de sus||56666,35333
+salistea||56499,35613
+pestisu mic||56356,35656
+iedera de sus||57120,35956
+odaia turcului||57070,36091
+micestii de campie||56755,35227
+rasa||57541,36279
+poienarii burchii||57227,36070
+igris||55774,35531
+fagetu||57228,35919
+draghinesti||57063,36195
+ocina de sus||57111,35894
+tasad||56146,35198
+sinteu||56245,35111
+izimsa||56377,36293
+bozioru||57356,35821
+mosneni||57925,36387
+strambeni||56937,36180
+oporelu||56782,36129
+aprozi||57362,36259
+zoresti||57417,35901
+tibeni||57229,34838
+sodomeni||57413,35082
+rau alb de jos||57041,35919
+marga||56255,35775
+zimbor||56463,35173
+castrele traiane||56428,36274
+purani||57066,36370
+copaciu||57158,36292
+bajesti||56928,35962
+zimnicele||57059,36492
+valea merilor||56849,36179
+braiesti||57242,34969
+enisala||58005,36020
+calacea||56092,35304
+livada de bihor||56058,35168
+valea tarsei||57120,35903
+merghindeal||56870,35590
+boiu mare||56551,35009
+uda paciurea||56868,36408
+sarbi||57477,34785
+deja||56440,35027
+anghelesti||57518,35545
+guruieni||57055,36339
+caporal alexa||55995,35441
+blajani||57449,35848
+arcus||57160,35616
+moara domneasca||57711,35289
+cracaul negru||57289,35134
+spinus||56167,35091
+holt||57493,35344
+gurbediu||56074,35256
+gemenea bratulesti||57009,35930
+alunisu||57238,36231
+carniceni||57640,35034
+branistari||57239,36294
+crangu||56965,36421
+verseni||57401,35127
+halanga||56303,36097
+dara||56320,34838
+cintei||55990,35398
+bucsesti||57384,35382
+poiana marului||57234,35004
+gura putnei||57110,34803
+carbunari||56040,36037
+nires||56661,35126
+marginenii de sus||57153,35999
+gavanesti||57518,35938
+ciocarlia de sus||57871,36317
+valea dacilor||57866,36287
+poieni||57319,35240
+pesteana de jos||56464,36038
+cuciulata||57021,35599
+bircii||56834,36162
+rachita||56141,35641
+dambau||56732,35448
+boghicea||57519,35151
+smirna||57599,36081
+fiser||56986,35545
+ciochiuta||56421,36128
+blanzi||57681,35602
+namoloasa||57653,35761
+moftinu mic||56278,34891
+gheorghieni||56580,35289
+teleormanu||57072,36376
+caraclau||57421,35453
+joldesti||57383,34943
+trestiana||57681,35496
+coropceni||57733,35196
+ciofliceni||57255,36097
+telna||56528,35512
+scheiu de jos||57000,35998
+ciuchici||56003,35996
+pantazi||57261,35998
+topana||56810,36044
+sacosu mare||56036,35741
+roscani||57375,34954
+buesti||57552,36151
+rubla||57521,35833
+oroftiana||57319,34688
+vranesti||56946,36033
+sannicolau roman||56032,35188
+lacu sarat||57747,35886
+calomfiresti||57044,36394
+vrani||55970,35957
+rovine||57526,36092
+buznea||57504,35093
+baduleasa||56940,36392
+arghira||57353,34987
+ghimpeteni||56882,36253
+capeni||57105,35560
+tolici||57347,35124
+olteanca||56888,36427
+voievodeasa||57153,34845
+surdulesti||56933,36210
+peceiu||56351,35122
+chesint||55994,35556
+augustin||57098,35558
+baranca||57355,34680
+bata||56120,35570
+letca noua||57151,36271
+caraseu||56416,34869
+racauti||57441,35486
+rudeni||57215,36179
+ranzesti||57804,35488
+porumbenii mari||56982,35466
+huta certeze||56524,34792
+pleasov||56875,36420
+falcau||57075,34798
+castau||56448,35650
+dambroca||57488,35924
+razboieni||57514,35084
+balsa||56421,35563
+rachieri||57258,35990
+mosnita veche||55926,35682
+marin||56336,35121
+pogonesti||57648,35515
+zagar||56838,35436
+sanger||56705,35352
+piscu nou||56439,36391
+otetelisu||56655,36114
+aghires||56394,35107
+dorna arini||57058,35034
+orodel||56454,36272
+barlogu||56967,36119
+arinis||56454,34968
+rimetea||56546,35395
+plutonita||57164,34976
+drajna de sus||57243,35871
+iazu nou||57558,34975
+dragus||56883,35671
+zmeu||57550,35094
+trei sate||56916,35385
+faclia||57807,36253
+coconi||57468,36266
+badeana||57662,35516
+racarii de sus||56544,36154
+lozna||56519,35043
+i c bratianu||57793,35813
+talea||57101,35884
+draghici||56957,35922
+covrigi||56430,36075
+manau||56462,34975
+draganeasa||57134,35931
+siclau||55936,35379
+dobrotinet||56763,36176
+zorlentu mare||56099,35795
+voslabeni||57120,35315
+baile borsa||56865,34892
+goruna||57206,35938
+merii petchii||57306,36076
+balda||56707,35281
+suceagu||56518,35260
+cadea||56128,35045
+domnesti targ||57551,35570
+buliga||57720,36224
+adaseni||57483,34733
+racu||57156,35395
+plostina||56386,36042
+burzuc||56159,35109
+misca||56000,35334
+turnu||55868,35473
+orevita mare||56365,36185
+zauan||56295,35081
+rasmiresti||57097,36368
+plesoi||56537,36226
+parhauti||57247,34881
+lunca jaristei||57293,35782
+fenes||56471,35534
+valea sosii||57375,35391
+cepari||56714,36169
+patru frati||57353,36076
+dimacheni||57374,34798
+bradicesti||57751,35234
+goesti||57538,35109
+darjiu||57000,35496
+cociu||56731,35091
+carja||57808,35517
+tamasda||55988,35317
+radomir||56713,36315
+gosmani||57421,35239
+ca rosetti||58213,35854
+blandiana||56496,35584
+urca||56656,35356
+maruntisu||57321,35860
+dranovatu||56744,36193
+hociungi||57438,35249
+manastur||55870,35572
+zalha||56537,35098
+tariverde||57945,36144
+carligi||57458,35268
+zaval||56623,36421
+padea||56630,36354
+moara grecilor||57707,35306
+greceanca||57374,35942
+ciuslea||57585,35661
+mal||56337,35144
+starciu||56367,35137
+giurtelecu simleului||56332,35051
+podeni||56262,36019
+pietrisu||57132,36468
+floroaia||57227,35698
+prelipca||57321,34922
+nistru||56515,34877
+limpezis||57418,35991
+ionaseni||57498,34873
+chitorani||57255,35982
+turluianu||57402,35394
+nuntasi||57958,36153
+pianu de jos||56525,35602
+nicolesti||57179,35400
+goruni||57700,35130
+pricaz||56437,35632
+dragoesti snagov||57370,36142
+murgesti||57468,35815
+dezmir||56590,35268
+fastaci||57625,35282
+capu piscului||56938,35902
+sultana||57460,36261
+iezeru||57673,36251
+ruja||56847,35571
+luncsoara||56262,35158
+mailat||55863,35559
+forau||56167,35290
+cozia||57748,35171
+colonia fabricii||56199,35669
+cartisoara||56829,35689
+carastelec||56306,35050
+lopadea noua||56616,35460
+ghertenis||55995,35802
+balvanesti||56300,36052
+valea izvoarelor||56771,35400
+sfarcea||56541,36173
+seciu||57240,35960
+cristestii ciceului||56693,35094
+chier||56062,35439
+poganesti||57824,35298
+igesti||57551,35648
+diosod||56395,35053
+jabenita||56888,35260
+vadurele||57381,35282
+potcoava falcoeni||56838,36170
+falastoaca||57274,36288
+dragaesti ungureni||57031,35994
+viile tecii||56801,35200
+iazurile||58040,35964
+lucaceni||56244,34868
+harmanestii vechi||57448,35059
+valea popii||56951,35936
+puieni||57275,36332
+jupanesti||56903,35946
+scortaru vechi||57710,35886
+closani||56334,35945
+ciucani||57208,35473
+goiesti||56602,36175
+valea dulce||57280,35928
+igoiu||56613,35954
+mara||56620,34863
+urziceanca||57178,36117
+bogza||57555,35772
+greblesti||56753,35785
+ghizdavesti||56697,36340
+albesti muru||57280,35994
+tocileni||57441,34881
+tihau||56480,35080
+mandresti||57694,35623
+jidvei||56694,35489
+iecea mica||55812,35647
+balintesti||57756,35564
+varciorova||56209,35844
+saes||56880,35514
+cornatel||56932,36137
+filias||56950,35468
+calui||56684,36186
+sanpetru de campie||56740,35288
+dobric||56702,35072
+chet||56205,35001
+furtunesti||57333,35791
+chitoc||57687,35337
+lunca prahovei||57159,35954
+hodoni||55858,35614
+gura caluiu||56677,36184
+pojogeni||56523,35976
+pocruia||56368,35955
+dalboset||56100,36026
+chesereu||56143,34998
+mandruloc||55963,35517
+ghinesti||57098,36071
+urseni||55919,35699
+svinita||56141,36168
+sancrai||57032,35429
+matau||56967,35880
+persani||57004,35663
+eliseni||56927,35459
+cotenesti||56996,35880
+balcaciu||56684,35500
+ursa||56844,36444
+uda clocociov||56865,36405
+vulcaneasa||57475,35666
+plugova||56211,35987
+hartagani||56367,35556
+iresti||57484,35604
+draut||56058,35472
+bucova||56288,35772
+lunca cernii de jos||56282,35722
+barasti||56832,35873
+potau||56422,34862
+cheia||56727,35900
+livadea||57202,35899
+simisna||56562,35078
+casoca||57296,35780
+sebesel||56546,35621
+gazarie||57366,35380
+emil racovita||57689,35225
+colacu||57155,36102
+altana||56796,35603
+izvoru dulce||57438,35838
+zorile||57169,36215
+varnita||57207,36048
+decebal||56321,34858
+plavalari||57322,34940
+mircestii noi||57576,35676
+hotar||56190,35165
+radoiesti deal||56981,36304
+negrileasa||57171,34999
+canesti||57389,35815
+budai||57562,35084
+toplita||56870,35937
+sanmarghita||56665,35109
+poienile mogos||56468,35463
+gorganu||56955,36034
+socetu||56904,36287
+sarauad||56285,34976
+rugasesti||56631,35078
+coada izvorului||57172,36028
+bobolia||57151,35936
+ursi||56691,35975
+priboiu||57016,35961
+sapunari||57455,36168
+breazu||57644,35086
+ianosda||56058,35239
+odaile||57375,35821
+gropsani||56658,36191
+bistra muresului||56918,35189
+vasad||56182,34960
+mares||56886,36059
+malcoci||58025,35918
+iojib||56432,34838
+humele||56938,36158
+ciorani||57560,35581
+bucsenesti lotasi||56936,35967
+zavoiu||57057,36106
+dedulesti||57491,35787
+mihaiesti||57283,34962
+dubova||56185,36123
+fizes||55999,35829
+vorta||56301,35570
+valeni podgoria||56941,36028
+dudu||56855,36370
+balaciu||57468,36116
+cornutel||56138,35801
+vlasceni||57111,36135
+hlapesti||57388,35157
+domanesti||56275,34881
+cidreag||56379,34767
+ostrovu||57195,35892
+cismele||57758,35769
+chintinici||57359,35243
+stana||56379,34965
+bolovanis||57237,35328
+valcelele de sus||56822,36252
+patuleni||56990,36077
+filioara||57300,35107
+cubulcut||56163,35041
+suseni socetu||57166,36068
+pietreni||57797,36325
+facai||56617,36256
+scheiu de sus||56998,35990
+negoesti||57362,36273
+pitaru||57107,36133
+dascalesti||57570,35812
+argel||57075,34860
+albis||56179,35013
+culmea||57907,36262
+margineni slobozia||56821,36156
+iadara||56500,34977
+corbu nou||57664,35811
+bucsenesti||56850,35854
+agris||56390,34811
+greoni||56005,35938
+zagavia||57472,35001
+balnaca||56270,35195
+acris||57220,35721
+ighiel||56522,35517
+busca||56890,36319
+malancrav||56847,35532
+barzesti||57653,35274
+constantin brancoveanu||57615,36176
+babta||56373,34985
+supitca||57440,34923
+craiesti||57725,35599
+sterpoaia||56510,36055
+petrosnita||56183,35845
+craciunei||56851,36306
+catanele||56823,36214
+stornesti||57551,35125
+dostat||56625,35590
+sculia||55953,35797
+radovan||56560,36298
+veseus||56706,35466
+peregu mic||55819,35476
+orlea noua||56766,36456
+herculian||57142,35523
+santa mare||57597,34920
+glavile||56708,36044
+dudasu||56305,36109
+dalnic||57219,35607
+vaida camaras||56652,35242
+ramesti||56694,36142
+meri||57308,36038
+jidostita||56276,36084
+dealu frumos||57059,35899
+padurea neagra||56226,35105
+maru||56236,35785
+goreni||56849,35232
+viersani||56536,36020
+persunari||57347,35950
+cetatea||57204,36381
+babeni oltetu||56661,36124
+dumitresti||56755,36096
+cehei||56326,35068
+cergau mare||56645,35537
+alamor||56665,35604
+popoveni||56606,36250
+ferestrau oituz||57382,35495
+badosi||56636,36305
+podolenii de sus||57782,35231
+moneasa||56181,35395
+martinesti||56426,35649
+hurjuieni||57171,34796
+comandau||57296,35669
+taureni||57014,35469
+orasa||57429,35407
+maguri||56417,35323
+dejesti||56766,36039
+cherelus||56030,35388
+birda||55929,35803
+costestii din deal||57080,36097
+valea cucului||57286,35947
+preajba||56625,36259
+oraseni deal||57410,34896
+lunca la tisa||56681,34781
+versesti||57417,35396
+rachelu||57868,35860
+misentea||57193,35445
+ibrianu||57179,36061
+leicesti||56906,35935
+galasesti||56885,35990
+nadas||56097,35486
+ludasi||57383,35327
+stavaru||56739,36414
+humoreni||57218,34899
+feisa||56707,35486
+galospetreu||56171,34975
+chilii||57509,35253
+adea||55996,35353
+vintileanca||57383,35978
+ghighiseni||56231,35355
+agries||56704,35009
+bichis||56694,35429
+padina matei||56042,36067
+croitori||57059,36139
+strateni||57305,34788
+dobrotu||56850,35891
+neudorf||56005,35548
+dobridor||56436,36316
+comana de jos||57009,35611
+cioroboreni||56323,36211
+vieru||57169,36405
+tusnadu nou||57191,35499
+silindru||56124,34994
+gura beliei||57125,35890
+valea bolvasnita||56219,35994
+prohozesti||57375,35383
+nerau||55711,35588
+bolatau||57334,35321
+gepiu||56053,35201
+damacuseni||56641,34986
+borcut||56622,34975
+zidurile||57098,36136
+vladuleni||56455,36016
+poienile izei||56699,34886
+mihalceni||57585,35797
+poiana copaceni||57241,35908
+manailesti||56701,35963
+cipau||56744,35396
+siminoc||57876,36297
+piscoiu||56598,36031
+clocotici||56065,35876
+belin vale||57114,35603
+agrisu mare||56043,35467
+treznea||56421,35132
+tetcoiu||57066,36097
+halaresti||57654,35418
+valea ierii||56486,35315
+tabara||57614,34938
+laculete||57064,35965
+cucueti||56930,36291
+alparea||56124,35160
+vintere||56152,35267
+oantu||57277,35209
+bargauani||57398,35179
+grajdana||57398,35890
+ciutelec||56219,35066
+bascenii de sus||57297,35868
+vizuresti||57169,36113
+valenii somcutei||56514,34979
+campani||56256,35370
+ceamurlia de sus||57947,36065
+radulesti||57319,36064
+lacusteni||57688,36126
+garagau||56997,36272
+demacusa||57085,34887
+ogretin||57248,35868
+domnita||57593,35164
+zencani||57037,35202
+olesesti||57528,35637
+chendrea||56472,35123
+naidas||55997,36019
+papiu ilarian||56722,35355
+burjuc||56245,35596
+platonesti||57694,36126
+cenade||56671,35556
+botosesti paia||56463,36207
+tamaseu||56091,35082
+fundata||57028,35795
+aricestii zeletin||57272,35885
+cioroiasi||56514,36330
+santamaria orlea||56381,35740
+andreesti||56542,36055
+fantana mare||57306,35003
+valiug||56120,35881
+baraganu||57894,36327
+silindia||56088,35436
+vadu sapat||57330,35957
+scanteiesti||57773,35702
+goruia||56050,35899
+fruntiseni||57714,35494
+ohaba||56606,35550
+rasca||56418,35278
+balabanesti||57701,35538
+mehadica||56185,35959
+ucea de jos||56853,35662
+maguri racatau||56444,35317
+madarjac||57573,35152
+alma||56800,35491
+silivasu de campie||56750,35261
+ciceu mihaiesti||56660,35097
+raca||56956,36194
+mitrofani||56725,36077
+margaritesti||57454,35802
+intregalde||56505,35476
+gradina||57898,36147
+slava cercheza||57930,36011
+vetca||56884,35436
+ticusu vechi||56972,35603
+alexandru i cuza||57458,35118
+marpod||56806,35629
+calmatuiu de sus||56892,36352
+jiana||56309,36206
+galgau||56584,35058
+ocolis||56519,35382
+otelec||55792,35730
+estelnic||57281,35534
+vama buzaului||57220,35737
+ignesti||56157,35416
+huruiesti||57569,35469
+obarsia de camp||56383,36295
+ilovat||56323,36046
+uileacu de beius||56173,35300
+sasca montana||56030,36017
+carjiti||56343,35636
+ludos||56639,35609
+dracsenei||56940,36274
+bruiu||56861,35629
+chiliile||57384,35795
+panatau||57332,35846
+vistea de jos||56868,35658
+godeanu||56280,36050
+garbau||56487,35241
+sacalaseni||56546,34934
+ciudanovita||56055,35916
+sanmihaiu de campie||56760,35216
+balta alba||57579,35853
+ciocani||57656,35472
+ceatalchioi||57995,35861
+helesteni||57466,35090
+saligny||57803,36253
+jugureni||57347,35933
+radauti prut||57444,34664
+ponor||56505,35442
+pardina||58046,35854
+seaca de padure||56474,36220
+hurdugi||57793,35372
+stanceni||57009,35179
+dumitrita||56840,35144
+sacuieu||56358,35244
+razboienii de jos||57379,35145
+murgasi||56630,36168
+cerbal||56310,35663
+diculesti||56664,36132
+cozma||56815,35247
+rau sadului||56685,35729
+cocorastii colt||57194,36038
+bolvasnita||56197,35836
+farcas||56597,36129
+caianu||56644,35260
+bobalna||56568,35114
+capatanenii pamanteni||56847,35848
+craiva||56102,35342
+negomir||56435,36038
+licurici||56560,36005
+pardosi||57472,35828
+iordacheanu||57289,35955
+ceparii pamanteni||56824,35887
+cruset||56574,36116
+cosna||56995,35021
+valea sarii||57444,35625
+sambotin||56481,35920
+ususau||56059,35548
+didesti||56912,36278
+almaj||56588,36188
+olanu||56750,36025
+cicanesti||56835,35876
+lelese||56306,35683
+spulber||57434,35675
+ibanesti padure||56941,35271
+mazanaesti||57246,34957
+stangaceaua||56476,36126
+paleu||56100,35126
+voloiac||56417,36123
+sopot||56528,36201
+sambata||56168,35253
+bogda||55992,35585
+valea salciei||57451,35777
+bunila||56296,35696
+hasmas||56134,35375
+bacles||56426,36175
+dranceni||57815,35253
+ohaba lunga||56107,35613
+tatarasti||57556,35489
+hoparta||56631,35447
+cosmina de jos||57190,35914
+gurasada||56276,35594
+mogesti||56644,35927
+coroieni||56602,35023
+catunele||56363,36026
+sistarovat||56037,35570
+barastii de vede||56850,36084
+ceru bacainti||56458,35583
+voitestii din vale||56506,35938
+cristioru de jos||56260,35408
+valea lunga cricov||57108,35947
+ploscos||56624,35318
+brestovat||56023,35627
+talpas||56596,36097
+logresti mosteni||56585,36009
+secas||56061,35622
+bretea romana||56394,35711
+horea||56375,35374
+berlesti||56574,36005
+leliceni||57180,35437
+general berthelot||56356,35729
+maliuc||58087,35903
+pochidia||57663,35559
+posestii pamanteni||57264,35868
+bereni||56908,35352
+ion neculce||57515,35090
+batrana||56273,35663
+mogos||56467,35466
+brebu nou||56148,35881
+bulzestii de sus||56323,35456
+varvoru de jos||56558,36267
+vartescoiu||57523,35683
+varsolt||56370,35091
+valcanesti||57204,35927
+toboliu||56033,35156
+tarsolt||56486,34782
+tarlisua||56718,35016
+targu lapus||56629,34987
+tantareni||56523,36129
+tamboesti||57514,35769
+sotanga||57046,35979
+soparlita||56745,36252
+sarbii magura||56866,36149
+santana de mures||56819,35348
+samburesti||56782,36051
+sandra||55803,35606
+romanasi||56440,35132
+reghin||56862,35264
+racsa||56481,34836
+parscoveni||56731,36246
+parau||56995,35636
+pangarati||57264,35200
+obarsia closani||56301,35966
+obarsia||56759,36407
+martesti||56875,36084
+marsani||56671,36356
+manzalesti||57403,35775
+manastirea casin||57412,35516
+mihesu de campie||56708,35301
+itesti||57465,35313
+gadinti||57505,35200
+ghidici||56443,36404
+onesti||57431,35476
+galiciuica||56497,36322
+flamanzi||57463,34947
+fartanesti||57773,35649
+fierbinti targ||57319,36090
+eforie||57957,36347
+dagata||57551,35200
+cosambesti||57621,36145
+corunca||56838,35367
+catcau||56606,35091
+carcea||56639,36258
+candesti vale||57005,35940
+candesti||57278,34789
+campulung||56958,35868
+cehu silvaniei||56437,35004
+catane||56503,36390
+budeasa||56903,35966
+bucerdea granoasa||56620,35496
+brancovenesti||56878,35231
+blandesti||57463,34886
+bistrita bargaului||56880,35084
+barsesti||57426,35609
+barsanesti||57417,35442
+barghis||56815,35583
+acas||56329,34954
+albestii de arges||56852,35887
+hanes mina||56414,35527

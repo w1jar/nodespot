@@ -1,0 +1,55 @@
+54318,40655
+tripoli||53663,40317
+benghazi||55575,40572
+misratah||54192,40486
+tarhuna||53787,40467
+al khums||53962,40396
+az zawiyah||53535,40360
+zawiya||53535,40362
+ajdabiya||55618,41014
+al ajaylat||53438,40360
+sabha||54008,42194
+sirte||54608,40867
+al jadid||54000,42190
+tobruk||56654,40580
+zliten||54047,40456
+sabratah||53469,40348
+tagiura||53708,40319
+al marj||55786,40448
+gharyan||53617,40553
+darnah||56288,40357
+al bayda||56043,40358
+yafran||53480,40589
+bani walid||53884,40693
+at taj||56468,43067
+zuwarah||53356,40303
+murzuq||53866,42542
+ubari||53549,42333
+brak||53964,42034
+zintan||53404,40632
+al abyar||55721,40547
+waddan||54483,41525
+nalut||53050,40652
+mizdah||53607,40789
+surman||53492,40360
+al qubbah||56178,40360
+ghat||52828,42835
+masallatah||53889,40407
+tukrah||55716,40434
+az zuwaytinah||55589,40951
+hun||54430,41536
+zaltan||53296,40298
+al jawf||56470,43069
+qaryat suluq||55626,40718
+al burayqah||55437,41127
+al bardiyah||56968,40689
+ghadamis||52639,41215
+awjilah||55913,41542
+giado||53341,40624
+qasr abu hadi||54628,40916
+idri||53625,42066
+al qatrun||54069,42839
+al aziziyah||53616,40435
+gialo||55986,41566
+al jaghbub||56810,41340
+maradah||55335,41507

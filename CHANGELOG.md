@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.1] - 2026-12-23
+
+### Added
+
+- Now Calling map: a full-screen display of the callers for a tablet or a monitor
+
 ## [1.8.0] - 2026-12-23
 
 ### Added

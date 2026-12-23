@@ -1,0 +1,96 @@
+62013,43150
+riyadh||62978,42920
+jeddah||60885,43885
+mecca||61063,43904
+medina||61004,42987
+sultanah||60996,42979
+dammam||63918,42382
+taif||61227,43951
+tabuk||60159,41767
+al kharj||63148,43082
+buraydah||62215,42415
+khamis mushait||61870,44828
+al hufuf||63774,42712
+al mubarraz||63775,42699
+hafar al batin||62770,41756
+hail||61581,42043
+najran||62258,45063
+al jubayl||63784,42201
+abha||61807,44852
+yanbu||60573,43102
+khobar||63947,42430
+arar||61399,40943
+sakakah||61168,41267
+jizan||61820,45239
+qurayyat||60373,40827
+dhahran||63921,42427
+al qatif||63891,42341
+al bahah||61519,44324
+tarut||63900,42339
+qal at bishah||61835,44328
+ar rass||62083,42557
+ash shafa||61200,44010
+sayhat||63902,42367
+al mithnab||62284,42560
+al khafji||63470,41754
+ad dawadimi||62331,42975
+sabya||61840,45163
+az zulfi||62449,42424
+abu arish||61898,45216
+safwa||63876,42315
+afif||61921,43158
+rabigh||60843,43493
+rahimah||63906,42297
+turaif||60740,40716
+tubarjal||60616,41097
+ad dilam||63101,43132
+umluj||60352,42818
+al ula||60534,42328
+abqaiq||63797,42537
+badr hunayn||60775,43195
+samitah||61929,45324
+al wajh||60126,42440
+al bukayriyah||62127,42473
+an nimas||61700,44580
+as sulayyil||62661,44192
+turabah||61565,43968
+al jumum||61027,43847
+duba||59914,42096
+at taraf||63813,42713
+qaisumah||62813,41795
+al battaliyah||63787,42691
+al munayzilah||63796,42706
+adh dhibiyah||61988,42508
+al majaridah||61642,44586
+tanumah||62259,42175
+al qurayn||63778,42676
+umm as sahik||63866,42314
+sajir||62389,42768
+al awjam||63873,42342
+farasan||61700,45293
+al mindak||61468,44281
+al artawiyah||62597,42360
+al qarah||63796,42696
+marat||62627,42802
+al jafr||63812,42708
+suwayr||61219,41220
+tumayr||62741,42608
+at tubi||63887,42344
+al jaradiyah||61920,45329
+al muwayh||61600,43603
+as saffaniyah||63536,41902
+al hada||61189,43925
+al markaz||63815,42701
+misliyah||61821,45073
+al mutayrifi||63766,42677
+mizhirah||61870,45257
+ad darb||61737,44997
+julayjilah||63778,42671
+mulayjah||63451,42121
+al fuwayliq||62014,42379
+tabalah||61778,44343
+wed alnkil||61898,42693
+ain albaraha||62159,42898
+shokhaib||62852,42980
+unaizah||62212,42489
+al majma ah||62599,42544

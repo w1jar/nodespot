@@ -1,0 +1,73 @@
+57988,35126
+chisinau||58016,35170
+tiraspol||58230,35237
+balti||57758,34860
+bender||58188,35241
+ribnita||58058,34857
+cahul||57833,35614
+ungheni||57722,35087
+soroca||57857,34696
+orhei||58007,35015
+dubasari||58102,35064
+comrat||57960,35458
+edinet||57584,34690
+ceadir lunga||58009,35551
+causeni||58170,35320
+straseni||57947,35115
+hincesti||57942,35242
+floresti||57859,34806
+drochia||57726,34747
+bilicenii vechi||57791,34904
+slobozia||58251,35283
+ialoveni||57995,35196
+singerei||57817,34912
+falesti||57698,34936
+vulcanesti||57891,35702
+leova||57848,35382
+briceni||57695,34613
+calarasi||57864,35068
+taraclia||57963,35615
+riscani||57657,34783
+cimislia||57990,35364
+nisporeni||57825,35139
+camenca||57972,34748
+basarabeasca||58045,35443
+dnestrovsc||58311,35328
+glodeni||57644,34855
+dancu||57835,35271
+rezina||58046,34865
+hryhoriopol||58139,35110
+donduseni||57669,34660
+ocnita||57622,34602
+mindresti||57855,34966
+chitcani||58227,35261
+otaci||57722,34581
+anenii noi||58121,35222
+stefan voda||58239,35370
+cricova||58017,35116
+pervomaisc||58323,35281
+singera||58046,35207
+criuleni||58100,35086
+ciorescu||58025,35120
+telenesti||57879,34968
+soldanesti||57999,34838
+tvardita||58046,35517
+stauceni||58019,35133
+iargara||57896,35405
+vadul lui voda||58077,35136
+biruinta||57797,34839
+crasnoe||58279,35315
+cocieri||58088,35049
+varnita||58185,35227
+cantemir||57834,35465
+vatra||57982,35142
+ustia||58090,35068
+giurgiulesti||57833,35782
+marculesti||57845,34816
+saharna||58048,34889
+tiraspolul nou||58200,35242
+ghindesti||57882,34822
+visniovca||57902,35443
+bugeac||57962,35430
+bucovat||57905,35095
+maiac||58162,35076

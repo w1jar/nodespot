@@ -1,0 +1,302 @@
+62343,45899
+sanaa||62280,45683
+al hudaydah||61932,45843
+ta izz||62228,46192
+aden||62510,46420
+mukalla||63646,45916
+ibb||62273,46081
+dhamar||62335,45916
+amran||62207,45595
+sayyan||62312,45735
+zabid||62032,46016
+sadah||62157,45224
+bajil||62024,45768
+hajjah||62113,45585
+dhi as sufal||62254,46119
+al bayda||62659,46076
+ataq||63009,45918
+bayt al faqih||62035,45924
+yarim||62327,45986
+sahar||62308,45694
+lahij||62467,46341
+zinjibar||62606,46321
+al hazm||62438,45449
+marib||62591,45652
+dhalie||62425,46159
+jawf al maqbabah||62732,46118
+al ghayzah||64493,45437
+al mahwit||62096,45650
+jadder cemetery||62272,45650
+hadibu||65005,46458
+village of alamrah||62147,46145
+qalansiyah||64858,46446
+khimar||62983,45980
+kilmia||64509,46589
+al medy village قرية المدي||62164,45957
+al madu||62450,46113
+ahl mohammed bin ahmed||62608,46278
+at tahaluf||63552,45515
+al hamdi||63550,45512
+al khasha upper||62976,45974
+suhayl shibam||63511,45521
+al inan||62309,45288
+saqayn||62090,45243
+bani al awwam||62108,45618
+ash shawati||62170,45270
+al musaymir||62393,46231
+al khaniq||62273,45640
+dahasuways||64092,45576
+ash shihr||63779,45854
+al ghaylah||62662,45901
+judaydah||62583,45763
+dawran||62345,46136
+najd al jama i||62312,46096
+zalmah al ulya||62248,46043
+suq ar rubu||62226,45925
+ash shuqayrah||62163,46319
+al masaliyah||62221,46206
+ar rawnah||62167,46142
+ar ramadi||62162,46084
+al ahad||62123,45998
+ad dil||62172,45879
+suq sirwah||62505,45656
+majzar||62438,45540
+bidbadah||62417,45663
+matwah||62123,45765
+suwayr||62114,45444
+wadarah||62079,45580
+al mirwah||62064,45649
+suq shamar||62047,45530
+mustaba||62014,45431
+an nazir||62017,45233
+at tawilah||62152,45643
+zarajah||62327,45823
+az zahir||62634,46081
+yufrus||62208,46228
+washhah||62059,45408
+wa lan||62299,45765
+dhi jalal||62419,46179
+usaylan||62730,45776
+ubal||62096,45788
+thamud||63867,45122
+tarim||63611,45480
+as suwayda||62564,46133
+abs||61999,45496
+sif||63425,45695
+shihan as sufla||64580,44983
+shibam||62196,45638
+ash sharyah||62506,45970
+sharas||62125,45580
+shaharat al ghis||62140,45443
+sayhut||64235,45724
+sana||63269,45670
+sah||63570,45619
+rihab||62274,46007
+rada||62455,45953
+ar raydah||64022,45775
+raydah||62234,45550
+rudum||63262,46047
+qishn||64355,45663
+qa tabah||62418,46113
+nisab||62915,45926
+mukayras||62686,46088
+mudiyah||62801,46092
+markaz mudhaykirah||62214,46103
+minwakh||63363,45265
+mayfa ah||63218,45993
+maidi||61892,45404
+mawza||62086,46281
+mawiyah||62319,46191
+al jawl||63411,45941
+manakhah||62150,45764
+milah||62441,45953
+al malahit||62021,45274
+al mafud||63126,45686
+mafhaq||62195,45756
+al madid||62354,45599
+ma bar||62304,45844
+al ma alla||62501,46417
+lawdar||62741,46105
+kuhlan affar||62144,45574
+ku aydinah||62038,45548
+crater||62511,46422
+kitaf||62253,45198
+khawr maksar||62509,46411
+khawrah||62821,45948
+khamir||62209,45500
+juban||62465,46068
+jihanah||62356,45720
+jiblah||62263,46094
+ja ar||62585,46294
+huth||62213,45430
+as salasil||63564,45358
+al abr||63121,45457
+hays||62079,46091
+hayfan||62300,46267
+hawf||64732,45313
+haswayn||64472,45615
+harib||62640,45805
+harad||61961,45378
+hammam ali||62263,45882
+madinat lab us||62569,46110
+habil al jabr||62496,46185
+al habilayn||62459,46209
+habban||63077,45970
+hababah||62188,45628
+ghayl ba wazir||63713,45849
+dhubab||62058,46374
+dhi na im||62624,46042
+dhaybin||62258,45503
+dawran ad daydah||62280,45860
+dar an nasir||62226,46198
+burum||63605,45968
+bayt adhaqah||62140,45608
+as suq al jadid||62239,45547
+bayhan||62700,45842
+bani hujjaj||62033,45665
+bani bakr||62574,46091
+az zuhrah||61943,45576
+az zaydiyah||61946,45690
+al hajab||62647,45827
+al awabil||62462,46118
+at turbah||62257,46297
+at tuhayta||62007,46019
+at tawahi||62495,46419
+as sudah||62161,45509
+as sayyani||62271,46117
+as sawma ah||62723,46047
+al bilad||63692,45457
+as sawadiyah||62562,45986
+as salif||61853,45696
+said||63020,45977
+as safaqayn||62061,45676
+as saddah||62339,46037
+ash shaykh uthman||62498,46393
+ash shatt||62232,46388
+ash shahil||62057,45535
+ash shaghadirah||62089,45606
+asdas||62523,45564
+marbat||62886,46013
+ar rawdah||62284,45660
+an nadirah||62354,46044
+amd||63329,45699
+al wuday||62783,46137
+al udayn||62221,46081
+al qurh||64301,45284
+al qanawis||61982,45643
+al qaflah||62158,45404
+qaryat al qabil||62258,45655
+al ma udah||62608,46012
+al munirah||61925,45692
+al misrakh||62228,46226
+al milah||62452,46236
+al mighlaf||61997,45702
+markaz al marir||62110,46077
+al marawi ah||61987,45834
+al mansuriyah||62028,45875
+al mansurah||62495,46397
+al makhadir||62277,46037
+al mahfid||63031,46055
+al mahabishah||62066,45512
+al luhayyah||61859,45582
+kirsh||62358,46253
+al khawkhah||62014,46127
+al jurbah||62544,46131
+al jarrahi||62052,46034
+al husayn||62436,46131
+huraydah||63384,45613
+al qatan||63460,45543
+al harf||62248,45391
+hajar al mashaikh||63287,45456
+al burayqah||62468,46432
+al batinah||63454,45646
+al aqir||62753,45909
+ahwar||62976,46209
+ad durayhimi||61960,45889
+ad dis ash sharqiyah||63875,45811
+ad dimnah||62273,46228
+ad dann||62181,45971
+az zali ah||63338,45780
+dhahi||61964,45723
+markaz bilad at ta am||62093,45833
+al jum ah||62212,45860
+al hadiyah||62103,45921
+kusmah||62121,45905
+al jabin||62111,45870
+riqab||62074,45818
+as sukhnah||62066,45844
+ar rujum||62120,45653
+al khamis||62086,45732
+al urrah||62191,45714
+al maghrabah||62130,45532
+as sararah||62186,45556
+an nasirah||62169,45562
+mabyan||62099,45572
+matnah||62229,45712
+al hayfah||62288,45573
+bayt marran||62279,45585
+al nashmah||62213,46246
+al hashwah||62299,45234
+al mahjal||62458,45291
+rajuzah||62337,45294
+al khirab||62303,45336
+al humaydat||62341,45356
+al madan||62123,45432
+al ashshah||62182,45422
+hisn bani sa d||62355,45418
+al matun||62385,45430
+al maslub||62396,45444
+al ghayl||62411,45465
+al jamimah||62110,45491
+habur||62141,45482
+ar rawd||62447,45479
+ar rubu||62186,46135
+maqbanah||62135,46168
+dubah||62259,45931
+ar ridai||62332,46067
+al mayfaah||62375,45939
+ar radmah||62385,46009
+hammam damt||62408,46046
+zakhim||62413,45987
+maswarah||62702,45973
+tawr al bahah||62305,46306
+kushar||62061,45452
+aslam||62035,45479
+haydan||62065,45271
+al miftah||62073,45504
+madghil||62511,45613
+al harjah||62407,45644
+bani an nahari||62099,45601
+al hijrah||62052,45120
+suq al khamis||62024,45154
+al mashaf||61999,45248
+al kharab||62039,45209
+al ayn||62248,46263
+qaryat ad da is||62299,46075
+hazm al udayn||62224,46064
+an najd||62582,45951
+rahabah||62497,45815
+al amud||62557,45865
+al aqabah||62441,45994
+al qurayshiyah||62459,45925
+hawrah||62263,46256
+bir hat||64471,45113
+hadadah||62299,46307
+rumah||64049,45075
+al shiruj||63269,45875
+jawl al majma||63063,45804
+suq sibah||62609,46125
+al aqta||62598,45882
+baqim as suq||62077,45091
+matarah||63231,45633
+habil ar raydah||62459,46174
+al ulayb||63631,45742
+at talh||63166,45740
+sirar||62587,46175
+khayran||62050,45490
+al husun||62602,45648
+jayshan||62828,46000
+as salw||62283,46264
+rasad||62584,46154
+sahhab||62229,45611
+majz||62104,45187

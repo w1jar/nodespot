@@ -1,0 +1,289 @@
+56947,36837
+sofia||56479,36860
+plovdiv||56875,37066
+varna||57755,36662
+burgas||57630,36932
+ruse||57209,36420
+stara zagora||57123,36959
+pleven||56838,36586
+sliven||57314,36864
+dobrich||57731,36529
+shumen||57479,36642
+pernik||56398,36896
+yambol||57361,36940
+haskovo||57099,37146
+pazardzhik||56759,37047
+blagoevgrad||56417,37115
+veliko turnovo||57119,36714
+gabrovo||57037,36792
+vratsa||56545,36665
+kazanlak||57056,36890
+vidin||56356,36365
+asenovgrad||56907,37115
+kardzhali||57046,37252
+kyustendil||56303,37015
+montana||56451,36588
+dimitrovgrad||57111,37103
+lovech||56866,36694
+silistra||57572,36317
+razgrad||57366,36541
+targovishte||57381,36649
+dupnitsa||56421,37022
+gorna oryahovitsa||57139,36696
+svishtov||57042,36509
+smolyan||56864,37280
+petrich||56446,37345
+asparuhovo||57747,36676
+samokov||56542,36995
+lom||56455,36431
+sandanski||56468,37283
+sevlievo||56976,36735
+nova zagora||57227,36940
+velingrad||56664,37111
+troyan||56866,36785
+aytos||57569,36859
+botevgrad||56606,36783
+gotse delchev||56593,37283
+karlovo||56889,36884
+karnobat||57495,36877
+panagyurishte||56720,36936
+svilengrad||57278,37209
+harmanli||57194,37147
+peshtera||56750,37109
+chirpan||57037,37047
+parvomay||57005,37084
+popovo||57287,36612
+rakovski||56928,37019
+berkovitsa||56424,36655
+radomir||56379,36917
+kozloduy||56589,36447
+radnevo||57204,37009
+ihtiman||56616,36959
+tryavna||57083,36796
+provadia||57620,36675
+pomorie||57675,36910
+byala slatina||56648,36567
+novi pazar||57556,36612
+cherven bryag||56690,36639
+balchik||57822,36584
+razlog||56519,37164
+pavlikeni||57034,36653
+kostinbrod||56449,36814
+stamboliyski||56815,37072
+mezdra||56583,36688
+levski||56981,36605
+kavarna||57872,36579
+elhovo||57380,37059
+etropole||56667,36808
+teteven||56741,36777
+tutrakan||57392,36343
+lukovit||56713,36669
+belene||56980,36498
+zlatni pyasatsi||57789,36636
+isperih||57454,36471
+sredets||57550,36991
+veliki preslav||57449,36682
+bansko||56525,37182
+omurtag||57338,36707
+kubrat||57361,36440
+svoge||56486,36758
+septemvri||56703,37043
+krichim||56796,37103
+lyaskovets||57147,36703
+gulubovo||57181,37072
+rakitovo||56691,37125
+dryanovo||57077,36753
+devnya||57658,36660
+pirdop||56718,36859
+lyubimets||57245,37184
+beloslav||57696,36673
+hisarya||56861,36934
+general toshevo||57788,36477
+slivnitsa||56399,36801
+varshets||56469,36671
+devin||56778,37217
+simeonovgrad||57176,37109
+elin pelin||56556,36871
+zlatograd||56971,37353
+dolni chiflik||57699,36748
+aksakovo||57728,36647
+knezha||56690,36554
+tervel||57614,36459
+dulovo||57542,36433
+simitli||56421,37165
+tvarditsa||57194,36859
+topolovgrad||57315,37091
+saedinenie||56819,37022
+kotel||57347,36789
+nesebar||57704,36874
+bobov dol||56390,36986
+tsarevo||57735,37058
+elena||57190,36770
+yakoruda||56579,37112
+straldzha||57412,36896
+zlatitsa||56704,36852
+strazhitsa||57213,36656
+oryahovo||56656,36464
+belogradchik||56301,36505
+polski trambesh||57121,36603
+madan||56928,37308
+chepelare||56856,37221
+perushtitsa||56819,37103
+dalgopol||57597,36726
+krumovgrad||57126,37319
+dolni dabnik||56787,36593
+valchedram||56513,36480
+vetovo||57296,36478
+godech||56402,36739
+nedelino||56967,37324
+dolna banya||56602,37009
+kameno||57583,36907
+slavyanovo||56907,36567
+sapareva banya||56463,37016
+bratsigovo||56769,37115
+suvorovo||57666,36619
+strelcha||56755,36934
+dve mogili||57187,36519
+sozopol||57693,36965
+debelets||57116,36732
+pravets||56644,36789
+bozhurishte||56444,36840
+iskar||56741,36573
+smyadovo||57505,36720
+belovo||56672,37042
+nikopol||56915,36475
+kresna||56431,37221
+breznik||56363,36843
+tsar kaloyan||57292,36510
+ivaylovgrad||57257,37298
+batak||56727,37143
+shabla||57926,36539
+sveti vlas||57711,36853
+apriltsi||56922,36805
+sungurlare||57440,36833
+dragoman||56370,36775
+varbitsa||57398,36745
+rudozem||56903,37313
+kula||56256,36405
+mizia||56626,36483
+valchidol||57653,36593
+krivodol||56523,36602
+maglizh||57097,36896
+kaspichan||57546,36624
+zavet||57411,36454
+gulyantsi||56859,36500
+stara kresna||56440,37196
+roman||56644,36688
+ardino||56981,37277
+letnitsa||56965,36626
+dolna mitropolia||56815,36567
+dunavtsi||56339,36392
+malko tarnovo||57646,37129
+dzhebel||57029,37309
+sarafovo||57645,36911
+buhovo||56546,36833
+laki||56894,37178
+slivo pole||57279,36384
+kalofer||56940,36890
+yablanitsa||56698,36733
+pavel banya||57000,36896
+hadzhidimovo||56630,37300
+belitsa||56548,37138
+nikolaevo||57167,36884
+tran||56292,36807
+borino||56748,37239
+byala cherkva||57028,36669
+rila||56426,37072
+opaka||57269,36573
+loznitsa||57389,36605
+ugarchin||56782,36707
+borovan||56597,36580
+koynare||56704,36612
+bregovo||56290,36303
+gurkovo||57167,36871
+koprivshtitsa||56764,36884
+kocherinovo||56405,37090
+parvomaytsi||57125,36688
+dospat||56711,37254
+primorsko||57710,37021
+kaloyanovo||56870,36991
+medkovets||56436,36507
+yakimovo||56487,36503
+sadovo||56928,37072
+topolovo||56944,37159
+ravda||57688,36881
+batanovtsi||56377,36898
+kilifarevo||57120,36751
+zlataritsa||57194,36726
+borovo||57169,36554
+satovcha||56662,37265
+suhindol||56995,36672
+ruen||57579,36821
+byala||57747,36793
+samuil||57431,36548
+pordim||56903,36599
+tsenovo||57127,36540
+hayredin||56573,36515
+kermen||57292,36934
+glavinitsa||57454,36394
+chernomorets||57678,36955
+boychinovtsi||56482,36565
+aheloy||57680,36878
+zemen||56319,36942
+chiprovtsi||56356,36599
+obzor||57744,36813
+brezovo||56968,36991
+alfatar||57580,36383
+mirkovo||56662,36859
+gramada||56292,36425
+garmen||56616,37271
+boboshevo||56389,37064
+chelopech||56690,36859
+brusartsi||56408,36493
+krushari||57710,36433
+kolarovo||56419,37358
+anton||56745,36840
+shipka||57037,36852
+novo selo||56329,36299
+antonovo||57269,36688
+kaolinovo||57532,36510
+gorna malina||56583,36865
+klisura||56792,36859
+dimovo||56313,36462
+senovo||57324,36497
+venets||57481,36535
+chavdar||56681,36877
+balgarevo||57892,36591
+vetrino||57620,36624
+bolyarovo||57448,37066
+mineralni bani||57042,37153
+madzharovo||57185,37258
+gara hitrino||57477,36580
+banite||56949,37265
+ruzhintsi||56342,36508
+pliska||57532,36605
+bata||57638,36844
+lesichovo||56698,36988
+sitovo||57506,36351
+kiten||57588,36713
+kaynardzha||57641,36365
+ahtopol||57761,37085
+strumyani||56444,37258
+gyovren||56771,37247
+ivanovo||57210,36483
+boynitsa||56259,36379
+chuprene||56296,36547
+nevestino||56348,37026
+kirkovo||57045,37372
+makresh||56296,36451
+zelenikovo||56968,36972
+tochilari||57352,36420
+sarnitsa||56673,37219
+spasovo||57862,36477
+medovene||57366,36452
+lakatnik||56500,36726
+gorichevo||57347,36420
+elkhovo||57065,36978
+drenovets||56382,36481
+bov||56494,36733
+asen||57000,36877

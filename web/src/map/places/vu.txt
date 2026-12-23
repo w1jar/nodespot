@@ -1,0 +1,9 @@
+96654,54791
+port vila||96754,55007
+luganville||96434,54365
+norsup||96499,54522
+port olry||96409,54227
+isangel||97023,55537
+sola||96542,53893
+lakatoro||96505,54532
+saratamata||96657,54299

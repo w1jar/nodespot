@@ -1,0 +1,91 @@
+28628,44904
+kingston||28668,44917
+new kingston||28671,44913
+spanish town||28623,44918
+portmore||28644,44930
+montego bay||28356,44778
+mandeville||28470,44903
+may pen||28543,44926
+old harbour||28581,44933
+linstead||28602,44876
+half way tree||28667,44912
+savanna la mar||28296,44852
+port antonio||28764,44864
+st anns bay||28555,44788
+bog walk||28610,44886
+constant spring||28668,44901
+ewarton||28587,44862
+hayes||28545,44952
+ocho rios||28582,44796
+morant bay||28775,44950
+stony hill||28671,44893
+santa cruz||28417,44900
+old harbour bay||28584,44942
+port maria||28642,44808
+falmouth||28429,44771
+yallahs||28733,44952
+bull savanna||28447,44949
+runaway bay||28518,44781
+lucea||28285,44784
+porus||28497,44905
+annotto bay||28676,44836
+lionel town||28544,44971
+point hill||28581,44889
+seaforth||28762,44934
+sandy bay||28313,44784
+chapelton||28537,44891
+bamboo||28538,44801
+black river||28375,44908
+anchovy||28352,44796
+oracabessa||28626,44798
+riversdale||28621,44867
+cambridge||28360,44824
+coleyville||28470,44855
+albert town||28460,44830
+port royal||28655,44934
+moneague||28580,44835
+gayle||28608,44820
+malvern||28417,44925
+williamsfield||28481,44896
+lacovia||28403,44895
+lluidas vale||28570,44879
+rocky point||28539,44982
+maroon town||28390,44815
+golden grove||28813,44935
+bethel town||28347,44829
+dalvey||28820,44941
+negril||28237,44837
+race course||28533,44962
+islington||28651,44825
+trinity ville||28746,44927
+mona heights||28680,44912
+balaclava||28432,44865
+bluefields||28326,44867
+wakefield||28411,44795
+buff bay||28705,44848
+siloah||28416,44867
+southfield||28426,44948
+easington||28725,44938
+kellits||28536,44868
+discovery bay||28500,44782
+nain||28443,44926
+bath||28792,44931
+manchioneal||28812,44903
+limit||28480,44871
+petersfield||28314,44839
+richmond||28642,44841
+alexandria||28513,44826
+duncans||28462,44779
+mavis bank||28704,44906
+alligator pond||28453,44954
+hope bay||28732,44858
+darliston||28340,44846
+ulster spring||28466,44824
+maggotty||28399,44869
+cascade||28305,44799
+moore town||28771,44893
+gordon town||28689,44905
+rock spring||28458,44828
+mocho||28519,44904
+mt peto||28323,44809
+quickstep||28432,44839

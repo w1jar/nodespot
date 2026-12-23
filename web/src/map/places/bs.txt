@@ -1,0 +1,26 @@
+28434,42685
+nassau||28516,42806
+lucaya||28148,42351
+freeport||28139,42351
+west end||28062,42303
+coopers town||28469,42246
+san andros||28319,42804
+george town||28948,43276
+marsh harbour||28593,42349
+high rock||28256,42327
+andros town||28397,42914
+clarence town||29171,43402
+dunmore town||28712,42670
+spanish wells||28677,42656
+arthurs town||28980,42940
+alice town||27973,42600
+cockburn town||29297,43114
+matthew town||29535,44046
+colonel hill||29388,43506
+abrahams bay||29731,43623
+port nelson||29211,43236
+duncan town||28965,43676
+masons bay||29478,43570
+hard bargain||28454,42418
+governors harbour||28824,42773
+black point||28782,43099

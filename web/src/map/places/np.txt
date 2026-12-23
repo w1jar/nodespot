@@ -1,0 +1,64 @@
+73579,42014
+kathmandu||73700,41986
+pokhara||73325,41809
+patan||73698,41994
+biratnagar||74242,42375
+birganj||73578,42201
+dharan||74244,42264
+bharatpur||73454,41994
+janakpur||73868,42290
+dhangadhi||72386,41671
+butwal||73180,41987
+mahendranagar||72271,41588
+hetauda||73620,42072
+madhyapur thimi||73719,41993
+triyuga||74083,42271
+inaruwa||74208,42328
+nepalgunj||72671,41877
+siddharthanagar||73181,42050
+gulariya||72596,41828
+titahari||74243,42311
+panauti||73756,42023
+tikapur||72533,41726
+kirtipur||73688,41994
+tulsipur||72860,41852
+rajbiraj||74097,42349
+lahan||74023,42293
+birendranagar||72676,41703
+gaur||73688,42279
+siraha||73947,42314
+tansen||73207,41934
+jaleshwar||73833,42315
+dipayal||72483,41494
+baglung||73219,41807
+khanbari||74224,42089
+dhankuta||74259,42211
+walin||73266,41898
+dailekh||72697,41626
+malangawa||73766,42251
+bhadrapur||74471,42348
+dadeldhura||72383,41482
+darchula||72375,41312
+ilam||74425,42234
+banepa||73756,42008
+dhulikhel||73762,42011
+kankrabari dovan||73739,42009
+hari bdr tamang house||73739,42009
+jumla||72829,41489
+lobujya||74116,41908
+bhattarai danda||73315,41929
+besisahar||72892,41819
+nagarkot||73756,41982
+bhojpur||74179,42152
+chitre||73247,41758
+namche bazar||74086,41954
+dihi||73313,41932
+kothari||73877,41905
+salyan||72825,41773
+ramechhap||73913,42104
+pyuthan||73023,41865
+lamjung||73434,41827
+bhaktapur||73731,41995
+bardiya||72598,41798
+achham||72583,41561
+surkhet||72716,41730

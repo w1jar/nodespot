@@ -1,0 +1,144 @@
+30218,60008
+santiago||30375,59872
+puente alto||30396,59923
+antofagasta||30446,56765
+vina del mar||30124,59728
+valparaiso||30103,59732
+talcahuano||29690,60981
+san bernardo||30361,59917
+temuco||29834,61689
+iquique||30514,55735
+concepcion||29708,61017
+rancagua||30349,60110
+la pintana||30379,59914
+talca||30096,60535
+arica||30473,55223
+coquimbo||30183,58728
+puerto montt||29738,62681
+la serena||30209,58712
+chillan||29971,60941
+calama||30855,56404
+osorno||29685,62351
+valdivia||29654,62075
+quilpue||30155,59736
+copiapo||30464,57909
+los angeles||29902,61241
+punta arenas||30302,67496
+lo prado||30354,59868
+curico||30211,60384
+villa alemana||30174,59734
+coronel||29683,61089
+san antonio||30109,59918
+chiguayante||29714,61051
+ovalle||30222,58936
+linares||30113,60679
+quillota||30209,59681
+penaflor||30312,59922
+melipilla||30218,59949
+san felipe||30354,59637
+los andes||30389,59665
+buin||30349,59964
+talagante||30298,59941
+lota||29678,61108
+hacienda la calera||30218,59648
+tome||29734,60944
+penco||29724,60987
+coyhaique||29982,64255
+vallenar||30345,58289
+angol||29801,61355
+rengo||30317,60190
+constitucion||29886,60503
+limache||30204,59726
+santa cruz||30176,60268
+paine||30350,59989
+villarrica||29937,61884
+san carlos||30012,60878
+cauquenes||29910,60720
+curanilahue||29626,61244
+las animas||29662,62073
+castro||29507,63055
+san vicente de tagua tagua||30256,60200
+lampa||30312,59815
+molina||30199,60429
+ancud||29495,62830
+machali||30375,60114
+pucon||30013,61883
+parral||30048,60781
+la union||29700,62249
+puerto varas||29726,62625
+la ligua||30214,59539
+arauco||29634,61163
+victoria||29908,61509
+tocopilla||30501,56295
+graneros||30353,60076
+el monte||30282,59946
+illapel||30231,59271
+san vicente||30255,60199
+san javier||30075,60593
+lebu||29541,61289
+mulchen||29933,61328
+quellon||29551,63300
+lautaro||29879,61615
+nacimiento||29813,61252
+canete||29612,61357
+puerto natales||29859,66847
+nueva imperial||29736,61691
+cabrero||29888,61089
+diego de almagro||30542,57597
+chicureo abajo||30374,59814
+chimbarongo||30266,60293
+puerto aysen||29808,64186
+cartagena||30109,59904
+llaillay||30290,59667
+laja||29802,61176
+collipulli||29879,61411
+panguipulli||29908,62013
+loncoche||29825,61914
+rio bueno||29735,62264
+villa presidente frei nunoa santiago chile||30394,59873
+traiguen||29814,61515
+monte patria||30290,58966
+pitrufquen||29823,61777
+san clemente||30143,60573
+purranque||29678,62475
+vicuna||30358,58754
+salamanca||30288,59318
+dalcahue||29542,63020
+bulnes||29917,60988
+chonchi||29507,63113
+calbuco||29686,62794
+carahue||29677,61679
+yumbel||29844,61111
+taltal||30421,57301
+vilcun||29937,61664
+rauco||30190,60365
+quirihue||29850,60828
+freire||29826,61765
+coihueco||30047,60948
+teno||30233,60346
+longavi||30088,60719
+chaiten||29804,63223
+puyehue||29833,62382
+colbun||30165,60627
+corral||29602,62101
+hanga roa||19604,57842
+cochrane||29842,64932
+puerto cisnes||29806,63928
+chile chico||30077,64641
+san pedro de atacama||31055,56541
+futaleufu||30037,63325
+palena||30054,63491
+las gaviotas||29670,62094
+la ensenada||29850,62584
+puerto chacabuco||29773,64212
+la junta||29887,63628
+putre||30678,55142
+puerto williams||31220,68338
+providencia||30388,59863
+pozo almonte||30615,55748
+porvenir||30454,67562
+pica||30741,55817
+el tabo||30093,59869
+colina||30368,59788
+chanaral||30384,57590
+cameron||30654,67722

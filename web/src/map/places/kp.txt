@@ -1,0 +1,98 @@
+85134,38036
+pyongyang||84932,38206
+hamhung||85427,37888
+nampo||84835,38312
+sunchon||84981,38063
+hungnam||85450,37919
+kaesong||85154,38583
+wonsan||85401,38163
+chongjin||86049,37198
+sariwon||84932,38393
+sinuiju||84555,37821
+haeju||84921,38559
+kanggye||85163,37504
+hyesan||85605,37344
+songnim||84901,38306
+manpo||85080,37436
+pyongsong||84964,38130
+hyesan dong||85608,37347
+yuktae dong||85600,37849
+hongwon||85543,37849
+rajin||86190,37026
+ongjin||84823,38596
+kilju||85924,37506
+chaeryong up||84893,38432
+anju||84907,37996
+uiju||84592,37785
+hoeryong||86041,36956
+sungho 1 tong||84994,38221
+changyon||84749,38484
+sunan||84914,38147
+hwangju up||84938,38335
+kyongsong||86002,37275
+aoji||86221,36925
+ranam||86023,37229
+anbyon up||85423,38203
+kusong||84790,37865
+chongju||84781,37969
+kangdong up||85027,38167
+sonbong||86218,36990
+iwon up||85738,37740
+hukkyo ri||84942,38290
+kosan||85394,38269
+yonan up||85045,38605
+namyang||86072,36764
+yonggwang up||85404,37851
+musan up||85891,37037
+kowon up||85345,38061
+hoeyang||85444,38321
+tongchon up||85525,38234
+kapsan up||85637,37459
+anak||84859,38392
+onsong||86109,36761
+kujang up||85008,37906
+sil li||84854,38040
+chunghwa||84944,38267
+samho rodongjagu||85520,37877
+sinmak||85065,38426
+sakchu up||84735,37716
+ayang ni||84939,38487
+sinanju||84892,38003
+sinsang ni||85391,37984
+pukchil lodongjagu||84930,37785
+hau ri||85964,37419
+yonggang up||84840,38269
+pyoksong up||84877,38556
+koksan||85185,38296
+chasong||85178,37322
+kyongwon||86157,36816
+puryong||86031,37099
+komusan il tong||86028,37081
+sungjibaegam||85777,37403
+hoemul li||86019,37332
+sungam nodongjagu||86019,37245
+panghyon dong||84789,37899
+kwaksan||84745,37971
+sangsong ni||85246,38157
+yongbyon||84946,37926
+yomju up||84611,37897
+ungsang nodongjagu||86240,36988
+undok||86204,36927
+uijin dong||85138,37502
+kimchaek si||85886,37614
+rimgan ni||85842,37085
+hungju dong||85152,37494
+song dong||86011,36974
+chungbong||86079,36905
+sechon||86066,36905
+hahoe dong||86249,36932
+kogonwon||86167,36873
+ryongdang||86174,36849
+sambong||86054,36863
+kwirak||86200,36937
+ungsang||86247,36990
+namsan||85904,37037
+pungin||86125,36771
+yongha||85423,37392
+nongnim||85383,37366
+rajuk||85376,37325

@@ -1,0 +1,209 @@
+30520,44690
+santo domingo||30585,44778
+santiago de los caballeros||30362,44490
+santo domingo oeste||30556,44769
+santo domingo este||30595,44773
+san pedro de macoris||30748,44783
+la romana||30841,44791
+bella vista||30571,44782
+san cristobal||30528,44794
+puerto plata||30364,44389
+san francisco de macoris||30485,44534
+salvaleon de higuey||30914,44736
+concepcion de la vega||30408,44557
+punta cana||30999,44745
+santa cruz de barahona||30250,44855
+bonao||30442,44641
+san juan de la maguana||30214,44680
+bajos de haina||30546,44794
+bani||30463,44834
+moca||30409,44507
+azua||30351,44783
+villa francisca||30586,44774
+mao||30256,44460
+boca chica||30667,44784
+salcedo||30440,44512
+esperanza||30282,44451
+cotui||30514,44607
+villa altagracia||30508,44719
+hato mayor del rey||30762,44692
+nagua||30598,44510
+villa bisono||30312,44457
+jarabacoa||30379,44588
+constanza||30349,44649
+villa consuelo||30583,44774
+santa cruz de el seibo||30823,44692
+tamboril||30386,44480
+las matas de farfan||30134,44660
+san jose de ocoa||30415,44756
+bayaguana||30657,44696
+rio grande||30343,44426
+monte llano||30389,44406
+ciudad nueva||30585,44779
+neiba||30161,44775
+quisqueya||30720,44753
+san fernando de monte cristi||30098,44373
+sabana grande de boya||30613,44639
+dajabon||30081,44461
+sabaneta||30183,44482
+monte plata||30616,44679
+cristo rey||30574,44769
+sabana de la mar||30725,44605
+san carlos||30583,44774
+duverge||30132,44805
+cambita garabitos||30500,44783
+la julia||30574,44779
+cabral||30218,44843
+comendador||30083,44659
+salsipuedes||30450,44503
+villa vasquez||30154,44405
+yamasa||30548,44689
+san gregorio de nigua||30532,44804
+samana||30740,44562
+sanchez||30663,44556
+pedernales||30071,44904
+vicente noble||30228,44803
+sabana yegua||30273,44706
+la agustina||30574,44769
+las matas de santa cruz||30138,44425
+villa gonzalez||30337,44464
+fantino||30472,44587
+san jose de las matas||30295,44523
+las guaranas||30498,44566
+pimentel||30525,44569
+miches||30820,44628
+villa jaragua||30143,44772
+rio san juan||30534,44433
+ensanche luperon||30583,44769
+piedra blanca||30468,44668
+padre las casas||30295,44701
+imbert||30325,44401
+sosua||30411,44401
+las terrenas||30683,44531
+laguna salada||30254,44431
+tenares||30458,44513
+peralta||30342,44745
+el factor||30587,44529
+paya||30473,44839
+loma de cabrera||30111,44495
+moncion||30235,44502
+jimani||30042,44772
+nizao||30497,44843
+gaspar hernandez||30478,44438
+paraiso||30232,44918
+licey al medio||30389,44495
+tamayo||30221,44800
+castillo||30548,44562
+jima abajo||30451,44584
+guaymate||30839,44744
+otra banda||30927,44725
+galvan||30183,44769
+rincon||30443,44588
+veragua arriba||30463,44451
+villa riva||30580,44570
+yayas de viajama||30298,44738
+el valle||30728,44630
+san victor arriba||30407,44482
+yaguate||30505,44818
+estebania||30377,44782
+juan de herrera||30212,44660
+los llanos||30696,44734
+la descubierta||30075,44749
+esperalvillo||30546,44677
+enriquillo||30213,44945
+cercado abajo||30134,44703
+san rafael del yuma||30924,44790
+vallejuelo||30185,44724
+sabana iglesia||30344,44528
+cabrera||30582,44434
+jaibon||30237,44443
+sabana grande de palenque||30514,44839
+las charcas||30384,44784
+altamira||30321,44423
+las salinas||30190,44835
+los rios||30114,44763
+luperon||30288,44360
+castanuelas||30139,44413
+pueblo viejo||30342,44799
+matanzas||30440,44845
+cabarete||30442,44402
+el penon||30227,44829
+cevicos||30561,44621
+los botados||30557,44701
+la canela||30329,44483
+guayabo dulce||30755,44725
+villa isabela||30261,44383
+pepillo salcedo||30071,44417
+tireo arriba||30364,44642
+tabara arriba||30311,44749
+hondo valle||30085,44706
+palmar arriba||30350,44464
+rio verde arriba||30398,44530
+hatillo palma||30224,44428
+maizal||30270,44435
+el puerto||30704,44686
+villa tapia||30438,44534
+postrer rio||30101,44757
+jaquimeyes||30233,44825
+villarpando||30267,44723
+arenoso||30595,44568
+la cienaga||30248,44896
+el guayabal||30323,44696
+los hidalgos||30269,44407
+cristobal||30196,44830
+pizarrete||30493,44828
+oviedo||30166,44974
+el carril||30548,44784
+guananico||30299,44409
+cayetano germosen||30421,44522
+fundacion||30227,44832
+el palmar||30210,44795
+el llano||30102,44677
+don juan||30570,44673
+canoa||30234,44812
+bohechio||30281,44689
+sabana buey||30410,44836
+jamao al norte||30431,44436
+la uvilla||30219,44810
+ramon santana||30783,44757
+partido||30126,44480
+polo||30198,44893
+pescaderia||30232,44837
+pedro corto||30164,44667
+restauracion||30085,44530
+gonzalo||30625,44637
+mella||30162,44811
+baitoa||30360,44527
+palmar de ocoa||30393,44829
+el cacao||30473,44761
+boca de yuma||30942,44805
+arroyo salado||30583,44476
+amina||30279,44461
+cachon||30225,44843
+agua santa del yuna||30611,44578
+hostos||30550,44570
+cana chapeton||30206,44444
+jicome||30292,44432
+guatapanal||30301,44474
+estero hondo||30229,44379
+juancho||30196,44957
+pedro sanchez||30803,44663
+juan santiago||30114,44710
+juan lopez abajo||30417,44495
+el pino||30146,44495
+guayabal||30099,44741
+joba arriba||30481,44456
+pedro garcia||30374,44449
+banica||30082,44599
+majagual||30601,44611
+rio limpio||30130,44551
+juan adrian||30462,44692
+juncalito abajo||30328,44558
+sabana del puerto||30440,44603
+pedro santana||30085,44592
+villa elisa||30203,44421
+la entrada||30581,44460
+la caya||30244,44417
+matayaya||30113,44655
+guerra||30639,44752
+villa la mata||30481,44618

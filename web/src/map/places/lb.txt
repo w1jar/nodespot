@@ -1,0 +1,36 @@
+59865,39993
+beirut||59862,39983
+ras bayrut||59856,39980
+tripoli||59957,39801
+sidon||59825,40095
+tyre||59776,40189
+nabatiye et tahta||59857,40154
+habbouch||59856,40145
+jounieh||59894,39953
+zahle||59973,39998
+ghazieh||59825,40108
+baalbek||60061,39945
+en naqoura||59761,40241
+jbail||59902,39906
+bcharre||60003,39863
+batroun||59905,39861
+baabda||59873,40002
+hrajel||59942,39941
+bhamdoun el mhatta||59905,40011
+aanjar||59981,40038
+ain ebel||59834,40243
+bhamdoun||59903,40015
+zgharta||59971,39813
+sir ed danniye||60009,39817
+marjayoun||59886,40160
+joubb jannine||59940,40072
+jezzine||59885,40100
+hasbaiya||59913,40148
+halba||60022,39764
+bent jbail||59843,40240
+beit ed dine||59884,40049
+amioun||59947,39846
+jdaidet el matn||59880,39983
+el hermel||60107,39814
+aaley||59889,40012
+rachaiya el ouadi||59957,40114

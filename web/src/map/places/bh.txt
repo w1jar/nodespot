@@ -1,0 +1,10 @@
+64047,42460
+manama||64052,42446
+al muharraq||64059,42437
+ar rifa||64043,42476
+dar kulayb||64029,42495
+madinat hamad||64030,42481
+madinat isa||64041,42463
+sitrah||64061,42468
+jidd hafs||64041,42449
+al hadd||64071,42440

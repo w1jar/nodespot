@@ -1,0 +1,78 @@
+72282,47969
+colombo||72180,48069
+dehiwala mt lavinia||72186,48095
+moratuwa||72189,48114
+jaffna||72224,47301
+negombo||72177,47992
+pita kotte||72195,48081
+sri jayewardenepura kotte||72196,48083
+kandy||72398,47969
+trincomalee||72564,47608
+kalmunai||72732,47936
+galle||72281,48317
+point pedro||72287,47260
+batticaloa||72692,47852
+katunayaka||72191,48003
+valvedditturai||72269,47260
+matara||72371,48345
+battaramulla south||72199,48080
+dambulla||72403,47810
+maharagama||72202,48093
+kotikawatta||72197,48071
+anuradhapura||72337,47683
+vavuniya||72360,47560
+kolonnawa||72190,48069
+hendala||72190,48053
+ratnapura||72334,48139
+badulla||72516,48056
+puttalam||72175,47760
+devinuwara||72386,48350
+welisara||72195,48043
+kalutara||72211,48167
+bentota||72221,48211
+matale||72395,47919
+homagama||72223,48094
+beruwala||72217,48196
+panadura||72195,48131
+mulleriyawa||72203,48069
+kandana||72193,48037
+ja ela||72192,48030
+wattala||72192,48054
+peliyagoda||72190,48060
+kelaniya||72201,48063
+kurunegala||72325,47915
+nuwara eliya||72440,48059
+gampola||72380,48005
+chilaw||72165,47889
+eravur town||72668,47833
+hanwella ihala||72246,48078
+weligama||72342,48337
+vakarai||72620,47733
+kataragama||72593,48215
+ambalangoda||72237,48264
+ampara||72689,47967
+kegalle||72318,47980
+hatton||72388,48081
+polonnaruwa||72501,47787
+kilinochchi||72333,47378
+tangalle||72444,48324
+monaragala||72597,48087
+wellawaya||72529,48124
+gampaha||72220,48026
+horana south||72240,48130
+wattegama||72634,48107
+minuwangoda||72209,48004
+horawala junction||72258,48196
+kuliyapitiya||72233,47919
+mihintale||72364,47670
+ella town||72513,48086
+haputale||72486,48116
+mirissa city||72350,48345
+talawakele||72405,48068
+talpe||72300,48330
+koggala||72314,48333
+unawatuna||72292,48324
+hikkaduwa||72250,48291
+kadugannawa||72368,47979
+sigiriya||72431,47785
+padaviya divisional secretariat||72434,47533

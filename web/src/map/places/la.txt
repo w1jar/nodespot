@@ -1,0 +1,54 @@
+78784,44943
+vientiane||78500,44925
+pakse||79389,45750
+thakhek||79120,45088
+savannakhet||79101,45332
+luang prabang||78371,44362
+xam nua||78901,44205
+muang phonsavan||78664,44491
+muang xay||78329,44123
+vangviang||78458,44645
+pakxan||78795,44800
+ban houakhoua||77904,44255
+muang khong||79404,46038
+phongsali||78361,43828
+sainyabuli||78253,44547
+champasak||79411,45816
+ban houayxay||77894,44248
+muang phon hong||78449,44771
+salavan||79560,45578
+pakxong||79508,45733
+lamam||79637,45665
+attapeu||79676,45839
+ban nahin||78948,44845
+luang namtha||78167,44047
+ban thateng||79551,45660
+pakkading||78887,44821
+ban xiang ngeun||78384,44399
+muang sing||78097,43974
+muang sanakham||78243,44942
+phonthong||79348,45756
+muang phin||79451,45342
+muang mok||78891,44649
+muang long||78006,44042
+ban pakla||78364,44070
+khoa||78474,44008
+muang kenthao||78166,44994
+muang kasi||78404,44555
+muang hinboun||79057,45035
+muang khamkeut||79092,44850
+ban donghen||79245,45293
+borikhan||78813,44751
+ban hatgnao||79606,45877
+ban fangdeng||79704,45839
+ban namnga||78535,43980
+viangxai||78951,44208
+muang nale||78180,44170
+dak cheung||79796,45651
+sanaxy||79794,45779
+huameung||78850,44284
+viengxay||78985,44227
+xamtay||79033,44344
+viengthong||78725,44231
+xaysetha||79704,45838
+sekong||79645,45685

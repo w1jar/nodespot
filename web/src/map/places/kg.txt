@@ -1,0 +1,83 @@
+70625,37076
+bishkek||70719,36794
+osh||70222,37666
+jalal abad||70278,37517
+karakol||71776,36938
+tokmok||70917,36805
+kara balta||70513,36815
+naryn||71109,37334
+uzgen||70361,37577
+balykchy||71163,36949
+talas||70067,36925
+kyzyl kyya||70036,37765
+bazar korgon||70207,37479
+iradan||70028,37761
+tash kumyr||70060,37365
+kant||70792,36786
+toktogul||70262,37169
+cholpon ata||71412,36878
+kara suu||70241,37601
+isfana||69313,37916
+kyzyl suu||71668,36993
+at bashi||71056,37430
+suluktu||69324,37881
+kochkor ata||70134,37479
+nookat||70172,37761
+kerben||69933,37310
+tyup||71768,36848
+aydarken||69817,37879
+ak suu||71813,36934
+kaindy||70466,36811
+kemin||71025,36826
+batken||69672,37835
+sosnovka||70527,36882
+daroot korgon||70057,38020
+kadzhi say||71438,37069
+kyzyl eshme||70075,38015
+karavan||70052,37751
+tayan||69752,37893
+korgon||69427,37898
+katran||69449,37914
+andarak||69296,37942
+uch korgon||70016,37775
+suzak||70251,37530
+chuy||70912,36813
+sokuluk||70640,36800
+pokrovka||69892,36845
+orozbekovo||69908,37837
+bakai ata||69979,36937
+massy||70176,37470
+lebedinovka||70744,36789
+kochkor||71043,37041
+kyzyl adyr||69886,36889
+khalmion||69898,37781
+kazarman||70563,37343
+kara dzhygach||70026,37814
+kanysh kyya||69748,37209
+ivanovka||70857,36788
+ivanovo alekseyevka||70058,36916
+gulcha||70401,37744
+chayek||70699,37149
+bokombayevskoye||71387,37078
+belovodskoye||70586,36810
+baetovo||70821,37394
+aravan||70139,37670
+alga||69861,37772
+ala buka||69857,37341
+beshkent||69394,37847
+pulgon||69925,37804
+uch terek||70333,37210
+kara debe||70012,37769
+kara kulja||70442,37628
+chek||69680,37818
+kara bak||69672,37799
+samarkandyk||69596,37859
+kyrgyz kyshtak||69819,37745
+kyzyl bulak||69927,37839
+boz adyr||69743,37858
+markaz||69972,37771
+kulundu||69345,37819
+toguz bulak||69365,37915
+ak tatyr||69579,37872
+ormosh||69795,37878
+ak say||69589,37903

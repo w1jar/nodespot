@@ -1,0 +1,259 @@
+57746,32299
+minsk||57657,32155
+homyel||58604,32835
+mahilyow||58429,32147
+vitebsk||58390,31537
+hrodna||56618,32255
+brest||56580,32987
+babruysk||58117,32511
+baranovichi||57226,32514
+barysaw||57918,32000
+pinsk||57249,32976
+orsha||58449,31867
+mazyr||58124,33009
+salihorsk||57650,32673
+maladzyechna||57459,31958
+navapolatsk||57944,31371
+lida||57028,32163
+polatsk||57996,31392
+zhlobin||58340,32625
+svyetlahorsk||58261,32744
+rechytsa||58442,32868
+slutsk||57655,32563
+horad zhodzina||57870,32062
+slonim||57032,32535
+kobryn||56766,32935
+volkovysk||56792,32503
+kalinkavichy||58146,32972
+smarhon||57332,31880
+rahachow||58347,32532
+asipovichy||57955,32436
+horki||58607,31972
+novogrudok||57172,32299
+vilyeyka||57475,31875
+byaroza||56939,32790
+krychaw||58810,32244
+luninyets||57446,32920
+dzyarzhynsk||57538,32257
+ivatsevichy||57039,32709
+hlybokaye||57692,31563
+pastavy||57454,31573
+marina horka||57819,32339
+pruzhany||56794,32779
+dobrush||58701,32846
+bykhaw||58401,32333
+lyepyel||57972,31687
+kalodzishchy||57717,32135
+mosty||56816,32384
+shchuchyn||56874,32296
+stowbtsy||57429,32353
+lyasny||57693,32105
+klimavichy||58877,32293
+ashmyany||57204,31908
+mikashevichy||57632,32933
+novolukoml||58097,31793
+hantsavichy||57342,32687
+zhytkavichy||57738,32933
+ivanava||57093,32966
+zaslawye||57575,32103
+shklow||58413,32007
+drahichyn||56989,32947
+haradok||58329,31405
+khoyniki||58321,33081
+fanipol||57593,32226
+nyasvizh||57411,32474
+byerazino||58052,32184
+horad smalyavichy||57803,32096
+braslaw||57512,31317
+kastsyukovichy||58903,32412
+byarozawka||57083,32238
+baran||58421,31881
+mstsislaw||58812,32099
+lyakhavichy||57296,32557
+chashniki||58100,31698
+talachyn||58249,31914
+chavusy||58603,32198
+zhabinka||56670,32942
+skidel||56736,32301
+byelaazyorsk||56994,32817
+myory||57674,31326
+pyetrykaw||57914,32973
+kastsyukowka||58588,32787
+kapyl||57525,32505
+stolin||57457,33081
+lahoysk||57736,32010
+lyuban||57779,32668
+staryya darohi||57852,32557
+uzda||57559,32360
+myadzyel||57483,31688
+syanno||58252,31721
+chervyen||57898,32247
+valozhyn||57369,32066
+malaryta||56687,33126
+iwye||57159,32141
+klyetsk||57398,32546
+byalynichy||58254,32108
+druzhny||57749,32285
+vyetka||58661,32778
+kirawsk||58188,32450
+kamyanyets||56614,32850
+krupki||58094,31957
+slawharad||58611,32370
+astravyets||57210,31816
+dyatlovo||57057,32360
+dokshytsy||57713,31682
+machulishchy||57665,32212
+hatava||57678,32210
+dubrowna||58525,31836
+cherykaw||58718,32311
+plyeshchanitsy||57731,31907
+karelichy||57261,32313
+hlusk||57968,32620
+vyerkhnyadzvinsk||57761,31249
+davyd haradok||57560,33006
+chachersk||58588,32614
+sharkawshchyna||57630,31450
+kruhlaye||58277,31990
+krasnoselskiy||56784,32453
+klichaw||58149,32347
+zelva||56893,32506
+vishnyeva||57367,31770
+loyew||58554,33056
+svislach||56694,32559
+lyozna||58555,31618
+loshnitsa||57990,31976
+voranava||57031,32038
+rakaw||57516,32124
+ross||56780,32444
+krasnapollye||58722,32420
+ushachy||57949,31543
+starobin||57628,32701
+vyalikaya byerastavitsa||56671,32485
+radashkovichy||57567,32035
+rasony||58004,31186
+chyst||57530,31980
+smilavichy||57781,32226
+zhdanovichy||57618,32135
+syenitsa||57648,32188
+ivyanyets||57429,32162
+halshany||57226,31986
+borovlyany||57688,32107
+michanovichi||57692,32231
+vasilyevichy||58286,32918
+tsyelyakhany||57179,32797
+chyrvonaya slabada||57547,32643
+vysokaye||56492,32863
+kokhanava||58334,31889
+haradzyeya||57372,32431
+motal||57113,32889
+buynichy||58408,32177
+brahin||58408,33127
+konstantinovo||58130,31794
+balbasava||58414,31908
+byahoml||57794,31759
+balshavik||57657,32106
+narach||57419,31673
+urechcha||57748,32599
+turaw||57704,33001
+ruzhany||56915,32638
+kreva||57303,31960
+yubilyeyny||57645,32193
+rudzyensk||57739,32297
+prawdzinski||57731,32331
+krasnaye||57521,31993
+drybin||58637,32052
+pukhavichy||57846,32329
+lahishyn||57219,32878
+dzisna||57835,31353
+kosava||56988,32686
+yalizava||58057,32390
+snow||57334,32473
+haradzishcha||57225,32425
+zamostochye||57741,32193
+sasnovy bor||58222,32796
+samakhvalavichy||57640,32231
+mir||57352,32364
+baruny||57260,31958
+enyerhyetykaw||57515,32302
+astrashytski haradok||57693,32077
+charnawchytsy||56595,32932
+krasnyy bereg||58387,32423
+parychy||58172,32665
+октябрьскии||57833,32089
+novy svyerzhan||57425,32364
+novaya huta||58607,32985
+vyaliki trastsyanets||57698,32178
+antopal||56885,32939
+vidzy||57397,31438
+myshkavichy||58198,32475
+pryvolny||57721,32204
+poselok voskhod||58430,32213
+khodasy||58744,32143
+pyatryshki||57561,32076
+stankava||57564,32283
+soly||57276,31864
+dowsk||58461,32503
+schomyslitsa||57626,32193
+slabada||57746,32104
+myazhysyatki||58382,32213
+zhirovichi||57040,32569
+ilya||57582,31910
+blon||57826,32330
+kadino||58478,32163
+veyno||58440,32187
+turets bayary||57405,31928
+lyntupy||57308,31605
+palykavichy pyershyya||58433,32115
+dashkawka||58406,32233
+syomkava||57623,32103
+indura||56634,32361
+mosar||57628,31521
+kamyennyya lavy||58416,32066
+hyeranyony||57105,32053
+druya||57625,31243
+usiazh||57780,32072
+peramoga||58631,32851
+hlusha||58016,32535
+lyeskawka||57697,32107
+kholopenichi||58043,31862
+sarachy||57783,32673
+ramanavichy||58489,32172
+znamenka||56571,33085
+luhavaya slabada||57734,32211
+svir||57332,31701
+sapotskin||56572,32187
+osveya||57808,31132
+lyubcha||57239,32225
+dukora||57761,32259
+tsimkavichy||57497,32544
+kryvichy||57580,31768
+novoselye||57556,32148
+nasilava||57439,31964
+atolina||57621,32211
+khalch||58649,32775
+azyartso||57609,32184
+vishow||58331,32117
+nyakhachava||57001,32739
+kamyanyuki||56613,32778
+damachava||56556,33144
+asnyezhytsy||57258,32946
+khatsyezhyna||57585,32151
+karanyowka||58642,32873
+hotsk||57538,32795
+bobr||58132,31946
+zyembin||57839,31938
+korolev stan||57722,32115
+zhaludok||56940,32298
+yelsk||58098,33115
+aktsyabrski||58022,32739
+narowlya||58195,33123
+lyelchytsy||57869,33128
+karma||58556,32515
+khotsimsk||59049,32386
+buda kashalyova||58492,32705
+horad kobryn||56768,32934
+horad luninyets||57444,32918
+horad pinsk||57242,32977
+horad orsha||58446,31863
+horad rechytsa||58443,32867
+horad krychaw||58809,32250

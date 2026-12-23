@@ -1,0 +1,1039 @@
+29202,48341
+bogota||29422,48718
+cali||28744,49045
+medellin||29010,48260
+barranquilla||29227,46934
+cartagena||29024,47095
+cucuta||29859,47800
+bucaramanga||29689,48016
+pereira||28973,48661
+santa marta||29389,46857
+ibague||29102,48766
+bello||29012,48236
+pasto||28533,49663
+manizales||29023,48590
+neiva||29088,49187
+soledad||29232,46949
+villavicencio||29548,48848
+armenia||28977,48739
+soacha||29384,48727
+valledupar||29652,47077
+itagui||29000,48279
+monteria||28922,47561
+sincelejo||29056,47404
+popayan||28719,49323
+floridablanca||29698,48033
+palmira||28805,49016
+buenaventura||28602,48921
+barrancabermeja||29485,48032
+dosquebradas||28981,48654
+tulua||28835,48864
+envigado||29002,48281
+cartago||28913,48680
+maicao||29933,46818
+florencia||28998,49552
+girardot city||29220,48804
+sogamoso||29741,48410
+guadalajara de buga||28806,48916
+tunja||29620,48460
+giron||29675,48032
+malambo||29229,46965
+magangue||29235,47422
+facatativa||29346,48661
+riohacha||29748,46771
+duitama||29713,48379
+zipaquira||29443,48603
+fusagasuga||29343,48794
+cienaga||29376,46924
+tumaco||28113,49502
+apartado||28715,47803
+piedecuesta||29708,48054
+montelibano||29050,47776
+ocana||29623,47704
+la dorada||29260,48484
+ipiales||28433,49771
+quibdo||28706,48416
+aguachica||29551,47684
+yumbo||28752,49004
+arauca||30345,48027
+sabanalarga||29188,47030
+chinchina||28999,48614
+caldas||28990,48305
+villa del rosario||29868,47817
+chia||29428,48649
+rionegro||29063,48287
+calarca||28989,48740
+yopal||29890,48515
+sahagun||29044,47505
+fundacion||29393,47061
+los patios||29860,47816
+san andres||27304,46476
+caucasia||29113,47774
+santa rosa de cabal||28994,48646
+espinal||29199,48846
+turbaco||29052,47115
+cerete||28947,47522
+el banco||29451,47489
+funza||29386,48688
+pitalito||28875,49485
+puerto tejada||28773,49102
+pamplona||29820,47946
+agustin codazzi||29657,47198
+turbo||28687,47745
+madrid||29371,48684
+arjona||29071,47136
+la estrella||28988,48286
+copacabana||29025,48234
+plato||29227,47267
+chigorodo||28700,47864
+el carmen de bolivar||29133,47288
+florida||28824,49077
+chiquinquira||29495,48437
+jamundi||28740,49094
+pradera||28821,49049
+baranoa||29190,46984
+piendamo||28742,49267
+sevilla||28908,48814
+santander de quilichao||28754,49164
+el bagre||29220,47882
+acacias||29512,48892
+lorica||28941,47423
+segovia||29250,48028
+corozal||29085,47400
+el cerrito||28802,48976
+payande||29140,48805
+planeta rica||29004,47655
+la ceja||29046,48322
+san marcos||29131,47585
+montenegro||28958,48730
+villamaria||29024,48597
+sabaneta||28995,48288
+puerto berrio||29332,48193
+la virginia||28922,48637
+san gil||29684,48174
+pivijay||29273,47078
+san onofre||29020,47282
+caicedonia||28937,48795
+granada||29526,49014
+belalcazar||28896,49265
+quimbaya||28955,48714
+mompos||29326,47422
+san luis de since||29126,47421
+puerto asis||28751,49860
+leticia||30572,51172
+san juan nepomuceno||29144,47222
+morales||28714,49235
+garzon||28992,49390
+tame||30073,48202
+zarzal||28869,48778
+el charco||28303,49311
+libano||29149,48631
+honda||29240,48551
+palmar de varela||29235,46999
+aracataca||29392,47041
+roldanillo||28846,48773
+santiago de tolu||29005,47342
+puerto boyaca||29282,48337
+la tebaida||28948,48762
+mosquera||29380,48691
+san juan del cesar||29721,46990
+la mesa||29468,48535
+ariguani||29444,47137
+tierralta||28872,47722
+puerto colombia||29179,46929
+melgar||29266,48831
+santo tomas||29235,46994
+anaime||29043,48778
+anserma||28947,48517
+cajica||29437,48632
+sabanagrande||29233,46985
+san carlos||28972,47547
+marinilla||29073,48282
+cumaribo||30611,48764
+candelaria||28792,49053
+fonseca||29764,46958
+la union||28860,48740
+maria la baja||29083,47213
+sucre||29244,47543
+sibate||29372,48751
+san sebastian de mariquita||29196,48554
+campo de la cruz||29199,47101
+ayapel||29128,47682
+campoalegre||29077,49254
+yarumal||29051,48061
+san jose del guaviare||29821,49285
+curumani||29571,47433
+mocoa||28708,49680
+sampues||29061,47438
+carmen de viboral||29074,48307
+flandes||29218,48807
+patia||28596,49425
+villeta||29313,48607
+carepa||28708,47838
+villa de san diego de ubate||29496,48523
+barbosa||29551,48349
+san jacinto||29133,47257
+tuquerres||28439,49698
+circasia||28990,48716
+lerida||29192,48648
+villanueva||30009,48530
+chaparral||29032,48965
+galapa||29198,46955
+aguadas||29040,48439
+guacari||28796,48954
+chinu||29056,47460
+padua||29128,48572
+la plata||28919,49335
+riosucio||28971,48492
+urrao||28852,48242
+zaragoza||29203,47914
+malaga||29797,48135
+repelon||29132,47068
+la jagua de ibirico||29629,47331
+san benito abad||29159,47510
+el copey||29455,47166
+salamina||29031,48496
+socorro||29650,48199
+santuario||29093,48292
+fresno||29157,48567
+cienaga de oro||28994,47525
+andalucia||28843,48840
+barrancas||29779,46938
+sonson||29080,48411
+chimichagua||29497,47417
+pacho||29400,48572
+puerto lopez||29734,48860
+corinto||28816,49118
+andes||28923,48426
+manzanares||29124,48539
+puerto santander||29887,47668
+san martin||29528,48973
+ciudad bolivar||28882,48371
+el reten||29370,47035
+darien||28754,48907
+santa lucia||29178,47117
+belen de umbria||28925,48553
+aguazul||29848,48561
+viterbo||28925,48592
+chiriguana||29555,47388
+guamo||29175,48879
+chicoral||29172,48828
+guaduas||29279,48591
+los palmitos||29092,47383
+guarne||29043,48252
+manati||29178,47082
+san pablo||29092,47193
+santa ana||29287,47399
+guapi||28365,49286
+istmina||28699,48565
+toro||28866,48718
+orito||28646,49815
+puerto wilches||29473,47953
+tibu||29796,47591
+paipa||29690,48392
+puebloviejo||29365,46927
+el zulia||29833,47789
+samaniego||28446,49628
+ovejas||29103,47341
+la paz||29674,47100
+luruaco||29125,47034
+miranda||28825,49096
+el doncello||29088,49534
+supia||28986,48483
+santa barbara||29009,48365
+san estanislao||29125,47096
+bugalagrande||28846,48829
+ansermanuevo||28890,48666
+dagua||28698,48984
+puerto rico||29122,49469
+amaga||28971,48319
+el bordo||28616,49412
+santa fe de antioquia||28937,48175
+sitionuevo||29244,46988
+neira||29022,48563
+polonuevo||29207,46989
+armero guyabal||29194,48619
+san antero||28956,47384
+dabeiba||28814,48051
+san pedro||29149,47378
+chivolo||29271,47201
+venadillo||29186,48688
+pelaya||29538,47577
+sabana de torres||29585,47941
+cimitarra||29458,48242
+san vicente de chucuri||29608,48084
+cumaral||29587,48813
+ponedera||29235,47026
+natagaima||29141,48994
+marsella||28962,48627
+junin||29162,48670
+majagual||29270,47619
+garagoa||29621,48586
+san pedro de uraba||28784,47693
+la victoria||28878,48742
+gaitania||28940,49125
+soata||29810,48237
+velez||29535,48327
+quinchia||28964,48515
+agua de dios||29258,48783
+purificacion||29186,48927
+necocli||28670,47651
+san juan de uraba||28742,47557
+abrego||29661,47748
+algeciras||29079,49299
+ituango||28954,48003
+valencia||28847,47698
+san alberto||29613,47838
+santa rosa||29064,47082
+pailitas||29548,47502
+sandona||28481,49643
+suan||29200,47114
+turbana||29044,47131
+tocaima||29268,48760
+puerto carreno||31254,48277
+santa rosa de osos||29039,48149
+la calera||29453,48687
+tado||28732,48535
+algarrobo||29285,47155
+donmatias||29057,48195
+suarez||28695,49179
+valle del guamuez||28634,49874
+arauquita||30159,48043
+condoto||28708,48583
+palermo||29045,49196
+coello||29085,48776
+puerto salgar||29263,48480
+gigante||29015,49337
+olaya herrera||28475,49653
+moniquira||29563,48365
+amalfi||29145,48076
+planadas||28987,49111
+manaure||29877,46706
+chinacota||29833,47881
+vegachi||29224,48117
+zambrano||29218,47279
+restrepo||28744,48938
+curillo||28911,49713
+san agustin||28815,49478
+galeras||29153,47444
+sibundoy||28633,49666
+aranzazu||29030,48534
+concordia||28915,48317
+cajamarca||29048,48765
+saldana||29162,48908
+riofrio||28809,48844
+mahates||29114,47142
+calamar||29190,47137
+usiacuri||29173,46998
+alcala||28949,48700
+puerto leguizamo||29227,50054
+san juan de betulia||29100,47413
+pueblo nuevo||29178,47703
+villa rica||28653,49301
+guamal||29382,47449
+becerril||29645,47291
+astrea||29451,47349
+san bernardo del viento||28902,47390
+fredonia||28980,48351
+lebrija||29662,48019
+santa rosa del sur||29429,47780
+clemencia||29076,47048
+la cruz||28619,49555
+juan de acosta||29157,46974
+frontino||28852,48115
+urumita||29719,47050
+san antonio||29252,47227
+achi||29290,47611
+sopo||29462,48635
+arboletes||28770,47532
+yotoco||28782,48927
+remolino||29246,47010
+tolu viejo||29045,47363
+silvania||29337,48776
+pacora||29039,48462
+cisneros||29142,48180
+timana||28908,49452
+tubara||29173,46961
+pensilvania||29122,48502
+soplaviento||29128,47097
+rivera||29095,49228
+san diego||29672,47113
+muzo||29415,48460
+aipe||29101,49104
+caqueza||29459,48775
+manaure balcon del cesar||29713,47097
+el dovio||28823,48747
+retiro||29027,48314
+sardinata||29778,47747
+palestina||28992,48605
+monterrey||29751,48643
+jerico||28948,48388
+jardin||28939,48442
+cicuco||29266,47412
+barbacoas||28295,49536
+el paujil||29075,49564
+cota||29417,48662
+choconta||29532,48569
+cartagena del chaira||29210,49629
+cumbal||28391,49748
+uribia||29926,46723
+yondo||29470,48049
+el pinon||29216,47094
+silvia||28783,49273
+abejorral||29048,48389
+gamarra||29516,47680
+inirida||31132,48925
+obando||28896,48728
+el tambo||28502,49609
+san rafael||29159,48248
+genova||28954,48800
+la chamba||29203,48881
+guateque||29591,48608
+cerro de san antonio||29203,47116
+purisima de la concepcion||28966,47423
+mani||29922,48661
+villagarzon||28715,49712
+rio viejo||29489,47606
+rovira||29100,48821
+apia||28905,48580
+santa rosa de viterbo||29727,48365
+ortega||29105,48906
+filandia||28984,48700
+la gloria||29499,47597
+pupiales||28433,49758
+nechi||29229,47744
+simiti||29460,47782
+cordoba||29215,47325
+san zenon||29305,47422
+caloto||28776,49156
+momil||28979,47423
+salgar||28898,48340
+remedios||29252,48043
+tamesis||28969,48424
+santa isabel||29172,49069
+el paso||29515,47305
+albania||29835,46880
+guaitarilla||28459,49686
+balboa||28551,49433
+timbiqui||28426,49230
+mistrato||28921,48527
+marquetalia||29151,48527
+pinillos||29315,47512
+talaigua viejo||29282,47402
+rioblanco||28987,49019
+pizarro||28509,48622
+rio de oro||29615,47689
+salahonda||28150,49433
+ginebra||28815,48965
+santa catalina||29087,47038
+zapatoca||29648,48102
+yolombo||29164,48163
+tocancipa||29469,48619
+canasgordas||28882,48121
+norcasia||29198,48449
+barranco de loba||29415,47505
+puerto gaitan||29977,48801
+mitu||30490,49651
+toledo||29866,47964
+villapinzon||29557,48549
+trujillo||28800,48829
+ancuya||28468,49649
+viota||29300,48766
+puente nacional||29534,48365
+yaguara||29023,49260
+aquitania||29754,48465
+la vega||29350,48609
+pijao||28971,48795
+carmen de apicala||29244,48847
+san pelayo||28934,47501
+gonzalez||29617,47661
+montecristo||29313,47687
+anolaima||29306,48656
+san roque||29161,48195
+el rosal||29372,48650
+nemocon||29478,48590
+venecia||28962,48341
+risaralda||28954,48563
+belen||29747,48333
+pijino del carmen||29319,47397
+guatape||29121,48265
+fomeque||29473,48752
+monitos||28875,47700
+playarrica||29053,48872
+arenal||29460,47642
+palmito||29016,47396
+la pintada||28998,48400
+guayabal||29198,48601
+el playon||29666,47919
+pueblorrico||28933,48388
+el carmen||29598,47627
+el molino||29743,47024
+cocorna||29115,48314
+arbelaez||29329,48812
+falan||29180,48575
+altos del rosario||29398,47548
+betulia||28893,48299
+isnos||28822,49462
+lejanias||29438,49019
+pesca||29708,48456
+villa de leyva||29577,48432
+puerto lleras||29610,49160
+filadelfia||29011,48527
+buenavista||28888,47476
+ramiriqui||29629,48498
+puerto yuca||29664,49183
+san vicente||29074,48251
+caceres||29070,47888
+tamalameque||29497,47531
+anapoima||29296,48735
+morroa||29082,47396
+la celia||28888,48608
+chachagui||28532,49622
+ambalema||29233,48670
+cotorra||28947,47479
+suesca||29500,48581
+iscuande||28339,49319
+tello||29128,49148
+miraflores||30014,49629
+acandi||28534,47627
+sotomayor||28466,49585
+mutata||28768,47982
+tauramena||29793,48604
+la argentina||28894,49389
+cravo norte||30499,48246
+simijaca||29485,48469
+cruces de anori||29148,47999
+guadalupe||28957,49437
+cogua||29450,48592
+trinidad||30094,48495
+distraccion||29754,46954
+san cristobal||29097,47242
+el guamo||29173,47199
+victoria||29191,48521
+mercaderes||28564,49499
+cantagallo||29468,47945
+vigia del fuerte||28640,48166
+fortul||30062,48109
+bagado||28774,48495
+agrado||28952,49373
+caparrapi||29308,48513
+padilla||28802,49105
+acevedo||28919,49499
+hobo||29042,49282
+dibulla||29636,46848
+baraya||29152,49124
+bojaca||29350,48684
+guatica||28945,48521
+san francisco||28645,49673
+puerto concordia||29790,49271
+vistahermosa||29513,49132
+choachi||29466,48741
+argelia||28542,49373
+cachipay||29287,48535
+tiquisio||29371,47614
+guacheta||29532,48502
+el penon||29459,47493
+san luis||29140,48851
+tabio||29418,48632
+unguia||28586,47758
+buesaco||28568,49616
+pueblo rico||28880,48547
+bolivar||28838,48794
+mesetas||29432,49059
+villahermosa||29134,48601
+barichara||29660,48153
+tarqui||28938,49413
+salento||29008,48710
+pore||30002,48406
+ataco||29061,49002
+gomez plata||29106,48140
+puerto guzman||28726,49730
+subachoque||29396,48630
+gacheta||29545,48660
+apulo||29280,48743
+vijes||28766,48972
+puerto triunfo||29267,48366
+guachucal||28408,49733
+tesalia||28964,49309
+potosi||28452,49776
+oiba||29639,48257
+pital||28943,49370
+toca||29671,48452
+iquira||28990,49264
+belen de los andaquies||28923,49606
+teruel||29009,49238
+la primavera||30442,48473
+roncesvalles||28999,48885
+toribio||28814,49179
+yali||29213,48142
+coyaima||29113,48944
+chitaga||29815,48012
+tenjo||29404,48645
+la merced||28921,48497
+puerres||28537,49668
+betania||28895,48401
+capitanejo||29807,48183
+titiribi||28946,48313
+la tola||28281,49333
+valparaiso||28970,49668
+coloso||29069,47350
+boavita||29837,48238
+puerto rondon||30250,48252
+lopez||28667,49324
+samaca||29587,48472
+pedraza||29190,47155
+leiva||28526,49462
+hatillo de loba||29423,47502
+angostura||29074,48083
+arroyohondo||29161,47137
+fuente de oro||29550,49038
+otanche||29394,48426
+gramalote||29778,47802
+quipama||29395,48464
+prado||29186,48957
+ragonvalia||29868,47889
+versalles||28834,48728
+icononzo||29297,48839
+guasca||29478,48647
+tibasosa||29722,48400
+palocabildo||29162,48577
+caldono||28755,49223
+linares||28466,49625
+contratacion||29591,48249
+herveo||29118,48587
+landazuri||29497,48269
+durania||29817,47851
+la macarena||29504,49394
+entrerrios||29023,48172
+mogotes||29730,48197
+curiti||29703,48161
+valdivia||29058,47968
+piojo||29137,46997
+regidor||29494,47584
+cajibio||28730,49271
+el retorno||29826,49353
+nobsa||29739,48395
+san jeronimo||28964,48206
+socha viejo||29801,48335
+tangua||28501,49696
+el tarra||29696,47609
+providencia||28482,49564
+el roble||29112,47461
+la montanita||29045,49589
+el canton de san pablo||28686,48515
+colon||28618,49669
+el cairo||28828,48675
+pie de pato||28618,48465
+une||29437,48776
+yacopi||29350,48481
+narino||29118,48439
+pasca||29361,48802
+carolina||29088,48128
+caracoli||29234,48216
+almaguer||28651,49468
+gachancipa||29480,48612
+santiago perez||28999,49056
+maceo||29226,48176
+tarapaca||30627,50804
+medina||29625,48746
+villarrica||29278,48906
+bahia solano||28499,48267
+caramanta||28988,48457
+puerto escondido||28816,47485
+san bernardo||28598,49579
+solano||29096,49806
+inza||28870,49290
+sasaima||29324,48619
+utica||29311,48557
+caimito||29134,47549
+taminango||28533,49564
+chita||29868,48277
+turmeque||29586,48519
+chalan||29080,47336
+payan||28282,49509
+la florida||28498,49639
+santo domingo||29121,48198
+guayata||29587,48619
+certegui||28721,48506
+orocue||30184,48668
+san jose de la montana||28977,48093
+doima||29173,48769
+chima||28992,47448
+santa maria||28986,49180
+ospina||28454,49706
+la llanada||28450,49591
+nuqui||28536,48411
+villavieja||29106,49105
+el aguila||28878,48633
+la esperanza||29871,47711
+santiago||28610,49681
+nueva granada||29335,47264
+chipaque||29432,48765
+el cocuy||29875,48215
+arboledas||29778,47871
+tarso||28938,48368
+suaita||29600,48302
+ricaurte||29232,48810
+pauna||29449,48426
+lloro||28736,48471
+yacuanquer||28500,49690
+municipio hato corozal||30066,48286
+san juan de arama||29480,49063
+sapuyes||28439,49712
+ulloa||28961,48692
+canalete||28832,47581
+milan||29026,49642
+el rosario||28518,49515
+ebejico||28953,48239
+el castillo||29501,49009
+san luis de gaceno||29675,48659
+lenguazaque||29525,48524
+valle de san jose||29682,48205
+concepcion||29807,48116
+bochalema||29820,47880
+gualmatan||28454,49744
+funes||28486,49722
+suaza||28946,49451
+nocaima||29338,48591
+guepsa||29563,48323
+santacruz||28538,49577
+hispania||28915,48386
+cerrito||29807,48095
+la cumbre||28883,48965
+mountain||27398,46253
+heliconia||28962,48272
+san lorenzo||28551,49582
+san jose del palmar||28824,48638
+colombia||29222,49062
+buritica||28915,48129
+policarpa||28483,49548
+liborina||28941,48141
+el tablon||28584,49604
+murindo||28661,48056
+jurado||28399,48022
+mongua||29777,48400
+oporapa||28890,49438
+mongui||29764,48408
+el penol||28489,49596
+uramita||28841,48079
+cubarral||29489,48945
+vergara||29348,48576
+morelia||28965,49587
+consaca||28482,49664
+nataga||28942,49293
+anzoategui||29140,48712
+briceno||29013,48020
+socota||29824,48319
+simacota||29629,48207
+buenos aires||28709,49162
+firavitoba||29724,48423
+la sierra||28677,49395
+altamira||28948,49427
+raquira||29547,48459
+puerto narino||30457,51053
+guican||29885,48200
+aratoca||29717,48136
+cachira||29709,47843
+santana||29589,48314
+cunday||29252,48871
+san calixto||29665,47658
+alvarado||29180,48730
+san luis de palenque||30075,48492
+paratebueno||29662,48783
+guayabetal||29495,48828
+carlosama||28409,49760
+tamara||29955,48378
+montebello||29020,48345
+los cordobas||28790,47519
+barrio san luis||29438,48702
+mapiripan||29963,49197
+jambalo||28799,49228
+aldana||28416,49755
+cucutilla||29785,47900
+margarita||29371,47446
+carmen de carupa||29472,48512
+guatavita||29491,48627
+angelopolis||28970,48299
+laureles||29077,48816
+supata||29379,48592
+novita||28721,48622
+quipile||29296,48680
+totoro||28777,49302
+ubala||29851,48680
+iles||28466,49730
+sesquile||29501,48597
+campamento||29084,48057
+murillo||29119,48644
+rosas||28683,49372
+tasco||29783,48355
+tibana||29612,48521
+peque||28914,48045
+piedrancha||28371,49683
+sachica||29572,48446
+san jose||28265,49529
+macheta||29553,48587
+imues||28473,49707
+arboleda||28573,49584
+la uvita||29844,48241
+cucunuba||29509,48540
+gameza||29776,48385
+alban||29323,48644
+paicol||28951,49319
+ventaquemada||29578,48507
+matanza||29718,47960
+la pena||29335,48554
+saladoblanco||28877,49446
+gachala||29578,48695
+la belleza||29455,48368
+herran||29866,47909
+tuta||29659,48417
+guaca||29762,48085
+san mateo||29846,48218
+chivor||29620,48641
+caicedo||28894,48217
+san fernando||29296,47411
+susa||29496,48483
+san carlos de guaroa||29655,48968
+contadero||28459,49748
+el carmen de chucuri||29580,48135
+casabianca||29133,48587
+viani||29288,48645
+arcabuco||29601,48399
+corrales||29766,48378
+castilla la nueva||29531,48936
+san pablo de borbur||29425,48428
+hacari||29681,47680
+lourdes||29769,47786
+cerinza||29737,48343
+valle de san juan||29134,48833
+zipacon||29339,48677
+cubara||29971,48049
+giraldo||28902,48140
+marmato||29000,48477
+fosca||29462,48794
+puerto parra||29429,48148
+santa genoveva de docordo||28510,48816
+sutamarchan||29551,48438
+san cayetano||29827,47805
+cucaita||29596,48458
+cacota||29822,47976
+manta||29572,48607
+cabrera||29310,48892
+bellavista||28643,48175
+onzaga||29773,48234
+paispamba||28719,49374
+belmira||28982,48161
+siachoque||29654,48466
+saboya||29509,48415
+la capilla||29590,48413
+quetame||29483,48795
+santa rosalia||30316,48572
+chiscas||29860,48175
+sotaquira||29653,48396
+pandi||29309,48835
+sutatausa||29485,48540
+el espino||29862,48195
+tenza||29605,48588
+los santos||29696,48003
+silos||29790,47993
+umbita||29595,48548
+nunchia||29946,48432
+abriaqui||28871,48154
+pajarito||29805,48528
+marulanda||29094,48530
+florian||29453,48385
+paez||29708,48581
+la playa||29656,47711
+frias||29164,48601
+vetas||29758,47964
+susacon||29808,48266
+molagavita||29775,48142
+puerto bogota||29242,48554
+jenesano||29621,48502
+tres esquinas||29247,48926
+barranca de upia||29731,48729
+piedras||29200,48737
+cienega||29640,48495
+maripi||29442,48455
+cabuyaro||29779,48810
+guataqui||29225,48744
+floresta||29745,48370
+galan||29642,48152
+nilo||29272,48803
+elias||28906,49441
+chinavita||29620,48563
+chaguani||29279,48624
+topaipi||29360,48516
+san jose de miranda||29796,48146
+cumbitara||28451,49542
+santa sofia||29554,48412
+campo alegre||28971,49114
+guayabal de siquima||29315,48644
+zetaquira||29675,48531
+tipacoque||29808,48213
+combita||29634,48433
+somondoco||29602,48614
+tibacuy||29873,48790
+san antonio del tequendama||29347,48716
+topaga||29771,48397
+el dorado||29759,49229
+coromoro||29711,48248
+ubaque||29462,48752
+pachavita||29612,48570
+chameza||29758,48550
+guavata||29528,48343
+san jose de pare||29570,48325
+pamplonita||29823,47929
+san sebastian||28674,49489
+tibirita||29582,48595
+mutiscua||29793,47967
+labranzagrande||29840,48453
+tausa||29475,48554
+la jagua del pilar||29702,47064
+ocamonte||29688,48235
+chipata||29545,48313
+nuevo colon||29595,48511
+carcasi||29826,48155
+san joaquin||29759,48210
+paramo||29675,48214
+togui||29580,48349
+sutatenza||29597,48603
+soraca||29630,48470
+jesus maria||29505,48365
+coper||29432,48476
+surata||29727,47948
+paime||29402,48506
+sativanorte||29803,48294
+bucarasica||29760,47759
+villagomez||29390,48533
+tota||29726,48454
+gutierrez||29444,48817
+guacamayas||29860,48201
+almeida||29617,48617
+quebradanegra||29311,48577
+iza||29728,48439
+sacama||29931,48303
+gambita||29627,48345
+macanal||29633,48617
+boyaca||29622,48483
+chiquiza||29587,48441
+olaya||28941,48155
+enciso||29806,48144
+jerusalen||29251,48731
+tena||29335,48704
+campohermoso||29694,48601
+pinchote||29674,48182
+panqueba||29871,48206
+chivata||29644,48454
+palmas del socorro||29642,48216
+charta||29731,47972
+san miguel de sema||29522,48465
+tona||29732,47994
+san miguel||29821,48169
+nimaima||29338,48574
+hato||29637,48179
+puli||29246,48698
+covarachia||29796,48189
+gama||29553,48675
+sativasur||29799,48305
+california||29737,47953
+guapota||29633,48244
+fuquene||29501,48497
+el calvario||29525,48790
+viracacha||29640,48488
+macaravita||29835,48189
+gachantiva||29572,48398
+san eduardo||29701,48547
+sora||29597,48452
+rondon||29664,48510
+bituima||29295,48645
+confines||29655,48231
+el guacamayo||29584,48262
+encino||29695,48292
+tinjaca||29543,48448
+motavita||29620,48449
+cepita||29729,48119
+beteitiva||29775,48355
+palmar||29641,48180
+paya||29882,48435
+sipi||28710,48706
+oicata||29637,48443
+pisba||29865,48407
+beltran||29238,48665
+tutaza||29762,48321
+berbeo||29687,48546
+cuitiva||29731,48448
+recetor||29789,48545
+tunungua||29461,48406
+busbanza||29754,48378
+jordan||29696,48125
+yuto||28712,48461
+villa caro||29730,47795
+uribe||29346,49099
+san jose de ure||29018,47830
+tuchin||29013,47437
+timbio||28699,49347
+teorama||29642,47648
+tenerife||29206,47236
+taraza||29055,47887
+talaigua nuevo||29288,47404
+prado sevilla||29406,46992
+saravena||30033,48061
+san vicente del caguan||29232,49410
+santa rita||28755,48558
+san sebastian de buenavista||29347,47423
+san juanito||29533,48760
+san juan de rioseco||29272,48652
+san jacinto del cauca||29244,47700
+san benito||29586,48293
+san angel||29385,47199
+san andres de sotavento||29025,47449
+punta de piedras||29245,47160
+puerto meluk||28629,48548
+pueblo bello||29561,47090
+santa barbara de pinto||29249,47368
+paz de rio||29792,48335
+paz de ariporo||30030,48363
+paimado||28683,48475
+norosi||29434,47623
+managru||28687,48515
+animas||28714,48532
+la salina||29906,48294
+la palma||29336,48509
+guaranda||29296,47639
+guachene||28780,49129
+guachaves||28423,49660
+girardota||29042,48225
+el dificil||29379,47250
+covenas||28978,47376
+convencion||29628,47639
+coconuco||28751,49349
+charala||29681,48250
+calimita||28750,48911
+bosconia||29476,47216
+bocas de satinga||28243,49348
+curbarado||28619,48007
+bete||28672,48332
+anza||28929,48246
+anori||29126,48030
+alejandria||29128,48225
+labateca||29863,47967
+la hormiga||28637,49882
+santa helena del opon||29551,48235
+caruru||30195,49718
+aguada||29577,48285
+san jose del fragua||28896,49630
+puerto caicedo||28721,49810
+solita||28995,49757
+samana||29169,48494
+piamonte||28800,49689
+alpujarra||29185,49057
+dolores||29195,49016
+sopetran||28960,48190
+socha||29808,48331
+chitaraque||29598,48322
+san martin de loba||29433,47508
+el carmen de atrato||28849,48359
+puerto libertador||28981,47802
+la apartada||29073,47757
+el colegio||29321,48726

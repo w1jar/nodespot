@@ -1,0 +1,144 @@
+62484,40134
+baghdad||62334,40167
+basrah||63272,41094
+al mawsil al jadidah||61974,39154
+al basrah al qadimah||63282,41096
+mosul||61977,39153
+erbil||62226,39206
+abu ghurayb||62274,40179
+as sulaymaniyah||62620,39418
+kirkuk||62331,39451
+najaf||62318,40601
+karbala||62229,40407
+nasiriyah||62849,40916
+al amarah||63096,40663
+ad diwaniyah||62479,40612
+al kut||62727,40441
+al hillah||62339,40457
+dihok||61941,38969
+ramadi||62030,40140
+al fallujah||62163,40164
+samarra||62190,39881
+as samawah||62582,40827
+baqubah||62390,40029
+sinah||61955,38990
+soran||62373,39043
+az zubayr||63250,41131
+kufa||62344,40593
+umm qasr||63311,41246
+al faw||63465,41266
+zaxo||61857,38871
+al harithah||63267,41069
+ash shatrah||62826,40802
+al hayy||62790,40552
+jamjamal||62454,39428
+khalis||62370,40011
+tozkhurmato||62398,39648
+ash shamiyah||62389,40622
+al hindiyah||62285,40430
+halabjah||62774,39549
+al miqdadiyah||62482,39954
+al hamdaniya||62049,39175
+ar rumaythah||62557,40763
+koysinceq||62397,39240
+al aziziyah||62518,40310
+al musayyib||62303,40353
+tikrit||62133,39740
+as suwayrah||62438,40305
+balad||62263,39942
+sinjar||61632,39158
+imam qasim||62412,40512
+bayji||62080,39634
+hit||61897,40068
+hadithah||61771,39901
+nahiyat ghammas||62394,40693
+nahiyat saddat al hindiyah||62300,40374
+kifri||62489,39715
+mandali||62654,40031
+baynjiwayn||62764,39399
+anah||61662,39823
+ad dujayl||62287,39998
+batifa||61948,38862
+tallkayf||61978,39099
+al mishkhab||62358,40673
+aqrah||62193,39006
+ruwandiz||62368,39058
+nahiyat ash shinafiyah||62402,40745
+ar rutbah||61191,40268
+afak||62569,40588
+nahiyat al fuhud||62979,40945
+anat al qadimah||61651,39789
+ali al gharbi||62969,40458
+rawah||61644,39785
+zawitah||61985,38956
+daquq||62347,39563
+tall afar||61791,39138
+suq ash shuyukh||62904,40970
+saymayl||61902,38972
+ayn tamr||62080,40423
+ash sharqat||62008,39434
+shaqlawah||62313,39129
+seyid sadiq||62741,39490
+raniye||62467,39181
+al qaim||61386,39815
+qeredagh||62609,39505
+qal at salih||63137,40764
+qeladize||62536,39206
+mergasur||62306,38978
+mawet||62615,39302
+mexmur||62105,39345
+khanaqin||62609,39830
+ain nuni||62066,38844
+kelar||62588,39736
+al abbasi||62110,39516
+hiran||62359,39173
+al haqlaniyah||61767,39918
+xebat||62131,39173
+dukan||62490,39293
+dibis||62242,39380
+derkar||61895,38853
+chwarta||62659,39364
+al jabayish||63056,40946
+bamarni||62020,38881
+baladruz||62522,40048
+behirke||62232,39160
+badrah||62759,40242
+ash shaykhan||62042,39029
+aynkawah||62221,39189
+at tarmiyah||62332,40056
+as salman||62372,41095
+ar riyad||62197,39518
+ar rifa i||62808,40701
+an nu maniyah||62615,40427
+al qurnah||63176,40930
+al qayyarah||62026,39337
+al maymunah||63047,40714
+al mahmudiyah||62324,40259
+al mahawil||62336,40392
+al madinah||63131,40947
+al khalis||62367,39997
+al kahla||63137,40718
+al hashimiyah||62406,40490
+al hamzah||62494,40699
+al hadar||61871,39415
+al ba aj||61588,39254
+al awjah||62148,39768
+al amadiyah||62080,38891
+ad dawr||62165,39794
+al manadhirah||62357,40640
+abi al khasib||63327,41114
+derbendixan||62691,39572
+al hawijah||62159,39499
+qushtepe||62233,39268
+dare tu||62239,39227
+kasnazan||62259,39200
+choman||62469,39049
+halshaw||62572,39197
+ibrahim al khalil||61825,38874
+nahiyat hiran||62358,39173
+nahiyat bahar||63444,41201
+nahiyat atbah||63337,41103
+nahiyat ali ash sharqi||62986,40569
+hayraw||62579,39225
+zaxu||61856,38873
+halabjah al jadidah||62692,39501

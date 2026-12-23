@@ -1,0 +1,39 @@
+83666,42978
+taipei||83759,42809
+kaohsiung||83420,43548
+taichung||83523,43085
+tainan||83393,43435
+banqiao||83741,42820
+hsinchu||83602,42884
+taoyuan city||83694,42826
+keelung||83817,42785
+hualien city||83779,43136
+yuanlin||83493,43143
+taitung city||83651,43505
+nantou||83518,43155
+douliu||83484,43218
+yilan||83820,42899
+puli||83603,43140
+daxi||83692,42860
+magong||83218,43261
+donggang||83458,43593
+jincheng||82866,42997
+hengchun||83540,43732
+zhongxing new village||83524,43142
+lugu||83542,43206
+yujing||83461,43395
+pizitou||83457,43285
+jiufen||83846,42790
+taoyuan||83700,42827
+taitung||83651,43505
+taibao||83426,43293
+xinying||83420,43340
+fengyuan||83532,43053
+pingtung||83469,43531
+miaoli||83562,42957
+fengshan||83434,43545
+xindian||83761,42836
+zhubei||83613,42874
+jiayi shi||83458,43287
+chang hua||83490,43107
+nangan||83315,42470

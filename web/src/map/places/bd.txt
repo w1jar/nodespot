@@ -1,0 +1,117 @@
+75109,43255
+dhaka||75113,43217
+chittagong||75509,43631
+khulna||74879,43490
+rajshahi||74611,43015
+comilla||75329,43293
+shibganj||74812,42824
+natore||74719,43004
+rangpur||74792,42595
+tungi||75112,43162
+narsingdi||75199,43153
+bagerhat||74942,43536
+coxs bazar||75558,43900
+jessore||74782,43381
+nagarpur||74966,43112
+sylhet||75520,42855
+mymensingh||75113,42899
+narayanganj||75140,43247
+bogra||74825,42870
+dinajpur||74622,42631
+barisal||75103,43521
+saidpur||74692,42585
+par naogaon||74708,42884
+pabna||74788,43127
+paltan||75115,43209
+tangail||74977,43053
+jamalpur||74986,42849
+puthia||74676,43018
+nawabganj||74521,42949
+kushtia||74755,43159
+sonargaon||75171,43236
+satkhira||74742,43520
+sirajganj||74919,42990
+faridpur||74956,43249
+sherpur||75005,42818
+bhairab bazar||75271,43113
+shahzadpur||74889,43076
+bhola||75179,43526
+azimpur||75107,43211
+kishorganj||75217,42996
+bibir hat||75497,43528
+habiganj||75392,43014
+madaripur||75058,43381
+feni||75388,43428
+laksham||75312,43360
+ishurdi||74740,43090
+sarishabari||74953,42900
+netrakona||75202,42860
+joypur hat||74730,42793
+thakurgaon||74575,42507
+palang||75097,43366
+lalmonirhat||74846,42542
+raipur||75213,43420
+tungipara||74973,43462
+lakshmipur||75231,43449
+maulavi bazar||75492,42980
+joymontop||75046,43194
+ramganj||75236,43402
+narail||74860,43385
+pirojpur||74993,43559
+sandwip||75404,43579
+satkania||75569,43710
+patiya||75550,43644
+khagrachhari||75547,43400
+chilmari||74909,42653
+nageswari||74914,42526
+panchagarh||74599,42413
+uttar char fasson||75198,43665
+parbatipur||74703,42620
+burhanuddin||75201,43584
+kaliganj||74761,43308
+dohar||75040,43253
+hajiganj||75238,43356
+bhatpara abhaynagar||74844,43428
+lalmohan||75205,43632
+jhingergacha||74747,43399
+mirzapur||75027,43098
+sakhipur||75047,43032
+teknaf||75638,44074
+gaurnadi||75062,43440
+kalia||74897,43419
+bera||74898,43106
+mehendiganj||75147,43486
+chhagalnaiya||75420,43425
+chhatak||75464,42812
+nalchiti||75076,43542
+bheramara||74720,43122
+phultala||74864,43518
+baniachang||75377,42971
+sarankhola||74942,43640
+pirgaaj||74544,42561
+bajitpur||75264,43064
+char bhadrasan||75063,43339
+gafargaon||75155,42998
+badarganj||74737,42617
+bandarban||75617,43674
+nabinagar||75269,43163
+morrelgonj||74960,43596
+kesabpur||74783,43460
+bhandaria||75017,43586
+mathba||74989,43647
+raojan||75533,43572
+manikchari||75511,43481
+muktagacha||75071,42896
+parvez ali hossain||75046,43194
+parvez ali||75033,43185
+khanbaniara||75051,43196
+char golora||75034,43184
+ujalpur||74618,43188
+nowlamary||74719,43229
+ramnagar||75049,43197
+jahedpur||75458,42875
+mahasthangarh||74817,42836
+sayani||75047,43193
+purbadhala||75167,42842
+magura||74838,43285
+gaibandha||74873,42723

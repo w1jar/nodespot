@@ -1,0 +1,156 @@
+55287,34494
+bratislava||54752,34700
+kosice||55905,34463
+presov||55898,34343
+nitra||55023,34633
+zilina||55205,34248
+banska bystrica||55320,34452
+trnava||54885,34604
+trencin||55012,34387
+poprad||55638,34316
+martin||55257,34314
+prievidza||55174,34437
+zvolen||55320,34522
+povazska bystrica||55117,34291
+nove zamky||55045,34767
+michalovce||56089,34446
+spisska nova ves||55712,34366
+levice||55169,34672
+komarno||55034,34859
+humenne||56088,34369
+bardejov||55909,34218
+liptovsky mikulas||55451,34308
+ruzomberok||55363,34311
+piestany||54952,34513
+lucenec||55463,34623
+dubnica nad vahom||55046,34359
+rimavska sobota||55562,34602
+cadca||55219,34157
+sala||54967,34699
+partizanske||55107,34499
+hlohovec||54945,34581
+dunajska streda||54892,34764
+vranov nad toplou||56024,34389
+trebisov||56033,34499
+snina||56153,34347
+senica||54824,34478
+nove mesto nad vahom||54953,34445
+pezinok||54796,34641
+brezno||55455,34425
+ziar nad hronom||55236,34514
+roznava||55705,34486
+dolny kubin||55362,34253
+banovce nad bebravou||55072,34460
+puchov||55091,34289
+handlova||55211,34457
+malacky||54728,34580
+kysucke nove mesto||55218,34215
+kezmarok||55676,34285
+galanta||54924,34682
+stara lubovna||55746,34215
+zlate moravce||55111,34601
+detva||55394,34527
+skalica||54785,34408
+senec||54833,34670
+levoca||55720,34333
+revuca||55588,34476
+myjava||54880,34444
+velky krtis||55375,34674
+svidnik||55992,34211
+nova dubnica||55041,34370
+sabinov||55861,34299
+samorin||54808,34749
+sturovo||55199,34846
+holic||54767,34422
+bytca||55155,34247
+stropkov||56014,34256
+kolarovo||54996,34793
+surany||55051,34726
+stara tura||54915,34436
+filakovo||55507,34650
+banska stiavnica||55253,34574
+tvrdosin||55432,34199
+moldava nad bodvou||55833,34505
+vrable||55086,34660
+velky meder||54936,34820
+krompachy||55799,34378
+modra||54808,34622
+hrinova||55424,34520
+hurbanovo||55053,34815
+namestovo||55411,34169
+stupava||54731,34647
+sahy||55264,34731
+chlmec||56094,34390
+krupina||55296,34613
+turzovka||55173,34170
+secovce||56017,34469
+liptovsky hradok||55479,34325
+zeliezovce||55182,34740
+nova bana||55178,34585
+trstena||55448,34189
+svit||55613,34317
+vrutky||55255,34294
+medzilaborce||56084,34227
+zarnovica||55199,34561
+gelnica||55816,34403
+rajec||55178,34304
+sobrance||56161,34450
+vrbove||54923,34503
+ivanka pri dunaji||54793,34684
+spisska bela||55683,34263
+nemsova||55033,34356
+lipany||55823,34277
+poltar||55498,34582
+sladkovicovo||54900,34678
+brezova pod bradlom||54872,34484
+bratislava vajnory||54780,34676
+ilava||55065,34343
+kremnica||55255,34467
+gabcikovo||54883,34806
+cierny balog||55459,34449
+gbely||54755,34461
+bojnice||55163,34433
+dobsina||55658,34418
+vysoke tatry||55623,34284
+cierna nad tisou||56136,34588
+svaty jur||54782,34657
+dunajska luzna||54795,34727
+strazske||56066,34396
+trencianske teplice||55046,34380
+novaky||55148,34464
+tlmace||55148,34641
+tisovec||55540,34478
+giraltovce||55977,34294
+terchova||55286,34232
+nizna||55423,34210
+lubica||55681,34293
+leopoldov||54935,34576
+lehota pod vtacnikom||55167,34472
+spisske podhradie||55765,34342
+medzev||55804,34469
+cachtice||54941,34464
+strba||55578,34317
+oravska lesna||55328,34186
+smolenice||54842,34551
+podolinec||55704,34232
+svodin||55139,34799
+zehra||55775,34351
+lucky||55390,34287
+marianka||54740,34658
+vinne||56102,34423
+kovacova||55306,34510
+hybe||55508,34323
+nova lesna||55630,34290
+dudince||55247,34690
+hrochot slovakia||55365,34488
+vrbov||55674,34305
+pribylina||55498,34300
+zdiar||55628,34227
+oravsky podzamok||55377,34232
+vinosady||54803,34632
+vysne ruzbachy||55713,34213
+kavecany||55891,34437
+krasnany||55246,34251
+svaty anton||55261,34587
+turcianske teplice||55239,34400
+topolcany||55046,34526

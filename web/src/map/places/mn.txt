@@ -1,0 +1,256 @@
+79175,34783
+ulan bator||79690,34800
+erdenet||78912,34328
+darhan||79423,34135
+khovd||75456,34759
+olgii||74990,34356
+ulaangom||75574,33923
+hovd||78382,36102
+murun kuren||77823,34072
+bayanhongor||77977,35498
+arvayheer||78549,35470
+suhbaatar||79502,33814
+saynshand||80588,36019
+dzuunharaa||79572,34405
+зуунмод||79709,34883
+bulgan||78760,34421
+uliastay||76901,34868
+baruun urt||81466,35302
+altai||76738,35427
+mandalgovi||79520,35671
+dalandzadgad||79007,36527
+undurkhaan||80738,35042
+dzuunmod||79709,34883
+choyr||80100,35431
+tosontsengel||77301,34445
+kharkhorin||78559,35094
+tsengel||78025,34139
+tsetserleg||78182,34978
+turt||77962,33253
+ulaanhudag||79028,35036
+altanbulag||79583,33778
+ereencav||82146,33966
+choibalsan||81815,34731
+uyenchi somon||75560,35556
+uujim||74894,34385
+urdgol||75736,34831
+ulaantolgoy||75773,35301
+tsetsegnuur||75907,35335
+tsenher||75588,35207
+tseel||76630,35749
+tsalgar||75907,34037
+tsahir||77459,34728
+tsagaantungi||75125,34321
+tsagaan olom||76813,35289
+tsagaanchuluut||76853,35127
+tooromt||75995,33712
+tolbo||75079,34588
+togrog||75618,34999
+vlaa vula||77565,33617
+tegsh||76667,34447
+taygan||77046,35434
+talshand||77218,35841
+tahilt||76846,35836
+shiree||76890,34969
+sharga||77444,34001
+sharbulag||75861,34420
+sayn ust||76257,35027
+sangiyn dalay||77153,35920
+rashaant||75231,34858
+oygon||76818,34348
+telmin suma||77116,34493
+orgil||77597,34516
+nuga||76421,34630
+nogoonnuur||75067,34080
+naranbulag||75713,34186
+namir||75477,34297
+tsagaanhayrhan||76176,34172
+mandal||77620,33958
+jargalant||76513,34212
+ider||77743,34438
+hunt||77630,34817
+hungiy||76193,34546
+hoviyn am||77381,35078
+hoshoot||74762,34364
+holboo||76509,34516
+hohtolgoy||75253,34223
+hodrogo||76934,34396
+havtsal||75463,33871
+har us||75565,34328
+harmod||75446,33766
+harhiraa||75529,34010
+haliun||76712,35604
+halban||77150,34117
+dzuyl||76084,35453
+dzuunhovoo||75667,33649
+dzur||76609,34062
+dzoolon||77687,33430
+dzel||76052,33955
+dzalaa||77574,36155
+dzag||77546,35196
+dzadgay||77666,35492
+duut||75454,34961
+tsagaannuur||77596,33320
+delgermoron||77302,35412
+darvi||76144,35395
+chihertey||74865,34635
+chandmani||76736,34741
+buyant||74874,34519
+buyanbat||76646,35181
+burenhayrhan||75430,35539
+bugat||76060,34115
+buga||74995,34363
+altay sumu||75634,35656
+biluu||74844,34324
+bayshint||75079,34058
+bayan uhaa||77442,34461
+bayansayr||77620,35753
+bayan ovoo||76366,36123
+bayanhoshuu||75532,34664
+bayangol||76212,35753
+bayanbulag||77247,35250
+bayan||77667,34158
+baruunturuun||76223,34061
+balgatay||76986,35213
+altraga||77492,33837
+altay||76766,34042
+altanteel||75790,35128
+altan||76588,34713
+aldar||76816,34909
+horgo||77743,34695
+uydzen||79686,36330
+uubulan||78315,34507
+urt||78069,36656
+uldz||81110,34473
+ulaan uul||78005,35549
+ulaanjirem||79324,35953
+ulaanhad||79320,34782
+ulaan ereg||80486,35213
+ulaandel||81549,35430
+tsul ulaan||79028,34831
+tsoohor||78909,36628
+tsomog||80296,35609
+tsant||79644,35503
+tsagaan ovoo||78183,35591
+tsagaandorvolj||80366,35657
+tsagaanders||81769,34741
+naran mandokhu somon||80069,36207
+teshig||78517,33938
+teel||77919,34742
+tavin||79371,35419
+tavanbulag||78308,35017
+dashinchilling||78903,34824
+suugaant||79735,35762
+sumiyn bulag||81912,34286
+sort||78995,34207
+shireet||81210,35685
+sharingol||79564,34241
+sharhulsan||78903,36110
+sergelen||81690,34525
+senj||80769,36084
+selenge||78185,34158
+ovt||78403,35247
+ovoot||81625,35853
+orhontuul||79160,34363
+orgon||77886,36076
+onon||80722,34504
+ongon||78829,35180
+ongi||78412,35389
+ondorhoshuu||81648,34761
+oldziyt||78159,34541
+ogoomor||79022,36445
+nuden||80685,36522
+nomgon||79352,34257
+nart||79275,34281
+moron||80643,35016
+monhbulag||78755,35274
+modot||80292,34865
+mayhan||78844,35540
+mardzad||78347,35596
+manhan||77790,33862
+dzuunkharaa||79648,34497
+maanit||78729,34638
+sujji||79236,34817
+javhlant||79423,34426
+javarthushuu||81315,34279
+ingettolgoy||78882,34146
+ihsuuj||79525,34668
+ihbulag||79778,36669
+huurch||79283,33870
+hutag||78526,34174
+huremt||78506,34484
+hulstay||81907,34581
+hujirt||78122,34392
+khujirt||78547,35215
+noyon suma||78370,36679
+khuvsget||80455,36513
+hotont||78463,35024
+horiult||77991,35894
+tsagaan owoo||81509,34595
+bayan uula sumu||78167,35907
+hoolt||78606,35762
+hongor||80889,35656
+undur sume||78035,33709
+hohburd||77902,35462
+herlen||80713,35050
+haylaastay||81634,35266
+havirga||81412,35709
+hatavch||81375,35509
+hatansuudal||78008,36150
+hashaat||79113,35877
+orhon||79482,33987
+haraat||79903,35409
+hanhohiy||81148,34920
+hajuu us||79858,35556
+erhet||78606,34647
+ergel||80315,36688
+erdenetsogt||78006,35408
+eg uur||78215,33867
+enhtal||79270,34237
+eg||80606,34476
+dzuunbulag||82026,35192
+dzogsool||79764,35254
+dzelter||79179,33778
+dzegstey||78486,34899
+dzaanhoshuu||78022,34971
+dund urt||79423,34746
+dundburd||80972,34784
+doloon||79256,36197
+delgerhaan||79496,33877
+dashbalbar||81779,34110
+dalay||78754,36567
+chonogol||82046,35616
+burgaltay||79095,34230
+bumbat||78922,35377
+bulagtay||79866,34011
+bulagiyn denj||78088,35042
+bulag||77952,33975
+bugant||79681,34094
+bornuur||79519,34567
+bohot||80078,35881
+bodi||77937,35810
+bayasgalant||80072,35099
+bayan ulaan||78498,35367
+bayantsagaan||77989,34456
+bayantohom||79181,35207
+bayandelger||80031,34874
+bayanbaraat||79514,35227
+bat oldziyt||79104,34672
+baruunsuu||79377,36494
+hushaat||79338,34129
+badrah||78330,34079
+avraga||80330,35100
+avdzaga||78755,34913
+arhust||79968,34847
+arguut||78450,35790
+argatay||79995,35669
+argalant||79416,34785
+ar asgat||79281,34652
+amardalay||79548,35526
+altan ovoo||78265,34990
+asgat||76889,34125
+ulaanshiveet||78849,35054
+sumber||82919,34903
+bayantal||80085,35350
+shiveegovi||80172,35534
+hoshigiyn ar||79712,34944

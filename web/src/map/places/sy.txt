@@ -1,0 +1,287 @@
+60273,39621
+aleppo||60323,39199
+damascus||60081,40110
+homs||60201,39702
+hamah||60211,39565
+latakia||59942,39429
+deir ez zor||61150,39496
+ar raqqah||60836,39285
+al bab||60421,39141
+idlib||60176,39292
+douma||60112,40090
+manbij||60543,39087
+dar a||60028,40406
+as salamiyah||60293,39606
+tartouss||59968,39647
+ath thawrah||60708,39324
+al hasakah||61319,39096
+darayya||60065,40128
+i zaz||60291,39066
+jablah||59980,39487
+as safirah||60381,39242
+as suwayda||60158,40376
+albu kamal||61366,39795
+at tall||60086,40077
+al mayadin||61237,39603
+ar rastan||60203,39635
+tadmur||60634,39758
+ayn al arab||60654,38961
+an nabk||60202,39939
+khan shaykhun||60181,39459
+afrin||60242,39092
+kafranbel||60157,39401
+irbin||60102,40101
+al qusayr||60161,39776
+yabrud||60183,39957
+jisr ash shughur||60089,39332
+baniyas||59986,39548
+tallbisah||60203,39664
+harasta||60101,40094
+al qunaytirah||59951,40238
+tadif||60425,39149
+saraqib||60224,39315
+jayrud||60205,40011
+masyaf||60095,39588
+ma arratmisrin||60187,39265
+al qaryatayn||60345,39870
+salqin||60126,39221
+tafas||60018,40367
+souran||60208,39511
+binnish||60198,39283
+jasim||60017,40283
+tallkalakh||60072,39722
+az zabadani||60028,40039
+tayyibat al imam||60198,39519
+hajin||61342,39713
+inkhil||60036,40274
+dayr hafir||60474,39215
+satita||60033,39670
+ash shaykh miskin||60044,40336
+as sanamayn||60051,40256
+tall rif at||60304,39106
+nubl||60276,39138
+subaykhan||61278,39660
+jarabulus||60559,38986
+al harak||60086,40363
+al kiswah||60067,40161
+halfaya||60168,39521
+kafr takharim||60143,39228
+ad dana||60214,39195
+kafr zayta||60168,39483
+kafr laha||60138,39645
+ad darbasiyah||61292,38898
+qarah||60206,39895
+qatana||60022,40135
+al qutayfah||60167,40034
+shahba||60175,40328
+murak||60192,39482
+izra||60071,40323
+salakhid||60159,40322
+ad duraykish||60040,39645
+al ghantu||60193,39670
+mukharram al fawqani||60302,39672
+tremseh||60140,39517
+dayr al asafir||60117,40125
+ma lula||60151,39999
+jinniyah||60809,39159
+kaff al jaa||60057,39580
+kafr saghir||60349,39168
+kafr musa al hmidiya||60148,39751
+busra ash sham||60134,40438
+ayn halaqim||60089,39630
+al karamah||60911,39314
+ariqah||60134,40316
+as surah as saghirah||60160,40269
+muh hasan||61199,39530
+wadi al uyun||60052,39609
+uqayribat||60407,39595
+tasil||59992,40335
+tall tamr||61214,39043
+tall salhab||60107,39522
+tall hamis||61500,39007
+talldaww||60146,39652
+tall ad daman||60348,39334
+tall abyad||60821,39028
+talin||60009,39559
+taftanaz||60218,39269
+suran||60337,39074
+as suqaylibiyah||60109,39485
+slinfah||60052,39406
+sirrin ash shamaliyah||60638,39066
+sirghaya||60044,40010
+sinjar||60279,39409
+shuyukh tahtani||60577,39010
+shin||60118,39685
+shaykh al hadid||60167,39096
+shathah||60068,39438
+sharan||60260,39054
+shaqqa||60193,40314
+saydnaya||60103,40049
+sa sa||60005,40186
+sarmin||60201,39302
+suluk||60869,39063
+salkhad||60198,40448
+sahnaiya||60063,40139
+sadad||60257,39842
+sabburah||60336,39557
+as sab biyar||60468,40021
+ar riqama||60255,39766
+rasm al harmal||60477,39184
+ras al ayn||61131,38975
+rankus||60108,40028
+radjun||60184,39035
+al qutaylibiyah||60004,39511
+qarqania||60170,39221
+al qahtaniyah||61541,38913
+qastal ma af||59987,39329
+al qamsiyah||60004,39598
+qal at al madiq||60109,39469
+qadsayya||60060,40098
+nawa||60011,40316
+al muzayrib||60008,40376
+al muzayri ah||60019,39429
+al jala||61345,39734
+muhradah||60159,39526
+muhambal||60131,39341
+mazra at bayt jinn||59978,40171
+maskanah||60567,39280
+mashta al hulw||60070,39652
+mas adah||59932,40203
+markadah||61320,39356
+mari||60333,39102
+malah||60238,40442
+mahin||60294,39866
+ma dan||61000,39352
+medaya||60029,40050
+al ma batli||60206,39075
+ma arrat an nu man||60188,39389
+kuwayris sharqi||60427,39211
+kurnaz||60135,39477
+kinnsibba||60046,39356
+rabi ah||60011,39342
+khusham||61191,39508
+khirbat tin nur||60155,39711
+al qabw||60126,39663
+khirbat al ma azzah||60000,39676
+khirbat ghazalah||60057,40368
+khanasir||60416,39343
+khan arnabah||59970,40219
+al khafsah||60562,39189
+al ghandurah||60481,39038
+kassab||59997,39294
+ras al khashufah||60014,39669
+al karimah||60021,39722
+kafr batna||60104,40110
+junaynat raslan||60034,39634
+jubb ramlah||60120,39539
+jubb al jarrah||60368,39666
+al jizah||60088,40422
+jawbat burghal||60049,39443
+tchoban bey||60402,39058
+al jarniyah||60620,39213
+jaramana||60096,40118
+jindayris||60191,39133
+hisya||60211,39808
+hish||60179,39423
+himmin||60011,39644
+harran al awamid||60156,40131
+huraytan||60301,39169
+harim||60145,39196
+harf al musaytirah||60037,39478
+harbinafsah||60173,39631
+hammam wasil||60024,39585
+hadidah||60110,39720
+al hadir||60292,39272
+ghabaghib||60063,40220
+al furqlus||60302,39743
+al fakhurah||60003,39440
+duwayr raslan||60050,39627
+ad dumayr||60193,40066
+dhibin||60157,40465
+dhiban||61253,39605
+dayr atiyah||60213,39915
+darat izzah||60237,39171
+darkush||60109,39271
+da il||60036,40361
+bulbul||60228,39003
+brummanat al mashayikh||60047,39603
+bir al hulw al wardiyah||61399,39028
+bdama||60055,39333
+ar rawdah||59976,39585
+barri ash sharqi||60334,39616
+banan||60362,39278
+babila||60092,40124
+az ziyarah||60094,39377
+az zarbah||60272,39245
+ayn isa||60795,39136
+ayn at tinah||60028,39418
+sabbah||60066,39643
+ayn shiqaq||60008,39476
+ayn ash sharqiyah||60028,39497
+ayn al fijah||60051,40075
+ayn al bayda||59969,39386
+awaj||60112,39641
+at tibni||61061,39402
+at tawahin||60060,39567
+at tamani ah||60208,39454
+as susah||61377,39767
+as sukhnah||60798,39649
+as sisniyah||60040,39684
+al mazra ah||60132,40351
+as sawda||59984,39616
+assal al ward||60115,39992
+as safsafah||60015,39700
+as sabkhah||60906,39333
+as si in||60382,39520
+ash shaykh badr||60023,39613
+ash shajarah||59967,40355
+ash shaddadah||61315,39249
+arwad||59961,39659
+ar ruhaybah||60196,40032
+armanaz||60140,39240
+ariha||60169,39332
+an nashabiyah||60135,40110
+amude||61369,38887
+al qurayya||60166,40431
+al qardahah||60016,39455
+al qamishli||61453,38905
+al qadmus||60044,39576
+al mushannaf||60215,40366
+al musayfirah||60094,40402
+al mulayhah||60104,40119
+mismiyah||60109,40237
+al malikiyah||61706,38861
+an nasirah||60079,39682
+al jawadiyah||61617,38928
+al janudiyah||60081,39308
+al hinadi||59965,39435
+al hawl||61431,39134
+al hawash||60089,39691
+al hamra||60302,39503
+al hamidiyah||59987,39706
+al hajib||60388,39315
+al haffah||60008,39406
+al ghizlaniyah||60126,40148
+al ghariyah||60181,40480
+al busayrah||61230,39557
+al bariqiyah||60064,39668
+al bahluliyah||59989,39393
+al atarib||60229,39221
+al asharah||61267,39636
+al arimah||60478,39106
+al annazah||60018,39544
+akhtarin||60371,39093
+ihsim||60155,39364
+ad dimas||60026,40085
+ad daliyah||60040,39530
+abu qalqal||60589,39118
+abu az zuhur||60290,39357
+al ya rubiyah||61684,38989
+arishah||61326,39189
+ayn an nasr||60258,39664
+nahiyat as sab biyar||60558,40103
+al kasrah||61089,39417
+al hajar al aswad||60084,40128
+al mansurah||60762,39324
+bayt yashut||60032,39504
+qentere||60202,39074

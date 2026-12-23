@@ -1,0 +1,441 @@
+69720,41359
+karachi||68614,42867
+lahore||70653,40754
+faisalabad||70303,40800
+rawalpindi||70291,40081
+multan||69855,41194
+hyderabad||68993,42704
+gujranwala||70608,40558
+peshawar||69883,39944
+rahim yar khan||69529,41760
+quetta||68612,41198
+muzaffarabad||70409,39823
+battagram||70284,39719
+kotli||70528,40108
+islamabad||70290,40040
+bahawalpur||69910,41450
+sargodha||70187,40581
+sialkot||70703,40448
+sukkur||69127,41986
+larkana||68948,42031
+shekhupura||70552,40703
+bhimbar||70577,40288
+jhang sadr||70088,40848
+gujrat||70577,40421
+mardan||70014,39880
+malir cantonment||68668,42841
+kasur||70681,40897
+mingora||70101,39684
+dera ghazi khan||69622,41243
+sahiwal||70306,41043
+nawabshah||69001,42442
+okara||70403,40997
+mirpur khas||69170,42662
+chiniot||70272,40701
+shahkot||70413,40750
+kamoke||70618,40617
+saddiqabad||69480,41795
+burewala||70181,41204
+jacobabad||69010,41804
+muzaffargarh||69776,41234
+muridke||70627,40674
+shikarpur||69066,41907
+hafizabad||70469,40586
+kohat||69847,40087
+tordher||70080,39950
+jhelum||70481,40302
+khanpur||69627,41688
+khuzdar||68503,41952
+dadu||68827,42290
+gojra||70190,40887
+mandi bahauddin||70414,40416
+tando allahyar||69088,42683
+daska kalan||70653,40503
+pakpattan||70386,41147
+bahawalnagar||70386,41080
+tando adam||69073,42588
+khairpur mirs||69100,42040
+new mirpur||70487,40231
+chishtian||70238,41323
+abbottabad||70337,39898
+jaranwala||70394,40827
+ahmadpur east||69794,41531
+vihari||70099,41243
+kamalia||70179,41023
+kot addu||69713,41107
+khushab||70098,40512
+wazirabad||70589,40464
+dera ismail khan||69695,40665
+chakwal||70237,40302
+swabi||70131,39907
+lodhran||69898,41407
+nowshera cantonment||70000,39947
+charsadda||69928,39897
+jalalpur jattan||70613,40399
+mianwali||69869,40420
+chaman||68459,40962
+kandhkot||69217,41815
+hasilpur||70152,41356
+arifwala||70296,41164
+mianke mor||70541,40869
+attock city||70100,40025
+chichawatni||70192,41087
+bhakkar||69740,40731
+kharian||70524,40341
+layyah||69705,40948
+kambar||68889,42022
+moro||68889,42311
+mian channun||70099,41116
+turbat||67513,42516
+shahdad kot||68863,41941
+bhalwal||70249,40522
+dipalpur||70459,41042
+badin||69121,42929
+pano aqil||69198,41938
+kotri||68975,42712
+tando muhammad khan||69038,42786
+harunabad||70316,41382
+pattoki||70515,40929
+chenab nagar||70254,40689
+kahror pakka||69976,41378
+gujar khan||70362,40196
+kot malik barkhurdar||68608,41192
+chuchar kana mandi||70500,40691
+toba tek singh||70134,40944
+narowal||70798,40576
+shorkot||69688,40639
+shahdadpur||69062,42539
+shabqadar||69876,39874
+mansehra||70332,39836
+shujaabad||69804,41296
+haveli lakha||70470,41113
+lala musa||70544,40379
+mailsi||70048,41321
+shakargarh||70878,40523
+ghotki||69254,41891
+sibi||68855,41404
+jampur||69610,41372
+sambrial||70654,40452
+sanghar||69153,42502
+hujra shah muqim||70506,41019
+kabirwala||69962,41127
+chunian||70550,40946
+sangla hill||70384,40702
+haripur||70260,39948
+nankana sahib||70474,40789
+pasrur||70740,40523
+gwadar||67313,42787
+rajanpur||69536,41544
+rohri||69138,41990
+zhob||69291,40824
+matli||69071,42811
+rawala kot||70489,39994
+hadali||70714,40399
+mirpur mathelo||69319,41886
+bannu||69612,40285
+dullewala||69843,40664
+hala||69006,42574
+ratodero||68969,41955
+jatoi shimali||69679,41412
+jauharabad||70078,40514
+bat khela||69992,39739
+kot radha kishan||70584,40880
+kahna nau||70658,40816
+mustafabad||70416,40970
+chak thirty one eleven left||70194,41121
+talagang||70116,40304
+taunsa||69625,41031
+thatta||68868,42901
+sarai alamgir||70488,40311
+usta muhammad||68901,41837
+kamra||70420,40032
+umarkot||69373,42713
+basirpur||70511,41072
+sehwan||68850,42385
+naushahra virkan||70548,40622
+ft abbas||70238,41515
+havelian||70322,39929
+khairpur||69362,41873
+dinga||70478,40399
+ladhewala waraich||70588,40558
+khalabat||70247,39927
+new badah||68898,42099
+tank||69551,40538
+kot mumin||70286,40548
+tandlianwala||70315,40924
+chak azam sahu||70286,41015
+loralai||69055,41138
+jalalpur pirwala||69784,41416
+pabbi||69943,39944
+chak jhumra||70329,40750
+renala khurd||70444,40974
+risalpur cantonment||69998,39927
+lakki||69698,40410
+topi||70173,39923
+hangu||69739,40103
+pir jo goth||69061,42021
+kundian||69855,40459
+pir mahal||70121,41011
+khurrianwala||70352,40773
+mehrabpur||68896,41859
+pindi bhattian||70354,40643
+malakwal city||70337,40427
+narang mandi||70699,40641
+malakwal||70337,40427
+thul||69104,41817
+pindi gheb||70074,40200
+zahir pir||69590,41636
+dunyapur||69929,41321
+gambat||69034,42096
+kashmor||69329,41756
+alipur||69698,41455
+naudero||68989,41997
+pasni||67630,42743
+sukheke mandi||70419,40653
+setharja old||69019,42140
+khewra||70281,40396
+mamu kanjan||70222,40990
+sharqpur sharif||70584,40785
+digri||69197,42776
+bhera||70252,40451
+sakrand||68965,42474
+tando jam||69036,42693
+raiwind||70615,40854
+lalian||70223,40667
+khairpur tamewah||70066,41392
+kharan||68171,41708
+mehar||68839,42150
+khangah dogran||70451,40664
+khairpur nathan shah||68815,42178
+upper dir||69966,39539
+ghauspur||69190,41849
+tangi||69903,39846
+utmanzai||69934,39884
+thal||70068,39447
+minchianabad||70436,41205
+garh maharaja||69974,40989
+jahanian shah||70077,40673
+mastung||68568,41322
+mananwala||70469,40744
+fazilpur||70852,40552
+talamba||70067,41088
+kunjah||70549,40435
+jhawarian||70173,40491
+nasirabad||68866,42087
+nushki||68340,41401
+sita road||68847,42196
+dijkot||70277,40865
+sillanwali||70150,40666
+kandiaro||68947,42187
+zaida||70130,39927
+kunri||69324,42769
+kalat||68498,41568
+daud khel||69881,40321
+mitha tiwana||70029,40529
+hazro city||70137,39977
+dunga bunga||70345,41338
+aman garh||69980,39945
+karor||69709,40862
+kot diji||69086,42099
+kalur kot||69796,40558
+murree||70386,39978
+faqirwali||70287,41428
+ahmadpur sial||69929,41039
+phalia||70439,40468
+yazman||69929,41538
+raja jang||70626,40863
+chak five hundred seventy five||70508,40758
+pishin||68609,41070
+chak one hundred twenty nine left||70290,41120
+chawinda||70751,40496
+ubauro||69370,41841
+mithi||69388,42905
+akora||70035,39946
+zafarwal||70806,40496
+kot samaba||69575,41719
+eminabad||70628,40595
+kahuta||70385,40083
+ranipur||69030,42116
+kulachi||69572,40632
+khanpur mahar||69281,41943
+hingorja||69004,42140
+naukot||69278,42868
+pind dadan khan||70290,40417
+kanganpur||70590,41011
+faruka||70115,40647
+kotli loharan||70693,40416
+shahpur chakar||69069,42469
+talhar||69115,42859
+pad idan||68972,42276
+kot ghulam muhammad||70707,40500
+qadirpur ran||69909,41164
+bela||68420,42446
+surkhpur||70680,40373
+dhoro naro||69325,42669
+khangarh||69767,41285
+sarai naurang||69661,40338
+gharo||68774,42903
+bhit shah||69025,42576
+matiari||69013,42641
+dhanot||69931,41392
+warah||68832,42066
+lachi||69816,40153
+baddomalhi||70740,40612
+jand||70005,40136
+chak two hundred forty nine thal development authority||69779,40877
+dera bugti||69211,41565
+tharu shah||68922,42224
+naushahro firoz||68923,42256
+dajal||69549,41399
+daur||68977,42375
+bhopalwala||70657,40468
+paharpur||69714,40575
+bhan||68811,42343
+mach||68703,41301
+goth radhan||68876,42144
+uthal||68506,42576
+kaleke mandi||70444,40617
+jiwani||67152,42809
+johi||68782,42302
+chhor||69385,42667
+mangla||70106,40644
+bhawana||70180,40750
+shahr sultan||69728,41393
+jhol||69136,42530
+sodhri||70606,40458
+kalabagh||69874,40293
+sinjhoro||69114,42507
+kamar mushani||69823,40332
+kallar kahar||70194,40353
+chuhar jamali||68887,43009
+harnoli||69876,40518
+sarai sidhu||69992,41066
+choa saidan shah||70274,40373
+dadhar||68792,41426
+darya khan||69751,40680
+daira din panah||69705,41074
+garhiyasin||69031,41922
+madeji||69014,41970
+dokri||68916,42089
+sobhodero||68999,42111
+dalbandin||67891,41612
+daulatpur||68881,42361
+bhag||68840,41563
+rasulnagar||70495,40502
+chak||69120,41937
+shahpur||70130,40521
+tando bago||69157,42889
+baffa||70340,39800
+karak||69748,40241
+garhi khairo||68883,41874
+lakhi||69083,41940
+gadani||68537,42788
+surab||68406,41737
+rojhan||69432,41676
+ormara||67955,42760
+chamber||69114,42734
+kalaswala||70736,40543
+islamkot||69494,42916
+liliani||70264,40542
+bhiria||68943,42234
+mirwah gorchani||69181,42729
+dhaunkal||70594,40476
+daultala||70317,40216
+diplo||69328,42987
+kohlu||69237,41291
+harnai||68872,41225
+jandiala sher khan||70533,40668
+daromehar||68939,42887
+mankera||69845,40809
+sanjwal||70120,40027
+miro khan||68914,41968
+gilgit||70642,39296
+kot sultan||69703,41008
+khadro||69088,42471
+berani||69113,42583
+begowala||70630,40465
+tangwani||69166,41805
+bozdar wada||69066,42149
+jati||68963,43021
+rustam||69112,41903
+darya khan marri||68969,42306
+sohbatpur||69040,41729
+doaba||69649,40139
+mirpur bhtoro||68961,42907
+sann||68927,42504
+samaro||69277,42738
+barkhan||69313,41290
+bandhi||68973,42334
+karaundi||69002,42238
+mirpur sakro||68786,42963
+adilpur||69255,41913
+bagarji||69100,41970
+goth phulji||68801,42243
+rajo khanani||69126,42829
+alik ghund||68756,41100
+dinan bashnoian wala||70352,41333
+jam sahib||69064,42425
+kandiari||69034,42232
+kadhan||69163,42983
+goth garelo||68910,42070
+nazir town||70412,40178
+khadan khak||68809,41015
+pithoro||69272,42667
+duki||69048,41208
+nabisar||69345,42804
+kario ghanwar||69057,42883
+mehmand chak||70506,40351
+bulri||68981,42865
+shingli bala||70274,39719
+miran shah||69464,40280
+alizai||69541,40102
+amirabad||70303,39884
+kakad wari dir upper||70020,39610
+cherat cantonement||69970,40006
+keti bandar||68736,43085
+tando mitha khan||69223,42517
+wana||69326,40511
+landi kotal||69761,39914
+skardu||71009,39509
+barishal||70749,39158
+bakhri ahmad khan||69677,41021
+dandot rs||70271,40398
+chowki jamali||68867,41887
+basti dosa||69686,41004
+kot rajkour||70730,40474
+keshupur||70139,40524
+ashanagro koto||70068,39911
+gulishah kach||69539,40389
+khandowa||70204,40365
+moza shahwala||69680,40998
+shinpokh||69772,39836
+noorabad||69991,39862
+ziarat||68813,41135
+timargara||69957,39669
+saidu sharif||70099,39696
+qila saifullah||68989,41032
+qila abdullah||68517,41023
+patan||70280,39573
+parachinar||69472,39980
+panjgur||67804,42215
+nowshera||69995,39942
+musa khel bazar||69395,40981
+malakand||69981,39757
+khanewal||69981,41161
+dera allahyar||68986,41775
+jamshoro||68967,42690
+gandava||68746,41699
+gakuch||70490,39208
+daggar||70135,39775
+chitral||69941,39319
+chilas||70584,39469
+bagh||70493,39953
+awaran||68120,42375
+aliabad||70727,39163
+jhang city||70091,40836
+dera murad jamali||68951,41720
+alpurai||70176,39637
+eidgah||70793,39492
+dasu||70358,39511
+athmuqam||70527,39755
+hattian bala||70484,39890

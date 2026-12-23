@@ -1,0 +1,257 @@
+54958,36267
+sarajevo||55099,36420
+banja luka||54776,36059
+zenica||54973,36284
+tuzla||55185,36153
+mostar||54947,36614
+bihac||54409,36044
+bugojno||54847,36340
+brcko||55225,36024
+bijeljina||55337,36067
+prijedor||54643,35980
+trebinje||55095,36854
+travnik||54907,36274
+doboj||55024,36078
+cazin||54429,35985
+velika kladusa||54390,35900
+visoko||55049,36366
+gorazde||55271,36490
+konjic||54989,36496
+gracanica||55086,36089
+gradacac||55119,36020
+bosanska krupa||54486,36019
+mrkonjic grad||54745,36200
+foca||55216,36552
+zavidovici||55042,36189
+zivinice||55180,36188
+sanski most||54630,36064
+gradiska||54793,35916
+bileca||55119,36792
+kakanj||55034,36311
+livno||54724,36429
+odzak||55089,35963
+stijena||54451,35998
+sipovo||54746,36253
+prozor||54891,36431
+novi travnik||54905,36296
+ljubuski||54874,36670
+kozarska dubica||54669,35903
+derventa||54974,35981
+jajce||54797,36230
+todorovo||54425,35938
+siroki brijeg||54887,36599
+brod||54996,35918
+novi grad||54549,35954
+sokolac||55222,36386
+mionica||55129,36025
+zepce||55010,36197
+kiseljak||55023,36384
+potoci||54966,36589
+fojnica||54973,36378
+milici||55303,36296
+vogosca||55096,36400
+vitez||54942,36302
+zvornik||55306,36212
+donji vakuf||54833,36306
+capljina||54912,36699
+tomislavgrad||54785,36470
+stolac||54989,36713
+trn||54788,36028
+tesanj||54996,36124
+pale||55158,36433
+maglaj||55028,36149
+srbac||54868,35934
+nevesinje||55031,36646
+divicani||54813,36220
+kljuc||54660,36155
+buzim||54453,35951
+banovici||55146,36205
+vares||55091,36298
+hadzici||55057,36431
+prnjavor||54906,36023
+gornji vakuf||54886,36386
+knezevo||54828,36172
+vrnograc||54432,35908
+kladanj||55192,36274
+srebrenik||55136,36087
+celinac||54812,36080
+podzvizd||54409,35904
+trzacka rastela||54385,35982
+otoka||54494,35988
+tojsici||55218,36168
+varoska rijeka||54450,35937
+pecigrad||54416,35951
+omarska||54694,36015
+laktasi||54806,36008
+gromiljak||55015,36375
+kovaci||55057,36188
+teslic||54961,36127
+sekovici||55238,36246
+jablanica||54934,36493
+visegrad||55359,36446
+mala kladusa||54403,35920
+kalenderovci donji||54955,35993
+ilijas||55075,36381
+gostovici||55047,36203
+podhum||54722,36469
+crnici||54962,36695
+zeljezno polje||54984,36207
+citluk||54917,36658
+blatnica||54951,36173
+sanica||54622,36124
+tesanjka||55003,36101
+bosansko grahovo||54546,36293
+orahovica donja||55103,36108
+donja mahala||55186,35955
+janja||55346,36104
+ostrozac||54428,36008
+mejdan obilicevo||54775,36065
+jelah||54989,36108
+coralici||54409,35970
+rodoc||54945,36625
+velika obarska||55323,36049
+kotor varos||54826,36122
+mahala||55071,36357
+kacuni||54983,36337
+sturlic||54383,35947
+hiseti||54772,36066
+sumatac||54405,35934
+velagici||54648,36146
+rogatica||55279,36439
+zboriste||54449,35915
+maslovare||54870,36142
+gornja tuzla||55212,36146
+dubrave gornje||55202,36179
+knezica||54632,35931
+pazaric||55045,36443
+solina||55193,36144
+busovaca||54966,36324
+turbe||54882,36268
+kostajnica||54594,35886
+bratunac||55370,36291
+blagaj||54969,36646
+gornje zivinice||55171,36196
+grude||54837,36603
+gornja koprivna||54432,35968
+lamovita||54694,36004
+vlasenica||55261,36292
+ustikolina||55220,36522
+stupari||55190,36240
+novi seher||55007,36164
+bila||54702,36446
+svodna||54594,35958
+vitina||54857,36655
+orguz||54684,36449
+jezerski||54471,35980
+priboj||55259,36128
+stjepan polje||55072,36084
+sladna||55118,36079
+zabrisce||54706,36442
+ljubinje||55024,36763
+maglajani||54819,35992
+han pijesak||55265,36330
+neum||54893,36774
+izacic||54384,36022
+lukavica||55047,36065
+radisici||54872,36660
+podbrdo||54726,36191
+pajic polje||54869,36371
+glamoc||54680,36344
+hotonj||55105,36403
+gornje mostre||55043,36355
+dobrinje||55033,36343
+gnojnica||55124,36121
+cim||54939,36610
+careva cuprija||55119,36259
+bronzani majdan||54706,36054
+lokvine||54960,36283
+ostra luka||55162,35974
+mramor||55157,36132
+cajnice||55298,36532
+dreznica||54800,36543
+vidosi||54730,36450
+dubravica||55033,36191
+orasac||54465,36117
+rumboci||54862,36427
+cecava||54933,36098
+dubrave donje||55194,36176
+polje||55021,36408
+piskavica||54715,36025
+drinovci||54813,36610
+donja medida||55112,36050
+voljevac||54905,36409
+malesici||55076,36075
+gornja breza||55068,36347
+maricka||54682,36024
+karadaglije||55005,36141
+barice||55134,36152
+ilici||54936,36613
+kobilja glava||55108,36408
+serici||55157,36181
+peci||54662,36117
+lopare||55234,36115
+orasje||55193,35959
+samac||55130,35949
+stanari||54952,36073
+dobrljin||54577,35913
+lijesnica||55021,36170
+pribinic||54914,36125
+skokovi||54421,35960
+pjanici||54395,35978
+vukovije donje||55208,36183
+kocerin||54857,36596
+svojat||55205,36209
+donja dubica||55114,35943
+bijela||54986,36513
+puracic||55133,36150
+ugljevik||55287,36099
+gacko||55149,36681
+koran||55158,36435
+olovo||55161,36313
+vozuca||55098,36223
+srebrenica||55360,36320
+brka||55201,36040
+starcevica||54781,36068
+petkovci||55299,36180
+obudovac||55166,35991
+tasovcici||54922,36702
+rudo||55380,36509
+dvorovi||55350,36048
+balatun||55372,36026
+krupa na vrbasu||54762,36122
+gorica||54801,36585
+popovi||55357,36064
+polje bijela||54992,36503
+pelagicevo||55164,36011
+omanjska||54988,36091
+domaljevac||55163,35948
+celic||55226,36080
+bosanski petrovac||54547,36146
+trnovo||55124,36491
+sapna||55277,36167
+ravno||54990,36788
+praca||55213,36453
+posusje||54813,36565
+osmaci||55255,36206
+novo selo||54765,36331
+matuzici||55014,36095
+lukavac||55146,36152
+kupres||54799,36365
+teocak||55272,36128
+kresevo||55012,36414
+kopaci||55286,36486
+klokotnica||55052,36077
+kalinovik||55124,36552
+kalesija||55252,36192
+jezero||54769,36227
+ilidza||55083,36428
+hresa||55138,36409
+gornji ribnik||54671,36200
+drvar||54550,36217
+drinic||54574,36165
+donji zabar||55180,35995
+donji dubovik||54535,36016
+breza||55072,36355
+petrovo||55098,36118
+berkovici||55047,36709
+dobratici||54837,36216

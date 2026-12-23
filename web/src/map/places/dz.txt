@@ -1,0 +1,260 @@
+51017,39379
+algiers||50858,39016
+boumerdas||50966,39004
+oran||49823,39372
+tebessa||52257,39472
+constantine||51837,39143
+biskra||51591,39660
+setif||51504,39203
+batna||51715,39421
+bab ezzouar||50884,39018
+annaba||52157,38958
+sidi bel abbes||49825,39545
+blida||50785,39107
+tiaret||50366,39484
+chlef||50371,39212
+bordj bou arreridj||51323,39243
+ech chettia||50349,39201
+bejaia||51412,39008
+skikda||51919,38966
+el achir||51285,39247
+souk ahras||52209,39170
+djelfa||50906,39721
+mascara||50039,39475
+jijel||51601,38985
+medea||50765,39178
+tizi ouzou||51124,39023
+bechar||49384,40735
+el oued||51906,40162
+tlemcen||49635,39651
+relizane||50154,39359
+mostaganem||50025,39292
+ouargla||51479,40626
+el eulma||51581,39216
+saida||50042,39667
+guelma||52063,39109
+bordj el kiffan||50887,39010
+ain oussera||50807,39456
+khenchela||51984,39462
+laghouat||50796,40014
+ain beida||52054,39338
+baraki||50860,39039
+oum el bouaghi||51976,39311
+msila||51262,39369
+messaad||50973,39895
+barika||51491,39478
+ghardaia||51020,40448
+beni mered||50795,39088
+aflou||50584,39909
+el khroub||51859,39178
+rouissat||51486,40634
+berrouaghia||50809,39222
+ksar el boukhari||50764,39307
+khemis miliana||50617,39179
+azzaba||51974,39013
+tamanrasset||51534,43497
+ain touta||51639,39482
+cheria||52153,39517
+birkhadem||50847,39022
+chelghoum el aid||51713,39213
+sidi aissa||51048,39308
+larbaa||50876,39074
+mila||51740,39114
+bir el ater||52239,39696
+sougueur||50416,39547
+ain fakroun||51909,39279
+tolga||51494,39704
+es senia||49827,39389
+bir el djir||49849,39365
+akbou||51260,39111
+besbes||52180,39026
+el bayadh||50283,40053
+sidi khaled||51386,39817
+ain sefra||49838,40363
+frenda||50292,39588
+bougara||50856,39082
+hamma bouziane||51832,39127
+reguiba||51862,40093
+tissemsilt||50503,39403
+meftah||50895,39055
+oued rhiou||50255,39282
+boufarik||50809,39071
+sig||49946,39430
+ksar chellala||50644,39538
+sidi moussa||50858,39060
+ain temouchent||49683,39509
+ras el oued||51398,39288
+lakhdaria||50998,39074
+drean||52153,39032
+reghaia||50928,39015
+boghni||51098,39082
+dar chioukh||50968,39645
+sedrata||52093,39224
+hassi messaoud||51687,40714
+djamaa||51665,40103
+bouira||51084,39140
+mansoura||49628,39657
+ain defla||50547,39178
+telerghma||51765,39229
+remchi||49602,39589
+birine||50896,39394
+sour el ghozlane||51025,39218
+metlili chaamba||51009,40522
+khemis el khechna||50925,39044
+timimoun||50064,41493
+i n salah||50684,42146
+touggourt||51683,40245
+merouana||51642,39395
+karkira||51829,38948
+el hadjar||52149,38991
+beni saf||49616,39508
+tindouf||47737,41996
+ain el turk||49786,39356
+boudouaou||50947,39018
+berriane||51046,40337
+oued fodda||50426,39205
+bou arfa||50782,39109
+adrar||49918,41932
+el attaf||50464,39192
+el affroun||50729,39107
+ain el hadjel||51078,39382
+hennaya||49620,39626
+tazoult lambese||51739,39446
+draa el mizan||51065,39084
+timizart||51185,38992
+sebdou||49630,39733
+tebesbest||51690,40241
+souma||50807,39090
+azazga||51215,39012
+rouached||51679,39111
+heliopolis||52067,39095
+chetouane||49640,39636
+ain el melh||51157,39663
+el hadjira||51531,40408
+el abiodh sidi cheikh||50152,40315
+mehdia daira de meghila||50488,39463
+el idrissia||50702,39797
+bougaa||51413,39154
+draa ben khedda||51101,39015
+dar el beida||50892,39023
+ain el bya||49916,39336
+nedroma||49514,39605
+debila||51931,40108
+arris||51763,39522
+ain deheb||50430,39663
+hammam bou hadjar||49731,39481
+sidi ech chahmi||49855,39385
+el kala||52345,38959
+ain arnat||51476,39204
+sidi okba||51638,39696
+makouda||51129,38997
+ain merane||50270,39213
+ras el aioun||51568,39380
+bordj ghdir||51361,39303
+ouled mimoun||49713,39642
+beni douala||51134,39055
+babor ville||51539,39100
+mouzaia||50747,39108
+reggane||50048,42294
+el aouinet||52191,39314
+tamalous||51844,38979
+ain kercha||51860,39294
+djidiouia||50230,39293
+barbacha||51380,39073
+ain el bell||50896,39831
+el hed||51326,39044
+kolea||50769,39048
+megarine||51691,40216
+ain benian||50812,38992
+sfizef||49932,39530
+freha||51199,39009
+larbaa nait irathen||51166,39051
+oued sly||50333,39234
+robbah||51919,40187
+bouinan||50831,39085
+meskiana||52129,39395
+lardjem||50430,39355
+sidi amrane||51669,40114
+mekla||51184,39033
+ain abid||51929,39189
+ain bessem||51020,39168
+ain smara||51806,39177
+el abadia||50468,39176
+hammamet||52209,39457
+ben mehidi||52196,39003
+ain el hammam||51196,39074
+tizi gheniff||51048,39066
+cheraga||50822,39004
+charef||50776,39738
+theniet el had||50563,39313
+bou hanifia el hamamat||49986,39503
+hadjout||50671,39092
+douera||50818,39038
+boukadir||50313,39246
+sidi akkacha||50362,39109
+el amria||49718,39431
+dellys||51087,38952
+tirmitine||51106,39043
+bou tlelis||49750,39415
+el kseur||51349,39034
+amizour||51361,39048
+didouche mourad||51843,39113
+melouza||51163,39275
+tipasa||50680,39065
+sidi merouane||51739,39089
+aoulef||50301,42216
+abou el hassan||50332,39125
+arhribs||51198,38995
+sidi abdelli||49684,39586
+salah bey||51470,39318
+chiffa||50761,39109
+zeribet el oued||51809,39717
+boumahra ahmed||52087,39111
+ammi moussa||50309,39314
+oued el abtal||50191,39455
+bou ismail||50747,39047
+tizi n tleta||51127,39081
+mazouna||50250,39227
+mansourah||51237,39239
+ain taya||50913,38995
+zemoura||50210,39364
+feraoun||51348,39075
+chemini||51282,39062
+bensekrane||49660,39584
+oued el alleug||50775,39077
+taibet||51775,40252
+tadmait||51083,39012
+rouiba||50911,39014
+boudjima||51153,38992
+chorfa||51202,39143
+el tarf||52309,39004
+mers el kebir||49803,39362
+chebli||50836,39070
+seddouk||51302,39080
+beni mester||49605,39654
+bordj zemoura||51349,39174
+chabet el ameur||51026,39049
+el malah||49697,39477
+berrahal||52070,38980
+brezina||50350,40247
+beni amrane||50998,39038
+tizi rached||51164,39037
+zeralda||50790,39023
+arbatache||50936,39049
+saoula||50840,39026
+ain el berd||49858,39486
+thenia||50988,39018
+naciria||51064,39011
+ighram||51251,39109
+ouled moussa||50935,39033
+ain el hadjar||50040,39692
+ain boucif||50877,39306
+oumache||51578,39714
+boumagueur||51542,39438
+naama||49912,40192
+sidi senoussi سيدي سنوسي||49696,39611
+illizi||52352,42367
+draa klalouche||51660,39340
+djebilet rosfa||50232,39656
+smala||50210,39366
+ait yahia||51204,39066

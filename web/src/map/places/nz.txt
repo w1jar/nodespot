@@ -1,0 +1,141 @@
+98427,62061
+auckland||98545,61024
+wellington||98549,62613
+christchurch||97954,63459
+manukau city||98578,61074
+north shore||98542,61008
+hamilton||98690,61351
+dunedin||97362,64374
+tauranga||98935,61317
+lower hutt||98588,62587
+palmerston north||98781,62272
+rotorua||98957,61476
+hastings||99125,62011
+nelson||98134,62607
+napier||99142,61959
+mangere||98555,61066
+porirua||98569,62557
+whangarei||98423,60639
+new plymouth||98356,61806
+invercargill||96764,64584
+wanganui||98625,62118
+upper hutt||98625,62558
+gisborne||99446,61658
+ashburton||97703,63599
+papakura||98596,61100
+timaru||97570,63792
+blenheim||98320,62698
+paraparaumu||98616,62477
+taupo||98912,61669
+pukekohe east||98597,61147
+masterton||98794,62493
+levin||98688,62373
+whakatane||99163,61413
+taradale||99125,61973
+cambridge||98733,61384
+tokoroa||98852,61510
+richmond||98106,62630
+oamaru||97492,64066
+gore||96929,64465
+hawera||98412,61994
+takanini||98583,61094
+queenstown||96851,64039
+kaiapoi||97956,63399
+greymouth||97556,63053
+pakuranga||98588,61036
+khandallah||98554,62598
+waiuku||98537,61163
+motueka||98060,62557
+thames||98761,61125
+kawerau||99083,61462
+petone||98575,62592
+papatowai||97075,64649
+waitara||98400,61783
+matamata||98823,61360
+otaki||98653,62419
+kerikeri||98319,60467
+cromwell||97000,64043
+ngaruawahia||98654,61310
+rothesay bay||98539,60982
+foxton||98694,62312
+dargaville||98301,60709
+waihi||98843,61211
+rosebank||98519,61034
+murrays bay||98542,60983
+balclutha||97153,64518
+wanaka||96986,63910
+tamaki||98572,61038
+wairoa||99269,61794
+whangamata||98852,61147
+opotiki||99246,61430
+paeroa||98796,61205
+brooklyn||98545,62620
+wiri||98572,61076
+kelburn||98546,62612
+westport||97668,62786
+prebbleton||97921,63478
+warkworth||98519,60869
+turangi||98836,61779
+hokitika||97491,63148
+whitianga||98806,61019
+titirangi||98516,61055
+katikati||98866,61269
+rolleston||97884,63478
+woodend||97963,63376
+picton||98336,62615
+ruakaka||98458,60700
+raglan||98579,61357
+waimate north||98301,60498
+tinwald||97699,63606
+otorohanga||98667,61492
+red hill||98603,61097
+kingston||96865,64159
+muriwai beach||98454,61020
+geraldine||97568,63673
+lincoln||97912,63503
+eltham||98417,61936
+winton||96759,64484
+arrowtown||96892,64003
+te anau||96588,64192
+waihi beach||98870,61216
+milton||97214,64472
+wellsford||98477,60829
+paihia||98359,60486
+bluff||96759,64665
+waipawa||98754,62660
+murupara||99083,61592
+mapua||98083,62600
+bulls||98718,62206
+oxford||97829,63369
+taipa||98185,60389
+castlepoint||98949,62471
+brightwater||98088,62649
+wakefield||98069,62655
+moerewa||98343,60521
+riverton||96671,64564
+edgecumbe||99120,61421
+darfield||97810,63439
+tairua||98847,61083
+coromandel||98749,60994
+opunake||98294,61945
+kawakawa||98352,60521
+parakai||98454,60956
+ngunguru||98472,60600
+waiouru||98797,61953
+patea||98468,62055
+leeston||97861,63548
+burnham||97866,63490
+methven||97681,63497
+takaka||98000,62452
+portobello||97403,64364
+pleasant point||97537,63741
+te kauwhata||98653,61216
+ngatea||98750,61176
+amberley||97980,63314
+ahipara||98102,60447
+maketu||99014,61345
+rakaia||97782,63542
+maungatapere||98389,60646
+waitangi||956,63620
+kaitaia||98129,60429
+linton military camp||98773,62289

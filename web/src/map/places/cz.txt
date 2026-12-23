@@ -1,0 +1,1250 @@
+54335,33978
+prague||54006,33876
+praha||54006,33876
+brno||54613,34259
+ostrava||55078,33986
+pilsen||53716,34023
+olomouc||54792,34089
+liberec||54182,33580
+ceske budejovice||54021,34353
+hradec kralove||54398,33824
+usti nad labem||53898,33627
+pardubice||54382,33897
+havirov||55121,34009
+zlin||54909,34246
+kladno||53917,33851
+most||53788,33696
+karvina||55150,33977
+opava||54973,33941
+frydek mistek||55097,34051
+decin||53949,33574
+karlovy vary||53575,33814
+teplice||53840,33636
+chomutov||53727,33715
+jihlava||54331,34174
+prostejov||54753,34141
+prerov||54847,34149
+jablonec nad nisou||54214,33599
+mlada boleslav||54140,33736
+ceska lipa||54038,33616
+trebic||54412,34251
+trinec||55186,34053
+tabor||54072,34166
+znojmo||54458,34403
+pribram||53892,34048
+orlova||55119,33981
+cheb||53437,33880
+modrany||54003,33910
+liben||54021,33868
+trutnov||54420,33671
+pisek||53930,34211
+kolin||54222,33902
+kromeriz||54831,34216
+sumperk||54714,33929
+vsetin||54999,34198
+valasske mezirici||54992,34141
+litvinov||53783,33652
+novy jicin||55003,34089
+uherske hradiste||54850,34313
+hodonin||54759,34406
+breclav||54689,34444
+cesky tesin||55174,34024
+krnov||54918,33876
+sokolov||53511,33836
+litomerice||53926,33683
+havlickuv brod||54328,34084
+chrudim||54388,33936
+strakonice||53862,34231
+koprivnice||55040,34087
+klatovy||53693,34174
+bohumin||55099,33956
+stary bohumin||55093,33950
+jindrichuv hradec||54168,34281
+vyskov||54722,34224
+cerny most||54050,33869
+kutna hora||54241,33937
+nachod||54490,33734
+jirkov||53735,33697
+zdar nad sazavou||54428,34103
+blansko||54623,34188
+zatec||53763,33773
+hranice||54926,34109
+melnik||54021,33762
+louny||53832,33760
+otrokovice||54872,34253
+kadan||53685,33748
+branik||54004,33899
+bruntal||54851,33919
+beroun||53909,33930
+uhersky brod||54902,34332
+svitavy||54575,34020
+kralupy nad vltavou||53975,33810
+roznov pod radhostem||55040,34147
+ostrov||53594,33782
+ceska trebova||54568,33956
+pelhrimov||54229,34159
+rakovnik||53815,33870
+neratovice||54033,33802
+jicin||54264,33725
+benesov||54080,34009
+dvur kralove nad labem||54393,33727
+varnsdorf||54061,33517
+letnany||54032,33857
+bilina||53826,33676
+prosek||54030,33865
+brandys nad labem stara boleslav||54073,33833
+usti nad orlici||54554,33926
+slany||53913,33815
+klasterec nad ohri||53662,33746
+turnov||54209,33661
+chodov||53540,33810
+nymburk||54178,33834
+zabreh||54687,33965
+horni pocernice||54058,33866
+marianske lazne||53528,33930
+hlucin||55053,33959
+cesky krumlov||53976,34422
+strizkov||54026,33860
+sternberk||54805,34031
+rokycany||53776,34025
+krupka||53849,33617
+as||53387,33818
+podebrady||54200,33853
+roudnice nad labem||53962,33730
+vrchlabi||54336,33642
+jaromer||54423,33760
+tachov||53509,34003
+jesenik||54779,33815
+unicov||54756,34013
+holesov||54883,34201
+vysoke myto||54489,33935
+vlasim||54139,34041
+kyjov||54756,34338
+novy bor||54043,33584
+veseli nad moravou||54827,34362
+karlin||54013,33874
+prachatice||53888,34337
+velke mezirici||54448,34191
+rychnov nad kneznou||54521,33844
+vysocany||54032,33867
+susice||53756,34244
+moravska trebova||54629,34019
+frenstat pod radhostem||55059,34109
+ricany||54071,33918
+boskovice||54628,34135
+rumburk||54044,33499
+domazlice||53592,34155
+humpolec||54266,34112
+hlinsko||54419,34017
+studenka||55022,34034
+litomysl||54531,33971
+stare mesto||54006,33877
+nove mesto nad metuji||54487,33765
+celakovice||54097,33845
+nove mesto na morave||54465,34103
+litovel||54743,34043
+caslav||54275,33953
+chotebor||54353,34035
+lanskroun||54614,33952
+frydlant nad ostravici||55100,34090
+mohelnice||54700,34011
+ivancice||54549,34299
+milevsko||53989,34150
+kurim||54592,34215
+nova paka||54310,33700
+lovosice||53903,33691
+steti||53993,33718
+policka||54518,34037
+rymarov||54798,33944
+semily||54260,33653
+chocen||54506,33914
+bystrice nad pernstejnem||54517,34120
+duchcov||53818,33652
+horice||54342,33756
+trebon||54103,34341
+pribor||55040,34069
+bystrice pod hostynem||54909,34172
+prelouc||54322,33897
+nejdek||53536,33775
+cerveny kostelec||54470,33708
+lipnik nad becvou||54885,34118
+mnichovo hradiste||54159,33685
+tyn nad vltavou||54006,34247
+broumov||54537,33660
+tisnov||54562,34194
+lysa nad labem||54120,33827
+vimperk||53829,34317
+moravske budejovice||54391,34320
+dacice||54288,34308
+dobris||53935,34009
+sedlcany||54007,34061
+stribro||53610,34020
+napajedla||54864,34269
+mikulov||54622,34424
+dubi||53829,33616
+hulin||54851,34208
+bilovec||55004,34019
+frydlant||54189,33512
+sezimovo usti||54079,34178
+odry||54953,34060
+hradek nad nisou||54123,33543
+sobeslav||54089,34232
+kaplice||54026,34453
+novy bydzov||54303,33810
+kraslice||53477,33774
+slapanice||54646,34271
+dobruska||54489,33788
+slavicin||54965,34305
+svetla nad sazavou||54279,34057
+nyrany||53670,34039
+tanvald||54252,33593
+petrvald||55108,33987
+benatky nad jizerou||54118,33788
+letovice||54604,34109
+kravare||55001,33944
+rychvald||55105,33972
+blatna||53856,34162
+mimon||54090,33628
+vodnany||53938,34280
+dubnany||54747,34377
+cesky brod||54128,33882
+veseli nad luznici||54083,34264
+hronov||54495,33706
+zelezny brod||54237,33635
+horovice||53862,33985
+kojetin||54806,34193
+bucovice||54723,34279
+vratimov||55086,34014
+prestice||53704,34098
+mala strana||54001,33877
+tyniste nad orlici||54466,33849
+holice||54441,33886
+podborany||53726,33815
+vitkov||54930,34012
+letohrad||54583,33899
+kostelec nad orlici||54504,33861
+fulnek||54973,34038
+zamberk||54574,33877
+vrbno pod pradedem||54829,33862
+chrastava||54158,33558
+moravsky krumlov||54531,34321
+ledec nad sazavou||54244,34046
+trest||54301,34219
+upice||54449,33692
+lomnice nad popelkou||54270,33684
+roztoky||53999,33846
+slavkov u brna||54688,34277
+hustopece||54649,34367
+straznice||54810,34384
+telc||54292,34264
+horni slavkov||53558,33854
+kraluv dvur||53898,33936
+jablunkov||55212,34097
+dobrany||53693,34063
+jilemnice||54307,33650
+bechyne||54019,34217
+horazdovice||53806,34206
+sluknov||54015,33476
+trebechovice pod orebem||54442,33827
+luhacovice||54933,34300
+stochov||53879,33851
+ceska kamenice||54005,33567
+senov||55104,34004
+milovice||54136,33817
+kbely||54042,33857
+plana||53540,33971
+skutec||54443,33982
+zubri||55026,34144
+ceska skalice||54456,33743
+frantiskovy lazne||53431,33862
+habartov||53486,33835
+jilove||53918,33583
+chlumec nad cidlinou||54295,33848
+rosice||54552,34265
+hradec nad moravici||54966,33970
+valasske klobouky||55002,34283
+namest nad oslavou||54488,34254
+chropyne||54823,34191
+tynec nad sazavou||54053,33986
+kunovice||54853,34323
+pacov||54167,34142
+kynsperk nad ohri||53481,33863
+nove straseci||53861,33848
+bystrice||55200,34071
+nyrsko||53651,34217
+doksy||54071,33669
+protivin||53949,34258
+rousinov||54689,34257
+polna||54366,34135
+kdyne||53622,34176
+osek||53804,33644
+zruc nad sazavou||54196,34026
+postoloprty||53806,33758
+cernosice||53978,33932
+hostivice||53961,33879
+horsovsky tyn||53596,34117
+mezibori||53777,33644
+petrovice u karvine||55152,33959
+adamov||54626,34214
+bela pod bezdezem||54112,33697
+velka bites||54508,34220
+hermanuv mestec||54351,33937
+uvaly||54092,33883
+hostinne||54368,33680
+vamberk||54525,33864
+bojkovice||54949,34326
+kraliky||54656,33878
+dolni lutyne||55119,33958
+trhove sviny||54066,34409
+hluboka nad vltavou||54010,34320
+holysov||53639,34089
+tremosna||53721,33994
+ludgerovice||55067,33962
+oslavany||54538,34290
+uhersky ostroh||54831,34348
+vizovice||54960,34248
+vracov||54781,34353
+horni sucha||55134,34002
+horni briza||53710,33983
+votice||54066,34069
+odolena voda||54003,33813
+hlubocky||54832,34079
+zlate hory||54832,33800
+cvikov||54065,33576
+hluk||54869,34347
+bakov nad jizerou||54150,33705
+pohorelice||54590,34350
+stary plzenec||53743,34045
+pecky||54175,33875
+police nad metuji||54509,33681
+bzenec||54796,34353
+dolni benesov||55030,33949
+jemnice||54325,34334
+rozmital pod tremsinem||53851,34086
+bolatice||55023,33935
+mnisek pod brdy||53962,33972
+jaromerice nad rokytnou||54415,34302
+chlumec||53872,33610
+velke opatovice||54633,34081
+kamenice nad lipou||54188,34214
+horni terlicko||55134,34021
+straz pod ralskem||54111,33609
+volary||53857,34381
+nova role||53551,33797
+benesov nad ploucnici||53976,33591
+bor||53549,34039
+velesin||54017,34414
+albrechtice||55146,34007
+slatinany||54393,33949
+ratiskovice||54768,34376
+mosty u jablunkova||55209,34118
+lisov||54058,34335
+kamenicky senov||54020,33577
+pribyslav||54372,34097
+jirikov||54047,33480
+vendryne||55198,34058
+nove mesto pod smrkem||54230,33511
+blovice||53761,34094
+zbysov||54542,34276
+vetrni||53968,34438
+modrice||54612,34292
+kosmonosy||54147,33724
+detmarovice||55128,33960
+zdice||53883,33952
+navsi u jablunkova||55211,34092
+strani||54919,34384
+sazava||54138,33970
+klimkovice||55035,34006
+paskov||55081,34030
+lazne belohrad||54329,33728
+brtnice||54355,34212
+borovany||54067,34385
+lom u mostu||53794,33656
+touzim||53607,33888
+velke bilovice||54692,34406
+lanzhot||54713,34459
+jablonne v podjestedi||54100,33581
+bridlicna||54825,33953
+krasna lipa||53710,33704
+nepomuk||53773,34135
+breznice||53875,34105
+suchdol nad luznici||54133,34389
+zliv||53991,34314
+valtice||54654,34452
+mutenice||54730,34383
+mesto albrechtice||54882,33844
+libochovice||53901,33738
+brusperk||55062,34044
+rajec jestrebi||54622,34167
+zacler||54420,33626
+hodkovicky||54004,33904
+hanusovice||54705,33880
+frystak||54912,34221
+stod||53657,34070
+kralovice||53747,33922
+desna||54251,33583
+unhost||53925,33878
+ceske velenice||54157,34440
+jilove u prahy||54026,33960
+smrzovka||54235,33593
+rotava||53493,33786
+stramberk||55033,34090
+nova bystrice||54195,34334
+moravsky beroun||54845,34003
+rudna||53954,33899
+ostrozska nova ves||54843,34340
+rohatec||54773,34393
+haj ve slezsku||55027,33958
+postrelmov||54698,33954
+stepanov||54783,34051
+rokytnice nad jizerou||54287,33599
+nivnice||54902,34353
+lazne bohdanec||54355,33882
+vejprty||53620,33701
+tremosnice||54328,33971
+kostelec nad cernymi lesy||54128,33917
+koberice||55014,33921
+libcice nad vltavou||53990,33829
+chvaletice||54283,33900
+baska||55103,34067
+jesenice||54032,33928
+loket||53543,33834
+hrusovany nad jevisovkou||54556,34414
+lutin||54760,34104
+volyne||53857,34272
+chrast||54426,33957
+cervena voda||54651,33897
+opocno||54476,33799
+budisov nad budisovkou||54897,34003
+bludov||54702,33940
+velka nad velickou||54867,34392
+jablonne nad orlici||54611,33902
+jachymov||53593,33759
+plana nad luznici||54084,34192
+smirice||54407,33785
+lostice||54702,34025
+sezemice||54404,33886
+stepankovice||55010,33933
+sadska||54163,33856
+zirovnice||54219,34235
+velke pavlovice||54671,34383
+zidlochovice||54616,34325
+vrdy||54298,33948
+vnorovy||54820,34371
+uhlirske janovice||54185,33966
+kaznejov||53717,33961
+kostelec nad labem||54052,33816
+vlcnov||54987,34096
+klaster||53577,33928
+dobra||55115,34055
+stankov||53630,34107
+rtyne v podkrkonosi||54464,33695
+miroslav||54531,34364
+tepla||53573,33923
+kamenice||54051,33957
+rapotin||54731,33910
+terezin||53931,33692
+javornik||54723,33745
+dolni nemci||54885,34356
+dobrovice||54156,33754
+hrusovany u brna||54610,34326
+velvary||53954,33792
+konice||54691,34091
+karolinka||55067,34193
+velka bystrice||54824,34089
+mestec kralove||54249,33825
+revnice||53954,33952
+slusovice||54945,34237
+korycany||54768,34297
+hradek||53792,34038
+jevicko||54642,34073
+ivanovice na hane||54748,34212
+dobrichovice||53965,33946
+podivin||54680,34416
+velke losiny||54733,33901
+trmice||53887,33635
+dolni bojanovice||54730,34402
+kozlovice||55071,34091
+kostelec na hane||54738,34123
+veverska bityska||54566,34225
+raspenava||54199,33520
+brezova||53514,33851
+zlutice||53656,33875
+zakupy||54068,33616
+zasova||55012,34141
+mezimesti||54512,33643
+mlada vozice||54113,34115
+velke hamry||54254,33604
+palkovice||55088,34072
+hejnice||54217,33532
+mikulovice||54812,33785
+luzice||54742,34409
+zdanice||54730,34314
+netolice||53944,34321
+pocatky||54233,34232
+novy hrozenkov||55055,34199
+novy malin||54731,33939
+slavonice||54264,34343
+kostany||53821,33629
+cesky dub||54166,33627
+rajhrad||54612,34304
+chotesov||53667,34063
+nove sedlo||53538,33825
+ustek||53984,33660
+hodkovice nad mohelkou||54192,33625
+velke karlovice||55079,34189
+golcuv jenikov||54299,33994
+kunstat||54588,34127
+obrnice||53804,33695
+vyssi brod||53976,34504
+vejprnice||53688,34031
+zbiroh||53826,33975
+kelc||54949,34139
+mokra hora||54609,34231
+cercany||54084,33978
+tovacov||54802,34159
+bilovice nad svitavou||54631,34237
+luze||54452,33960
+nove hrady||54105,34431
+luka nad jihlavou||54362,34183
+strelice||54584,34278
+jedovnice||54654,34196
+libusin||53904,33842
+ceska ves||54786,33803
+bohusovice nad ohri||53931,33700
+dolni dobrouc||54583,33918
+hat||55066,33938
+spalene porici||53779,34081
+plasy||53720,33943
+cejkovice||54706,34382
+luby||53446,33805
+moravska nova ves||54726,34425
+kremze||53974,34382
+stitna nad vlari||54995,34313
+ruda nad moravou||54688,33923
+buchlovice||54816,34306
+tlucna||53676,34033
+tlumacov||54860,34235
+sobotin||54748,33910
+studena||54246,34264
+rokytnice v orlickych horach||54574,33843
+horni benesov||54890,33929
+stara ves nad ondrejnici||55052,34032
+nova vcelnice||54187,34241
+strasice||53822,34028
+kryry||53730,33839
+komarov||53849,33998
+horni becva||55080,34158
+morkov||55017,34114
+vresina||55035,33990
+zastavka||54545,34262
+stary jicin||54989,34097
+dolni kounice||54574,34313
+bohunovice||54802,34060
+batelov||54276,34209
+rudolfov||54039,34345
+plumlov||54726,34144
+chlumcany||53698,34073
+mikulasovice||53990,33493
+orechov||54590,34295
+halenkov||55041,34207
+dobsice||54467,34406
+neveklov||54037,34021
+lednice||54668,34427
+frycovice||55062,34058
+hovezi||55017,34213
+probostov||53843,33624
+chabarovice||53873,33622
+ostravice||55109,34114
+line||53682,34046
+bustehrad||53941,33847
+kvasice||54853,34239
+horni plana||53898,34440
+velke porici||54497,33714
+dolni bousov||54202,33724
+sobotka||54216,33711
+mnichovice||54086,33942
+dolni cernilov||54434,33801
+psary||54031,33942
+valasska bystrice||55030,34166
+borsice||54820,34316
+mirosov||53794,34049
+cernilov||54423,33801
+zlonice||53914,33790
+mlade buky||54398,33651
+hovorany||54720,34361
+kopidlno||54242,33771
+klobouky||54684,34344
+drnovice||54709,34225
+povrly||53933,33622
+opatovice nad labem||54386,33852
+svoboda nad upou||54393,33642
+horomerice||53983,33857
+sardice||54730,34357
+novosedlice||53840,33629
+moravsky pisek||54815,34346
+stahlavy||53751,34054
+ledenice||54061,34370
+nechanice||54342,33812
+chlum u trebone||54147,34358
+stare nechanice||54338,33809
+velka hledsebe||53519,33931
+dolany||54812,34065
+rudnik||54370,33656
+vacenovice||54771,34365
+dolni pocernice||54048,33877
+celadna||55094,34109
+borohradek||54470,33872
+velky tynec||54815,34108
+velky osek||54218,33872
+prusanky||54717,34415
+tuchlovice||53886,33855
+jince||53883,34007
+rakvice||54670,34402
+chynov||54114,34169
+trojanovice||55066,34121
+peruc||53878,33766
+horka nad moravou||54781,34069
+solnice||54510,33826
+prosec||54477,33998
+zelezna ruda||53676,34284
+pist||55054,33924
+nemcice nad hanou||54779,34197
+banov||54922,34347
+plesna||53430,33819
+becov||53811,33719
+kardasova recice||54126,34264
+satalice||54048,33860
+vikyrovice||54726,33924
+kobyli||54692,34371
+zdounky||54811,34246
+brasy||53772,33985
+milin||53902,34073
+stity||54657,33931
+janovice nad uhlavou||53672,34196
+tvrdonice||54721,34443
+blucina||54623,34319
+hostalkova||54964,34192
+stara paka||54304,33693
+velim||54196,33889
+hrob||53813,33628
+vsetaty||54054,33792
+pozorice||54664,34253
+okrisky||54380,34238
+pruhonice||54042,33915
+jistebnice||54035,34136
+jablunka||54986,34179
+kamenny ujezd||54013,34386
+kuncice pod ondrejnikem||55073,34108
+troubky||54819,34158
+velky senov||53993,33482
+bochov||53626,33850
+brodek u prerova||54816,34136
+jablonec nad jizerou||54286,33608
+lesna||54981,34121
+budyne nad ohri||53924,33739
+horni jiretin||53763,33665
+dolni ujezd||54515,33990
+sitborice||54661,34336
+velke brezno||53928,33626
+loucovice||53960,34502
+skalna||53434,33841
+loucna nad desnou||54747,33882
+polesovice||54817,34328
+milotice||54762,34361
+dolni poustevna||53969,33485
+verovice||55032,34113
+vranovice||54613,34357
+nydek||55210,34063
+velke popovice||54066,33948
+doudleby nad orlici||54517,33868
+hukvaldy||55062,34076
+vrane nad vltavou||53994,33942
+dobronin||54347,34139
+vysehrad||54005,33886
+merin||54412,34175
+zebrak||53860,33968
+olovi||53489,33806
+zandov||53999,33604
+staric||55076,34050
+klecany||54003,33838
+cerna hora||54606,34166
+hrochuv tynec||54420,33932
+dolni roven||54435,33902
+vroutek||53717,33837
+jesenik nad odrou||54974,34082
+zbuch||53674,34053
+mikulcice||54736,34420
+dalovice||53582,33807
+straz nad nisou||54174,33570
+lidecko||55014,34256
+namest na hane||54740,34086
+tynec nad labem||54266,33896
+horni cerekev||54258,34206
+kostice||54716,34449
+cernovice||54156,34184
+krmelin||55065,34031
+bystrany||53851,33641
+krizanov||54475,34177
+lysice||54594,34150
+senice na hane||54746,34076
+troubsko||54586,34270
+bela nad radbuzou||53533,34090
+kunin||54997,34072
+horni jeleni||54468,33893
+kozmice||55043,33952
+bukovany||53492,33842
+libis||54028,33796
+luzna||53825,33861
+teplice nad metuji||54492,33656
+dolni becva||55054,34149
+troubelice||54745,33993
+horni branna||54325,33650
+dasice||54420,33902
+hermanova hut||53639,34041
+chodova plana||53536,33961
+dolni brezany||54016,33930
+smecno||53900,33833
+hrotovice||54461,34297
+novy knin||53970,34006
+mesto touskov||53681,34011
+libouchec||53900,33584
+kourim||54160,33913
+stonava||55146,33993
+raskovice||55131,34078
+lhenice||53931,34344
+strazna||54759,33987
+pencin||54232,33615
+markvartovice||55066,33955
+sumice||54923,34330
+zasmuky||54175,33934
+sokolnice||54645,34294
+olesnice||54562,34105
+babice||54856,34291
+duba||54039,33680
+radnice||53779,33976
+hustopece nad becvou||54964,34116
+doubrava||55133,33975
+pchery||53922,33831
+horni sloupnice||54539,33948
+vinarice||53914,33838
+krenovice||54675,34282
+studenec||54319,33674
+hostavice||54044,33874
+dolni sloupnice||54526,33946
+lukov||54925,34219
+trebenice||53886,33708
+hroznetin||53576,33780
+ratibor||54976,34186
+dolni dunajovice||54609,34404
+jalubi||54841,34293
+pobezovice||53556,34125
+moravany||54428,33914
+malsice||54050,34188
+halenkovice||54853,34270
+svitavka||54611,34129
+harrachov||54287,33578
+hodslavice||55007,34113
+drahanovice||54744,34096
+janovice||55113,34077
+spytihnev||54861,34282
+slavkov||54955,33948
+sec||54349,33981
+bystre||54541,34074
+brandysek||53934,33833
+drnholec||54579,34402
+velke hostice||54993,33942
+vlachovo brezi||53877,34308
+kostalov||54279,33666
+prostredni becva||55070,34157
+lomnice nad luznici||54088,34306
+lany||53875,33861
+mirovice||53899,34123
+menin||54637,34307
+velke nemcice||54631,34346
+horni bludovice||55121,34022
+planice||53742,34176
+rozdalovice||54214,33782
+liban||54227,33752
+hodonice||54490,34411
+lazne kynzvart||53507,33910
+ronov nad doubravou||54314,33963
+chvalcov||54920,34177
+predmerice nad labem||54393,33803
+lucany nad nisou||54228,33592
+bilovice||54875,34300
+ostrozska lhota||54852,34353
+veltrusy||53980,33797
+cebin||54577,34209
+krizova||54403,34049
+belotin||54946,34090
+stezery||54375,33821
+zborovice||54801,34237
+cervene pecky||54225,33924
+zdikov||53805,34306
+zelenec||54072,33857
+francova lhota||55031,34257
+vidce||55026,34154
+castolovice||54495,33859
+velke heraltice||54925,33925
+kamenne zehrovice||53894,33860
+ceske mezirici||54457,33790
+velka polom||55026,33973
+bartosovice||55015,34057
+male svatonovice||54458,33682
+ticha||55062,34099
+hradec nad svitavou||54578,34039
+hazlov||53409,33847
+svihov||53690,34137
+repiste||55088,34029
+horni mostenice||54850,34167
+pustimer||54730,34205
+chotoviny||54077,34139
+svatava||53507,33831
+smrzice||54752,34127
+zeletava||54354,34282
+drevohostice||54887,34161
+zlechov||54828,34311
+lodenice||53933,33917
+vrbatky||54778,34126
+kasperske hory||53766,34282
+stary kolin||54248,33910
+medlov||54740,34006
+lipov||54850,34382
+hrdejovice||54022,34334
+horni stropnice||54093,34443
+bohuslavice||55036,33939
+trsice||54840,34111
+brezolupy||54883,34291
+chynava||53909,33903
+nizbor||53890,33914
+topolna||54873,34291
+vaclavovice||55103,34020
+bohutin||53873,34063
+lubenec||53698,33857
+stoky||54330,34128
+svratka||54453,34039
+starec||54397,34258
+brezi||54602,34419
+vsestary||54378,33803
+silherovice||55075,33946
+metylovice||55094,34084
+vlachovice||54983,34290
+nasavrky||54390,33982
+smidary||54299,33788
+prachovice||54341,33960
+dvorce||54874,33986
+brezova nad svitavou||54588,34068
+strancice||54077,33937
+nedakonice||54828,34329
+vcelna||54015,34374
+jindrichov||54866,33805
+mestecko trnavka||54647,34040
+zabcice||54612,34337
+hnojnik||55150,34051
+hostomice||53902,33990
+cerhenice||54187,33884
+bouzov||54692,34042
+hosteradice||54516,34363
+holoubkov||53803,34011
+dub nad moravou||54799,34137
+kunzak||54220,34291
+litvinovice||54014,34358
+lelekovice||54605,34218
+valdice||54274,33717
+hostka||53982,33702
+dolni bukovsko||54050,34270
+oskava||54759,33960
+knezmost||54177,33702
+planany||54175,33893
+ckyne||53841,34293
+sestajovice||54078,33868
+vrbice||55088,33965
+brumovice||54930,33908
+jistebnik||55036,34021
+tisice||54043,33798
+slatinice||54750,34103
+knezice||54353,34227
+chribska||54023,33539
+lustenice||54149,33774
+predklasteri||54556,34192
+vsenory||53973,33945
+bozice||54525,34411
+zajeci||54657,34396
+kovarov||53966,34122
+brandys nad orlici||54524,33914
+nedasov||55020,34297
+velemin||53882,33680
+kralice na hane||54772,34145
+dolni bohdikov||54696,33910
+vidnava||54774,33753
+naklo||54758,34063
+mohelno||54497,34294
+dysina||53748,34010
+cerncice||53846,33758
+rokytnice||54831,34144
+zihle||53715,33895
+letonice||54711,34267
+kladruby||53606,34037
+mseno||54065,33724
+otnice||54671,34306
+cechtice||54180,34076
+hrusky||54715,34430
+zitenice||53932,33673
+brnenec||54589,34075
+revnicov||53836,33834
+liptal||54978,34219
+stenovice||53722,34056
+libesice||53969,33667
+bavorov||53911,34291
+strmilov||54222,34275
+moravsky zizkov||54703,34413
+pusta polom||54999,33980
+driten||53985,34282
+ropice||55170,34041
+kolinec||53733,34215
+grygov||54808,34113
+myto||53815,34005
+rybitvi||54362,33888
+horni lidec||55017,34265
+zbraslavice||54218,33996
+stechovice||54002,33979
+kozlany||53761,33917
+vacov||53814,34284
+kresice||53948,33687
+dolni cermna||54601,33923
+sakvice||54643,34386
+ostromer||54319,33753
+ostopovice||54596,34274
+divisov||54132,34006
+jirny||54083,33864
+holasovice||54947,33915
+hevlin||54550,34447
+oparany||54023,34174
+recany nad labem||54299,33899
+primda||53520,34055
+hrebec||53935,33856
+bukovec||55230,34108
+vysoke nad jizerou||54278,33616
+petrovice||53983,34106
+cervenka||54744,34035
+mostek||54360,33703
+oldrisov||54989,33918
+brniste||54084,33597
+petrov||54799,34392
+nezvestice||53755,34069
+sviadnov||55091,34048
+krouna||54452,34013
+krinec||54205,33800
+zadni mostek||54361,33699
+kvasiny||54518,33822
+luzec nad vltavou||54000,33775
+bila tremesna||54373,33721
+sepekov||54005,34160
+zajecov||53845,34012
+ujezd||54772,34016
+husinec||53885,34319
+dolni rychnov||53513,33843
+lichnov o novy jicin||55047,34102
+zulova||54750,33780
+steborice||54946,33942
+nedvedice||54537,34148
+dobromerice||53832,33754
+valasska polanka||54999,34231
+sedlnice||55024,34062
+strazov||53680,34213
+frymburk||53935,34485
+velehrad||54832,34298
+cizkovice||53897,33704
+zizelice||54276,33857
+kovarska||53626,33724
+kasejovice||53817,34145
+hradistko||54003,33971
+visnova||54174,33492
+hlohovec||54656,34438
+chuchelna||55032,33920
+abertamy||53561,33755
+zdiby||54014,33842
+nelahozeves||53972,33801
+mostkovice||54737,34141
+libice nad cidlinou||54216,33860
+dolni lhota||55026,33982
+verovany||54802,34146
+urcice||54742,34159
+habry||54301,34020
+spindleruv mlyn||54336,33598
+veltruby||54218,33884
+lomnice||54559,34170
+hostoun||53548,34104
+lenesice||53824,33752
+dolni berkovice||54014,33744
+mukarov||54095,33918
+boretice||54681,34379
+telnice||54644,34299
+hyskov||53903,33918
+sevetin||54048,34300
+otice||54964,33950
+milikov||55200,34093
+praslavice||54828,34093
+libeznice||54026,33831
+kajov||53961,34422
+zelesice||54606,34293
+katovice||53842,34226
+nezamyslice||54770,34204
+dolni studenky||54714,33943
+prisovice||54190,33663
+otaslavice||54742,34177
+tecovice||54885,34248
+vapenna||54749,33792
+klenci pod cerchovem||53560,34157
+velky beranov||54352,34170
+heralec||54443,34048
+premyslovice||54710,34105
+zleby||54302,33962
+rovensko pod troskami||54239,33682
+velka dobra||53908,33867
+sedliste||55102,34036
+trhovy stepanov||54170,34039
+bernartice||53995,34185
+benesov nad cernou||54063,34456
+damborice||54699,34326
+pecka||54336,33706
+krepice||54644,34342
+sanov||54550,34426
+hroznova lhota||54838,34381
+cernozice||54409,33776
+pysely||54077,33968
+jaroslavice||54509,34445
+dlouha trebova||54562,33940
+ponikla||54295,33627
+lestina||54702,33971
+stare krecany||54027,33500
+jaromerice||54653,34076
+manetin||53676,33918
+nove veseli||54419,34121
+doloplazy||54837,34100
+dolni dvoriste||54015,34487
+blizkovice||54399,34342
+boritov||54609,34161
+cejc||54713,34365
+strunkovice nad blanici||53904,34307
+nosislav||54626,34336
+vladislav||54441,34253
+provodov sonov||54474,33747
+prikazy||54762,34068
+stachy||53796,34299
+rajecko||54624,34175
+doubravice nad svitavou||54619,34157
+tasovice||54488,34411
+sedlice||53998,34438
+celechovice na hane||54748,34122
+brezno||53728,33740
+stare hradiste||54383,33886
+brantice||54897,33887
+potstat||54903,34071
+mesto libava||54867,34034
+tesetice||54757,34090
+zbraslav||54526,34248
+okrouhlice||54303,34074
+darkovice||55062,33942
+chroustovice||54442,33934
+prusinovice||54885,34181
+jimramov||54507,34071
+sudomerice||54794,34398
+hudlice||53881,33931
+miretice||54412,33983
+rajhradice||54619,34303
+dolni zandov||53486,33907
+hnevotin||54772,34099
+satov||54447,34430
+dolni podluzi||54054,33531
+hovorcovice||54033,33837
+poricany||54144,33868
+kuncina||54619,34003
+radonice||53690,33785
+pozlovice||54936,34287
+hartmanice||53737,34270
+kosova hora||54020,34063
+usov||54725,34001
+janov nad nisou||54214,33578
+sudkov||54707,33949
+moravicany||54711,34019
+hrabyne||55015,33965
+zdar||54189,33678
+lucina||55124,34035
+polepy||53962,33695
+davle||54000,33961
+obecnice||53874,34037
+stitina||55003,33951
+dolni cerekev||54293,34196
+branany||53806,33679
+bysice||54059,33780
+zator||54887,33900
+mistrice||54871,34305
+kacice||53886,33844
+budisov||54446,34227
+podoli||54645,34261
+paseka||54784,34002
+novosedly||54581,34411
+jevisovice||54442,34348
+tvarozna||54659,34261
+chvalsiny||53948,34404
+stara hut||53944,34008
+borek||54028,34332
+tesany||54658,34325
+zeliv||54228,34117
+nesovice||54745,34278
+bechlin||53984,33734
+radomysl||53870,34208
+mrakov||53598,34171
+vestec||54029,33923
+dolni zivotice||54939,33959
+benecko||54319,33625
+horni pocaply||53997,33730
+dubne||53989,34352
+kout na sumave||53612,34171
+traplice||54843,34287
+moutnice||54649,34321
+visnove||54486,34350
+drasov||54577,34201
+samotisky||54813,34074
+osoblaha||54921,33795
+cirkvice||54260,33938
+malonty||54049,34475
+lipuvka||54598,34198
+mnisek||54182,33552
+vintirov||53533,33813
+rehlovice||53876,33650
+postrekov||53557,34147
+karlovice||54846,33869
+velke svatonovice||54452,33683
+opatov||54585,33990
+kamenny privoz||54029,33974
+postupice||54105,34032
+lukavec||54164,34101
+komorni lhotka||55147,34062
+trnava||54956,34216
+mecin||53723,34138
+tupesy||54825,34307
+radimer||54567,34044
+merklin||53573,33772
+byst||54420,33857
+zvole||54005,33943
+mirotice||53899,34160
+krumvir||54697,34347
+dolni loucky||54544,34189
+radslavice||54866,34139
+pilnikov||54395,33683
+dobriv||53802,34037
+machov||54521,33698
+zabrusany||53830,33651
+olsany||54683,33930
+srubec||54039,34364
+velke prilepy||53976,33845
+vrbovec||54472,34427
+kokory||54827,34132
+sedlec||54247,33930
+osek nad becvou||54869,34125
+nova cerekev||54199,34165
+cernosin||53579,33994
+zeleznice||54273,33709
+unanov||54462,34384
+rouchovany||54474,34312
+pteni||54711,34124
+popovice||54869,34320
+bila lhota||54715,34040
+radvanice||54462,33668
+knezpole||54866,34300
+lichnov||54896,33911
+majetin||54815,34130
+ondrejov||54107,33956
+mokre lazce||55008,33956
+lochovice||53884,33978
+knezdub||54832,34390
+bystrec||54616,33909
+vernerice||53973,33627
+mesice||54033,33829
+loucen||54172,33791
+dubicko||54712,33989
+skrben||54771,34069
+chysky||54008,34119
+sucha loz||54920,34355
+ostrov u macochy||54656,34180
+protivanov||54677,34136
+plavy||54255,33608
+blazovice||54663,34272
+hvozdna||54931,34237
+bohdalov||54410,34138
+bosovice||54677,34320
+velky ujezd||54857,34096
+chlebicov||54991,33932
+prerov nad labem||54118,33845
+mala skala||54221,33633
+jarosov nad nezarkou||54185,34262
+lukavice||54578,33888
+vinicne sumice||54674,34252
+suchdol||54213,33935
+pisecna||54793,33796
+albrechtice nad orlici||54462,33854
+trebotov||53970,33926
+meclov||53578,34127
+vsemina||54966,34223
+skuhrov nad belou||54526,33815
+netvorice||54033,33994
+zahorovice||54939,34333
+straz||53549,34057
+ohrazenice||54202,33655
+jenec||53949,33877
+jakartovice||54912,33951
+vlkos||54768,34347
+osik||54524,33982
+chotebuz||55158,34014
+olbramovice||54556,34349
+rybi||55021,34086
+dobratice||55137,34061
+porici nad sazavou||54076,33984
+nehvizdy||54092,33858
+louka||54858,34378
+lipovec||54668,34179
+cimelice||53908,34144
+naceradec||54141,34082
+zeravice||54788,34333
+udlice||53738,33723
+brloh||53950,34372
+vojkovice||54613,34320
+tuchomerice||53967,33856
+rataje||54815,34227
+pomezi||54533,34039
+vilemov||54316,33994
+blizejov||53608,34129
+hnevosice||55002,33913
+citov||53999,33753
+mecholupy||53760,33799
+josefuv dul||54231,33574
+rez||53988,33838
+tynec||54726,34435
+lipa||54318,34106
+domanin||54801,34342
+hromnice||53734,33980
+vseruby||53675,33983
+perstejn||53642,33749
+moravka||55146,34088
+sadov||53583,33799
+horni cermna||54613,33927
+korenov||54268,33584
+pavlikov||53816,33890
+suchohrdly||54471,34398
+jedlova||54529,34060
+kunvald||54583,33859
+horni mesto||54781,33954
+prazmo||55135,34083
+nove syrovice||54382,34335
+osecna||54145,33612
+cesky rudolec||54257,34313
+bezdruzice||53603,33955
+krasna hora nad vltavou||53966,34085
+horni stepanov||54664,34108
+bedihost||54768,34152
+zlutava||54858,34257
+klobuky||53885,33787
+borova lada||53794,34347

@@ -1,0 +1,161 @@
+26081,46540
+managua||26042,46604
+leon||25867,46518
+masaya||26085,46649
+chinandega||25797,46463
+matagalpa||26134,46379
+esteli||26013,46331
+granada||26123,46662
+jinotega||26110,46332
+el viejo||25787,46453
+nueva guinea||26540,46731
+tipitapa||26084,46586
+juigalpa||26288,46612
+ciudad sandino||26016,46597
+bluefields||26732,46638
+diriamba||26045,46682
+ocotal||25979,46177
+puerto cabezas||26836,46062
+chichigalpa||25826,46478
+rivas||26159,46802
+san rafael del sur||25989,46685
+jinotepe||26056,46685
+boaco||26206,46508
+nagarote||25954,46566
+jalapa||26077,46094
+la paz centro||25924,46545
+san marcos||26055,46668
+masatepe||26071,46666
+nandaime||26096,46711
+el rama||26606,46597
+somoto||25949,46220
+corinto||25785,46505
+rio blanco||26327,46376
+camoapa||26246,46533
+el crucero||26025,46645
+siuna||26451,46148
+somotillo||25860,46345
+santo tomas||26364,46622
+quilali||26104,46196
+san carlos||26451,46891
+ciudad dario||26077,46434
+ticuantepe||26054,46636
+el sauce||25961,46390
+condega||26000,46253
+acoyapa||26341,46650
+matiguas||26261,46404
+diriomo||26097,46677
+telica||25872,46494
+san lorenzo||26204,46535
+corn island||26927,46592
+bocana de paiwas||26355,46419
+las praderas||26153,46309
+villa sandino||26391,46628
+san juan del sur||26147,46854
+niquinohomo||26085,46669
+larreynaga||25952,46450
+puerto morazan||25786,46400
+san jorge||26166,46796
+nindiri||26077,46641
+dolores||26051,46683
+wiwili||26160,46179
+la concepcion||26058,46660
+nandasmo||26078,46664
+laguna de perlas||26758,46545
+waslala||26282,46291
+waspan||26675,45859
+posoltega||25839,46487
+bonanza||26502,46064
+el realejo||25787,46488
+santo domingo||26366,46567
+santa teresa||26052,46715
+san rafael del norte||26080,46297
+belen||26142,46783
+el ayote||26309,46588
+potosi||26151,46786
+villa el carmen||25971,46648
+tisma||26106,46619
+masachapa||25968,46703
+san juan de limay||25941,46307
+muy muy||26214,46425
+pueblo nuevo||25978,46249
+san sebastian de yali||26059,46270
+teustepe||26167,46523
+san miguelito||26417,46812
+jiquilillo||25708,46430
+moyogalpa||26195,46773
+san dionisio||26153,46426
+diria||26096,46675
+san fernando||26024,46164
+san juan de rio coco||26065,46202
+palacaguina||25998,46227
+muelle de los bueyes||26518,46622
+achuapa||25947,46342
+la libertad||26343,46581
+el rosario||26007,46705
+santa rosa del penon||26008,46414
+san ramon||26156,46379
+altagracia||26228,46765
+el almendro||26471,46733
+tola||26128,46801
+la paz de carazo||26076,46692
+cuapa||26283,46566
+san jose de bocay||26239,46203
+mozonte||25989,46169
+catarina||26091,46667
+yalaguina||25974,46219
+totogalpa||25974,46197
+la concordia||26065,46302
+valle san francisco||26032,46495
+san jose de los remates||26177,46472
+san juan de oriente||26091,46669
+telpaneca||26031,46206
+quezalguaque||25860,46498
+terrabona||26121,46434
+santa lucia||26191,46491
+ciudad antigua||26026,46175
+buenos aires||26162,46793
+la cruz de rio grande||26615,46325
+llano de la cruz||26109,46322
+el jicaral||26005,46435
+san jose de cusmapa||25929,46275
+morrito||26367,46750
+el tortuguero||26612,46408
+comalapa||26247,46561
+las sabanas||25938,46260
+cardenas||26248,46870
+murra||26106,46141
+la conquista||26058,46717
+san lucas||25941,46239
+cinco pinos||25870,46292
+santa maria||25914,46144
+greytown||26740,46941
+santo tomas del norte||25855,46304
+dipilto||25971,46152
+prinzapolka||26788,46241
+macuelizo||25941,46171
+villanueva||25885,46368
+tonala||25796,46424
+sebaco||26084,46399
+san pedro de lovago||26357,46605
+san pedro del norte||25867,46279
+san nicolas||26014,46377
+san isidro||26057,46378
+san francisco libre||26028,46498
+san francisco del norte||25897,46301
+el cua||26202,46252
+mulukuku||26401,46307
+mateare||25992,46575
+malpaisillo||25922,46473
+la trinidad||26046,46366
+kukrahill||26737,46574
+karawala||26784,46377
+esquipulas||26170,46453
+el jicaro||26073,46151
+bocay||26347,45987
+boca de sabalos||26537,46911
+santa maia de pantasma||26127,46258
+wiwili de jinotega||26162,46182
+el coral||26487,46665
+la dalia||26184,46319
+rancho grande||26234,46290

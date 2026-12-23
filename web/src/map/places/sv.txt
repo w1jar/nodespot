@@ -1,0 +1,101 @@
+25254,46156
+san salvador||25226,46161
+soyapango||25239,46155
+santa ana||25122,46073
+san miguel||25505,46220
+mejicanos||25226,46151
+santa tecla||25200,46164
+apopa||25228,46127
+delgado||25231,46151
+sonsonate||25077,46152
+san marcos||25227,46169
+usulutan||25431,46258
+cojutepeque||25296,46153
+cuscatancingo||25227,46150
+san vicente||25333,46177
+zacatecoluca||25315,46215
+san martin||25301,46134
+ilopango||25247,46157
+ahuachapan||25043,46094
+antiguo cuscatlan||25207,46168
+chalchuapa||25089,46076
+quezaltepeque||25202,46120
+la union||25599,46261
+ayutuxtepeque||25222,46148
+acajutla||25048,46188
+aguilares||25225,46084
+sensuntepeque||25380,46110
+chalatenango||25296,46062
+izalco||25091,46145
+metapan||25153,45976
+san rafael oriente||25458,46248
+puerto el triunfo||25403,46277
+la libertad||25188,46218
+san francisco||25528,46158
+sonzacate||25079,46148
+santiago de maria||25426,46220
+armenia||25139,46145
+santo tomas||25241,46175
+santa rosa de lima||25585,46179
+zaragoza||25198,46189
+berlin||25407,46215
+guazapa||25230,46107
+jucuapa||25449,46210
+ciudad arce||25154,46118
+nueva concepcion||25194,46034
+juayua||25071,46117
+santiago nonualco||25292,46210
+el transito||25458,46258
+atiquizaya||25069,46078
+san antonio del monte||25073,46153
+jiquilisco||25394,46267
+el congo||25140,46098
+chinameca||25458,46215
+ciudad barrios||25481,46139
+concepcion de ataco||25042,46109
+nahuizalco||25073,46135
+san sebastian||25324,46148
+san juan opico||25178,46107
+panchimalco||25228,46183
+nuevo cuscatlan||25204,46172
+chirilagua||25517,46295
+olocuilta||25245,46195
+candelaria de la frontera||25097,46038
+tonacatepeque||25245,46134
+santa elena||25440,46248
+nueva guadalupe||25458,46205
+apastepeque||25338,46167
+coatepeque||25138,46092
+suchitoto||25270,46090
+el rosario||25270,46215
+guatajiagua||25500,46167
+rosario de mora||25220,46193
+san alejo||25566,46234
+tacuba||25020,46100
+jocoro||25551,46181
+ozatlan||25417,46248
+intipuca||25540,46301
+concepcion batres||25454,46258
+corinto||25564,46126
+chapeltique||25481,46177
+conchagua||25593,46270
+san pablo tacachico||25183,46079
+tecoluca||25276,46132
+anamoros||25591,46146
+san pedro masahuat||25267,46202
+lolotique||25458,46201
+nueva esparta||25600,46134
+cacaopera||25532,46139
+texistepeque||25139,46034
+san agustin||25389,46234
+pasaquina||25600,46191
+moncagua||25486,46205
+victoria||25380,46086
+jujutla||25040,46133
+sociedad||25551,46158
+jucuaran||25487,46285
+el paisnal||25217,46079
+guaymango||25044,46143
+sesori||25454,46153
+san francisco menendez||24996,46117
+tenancingo||25282,46120

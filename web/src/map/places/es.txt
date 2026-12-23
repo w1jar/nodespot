@@ -1,0 +1,6944 @@
+49173,37939
+madrid||48972,37706
+barcelona||50600,37349
+valencia||49895,38049
+sevilla||48341,38790
+seville||48341,38790
+zaragoza||49756,37250
+malaga||48772,39020
+murcia||49686,38577
+palma||50736,38014
+las palmas de gran canaria||45718,41861
+bilbao||49187,36645
+alicante||49866,38451
+cordoba||48674,38611
+valladolid||48688,37250
+vigo||47577,37035
+gijon||48427,36541
+eixample||50600,37349
+lhospitalet de llobregat||50583,37360
+latina||48960,37716
+carabanchel||48966,37716
+a coruna||47668,36603
+puente de vallecas||48983,37715
+sant marti||50611,37338
+gasteiz vitoria||49258,36802
+granada||48998,38857
+elche||49805,38480
+ciudad lineal||48986,37696
+oviedo||48376,36608
+santa cruz de tenerife||45485,41745
+fuencarral el pardo||48964,37677
+badalona||50624,37326
+cartagena||49726,38712
+terrassa||50560,37283
+jerez de la frontera||48296,39032
+sabadell||50586,37292
+mostoles||48926,37741
+alcala de henares||49067,37682
+pamplona||49544,36814
+fuenlabrada||48946,37755
+almeria||49317,38979
+leganes||48955,37739
+donostia san sebastian||49451,36626
+sants montjuic||50599,37355
+santander||48943,36568
+castello de la plana||49986,37863
+burgos||48972,36994
+albacete||49484,38220
+horta guinardo||50602,37338
+alcorcon||48938,37732
+getafe||48963,37747
+nou barris||50605,37330
+hortaleza||48989,37685
+san blas canillejas||48996,37698
+salamanca||48427,37504
+tetuan de las victorias||48973,37691
+logrono||49319,36947
+la laguna||45467,41740
+city center||48971,37706
+huelva||48072,38830
+arganzuela||48973,37712
+badajoz||48064,38262
+sarria sant gervasi||50594,37345
+sant andreu||50608,37332
+chamberi||48971,37700
+usera||48972,37717
+tarragona||50347,37450
+chamartin||48979,37690
+lleida||50173,37265
+marbella||48643,39091
+leon||48453,36896
+villaverde||48972,37731
+cadiz||48253,39087
+retiro||48977,37708
+dos hermanas||48355,38824
+mataro||50679,37292
+gracia||50599,37344
+santa coloma de gramenet||50613,37326
+torrejon de ardoz||49036,37692
+jaen||48947,38654
+moncloa aravaca||48963,37700
+algeciras||48486,39223
+parla||48953,37772
+delicias||49748,37252
+ourense||47816,36996
+alcobendas||48988,37659
+reus||50307,37435
+moratalaz||48986,37710
+ciutat vella||50604,37352
+torrevieja||49810,38580
+telde||45717,41895
+barakaldo||49170,36632
+lugo||47901,36741
+san fernando||48278,39105
+girona||50785,37128
+santiago de compostela||47626,36790
+caceres||48230,38047
+lorca||49527,38689
+coslada||49011,37704
+talavera de la reina||48658,37871
+el puerto de santa maria||48269,39064
+cornella de llobregat||50579,37363
+las rozas de madrid||48924,37679
+orihuela||49738,38543
+aviles||48354,36533
+el ejido||49218,39001
+guadalajara||49122,37629
+roquetas de mar||49274,39005
+palencia||48743,37118
+algorta||49164,36612
+sant boi de llobregat||50566,37366
+pozuelo de alarcon||48941,37700
+toledo||48883,37909
+les corts||50592,37350
+pontevedra||47599,36960
+getxo||49163,36609
+gandia||49949,38230
+sant cugat del valles||50579,37319
+ceuta||48522,39307
+arona||45366,41861
+torrent||49871,38061
+chiclana de la frontera||48293,39124
+manresa||50507,37223
+san sebastian de los reyes||48992,37656
+ferrol||47713,36560
+velez malaga||48860,38999
+ciudad real||48909,38223
+mijas||48712,39063
+melilla||49184,39510
+rubi||50565,37311
+fuengirola||48715,39083
+benidorm||49964,38382
+alcala de guadaira||48378,38805
+ponferrada||48168,36916
+rivas vaciamadrid||49025,37739
+majadahonda||48924,37686
+campina||49172,38496
+vicalvaro||49000,37712
+zamora||48404,37306
+sagunto||49926,37972
+vilanova i la geltru||50479,37410
+sanlucar de barrameda||48236,39000
+estepona||48571,39121
+torremolinos||48750,39055
+villa de vallecas||49000,37724
+la linea de la concepcion||48515,39211
+molina de segura||49665,38554
+paterna||49878,38038
+santa lucia||45683,41921
+viladecans||50560,37377
+el prat de llobregat||50582,37372
+valdemoro||48978,37789
+grao de murviedro||49934,37988
+castelldefels||50547,37390
+alcoy||49868,38323
+linares||48990,38539
+irun||49503,36616
+granollers||50635,37268
+motril||49023,39010
+gamonal||48980,36988
+santutxu||49190,36648
+arrecife||46237,41588
+benalmadena||48730,39063
+cerdanyola del valles||50595,37311
+la nova esquerra de leixample||50597,37351
+avila||48695,37618
+barri de sant andreu||50608,37331
+segovia||48856,37512
+merida||48238,38248
+cuenca||49407,37834
+torrelavega||48876,36612
+elda||49780,38404
+collado villalba||48888,37627
+aranjuez||48999,37847
+san vicent del raspeig||49854,38433
+mollet del valles||50615,37293
+san bartolome de tirajana||45674,41916
+huesca||49886,37071
+puertollano||48859,38330
+calvia||50696,38015
+sagrada familia||50604,37343
+arganda||49045,37749
+vila real||49972,37880
+la vila de gracia||50599,37344
+utrera||48394,38859
+ibiza||50398,38250
+el raval||50602,37352
+portugalete||49161,36623
+sant gervasi galvany||50595,37346
+santurtzi||49158,36620
+esplugues de llobregat||50580,37353
+barri de les corts||50593,37350
+gava||50556,37380
+sama||48421,36632
+antequera||48733,38916
+alzira||49880,38164
+denia||50029,38275
+mieres||48398,36650
+dreta de leixample||50602,37346
+llefia||50617,37331
+mislata||49884,38047
+colmenar viejo||48953,37618
+pinto||48972,37770
+barajas de madrid||49006,37686
+boadilla del monte||48923,37711
+figueres||50823,37022
+adeje||45354,41854
+sant feliu de llobregat||50569,37351
+basauri||49198,36654
+lucena||48754,38780
+lantiga esquerra de leixample||50599,37349
+tres cantos||48970,37639
+sants||50594,37354
+la orotava||45410,41770
+plasencia||48309,37847
+alcantarilla||49662,38584
+san fernando de henares||49019,37704
+poble sec||50601,37354
+mairena del aljarafe||48316,38803
+manacor||50892,38013
+ecija||48588,38734
+puerto real||48281,39087
+blanes||50775,37243
+granadilla de abona||45396,41855
+vic||50626,37148
+soria||49314,37210
+lloret de mar||50790,37234
+miranda de ebro||49181,36864
+andujar||48875,38559
+igualada||50449,37278
+errenteria||49472,36626
+rincon de la victoria||48812,39021
+sant antoni||50600,37353
+burjassot||49885,38035
+vilafranca del penedes||50471,37365
+el camp de larpa del clot||50606,37340
+tomelloso||49161,38162
+ontinyent||49832,38281
+naron||47725,36554
+vilagarcia de arousa||47565,36898
+los realejos||45394,41771
+ripollet||50599,37309
+ronda||48565,39012
+los palacios y villafranca||48354,38867
+arucas||45688,41855
+llucmajor||50803,38042
+el guinardo||50604,37338
+realejo alto||45393,41774
+la rinconada||48339,38753
+el vendrell||50426,37413
+don benito||48372,38234
+puerto del rosario||46149,41735
+ubeda||49064,38568
+teruel||49693,37732
+villena||49760,38347
+mazarron||49635,38714
+cieza||49606,38488
+tortosa||50145,37562
+alhaurin de la torre||48733,39040
+yecla||49690,38356
+san pedro de alcantara||48614,39100
+tudela||49554,37099
+burriana||49976,37898
+aguilas||49560,38781
+el camp den grassot i gracia nova||50601,37343
+villajoyosa||49935,38393
+sant adria de besos||50616,37334
+el poblenou||50612,37343
+almendralejo||48220,38331
+olot||50692,37054
+montcada i reixac||50606,37314
+oleiros||47690,36618
+marratxi||50757,37995
+maspalomas||45671,41968
+aranda de duero||48975,37245
+azuqueca de henares||49092,37652
+cambrils||50294,37467
+puerto de la cruz||45403,41762
+sant joan despi||50572,37357
+ft pienc||50605,37347
+el carmel||50600,37338
+galapagar||48888,37647
+santa pola||49843,38505
+castro urdiales||49105,36599
+javea||50046,38295
+torre pacheco||49735,38663
+san javier||49767,38641
+camargo||48921,36590
+santa eularia des riu||50426,38223
+arcos de la frontera||48386,39010
+leioa||49170,36620
+valdepenas||49060,38303
+barbera del valles||50590,37302
+carballo||47586,36664
+hellin||49528,38392
+san andres del rabanedo||48440,36892
+xirivella||49882,38051
+alcazar de san juan||49109,38078
+manises||49871,38042
+la marina de port||50594,37360
+alaquas||49872,38055
+oliver valdefierro||49741,37254
+puente genil||48676,38787
+redondela||47608,37016
+atamaria||49776,38714
+pinar de chamartin||48981,37684
+puerto del carmen||46204,41601
+salt||50776,37131
+aldaia||49872,38051
+arteixo||47637,36629
+calp||50012,38345
+sestao||49165,36627
+xativa||49856,38221
+ingenio||45713,41918
+inca||50809,37959
+el putxet i el farro||50596,37342
+san roque||48504,39196
+galdakao||49210,36657
+totana||49583,38654
+rota||48233,39053
+ciutadella||51067,37858
+la sagrera||50607,37337
+mao||51185,37898
+la verneda i la pau||50612,37336
+aguimes||45709,41923
+sueca||49914,38145
+crevillente||49775,38485
+moron de la frontera||48485,38881
+oliva||49967,38247
+sant pere de ribes||50493,37397
+carmona||48432,38759
+algemesi||49879,38150
+vinaros||50132,37687
+durango||49268,36680
+culleredo||47670,36635
+coria del rio||48318,38823
+sant vicenc dels horts||50557,37347
+almunecar||48975,39015
+sitges||50503,37406
+ribeira||47654,36841
+eibar||49313,36675
+premia de mar||50657,37311
+el clot||50608,37341
+santa uxia de ribeira||47503,36914
+novelda||49787,38437
+catarroja||49889,38075
+ames||47596,36781
+martorell||50536,37318
+horta||50599,37331
+benicarlo||50119,37706
+salou||50317,37464
+villarrobledo||49277,38121
+nijar||49387,38935
+el campello||49890,38421
+villaviciosa de odon||48915,37728
+lebrija||48312,38951
+caravaca||49482,38536
+sant andreu de la barca||50548,37328
+la prosperitat||50606,37329
+pineda de mar||50747,37260
+sant marti de provencals||50610,37337
+camas||48324,38783
+marin||47583,36975
+lepe||47999,38834
+villanueva de la serena||48390,38226
+almozara||49750,37248
+el baix guinardo||50602,37341
+cangas do morrazo||47560,37023
+almansa||49695,38265
+onda||49928,37871
+jumilla||49632,38403
+vilapicina i la torre llobeta||50604,37334
+la bonanova||50592,37343
+quart de poblet||49878,38045
+valls||50347,37387
+santa perpetua de mogoda||50606,37296
+almassora||49982,37877
+iturrama||49539,36818
+sarria||50588,37344
+calahorra||49454,37007
+martos||48896,38671
+porta||50605,37332
+galdar||45653,41846
+adra||49161,39010
+sants badal||50591,37354
+candelaria||45452,41781
+calafell||50436,37419
+erandio||49174,36629
+cullera||49931,38158
+ibi||49841,38351
+molins de rei||50560,37339
+la maternitat i sant ramon||50588,37352
+icod de los vinos||45358,41775
+montilla||48712,38718
+altea||49986,38361
+san pedro del pinatar||49780,38631
+tacoronte||45442,41742
+paiporta||49884,38064
+priego de cordoba||48835,38770
+baza||49230,38752
+alhaurin el grande||48698,39047
+olesa de montserrat||50526,37292
+el besos i el maresme||50616,37340
+cambre||47681,36633
+ponteareas||47638,37056
+castellar del valles||50579,37265
+barbate||48355,39202
+sant pere santa caterina i la ribera||50606,37351
+vicar||49266,38982
+alcala la real||48910,38762
+tomares||48321,38793
+lliria||49834,37992
+zarautz||49397,36637
+primer ensanche||49542,36815
+segundo ensanche||49544,36816
+mutxamel||49876,38426
+mejorada del campo||49033,37715
+alboraya||49903,38039
+palafrugell||50879,37153
+los barrios||48474,39205
+el masnou||50644,37315
+ciempozuelos||48994,37800
+baranain||49534,36819
+arrasate mondragon||49308,36720
+navas||50607,37338
+pilar de la horadada||49780,38620
+carrizal||45721,41921
+la oliva||46131,41700
+torre del mar||48863,39013
+sant feliu de guixols||50843,37203
+san juan de alicante||49879,38431
+calatayud||49544,37362
+moncada||49890,38022
+a estrada||47642,36863
+coin||48679,39041
+esparreguera||50520,37294
+sant antoni de portmany||50362,38225
+nerja||48924,39009
+almonte||48190,38831
+torrelodones||48909,37648
+laguna de duero||48688,37278
+carcaixent||49876,38174
+mogan||45632,41929
+palma del rio||48533,38678
+navalcarnero||48886,37753
+loja||48847,38864
+medina del campo||48635,37377
+armilla||48993,38873
+cabra||48766,38758
+isla cristina||47968,38853
+cartama||48713,39023
+requena||49694,38043
+illescas||48931,37814
+lalin||47746,36873
+amposta||50161,37599
+las torres de cotillas||49655,38563
+lalfas del pi||49971,38367
+conil de la frontera||48309,39173
+baena||48799,38708
+vila seca||50319,37452
+alfafar||49894,38069
+pajara||46081,41782
+maracena||48990,38851
+san juan de aznalfarache||48323,38798
+los llanos de aridane||45023,41685
+betera||49872,38006
+manlleu||50635,37121
+guia de isora||45339,41826
+rojales||49798,38542
+mairena del alcor||48403,38793
+ribarroja del turia||49841,38022
+la pobla de vallbona||49846,38003
+guadix||49128,38819
+ayamonte||47942,38849
+provenals del poblenou||50612,37341
+algete||49028,37640
+roses||50882,37024
+aspe||49787,38451
+montecanal||49739,37260
+natahoyo||48422,36539
+alhama de murcia||49604,38625
+tias||46210,41589
+picassent||49872,38088
+marchena||48495,38808
+moguer||48100,38827
+monforte de lemos||47913,36926
+san isidro||45401,41869
+vilassar de mar||50665,37306
+teguise||46232,41557
+lora del rio||48465,38693
+hernani||49451,36644
+el arahal||48460,38831
+manzanares||49064,38218
+santa brigida||45693,41883
+almoradi||49780,38534
+benavente||48423,37121
+alcudia||50867,37911
+pucol||49917,37997
+moana||47572,37018
+silla||49886,38088
+boiro||47532,36879
+bailen||48951,38539
+calella||50737,37266
+bormujos||48313,38793
+chipiona||48212,39014
+daimiel||48996,38193
+san bartolome||46219,41576
+la bordeta||50595,37355
+malgrat de mar||50761,37253
+sant quirze del valles||50579,37296
+el viso del alcor||48411,38787
+banyoles||50769,37078
+laudio llodio||49177,36690
+felanitx||50875,38050
+san martin de la vega||49008,37783
+archena||49639,38532
+tavernes de la valldigna||49926,38192
+burlata||49551,36811
+palamos||50869,37178
+humanes de madrid||48936,37767
+benicassim||50019,37840
+tolosa||49423,36694
+nigran||47554,37069
+aljaraque||48049,38829
+callosa de segura||49756,38529
+cartaya||48014,38825
+san lorenzo de el escorial||48848,37643
+la nucia||49965,38356
+osuna||48582,38840
+oria||49439,36648
+amorebieta||49241,36662
+teo||47639,36840
+zubia||49004,38882
+tarifa||48443,39264
+lasarte||49438,36643
+la union||49756,38707
+utebo||49722,37231
+pozoblanco||48653,38439
+guimar||45441,41795
+huercal overa||49460,38787
+parets del valles||50620,37280
+porrino||47606,37061
+el astillero||48939,36592
+ejea de los caballeros||49684,37074
+sanxenxo||47554,36972
+vilaseca||50626,37099
+la pineda||50329,37465
+tui||47599,37104
+pollenca||50838,37903
+navalmoral de la mata||48461,37897
+ermitagana||49538,36817
+berga||50513,37083
+playa del ingles||45673,41969
+castilleja de la cuesta||48319,38788
+albolote||48985,38843
+santa cruz de la palma||45065,41677
+monzon||50054,37155
+villaquilambre||48456,36879
+ubrique||48487,39035
+mula||49586,38558
+bermeo||49244,36585
+barbastro||50035,37108
+torrox||48902,39007
+caldes de montbui||50602,37258
+sant celoni||50692,37238
+villanueva de la canada||48888,37695
+balaguer||50225,37200
+cardedeu||50655,37256
+leliana||49852,38015
+tarrega||50317,37253
+las tres torres||50591,37345
+la solana||49101,38238
+las cabezas de san juan||48350,38929
+hondarribia||49501,36605
+zafra||48217,38422
+alcaniz||49963,37474
+las gabias||48980,38876
+guardamar del segura||49818,38541
+baeza||49036,38575
+ermua||49305,36674
+gernika lumo||49255,36624
+viveiro||47891,36492
+montijo||48162,38251
+cehegin||49500,38540
+sesena||48973,37820
+mungia||49210,36610
+san miguel de abona||45384,41862
+la roda||49401,38144
+poio||47587,36954
+el grao||50004,37867
+canovelles||50634,37265
+pasaia||49465,36621
+corvera de asturias||48364,36541
+hostafrancs||50595,37353
+la carolina||48996,38476
+barri gotic||50605,37351
+sant just desvern||50574,37351
+tarancon||49165,37855
+les roquetes||50604,37327
+los alcazares||49764,38663
+vallcarca||50596,37340
+el turo de la peira||50602,37333
+carlet||49855,38137
+sant carles de la rapita||50167,37633
+montornes del valles||50630,37292
+albal||49884,38075
+vilalba||47866,36631
+santafe||48967,38857
+atarfe||48976,38845
+tordera||50755,37234
+santomera||49709,38551
+benetusser||49890,38066
+arenys de mar||50708,37277
+torredembarra||50389,37439
+la barceloneta||50608,37352
+massamagrell||49907,38015
+la guineueta||50602,37331
+villanueva del pardillo||48899,37680
+berja||49181,38976
+bejar||48399,37717
+campo de criptana||49132,38073
+la garriga||50634,37240
+el escorial||48853,37646
+el parc i la llacuna del poblenou||50608,37345
+la algaba||48330,38761
+huercal de almeria||49323,38963
+vecindario||45710,41941
+guadarrama||48864,37613
+sarriguren||49556,36816
+villaviciosa||48490,36561
+punta umbria||48065,38860
+bergara||49328,36701
+andoain||49437,36663
+mos||47903,36685
+santa marta de tormes||48437,37511
+torre del campo||48917,38654
+teulada||50029,38314
+cangas del narcea||48181,36675
+sada||47706,36609
+arnedo||49416,37036
+verin||47934,37144
+azpeitia||49370,36676
+paracuellos de jarama||49020,37675
+piera||50486,37300
+mollerussa||50250,37258
+fraga||50097,37299
+estella lizarra||49435,36869
+las matas||48919,37655
+o barco de valdeorras||48058,36966
+pola de laviana||48455,36652
+torredonjimeno||48901,38655
+chiva||49801,38051
+fene||47736,36573
+el congres i els indians||50606,37336
+llica damunt||50620,37265
+canet de mar||50717,37274
+o carballino||47756,36960
+ciudad rodrigo||48185,37639
+vallirana||50537,37350
+guia||45658,41849
+santa ursula||45420,41758
+llanes||48679,36585
+lugones||48386,36591
+miguelturra||48919,38231
+vera||49484,38838
+puerto lumbreras||49497,38726
+soller||50754,37943
+canals||49838,38231
+bollullos par del condado||48183,38804
+aguadulce||49285,38988
+corbera de llobregat||50533,37339
+gondomar||47570,37080
+arroyomolinos||48911,37760
+la llagosta||50609,37303
+manilva||48542,39139
+torello||50630,37104
+llanera||48352,36569
+cubelles||50465,37416
+cambados||47552,36929
+betanzos||47718,36638
+tuineje||46098,41791
+corralejo||46148,41662
+beasain||49389,36726
+valdes||48822,39007
+pinos puente||48958,38836
+aguilar||48706,38743
+nules||49957,37911
+diagonal mar||50616,37342
+jaca||49847,36908
+alora||48693,38984
+pilas||48250,38817
+villafranca de los barros||48239,38374
+zizur mayor||49530,36825
+tomino||47568,37126
+la salut||50598,37340
+godella||49884,38027
+alginet||49870,38122
+benissa||50013,38320
+la carlota||48630,38688
+socuellamos||49224,38116
+ogijares||48998,38882
+torrijos||48810,37864
+la seu durgell||50406,36987
+monovar||49766,38418
+cuevas del almanzora||49477,38820
+abaran||49611,38500
+vejer de la frontera||48342,39182
+gines||48312,38788
+teror||45681,41874
+mont roig del camp||50266,37461
+coria||48184,37864
+alpedrete||48882,37618
+valverde del camino||48124,38722
+sa pobla||50840,37941
+ruayer||48458,36725
+pola de lena||48381,36684
+el bon pastor||50612,37331
+ordes||47664,36716
+sanlucar la mayor||48277,38788
+salobrena||49004,39012
+quintanar de la orden||49155,38005
+santanyi||50869,38091
+vilanova del cami||50455,37281
+espartinas||48298,38790
+estepa||48645,38821
+pola de siero||48427,36595
+laredo||49051,36589
+villamartin||48432,38972
+bullas||49535,38556
+bolanos de calatrava||48982,38251
+brenes||48369,38731
+arrigorriaga||49198,36665
+utiel||49667,38015
+meco||49075,37657
+sopela||49171,36601
+bueu||47560,37000
+verdun||50604,37329
+cunit||50455,37420
+haro||49209,36905
+gibraleon||48064,38792
+sant sadurni danoia||50496,37335
+son servera||50933,37995
+benifaio||49882,38116
+jodar||49069,38629
+la puebla del rio||48316,38830
+castello dempuries||50854,37026
+baiona||47542,37078
+astorga||48318,36950
+santiago del teide||45329,41800
+churriana de la vega||48987,38873
+castellbisbal||50550,37317
+olivenza||48028,38331
+capdepera||50954,37966
+penarroya pueblonuevo||48537,38467
+pedralbes||50586,37348
+rianxo||47551,36878
+deltebre||50197,37596
+albatera||49758,38510
+santa coloma de farners||50741,37171
+arroyo de la encomienda||48668,37267
+andratx||50672,38011
+medina sidonia||48354,39111
+argentona||50667,37288
+torroella de montgri||50869,37106
+moralzarzal||48897,37611
+santona||49040,36576
+velilla de san antonio||49032,37725
+santa margalida||50862,37966
+abrera||50528,37302
+los corrales de buelna||48869,36645
+cocentaina||49878,38311
+as pontes de garcia rodriguez||47819,36572
+la teixonera||50596,37336
+madridejos||49019,38050
+tafalla||49535,36924
+lalcudia||49860,38147
+la puebla de cazalla||48525,38846
+huetor vega||49008,38872
+villacarrillo||49143,38532
+santa cruz de bezana||48916,36576
+azkoitia||49358,36677
+sonseca||48896,37975
+o grove||47537,36936
+elgoibar||49330,36663
+tarazona||49520,37157
+villarrubia de los ojos||48998,38139
+oropesa del mar||50039,37825
+albox||49403,38788
+alberic||49856,38176
+laracha||47615,36648
+lalcora||49944,37834
+tineo||48218,36616
+alcaudete||48866,38717
+palleja||50554,37336
+san agustin del guadalix||48995,37611
+pego||49967,38274
+guillena||48318,38734
+ripoll||50608,37047
+la baneza||48362,37009
+picanya||49880,38063
+valdemorillo||48870,37676
+grado||48313,36597
+benaguasil||49838,38003
+puerto rico||45636,41959
+mancha real||48997,38648
+fuensalida||48831,37839
+beniel||49722,38557
+consuegra||48998,38052
+peligros||48992,38842
+onati||49331,36733
+alcala del rio||48338,38742
+fuente palmera||48583,38677
+sant joan de vilatorrada||50501,37217
+calasparra||49528,38492
+santa ponsa||50688,38035
+alovera||49099,37642
+vilanova de arousa||47548,36910
+luanco||48391,36510
+tegueste||45468,41730
+villablino||48245,36768
+villacanas||49073,37994
+calonge||50855,37174
+cantillana||48382,38710
+alcanar||50134,37660
+rute||48787,38809
+mora||48952,37972
+santa comba||47553,36732
+la font de la guatlla||50596,37356
+illora||48922,38823
+coll den rabassa||50749,38020
+jimena de la frontera||48485,39119
+la palma del condado||48180,38788
+meliana||49907,38027
+la bisbal demporda||50847,37140
+sabinanigo||49898,36927
+castell platja daro||50852,37190
+antigua||46107,41759
+ciutat meridiana||50604,37322
+atarrabia||49554,36809
+miajadas||48359,38164
+caudete||49726,38323
+castalla||49813,38362
+reinosa||48851,36745
+montgat||50633,37320
+la trinitat vella||50609,37326
+jerez de los caballeros||48119,38460
+la roca del valles||50648,37277
+sarenal||50764,38039
+talayuela||48442,37863
+sant andreu de llavaneres||50690,37283
+ceuti||49646,38545
+xinzo de limia||47854,37098
+lescala||50870,37075
+zumarraga||49357,36711
+amurrio||49167,36726
+bembibre||48218,36890
+bunol||49782,38069
+villanueva de cordoba||48714,38459
+sax||49773,38383
+caldas de reis||47599,36895
+el casar||48354,38385
+playa blanca||46159,41620
+nazaret||46232,41565
+la manga del mar menor||49801,38699
+muros||47483,36830
+montoro||48782,38564
+la gangosa vistasol||49272,38990
+campos||50839,38063
+sangonera la verde||49664,38598
+foz||47985,36528
+porto do son||47499,36849
+cuellar||48801,37344
+alfaro||49514,37054
+salvatierra de mino||47639,37091
+toro||48501,37299
+ondarroa||49329,36624
+piedras blancas||48340,36532
+la font den fargues||50601,37336
+fuente alamo de murcia||49675,38670
+a pobra do caraminal||47517,36895
+zierbena||49144,36612
+la vila olimpica del poblenou||50610,37348
+fernan nunez||48687,38689
+ribadeo||48044,36540
+chantada||47841,36893
+trujillo||48366,38054
+huetor tajar||48876,38854
+tocina||48407,38710
+padron||47594,36844
+tavernes blanques||49898,38039
+silleda||47709,36860
+navia||48134,36541
+mengibar||48942,38584
+san sebastian de la gomera||45246,41864
+can baro||50601,37339
+binefar||50082,37177
+alella||50637,37310
+puigcerda||50536,36960
+sant cristofol de les fonts||50694,37058
+sedavi||49894,38063
+yaiza||46176,41590
+olivares||48290,38777
+zumaia||49374,36633
+cervera||50353,37245
+montmelo||50623,37289
+villanueva del arzobispo||49165,38513
+alaior||51150,37883
+valsequillo de gran canaria||45695,41897
+ortuella||49151,36626
+almagro||48969,38257
+moratalla||49474,38506
+olvera||48537,38946
+archidona||48781,38889
+cassa de la selva||50799,37164
+la victoria de acentejo||45427,41756
+pilona||48509,36612
+es molinar||50743,38016
+segorbe||49866,37912
+solsona||50421,37124
+burela de cabo||47944,36497
+tordesillas||48611,37307
+azuaga||48421,38479
+berriozar||49537,36809
+huescar||49294,38639
+alcasser||49877,38086
+sauzal||45440,41746
+binissalem||50790,37971
+bornos||48404,38987
+sant vicenc de castellet||50519,37246
+castro del rio||48755,38681
+santiago de la ribera||49776,38644
+cabezon de la sal||48823,36628
+villalbilla||49084,37701
+caspe||49989,37406
+cazorla||49166,38603
+campillos||48649,38906
+empuriabrava||50867,37029
+moraleja||48150,37834
+muro del alcoy||49879,38296
+matadepera||50563,37271
+palos de la frontera||48085,38841
+san nicolas||45616,41896
+fortuna||49687,38509
+zalla||49130,36656
+los santos de maimona||48227,38414
+malagon||48929,38158
+guardo||48653,36825
+outes||47527,36797
+gelves||48326,38806
+andorra||49876,37501
+tobarra||49530,38363
+herencia||49067,38087
+puig||49916,38007
+bujalance||48783,38610
+la mojonera||49323,38821
+brunete||48889,37711
+pedro munoz||49181,38074
+najera||49242,36965
+el cuervo||48323,38974
+santa maria de palautordera||50679,37236
+bargas||48883,37879
+alguazas||49653,38554
+castellet||50454,37396
+la matanza de acentejo||45431,41750
+la puebla de montalban||48789,37908
+arevalo||48689,37470
+vega de san mateo||45685,41890
+coristanco||47569,36669
+santa marta de ortigueira||47819,36484
+lolleria||49847,38248
+marmolejo||48842,38557
+sentmenat||50593,37268
+costa teguise||46250,41577
+corella||49504,37079
+santiponce||48322,38771
+hinojosa del duque||48570,38396
+quintanar del rey||49463,38098
+el plan||49718,38696
+moya||45671,41858
+almodovar del rio||48605,38640
+grinon||48929,37781
+onil||49813,38351
+la trinitat nova||50607,37326
+almussafes||49884,38116
+cedeira||47762,36493
+es castell||51192,37902
+pulpi||49515,38779
+jijona||49860,38382
+altsasu||49399,36783
+villa del rio||48808,38580
+el entrego||48434,36635
+arenys de munt||50705,37265
+cee||47448,36762
+la rambla||48683,38711
+posadas||48581,38643
+porto cristo||50926,38024
+aracena||48177,38610
+pizarra||48692,39004
+fuentes de andalucia||48515,38761
+el coll||50596,37339
+valencina de la concepcion||48313,38778
+tauste||49652,37152
+guarena||48306,38268
+lametlla del valles||50630,37246
+aguilar de campoo||48817,36823
+padul||48993,38914
+can picafort||50876,37943
+cheste||49810,38045
+lekeitio||49304,36606
+daganzo de arriba||49040,37660
+villanueva de castellon||49858,38190
+reocin||48863,36616
+trigueros||48104,38788
+carboneras||49473,38924
+cabanillas del campo||49103,37627
+candas||48398,36520
+lomo de arico||45421,41840
+colindres||49041,36594
+bigues i riells||50620,37240
+colmenarejo||48884,37654
+cervello||50544,37346
+masquefa||50503,37307
+dolores||49786,38523
+sallent||50527,37187
+firgas||45677,41859
+hoyo de manzanares||48915,37631
+brena alta||45060,41688
+pinoso||49711,38431
+santa coloma de cervello||50560,37357
+paradas||48473,38822
+la pobla de farnals||49921,38015
+negreira||47571,36781
+el paso||45033,41688
+tiana||50630,37315
+velez rubio||49423,38696
+elorrio||49294,36696
+palmanova||50705,38030
+playa de san juan||45329,41836
+canyelles||50601,37328
+iznalloz||49020,38786
+las pedroneras||49257,38057
+suances||48877,36580
+colmenar de oreja||49060,37819
+san martin de valdeiglesias||48778,37726
+tona||50619,37178
+porcuna||48837,38618
+garrucha||49494,38860
+ocana||49028,37873
+durcal||49009,38927
+argamasilla de alba||49141,38172
+almodovar del campo||48839,38322
+sant genis dels agudells||50592,37336
+briviesca||49077,36915
+montellano||48452,38925
+valdovino||47741,36516
+san juan del puerto||48100,38813
+malpica||47553,36622
+castuera||48460,38314
+puerto serrano||48460,38950
+trebujena||48284,38968
+torreperogil||49086,38560
+san clemente||49326,38073
+constantina||48440,38620
+el alamo||48890,37774
+benalup casas viejas||48385,39150
+fuente del maestre||48209,38387
+cercedilla||48873,37588
+vilamarxant||49827,38014
+llagostera||50804,37186
+santa maria de cayon||48934,36627
+cintruenigo||49499,37092
+villaverde del rio||48368,38717
+jaraiz de la vera||48402,37836
+arroyo de la luz||48171,38044
+arta||50930,37969
+la almunia de dona godina||49618,37317
+montblanc||50323,37354
+montefrio||48886,38810
+cangas de onis||48575,36611
+alcala de xivert||50065,37749
+muro||50849,37953
+arzua||47736,36770
+iscar||48741,37359
+pedreguer||50009,38292
+arenas de san pedro||48587,37782
+tarazona de la mancha||49468,38128
+redovan||49747,38532
+bollullos de la mitacion||48295,38804
+centelles||50616,37197
+membrilla||49071,38228
+bergondo||47713,36624
+sevilla la nueva||48881,37731
+camarinas||47450,36695
+esparragal||49699,38561
+villarejo de salvanes||49091,37797
+cox||49754,38523
+oroso||47657,36751
+salas||48261,36588
+aretxabaleta||49304,36732
+cabrils||50658,37298
+tudela de duero||48728,37277
+cenes de la vega||49018,38867
+lorqui||49652,38544
+san miguel de salinas||49781,38580
+ulldecona||50124,37640
+penaranda de bracamonte||48555,37529
+albaida||49856,38276
+ribadesella||48595,36569
+olula del rio||49362,38799
+cala rajada||50962,37962
+manzanares el real||48927,37593
+herrera||48653,38796
+suria||50486,37184
+los yebenes||48925,38009
+santo domingo de la calzada||49180,36957
+lardero||49316,36962
+polinya||50597,37289
+huelma||49039,38697
+morata de tajuna||49046,37776
+albunol||49110,38995
+catral||49777,38516
+guenes||49140,36664
+valga||47600,36859
+alagon||49689,37208
+valencia de alcantara||47988,38070
+calamonte||48226,38258
+zuera||49781,37171
+macael||49361,38807
+celanova||47790,37064
+alhama de granada||48892,38921
+abanilla||49711,38500
+san adrian||49462,36996
+berango||49168,36606
+blanca||49618,38510
+rocafort||49889,38027
+foios||49903,38027
+guitiriz||47807,36676
+o rosal||47545,37146
+mota del cuervo||49203,38038
+nerva||48181,38680
+sant vicenc de montalt||50697,37279
+peniscola||50113,37728
+monforte del cid||49798,38438
+garachico||45065,41647
+quesada||49148,38628
+cudillero||48293,36530
+cisterniga||48698,37266
+collado mediano||48883,37605
+santaella||48655,38726
+venta de banos||48753,37151
+betxi||49944,37882
+port de pollenca||50856,37891
+lezo||49473,36623
+sant lluis||51183,37912
+prado del rey||48457,38997
+monachil||49017,38877
+aznalcollar||48258,38742
+infantes||49163,38312
+urnieta||49447,36651
+villabona||49430,36674
+castro||47894,36833
+santa eulalia de roncana||50620,37252
+torres de la alameda||49067,37711
+la canonja||50328,37448
+teia||50645,37309
+gerena||48290,38738
+ondara||50005,38279
+almazan||49297,37313
+bigastro||49750,38551
+gelida||50519,37333
+parres||48569,36612
+corral de almaguer||49121,37945
+peralta||49500,36995
+beniganim||49880,38236
+llerena||48329,38490
+abegondo||47699,36662
+benacazon||48279,38800
+montehermoso||48236,37826
+castro de rei||47944,36666
+oliva de la frontera||48078,38475
+riudoms||50292,37443
+algodonales||48499,38965
+tazacorte||45018,41690
+costa calma||46048,41842
+son ferrer||50695,38040
+arjona||48874,38596
+alcala de los gazules||48410,39109
+tremp||50249,37059
+la puebla de almoradiel||49134,38003
+torreblanca||50055,37778
+almacelles||50121,37222
+alburquerque||48055,38139
+yuncos||48925,37827
+motilla del palancar||49477,38015
+puebla de la calzada||48159,38256
+constanti||50337,37436
+cabeza del buey||48550,38317
+los silos||45329,41777
+los gabatos||49722,38702
+taradell||50635,37168
+guadassuar||49867,38151
+nueva carteya||48759,38718
+usurbil||49431,36642
+navarcles||50529,37214
+begues||50537,37370
+umbrete||48289,38794
+carral||47679,36658
+medina de pomar||49031,36772
+fuente el saz||49025,37628
+mazaricos||47508,36768
+campanario||48440,38266
+mugardos||47707,36569
+ayora||49707,38197
+meano||47561,36954
+nuevo baztan||49100,37724
+ribadavia||47738,37014
+cullar vega||48980,38870
+peal de becerro||49133,38603
+enguera||49809,38225
+bunyola||50750,37968
+villanueva del ariscal||48294,38785
+la vall dhebron||50597,37334
+agaete||45639,41861
+penafiel||48857,37270
+fuente obejuna||48495,38479
+pereiro de aguiar||47833,36992
+villamuriel de cerrato||48746,37141
+san ildefonso||48887,37529
+la guancha||45375,41775
+mugia||47439,36705
+pozo alcon||49185,38678
+aceuchal||48198,38344
+cuntis||47622,36884
+allariz||47833,37050
+can pastilla||50755,38026
+casariche||48678,38821
+villa del prado||48804,37757
+vielha||50221,36858
+arafo||45438,41786
+argamasilla de calatrava||48868,38314
+otura||48991,38892
+agramunt||50305,37201
+ares||47710,36581
+torrejon de la calzada||48945,37786
+olias del rey||48893,37878
+el altet||49850,38476
+alcala del valle||48563,38956
+paterna de rivera||48371,39089
+turis||49806,38081
+lloseta||50796,37960
+benejuzar||49767,38546
+los villares||48939,38681
+gata de gorgos||50024,38298
+mondariz||47650,37035
+bonares||48144,38810
+deba||49347,36632
+beas de segura||49198,38484
+quintana de la serena||48424,38309
+alameda||48706,38850
+moral de calatrava||49006,38279
+buenavista del norte||45316,41775
+tinajo||46201,41557
+cardona||50466,37154
+guijuelo||48425,37655
+orgiva||49049,38957
+villanueva del rio y minas||48413,38694
+fregenal de la sierra||48152,38513
+talavera la real||48120,38262
+la campana||48493,38724
+capellades||50468,37297
+villafranca de los caballeros||49066,38064
+carnota||47475,36812
+miguel esteban||49146,38030
+angles||50732,37138
+mojacar||49486,38874
+fabero||48159,36833
+alcarras||50144,37283
+cacabelos||48132,36896
+montbau||50594,37332
+miraflores de la sierra||48955,37560
+boalo||48912,37597
+mino||47722,36612
+santa cristina daro||50833,37190
+moia||50583,37192
+navas de san juan||49079,38508
+sant pol de mar||50727,37270
+anover de tajo||48954,37862
+algarrobo||48878,39002
+vedra||47645,36829
+villanueva del trabuco||48795,38913
+candeleda||48544,37802
+medina de rioseco||48599,37165
+el burgo de osma||49149,37276
+castillo de locubin||48905,38739
+el molar||49006,37591
+pedrera||48641,38844
+camarma de esteruelas||49063,37658
+almenara||49940,37948
+sanguesa zangoza||49644,36906
+gojar||48998,38887
+illa de arousa||47535,36910
+alpicat||50154,37246
+dona mencia||48790,38730
+el coronil||48435,38895
+san juan de la rambla||45375,41769
+las navas del marques||48796,37638
+fisterra||47427,36781
+tossa de mar||50815,37227
+outeiro de rei||47885,36706
+valverde||45023,41954
+xeraco jaraco||49940,38206
+estacion de cartama||48718,39016
+llanca||50876,36986
+la cuesta||48900,37462
+alcoceber||50079,37767
+fonsagrada||48037,36698
+meis||47569,36934
+a rua||48027,36972
+guadalix de la sierra||48974,37572
+fuente de cantos||48250,38485
+artes||50543,37197
+alfacar||49009,38840
+barrio de la concepcion||49722,38713
+moncofa||49959,37927
+vilches||49025,38500
+benameji||48739,38830
+iznajar||48803,38833
+cervo||47942,36489
+derio||49200,36629
+alhendin||48987,38885
+villanueva de la torre||49084,37646
+chinchon||49049,37807
+mondonedo||47944,36593
+almensilla||48303,38815
+alba de tormes||48469,37556
+gironella||50522,37109
+piedrabuena||48840,38205
+pulianas||48998,38845
+caniles||49243,38771
+elexalde||49184,36587
+sant joan de labritja||50421,38190
+haria||46250,41530
+santa cruz de mudela||49037,38345
+vilafant||50816,37029
+siguenza||49266,37467
+mazo||45062,41701
+loeches||49052,37718
+lalcudia de crespins||49838,38230
+palomares del rio||48317,38811
+carino||47815,36462
+santisteban del puerto||49109,38485
+santa cruz de la zarza||49114,37865
+yepes||48993,37893
+la selva del camp||50316,37413
+mutriku||49337,36628
+valverde de la virgen||48421,36908
+casar de caceres||48217,38017
+lodosa||49423,36963
+castilblanco de los arroyos||48336,38687
+alaro||50776,37965
+marchamalo||49111,37615
+navalvillar de pela||48481,38184
+hornachuelos||48546,38632
+vallvidrera el tibidabo i les planes||50580,37338
+montalban de cordoba||48681,38721
+la robla||48436,36820
+norena||48415,36595
+esquivias||48954,37820
+la calzada de calatrava||48951,38324
+simancas||48659,37274
+becerril de la sierra||48892,37597
+madrigueras||49500,38134
+outeiro||47974,36690
+porreres||50839,38033
+agost||49823,38417
+portocolom||50905,38069
+orio||49410,36639
+touro||47692,36795
+museros||49903,38015
+villamayor||48418,37493
+torrelles de llobregat||50551,37363
+friol||47835,36733
+sollana||49894,38118
+mogente||49791,38262
+calanas||48089,38694
+bocairent||49829,38301
+berriz||49287,36682
+retamar||49357,38981
+el carpio||48751,38594
+san vicente de la barquera||48778,36598
+la pobla llarga||49870,38188
+roda de bara||50405,37424
+esporles||50716,37978
+los molinos||48868,37597
+mocejon||48912,37880
+la luisiana||48542,38739
+alcover||50325,37396
+vegadeo||48041,36566
+villanueva de algaidas||48764,38859
+ferreries||51114,37864
+adamuz||48744,38563
+monesterio||48259,38543
+casas ibanez||49593,38116
+borja||49574,37184
+vergel||50003,38273
+malpartida de caceres||48192,38058
+santa amalia||48330,38214
+chauchina||48952,38853
+iniesta||49514,38063
+magaluf||50704,38035
+alosno||48024,38731
+valdepenas de jaen||48940,38717
+elorz||49566,36846
+el saucejo||48584,38898
+borriol||49980,37843
+aielo de malferit||49838,38260
+tapia de casariego||48071,36527
+calamocha||49640,37522
+corgo||47936,36766
+teba||48634,38929
+ribadumia||47569,36928
+la roda de andalucia||48673,38852
+ses salines||50848,38097
+malpartida de plasencia||48321,37865
+zalamea de la serena||48428,38342
+morana||47616,36915
+bellpuig||50281,37261
+algaida||50804,38017
+astigarraga||49459,36638
+la herradura||48962,39015
+brena baja||45058,41694
+algarinejo||48845,38810
+la pola de gordon||48426,36799
+monterroso||47824,36824
+almogia||48739,38984
+beas||48113,38775
+villa de don fadrique||49106,37997
+sotillo de la adrada||48727,37752
+port dalcudia||50870,37915
+valencia de don juan||48467,37012
+santa marta||48159,38355
+moclin||48948,38805
+fuentes de ebro||49825,37303
+navahermosa||48758,37990
+librilla||49623,38613
+agurain salvatierra||49336,36801
+sabiote||49079,38548
+calera y chozas||48616,37900
+quiroga||47979,36943
+valleseco||45673,41879
+burguillos||48343,38719
+epila||49644,37271
+moraleja de enmedio||48928,37763
+soto del barco||48314,36542
+casarrubios del monte||48879,37790
+monserrat||49833,38087
+mollina||48706,38879
+villares de la reina||48431,37490
+los corrales||48615,38888
+coma ruga||50424,37426
+urduna orduna||49164,36747
+el franco||48093,36533
+mercadal||51137,37861
+dumbria||47469,36742
+sarinena||49956,37200
+arroyo de san servan||48207,38270
+cabrera de mar||50667,37302
+santillana||48859,36597
+casares||48532,39115
+dosrius||50671,37277
+torrelaguna||49018,37556
+frontera||44999,41970
+cajar||49008,38876
+autol||49443,37041
+sarria de ter||50787,37115
+mazagon||48104,38875
+eskoriatza||49298,36738
+villalonga||49942,38259
+els pallaresos||50353,37428
+peguera||50680,38025
+lopera||48829,38592
+munera||49311,38203
+begur||50894,37140
+porzuna||48846,38166
+flix||50153,37408
+altafulla||50381,37440
+arbo||47690,37078
+niebla||48145,38797
+villamalea||49560,38087
+fuente vaqueros||48949,38846
+cuevas de san marcos||48774,38830
+montemayor||48695,38697
+viator||49326,38961
+cobena||49028,37652
+miengo||48889,36582
+arjonilla||48859,38582
+finestrat||49941,38372
+cistierna||48576,36819
+elche de la sierra||49431,38413
+bellreguard||49954,38236
+huarte uharte||49558,36809
+valverde de leganes||48061,38335
+sils||50763,37193
+colunga||48536,36560
+alquerias del nino perdido||49964,37896
+lousame||47542,36834
+el tiemblo||48750,37707
+competa||48896,38981
+hervas||48370,37760
+cala dor||50899,38082
+arriate||48572,38992
+taboada||47827,36859
+salteras||48303,38776
+gilena||48635,38835
+espera||48387,38967
+villanueva de gallego||49771,37208
+villamediana de iregua||49328,36962
+villafranca de cordoba||48737,38586
+hornachos||48314,38377
+espejo||48735,38685
+la lantejuela||48549,38800
+cartes||48870,36621
+villamanrique de la condesa||48248,38838
+lanjaron||49033,38951
+campo real||49060,37737
+naquera||49884,37985
+bescano||50761,37134
+horcajo de santiago||49167,37915
+azagra||49472,37009
+hinojos||48228,38821
+villafranca del bierzo||48108,36894
+rus||49038,38556
+llosa de ranes||49851,38210
+mendavia||49389,36955
+tijola||49324,38802
+ampuero||49051,36614
+covelo||47681,37034
+els poblets||50006,38270
+numancia de la sagra||48930,37831
+cantalejo||48909,37398
+santa barbara||50137,37597
+penaflor||48515,38675
+dalias||49202,38985
+bera||49532,36638
+begonte||47865,36687
+canet den berenguer||49940,37972
+toreno||48191,36859
+rafal||49764,38536
+villanueva de alcardete||49163,37976
+artesa de segre||50291,37161
+el pardo||48952,37671
+tamarit de llitera tamarite de litera||50117,37171
+villaviciosa de cordoba||48606,38543
+aznalcazar||48264,38817
+barcarrota||48097,38391
+benitachell||50040,38313
+calanda||49935,37514
+villar del arzobispo||49773,37954
+paterna del campo||48222,38777
+herrera del duque||48597,38158
+castejon||49531,37058
+talarrubias||48546,38205
+breda||50711,37216
+sant joan de les abadesses||50635,37034
+biar||49788,38349
+trazo||47630,36739
+carinena||49660,37368
+sariegos||48435,36877
+villanueva del fresno||48009,38440
+zarza de alange||48273,38283
+yeste||49356,38443
+cortes de la frontera||48516,39056
+olmedo||48698,37387
+belalcazar||48565,38369
+alcorisa||49894,37532
+el rubio||48614,38799
+puebla de alfinden||49791,37259
+pradejon||49425,36996
+rincon de soto||49486,37034
+pliego||49582,38577
+almenar||50158,37198
+molina de aragon||49476,37550
+polan||48842,37935
+catoira||47577,36871
+zalamea la real||48150,38685
+a bana||47567,36759
+cantoria||49391,38800
+la antilla||47997,38851
+camponaraya||48148,36905
+cartelle||47758,37028
+albalat dels sorells||49903,38027
+cigales||48695,37212
+carracedelo||48130,36913
+benijofar||49795,38545
+belmez||48556,38479
+carbajosa de la sagrada||48430,37517
+fuente el fresno||48951,38136
+pastoriza||47648,36618
+albalat de la ribera||49894,38146
+albuixech||49912,38021
+hostalric||50731,37215
+coana||48124,36549
+graus||50094,37051
+villaescusa||48842,36759
+olite||49541,36942
+villasana de mena||49088,36707
+ribaforada||49580,37122
+villalba del alcor||48201,38784
+periana||48836,38948
+becerrea||48010,36800
+castellar de santisteban||49130,38483
+jamilena||48913,38662
+rodeiro||47790,36877
+illueca||49548,37294
+alhama de almeria||49286,38938
+villanueva de la reina||48912,38571
+celra||50801,37109
+galvez||48813,37966
+mallen||49606,37159
+villanueva del rosario||48787,38924
+chinchilla de monte aragon||49522,38246
+polop||49964,38352
+villavieja||49949,37912
+pedrajas de san esteban||48727,37367
+campdevanol||50602,37038
+olvega||49449,37204
+vallada||49808,38255
+alcolea del rio||48426,38708
+alfarras||50162,37190
+torrejoncillo||48204,37895
+noblejas||49044,37865
+murchante||49540,37110
+sierra de yeguas||48648,38880
+calaf||50420,37221
+vallehermosa||45204,41836
+la puebla de los infantes||48503,38650
+yunquera||48633,39016
+coles||47824,36972
+simat de la valldigna||49912,38206
+ribera del fresno||48267,38378
+collbato||50508,37282
+villarejo de orbigo||48360,36955
+cebolla||48730,37876
+casabermeja||48770,38960
+san esteban de gormaz||49110,37280
+luque||48811,38728
+altura||49856,37912
+tabernas||49336,38906
+robledo de chavela||48823,37676
+balsareny||50520,37173
+terradillos||48461,37552
+maceda||47875,37021
+fuensanta de martos||48914,38697
+colmenar||48796,38956
+cebreros||48760,37691
+utrillas||49765,37561
+castroverde||47965,36733
+agreda||49466,37176
+benalua de guadix||49121,38800
+torrejon de velasco||48951,37790
+selva||50806,37947
+puente nuevo||48002,36612
+los montesinos||49793,38563
+orellana la vieja||48463,38216
+abadin||47921,36605
+canete de las torres||48800,38620
+zamudio||49203,36636
+landa||49181,36599
+mesia||47704,36707
+badolatosa||48702,38816
+portas||47596,36902
+burguillos del cerro||48169,38439
+antas||49467,38838
+panton||47889,36928
+el bonillo||49294,38236
+beriain||49543,36846
+boboras||47738,36959
+losar de la vera||48443,37814
+sant salvador de guardiola||50491,37240
+baralla||47985,36786
+mentrida||48835,37771
+sant marti sarroca||50448,37350
+valdetorres de jarama||49025,37605
+benahadux||49317,38949
+urda||48968,38070
+lancara||47962,36796
+santa maria del paramo||48402,36989
+jarandilla de la vera||48428,37811
+cervera del rio alhama||49457,37120
+begijar||49019,38578
+ajalvir||49034,37664
+pegalajar||48986,38664
+puebla de guzman||47986,38708
+maside||47771,36968
+la alameda de la sagra||48947,37854
+torrenueva||49066,38346
+villarta de san juan||49049,38133
+castandiello||48363,36638
+canada rosal||48553,38714
+pantoja||48935,37842
+tanque||45324,41777
+duenas||48737,37168
+cambil||49010,38686
+corbera||49903,38164
+alcuescar||48270,38153
+mojados||48704,37333
+sineu||50836,37987
+casasimarro||49435,38087
+juneda||50229,37290
+pruna||48549,38933
+calatorao||49626,37300
+monistrol de montserrat||50514,37265
+santa olalla||48769,37849
+santa susanna||50755,37258
+setenil de las bodegas||48561,38970
+milagro||49509,37031
+villaconejos||49033,37821
+guejar sierra||49045,38867
+ibros||49027,38565
+barcena de cicero||49025,36584
+gador||49308,38939
+navalquejigo||48875,37637
+las tablas||48980,37674
+playa de las americas||45353,41873
+valdezorras||48354,38773
+torralba de calatrava||48958,38212
+saldana||48684,36926
+lo pagan||49781,38637
+alguaire||50162,37220
+sober||47893,36949
+san bartolome de la torre||48026,38768
+menasalbas||48810,37988
+yeles||48943,37814
+castell de ferro||49068,39018
+lestartit||50888,37102
+vitigudino||48213,37489
+cea||47781,36944
+gandesa||50122,37473
+guarroman||48976,38508
+riogordo||48807,38952
+ugena||48923,37801
+seva||50633,37182
+viso del marques||49010,38388
+pedrola||49663,37200
+zahinos||48068,38456
+castellar de la frontera||48485,39159
+navarres||49807,38181
+madronera||48401,38065
+gallur||49635,37171
+pedro abad||48762,38585
+nambroca||48904,37931
+cabrerizos||48442,37501
+cuarte de huerva||49741,37273
+odena||50458,37271
+port de soller||50749,37931
+benamocarra||48844,38996
+el perello||49923,38119
+colonia de sant jordi||50831,38104
+cadaques||50910,37014
+villarrubia||48639,38626
+valmojado||48863,37784
+benavides||48363,36932
+consell||50781,37978
+torrejon del rey||49074,37624
+recas||48891,37839
+cobisa||48882,37929
+cubas||48935,37789
+lama||47657,36972
+puebla de sancho perez||48222,38431
+carcabuey||48813,38768
+villarrubia de santiago||49064,37863
+el viso||48625,38402
+sahagun||48603,36983
+humilladero||48694,38883
+los molares||48412,38868
+oropesa||48563,37888
+andosilla||49535,36979
+fuenmayor||49288,36946
+ossa de montiel||49237,38231
+cella||49642,37693
+subirats||50509,37345
+villamayor de gallego||49785,37239
+morella||49973,37632
+martin de la jara||48621,38885
+villafranca||49515,37017
+alfara del patriarca||49894,38021
+oion oyon||49323,36932
+fasnia||45434,41818
+brihuega||49203,37581
+anna||49820,38211
+salar||48871,38871
+villamayor de santiago||49188,37955
+lachar||48935,38855
+formentera de segura||49793,38543
+pozuelo de calatrava||48935,38366
+santa oliva||50431,37399
+los navalmorales||48710,37957
+orgaz||48923,37985
+avion||47708,36978
+monterrubio de la serena||48487,38364
+palazuelos de eresma||48872,37518
+banos de la encina||48951,38512
+los navalucillos||48711,37978
+turre||49474,38870
+fuente alamo||49602,38327
+faura||49931,37960
+huesa||49145,38656
+moraleda de zafayona||48899,38865
+los gigantes||45322,41816
+llombai||49843,38116
+torre baro||50604,37325
+torreblascopedro||48990,38574
+serranillos del valle||48922,37785
+petra||50865,37998
+molvizar||48998,38997
+camarena||48856,37824
+cruce de arinaga||45714,41932
+escalona||48776,37797
+valdelacalzada||48139,38257
+zujar||49211,38734
+cervera de pisuerga||48751,36795
+marinaleda||48622,38794
+santovenia de pisuerga||48697,37236
+pozo canada||49518,38288
+sorbas||49410,38889
+torre de la horadada||49789,38619
+carrion de calatrava||48940,38211
+el provencio||49285,38083
+nava de la asuncion||48753,37435
+falset||50228,37439
+la puerta de segura||49239,38448
+carcastillo||49599,36980
+sant francesc de formentera||50397,38323
+sencelles||50805,37986
+balazote||49402,38259
+arroyo del ojanco||49196,38460
+fuentes de leon||48184,38549
+quart donyar||50789,37144
+tijarafe||45014,41672
+montejicar||49026,38723
+vega de espinareda||48152,36849
+lerma||48956,37112
+albelda de iregua||49313,36987
+el cerro de andevalo||48073,38666
+marcilla||49517,36999
+ardales||48654,38965
+dos torres||48639,38414
+berlanga||48384,38473
+ricla||49610,37306
+mondejar||49137,37741
+portillo||48725,37316
+velez de benaudalla||49024,38981
+chella||49817,38203
+lillo||49082,37958
+chilches||49948,37937
+sant joan les fonts||50698,37042
+arboleas||49424,38801
+torre del bierzo||48231,36893
+lobon||48160,38272
+toen||47790,37003
+cabanes||50012,37801
+solana de los barros||48184,38316
+falces||49502,36976
+villanueva de la fuente||49251,38327
+godelleta||49810,38069
+borox||48962,37833
+montuiri||50828,38014
+linyola||50255,37234
+carrizo de la ribera||48381,36902
+puente la reina||49496,36869
+vinalesa||49898,38027
+boecillo||48695,37293
+pedrezuela||49000,37587
+genoves||49869,38222
+valverde del fresno||48089,37777
+villafranca del cid||49928,37702
+maria de huerva||49723,37293
+almedinilla||48864,38770
+frigiliana||48918,38997
+gualchos||49058,39012
+nogueira de ramuin||47847,36965
+puente viesgo||48898,36631
+fustinana||49587,37114
+aldeanueva de ebro||49476,37036
+castril||49228,38645
+ugijar||49151,38937
+las mesas||49232,38079
+lucena del puerto||48131,38817
+baro de viver||50611,37328
+cabezon||48710,37221
+villasequilla de yepes||48964,37903
+getaria||49388,36629
+quatretonda||49889,38236
+la garrovilla||48201,38247
+caparroso||49542,36994
+vilafranca de bonany||50858,38014
+campanet||50824,37939
+llutxent||49903,38242
+lobios||47908,36969
+creixell||50400,37431
+manuel||49864,38200
+higuera la real||48142,38523
+carbonero el mayor||48815,37447
+carranque||48916,37796
+casarabonela||48655,38997
+catadau||49843,38122
+mequinensa mequinenza||50084,37355
+granja de torrehermosa||48449,38461
+santa cruz||49706,38565
+boimorto||47741,36745
+yuncler||48917,37843
+perales de tajuna||49069,37774
+san mateo de gallego||49787,37185
+lampolla||50197,37562
+monfero||47773,36618
+herrera de pisuerga||48797,36898
+encinas reales||48753,38827
+comillas||48808,36598
+jalon||49997,38310
+san cristobal de segovia||48868,37510
+pedralba||49801,38003
+valtierra||49546,37048
+camprodon||50657,37005
+padrenda||47736,37072
+almudevar||49838,37106
+seron||49303,38803
+ontur||49584,38355
+velada||48618,37866
+el hoyo de pinares||48771,37676
+deifontes||49001,38809
+villahermosa||49203,38307
+cesuras||47722,36679
+yunquera de henares||49122,37584
+echarri aranaz||49426,36780
+el barco de avila||48466,37728
+finana||49211,38863
+manzanilla||48213,38787
+funes||49500,37003
+castilleja de guzman||48318,38780
+navacerrada||48884,37592
+bunuel||49599,37129
+rafelguaraf||49873,38200
+zaratan||48671,37249
+puntallana||45074,41661
+jabalquinto||48965,38566
+garrovillas||48180,37963
+santa cruz del retamar||48822,37815
+monreal del campo||49623,37571
+casinos||49806,37966
+arguedas||49556,37055
+canoves i samalus||50653,37240
+pina de ebro||49852,37312
+a pobra do brollon||47947,36913
+el pla de santa maria||50359,37358
+bienvenida||48278,38467
+pinseque||49694,37220
+pals||50874,37133
+ponts||50329,37153
+sopuerta||49124,36645
+belmonte||49249,38018
+tielmes||49079,37768
+la lastrilla||48860,37504
+medellin||48345,38231
+villatobas||49077,37893
+paradela||47898,36833
+cortes de baza||49230,38694
+san leonardo de yague||49148,37185
+amoeiro||47792,36965
+agullent||49848,38281
+aldeanueva de la vera||48416,37812
+carrion de los condes||48722,36994
+piles||49963,38239
+ojen||48651,39074
+valdilecha||49083,37751
+navas del rey||48819,37718
+sant josep de sa talaia||50360,38246
+murgia||49217,36761
+tejeda||45662,41894
+serra||49880,37972
+barlovento||45055,41632
+la romana||49750,38443
+espiel||48606,38502
+la guardia||49034,37935
+alpera||49658,38233
+montealegre del castillo||49631,38293
+sobrado||47770,36730
+el toro||50690,38044
+almorox||48780,37773
+zurgena||49433,38804
+o incio||47958,36884
+la coronada||48425,38246
+bande||47785,37110
+aiguafreda||50625,37208
+avellaneda||49122,36658
+castello de rugat||49898,38260
+minglanilla||49556,38027
+cazalla||49537,38696
+bonar||48521,36795
+la guardia de jaen||48974,38663
+cadrete||49733,37287
+can peguera||50602,37332
+ramales de la victoria||49037,36647
+benamaurel||49249,38711
+alberite||49323,36969
+villablanca||47960,38818
+carrion de los cespedes||48242,38794
+santa marina del rey||48372,36929
+villar del rey||48098,38170
+benahavis||48598,39088
+paredes de nava||48697,37064
+santo tome||49139,38563
+aitona||50130,37314
+busot||49884,38402
+torrefarrera||50169,37244
+albaida del aljarafe||48287,38775
+la cabrera||48996,37543
+la adrada||48712,37749
+olivella||50505,37376
+bellvis||50227,37244
+carrena||48654,36624
+tolox||48637,39032
+lezama||49174,36734
+noja||49021,36558
+cualedro||47890,37126
+guadalupe||48521,38056
+alozaina||48651,39018
+roa||48909,37235
+aranga||47773,36656
+daimus||49958,38230
+canillas de aceituno||48866,38967
+cabra del santo cristo||49087,38677
+valencia del ventoso||48204,38479
+polinya de xuquer||49898,38146
+benasque||50145,36894
+navalcan||48588,37834
+dosbarrios||49032,37901
+pola de allande||48161,36641
+siruela||48597,38226
+purullena||49114,38812
+besalu||50750,37047
+valdeolmos||49041,37626
+logrosan||48474,38097
+la codosera||48007,38143
+tembleque||49027,37968
+fitero||49484,37100
+cabezuela del valle||48387,37788
+portonovo||47548,36974
+pelayos de la presa||48796,37727
+gurb||50621,37139
+hermigua||45225,41840
+vilablareix||50770,37138
+pobra de trives||47985,36995
+cadreita||49532,37041
+segura de leon||48190,38532
+aoiz||49619,36826
+daroca||49607,37450
+torremegia||48229,38293
+ajofrin||48894,37963
+zafarraya||48849,38932
+el carpio de tajo||48763,37899
+baga||50517,37027
+castellar de santiago||49090,38382
+idiazabal||49380,36740
+salvaleon||48115,38392
+villanueva de la vera||48483,37811
+santa maria de corco||50657,37109
+portillo de toledo||48826,37835
+higuera de vargas||48062,38415
+villanueva de la jara||49463,38063
+albalate del arzobispo||49858,37448
+boal||48107,36580
+noalejo||48984,38738
+grazalema||48509,39006
+morales del vino||48408,37327
+gerindote||48805,37870
+escacena del campo||48225,38781
+el toboso||49167,38034
+casarrubuelos||48936,37796
+villarrasa||48165,38788
+la font de la figuera||49755,38289
+la gineta||49446,38177
+piedralaves||48694,37743
+quijorna||48873,37702
+villadecanes||48122,36904
+navaconcejo||48380,37794
+maria de la salut||50854,37980
+gilet||49912,37972
+navaluenga||48692,37708
+granja de rocamora||49752,38519
+orcera||49260,38461
+sant pere de riudebitlles||50472,37326
+algorfa||49779,38542
+barraco||48710,37685
+nava del rey||48589,37371
+ezcaray||49163,37000
+belorado||49114,36964
+orba||49983,38296
+brozas||48117,37998
+la pueblanueva||48700,37890
+fuente de piedra||48686,38876
+madrigalejo||48437,38168
+canena||49032,38555
+avinyo||50547,37173
+orkoien||49526,36812
+hondon de las nieves||49763,38464
+batea||50086,37458
+campillo de arenas||48990,38729
+monda||48658,39051
+valderrobres||50043,37540
+san justo de la vega||48328,36950
+ceclavin||48119,37922
+huete||49253,37805
+rios||47977,37131
+sort||50314,36967
+salas de los infantes||49087,37113
+campo de caso||48515,36675
+cedillo del condado||48911,37817
+canete la real||48604,38940
+guaro||48657,39042
+alajero||45211,41873
+campos del rio||49624,38559
+puente de genave||49221,38447
+fornelos de montes||47652,36994
+arbeca||50257,37292
+ateca||49502,37370
+almargen||48605,38922
+riaza||49034,37390
+villalon de campos||48602,37084
+muros de nalon||48305,36538
+velez blanco||49418,38681
+alcoletge||50193,37253
+coca||48744,37412
+dozon||47773,36903
+cuevas del campo||49186,38711
+almoharin||48321,38155
+cobeja||48929,37850
+valderas||48488,37092
+santa eugenia de berga||50634,37159
+mayorga||48538,37059
+ribes de freser||50602,37008
+castrelo de mino||47748,37015
+monturque||48727,38758
+real de montroi||49833,38098
+llubi||50835,37967
+galisteo||48259,37866
+covaleda||49199,37146
+arriba||48462,36548
+la plaza||48306,36683
+carcer||49843,38194
+cifuentes||49272,37571
+aldea del rey||48933,38311
+brea de aragon||49555,37299
+quinto||49862,37336
+cenicero||49266,36941
+benimodo||49854,38141
+alange||48265,38295
+quel||49430,37036
+lumbrales||48133,37517
+puebla de obando||48159,38155
+montanchez||48292,38137
+guadahortuna||49056,38729
+la pobla de claramunt||50466,37288
+montizon||49138,38452
+el varadero||49022,39018
+las rosas||45374,41888
+la torrecilla||49520,38705
+maella||50039,37447
+barrax||49388,38201
+usagre||48287,38449
+el viso de san juan||48912,37807
+banos de molgas||47869,37031
+selaya||48943,36664
+granen||49897,37144
+aldea del fresno||48832,37740
+chucena||48224,38796
+benzu||48508,39297
+san roman||48038,36795
+chelva||49723,37949
+el bosque||48471,39007
+talamanca de jarama||49025,37587
+yatova||49778,38081
+torres de segre||50143,37295
+luzmela||48831,36632
+vilaflor||45379,41844
+alconchel||48036,38390
+arquillos||49048,38509
+arenas del rey||48918,38938
+oimbra||47924,37164
+chozas de abajo||48420,36932
+benisano||49843,37997
+espinosa de los monteros||49013,36715
+ontigola||49008,37856
+cilleros||48113,37816
+muinos||47785,37138
+larraga||49486,36912
+xeresa||49940,38212
+beneixama||49787,38325
+fines||49373,38797
+bimenes||48458,36624
+san juan de moro||49962,37836
+el gastor||48521,38973
+guevejar||49001,38833
+sant joan de mediona||50448,37316
+fuentealbilla||49569,38122
+cijuela||48941,38854
+corcubion||47447,36766
+melgar de fernamental||48821,36970
+aldeamayor de san martin||48711,37303
+garafia||45019,41635
+fuenlabrada de los montes||48629,38170
+san antolin||48091,36730
+soto de la vega||48366,36997
+hijar||49875,37428
+sadaba||49647,37016
+ledana||49528,38087
+chozas de canales||48877,37822
+valdefresno||48474,36898
+valldemossa||50728,37963
+socovos||49449,38455
+almachar||48829,38989
+benifairo de les valls||49926,37954
+villadiego||48886,36928
+arenas de iguna||48876,36675
+villamanta||48859,37749
+sierra de fuentes||48258,38060
+fuencaliente de la palma||45043,41738
+aliseda||48141,38066
+palmeira||47514,36903
+mundaka||49250,36589
+bareyo||49000,36567
+real de gandia||49947,38236
+o paramo||47972,36764
+salvatierra de los barros||48143,38399
+higuera de arjona||48891,38583
+cuevas de vinroma||50034,37745
+oliva de merida||48299,38293
+el burgo de ebro||49794,37281
+ambia||47851,37045
+seros||50116,37320
+fuentesauco||48473,37408
+valdeganga||49534,38170
+mediona||50448,37316
+arcos de jalon||49368,37413
+oliana||50365,37096
+samos||47965,36847
+cuevas del becerro||48599,38966
+belmez de la moraleda||49061,38670
+molledo||48877,36688
+sobradelo||47560,36903
+favara||49921,38176
+alfajarin||49805,37266
+ledesma||48333,37460
+horche||49150,37653
+artana||49928,37897
+gaucin||48523,39090
+mansilla de las mulas||48495,36934
+rosal de la frontera||47995,38584
+moraira||50037,38329
+cobatillas||49701,38553
+les borges del camp||50282,37431
+la victoria||48652,38685
+villar del olmo||49102,37736
+chapineria||48831,37720
+quintanar de la sierra||49156,37128
+pozohondo||49469,38317
+puente de domingo florez||48105,36967
+castropodame||48203,36904
+vallgorguina||50697,37253
+la iruela||49168,38601
+fornells de la selva||50780,37147
+serradilla||48294,37920
+chirivel||49370,38715
+camunas||49040,38065
+laujar de andarax||49197,38925
+castro caldelas||47937,36982
+buitrago del lozoya||48991,37496
+cuadros||48434,36854
+berriobeiti||49528,36802
+bellver de cerdanya||50495,36984
+lerin||49452,36940
+la alberca de zancara||49308,38033
+madrigal de las altas torres||48611,37460
+les planes dhostoles||50706,37101
+rairiz de veiga||47824,37090
+la albuera||48105,38319
+vilaion||48137,36574
+viana de cega||48680,37297
+chiloeches||49122,37650
+frailes||48934,38753
+gata||48168,37772
+cardena||48799,38477
+combarro||47582,36960
+beniparrell||49884,38081
+zorita||48417,38116
+montaberner||49862,38257
+sisante||49388,38071
+meira||47974,36664
+belvis de la jara||48625,37946
+segura de la sierra||49263,38468
+laza||47927,37099
+riudellots de la selva||50779,37162
+montroy||49829,38098
+sarreaus||47888,37089
+cabanas de la sagra||48904,37856
+uceda||49039,37552
+alcaraz||49308,38337
+ea||49282,36600
+trasmiras||47884,37112
+torres||49025,38648
+villaturiel||48476,36927
+zarza de granadilla||48320,37772
+gurrea de gallego||49788,37116
+guadamur||48848,37926
+el rompido||48022,38847
+huerta de valdecarabanos||48996,37907
+bustarviejo||48970,37545
+jacarilla||49759,38551
+fresno de torote||49053,37643
+ranon||48315,36534
+madrigal de la vera||48509,37804
+zaidin||50073,37269
+alcantara||48088,37960
+olazagutia||49390,36792
+pedroche||48677,38421
+villacarriedo||48942,36658
+burguillos de toledo||48891,37932
+riola||49907,38146
+penagos||48941,36611
+campillo de altobuey||49500,38003
+minaya||49355,38121
+huetor santillan||49023,38846
+navalagamella||48855,37687
+axpe de busturia||49251,36599
+banos de rio tobia||49233,36996
+alcaucin||48857,38957
+lezuza||49346,38236
+villanueva de tapia||48796,38859
+chilluevar||49158,38573
+riotorto||47991,36612
+villalba de los barros||48192,38356
+coiros||47731,36650
+montiel||49204,38326
+lubrin||49426,38848
+alaejos||48551,37379
+torreorgaz||48264,38081
+abenojar||48790,38261
+valdestillas||48675,37316
+taboadela||47826,37031
+la torre de esteban hambran||48829,37796
+miramar||49961,38236
+sacedon||49241,37683
+fuentiduena de tajo||49123,37816
+villaralbo||48421,37311
+villanueva del duque||48611,38437
+navia de suarna||48056,36758
+magan||48908,37872
+almoines||49950,38238
+calig||50099,37690
+benaojan||48541,39020
+villafames||49986,37816
+puntagorda||45006,41648
+dilar||49000,38898
+casas de don pedro||48519,38179
+congosto||48189,36890
+palma de gandia||49939,38244
+nerpio||49361,38521
+honrubia||49366,37998
+mendaro||49337,36649
+pinofranqueado||48241,37748
+zaratamo||49204,36662
+pradoluengo||49110,37000
+san cristobal de entrevinas||48435,37105
+artajona||49510,36901
+algar||48429,39042
+rabade||47884,36700
+alcolea de calatrava||48857,38223
+el castillo de las guardas||48246,38681
+iguena||48256,36848
+campillo de llerena||48380,38395
+bustillo del paramo||48391,36956
+canamero||48503,38082
+asco||50157,37425
+barxeta||49884,38212
+villacastin||48774,37574
+puebla de sanabria||48157,37102
+villalpando||48497,37172
+lagartera||48555,37892
+binaced||50056,37187
+carballeda de avia||47732,37001
+villaseca de la sagra||48921,37872
+castillejar||49267,38672
+purchena||49344,38802
+vinuela||48850,38971
+velilla del rio carrion||48654,36811
+rascafria||48923,37528
+soses||50134,37296
+araia||49357,36785
+ahigal||48281,37789
+montemolin||48278,38520
+barruelo de santullan||48809,36780
+polopos||49084,38994
+valdefuentes||48299,38120
+zahara||48502,38978
+albaladejo||49220,38354
+melon||47718,37024
+canjayar||49239,38920
+belchite||49791,37380
+onzonilla||48450,36925
+la granada||50478,37353
+artenara||45654,41886
+palenciana||48727,38836
+maria||49399,38675
+lietor||49457,38381
+carrizosa||49169,38274
+sabero||48570,36807
+cenlle||47753,36994
+cabeza la vaca||48218,38543
+benamargosa||48835,38980
+guijo de galisteo||48219,37824
+vilasantar||47744,36718
+peraleda de la mata||48483,37911
+lucena del cid||49921,37810
+colomera||48968,38793
+la roca de la sierra||48142,38179
+jerica||49843,37888
+santa pau||50714,37068
+villar de rena||48386,38191
+nunomoral||48265,37710
+albesa||50183,37214
+beniarbeig||49999,38281
+vallfogona de balaguer||50226,37214
+fuentes de onoro||48108,37643
+fermoselle||48223,37376
+masalaves||49855,38166
+eller||50498,36966
+cerdido||47778,36508
+traiguera||50081,37667
+les cases dalcanar||50147,37656
+trabada||48001,36575
+piornal||48376,37815
+quismondo||48799,37820
+macotera||48532,37555
+esparragalejo||48212,38238
+alfamen||49654,37330
+anora||48639,38426
+tibi||49840,38385
+puigpunyent||50702,37993
+pola de somiedo||48262,36710
+cadiar||49117,38942
+ataun||49395,36743
+villamanrique||49167,38380
+doneztebe||49537,36694
+riopar||49319,38396
+albudeite||49615,38563
+darro||49085,38801
+ainsa||50039,36966
+camp de mar||50673,38025
+antella||49836,38189
+laguardia||49282,36913
+jimena||49034,38629
+benferri||49733,38523
+matallana de torio||48467,36796
+venta del moro||49625,38045
+alforja||50271,37415
+ricote||49621,38519
+navas del madrono||48152,37994
+carabana||49101,37766
+daya nueva||49789,38533
+aldeadavila de la ribera||48162,37412
+limpias||49051,36606
+zarza la mayor||48094,37903
+potes||48717,36686
+abla||49228,38873
+barzana||48341,36685
+el puente del arzobispo||48563,37930
+cuevas bajas||48754,38841
+rueda||48623,37340
+campaspero||48834,37311
+valle de la serena||48389,38321
+chimeneas||48939,38877
+montalban||49777,37554
+torres de berrellen||49704,37212
+mora de rubielos||49791,37767
+ullastrell||50543,37298
+termens||50213,37227
+lanaja||49908,37207
+obejo||48667,38526
+marines||49852,37951
+comares||48820,38975
+lalqueria de la comtessa||49958,38242
+adzaneta||49953,37779
+el torrico altorricon||50115,37195
+istan||48625,39068
+benirredra||49949,38230
+casavieja||48676,37755
+escalonilla||48791,37885
+bolbaite||49813,38196
+alcaracejos||48620,38437
+cazalegas||48701,37854
+golmes||50259,37258
+los santos de la humosa||49096,37676
+alguena||49721,38453
+lominchar||48898,37825
+la fuente de san esteban||48262,37566
+ona||49052,36846
+valdepolo||48549,36905
+sant esteve den bas||50682,37078
+villanueva de san juan||48562,38906
+la haba||48389,38247
+burujon||48806,37894
+moeche||47773,36535
+san juan de la arena||48313,36532
+viver||49833,37888
+mas de las matas||49933,37554
+yerri||49462,36858
+navas de oro||48767,37420
+lumbier||49637,36876
+bordils||50809,37105
+la parra||48160,38388
+beniarjo||49948,38242
+las ventas de retamosa||48857,37802
+cubillos del sil||48177,36887
+majadas||48404,37879
+baltanas||48820,37145
+barx||49917,38212
+salinas||49747,38389
+santa eugenia||50789,37994
+alfarnate||48817,38925
+vallmoll||50347,37403
+coripe||48489,38932
+campotejar||48995,38755
+la pobla de mafumet||50338,37425
+verea||47778,37082
+montesa||49819,38236
+portbou||50877,36962
+somozas||47796,36541
+villaralto||48616,38414
+medina de las torres||48222,38455
+landete||49620,37894
+san miguel de meruelo||49003,36569
+batres||48910,37782
+alcala del jucar||49603,38149
+olesa de bonesvalls||50514,37362
+rafelcofer||49953,38242
+quartell||49927,37953
+pulgar||48847,37969
+fontanar||49119,37594
+los martinez||49700,38637
+albocasser||50009,37731
+casatejada||48422,37899
+villoria||48507,37495
+valenzuela||48828,38652
+ventas con pena aguilera||48825,37999
+benalua de las villas||48977,38774
+torrecampo||48704,38408
+duruelo de la sierra||49186,37139
+feria||48177,38392
+belver de cinca||50050,37236
+alcantera de xuquer||49847,38194
+argonos||49031,36571
+penalsordo||48579,38282
+abrucena||49223,38877
+el ronquillo||48284,38669
+rosalejo||48637,38061
+gatika||49202,36607
+valverde de jucar||49383,37960
+camporrobles||49611,37985
+asteasu||49417,36671
+jadraque||49188,37520
+alfarp||49847,38116
+galar||49528,36835
+sariego||48463,36593
+el casar de escalona||48743,37841
+sayalonga||48885,38993
+sesma||49421,36943
+villanubla||48655,37234
+santibanez de la pena||48686,36817
+morata de jalon||49590,37318
+mirandilla||48253,38217
+bastida labastida||49223,36900
+sepulveda||48960,37383
+sartaguda||49429,36978
+golmayo||49299,37209
+legorreta||49403,36713
+vilaxoan||47557,36903
+san amaro||47757,36982
+trillo||49280,37602
+higueruela||49599,38231
+entrimo||47745,37147
+cuerva||48830,37980
+santiurde de toranzo||48906,36654
+vallbona||50607,37321
+trujillanos||48262,38235
+soneja||49884,37924
+mahora||49519,38140
+ador||49938,38247
+villagonzalo||48279,38267
+atzeneta dalbaida||49861,38277
+palacios del sil||48213,36792
+laguna de negrillos||48428,37032
+beniarres||49895,38282
+orce||49312,38671
+galende||48149,37083
+casalarreina||49192,36916
+algamitas||48570,38918
+torre de juan abad||49150,38366
+rioja||49316,38942
+mazarambroz||48883,37969
+riolobos||48249,37887
+moraleja del vino||48429,37321
+benassal||49961,37721
+ourol||47885,36794
+almendral||48105,38355
+zarzalejo||48838,37658
+oltza||49509,36802
+mataporquera||48844,36792
+casas de juan nunez||49567,38181
+castellvi de rosanes||50528,37326
+ribesalbes||49926,37852
+casas de fernando alonso||49354,38092
+ayegui||49434,36875
+san lorenzo de la parrilla||49344,37912
+cheles||47977,38392
+anglesola||50301,37250
+jerte||48403,37777
+paymogo||47960,38664
+santa maria la real de nieva||48776,37467
+sasamon||48877,36965
+sumacarcer||49824,38182
+bermillo de sayago||48302,37357
+zahara de los atunes||48376,39222
+miralcamp||50244,37269
+almaraz||48423,37925
+cozar||49147,38338
+humanes||49124,37557
+rosell||50061,37633
+orcheta||49927,38373
+ariza||49430,37377
+valdetorres||48315,38248
+montillana||48980,38748
+alcalali||49989,38307
+cantimpalos||48844,37465
+santa elena de jamuz||48365,37024
+los arcos||49391,36907
+esgos||47862,37000
+el vellon||49006,37579
+el pedernoso||49237,38044
+sastago||49903,37374
+hazas de cesto||49003,36594
+folgoso de la ribera||48244,36879
+luintra||47854,36968
+san asensio||49236,36935
+sallent de gallego||49907,36832
+fuente de pedro naharro||49164,37885
+tornavacas||48420,37765
+ibeas de juarros||49018,36998
+san pedro||49394,38280
+rotova||49928,38242
+alfarrasi||49861,38254
+mejorada||48643,37854
+canaveral||48225,37933
+puebla de alcocer||48540,38223
+degana||48175,36768
+llauri||49908,38165
+lecinena||49830,37197
+casar de palomero||48262,37751
+corral de calatrava||48866,38269
+islantilla||47990,38851
+penas de san pedro||49443,38315
+san martin de elines||48925,36810
+caminomorisco||48253,37739
+corte de peleas||48147,38316
+alcolea de cinca||50033,37226
+bonete||49625,38264
+agulo||45223,41834
+villamanan||48449,37001
+valdecaballeros||48558,38131
+santibanez de vidriales||48329,37094
+entrena||49297,36976
+pedro bernardo||48636,37770
+puebla de don rodrigo||48717,38187
+jayena||48938,38941
+quero||49098,38035
+tora de riubregos||50389,37190
+ainzon||49578,37190
+fonollosa||50464,37210
+sinarcas||49657,37954
+chiclana de segura||49155,38463
+la fuliola||50283,37229
+sagaro||50848,37199
+pinos genil||49027,38866
+hueneja||49180,38862
+fuencaliente||48882,38151
+guadalcazar||48627,38658
+segura||49374,36742
+cruilles||50838,37140
+sorihuela del guadalimar||49152,38488
+siete aguas||49745,38051
+murillo de rio leza||49354,36971
+pedro martinez||49102,38748
+ayllon||49062,37338
+cantalapiedra||48560,37446
+huerta del rey||49070,37182
+castrocalbon||48338,37048
+fuerte del rey||48921,38617
+gelsa||49872,37342
+bellcaire durgell||50255,37215
+san carlos del valle||49100,38274
+santa cristina de la polvorosa||48413,37122
+tuejar||49713,37942
+san vicente de la sonsierra||49233,36910
+sant julia de cerdanyola||50526,37038
+costacabana||49339,38979
+mira||49602,37960
+letur||49416,38443
+cenizate||49542,38110
+grandas de salime||48090,36663
+valle de santa ana||48114,38443
+arenas||48877,38987
+belmonte de tajo||49073,37810
+torre de miguel sesmero||48112,38354
+turcia||48367,36921
+venturada||48995,37567
+el cotillo||46109,41677
+remolinos||49673,37182
+fabara||50047,37427
+olost||50582,37127
+calvos||47807,37141
+torrecillas de la tiesa||48405,38014
+astudillo||48807,37049
+albalate de cinca||50042,37224
+estremera||49139,37791
+burgohondo||48671,37707
+iznatoraf||49158,38517
+castanar de ibor||48495,37992
+navalmanzano||48818,37413
+gavarda||49847,38188
+loriguilla||49745,37972
+alhambra||49152,38254
+la secuita||50356,37417
+fuensaldana||48676,37231
+villabragima||48579,37188
+gradefes||48548,36887
+navalperal de pinares||48775,37642
+colmenar del arroyo||48834,37706
+bodonal de la sierra||48178,38521
+alia||48551,38057
+alar del rey||48802,36874
+fresno el viejo||48571,37420
+arroniz||49419,36901
+moclinejo||48818,39002
+castilblanco||48586,38116
+verges||50846,37098
+baltar||47857,37140
+villada||48620,37028
+estivella||49903,37960
+corbins||50194,37240
+zeanuri||49236,36707
+la pesga||48284,37739
+fonelas||49119,38780
+santa eulalia||49635,37651
+biota||49670,37024
+villardompardo||48889,38630
+garganta la olla||48395,37818
+villalpardo||49546,38051
+mombeltran||48606,37764
+molinicos||49378,38408
+turegano||48887,37435
+alhama de aragon||49474,37383
+muel||49699,37320
+quintanilla de onesimo||48788,37262
+la nava de santiago||48193,38195
+escatron||49910,37385
+coreses||48438,37290
+magallon||49595,37184
+bogarra||49385,38367
+ademuz||49643,37836
+villasabariego||48496,36922
+manzaneda||47991,37006
+la marina del prat vermell||50595,37367
+macastre||49782,38081
+torremocha||48285,38094
+figueruelas||49674,37209
+lloret de vistalegre||50826,37996
+calaceite||50052,37487
+serrada||48649,37324
+segurilla||48649,37849
+fresnedillas||48841,37681
+corullon||48106,36904
+villamanin||48429,36768
+olocau||49852,37966
+llers||50809,37011
+villagordo del jucar||49426,38110
+irura||49426,36682
+eljas||48098,37779
+blancos||47847,37123
+valverde de merida||48272,38250
+berriatua||49315,36624
+vilanova de bellpuig||50268,37266
+ruesga||48742,36796
+esparragosa de la serena||48443,38342
+brazatortas||48807,38340
+tous||49837,38168
+castellsera||50278,37215
+maguilla||48380,38443
+higuera de la serena||48405,38344
+galera||49291,38663
+alas i cerc||50421,36991
+pinar||49045,38768
+villagonzalo pedernales||48962,37009
+benavarri benabarre||50134,37082
+villafufre||48918,36644
+torre cardela||49068,38747
+punta de mujeres||46265,41530
+villanueva de duero||48648,37301
+castillo de bayuela||48698,37822
+ahillones||48375,38479
+garrafe de torio||48466,36846
+valderrueda||48626,36815
+los hinojosos||49215,38001
+escucha||49775,37568
+ayerbe||49809,37020
+morales de toro||48526,37294
+riudecols||50271,37430
+zagra||48842,38834
+berlanga de duero||49205,37321
+valdevimbre||48439,36964
+alcanices||48237,37234
+petin||48020,36979
+allo||49439,36909
+quart de les valls||49926,37954
+almoster||50309,37420
+montederramo||47916,37018
+la alberca||48302,37680
+llamas de la ribera||48382,36883
+arenas de san juan||49027,38140
+solorzano||49003,36599
+pastrana||49188,37706
+gergal||49294,38882
+villanueva de valdegovia||49139,36803
+aledo||49563,38646
+villarino de los aires||48203,37393
+la seca||48637,37340
+el robledo||48811,38140
+beas de granada||49033,38847
+torquemada||48800,37109
+sierra engarceran||49995,37760
+macher||46197,41593
+jerez del marquesado||49122,38859
+itrabo||48989,38992
+villanueva del campo||48498,37127
+castrocontrigo||48280,37053
+el real de san vicente||48697,37809
+albunuelas||48991,38948
+cordobilla de lacara||48212,38165
+tardienta||49851,37130
+sarrion||49774,37806
+hospital de orbigo||48365,36948
+llanera de ranes||49840,38220
+trespaderne||49058,36820
+carcar||49450,36974
+hondon de los frailes||49742,38476
+casas de benitez||49407,38087
+vilajuiga||50859,37000
+verdu||50317,37267
+castronuno||48538,37349
+otivar||48978,38987
+trijueque||49169,37576
+priego||49357,37694
+cantalpino||48519,37473
+esparragosa de lares||48536,38227
+igualeja||48577,39051
+freila||49192,38738
+calera de leon||48241,38538
+san enrique de guadiaro||48530,39164
+fonz||50072,37118
+retuerta de bullaque||48774,38052
+la pedraja de portillo||48709,37319
+grijota||48727,37102
+luceni||49656,37186
+santa maria dolo||50565,37171
+mendigorria||49490,36886
+villavieja de yeltes||48203,37538
+montemayor de pililla||48762,37305
+nonaspe||50069,37416
+senyera||49861,38194
+villadangos del paramo||48398,36928
+terrinches||49211,38357
+vimbodi||50292,37345
+matapozuelos||48669,37340
+fonfria||48294,37258
+corrales||48410,37360
+villar de olalla||49390,37852
+caseda||49620,36926
+la cumbre||48340,38073
+villatuerta||49447,36874
+candelario||48404,37724
+boquineni||49652,37178
+gor||49175,38794
+quentar||49037,38856
+vinuesa||49232,37155
+benidoleig||49992,38292
+solosancho||48638,37657
+becerril de campos||48711,37081
+ballobar||50053,37263
+figaro||50631,37226
+villaquejida||48445,37067
+carcaboso||48274,37840
+quintana del castillo||48320,36874
+maluenda||49551,37386
+santacara||49546,36984
+forua||49257,36618
+buger||50829,37945
+santa eufemia||48639,38360
+masdenverge||50147,37597
+illas||48340,36555
+san jose||49414,39006
+alcolea||49177,38932
+villagarcia de la torre||48310,38467
+linares de riofrio||48355,37645
+fortaleny||49917,38152
+toloriu||50452,36986
+albarracin||49599,37709
+lupion||49015,38574
+riofrio de aliste||48284,37190
+quer||49090,37637
+viladrau||50664,37179
+calvarrasa de abajo||48458,37512
+rotgla y corbera||49843,38216
+puerto lapice||49033,38102
+costitx||50819,37982
+polanco||48884,36598
+cortes de pallas||49741,38128
+castellnovo||49875,37906
+nombela||48749,37802
+babilafuente||48493,37501
+navaleno||49166,37182
+mozoncillo||48837,37439
+bujaraloz||49958,37309
+santa elena||49017,38452
+fontanars dels alforins||49781,38295
+riego de la vega||48339,36975
+miranda de arga||49492,36940
+torremayor||48184,38253
+santa maria de la alameda||48817,37641
+ruente||48814,36647
+abengibre||49574,38140
+villarramiel||48636,37106
+relleu||49913,38365
+samper de calanda||49892,37423
+tamames||48304,37618
+ulea||49631,38523
+montejaque||48542,39014
+villoruela||48502,37489
+jalance||49704,38146
+mancor de la vall||50798,37949
+soto y amio||48365,36830
+tejeda de tietar||48370,37851
+fuentepelayo||48840,37411
+echo||49792,36844
+perales del puerto||48144,37801
+arbizu||49434,36777
+pioz||49119,37690
+cabrillanes||48292,36763
+san martin de trevejo||48112,37781
+poblete||48894,38241
+agoncillo||49364,36954
+hoyos||48133,37796
+ginestar||50176,37477
+villamontan de la valduerna||48334,37006
+camarzana de tera||48326,37124
+villanueva de perales||48861,37732
+nalda||49309,36996
+algimia de alfara||49898,37948
+santas martas||48508,36960
+uleila del campo||49388,38859
+sevilleja de la jara||48621,38012
+puebla del principe||49187,38372
+encinedo||48168,37020
+cofrentes||49705,38136
+alborache||49787,38081
+traspinedo||48757,37280
+fondon||49206,38930
+vega de pas||48949,36685
+titulcia||49009,37809
+llera||48319,38414
+ayna||49421,38378
+villarquemado||49649,37670
+ulla||50863,37103
+muras||47854,36567
+rasines||49047,36629
+villagarcia del llano||49491,38104
+san cristobal de la polantera||48359,36975
+hoya gonzalo||49568,38233
+fontiveros||48621,37518
+algatocin||48535,39071
+nava de arevalo||48673,37501
+botarell||50275,37442
+tabara||48343,37187
+escanuela||48880,38616
+olaberria||49388,36735
+puebla de la reina||48305,38338
+villazala||48373,36986
+talavan||48255,37960
+parcent||49982,38309
+quiruelas de vidriales||48381,37115
+niguelas||49017,38931
+turleque||48996,38002
+fuentelapena||48505,37400
+fromista||48776,37022
+pelabravo||48450,37516
+carboneras de guadazaon||49500,37900
+palomares del campo||49278,37877
+albondon||49108,38983
+camarasa||50244,37168
+elciego||49273,36928
+potries||49946,38248
+abades||48814,37523
+mijares||48657,37750
+aldeacentenera||48436,38029
+almonacid de la sierra||49632,37346
+canet lo roig||50068,37657
+arino||49836,37481
+santibanez el bajo||48271,37794
+albala||48282,38126
+sant marti de centelles||50613,37209
+obanos||49504,36866
+boltana||50019,36955
+bascara||50808,37062
+huercanos||49251,36961
+chert xert||50044,37669
+casas del monte||48344,37784
+vilamalla||50825,37040
+otero de herreros||48831,37559
+luna||49741,37059
+escurial||48365,38158
+benilloba||49892,38325
+ausejo||49398,36993
+albelda||50128,37172
+santiago de calatrava||48841,38660
+langa de duero||49055,37267
+torre alhaquime||48546,38952
+palacios de la sierra||49131,37135
+petrola||49568,38280
+villabuena del puente||48498,37352
+cabezas rubias||48031,38669
+amieva||48590,36652
+aldeatejada||48419,37521
+cimanes del tejar||48387,36890
+canete||49542,37840
+lumpiaque||49638,37260
+san sebastian de los ballesteros||48660,38695
+tivenys||50142,37526
+rasquera||50167,37492
+petres||49917,37972
+cremenes||48571,36782
+villalbilla de burgos||48950,36991
+ohanes||49237,38910
+luyego||48269,36984
+aldeanueva del camino||48353,37764
+villamejil||48326,36911
+jarafuel||49702,38168
+alpuente||49718,37906
+arganza||48143,36881
+bugarra||49787,37997
+carmena||48777,37874
+alfondeguilla||49926,37918
+fuenteguinaldo||48146,37702
+navata||50795,37038
+eslida||49917,37900
+cogeces del monte||48801,37304
+albatana||49577,38371
+san esteban del valle||48616,37758
+uncastillo||49687,36987
+longares||49675,37344
+carratraca||48661,38974
+briones||49226,36917
+cati||50006,37686
+vega de infanzones||48463,36941
+laguna dalga||48402,36997
+burganes de valverde||48394,37151
+acedera||48452,38190
+priaranza del bierzo||48147,36930
+torrico||48548,37920
+villares de orbigo||48358,36946
+vilabertran||50828,37016
+benlloch||50008,37781
+valdemanco||48984,37540
+torrecaballeros||48882,37496
+trevelez||49093,38923
+casillas||48730,37739
+casas de haro||49369,38098
+sanchonuno||48804,37373
+deleitosa||48432,37987
+santa magdalena de pulpis||50084,37728
+lapuebla de labarca||49285,36936
+palomeque||48899,37814
+doninos de salamanca||48405,37507
+galapagos||49074,37605
+villarta||49542,38057
+estadilla||50068,37101
+aliaguilla||49632,37951
+taramundi||48025,36608
+zuheros||48801,38733
+villanueva de los castillejos||47975,38749
+iznate||48838,38998
+vallelado||48770,37343
+almonacid de zorita||49208,37738
+alcolea de tajo||48570,37927
+tornabous||50293,37233
+cazalilla||48921,38579
+villanueva de bogas||48984,37958
+lora de estepa||48659,38829
+alamedilla||49099,38720
+alquife||49135,38860
+quintela de leirado||47750,37069
+diezma||49074,38812
+fontellas||49562,37112
+valencia del mombuey||48022,38487
+castelseras||49959,37499
+ataquines||48666,37425
+fuente tojar||48848,38745
+barajas de melo||49190,37813
+ferez||49444,38449
+novallas||49528,37140
+benifallet||50144,37502
+berchules||49114,38931
+noez||48838,37952
+lucar||49326,38783
+vega de valcarce||48073,36873
+mestanza||48869,38369
+casas de ves||49630,38128
+os de balaguer||50200,37169
+totalan||48806,39005
+puebla del maestre||48310,38543
+albalat dels tarongers||49907,37966
+manganeses de la polvorosa||48404,37108
+planes||49905,38295
+barcena de pie de concha||48873,36697
+canillas de albaida||48893,38976
+bienservida||49275,38390
+miravet||50166,37478
+salorino||48053,38046
+villaumbrales||48718,37089
+torresandino||48914,37185
+caudete de las fuentes||49645,38017
+alborea||49616,38116
+aguaron||49647,37368
+alcublas||49806,37930
+san miguel del arroyo||48761,37329
+la granadella||50185,37363
+san pedro de merida||48282,38236
+san martin de pusa||48713,37936
+villar del buey||48281,37371
+valdeavero||49075,37628
+alcadozo||49450,38343
+proaza||48329,36649
+valenzuela de calatrava||48952,38271
+bedar||49450,38855
+hontoria del pinar||49122,37178
+estepar||48917,37018
+tinosillos||48687,37517
+castellote||49911,37566
+monfarracinos||48414,37288
+goizueta||49482,36680
+pollos||48576,37329
+olombrada||48844,37339
+castejon de sos||50137,36929
+albalate de zorita||49210,37746
+hinojosa de duero||48112,37497
+urunuela||49248,36955
+viznar||49013,38842
+valdemaqueda||48806,37672
+valdeobispo||48265,37828
+chulilla||49755,37985
+vilademuls||50802,37070
+vilabella||50369,37401
+santa maria del campo rus||49327,38017
+espeluy||48927,38562
+villapalacios||49268,38369
+valverde de llerena||48384,38496
+tales||49915,37877
+holguera||48236,37894
+agullana||50791,36974
+bot||50107,37489
+alconera||48204,38431
+fuentes de nava||48671,37091
+melida||49570,36987
+lecera||49802,37417
+puigpelat||50360,37390
+navalafuente||48980,37559
+sanchidrian||48727,37532
+escalante||49024,36578
+san emiliano||48333,36756
+caminreal||49632,37552
+illana||49192,37791
+cervia de ter||50808,37097
+les||50197,36817
+sobradiel||49712,37219
+paramo del sil||48198,36813
+alcanadre||49411,36970
+rabanales||48256,37218
+villanueva de las torres||49142,38728
+pozo de guadalajara||49116,37678
+ariany||50864,37984
+fuendejalon||49591,37211
+cantavieja||49887,37666
+aguilafuente||48858,37409
+manchita||48328,38284
+villar del pedroso||48557,37964
+albanchez||49394,38824
+murillo el fruto||49594,36974
+sorvilan||49092,38994
+aldea del cano||48245,38115
+san martin de montalban||48781,37966
+quesa||49794,38175
+escuzar||48955,38901
+valor||49144,38924
+saucedilla||48423,37911
+mirabel||48269,37908
+aldeire||49147,38867
+vilviestre del pinar||49145,37140
+bercianos del paramo||48414,36979
+santiuste de san juan bautista||48730,37435
+geldo||49870,37918
+alcoba||48756,38125
+fuenterrobles||49625,38009
+sos del rey catolico||49662,36935
+villarejo de fuentes||49251,37935
+cardenete||49532,37942
+molinaseca||48189,36920
+villalobon||48749,37110
+esplus||50077,37197
+aldeanueva de barbarroya||48605,37945
+navezuelas||48490,38035
+palomas||48296,38327
+valdealgorfa||49990,37496
+mosqueruela||49875,37727
+villamuelas||48963,37924
+jubrique||48551,39074
+santorcaz||49101,37686
+benaocaz||48494,39027
+paniza||49663,37388
+cogollos de guadix||49122,38845
+garriguella||50851,36993
+igea||49441,37096
+berbinzana||49491,36924
+villamiel de toledo||48854,37871
+roperuelos del paramo||48394,37033
+malpartida de la serena||48433,38334
+penalba||49989,37308
+gallegos del rio||48285,37221
+cabezuela||48908,37406
+valdeverdeja||48543,37932
+garlitos||48598,38261
+murtas||49136,38963
+castellnou de seana||50270,37253
+villargordo del cabriel||49602,38027
+belgida||49870,38271
+muniesa||49775,37480
+benuza||48136,36972
+sotoserrano||48324,37700
+cetina||49455,37385
+gestalgar||49769,38003
+chane||48770,37368
+hinojosas de calatrava||48850,38355
+mondariz balneario||47648,37037
+destriana||48307,36999
+valencia de las torres||48332,38430
+loranca de tajuna||49136,37697
+alcazaren||48702,37356
+higuera de calatrava||48845,38644
+casas de millan||48242,37924
+agres||49856,38295
+horcajo de las torres||48586,37469
+valverde de la vera||48473,37813
+taliga||48051,38386
+torrecilla de los angeles||48218,37768
+carboneros||48991,38492
+navamorcuende||48670,37801
+colera||50875,36970
+acebo||48134,37785
+villagaton||48288,36883
+dicastillo||49437,36898
+aguilar del rio alhama||49446,37136
+fornalutx||50761,37937
+almedina||49179,38352
+badaran||49219,36984
+montalbo||49258,37901
+villafranca de ebro||49819,37280
+carbajales de alba||48334,37251
+nogales||48125,38365
+fariza||48259,37339
+alcabon||48787,37857
+saceruela||48720,38238
+gavilanes||48652,37757
+alcubillas||49129,38306
+monzon de campos||48752,37078
+cardenadijo||48981,37008
+maello||48747,37563
+calzada de valdunciel||48416,37461
+alhabia||49282,38926
+topas||48435,37435
+matilla de los canos del rio||48349,37557
+osa de la vega||49233,37981
+manganeses de la lampreana||48414,37215
+alloza||49853,37504
+adsubia||49957,38272
+mas de barberans||50102,37591
+boceguillas||48989,37368
+santa maria del campo||48896,37072
+culla||49954,37736
+ampudia||48672,37153
+ventallo||50841,37066
+castejon de monegros||49933,37264
+valoria la buena||48742,37196
+medinaceli||49324,37429
+guijo de granadilla||48288,37788
+pozuelo||49416,38286
+montichelvo||49905,38257
+quintana y congosto||48323,37026
+puebla de lillo||48535,36742
+monterrubio de armuna||48432,37483
+azuara||49758,37397
+villaluenga de la vega||48676,36925
+sardon de duero||48768,37268
+calvarrasa de arriba||48447,37527
+magacela||48407,38255
+albarreal de tajo||48825,37895
+carcelen||49636,38181
+alcontar||49279,38806
+san vitero||48236,37205
+espinosa de henares||49147,37529
+aguaviva||49946,37558
+fuentespina||48976,37259
+torre de santa maria||48301,38127
+jorba||50430,37270
+villamanrique de tajo||49101,37834
+robres||49872,37171
+novillas||49613,37147
+rubielos de mora||49819,37789
+arcicollar||48857,37838
+casas del castanar||48360,37819
+picon||48872,38200
+pereruela||48367,37339
+camos||50767,37089
+ventas de huelma||48939,38899
+villalba de la sierra||49420,37773
+val de san lorenzo||48299,36965
+nivar||49006,38833
+villalba del rey||49267,37732
+bernardos||48791,37445
+villazanzo de valderaduey||48621,36921
+deia||50736,37949
+saelices||49221,37887
+cobreros||48139,37094
+cardenajimeno||48994,36998
+benavites||49931,37954
+villaobispo de otero||48317,36934
+encinas de abajo||48480,37517
+alfambra||49713,37659
+truchas||48212,37024
+torrejoncillo del rey||49286,37855
+rena||48386,38199
+toral de los guzmanes||48453,37031
+bicorp||49781,38171
+herrera de los navarros||49699,37415
+pradilla de ebro||49649,37174
+almanza||48601,36874
+sella||49924,38357
+banos de montemayor||48372,37743
+sanet y negrals||49991,38282
+tardajos||48940,36991
+navajas||49861,37900
+castilleja del campo||48240,38788
+mucientes||48677,37218
+carucedo||48121,36938
+cutar||48826,38982
+santa cruz de los canamos||49204,38347
+povedilla||49277,38325
+sant jordi||50092,37672
+nuez de ebro||49815,37275
+gordoncillo||48499,37071
+fresno de la vega||48462,36992
+ardon||48455,36958
+sanzoles||48454,37333
+san pedro de ceque||48313,37105
+pitillas||49550,36964
+guisando||48572,37777
+cogolludo||49142,37512
+cebrones del rio||48382,37025
+buenache de alarcon||49398,37985
+olius||50435,37118
+crespos||48619,37540
+villares del saz||49304,37915
+valdaracete||49114,37782
+vara de rey||49363,38065
+villafafila||48440,37179
+vezdemarban||48509,37250
+aceituna||48241,37803
+escalona del prado||48855,37431
+cervera del maestre||50077,37693
+sotresgudo||48840,36904
+san juan de la nava||48699,37684
+don alvaro||48257,38272
+san silvestre de guzman||47959,38788
+santa maria de la isla||48353,36989
+navasfrias||48106,37750
+canamares||49378,37693
+carmonita||48239,38163
+salobre||49292,38363
+jaraicejo||48385,37979
+covarrubias||49022,37100
+cabanillas de la sierra||48993,37559
+almarza||49314,37142
+torija||49159,37587
+villamayor de calatrava||48851,38294
+ferreras de abajo||48311,37160
+torremenga||48396,37841
+poyales del hoyo||48565,37795
+villa del campo||48215,37806
+cimanes de la vega||48445,37078
+villarroya de la sierra||49505,37321
+villalcampo||48320,37300
+torrequemada||48272,38087
+villamiel||48115,37790
+san pedro de latarce||48521,37220
+ontinena||50025,37242
+perdiguera||49825,37213
+alaraz||48531,37585
+beneixida||49847,38194
+zarza de montanchez||48324,38126
+torre de don miguel||48173,37777
+montamarta||48388,37253
+aiguaviva||50767,37145
+villaharta||48639,38526
+santibanez de bejar||48441,37680
+palmera||49957,38240
+castrillo de la vega||48950,37252
+alpartir||49616,37337
+lucainena de las torres||49389,38909
+villalba de duero||48960,37240
+sotillo de la ribera||48937,37205
+aizarnazabal||49379,36648
+coll de nargo||50366,37056
+espinoso del rey||48671,37983
+ruidera||49199,38226
+villaverde de medina||48604,37379
+tardelcuende||49265,37273
+pozuelo de zarzon||48218,37804
+ojos||49627,38521
+torrecilla en cameros||49269,37026
+casares de las hurdes||48255,37700
+canizares||49391,37669
+urdiales del paramo||48396,36983
+genave||49241,38421
+santibanez de tera||48355,37127
+entrin bajo||48135,38318
+orista||50574,37147
+torrelobaton||48604,37252
+orihuela del tremedal||49542,37658
+canizal||48509,37431
+villaminaya||48925,37962
+torrejon el rubio||48330,37941
+canfranc||49854,36852
+senija||50012,38315
+ibahernando||48356,38101
+penaranda de duero||49034,37238
+rielves||48835,37872
+valverde del majano||48824,37508
+capileira||49067,38936
+alatoz||49622,38184
+partaloa||49382,38781
+benimuslem||49863,38171
+santa colomba de curueno||48497,36839
+cubillas de rueda||48562,36875
+borrassa||50813,37038
+llado||50782,37029
+ferreruela||48313,37209
+san pedro del romeral||48939,36701
+san felices de los gallegos||48137,37548
+oencia||48064,36916
+garcihernandez||48490,37544
+mazaleon||50029,37474
+beade||47742,36998
+lagunilla del jubera||49355,36996
+castellanos de villiquera||48418,37474
+berrobi||49437,36690
+cedillo||47917,37984
+vinaixa||50273,37333
+zotes del paramo||48407,37020
+barasoain||49543,36895
+arredondo||49000,36641
+micereces de tera||48369,37126
+valdeaveruelo||49080,37627
+ledrada||48411,37687
+cuevas del valle||48609,37751
+paradinas de san juan||48568,37499
+almuniente||49886,37141
+llocnou de sant jeroni||49921,38248
+domeno||49814,37980
+cristina||48306,38276
+banyalbufar||50698,37971
+murias de paredes||48280,36802
+lozoya||48947,37511
+millares||49787,38128
+villamantilla||48853,37735
+valderrey||48327,36974
+san cristobal de la cuesta||48440,37482
+carrascal de barregas||48399,37500
+alicun de ortega||49129,38710
+mohedas de la jara||48572,38001
+santa eulalia de oscos||48050,36646
+illano||48093,36618
+canicosa de la sierra||49155,37145
+vilaplana||50287,37409
+castrejon de la pena||48722,36818
+boca de huergano||48632,36755
+villarrin de campos||48434,37198
+villanueva de la sierra||48221,37785
+fuentes de ropel||48460,37120
+dehesas de guadix||49138,38717
+cevico de la torre||48775,37177
+hinojosa del valle||48282,38402
+aldealengua||48459,37500
+quintana redonda||49274,37256
+carrocera||48405,36822
+miranda del castanar||48334,37682
+jarque||49535,37287
+fortia||50844,37031
+albons||50857,37083
+puebla del prior||48279,38371
+villamor de los escuderos||48451,37400
+lagunilla||48341,37740
+villanueva de las manzanas||48478,36944
+fuentes claras||49633,37543
+calicasas||48996,38828
+zarzuela del pinar||48838,37397
+cadalso||48183,37772
+arroyomolinos de la vera||48375,37839
+somontin||49337,38786
+genalguacil||48546,39081
+motilleja||49505,38152
+huecija||49275,38934
+benarraba||48534,39079
+langa||48650,37491
+ibdes||49491,37413
+siete iglesias de trabancos||48560,37363
+valdelosa||48393,37429
+samboal||48773,37398
+corpa||49094,37704
+bohonal de ibor||48476,37936
+castellcir||50600,37211
+figueroles||49935,37816
+titaguas||49699,37906
+plasenzuela||48320,38081
+san vicente de la cabeza||48264,37194
+cisneros||48651,37039
+garbayuela||48612,38200
+pradena||48975,37441
+ibarrangelu||49268,36596
+torrijo del campo||49628,37557
+sacramenia||48899,37310
+anchuelo||49092,37689
+torremocha de jarama||49029,37551
+rollan||48356,37506
+pozuelo del paramo||48398,37058
+galindo y perahuy||48368,37513
+san pedro manrique||49380,37111
+cornago||49418,37098
+villanueva de sigena||49998,37228
+robleda||48165,37718
+castrogonzalo||48444,37125
+pobladura de pelayo garcia||48421,37007
+forcall||49944,37623
+cardenosa||48682,37587
+albares||49164,37746
+riano||48610,36754
+galinduste||48461,37616
+anguiano||49232,37023
+villalba de los alcores||48650,37173
+munana||48607,37643
+aldeaquemada||49064,38427
+madridanos||48443,37315
+loporzano||49910,37061
+casas de los pinos||49342,38098
+vilvestre||48131,37453
+ojos negros||49584,37589
+huecas||48835,37853
+chera||49731,38003
+moros||49492,37346
+manzaneque||48947,37990
+almonacid del marquesado||49231,37922
+cabanas de ebro||49667,37196
+instincion||49261,38925
+alcala de la selva||49800,37723
+pomar de valdivia||48842,36830
+herreruela de oropesa||48544,37898
+villafrechos||48550,37162
+higueruelas||49764,37936
+saro||48933,36646
+barruecopardo||48149,37466
+anso||49770,36837
+murla||49977,38303
+cabanas del castillo||48469,38021
+navas de jorquera||49523,38116
+benicolet||49904,38247
+aldeanueva de san bartolome||48580,37990
+sietamo||49922,37075
+machacon||48465,37520
+monegrillo||49885,37256
+yebra||49176,37728
+terrer||49524,37372
+martin de yeltes||48252,37575
+cedrillas||49763,37699
+barrado||48366,37827
+villardeciervos||48254,37143
+tordillos||48513,37547
+santa maria del berrocal||48499,37673
+paracuellos de jiloca||49544,37377
+melgar de tera||48329,37134
+darnius||50787,36984
+marugan||48782,37530
+maqueda||48786,37834
+la iglesuela del cid||49911,37682
+ferreras de arriba||48279,37160
+castrillo del val||49004,37004
+almodovar del pinar||49477,37960
+cinctorres||49940,37645
+camarenilla||48868,37852
+villarejo periesteban||49322,37904
+cabrejas del pinar||49208,37198
+zarzuela del monte||48796,37563
+santa colomba de somoza||48265,36955
+cabreros del rio||48461,36971
+abertura||48385,38131
+gomecello||48462,37477
+broto||49966,36895
+arapiles||48432,37532
+aldearrubia||48473,37490
+rubite||49070,38989
+santervas de la vega||48667,36932
+olivares de jucar||49346,37944
+garray||49321,37190
+pozal de gallinas||48656,37375
+sot de ferrer||49889,37930
+otos||49877,38270
+jorquera||49579,38158
+fuentes||49440,37870
+villastar||49680,37756
+quintana del marco||48375,37044
+posada de valdeon||48633,36687
+palomero||48256,37768
+hernan perez||48204,37781
+ager||50213,37122
+domingo perez||48748,37866
+arrubal||49375,36959
+valdelacasa de tajo||48533,37957
+lujar||49054,38997
+cabezamesada||49138,37924
+torres del carrizal||48425,37264
+buenaventura||48653,37794
+montearagon||48713,37871
+san pedro del arroyo||48647,37565
+rajadell||50474,37223
+montanejos||49856,37834
+tordehumos||48567,37191
+pedrosa de duero||48892,37229
+hinojares||49167,38673
+valbuena de duero||48808,37255
+pedraza||48941,37444
+faramontanos de tabara||48364,37183
+venialbo||48462,37349
+garcia||50181,37443
+villaluenga del rosario||48504,39028
+pajares de la lampreana||48418,37228
+algerri||50177,37191
+conquista||48750,38431
+milagros||48972,37280
+amusco||48758,37057
+casillas de coria||48156,37870
+santa cruz del valle||48611,37767
+hormigos||48765,37822
+larva||49110,38657
+villasbuenas de gata||48159,37793
+palaciosrubios||48557,37473
+navalmoral||48675,37690
+serrejon||48388,37924
+penausende||48370,37387
+lanteira||49128,38864
+alfara de algimia||49903,37942
+tortola de henares||49132,37601
+santibanez el alto||48181,37791
+hinojosa de san vicente||48688,37820
+capmany||50811,36982
+caleruega||49032,37187
+villaconejos de trabaque||49356,37712
+villabanez||48744,37259
+palacios de la valduerna||48350,36999
+malcocinado||48421,38532
+lucillos||48719,37863
+arnedillo||49379,37042
+castell de castells||49947,38316
+pareja||49264,37656
+villar de canas||49288,37938
+pezuela de las torres||49118,37707
+brea de tajo||49139,37773
+arandiga||49583,37305
+almegijar||49083,38957
+losa del obispo||49759,37966
+santa maria de la vega||48387,37090
+villamayor de campos||48511,37160
+vegaquemada||48519,36814
+figueruela de arriba||48210,37171
+villarejo del valle||48612,37754
+mahide||48228,37171
+calzadilla||48185,37836
+cabrillas||48284,37588
+viveros||49285,38299
+mascaraque||48941,37961
+robleda cervantes||48168,37091
+grisen||49677,37217
+paterna del madera||49349,38361
+torrecilla de alcaniz||49975,37507
+oliete||49813,37493
+ituren||49522,36695
+geria||48645,37279
+costur||49952,37814
+cirauqui||49475,36868
+chillaron de cuenca||49383,37820
+buendia||49234,37725
+botorrita||49714,37305
+puebla de almenara||49218,37936
+ulldemolins||50243,37374
+santiago de la puebla||48533,37566
+moreruela de tabara||48370,37198
+martin del rio||49751,37550
+san martin de oscos||48066,36644
+cepeda||48322,37688
+benalauria||48539,39064
+lastras de cuellar||48859,37383
+sellent||49837,38206
+benimarfull||49891,38298
+albunan||49130,38844
+regumiel de la sierra||49170,37138
+mingorria||48704,37584
+villalmanzo||48961,37104
+sestrica||49557,37313
+pancorbo||49136,36883
+robledillo de trujillo||48339,38121
+garinoain||49543,36896
+bielsa||50061,36884
+castelloli||50472,37271
+muga de sayago||48278,37349
+manzanera||49769,37840
+huelago||49094,38777
+galisancho||48457,37587
+calzadilla de tera||48310,37130
+bonastre||50400,37411
+san bartolome de las abiertas||48689,37920
+padules||49230,38924
+hinojal||48235,37963
+villademor de la vega||48453,37021
+mengabril||48352,38241
+vega de tera||48299,37123
+ortigosa del monte||48840,37551
+codorniz||48722,37468
+berbegal||49999,37137
+enguidanos||49556,37978
+benimantell||49942,38333
+berantevilla||49206,36865
+hoyos del espino||48562,37728
+sierro||49334,38811
+san cebrian de campos||48741,37047
+bronchales||49559,37672
+borrenes||48132,36938
+nueno||49878,37022
+torroella de fluvia||50845,37056
+manaria||49261,36692
+candasnos||50018,37307
+vinebre||50164,37425
+valero||48349,37663
+magaz de cepeda||48313,36919
+terque||49279,38929
+palacios de goda||48671,37449
+castejon del puente||50044,37136
+valle de matamoros||48110,38439
+tabuenca||49571,37235
+pau||50866,37003
+sangarcia||48775,37511
+graja de iniesta||49537,38033
+rabano de aliste||48213,37217
+gargantilla||48355,37768
+pont de molins||50814,37004
+cabeza del caballo||48178,37445
+zarra||49701,38185
+pozorrubio||49181,37924
+lantadilla||48811,36994
+canencia||48962,37527
+dos aguas||49778,38116
+castellanos de moriscos||48447,37486
+almaraz de duero||48357,37317
+penaparda||48147,37741
+tresjuncos||49235,37966
+fuente la lancha||48602,38426
+alfafara||49846,38299
+ribatejada||49058,37616
+cabezabellosa||48333,37808
+villalar de los comuneros||48573,37289
+sena de luna||48346,36772
+munebrega||49526,37400
+farlete||49859,37241
+munogalindo||48639,37638
+megeces||48733,37342
+hormilla||49229,36957
+esponella||50778,37059
+prioro||48621,36785
+atienza||49202,37420
+alacon||49806,37483
+archez||48891,38979
+villoldo||48723,37029
+villahermosa del rio||49883,37784
+san roman de hornija||48532,37315
+erla||49736,37078
+alcubierre||49874,37194
+jimera de libar||48535,39044
+valdepielago||48501,36795
+san martin de unx||49566,36925
+buenavista de valdavia||48718,36882
+navalvillar de ibor||48496,38008
+santa fe de mondujar||49297,38932
+manzanal de arriba||48211,37125
+guijo de santa barbara||48429,37802
+gea de albarracin||49625,37708
+montesclaros||48628,37819
+sagra||49982,38285
+hontanaya||49212,37961
+corral rubio||49594,38277
+morcillo||48223,37851
+carmenes||48452,36761
+puerto de bejar||48378,37730
+alcolea del pinar||49315,37479
+belver de los montes||48486,37225
+alesanco||49218,36966
+malon||49536,37140
+espirdo||48869,37493
+ayoo de vidriales||48315,37073
+corduente||49450,37550
+arlanzon||49039,37001
+robledo||49319,38304
+moreruela de los infanzones||48415,37259
+martin munoz de las posadas||48723,37494
+vera de moncayo||49531,37187
+cabezas del villar||48553,37597
+angues||49958,37080
+villanueva de las cruces||48049,38704
+santa ana de pusa||48692,37944
+paterna del rio||49180,38915
+vistabella del maestrazgo||49918,37750
+viguera||49296,37006
+letux||49777,37399
+gomara||49382,37262
+fresno de la ribera||48454,37297
+illar||49267,38928
+villaseco de los reyes||48282,37433
+san esteban de la sierra||48359,37673
+mombuey||48242,37113
+villanueva de san carlos||48914,38353
+villariezo||48963,37021
+villagarcia de campos||48558,37204
+valjunquera||50007,37510
+valdepielagos||49038,37581
+masueco||48170,37418
+villaverde y pasaconsol||49371,37941
+casas de lazaro||49378,38300
+mores||49565,37318
+banos de valdearados||49012,37207
+ciruelos||48996,37880
+vadocondes||49007,37256
+mota del marques||48562,37259
+loarre||49826,37004
+berlanga del bierzo||48165,36847
+villanueva de oscos||48059,36626
+villanua||49851,36866
+navarrevisca||48641,37726
+bolanos de campos||48532,37119
+puerto de santa cruz||48373,38105
+penaflor de hornija||48616,37229
+pajares de los oteros||48480,36998
+villaverde de guadalimar||49301,38412
+castanares de rioja||49186,36929
+portugos||49080,38943
+parrillas||48593,37835
+abejar||49227,37194
+tebar||49398,38039
+villaviudas||48794,37136
+castroverde de campos||48524,37133
+santa maria de huerta||49398,37394
+pampliega||48893,37045
+navalosa||48631,37712
+joarilla de las matas||48562,37014
+fayon||50093,37405
+alio||50363,37384
+villota del paramo||48653,36914
+bohoyo||48488,37743
+beteta||49423,37650
+pedrosillo de los aires||48415,37597
+ocon||49378,37010
+castiliscar||49646,36981
+aldea del obispo||48113,37600
+mozarbez||48430,37545
+antiguedad||48855,37142
+santa croya de tera||48340,37128
+benegiles||48435,37261
+totanes||48826,37963
+villoslada de cameros||49257,37079
+flores de avila||48589,37517
+canalejas del arroyo||49307,37724
+alfarnatejo||48816,38925
+valdecarros||48494,37577
+tarazona de guarena||48542,37429
+cogollos||48972,37047
+cigunuela||48651,37256
+canaveras||49334,37727
+igries||49880,37041
+ancin||49392,36874
+balboa||48077,36856
+baguena||49623,37477
+villafranca de duero||48527,37333
+mandayona||49236,37509
+cortes de arenoso||49849,37790
+candin||48131,36814
+aranzueque||49146,37679
+terrateig||49911,38256
+tahal||49365,38844
+navas de estena||48744,38040
+langayo||48834,37282
+cubillos||48406,37280
+villaflores||48546,37462
+rafol de salem||49889,38266
+viloria||48782,37328
+cubells||50266,37177
+castromonte||48600,37206
+villalengua||49489,37332
+espot||50302,36905
+cerecinos de campos||48476,37159
+aliaga||49805,37612
+tiedra||48537,37251
+serradilla del arroyo||48233,37668
+cosuenda||49639,37358
+san juan de enova||49865,38193
+estellencs||50689,37983
+nueva villa de las torres||48595,37394
+capella||50110,37048
+guadasequies||49865,38245
+espolla||50834,36975
+aldea real||48843,37424
+santa cruz de moya||49648,37876
+calles||49730,37959
+andilla||49778,37918
+torreiglesias||48880,37455
+saucelle||48124,37475
+nuevalos||49503,37415
+miranda de azan||48422,37534
+iturmendi||49411,36787
+bellus||49865,38237
+poza de la sal||49027,36872
+modubar de la emparedada||48983,37024
+portaje||48177,37888
+san miguel de valero||48355,37660
+isar||48908,36986
+hontalbilla||48855,37365
+garcillan||48815,37501
+sot de chera||49750,37991
+alfauir||49931,38242
+munopedro||48758,37534
+gotor||49542,37291
+ambite||49117,37737
+robledollano||48470,37999
+ragol||49255,38925
+peleagonzalo||48477,37315
+morasverdes||48257,37639
+mansilla mayor||48488,36931
+santa cruz de paniagua||48239,37788
+fuentespalda||50018,37564
+bobadilla del campo||48605,37417
+patones||49032,37546
+maneru||49483,36870
+fuentenovilla||49141,37726
+albalate de las nogueras||49367,37725
+marchal||49110,38820
+beas de guadix||49110,38826
+valdefuentes del paramo||48380,37000
+tudelilla||49412,37009
+bargota||49358,36912
+albaladejo del cuende||49381,37928
+villabrazaro||48409,37102
+ciperez||48260,37507
+alberuela de tubo||49941,37156
+fresnillo de las duenas||48987,37253
+almendral de la canada||48683,37791
+calzada de los molinos||48708,36999
+tricio||49245,36971
+cabezarados||48806,38273
+wamba||48634,37243
+buron||48597,36735
+san miguel de la ribera||48451,37370
+luesia||49715,36983
+argelaguer||50734,37041
+guimera||50329,37284
+salvatierra de santiago||48324,38109
+berrocal||48183,38710
+tinajas||49283,37740
+monreal||49581,36857
+iguzquiza||49421,36879
+fuentespreadas||48437,37372
+casaseca de las chanas||48423,37331
+herguijuela||48400,38084
+villalazan||48447,37310
+san pedro de gaillos||48942,37409
+olmillos de castro||48342,37222
+lubian||48082,37108
+jafre||50836,37095
+alcala del obispo||49919,37093
+zambrana||49200,36873
+tornadizos de avila||48718,37629
+hermisende||48084,37133
+cidones||49267,37191
+lugros||49100,38843
+plasencia de jalon||49658,37240
+urracal||49343,38784
+layos||48871,37939
+villafranca del campo||49626,37604
+leaburu||49429,36699
+hoyocasero||48618,37713
+garganta de los montes||48977,37522
+santa maria de ordas||48382,36849
+pelahustan||48723,37794
+matamala de almazan||49266,37306
+amoroto||49302,36621
+sanlucar de guadiana||47926,38758
+cotes||49840,38193
+cabrero||48363,37817
+santiurde de reinosa||48866,36722
+villel||49671,37773
+pedrosa de la vega||48681,36941
+martiago||48197,37693
+basconcillos del tozo||48892,36858
+granon||49159,36953
+driebes||49155,37769
+serranillos||48636,37736
+mazuecos||49165,37763
+gallegos de arganan||48138,37628
+casasola de arion||48544,37279
+bustillo de la vega||48683,36951
+boada||48248,37560
+becilla de valderaduey||48551,37085
+baterno||48636,38234
+regueras de arriba||48372,37012
+navales||48478,37570
+azuebar||49898,37918
+sorihuela||48423,37696
+salas altas||50019,37079
+escarabajosa de cabezas||48835,37454
+villamandos||48446,37054
+herce||49399,37041
+belinchon||49151,37841
+banobarez||48163,37548
+bolulla||49969,38334
+villanazar||48394,37131
+used||49567,37472
+chiprana||49965,37396
+barjas||48061,36892
+villar del humo||49546,37906
+santovenia||48414,37167
+frias||49085,36835
+arauzo de miel||49059,37174
+casas de don gomez||48166,37855
+campins||50685,37227
+pinarejo||49326,37997
+banares||49192,36946
+pozoamargo||49390,38087
+vadillo de la guarena||48513,37388
+san esteban de nogales||48353,37062
+salinas de pisuerga||48784,36802
+arrabalde||48363,37081
+campo de san pedro||49015,37334
+fresnedoso de ibor||48470,37972
+villar de ciervo||48128,37589
+pina de esgueva||48770,37223
+nieva||48771,37462
+checa||49503,37644
+villamesias||48369,38130
+peraleda de san roman||48504,37952
+vall de ebo||49956,38287
+valverde de alcala||49084,37706
+peguerinos||48825,37630
+cervera de los montes||48664,37839
+castronuevo de esgueva||48725,37240
+bello||49584,37521
+tendilla||49178,37660
+navafria||48938,37472
+melgar de yuso||48818,37027
+valdeltormo||50023,37497
+argujillo||48448,37378
+urrea de jalon||49657,37246
+trigueros del valle||48708,37185
+san pedro de rozados||48406,37570
+deza||49439,37321
+vilanova de sau||50662,37142
+moralina||48295,37312
+esguevillas de esgueva||48783,37215
+encinas de esgueva||48860,37213
+salomo||50382,37408
+salillas de jalon||49632,37283
+moral de sayago||48305,37319
+liedena||49646,36889
+altarejos||49345,37890
+villahoz||48913,37093
+santiago millas||48304,36978
+borobia||49473,37247
+chovar||49912,37912
+busquistar||49085,38945
+pobladura del valle||48407,37083
+eulate||49387,36830
+castronuevo||48460,37226
+almenar de soria||49389,37240
+torrubia del campo||49177,37895
+atalaya||48204,38455
+torrijo de la canada||49479,37318
+tordomar||48926,37104
+gualta||50862,37111
+betelu||49450,36735
+becedas||48435,37711
+canar||49048,38948
+valcabado||48403,37290
+san pedro bercianos||48413,36975
+salvacanete||49583,37822
+ferreira||49157,38863
+algadefe||48449,37040
+aldehuela de la boveda||48319,37547
+vegacervera||48462,36787
+rodezno||49209,36924
+linares de mora||49840,37741
+anguciana||49194,36906
+pinilla de toro||48510,37260
+montemayor del rio||48363,37731
+mesones de isuela||49573,37289
+foixa||50833,37108
+cervatos de la cueza||48675,37013
+burbaguena||49628,37486
+santa ana||48336,38108
+torres de barbues||49880,37136
+pozuelo de aragon||49605,37210
+montan||49847,37846
+ambel||49551,37198
+yecla de yeltes||48197,37508
+peranzanes||48157,36792
+lentegi||48979,38980
+enix||49277,38966
+remondo||48754,37367
+granja de moreruela||48406,37193
+santa cristina de valmadrigal||48525,36989
+san justo||48160,37072
+ordis||50808,37040
+cervera de la canada||49518,37333
+brazuelo||48290,36935
+vilanant||50803,37026
+valseca||48840,37493
+querol||50388,37336
+oseja de sajambre||48601,36693
+garrigas||50821,37049
+asturianos||48197,37102
+aldeaseca de la frontera||48554,37514
+aguilar de campos||48561,37128
+torrecilla de la orden||48549,37412
+san cebrian de castro||48401,37231
+pueyo de santa cruz||50043,37175
+olivares de duero||48787,37257
+valverde de burguillos||48184,38457
+mieza||48141,37432
+pampaneira||49066,38944
+azutan||48576,37936
+sobradillo||48112,37523
+pozuelo del rey||49079,37725
+sahun||50129,36905
+santiago del campo||48232,37992
+torregamones||48282,37313
+jaulin||49724,37326
+canada del hoyo||49472,37870
+santa maria del monte de cea||48579,36937
+samaniego||49256,36908
+pueyo||49542,36910
+palacios de sanabria||48188,37100
+adanero||48721,37513
+benissoda||49856,38277
+torrecilla de la abadesa||48587,37313
+fuensanta||49426,38134
+molinos||49875,37558
+beire||49550,36951
+villar de peralonso||48271,37481
+torrecilla de la jara||48674,37965
+valdelacasa||48399,37674
+valdastillas||48367,37810
+pujerra||48570,39057
+santa colomba de las monjas||48421,37137
+san munoz||48298,37572
+regencos||50881,37139
+monroyo||49990,37571
+mancera de abajo||48556,37552
+mata de alcantara||48106,37960
+armuna de almanzora||49330,38801
+villangomez||48952,37054
+torrellas||49508,37161
+san juan del molinillo||48662,37691
+castillejo de martin viejo||48156,37604
+alcanizo||48582,37893
+tierz||49901,37072
+robledillo de la vera||48448,37821
+hernialde||49421,36686
+canizo||48472,37208
+alfes||50172,37300
+portezuelo||48202,37926
+gobernador||49077,38756
+villamoronta||48695,36970
+fuentelespino de haro||49259,37970
+carriches||48761,37871
+estercuel||49824,37546
+castejon de valdejasa||49724,37128
+barboles||49671,37230
+santa cruz de la sierra||48376,38097
+eskuernaga villabuena de alava||49260,36916
+plan||50094,36903
+parada de rubiales||48490,37438
+jaraba||49477,37422
+espino de la orbada||48493,37453
+alcocer||49275,37687
+villanueva de azoague||48427,37131
+moyuela||49744,37445
+fuentesauco de fuentiduena||48872,37336
+chimillas||49875,37058
+arcenillas||48421,37324
+fiscal||49966,36936
+collsuspina||50604,37187
+canalejas de penafiel||48857,37299
+aldeaseca||48662,37475
+tormos||49980,38289
+orrius||50653,37289
+galilea||49379,36992
+alquezar||50007,37057
+viandar de la vera||48462,37814
+mariana||49404,37797
+aspariegos||48445,37243
+trescasas||48879,37506
+barcial del barco||48427,37147
+armenteros||48487,37642
+rubi de bracamonte||48632,37414
+muruzabal||49509,36862
+cirat||49875,37840
+abalos||49247,36907
+sarracin||48976,37025
+san millan de la cogolla||49205,36998
+poveda de las cintas||48539,37476
+perales del alfambra||49722,37627
+aldeanueva de figueroa||48466,37438
+vecinos||48367,37574
+navatalgordo||48647,37707
+revellinos||48453,37163
+gordaliza del pino||48567,36993
+marjaliza||48907,38016
+benizalon||49377,38849
+alcollarin||48406,38130
+agron||48936,38912
+lizoain||49592,36821
+hita||49154,37558
+higuera de las duenas||48721,37771
+fuentes de jiloca||49573,37408
+almonacid de la cuba||49780,37389
+vilamacolum||50849,37048
+sebulcor||48921,37393
+ollauri||49213,36918
+albiztur||49407,36696
+castrillo de don juan||48869,37200
+areso||49458,36714
+valdefuentes de sangusin||48380,37688
+metauten||49408,36867
+bureta||49587,37190
+caleruela||48540,37903
+bayarcal||49168,38912
+villanueva de alcoron||49375,37610
+veganzones||48891,37421
+morata de jiloca||49559,37401
+mata de cuellar||48758,37346
+casbas de huesca||49961,37064
+daya vieja||49795,38536
+naval||50042,37049
+alcala de gurrea||49810,37097
+cervera del llano||49328,37936
+villavicencio de los caballeros||48546,37100
+valverdon||48397,37475
+herguijuela de la sierra||48313,37696
+fuentecen||48925,37260
+escurial de la sierra||48346,37633
+coomonte||48385,37079
+escorca||50797,37923
+pozoantiguo||48490,37272
+zubieta||49516,36698
+villalba de la lampreana||48433,37217
+papatrigo||48657,37541
+cubillas de santa marta||48718,37184
+fontanarejo||48745,38139
+cerda||49843,38224
+santiz||48362,37417
+losacino||48311,37241
+endrinal||48388,37643
+molacillos||48428,37277
+boveda del rio almar||48553,37545
+abiego||49981,37076
+dudar||49032,38858
+fuentes de bejar||48419,37673
+foz calanda||49926,37521
+florida de liebana||48399,37484
+puerto de san vicente||48579,38030
+villalobos||48479,37142
+moraleja de sayago||48332,37430
+hontanares de eresma||48832,37499
+aguilon||49709,37384
+abadia||48339,37764
+rasueros||48591,37484
+olmos de ojeda||48771,36850
+mezalocha||49699,37335
+vega de tirados||48365,37483
+sierra de luna||49747,37104
+santo domingo de silos||49051,37135
+confrides||49925,38330
+chercos||49370,38834
+alpandeire||48555,39050
+villanueva de gumiel||48993,37220
+torrecilla del pinar||48878,37355
+san mames de burgos||48946,36995
+fresno de cantespino||49028,37357
+descargamaria||48198,37747
+malejan||49570,37186
+castielfabib||49638,37810
+calzada del coto||48589,36977
+bretocino||48401,37165
+encinacorba||49646,37387
+cilleruelo de abajo||48945,37165
+sanchotello||48402,37699
+palau sator||50864,37126
+fuentearmegil||49116,37228
+herrera de alcantara||47943,37989
+villasrubias||48156,37735
+pina de campos||48768,37042
+marchagaz||48257,37761
+toras||49810,37888
+tirgo||49181,36917
+fuente el sol||48629,37428
+azofra||49222,36963
+royuela de rio franco||48901,37121
+pedraza de alba||48507,37583
+sangarren||49880,37115
+mecerreyes||49007,37086
+bercial de zapardiel||48620,37475
+alustante||49539,37634
+san lorenzo de calatrava||48937,38404
+cabanas de yepes||49018,37898
+matadeon de los oteros||48509,36995
+larrodrigo||48486,37589
+ituero de azaba||48141,37681
+anaya de alba||48474,37592
+ucles||49205,37865
+velayos||48716,37551
+bentarique||49272,38927
+moreda araba moreda de alava||49331,36924
+grajal de campos||48606,37002
+encinas de arriba||48456,37577
+campo de villavidel||48464,36957
+fuenllana||49178,38305
+santa eufemia del barco||48362,37242
+san martin del pimpollar||48596,37724
+castilruiz||49428,37168
+arcos de la polvorosa||48417,37143
+soportujar||49054,38948
+puebla del salvador||49537,38015
+leiva||49154,36933
+guadalaviar||49523,37717
+fanzara||49912,37852
+codos||49618,37385
+ceinos de campos||48569,37109
+aspa||50187,37310
+villar de domingo garcia||49364,37772
+san martin del castanar||48316,37668
+murieta||49402,36875
+laspaules||50166,36945
+espeja||48134,37652
+quicena||49900,37066
+navalacruz||48630,37698
+gema||48431,37338
+budia||49234,37629
+puente del congosto||48465,37679
+laspuna||50043,36933
+juarros de voltoya||48745,37481
+bardallur||49663,37239
+zazuar||49013,37235
+villasbuenas||48168,37470
+villar de la yegua||48138,37593
+villadepera||48296,37290
+navarredonda de la rinconada||48330,37637
+ladrillar||48271,37688
+hoyales de roa||48927,37249
+cantallops||50813,36963
+buniel||48938,37005
+branosera||48803,36769
+alcala de ebro||49668,37191
+valdeolivas||49321,37674
+ragama||48576,37493
+mazariegos||48690,37112
+castroverde de cerrato||48827,37213
+torralba de oropesa||48568,37882
+almedijar||49889,37906
+algimia de almonacid||49880,37888
+zarza de tajo||49131,37852
+trabanca||48226,37407
+sotalbo||48654,37661
+salvatierra de esca||49721,36870
+pueblica de valverde||48361,37152
+moral de la reina||48591,37127
+monleras||48270,37424
+tamurejo||48630,38224
+gorga||49901,38318
+poza de la vega||48667,36905
+palenzuela||48853,37086
+morales de valverde||48363,37145
+izurtza||49269,36688
+arcones||48966,37449
+tagamanent||50630,37220
+retortillo||48233,37566
+pino del rio||48664,36879
+villavaliente||49595,38173
+navalpino||48725,38137
+corcos||48696,37193
+orea||49520,37655
+milles de la polvorosa||48407,37150
+clavijo||49326,36991
+puente la reina de jaca||49781,36912
+almisera||49921,38248
+zarzuela||49414,37764
+villaveza del agua||48423,37152
+monteagudo de las vicarias||49397,37358
+fuenterroble de salvatierra||48407,37652
+vall de almonacid||49875,37894
+emperador||49907,38021
+cartajima||48568,39046
+velilla de ebro||49879,37354
+santoyo||48794,37041
+oliva de plasencia||48309,37817
+narros de matalayegua||48354,37603
+corera||49383,36993
+castromocho||48660,37110
+banastas||49874,37054
+almenara de tormes||48382,37469
+yesa||49666,36889
+villar de torre||49204,36982
+vegas de matute||48812,37568
+melgar de arriba||48584,37021
+bisaurri||50141,36935
+albalatillo||49958,37220
+montejo de arevalo||48704,37441
+mamblas||48609,37486
+lucena de jalon||49635,37288
+ilche||50016,37138
+bayarque||49323,38808
+santiago del collado||48512,37700
+salmoral||48550,37566
+quemada||49007,37233
+odon||49564,37535
+lezaun||49446,36829
+huerto||49954,37147
+blascomillan||48587,37566
+zorita de la frontera||48557,37487
+renedo de la vega||48694,36952
+penarandilla||48502,37535
+hontoria de valdearados||49022,37217
+frades de la sierra||48394,37619
+cuenca de campos||48596,37100
+ciutadilla||50316,37285
+alba de yeltes||48245,37613
+adrada de haza||48938,37273
+villarrubio||49196,37878
+villaherreros||48760,36976
+peleas de abajo||48420,37348
+navianos de valverde||48384,37139
+guijo de coria||48204,37821
+aunon||49224,37670
+argente||49677,37607
+anguita||49342,37483
+puebla de azaba||48126,37695
+encinasola de los comendadores||48185,37481
+corbillos de los oteros||48483,36969
+sorzano||49298,36993
+casarejos||49158,37198
+carcedo de burgos||48994,37014
+arenzana de abajo||49245,36977
+cobdar||49386,38832
+alicun||49277,38935
+trefacio||48152,37076
+torremocha del campo||49273,37501
+cevico navero||48838,37174
+alcano||50171,37315
+la yesa||49736,37900
+villalube||48460,37267
+polenino||49914,37170
+montejo de tiermes||49111,37357
+frechilla||48655,37070
+tobed||49611,37368
+rabano||48872,37296
+neila||49168,37099
+collado de contreras||48630,37534
+carpio||48581,37414
+alba||49626,37633
+santa marta de magasca||48306,38034
+carbajo||48001,38001
+zarraton||49200,36928
+villafruela||48913,37153
+san martin del rio||49615,37468
+monreal de ariza||49415,37385
+castrillo de la reina||49101,37127
+cantagallo||48384,37723
+abusejo||48294,37599
+turrillas||49371,38913
+villatoro||48580,37655
+muelas de los caballeros||48240,37074
+bierge||49977,37061
+berge||49881,37545
+barbolla||48980,37372
+velefique||49333,38855
+aljucen||48241,38202
+yebes||49137,37664
+retortillo de soria||49172,37378
+portell de morella||49927,37664
+moron de almazan||49330,37340
+laluenga||49987,37119
+parauta||48575,39042
+rapariegos||48708,37458
+fombellida||48838,37209
+escobar de polendos||48852,37459
+castrillo de villavega||48755,36951
+cantaracillo||48566,37528
+campillo de azaba||48142,37672
+henarejos||49588,37906
+balsa de ves||49667,38122
+villanueva de los caballeros||48542,37212
+valdemaluque||49154,37243
+maranchon||49388,37475
+leganiel||49181,37798
+carenas||49501,37390
+armuna||48800,37464
+san martin de la vega del alberche||48568,37701
+quintana del puente||48832,37090
+matilla de arzon||48433,37082
+casas bajas||49648,37852
+carbellino||48292,37408
+bercero||48596,37284
+bailo||49775,36931
+almaluez||49370,37386
+aldehuela de yeltes||48266,37616
+farajan||48559,39056
+villarrabe||48671,36964
+villar de plasencia||48326,37808
+santibanez de la sierra||48357,37678
+olba||49829,37810
+alhondiga||49215,37666
+benasau||49905,38328
+pozan de vero||50009,37091
+beniatjar||49884,38272
+sando||48302,37504
+nava de roa||48899,37266
+morille||48417,37564
+friera de valverde||48377,37155
+autilla del pino||48713,37125
+valdemorales||48315,38144
+ujue||49583,36934
+sotillo del rincon||49277,37147
+montferri||50379,37395
+colmenar de montemayor||48346,37713
+conquista de la sierra||48407,38092
+castaras||49096,38947
+benifla||49951,38244
+sesa||49932,37124
+san morales||48472,37495
+tornos||49602,37507
+parada de arriba||48391,37498
+huerta del marquesado||49532,37803
+fuentelencina||49199,37669
+espeja de san marcelino||49105,37195
+bayubas de abajo||49196,37298
+lles de cerdanya||50469,36975
+la ginebrosa||49962,37540
+gravalos||49445,37081
+cardiel de los montes||48707,37835
+cabanes de esgueva||48948,37185
+breto||48406,37167
+villasandino||48858,36983
+palazuelo de vedija||48571,37148
+monterde||49518,37428
+frescano||49597,37165
+castillazuelo||50018,37096
+aguilar de segarra||50453,37216
+sequeros||48326,37671
+forfoleda||48403,37457
+alerre||49871,37060
+villagonzalo de tormes||48473,37532
+pitiegua||48482,37470
+cistella||50791,37021
+biscarrues||49792,37036
+villalba de guardo||48660,36850
+tubilla del agua||48944,36855
+san vicente del palacio||48652,37412
+santa clara de avedillo||48423,37368
+fuentes de valdepero||48750,37094
+fresno de sayago||48341,37375
+castrillo tejeriego||48786,37232
+bulbuente||49555,37189
+toril||48395,37895
+congosto de valdavia||48713,36853
+cerralbo||48170,37502
+brinas||49213,36896
+tardaguila||48452,37450
+quintanilla de arriba||48828,37263
+pradosegar||48592,37658
+nogueruelas||49823,37772
+policar||49102,38833
+leza||49269,36909
+hontoba||49156,37693
+elgorriaga||49532,36692
+ejulve||49846,37575
+carrascal del obispo||48334,37579
+sufli||49337,38805
+chueca||48905,37955
+villamediana||48789,37103
+treviana||49153,36912
+garcibuey||48335,37670
+castrodeza||48623,37252
+otero||48746,37858
+ayodar||49898,37858
+zugarramurdi||49572,36642
+reduena||49000,37560
+maire de castroponce||48393,37079
+ares del maestre||49963,37692
+sauquillo de cabezas||48870,37421
+puertolas||50037,36916
+almendra||48239,37408
+videmala||48322,37266
+palacios del pan||48367,37270
+cubo de la solana||49327,37270
+villar del cobo||49535,37714
+tosos||49702,37376
+presencio||48916,37052
+granucillo||48353,37102
+crespia||50778,37053
+arenys de lledo arens de lledo||50075,37495
+san vicente de arevalo||48666,37504
+paracuellos de la ribera||49566,37337
+hernansancho||48686,37545
+camporrells||50145,37137
+villanueva del conde||48330,37672
+valdeavellano de tera||49284,37143
+royuela||49580,37720
+mayalde||48390,37400
+luelmo||48296,37330
+escariche||49152,37710
+casillas de flores||48123,37719
+villel de mesa||49447,37446
+tortuera||49501,37503
+samir de los canos||48288,37244
+robliza de cojos||48339,37541
+montejo||48438,37628
+matabuena||48956,37457
+lupiana||49152,37636
+espinosa de villagonzalo||48786,36942
+cebanico||48604,36849
+calzada de don diego||48360,37528
+barroman||48630,37469
+aras||49346,36911
+villaturde||48703,36980
+valbona||49775,37775
+quintanilla de onsona||48704,36946
+padiernos||48654,37631
+osso de sio||50322,37213
+madrigal del monte||48979,37068
+gosol||50461,37033
+villafeliche||49581,37421
+valdenebro de los valles||48619,37175
+respenda de la pena||48699,36834
+perilla de castro||48368,37224
+peral de arlanza||48867,37093
+otero de bodas||48292,37145
+monasterio de rodilla||49036,36950
+eneriz||49520,36870
+berlangas de roa||48924,37238
+villasarracino||48751,36967
+villamayor de los montes||48954,37082
+palomar de arroyos||49792,37574
+ojacastro||49165,36992
+gallifa||50587,37236
+villar de la encina||49300,37989
+salares||48882,38974
+serradilla del llano||48234,37676
+salmeron||49307,37659
+puebla de yeltes||48283,37630
+pedrosa del rey||48554,37287
+cordovin||49218,36977
+alameda del valle||48933,37523
+villamol||48598,36961
+tamajon||49098,37493
+pedrosillo de alba||48501,37558
+fresneda de cuellar||48764,37375
+castellfort||49947,37675
+olmeda del rey||49421,37930
+sotillo de las palomas||48659,37820
+fortanete||49855,37674
+biel||49738,36976
+vertavillo||48798,37184
+torralba de los sisones||49595,37533
+pesoz||48093,36650
+aranda de moncayo||49502,37279
+santa cruz de grio||49603,37356
+jambrina||48427,37348
+itero de la vega||48818,37014
+cobos de cerrato||48888,37111
+busto de bureba||49093,36874
+alcazar del rey||49220,37835
+erustes||48751,37874
+villarmayor||48341,37487
+villarluengo||49853,37622
+villardefrades||48540,37225
+san miguel del pino||48636,37304
+san martin de rubiales||48891,37255
+oloriz||49552,36883
+noviercas||49435,37229
+madrigalejo del monte||48965,37075
+castiello de jaca||49847,36885
+barillas||49546,37134
+aldea de san miguel||48718,37322
+albornos||48644,37552
+albillos||48947,37018
+villavaquerin||48760,37247
+valdesamario||48347,36851
+uruena||48555,37223
+pozuelo de tabara||48363,37202
+navahondilla||48751,37740
+moradillo de roa||48947,37289
+una de quintana||48293,37089
+rupia||50838,37115
+olmos de esgueva||48744,37238
+cristobal||48364,37687
+casas de don antonio||48252,38134
+casasbuenas||48854,37944
+villalcazar de sirga||48738,37003
+pontos||50810,37052
+valverde enrique||48528,37008
+narros del castillo||48594,37545
+espinosa de cerrato||48902,37134
+valdehuncar||48466,37917
+torresmenudas||48393,37455
+tenebron||48235,37630
+soto de cerrato||48769,37139
+navaridas||49270,36917
+malva||48476,37250
+izagre||48540,37038
+mesas de ibor||48459,37946
+carataunas||49053,38950
+alcudia de veo||49903,37888
+tapioles||48473,37175
+santa cecilia de voltrega||50620,37122
+san agustin del pozo||48446,37164
+pedrosa del principe||48834,37028
+valdecanas de tajo||48439,37945
+gaibiel||49866,37882
+lazagurria||49378,36937
+fuentelcesped||48989,37274
+bercianos del real camino||48571,36976
+valdunquillo||48524,37106
+sargentes de la lora||48924,36832
+pradanos de ojeda||48793,36866
+penalver||49198,37646
+nuno gomez||48717,37817
+mura||50549,37234
+la frontera||49384,37712
+villaverde de guarena||48465,37469
+villaseco de los gamitos||48302,37479
+brime de sog||48320,37099
+alconada||48510,37525
+yanguas de eresma||48822,37466
+orpi||50438,37301
+martiherrero||48672,37612
+goni||49471,36801
+bahabon||48811,37315
+belmontejo||49349,37922
+san cristobal de cuellar||48777,37343
+medrano||49291,36978
+ludiente||49898,37828
+atapuerca||49026,36980
+husillos||48742,37088
+espejon||49095,37185
+escorihuela||49730,37660
+cerezo de abajo||49002,37412
+camporredondo||48749,37318
+anento||49630,37467
+bufali||49857,38265
+sotragero||48969,36968
+campillo de ranas||49079,37461
+gabaldon||49463,37997
+torre val de san pedro||48925,37465
+novales||49920,37110
+navascues||49690,36852
+fresno de la polvorosa||48397,37091
+candilichera||49361,37232
+arija||48904,36747
+villatoya||49639,38098
+villavieja del lozoya||48981,37491
+villavendimio||48516,37279
+villarreal de huerva||49642,37422
+tormantos||49146,36936
+pujalt||50395,37227
+puertomingalvo||49873,37762
+nava de sotrobal||48532,37533
+lagran||49282,36886
+estada||50064,37095
+cerezo||48270,37772
+canaveruelas||49267,37712
+arbancon||49135,37506
+rugat||49900,38261
+casas de miravete||48405,37957
+zucaina||49884,37816
+santa cruz de pinares||48728,37660
+salduero||49223,37163
+quintanas de gormaz||49173,37304
+munoveros||48902,37429
+malaga del fresno||49099,37571
+horcajo de montemayor||48363,37704
+colldejou||50246,37456
+bascones de ojeda||48743,36870
+autillo de campos||48657,37089
+zaorejas||49389,37580
+castillejo de iniesta||49509,38027
+benisuera||49867,38249
+segura de toro||48348,37776
+mara||49578,37386
+manzanal del barco||48348,37258
+bogajo||48186,37527
+azara||49992,37095
+juzcar||48564,39053
+ultramort||50843,37108
+torrevelilla||49970,37529
+riodeva||49681,37816
+pelarrodriguez||48274,37534
+palacios del arzobispo||48364,37431
+braojos||48988,37478
+pinet||49906,38224
+juviles||49104,38941
+casas de reina||48343,38502
+capilla||48588,38282
+san cebrian de mazote||48570,37241
+litago||49513,37191
+huelaga||48162,37838
+zuniga||49361,36861
+valdescorriel||48469,37113
+santa maria de las hoyas||49127,37207
+prejano||49394,37052
+herreros de suso||48600,37565
+guadramiro||48196,37486
+cubel||49545,37457
+cabezas de alambre||48655,37514
+agon||49597,37176
+zamayon||48380,37438
+vallanca||49630,37834
+terriente||49582,37750
+santibanez de valcorba||48764,37282
+garralda||49643,36765
+bermellar||48147,37493
+amavida||48593,37649
+reina||48347,38508
+alcocer de planes||49888,38291
+valsalabroso||48194,37452
+pinel de abajo||48848,37243
+monsagro||48258,37675
+gotarrendura||48683,37556
+aldeanueva del codonal||48738,37462
+aldeacipreste||48362,37719
+castillo de garcimunoz||49339,37981
+velascalvaro||48619,37408
+dehesa de montejo||48747,36813
+castrillo de la valduerna||48296,37000
+arandilla||49047,37220
+alcubilla de avellaneda||49082,37224
+alarcon||49421,38021
+villarroya de los pinares||49814,37665
+valdepenas de la sierra||49060,37527
+martinez||48514,37628
+gemuno||48672,37642
+gajates||48510,37573
+condemios de arriba||49132,37413
+aranuel||49866,37834
+beniarda||49940,38330
+visiedo||49695,37608
+villar de gallimazo||48531,37510
+salvador de zapardiel||48646,37450
+peralejos de abajo||48233,37491
+olmedillo de roa||48907,37202
+molinos de duero||49226,37164
+martin munoz de la dehesa||48698,37468
+juzbado||48372,37464
+formiche alto||49752,37740
+cerezo de arriba||49012,37405
+cardenas||49231,36981
+campillo de aranda||48964,37267
+arellano||49432,36894
+pajares de adaja||48711,37521
+espadanedo||48224,37078
+cubillas de los oteros||48470,36982
+almajano||49350,37177
+torralba de ribota||49532,37338
+tejado||49370,37275
+santa cruz de la salceda||49002,37272
+san cebrian de muda||48781,36786
+penacaballera||48372,37733
+larraul||49416,36674
+herrin de campos||48624,37075
+duron||49243,37630
+berzosa del lozoya||49022,37502
+aldearrodrigo||48387,37452
+estubeny||49827,38212
+vilopriu||50833,37084
+santa ines||48971,37107
+peraltilla||49995,37101
+montejo de la vega de la serrezuela||48985,37289
+lledo||50077,37509
+cantiveros||48624,37510
+barracas||49810,37852
+alcubilla de nogales||48355,37074
+alconaba||49338,37225
+millanes||48450,37913
+villalba de los llanos||48340,37566
+valdorros||48970,37057
+hacinas||49087,37127
+golpejas||48359,37493
+algodre||48443,37283
+torralba||49365,37748
+quintana del pidio||48958,37212
+alocen||49236,37649
+abia de las torres||48772,36964
+villamartin de don sancho||48594,36908
+revillarruz||48985,37036
+benafigos||49942,37757
+agallas||48211,37695
+villarta quintana||49153,36960
+serra de daro||50853,37111
+revenga de campos||48755,37015
+loscos||49710,37463
+hormilleja||49241,36951
+banon||49669,37552
+valdezate||48908,37270
+orrios||49726,37643
+niharra||48656,37643
+matillas||49212,37513
+martin miguel||48813,37510
+manzanal de los infantes||48227,37101
+llimiana||50255,37094
+gascones||48988,37486
+benageber||49694,37960
+santurdejo||49179,36980
+ribas de campos||48745,37065
+riba de saelices||49362,37525
+pinedas||48344,37696
+montorio||48951,36902
+malpartida de corneja||48514,37668
+langa del castillo||49612,37414
+belena||48437,37584
+montalbanejo||49306,37954
+tejadillos||49546,37810
+rubena||49007,36976
+rabos||50841,36980
+herrera de valdecanas||48833,37104
+basardilla||48882,37483
+adrados||48858,37357
+alcudia de monteagud||49370,38841
+villar del rio||49347,37093
+villaquiran de los infantes||48886,37037
+trasobares||49544,37255
+sotobanado y priorato||48766,36900
+rafales||50005,37552
+morentin||49441,36892
+garde||49743,36825
+fuendetodos||49733,37366
+villan de tordesillas||48633,37273
+villalba de rioja||49198,36893
+soto en cameros||49326,37015
+san miguel de serrezuela||48531,37614
+mollet de peralada||50833,36987
+dios le guarde||48246,37624
+cuevas de provanco||48899,37292
+casla||48984,37431
+millena||49899,38314
+valderrodrigo||48192,37469
+torrecilla del rebollar||49702,37526
+sinlabajos||48658,37464
+san millan de los caballeros||48455,37015
+saelices de mayorga||48554,37042
+poveda de la sierra||49436,37624
+poblacion de campos||48765,37021
+humada||48866,36871
+gusendos de los oteros||48491,36980
+fuentes de ano||48639,37486
+cisla||48607,37505
+cernadilla||48217,37114
+castroponce||48560,37074
+castellonet de la conquesta||49926,38248
+alconchel de la estrella||49285,37959
+villamoratiel de las matas||48528,36973
+villafranca de la sierra||48547,37677
+tartanedo||49465,37495
+morales de campos||48563,37174
+frumales||48837,37351
+cabanas de sayago||48394,37370
+torres del rio||49369,36915
+peque||48257,37094
+miguelanez||48788,37448
+huerta de arriba||49144,37078
+atea||49568,37433
+pescueza||48154,37888
+atajate||48543,39048
+vilamaniscle||50852,36981
+uterga||49511,36855
+sigues||49719,36885
+san llorente||48871,37239
+lapoblacion||49317,36895
+frias de albarracin||49551,37735
+cuevas labradas||49708,37693
+cihuri||49188,36910
+barrachina||49684,37531
+zafra de zancara||49289,37897
+balones||49905,38312
+mantinos||48655,36839
+iraneta||49459,36774
+campillo de aragon||49488,37446
+adahuesca||49998,37067
+valdemoro sierra||49509,37822
+tubilla del lago||49004,37196
+santa gadea del cid||49150,36853
+san juan del monte||49021,37240
+san esteban del molar||48458,37145
+rebolledo de la torre||48826,36863
+antillon||49955,37108
+boniches||49551,37864
+almocita||49225,38922
+villanueva de campean||48397,37362
+vilanova de prades||50266,37364
+seira||50120,36943
+san pablo de la moraleja||48673,37433
+pinarejos||48807,37397
+peralejos de las truchas||49470,37642
+alcoroches||49515,37630
+torrella||49842,38223
+valpalmas||49763,37062
+torrescarcela||48800,37314
+torre del compte||50030,37516
+piedratajada||49777,37076
+melgar de abajo||48572,37031
+fuentelahiguera de albatages||49082,37572
+camarena de la sierra||49713,37803
+barbadillo del mercado||49068,37107
+aldeanueva de santa cruz||48494,37719
+yebra de basa||49922,36939
+villanueva del campillo||48561,37648
+vidra||50642,37076
+quintanavides||49049,36941
+millana||49286,37673
+fuentesoto||48912,37324
+fuentenebro||48957,37297
+blancas||49588,37561
+beizama||49389,36694
+villanueva del aceral||48652,37478
+orendain||49413,36715
+matute||49223,37010
+marana||48562,36726
+mainar||49638,37422
+labuerda||50038,36952
+ahigal de los aceiteros||48126,37540
+fuentelespino de moya||49593,37888
+cotillas||49304,38420
+vellisca||49218,37811
+laguna de cameros||49294,37056
+fonzaleche||49163,36903
+constanzana||48646,37515
+albeta||49584,37187
+villares de yeltes||48219,37542
+pinilla del valle||48940,37520
+amusquillo||48805,37216
+villanueva de las peras||48339,37146
+vallesa de la guarena||48521,37443
+medinilla||48440,37698
+gallegos del pan||48450,37271
+cozuelos de fuentiduena||48862,37348
+bonilla de la sierra||48538,37665
+arama||49399,36721
+adios||49518,36864
+monteagudo de las salinas||49472,37930
+huerta de la obispalia||49311,37862
+arguisuelas||49495,37918
+villaverde del monte||48940,37062
+vega de valdetronco||48580,37273
+santa cruz de la seros||49812,36926
+salas bajas||50023,37084
+madronal||48316,37689
+la morera de montsant||50234,37395
+garguera||48353,37836
+espronceda||49360,36897
+boadilla del camino||48793,37025
+albendea||49328,37681
+fuente de santa cruz||48712,37415
+entrala||48401,37334
+ejeme||48462,37578
+segart||49898,37972
+romangordo||48416,37951
+castro de filabres||49322,38859
+villardiegua de la ribera||48282,37295
+tordesilos||49557,37613
+santa maria de sando||48297,37500
+quintanaortuno||48977,36953
+pinarnegrillo||48831,37422
+gistain||50093,36900
+fuentiduena||48895,37329
+coruna del conde||49058,37209
+casas altas||49648,37846
+paracuellos||49505,37960
+zapardiel de la canada||48517,37637
+valtiendas||48912,37316
+collazos de boedo||48755,36889
+cerecinos del carrizal||48430,37240
+castrillo de duero||48885,37280
+buenavista||48441,37578
+arminon||49202,36850
+piedras albas||48076,37936
+valganon||49148,37003
+nieva de cameros||49259,37040
+chodes||49589,37313
+chalamera||50045,37246
+castrillo de cabrera||48182,36994
+becedillas||48521,37662
+puebla de arenoso||49838,37822
+navacepedilla de corneja||48560,37681
+monton||49579,37416
+mohernando||49119,37566
+mahamud||48905,37077
+gallipienzo||49608,36925
+siurana||50832,37043
+capdesaso||49949,37180
+arquillinos||48429,37230
+villaferruena||48373,37085
+san roman de cameros||49313,37035
+riumors||50845,37037
+rabanos||49092,37002
+mutiloa||49369,36736
+laguna de contreras||48881,37310
+herguijuela de ciudad rodrigo||48189,37691
+eslava||49595,36910
+alcala de la vega||49579,37846
+aguero||49780,36989
+tavertet||50672,37123
+saldeana||48156,37485
+saelices el chico||48158,37614
+sacecorbo||49328,37554
+quintanilla de la mata||48953,37126
+iglesias||48892,37010
+gallegos de hornija||48584,37267
+cubo de benavente||48288,37075
+castrillo de onielo||48805,37175
+castillejo de mesleon||49000,37389
+villalbarba||48552,37269
+pozo de almoguera||49159,37734
+hinojosa de jarque||49782,37606
+collado hermoso||48912,37478
+camanas||49684,37624
+buenamadre||48264,37545
+barcial de la loma||48532,37140
+alcala de moncayo||49529,37202
+abanto||49528,37442
+monterrubio de la sierra||48419,37582
+gaztelu||49438,36701
+campazas||48474,37068
+barbadillo de herreros||49117,37066
+azlor||49987,37086
+allepuz||49799,37679
+botija||48313,38094
+vega de villalobos||48482,37133
+robledillo de gata||48202,37741
+puebla de alborton||49762,37350
+gascuena||49300,37749
+enciso||49370,37066
+bugedo||49162,36878
+bergasa||49408,37027
+valdenebro||49177,37281
+valdelinares||49832,37716
+umbrias||48450,37743
+setiles||49551,37590
+santa cecilia del alcor||48707,37147
+revilla del campo||49016,37043
+prados redondos||49502,37572
+nava de francia||48301,37663
+olula de castro||49313,38862
+hontanar||48751,37998
+san pelayo de guarena||48373,37450
+san miguel de aguayo||48882,36724
+labajos||48744,37550
+justel||48251,37066
+gallocanta||49581,37494
+castillejo de robledo||49029,37286
+sacanet||49801,37906
+vegalatrave||48304,37233
+libros||49657,37799
+castrillo de la guarena||48521,37408
+brime de urz||48369,37108
+villodrigo||48862,37068
+rabe de las calzadas||48935,36994
+pina de montalgrao||49819,37852
+pajares de la laguna||48470,37460
+manchones||49593,37437
+hueva||49178,37690
+olmedilla de alarcon||49417,37997
+villar de los navarros||49711,37434
+villafuerte||48799,37221
+vallecillo||48553,36988
+urones de castroponce||48533,37085
+puerto castilla||48438,37753
+peromingo||48397,37689
+villamayor de monjardin||49415,36885
+valle de tabladillo||48933,37359
+santervas de campos||48583,37040
+rabanera del pinar||49112,37161
+blesa||49754,37474
+montalvos||49440,38158
+villaflor||48646,37581
+unzue||49548,36877
+redecilla del camino||49148,36957
+navacarros||48413,37713
+meneses de campos||48634,37144
+lascuarre||50144,37048
+hiendelaencina||49166,37462
+fuentepinilla||49233,37283
+castel de cabra||49807,37565
+aragues del puerto||49814,36856
+villanueva de gomez||48690,37536
+narros de salduena||48647,37539
+fuentepinel||48877,37345
+cantalojas||49098,37406
+canas||49209,36975
+bordon||49911,37608
+avellanosa de muno||48937,37128
+laroya||49352,38819
+carrascosa de haro||49294,38003
+villabraz||48487,37029
+torres de albarracin||49574,37703
+reyero||48556,36764
+maderuelo||49022,37313
+hontoria de la cantera||48988,37051
+alarba||49552,37417
+tabanera de cerrato||48855,37112
+secastilla||50074,37054
+salas de bureba||49035,36862
+munosancho||48601,37522
+malpartida||48547,37580
+larraona||49373,36828
+griegos||49524,37703
+fompedraza||48849,37295
+duruelo||48986,37406
+villa del rey||48105,37981
+velliza||48626,37278
+santa eufemia del arroyo||48537,37161
+san cristobal de la vega||48710,37451
+quintanilla de urz||48375,37109
+murero||49588,37434
+gimileo||49216,36915
+ciruelos de cervera||49019,37157
+una||49451,37777
+sanchorreja||48635,37616
+poblacion de cerrato||48770,37199
+jasa||49815,36861
+castellanos de zapardiel||48636,37461
+anguix||48908,37214
+ablanque||49382,37530
+villeguillo||48728,37399
+villameriel||48757,36923
+ventosa||49270,36970
+olmedo de camaces||48160,37537
+navalilla||48908,37367
+galve||49755,37619
+cervillego de la cruz||48625,37423
+anaya||48803,37496
+almazul||49404,37280
+zamarra||48208,37669
+vadillo||49164,37200
+tramacastilla||49563,37701
+pinel de arriba||48853,37234
+pineda de giguela||49293,37827
+nava del barco||48461,37751
+narrillos del alamo||48482,37652
+mironcillo||48660,37656
+malaguilla||49096,37559
+lagartos||48638,36970
+bobadilla||49233,37002
+san garcia de ingelmos||48579,37577
+sagas||50546,37103
+cimballa||49507,37455
+bustillo del oro||48483,37243
+benimassot||49921,38307
+vega de ruiponce||48579,37051
+sartajada||48668,37780
+pinilla de los barruecos||49082,37152
+piedrahita de castro||48409,37241
+navalperal de tormes||48528,37730
+blascosancho||48712,37538
+todolella||49931,37622
+santa eulalia de gallego||49789,37014
+mambrilla de castrejon||48893,37246
+galve de sorbe||49116,37413
+cordovilla||48498,37511
+colungo||50019,37058
+matet||49870,37882
+campillos paravientos||49569,37864
+zorita del maestrazgo||49954,37592
+orera||49589,37383
+olocau del rey||49905,37626
+mirambel||49905,37644
+fuentes calientes||49731,37603
+cuelgamures||48428,37379
+sayaton||49208,37721
+romanones||49169,37650
+prado de la guzpena||48604,36827
+pelayos||48451,37621
+lumbreras||49272,37083
+hervias||49198,36954
+cillan||48616,37600
+casaseca de campean||48404,37354
+aldeavieja de tormes||48440,37646
+casas de guijarro||49398,38093
+villalba de perejil||49570,37372
+velilla||48610,37286
+santa eulalia bajera||49391,37043
+rebollo||48928,37421
+penalba de avila||48682,37576
+olves||49543,37404
+malanquilla||49479,37282
+lagunaseca||49439,37665
+herramelluri||49161,36933
+cervera de buitrago||49020,37522
+abizanda||50055,37031
+graja de campalbo||49648,37894
+yanguas||49350,37084
+villaveza de valverde||48375,37142
+villamartin de campos||48704,37116
+villaescusa de roa||48884,37223
+ventosa de la cuesta||48659,37341
+terradillos de esgueva||48932,37189
+sesue||50131,36915
+san adrian del valle||48409,37073
+quintanilla del monte||48514,37171
+navares de enmedio||48966,37352
+muduex||49178,37555
+hontangas||48946,37277
+fuentes de rubielos||49829,37797
+fresnedoso||48414,37699
+estollo||49208,36998
+armuna de tajuna||49159,37665
+ventosa del rio almar||48514,37519
+saldana de burgos||48973,37025
+roda de eresma||48839,37482
+margalef||50209,37387
+fuente encalada||48334,37081
+donjimeno||48654,37507
+bocigas||48700,37408
+alborge||49901,37369
+masegoso||49357,38318
+alsodux||49279,38922
+villarmentero de esgueva||48737,37239
+salce||48273,37393
+plenas||49732,37451
+pertusa||49965,37121
+navamorales||48478,37685
+manjarres||49257,36975
+huermeces||48953,36926
+coscurita||49312,37332
+cerezal de penahorcada||48152,37444
+cayuela||48939,37020
+benifallim||49889,38338
+arcos de las salinas||49713,37864
+zafrilla||49551,37785
+zael||48937,37082
+vega de santa maria||48710,37553
+samper del salz||49771,37406
+pineda de la sierra||49084,37041
+munico||48604,37600
+hortiguela||49048,37096
+fuertescusa||49396,37685
+cabra de mora||49776,37743
+lobras||49108,38948
+villanueva de san mancio||48608,37148
+san pedro del valle||48372,37480
+penalen||49425,37615
+pancrudo||49714,37580
+legarda||49509,36854
+huelamo||49497,37757
+argavieso||49923,37102
+valverdejo||49440,37997
+tribaldos||49195,37868
+campillo de deleitosa||48452,37965
+villanueva de argano||48907,36979
+uruenas||48952,37361
+pedrosillo el ralo||48459,37469
+pardilla||48969,37289
+munilla||49362,37051
+lituenigo||49511,37183
+ledanca||49210,37541
+lagata||49776,37404
+grijalba||48856,36960
+coca de alba||48510,37537
+castelflorite||49994,37195
+ane||48807,37479
+alconchel de ariza||49411,37417
+zapardiel de la ribera||48520,37729
+valdeande||49020,37184
+torres de alcanadre||49969,37134
+legaria||49396,36878
+hermedes de cerrato||48841,37189
+desojo||49368,36901
+cuevas de almuden||49770,37598
+calahorra de boedo||48782,36906
+cabezabellosa de la calzada||48475,37476
+cabanas de polendos||48858,37468
+benafarces||48530,37263
+velamazan||49250,37327
+torre del burgo||49145,37569
+san torcuato||49197,36941
+robledillo de mohernando||49102,37547
+mozota||49703,37314
+marazoleja||48795,37507
+encina de san silvestre||48308,37487
+cinco olivas||49897,37367
+cabizuela||48666,37529
+berninches||49222,37650
+belascoain||49491,36837
+aldealafuente||49354,37244
+villar del pozo||48899,38271
+torregalindo||48958,37277
+santa coloma||49262,36984
+san juan de la encinilla||48656,37555
+saldias||49506,36711
+sajazarra||49177,36901
+rillo||49723,37595
+renieblas||49341,37189
+munomer del peco||48644,37545
+honrubia de la cuesta||48971,37304
+alarilla||49138,37549
+beires||49225,38919
+villardondiego||48506,37276
+villalbilla de gumiel||48993,37194
+valverde de campos||48601,37183
+solanillos del extremo||49251,37584
+quintanilla de trigueros||48706,37176
+ibieca||49942,37062
+chillaron del rey||49252,37640
+canredondo||49307,37561
+cabezas del pozo||48624,37492
+berrocal de salvatierra||48419,37627
+bahabon de esgueva||48964,37173
+argelita||49903,37840
+garaballa||49620,37924
+yelamos de arriba||49210,37625
+vadillo de la sierra||48576,37637
+san agustin||49808,37836
+moriscos||48449,37490
+monleon||48377,37646
+mazuecos de valdeginate||48655,37059
+hornillos de cerrato||48813,37126
+henche||49248,37597
+gutierre munoz||48712,37499
+cubo de bureba||49109,36881
+albero alto||49906,37103
+reillo||49481,37894
+pedroso de acim||48219,37921
+berrocalejo||48514,37923
+susinos del paramo||48910,36945
+sotosalbos||48905,37480
+salobral||48664,37635
+pitarque||49835,37622
+negrilla de palencia||48447,37459
+mezquita de jarque||49759,37595
+aleson||49253,36970
+vinuelas||49072,37569
+villahan||48852,37103
+valtorres||49516,37382
+santa cecilia||48943,37102
+herguijuela del campo||48371,37628
+fuente el olmo de fuentiduena||48889,37353
+castigaleu||50161,37045
+barbunales||49976,37112
+alfantega||50041,37186
+villaciervos||49270,37210
+tramaced||49917,37132
+talamanca||50549,37220
+quintanapalla||49019,36968
+puentedura||49005,37106
+pedraza de campos||48685,37128
+milmarcos||49479,37461
+matalebreras||49432,37181
+masegosa||49437,37659
+mancera de arriba||48570,37569
+languilla||49049,37327
+fuentelsaz||49491,37466
+corrales de duero||48876,37244
+bercial||48768,37527
+almadrones||49229,37529
+aldeanueva de guadalajara||49154,37610
+barchin del hoyo||49426,37978
+atalaya del canavate||49375,38032
+tramacastiel||49655,37789
+susqueda||50699,37130
+pradena del rincon||49016,37476
+moneva||49768,37445
+layana||49654,37011
+cordovilla la real||48817,37092
+ciruena||49196,36967
+bisimbre||49599,37175
+barca||49272,37325
+aldeanueva de la sierra||48305,37633
+villalgordo del marquesado||49303,37973
+golosalvo||49546,38134
+villar de samaniego||48213,37450
+vallclara||50273,37352
+santa maria de los caballeros||48486,37716
+romanos||49646,37446
+recuerda||49168,37317
+moronta||48214,37501
+fulleda||50284,37321
+chia||50129,36926
+casa de uceda||49064,37551
+pajaron||49505,37876
+almudaina||49902,38304
+villaco||48814,37219
+torreadrada||48933,37328
+torralba de aragon||49858,37146
+tejeda y segoyuela||48327,37628
+sojuela||49293,36983
+santa cruz del valle urbion||49105,37007
+salillas||49938,37124
+matilla de los canos||48620,37290
+loscorrales||49821,37026
+fuentemolinos||48931,37269
+fresneda de la sierra tiron||49129,37004
+carrascosa||49399,37643
+aguilar de codes||49336,36892
+villegas||48884,36946
+valle de cerrato||48788,37166
+santo tome de zabarcos||48636,37571
+santa cruz de moncayo||49512,37166
+salinas de oro||49475,36830
+olmeda de cobeta||49394,37544
+ituero y lama||48784,37566
+zarapicos||48376,37479
+villalonso||48528,37272
+velilla de jiloca||49554,37391
+valderrodilla||49220,37284
+urzainqui||49737,36809
+pozuel del campo||49582,37577
+nava de bejar||48423,37685
+membrillera||49172,37512
+hontoria de cerrato||48766,37155
+cobeta||49405,37542
+castillo de villamalefa||49894,37810
+viniegra de abajo||49197,37065
+valdearcos de la vega||48875,37255
+sanchon de la ribera||48219,37460
+paramo de boedo||48778,36905
+crivillen||49840,37536
+castelnou||49899,37408
+canizar del olivar||49821,37560
+monasterio de vega||48561,37036
+membribe de la sierra||48387,37606
+guijo de avila||48433,37665
+fuentelisendo||48916,37262
+caltojar||49232,37344
+caballar||48899,37448
+aveinte||48657,37573
+arcos de la sierra||49413,37732
+algora||49259,37506
+villasexmir||48593,37256
+villanuno de valdavia||48745,36931
+valdehijaderos||48376,37705
+tronchon||49889,37632
+san roman de la cuba||48651,37023
+san martin de valveni||48731,37214
+peracense||49591,37624
+mediana de voltoya||48732,37602
+gimialcon||48577,37538
+castejon de henares||49226,37516
+campillo de duenas||49532,37535
+arancon||49366,37196
+villahermosa del campo||49654,37452
+tolbanos||48727,37584
+salvadios||48584,37537
+salinas del manzano||49569,37828
+robledo de corpes||49181,37449
+paredes de escalona||48769,37784
+oncala||49357,37133
+huesa del comun||49745,37489
+hoyorredondo||48497,37690
+grajera||48996,37355
+gargallo||49838,37553
+cortes de aragon||49768,37502
+canada de calatrava||48883,38270
+valdelageve||48336,37724
+tulebras||49534,37130
+tajueco||49209,37294
+robladillo||48636,37268
+munotello||48599,37660
+mirabueno||49243,37513
+marracos||49784,37089
+fresnena||49129,36967
+cepeda la mora||48598,37691
+cabredo||49330,36885
+bonansa||50185,36962
+arauzo de torre||49049,37197
+abanades||49310,37532
+villamalur||49889,37870
+villovieco||48755,37011
+villanueva del rebollar||48683,37031
+ortigosa de pestano||48779,37460
+medranda||49184,37499
+luzaga||49321,37502
+gamones||48284,37320
+fornoles||49999,37532
+farrera||50353,36935
+cedillo de la torre||48998,37336
+berrocal de huebra||48333,37596
+barbues||49883,37129
+badules||49652,37441
+garvin||48515,37959
+villaverde mogina||48875,37062
+villanueva de cameros||49264,37059
+valdeavellano||49175,37615
+tabera de abajo||48333,37526
+retascon||49616,37440
+quintanilla del coco||49023,37128
+moncalvillo||49111,37139
+magana||49399,37159
+itero del castillo||48821,37013
+escamilla||49288,37658
+canizar||49149,37578
+canillas de esgueva||48854,37213
+baliarrain||49409,36719
+arcediano||48455,37458
+aldeaseca de alba||48487,37559
+valluercanes||49133,36907
+renau||50364,37410
+piraces||49912,37120
+perales||48727,37049
+ores||49722,37018
+miraveche||49111,36868
+miedes de atienza||49177,37394
+laperdiguera||49987,37125
+fuencemillan||49139,37522
+foncea||49156,36891
+arruazu||49444,36775
+alberite de san juan||49591,37189
+villar del salz||49583,37609
+villacid de campos||48576,37091
+valverde de los arroyos||49102,37445
+valmadrid||49754,37329
+valdunciel||48424,37461
+solarana||48984,37132
+robledillo de la jara||49022,37511
+padilla de arriba||48836,36957
+padilla de abajo||48840,36969
+orbita||48709,37493
+munopepe||48661,37627
+micieces de ojeda||48761,36862
+hurtumpascual||48580,37606
+cueva de agreda||49476,37210
+celada del camino||48907,37023
+berrueces||48584,37142
+narboneta||49593,37948
+villafrades de campos||48619,37092
+saceda trasierra||49207,37802
+pozalmuro||49416,37206
+portilla||49422,37753
+peralveche||49320,37635
+moratilla de los meleros||49183,37675
+castrobol||48524,37070
+canillas de abajo||48353,37521
+camarillas||49791,37635
+benquerencia||48310,38107
+villardiga||48482,37189
+vidayanes||48452,37155
+valles de palenzuela||48867,37077
+torrechiva||49889,37840
+san miguel de corneja||48532,37681
+pozondon||49592,37654
+muda||48779,36792
+genevilla||49336,36879
+gallegos||48948,37465
+ciria||49454,37264
+capillas||48642,37117
+barcabo||50019,37031
+barbalos||48349,37611
+artazu||49489,36862
+anover de tormes||48357,37442
+abaigar||49405,36878
+zorita de los canes||49198,37738
+puerto seguro||48122,37556
+pedroso||49245,37009
+pedrosa del paramo||48897,36956
+neila de san miguel||48430,37704
+manzanares de rioja||49196,36973
+fresnedilla||48716,37774
+clares de ribota||49490,37297
+bijuesca||49467,37293
+barbadillo del pez||49103,37077
+alpanseque||49258,37395
+alba de cerrato||48788,37192
+hontecillas||49394,37966
+torrehermosa||49409,37405
+doninos de ledesma||48324,37488
+cosa||49684,37554
+contreras||49053,37114
+ciruelas||49143,37584
+centenera||49152,37621
+carpio de azaba||48154,37641
+bustares||49148,37443
+argecilla||49216,37536
+ameyugo||49150,36875
+alcantud||49352,37658
+higuera||48426,37957
+facheca||49926,38312
+ucero||49152,37227
+torre los negros||49695,37547
+torre de esgueva||48833,37208
+singra||49636,37619
+muriel de la fuente||49206,37225
+montenegro de cameros||49235,37088
+espinosa de cervera||49037,37160
+cereceda de la sierra||48308,37652
+pajaroncillo||49519,37876
+vita||48609,37562
+valdemora||48492,37049
+valdemeca||49516,37777
+torre de arcas||49981,37584
+santa maria del val||49433,37674
+guirguillano||49478,36852
+garcirrey||48297,37529
+fuentes de ayodar||49884,37846
+corral de ayllon||49039,37348
+castejon de alarba||49546,37425
+caspuenas||49172,37605
+cascante del rio||49691,37787
+campolara||49048,37077
+bustillo de chaves||48586,37073
+valles||49845,38223
+villadoz||49642,37433
+tamariz de campos||48605,37130
+mesegar de corneja||48527,37675
+masegoso de tajuna||49251,37557
+frandovinez||48934,37005
+etayo||49402,36890
+arevalo de la sierra||49333,37141
+rozalen del monte||49221,37861
+villasayas||49275,37362
+villar de fallaves||48517,37150
+vierlas||49533,37149
+jarque de la val||49778,37602
+huerguina||49556,37846
+hornos de moncalvillo||49282,36975
+castejon de las armas||49497,37378
+beamud||49492,37790
+abezames||48493,37261
+benillup||49894,38306
+valfermoso de tajuna||49179,37632
+torlengua||49399,37325
+sarratella||50009,37744
+santo domingo de las posadas||48713,37562
+santa maria de valverde||48351,37146
+munogrande||48633,37558
+donhierro||48695,37450
+curiel de duero||48861,37255
+ciadoncha||48908,37063
+banos de rioja||49182,36929
+aldeonte||48978,37363
+barcience||48824,37864
+tortoles||48539,37654
+torrecilla del monte||48974,37086
+san pedro palmiches||49332,37702
+sales de llierca||50736,37034
+niguella||49577,37294
+nebreda||48990,37133
+ledigos||48649,36989
+bordalba||49426,37339
+ababuj||49776,37658
+higueras||49861,37864
+villasila de valdavia||48734,36922
+villamayor de trevino||48856,36949
+villalobar de rioja||49177,36937
+toga||49898,37840
+rodenas||49579,37624
+monforte de la sierra||48318,37682
+gallegos de sobrinos||48580,37597
+castejon de tornos||49603,37494
+bubierca||49485,37376
+valdefinjas||48485,37326
+puebla de pedraza||48913,37417
+canales de la sierra||49160,37068
+san martin de boniches||49565,37894
+valdearenas||49169,37563
+san mames de campos||48732,36989
+ibrillos||49144,36951
+bellprat||50398,37302
+albero bajo||49894,37113
+valdecasa||48608,37618
+tormellas||48469,37747
+sediles||49575,37365
+riberos de la cueza||48687,37017
+nolay||49347,37298
+lastras del pozo||48793,37537
+encinillas||48845,37486
+cucalon||49663,37461
+cazurra||48415,37339
+cachorrilla||48147,37889
+poblacion de arroyo||48646,36995
+peralejos||49713,37682
+monterrubio||48792,37548
+jirueque||49194,37506
+fuentestrun||49421,37169
+brincones||48236,37451
+brazacorta||49065,37227
+anquela del ducado||49408,37503
+valfarta||49963,37287
+quintanilla del molar||48486,37126
+mochales||49440,37457
+corbalan||49726,37711
+castilfale||48494,37039
+arganin||48275,37330
+alobras||49615,37792
+fresneda de altarejos||49357,37885
+villagomez la nueva||48572,37063
+villagalijo||49113,36991
+villacarralon||48599,37051
+torrijas||49736,37852
+ruesca||49588,37388
+castil de vela||48622,37127
+bercimuel||49008,37345
+vivel del rio martin||49739,37540
+villalcon||48651,37012
+villaconancio||48827,37170
+vallibona||50013,37638
+valdeolmillos||48778,37106
+torralba de los frailes||49539,37479
+sardon de los frailes||48258,37414
+pesquera||48867,36714
+payo de ojeda||48756,36852
+cabreros del monte||48536,37178
+alaminos||49243,37543
+adradas||49313,37363
+villamuriel de campos||48554,37142
+val de san martin||49597,37471
+san millan de lara||49071,37071
+puertas||48253,37457
+orisoain||49554,36896
+fresno de la fuente||48988,37348
+ajamil||49309,37059
+villarroya del campo||49632,37440
+villaprovedo||48779,36928
+triollo||48700,36774
+santibanez de ecla||48785,36856
+osornillo||48808,36983
+nepas||49334,37298
+fuentesecas||48480,37259
+aranarache||49381,36828
+alforque||49893,37371
+alcohujate||49274,37706
+piqueras del castillo||49426,37960
+yelamos de abajo||49206,37628
+vinegra de morana||48633,37547
+villavellid||48534,37236
+rojas||49044,36905
+quintanaelez||49084,36870
+paredes||49207,37834
+navatejares||48463,37736
+molezuelas de la carballeda||48281,37091
+llano de bureba||49039,36887
+junciana||48456,37709
+jabaloyas||49609,37771
+herbes||49999,37595
+ruanes||48330,38100
+villavelayo||49171,37073
+villanueva de jiloca||49614,37465
+tobia||49218,37010
+poveda||48589,37651
+pinilla de jadraque||49183,37485
+luzon||49368,37483
+gudar||49800,37697
+granera||50572,37223
+fuentes de magana||49395,37146
+cihuela||49444,37342
+casafranca||48400,37642
+bujalaro||49199,37516
+berberana||49150,36776
+belbimbre||48885,37059
+aldealengua de santa maria||49037,37322
+carricola||49869,38275
+valdemorillo de la sierra||49505,37846
+san andres del congosto||49160,37493
+redecilla del campo||49135,36947
+pizarral||48430,37634
+olmos de penafiel||48877,37281
+nafria de ucero||49140,37225
+llano de olmedo||48718,37394
+castromembibre||48526,37244
+bustillo del paramo de carrion||48683,36989
+villa de ves||49657,38146
+villaverde de rioja||49218,37002
+valdelcubo||49257,37409
+torremormojon||48673,37137
+riaguas de san bartolome||49031,37335
+pozuelo de la orden||48539,37188
+lidon||49691,37596
+calmarza||49469,37434
+cabrejas del campo||49370,37241
+bezas||49632,37738
+armananzas||49365,36912
+villazopeque||48884,37047
+villaseca de uceda||49070,37559
+revilla de collazos||48749,36885
+beuda||50753,37033
+aldeasona||48873,37318
+aguilar del alfambra||49779,37643
+villarejo de montalban||48730,37941
+yesero||49931,36889
+ventrosa||49208,37063
+tabanera la luenga||48822,37457
+sigeres||48630,37566
+sienes||49263,37419
+rucandio||49016,36839
+ochanduri||49166,36925
+moratinos||48631,36986
+monforte de moyuela||49718,37472
+mino de san esteban||49071,37295
+cubillas de cerrato||48759,37197
+campillos sierra||49528,37822
+arauzo de salce||49052,37189
+alcubilla de las penas||49298,37400
+torrubia de soria||49419,37259
+taroda||49324,37364
+santed||49580,37481
+polentinos||48742,36768
+oquillas||48971,37185
+mazuela||48911,37044
+lerga||49583,36909
+hoz de jaca||49915,36862
+embid de ariza||49452,37353
+barrios de colina||49039,36973
+monreal del llano||49233,38014
+villalaco||48817,37063
+san millan de yecora||49140,36916
+san bartolome de corneja||48504,37679
+majaelrayo||49083,37451
+laguna del marquesado||49536,37793
+ferreruela de huerva||49657,37469
+escopete||49165,37708
+cubillo del campo||48997,37059
+borau||49837,36874
+viana de duero||49316,37295
+rillo de gallo||49462,37542
+navaescurial||48534,37686
+mantiel||49260,37632
+fresneda de la sierra||49405,37716
+calomarde||49563,37722
+buena||49648,37600
+adobes||49534,37612
+villar de corneja||48491,37685
+villacidaler||48618,37039
+santibanez del val||49033,37132
+riocavado de la sierra||49112,37065
+palazuelos de la sierra||49039,37042
+jatiel||49894,37411
+hontanas||48876,37004
+fuentebureba||49101,36884
+brieva de cameros||49224,37060
+brabos||48628,37574
+bocos de duero||48869,37262
+algar de mesa||49456,37443
+villaeles de valdavia||48727,36909
+ramiro||48671,37408
+oco||49399,36882
+navares de ayuso||48970,37354
+hurones||48996,36970
+aladren||49679,37401
+aguilar de bureba||49075,36900
+navalmoralejo||48571,37952
+villoruebo||49044,37059
+valleruela de sepulveda||48952,37423
+vallejera de riofrio||48411,37709
+torralbilla||49628,37415
+talamantes||49534,37222
+sauca||49297,37481
+santa maria del invierno||49045,36956
+saelices de la sal||49355,37527
+obon||49799,37528
+hornillos del camino||48910,36995
+escobar de campos||48621,37004
+ciriza||49492,36824
+monteagudo del castillo||49773,37692
+monsalupe||48672,37577
+leza de rio leza||49332,36998
+guaza de campos||48636,37072
+galbarruli||49178,36888
+encinas||48981,37354
+donvidas||48665,37460
+castro de fuentiduena||48929,37337
+bayubas de arriba||49198,37287
+villanueva de viver||49819,37840
+villaldemiro||48893,37029
+puebla de san miguel||49685,37840
+palmaces de jadraque||49192,37472
+miralrio||49182,37533
+martinamor||48445,37564
+mambrillas de lara||49038,37086
+javier||49664,36900
+cilleruelo de arriba||48983,37157
+berdejo||49460,37285
+aria||49648,36763
+chumillas||49435,37942
+sotodosos||49336,37521
+salvatierra de tormes||48445,37643
+muriel viejo||49190,37203
+molinillo||48349,37687
+mengamunoz||48611,37676
+canada de benatanduz||49851,37647
+campisabalos||49130,37394
+valbuena de pisuerga||48822,37067
+mazarete||49400,37492
+lobera de onsella||49716,36942
+la bouza||48112,37553
+huertahernando||49365,37557
+calcena||49523,37250
+cabolafuente||49433,37415
+brieva||48874,37480
+rada de haro||49272,38013
+villaescusa la sombria||49050,36966
+valsalobre||49419,37633
+valleruela de pedraza||48942,37426
+trasmoz||49521,37187
+santo domingo de piron||48892,37477
+renera||49163,37680
+narrillos del rebollar||48621,37616
+fontioso||48961,37143
+castildelgado||49143,36958
+ayuela||48706,36886
+ausejo de la sierra||49341,37161
+adalia||48577,37253
+benitagla||49378,38842
+valverde de valdelacasa||48394,37683
+valdeprados||48817,37560
+tosantos||49099,36967
+selas||49416,37510
+rubiales||49647,37758
+gajanejos||49197,37551
+cendejas de la torre||49208,37500
+cebrecos||49001,37128
+castellanos de castro||48879,36999
+cabezon de la sierra||49100,37146
+villatuelda||48922,37191
+valdegrudas||49163,37599
+undues de lerda||49675,36909
+taravilla||49453,37604
+santa cruz de yanguas||49320,37098
+reinoso de cerrato||48782,37131
+pradillo||49266,37056
+piqueras||49522,37616
+navalmoral de bejar||48394,37704
+moraleja de matacabras||48623,37453
+marzales||48574,37276
+torralba del pinar||49880,37864
+puras||48708,37425
+pozos de hinojo||48219,37525
+pobladura de valderaduey||48461,37234
+pleitas||49666,37229
+pelayos del arroyo||48905,37474
+marcilla de campos||48779,37003
+maranon||49322,36885
+manquillos||48731,37045
+mamolar||49066,37149
+collado del miron||48513,37657
+buciegas||49316,37736
+berzosilla||48878,36828
+alcaine||49804,37510
+famorca||49931,38314
+zuneda||49104,36894
+viloria de rioja||49139,36962
+villamuera de la cueza||48698,37025
+san vicente del valle||49122,36995
+sant ferriol||50741,37047
+retuerta||49026,37111
+pradanos de bureba||49070,36933
+piedramillera||49388,36884
+irueste||49197,37635
+bascunana||49144,36962
+vallarta de bureba||49110,36901
+valderrabano||48707,36894
+purujosa||49510,37240
+peralejos de arriba||48241,37491
+mirafuentes||49367,36888
+matilla la seca||48472,37278
+iglesiarrubia||48931,37131
+calatanazor||49217,37234
+armallones||49360,37590
+arguis||49878,37004
+altable||49145,36895
+tordellego||49536,37595
+romanillos de atienza||49194,37394
+pradales||48970,37324
+nogal de las huertas||48711,36975
+muro de aguas||49413,37072
+liceras||49099,37353
+grisel||49520,37170
+embid||49524,37503
+cubillo||48914,37448
+cubilla||49184,37215
+barcena de campos||48750,36940
+baides||49229,37490
+arbeteta||49333,37614
+tolocirio||48708,37443
+san lorenzo de tormes||48475,37723
+padrones de bureba||49019,36856
+ojos albos||48745,37601
+espadilla||49903,37846
+arahuetes||48929,37442
+pavias||49866,37870
+mota de altarejos||49358,37901
+yelo||49301,37413
+orbara||49655,36757
+nazar||49367,36882
+navadijos||48588,37703
+monterde de albarracin||49586,37677
+membibre de la hoz||48862,37327
+matarrubia||49086,37542
+marazuela||48787,37500
+longas||49741,36941
+lechon||49643,37461
+huelves||49199,37842
+blacos||49206,37241
+alconada de maderuelo||49032,37326
+villaverde de montejo||48985,37300
+villaseca de henares||49223,37507
+villanueva de teba||49121,36878
+villageriz||48346,37077
+urries||49686,36927
+torremocha del pinar||49432,37533
+sisamon||49443,37429
+oseja||49528,37272
+oronz||49695,36795
+fuentecantos||49325,37178
+cuevas de san clemente||49009,37073
+cobos de fuentiduena||48909,37351
+cerraton de juarros||49063,36963
+castraz||48241,37601
+borjabad||49343,37288
+rueda de la sierra||49485,37523
+puebla de belena||49107,37534
+olejua||49405,36888
+godojos||49482,37394
+garganta del villar||48582,37694
+buitrago||49331,37179
+vizcainos||49093,37083
+villar del ala||49287,37153
+villaquiran de la puebla||48861,37016
+torre de penafiel||48864,37294
+tirapu||49527,36875
+navardun||49681,36929
+megina||49480,37625
+lomas||48736,37019
+lagueruela||49669,37477
+iruelos||48242,37441
+gascuena de bornova||49161,37440
+fuentelviejo||49171,37666
+fuentecambron||49075,37306
+cigudosa||49431,37147
+canales||48638,37491
+zorraquin||49156,37000
+torrecilla sobre alesanco||49213,36969
+santa marta del cerro||48976,37412
+rubielos de la cerida||49663,37577
+puebla de san medel||48406,37672
+manjabalago||48590,37616
+cascajares de bureba||49101,36867
+barceo||48208,37470
+alcocero de mola||49067,36945
+villores||49944,37612
+utande||49187,37548
+semillas||49133,37471
+san bartolome de bejar||48427,37710
+san adrian de juarros||49035,37019
+narros||49363,37178
+jaramillo de la fuente||49080,37079
+huermeces del cerro||49223,37473
+estables||49438,37490
+esplegares||49341,37545
+castroserracin||48944,37347
+castilforte||49324,37655
+cabezon de valderaduey||48567,37059
+villarmuerto||48233,37472
+villares de jadraque||49160,37455
+villanueva del rebollar de la sierra||49720,37533
+villalan de campos||48545,37116
+torrecuadradilla||49297,37546
+salinillas de bureba||49059,36914
+pozanco||48703,37566
+morenilla||49526,37571
+isuerre||49707,36939
+cardenosa de volpejera||48694,37035
+villar del infantado||49311,37692
+villabaruz de campos||48612,37118
+tierzo||49464,37585
+ribota||49047,37358
+hoyos de miguel munoz||48592,37715
+gejuelo del barro||48299,37464
+fuentelsaz de soria||49329,37172
+cueva del hierro||49434,37646
+canada vellida||49746,37600
+berrocalejo de aragona||48724,37605
+arraya de oca||49056,36966
+arconada||48751,36999
+zarzuela de jadraque||49154,37467
+valdehorna||49605,37466
+valdeconcha||49201,37692
+santa cruz de boedo||48785,36925
+sanchon de la sagrada||48326,37587
+rollamienta||49297,37149
+plou||49763,37495
+moscardon||49573,37737
+cubla||49700,37782
+almochuel||49847,37389
+villanueva de argecilla||49190,37528
+valdecuenca||49609,37750
+tabanera de valdavia||48696,36879
+senes de alcubierre||49864,37156
+san pascual||48679,37536
+pradena de atienza||49165,37429
+leache||49609,36894
+domingo garcia||48784,37450
+corporales||49168,36960
+congostrina||49171,37479
+valdemierque||48449,37558
+retiendas||49091,37504
+quintanilla del olmo||48498,37157
+nombrevilla||49622,37453
+navaquesera||48636,37703
+hombrados||49532,37566
+espadana||48254,37470
+contamina||49467,37380
+beraton||49497,37227
+alentisque||49352,37337
+aldealsenor||49357,37167
+valderrebollo||49242,37562
+seno||49906,37562
+san andres del rey||49217,37625
+pastores||48192,37670
+monasterio de la sierra||49113,37102
+manzanillo||48837,37276
+jalon de cameros||49308,37040
+fuenferrada||49719,37541
+encio||49143,36869
+castroserna de abajo||48963,37416
+berzosa de bureba||49093,36886
+viniegra de arriba||49213,37086
+villanueva de la condesa||48585,37066
+villalba de la loma||48558,37056
+pozo de urama||48641,37026
+navas de bureba||49076,36866
+mianos||49735,36902
+cilleruelo de san mames||49009,37333
+cerbon||49398,37148
+carcedo de bureba||49028,36905
+carazo||49069,37134
+valhermoso de la fuente||49440,38015
+vozmediano||49485,37182
+fresno de rodilla||49032,36964
+castillejo sierra||49405,37722
+valhermoso||49455,37571
+tamaron||48891,37019
+rublacedo de abajo||49027,36914
+olmeda de la cuesta||49312,37745
+narros del puerto||48613,37661
+grisalena||49093,36900
+gaton de campos||48616,37103
+fontihoyuelo||48595,37061
+canamaque||49378,37328
+buberos||49391,37253
+azuelo||49347,36893
+adrada de piron||48875,37473
+viana de jadraque||49231,37483
+torrelapaja||49458,37278
+sequera de fresno||49015,37357
+reznos||49437,37274
+pinilla de los moros||49076,37096
+pazuengos||49187,37003
+paredes de siguenza||49241,37403
+olea de boedo||48764,36893
+fuente la reina||49833,37834
+dehesa de romanos||48768,36882
+bliecos||49369,37298
+bagues||49737,36915
+arroyo de las fraguas||49131,37455
+ahigal de villarino||48228,37434
+villarejo||49198,36981
+tormon||49624,37784
+tobar||48906,36940
+tiurana||50349,37131
+tejada||49018,37139
+montarron||49135,37527
+luesma||49682,37431
+castellar de la muela||49511,37559
+berceruelo||48602,37278
+barcones||49218,37385
+banuelos de bureba||49089,36933
+arevalillo de cega||48920,37433
+velilla de los ajos||49373,37311
+san pelayo||48602,37241
+hinojosa del campo||49417,37219
+cirujales del rio||49354,37171
+carrias||49088,36941
+almenara de adaja||48700,37414
+torrubia del castillo||49358,37981
+villaseca de arciel||49400,37262
+villamiel de la sierra||49051,37050
+torrubia||49472,37505
+taragudo||49145,37558
+robres del castillo||49363,37018
+requena de campos||48794,37006
+olmillos de muno||48906,37046
+maicas||49753,37505
+cogollor||49238,37548
+cincovillas||49217,37417
+bea||49681,37479
+arrancacepas||49345,37748
+tortuero||49069,37517
+sotillo||48990,37397
+sorlada||49385,36891
+soliedra||49338,37319
+rabanera||49309,37051
+piernigas||49052,36900
+jorcas||49791,37660
+hoyos del collado||48555,37727
+fresno de caracena||49141,37325
+castrojimeno||48931,37346
+amayuelas de arriba||48753,37043
+alique||49265,37644
+algarra||49602,37858
+torre de las arcas||49801,37551
+tajahuerce||49403,37219
+san cristobal de boedo||48791,36918
+quintanabureba||49065,36901
+pajarejos||49003,37349
+cantabrana||49037,36846
+albendiego||49152,37409
+abajas||49005,36888
+vizmanos||49331,37113
+villar del campo||49403,37201
+tremedal de tormes||48283,37465
+somolinos||49150,37402
+segura de los banos||49736,37514
+san esteban de los patos||48716,37586
+orcajo||49586,37452
+ocentejo||49334,37576
+momblona||49348,37329
+haza||48940,37265
+escobosa de almazan||49341,37313
+bascunana de san pedro||49381,37780
+arandilla del arroyo||49338,37672
+casas de garcimolina||49606,37858
+pomer||49489,37257
+espinosa del camino||49089,36969
+cilleros de la bastida||48316,37648
+sempere||49866,38246
+villodre||48821,37042
+villarejo de la penuela||49331,37826
+saldon||49603,37740
+muro en cameros||49297,37037
+moraleja de las panaderas||48660,37391
+frechilla de almazan||49302,37335
+vistabella||49680,37412
+herreria||49456,37534
+fago||49755,36846
+cidamon||49200,36936
+belmonte de campos||48615,37143
+barriopedro||49235,37570
+valmala||49096,37007
+ujados||49165,37406
+torreblacos||49200,37245
+sordillos||48859,36948
+roturas||48856,37246
+rello||49236,37370
+rebollosa de jadraque||49211,37459
+petilla de aragon||49690,36953
+manciles||48904,36950
+cerveruela||49662,37413
+casas de san galindo||49178,37540
+carrascosa de abajo||49142,37336
+barrio de muno||48887,37056
+arenzana de arriba||49251,36976
+tollos||49924,38305
+santa olalla de bureba||49044,36943
+pozuel de ariza||49403,37363
+carabantes||49445,37289
+bergasillas bajera||49400,37030
+aliud||49374,37251
+aldehuela de liestos||49527,37469
+vindel||49339,37644
+torrecilla de la torre||48597,37246
+suellacabras||49382,37177
+santa cruz de nogueras||49697,37450
+olmedilla de eliz||49328,37748
+galbarros||49045,36924
+condemios de abajo||49139,37413
+banos de tajo||49454,37597
+vilena||49077,36888
+terroba||49321,37025
+palo||50068,37001
+palanques||49950,37596
+navares de las cuevas||48958,37340
+lanzuela||49665,37456
+cascajares de la sierra||49056,37099
+arenillas||49209,37365
+valtajeros||49383,37145
+valdevacas de montejo||48990,37300
+valdarachas||49132,37670
+josa||49787,37509
+cabezon de cameros||49300,37048
+torrelara||49023,37059
+terzaga||49471,37605
+monasterio||49140,37498
+almarza de cameros||49278,37041
+yemeda||49523,37942
+valacloche||49697,37789
+pinilla de molina||49478,37610
+castilfrio de la sierra||49360,37152
+castil de peones||49060,36940
+alpenes||49704,37566
+almohaja||49601,37638
+aldealpozo||49388,37203
+torrecuadrada de molina||49498,37585
+perosillo||48850,37348
+ledesma de la cogolla||49245,37002
+villanueva de carazo||49077,37128
+rezmondo||48823,36928
+estriegana||49299,37471
+aguasal||48708,37391
+villamedianilla||48848,37062
+valdesotos||49076,37509
+santiuste||49220,37461
+gallinero de cameros||49273,37057
+centenera de andaluz||49245,37305
+cellorigo||49167,36886
+baquerin de campos||48672,37116
+alcolea de las penas||49226,37415
+aguaton||49657,37613
+villanueva de gormaz||49149,37320
+veguillas de la sierra||49611,37803
+torremocha de jadraque||49195,37486
+castillo albaranez||49335,37749
+boada de campos||48645,37126
+villaespasa||49054,37084
+valdeprado||49414,37145
+torremontalbo||49255,36934
+reinoso||49060,36931
+pinillos||49279,37047
+pinilla del campo||49421,37227
+negredo||49206,37483
+copernal||49152,37542
+castillonuevo||49714,36865
+anquela del pedregal||49518,37587
+valtablado del rio||49333,37598
+hijes||49167,37400
+herrera de soria||49163,37210
+castell de cabres||50012,37617
+banuelos||49190,37387
+badenas||49688,37459
+aldealcorvo||48947,37402
+torremochuela||49488,37579
+gormaz||49165,37311
+chequilla||49492,37637
+anadon||49727,37499
+villasdardo||48288,37491
+navajun||49417,37134
+portillo de soria||49411,37258
+nogueras||49704,37443
+caracena||49141,37351
+villarmentero de campos||48750,37010
+iniestola||49341,37495
+valdelagua del cerro||49412,37163
+torre en cameros||49301,37031
+majan||49360,37319
+jaramillo quemado||49067,37090
+hornillos de cameros||49328,37043
+balconchan||49594,37460
+zarzosa||49349,37053
+fuembellida||49445,37582
+carrascosa de la sierra||49367,37161
+fombuena||49669,37439
+tordelrabano||49234,37412
+allueva||49710,37498
+estepa de san juan||49352,37149
+castilnuevo||49484,37561
+valdemadera||49424,37128
+villarroya||49425,37073
+illan de vacas||48734,37869
+salcedillo||49721,37507
+zufre||48241,38632
+villarta de los montes||48669,38141
+villanueva de mesia||48885,38848
+valderrubio||48939,38842
+valdemanco del esteras||48659,38240
+valdelarco||48144,38591
+trasierra||48333,38508
+talayuelas||49644,37912
+siles||49283,38435
+serrato||48616,38963
+san vicente de alcantara||48017,38088
+es migjorn gran||51125,37877
+santa olalla del cala||48273,38608
+santa maria del cami||50770,37984
+santa barbara de casa||48004,38644
+santa ana la real||48132,38621
+san nicolas del puerto||48431,38573
+sant llorenc des cardassar||50912,37999
+sant joan||50844,38004
+puebla de don fadrique||49322,38586
+pechina||49323,38952
+montecorto||48528,38987
+linares de la sierra||48160,38615
+jun||49002,38846
+jabugo||48131,38602
+hinojales||48171,38573
+higuera de la sierra||48208,38632
+guadalmez||48619,38315
+guadalcanal||48384,38538
+galaroza||48137,38598
+fuenteheridos||48150,38606
+encinasola||48093,38526
+dehesas viejas||49013,38758
+cumbres mayores||48154,38551
+cortelazor||48160,38595
+cortegana||48105,38604
+corteconcepcion||48194,38608
+chillon||48648,38291
+cazalla de la sierra||48403,38596
+carrascalejo||48551,37991
+canaveral de leon||48190,38567
+canada||49774,38334
+campofrio||48174,38655
+callosa den sarria||49968,38343
+cala||48245,38585
+bubion||49068,38941
+bonrepos i mirambell||49898,38033
+benimeli||49988,38281
+benatae||49264,38448
+arroyomolinos de leon||48218,38567
+aroche||48067,38593
+anchuras||48657,38046
+almaden de la plata||48311,38618
+almaden||48658,38298
+alanis||48412,38561
+alamillo||48669,38333
+alajar||48149,38617
+agudo||48647,38224
+aigues||49903,38396
+zas||47523,36707
+zaldibia||49403,36731
+zaldibar||49296,36682
+iurreta||49269,36675
+igantzi||49528,36659
+biure||50804,36995
+vinas||48202,37206
+vimianzo||47491,36703
+vilobi donyar||50764,37165
+vilobi del penedes||50458,37351
+villaselan||48598,36911
+urretxu||49356,36710
+areatza||49231,36701
+vilarino de conso||48005,37059
+vilamarin||47808,36947
+vilalba dels arcs||50116,37450
+ordizia||49395,36724
+vila sacra||50838,37022
+vilanova descornalbou||50259,37450
+viladasens||50815,37091
+viladecavalls||50542,37289
+vilada||50537,37070
+vidreres||50773,37203
+viana||49341,36928
+balmaseda||49111,36669
+vallromanes||50639,37296
+vallfogona de riucorb||50344,37285
+vallcebre||50505,37046
+vallbona de les monges||50302,37298
+ullastret||50852,37122
+tresviso||48703,36647
+trabazos||48197,37216
+trabadelo||48089,36878
+toses||50560,37001
+torrebesses||50167,37333
+tivissa||50204,37480
+terrades||50788,37005
+sunyer||50164,37299
+sunbilla||49537,36682
+sora||50600,37080
+somosierra||49005,37444
+sidamon||50231,37258
+senan||50302,37319
+sant julia de vilatorta||50646,37151
+santiso||47763,36793
+sant aniol de finestres||50719,37088
+santa coloma de queralt||50384,37296
+sansol||49370,36914
+san sadurnino||47759,36541
+san salvador||48587,37263
+sant quirze safaja||50597,37221
+sant pere pescador||50856,37051
+sant pere de vilamajor||50662,37240
+sant mori||50830,37063
+sant miquel de fluvia||50831,37057
+sant miquel de campmajor||50745,37072
+sant marti vell||50815,37115
+san martin de valderaduey||48480,37191
+sant marti de tous||50421,37289
+sant llorenc de la muga||50775,37002
+sant llorenc dhortons||50509,37320
+san julian de muskiz||49139,36618
+sant joan de mollet||50819,37103
+sant jordi desvalls||50819,37097
+sant jaume dels domenys||50435,37382
+sant hilari sacalm||50699,37165
+sant gregori||50759,37128
+sant fruitos de bages||50519,37215
+sant feliu sasserra||50565,37140
+sant feliu de pallerols||50697,37093
+sant feliu de codines||50602,37234
+san felices||49437,37145
+sancedo||48157,36871
+sant boi de llucanes||50597,37103
+sant andreu salou||50787,37171
+sant iscle de vallalta||50713,37265
+santpedor||50513,37203
+leintz gatzaga||49287,36750
+saldes||50481,37034
+rozas de puerto real||48755,37743
+rois||47582,36835
+robregordo||49002,37453
+roales||48397,37289
+rivilla de barajas||48614,37529
+riudecanyes||50269,37443
+riudarenes||50755,37190
+errigoiti||49245,36624
+riells i viabrea||50699,37203
+requejo||48127,37110
+errezil||49396,36682
+punxin||47775,36983
+puig reig||50523,37134
+portomarin||47884,36818
+ponte caldelas||47638,36976
+pravia||48302,36559
+prats de llucanes||50565,37115
+prado||48494,37151
+prades||50275,37378
+porto||48084,37059
+porqueres||50762,37078
+porqueira||47819,37115
+pontils||50385,37316
+pol||47964,36688
+la pobla de massaluca||50097,37425
+el poal||50241,37240
+plentzia||49181,36590
+planoles||50583,37003
+el pla del penedes||50477,37339
+pinor||47777,36934
+pias||48056,37091
+peralada||50836,37006
+penelles||50269,37215
+pascualcobo||48534,37619
+parlava||50842,37114
+pardos||49465,37512
+palol de revardit||50778,37097
+palencia de negrilla||48444,37458
+palazuelos de muno||48892,37048
+palafolls||50764,37246
+paderne||47729,36636
+oia||47537,37122
+oteiza||49457,36889
+ortigosa||49249,37056
+ormaiztegi||49373,36728
+oris||50617,37099
+orexa||49441,36709
+olvan||50528,37097
+oitz||49532,36701
+otxandio||49264,36732
+noia||47531,36826
+nestares||49272,37021
+navarrete||49288,36960
+navarredondilla||48661,37693
+nava||48469,36609
+nalec||50310,37289
+mont ral||50306,37388
+montesquiu||50616,37078
+montejo de la sierra||49019,37471
+monteagudo||49532,37134
+muntanyola||50606,37165
+mogarraz||48319,37679
+melque de cercos||48758,37474
+melide||47774,36778
+maials||50139,37357
+macanet de la selva||50759,37203
+macanet de cabrenys||50763,36977
+massanes||50737,37209
+el masroig||50204,37443
+masarac||50826,36990
+markina xemein||49306,36643
+meranges||50497,36955
+manon||47852,36497
+madremanya||50824,37128
+losacio||48322,37230
+llivia||50550,36947
+llica de vall||50623,37274
+llinars del valles||50667,37258
+llambilles||50792,37151
+lizartza||49435,36706
+lesaka||49528,36650
+leitza||49468,36713
+legazpi||49351,36725
+lekunberri||49474,36745
+lazkao||49393,36733
+la tallada demporda||50849,37092
+les llosses||50588,37066
+la cellera de ter||50729,37133
+lantz||49551,36745
+lanestosa||49045,36661
+lalueza||49929,37182
+la jonquera||50798,36965
+a guarda||47535,37159
+laxe||47498,36661
+lakuntza||49438,36774
+la carrera||48457,37731
+lametlla de mar||50222,37529
+juia||50810,37115
+juncosa||50216,37356
+xove||47914,36483
+jarilla||48333,37796
+isovol||50505,36980
+itsasondo||49399,36719
+irurtzun||49491,36777
+irixoa||47761,36637
+ikaztegieta||49410,36709
+ivorra||50389,37209
+ivars durgell||50274,37241
+ibarra||49426,36695
+huerta||48481,37504
+horta de sant joan||50088,37511
+horcajuelo de la sierra||49015,37470
+horcajo de la sierra||49004,37468
+guntin||47863,36788
+guils de cerdanya||50522,36954
+guardiola de bergueda||50521,37034
+la granja descarp||50102,37339
+ger||50513,36968
+gabiria||49367,36726
+garrigoles||50843,37084
+garaioa||49657,36770
+gaintza||49408,36725
+fuentes de carbajal||48487,37055
+fresno del rio||48662,36865
+frades||47696,36726
+fores||50343,37314
+fontcoberta||50778,37072
+fontanilles||50863,37118
+fogars de montclus||50681,37221
+flaca||50824,37097
+la fatarella||50134,37431
+ezkurra||49495,36713
+eratsun||49500,36713
+entrambasaguas||48978,36601
+elgeta||49309,36693
+elduain||49444,36692
+el castellar||49773,37725
+elantxobe||49267,36592
+echarri||49493,36828
+etxalar||49545,36656
+duesaigues||50259,37437
+das||50520,36986
+cuzcurrita de rio tiron||49177,36918
+curtis||47737,36698
+kortezubi||49264,36618
+cortes||49605,37151
+cortegada||47731,37043
+corca||50838,37128
+cornella del terri||50782,37091
+conesa||50361,37302
+colomers||50829,37091
+collado||48411,37837
+el cogul||50190,37320
+zizurkil||49424,36669
+ziordia||49381,36794
+zestoa||49373,36654
+cerezo de rio tiron||49129,36937
+cerceda||47644,36675
+zerain||49369,36740
+cenicientos||48759,37762
+zegama||49364,36754
+el catllar||50366,37431
+castropol||48047,36544
+castelltercol||50588,37215
+castello de farfanya||50204,37190
+castellfollit de riubregos||50398,37209
+castellfollit del boix||50472,37246
+caseres||50069,37480
+cascante||49533,37123
+carrascal del rio||48917,37357
+carballedo||47825,36926
+capafonts||50287,37382
+canillas de rio tuerto||49211,36972
+camproviin||49244,36989
+campo||50110,36968
+camaleno||48696,36688
+caldes de malavella||50782,37184
+caldes destrac||50704,37283
+cadalso de los vidrios||48768,37749
+cabra del camp||50356,37345
+cabezon de liebana||48729,36694
+cabanillas||49576,37110
+cabanelles||50783,37035
+brunyola||50745,37159
+boveda||47923,36887
+borreda||50554,37071
+bolvir||50522,36965
+bovera||50181,37376
+la bisbal del penedes||50412,37388
+biescas||49911,36885
+bezares||49258,36983
+berceo||49208,36995
+berastegi||49450,36698
+belauntza||49430,36693
+barro||47605,36913
+baells||50128,37139
+bakaiku||49416,36786
+aia||49403,36655
+avinyonet del penedes||50495,37363
+avinyonet de puigventos||50810,37028
+avia||50514,37097
+aulesti||49287,36631
+artieda||49727,36902
+arnuero||49008,36563
+aribe||49653,36764
+arcos||48957,37022
+arbucies||50699,37190
+arano||49473,36669
+arantza||49521,36670
+antzuola||49339,36708
+anorbe||49524,36875
+anoeta||49425,36683
+amezketa||49421,36727
+altzaga||49402,36720
+alkiza||49414,36679
+alpens||50584,37077
+alp||50524,36982
+alonsotegi||49170,36652
+almoguera||49172,37750
+alegia||49418,36707
+aldehuela del codonal||48739,37472
+albinyana||50412,37400
+aduna||49430,36667
+acebedo||48579,36730
+ablitas||49544,37131
+abaltzisketa||49415,36727
+abadino||49275,36687
+blancafort||50322,37331
+areny de noguera aren||50200,37025
+sopeira||50207,37003
+riu de cerdanya||50507,36992
+urus||50515,36990
+el pont de bar||50446,36983
+ballesteros de calatrava||48904,38277
+forcarei||47680,36899
+sedella||48880,38971
+san jose del valle||48389,39060
+camarles||50182,37573
+vall de gallinera||49933,38281
+sondika||49188,36631
+sant guim de freixenet||50395,37250
+castrillon||48335,36536
+noves||48813,37841
+taberno||49423,38759
+vega del codorno||49469,37703
+barreiros||47991,36542
+navarredonda de gredos||48574,37727
+castellar del riu||50493,37076
+senterada||50260,37000
+mendexa||49310,36613
+capolat||50487,37093
+jete||48981,38994
+atanzon||49168,37615
+etxebarria||49312,36648
+bakio||49220,36581
+pueblonuevo de miramontes||48506,37836
+les franqueses del valles||50638,37264
+san tirso de abres||48016,36589
+santiago de alcantara||47988,38000
+moriles||48720,38771
+castroviejo||49261,36998
+daroca de rioja||49283,36983
+liendo||49064,36592
+villanova||50128,36916
+gordexola||49146,36677
+lierganes||48959,36613
+sant julia de ramis||50793,37111
+muxika||49253,36635
+castellnou de bages||50510,37184
+callus||50496,37203
+ubide||49253,36736
+font rubi||50442,37332
+balanegra||49192,39010
+tietar||48477,37847
+rayaces||48691,37151
+asin||49709,37016
+albentosa||49787,37821
+vilarnaz||47816,36972
+beranuy||50165,36984
+acered||49554,37430
+argensola||50401,37271

@@ -1,0 +1,379 @@
+31168,47211
+caracas||31422,47070
+maracaibo||30108,47020
+maracay||31225,47142
+valencia||31109,47162
+barquisimeto||30734,47190
+ciudad guayana||32600,47672
+barcelona||32032,47170
+maturin||32449,47280
+puerto la cruz||32046,47148
+petare||31442,47073
+barinas||30498,47596
+turmero||31257,47144
+ciudad bolivar||32350,47734
+merida||30234,47605
+alto barinas||30493,47604
+santa teresa del tuy||31482,47142
+cumana||32172,47080
+san cristobal||29938,47836
+baruta||31423,47085
+mucumpiz||30241,47654
+cabimas||30152,47095
+coro||30646,46811
+guatire||31516,47074
+cua||31422,47162
+guarenas||31495,47075
+puerto cabello||31108,47074
+ocumare del tuy||31451,47175
+guacara||31145,47144
+el tigre||32152,47521
+el limon||31213,47122
+acarigua||30779,47334
+los teques||31377,47111
+punto fijo||30500,46730
+charallave||31429,47140
+palo negro||31238,47159
+cagua||31261,47155
+anaco||32093,47369
+calabozo||31270,47511
+guanare||30627,47478
+carupano||32429,47020
+ejido||30211,47617
+catia la mar||31380,47037
+mariara||31190,47125
+carora||30533,47159
+valera||30388,47400
+yaritagua||30799,47185
+valle de la pascua||31665,47429
+san juan de los morros||31291,47233
+porlamar||32258,46937
+la victoria||31297,47144
+tinaquillo||31026,47231
+el cafetal||31436,47077
+san fernando de apure||31258,47802
+san carlos||30949,47304
+san felipe||30905,47112
+villa de cura||31253,47197
+araure||30767,47326
+guigue||31173,47184
+la villa del rosario||29913,47116
+chacao||31430,47068
+san antonio de los altos||31402,47098
+machiques||29847,47191
+san jose de guanipa||32176,47521
+el vigia||30095,47598
+caucaguita||31444,47107
+punta cardon||30496,46739
+los dos caminos||31436,47069
+el hatillo||31437,47088
+la dolorita||31448,47070
+san carlos del zulia||30020,47489
+upata||32665,47766
+el tocuyo||30613,47268
+maiquetia||31401,47040
+caucaguito||31462,47071
+puerto ayacucho||31227,48425
+rubio||29901,47854
+tucupita||32764,47473
+san mateo||31271,47148
+chivacoa||30863,47163
+moron||31055,47070
+lagunillas||30206,47171
+san joaquin||31168,47134
+quibor||30661,47228
+zaraza||31854,47391
+carrizal||31393,47109
+altagracia de orituco||31561,47247
+guiria||32695,47045
+tacarigua||31133,47184
+colon||29928,47762
+trujillo||30434,47387
+caraballeda||31430,47035
+la asuncion||32260,46916
+los rastrojos||30766,47201
+barinitas||30441,47557
+las tejerias||31341,47136
+cantaura||32123,47404
+san antonio del tachira||29877,47823
+santa rita||30136,47057
+guasdualito||30352,47983
+nirgua||30954,47166
+santa elena de uairen||33025,48720
+juan griego||32232,46902
+villa bruzual||30800,47396
+tariba||29938,47821
+la fria||29931,47710
+la guaira||31408,47038
+tucacas||31021,46985
+chichiriviche||31035,46946
+caricuao||31394,47086
+tocuyito||31092,47176
+el chaparro||31940,47447
+santa cruz de guacas||30194,47927
+el real||30557,47648
+puerto vivas||30043,47911
+la mula||30451,47610
+los guasimitos||30491,47584
+zea||30060,47665
+yumare||30924,47039
+yaracal||30959,46934
+yaguaraparo||32548,47048
+las casitas del vegon de nutrias||30717,47704
+valle de guanape||31757,47233
+urumaco||30484,46869
+urena||29876,47793
+uracoa||32680,47491
+urachiche||30831,47163
+umuquena||29982,47696
+tunapuy||32470,47046
+tumeremo||32915,47967
+tucupido||31730,47413
+tucani||30202,47498
+tovar||30069,47678
+torunos||30533,47630
+torondoy||30274,47480
+tocopero||30761,46784
+tinaco||30991,47293
+timotes||30350,47495
+tia juana||30177,47135
+temblador||32599,47488
+tabay||30256,47593
+soledad||32343,47725
+socopo||30327,47706
+siquisique||30638,47047
+sinamaica||30040,46901
+seboruco||29980,47730
+sarare||30788,47270
+santo domingo||30363,47529
+san timoteo||30258,47267
+santa rosa||30639,47647
+santa maria de ipire||31855,47542
+santa maria de caparo||30149,47851
+santa lucia||31483,47122
+santa isabel||30331,47312
+santa ines||30584,47697
+santa elena de arenales||30148,47540
+santa cruz de mora||30100,47658
+santa cruz de bucaral||30756,46977
+santa cruz||31247,47157
+santa catalina||30856,47792
+santa barbara||32331,47319
+santa apolonia||30274,47357
+santa ana||32244,46906
+san simon||30041,47672
+san silvestre||30525,47693
+san rafael de onoto||30841,47299
+carvajal||30392,47403
+san rafael de canagua||30553,47763
+san pedro de coche||32223,46987
+san pablo||30877,47138
+san luis||30643,46891
+san juan de manapiare||31652,48518
+san juan de los cayos||30996,46877
+san juan bautista||32238,46921
+san jose de barlovento||31669,47123
+san jose de aerocuar||32409,47039
+san francisco de yare||31459,47158
+san francisco||30082,47052
+san fernando de atabapo||31195,48875
+san diego||31124,47134
+san casimiro||31385,47208
+san carlos de rio negro||31372,49466
+sanare||30652,47278
+san antonio del golfo||32281,47083
+san antonio||32299,47174
+sabaneta||30574,47559
+sabana grande||30334,47377
+sabana de parra||30823,47174
+sabana de mendoza||30340,47367
+rio chico||31673,47118
+rio caribe||32470,47011
+quiriquire||32439,47214
+queniquea||29996,47794
+quebrada seca||30467,47574
+punta de piedras||32195,46953
+punta de piedra||30141,47878
+punta de mata||32331,47295
+puerto piritu||31934,47191
+puerto de nutrias||30749,47750
+puerto cumarebo||30735,46788
+pueblo nuevo||30577,46657
+pueblo nuevo el chivo||30109,47500
+pueblo llano||30372,47514
+pregonero||30065,47765
+piritu||30795,46822
+pedregal||30522,46920
+pedraza la vieja||30261,47794
+pedernales||32708,47216
+pariaguan||32025,47534
+paraiso de chabasquen||30570,47368
+la plaza paraguachi||32262,46895
+papelon||30705,47506
+pampatar||32280,46925
+pampanito||30416,47374
+pampan||30423,47364
+palmira||29937,47816
+palmasola||31468,47424
+ospino||30707,47406
+ortiz||31308,47315
+onoto||31891,47322
+ocumare de la costa||31175,47078
+obispos||30526,47600
+nueva bolivia||30252,47450
+naiguata||31462,47033
+naguanagua||31107,47136
+mucuchies||30300,47560
+motatan||30391,47379
+monte carmelo||30330,47437
+montalban||31020,47148
+mirimire||30909,46880
+miranda||31002,47165
+michelena||29933,47783
+mene de mauroa||30268,47016
+masparrito||30472,47489
+maroa||31233,49244
+maripa||31892,47934
+mariguitar||32250,47082
+maporal||30439,47870
+mapire||32025,47843
+mamporal||31629,47105
+macuto||31417,47037
+los guayos||31128,47155
+lobatera||29931,47790
+libertad||30919,47389
+canagua||30150,47735
+capacho viejo||29911,47818
+la yuca||30505,47565
+la vela de coro||30676,46795
+veguitas||30557,47539
+la union||31176,47710
+las vegas||30936,47338
+las mercedes||31557,47459
+la sabana||31561,47033
+la quebrada||30395,47446
+la plata||30202,47118
+la luz||30605,47660
+la esmeralda||31793,49118
+la cruz de taratara||30635,46908
+la concepcion||30045,47033
+concepcion||30086,47092
+chameta||30304,47742
+caramuca||30467,47603
+la azulita||30154,47570
+jacura||30873,46904
+irapa||32616,47047
+higuerote||31639,47072
+guayabal||31279,47770
+guasipati||32806,47917
+guaraque||30073,47727
+guanta||32056,47142
+guanarito||30775,47575
+guama||30883,47133
+guadarrama||31097,47620
+farriar||30956,47075
+escuque||30369,47406
+encontrados||29935,47473
+el valle del espiritu santo||32255,46930
+el toro||30098,46938
+el sombrero||31373,47381
+el socorro||31738,47491
+el regalo||30784,47649
+san rafael del pinal||30011,47902
+el pilar||32457,47053
+el paradero||30385,47272
+el pao||31075,47310
+el palmer||32810,47761
+el palmar||32804,47767
+elorza||30695,48034
+lecherias||32030,47154
+el dividive||30351,47356
+el corozo||30265,47174
+el consejo||31314,47141
+el cobre||29984,47761
+el canton||30195,47917
+el callao||32826,47954
+el baul||31029,47500
+duaca||30788,47127
+dolores||30676,47690
+dabajuro||30367,46919
+curiapo||33056,47608
+curbati||30402,47643
+cupira||31750,47163
+cumanacoa||32245,47137
+coloncito||29976,47679
+cojedes||30856,47314
+cocorote||30894,47118
+clarines||31899,47225
+ciudad piar||32411,47924
+ciudad ojeda||30190,47151
+ciudad de nutrias||30748,47744
+ciudad bolivia||30397,47671
+churuguara||30684,46979
+chejende||30456,47316
+chaguaramas||31596,47395
+caucagua||31562,47128
+casigua el cubo||29856,47561
+casanay||32384,47066
+caripito||32472,47177
+caripe||32361,47159
+cariaco||32346,47068
+carache||30492,47313
+capitanejo||30277,47767
+canape capatarida||30383,46876
+campo elias||30539,47379
+camatagua||31415,47268
+camaguan||31220,47740
+calderas||30431,47514
+caicara||32330,47259
+caicara del orinoco||31620,47873
+cabure||30663,46884
+cabudare||30761,47201
+bum bum||30343,47693
+bruzual||30741,47756
+boraure||30897,47138
+boconoito||30561,47533
+bocono||30486,47418
+boca de uchire||31827,47171
+boca de rio||32172,46935
+bobures||30229,47422
+biscucuy||30560,47388
+biruaca||31245,47814
+betijoque||30352,47382
+bejuma||31039,47159
+barrancas||30525,47554
+barbacoas||31396,47355
+bailadores||30048,47699
+bachaquero||30243,47219
+aroa||30863,47084
+arismendi||31008,47636
+aricagua||30240,47708
+araya||32151,47044
+arauquita||30651,47572
+aragua||32365,47216
+aragua de barcelona||31992,47361
+altamira||30416,47539
+los puertos de altagracia||30133,47006
+aguasay||32297,47370
+achaguas||31049,47832
+abejales||30136,47876
+las mesas||29956,47722
+san jose de bolivar||30008,47795
+isla raton||31163,48590
+san josecito||29939,47866
+cordero||29950,47811
+sierra imataca||32652,47660
+san jose de guaribe||31719,47247
+delicias||29876,47892
+la grita||30004,47733
+capacho nuevo||29914,47820
+la tendida||30047,47628
+agua blanca||30804,47303
+el playon||30821,47461
+arapuey||30291,47417
+macapo||30989,47257
+san juan de payara||31220,47870
+san sebastian||31341,47225
+santa cruz de los taques||30484,46692
+independencia||30901,47114
+el junko||31366,47075

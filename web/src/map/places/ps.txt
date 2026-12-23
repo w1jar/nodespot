@@ -1,0 +1,324 @@
+59699,40689
+east jerusalem||59787,40680
+gaza||59574,40772
+khan yunis||59530,40825
+jabalya||59579,40764
+hebron||59748,40763
+nablus||59793,40537
+rafah||59512,40839
+dayr al balah||59541,40799
+bayt lahya||59582,40758
+tulkarm||59730,40507
+qalqilyah||59714,40547
+yuta||59748,40790
+al birah||59782,40639
+bayt hanun||59593,40761
+an nusayrat||59553,40789
+old city||59787,40682
+al burayj||59556,40792
+janin||59806,40458
+bani suhayla||59534,40824
+bethlehem||59779,40706
+az zahiriyah||59715,40802
+kalandia||59782,40653
+ar ram wa dahiyat al barid||59787,40659
+ramallah||59779,40642
+halhul||59750,40746
+dura||59730,40770
+bani na im||59768,40767
+jericho||59847,40653
+al qararah||59539,40814
+as samu||59741,40806
+qabatiyah||59800,40475
+idhna||59715,40754
+abasan al kabirah||59539,40832
+sa ir||59761,40747
+al ayzariyah||59797,40684
+balatah||59802,40540
+az zuwaydah||59550,40792
+bayt jala||59774,40702
+al yamun||59786,40450
+tubas||59825,40504
+bayt sahur||59785,40707
+tarqumya||59726,40748
+ya bad||59769,40463
+surif||59740,40724
+baytunya||59770,40643
+bayt ummar||59751,40732
+anata||59794,40672
+givat zeev||59769,40655
+abu dis||59795,40687
+salfit||59772,40582
+al ubaydiyah||59803,40702
+bayt fajjar||59765,40732
+shukat as sufi||59523,40851
+tammun||59829,40516
+bayt furik||59815,40551
+attil||59742,40488
+efrata||59764,40723
+arrabah||59778,40476
+ad dawhah||59772,40708
+silat al harithiyah||59785,40442
+taffuh||59736,40760
+dayr al ghusun||59744,40494
+bayt ula||59730,40741
+khuza ah||59545,40836
+al khadir||59769,40709
+bayta al fawqa||59802,40563
+qaffin||59745,40467
+jaba||59784,40503
+dhannabah||59734,40507
+ash shuyukh||59766,40750
+bidya||59745,40572
+bayt awwa||59708,40770
+bayt liqya||59740,40652
+azzun||59738,40552
+aqraba||59818,40568
+asirah ash shamaliyah||59796,40527
+kafr ra i||59765,40487
+qatanah||59755,40664
+anabta||59755,40508
+qabalan||59803,40576
+silwad||59795,40617
+kharas||59734,40735
+maythalun||59798,40495
+dayr dibwan||59796,40638
+illar||59752,40488
+bal a||59753,40500
+al mughraqah||59559,40784
+bir zayt||59776,40619
+nahhalin||59756,40712
+an nasr||59528,40844
+za tarah||59794,40716
+oranit||59720,40566
+biddu||59764,40663
+jamma in||59779,40566
+dayr samit||59715,40766
+az zaytuniyah||59767,40624
+silat az zahr||59773,40505
+abasan al jadidah||59541,40824
+hablah||59716,40555
+hizma||59795,40664
+bayt lid||59759,40524
+birqin||59795,40460
+bayt kahil||59740,40750
+huwwarah||59794,40559
+awarta||59801,40557
+husan||59760,40704
+dayr abu da if||59823,40460
+al fukhkhari||59536,40840
+bani zayd||59751,40596
+sinjil||59796,40598
+jannatah||59783,40717
+kharbatha al misbah||59742,40647
+bani zayd ash sharqiyah||59768,40593
+ajjah||59777,40491
+kafr ad dik||59745,40587
+kafr dan||59793,40452
+salim||59814,40541
+az zawiyah||59733,40578
+siris||59803,40502
+bir nabala||59779,40658
+qibyah||59725,40617
+al judayyidah||59806,40499
+till||59781,40544
+wadi as salqa||59538,40805
+ni lin||59728,40627
+al jib||59773,40658
+al mazra ah ash sharqiyah||59800,40609
+nuba||59732,40737
+qusrah||59814,40581
+bayt ur at tahta||59745,40643
+kafr thulth||59735,40559
+shuqba||59733,40614
+baqah ash sharqiyah||59742,40475
+dayr jarir||59804,40620
+sanur||59790,40492
+barta ah ash sharqiyah||59748,40454
+battir||59761,40701
+al awja||59852,40625
+khirbat abu falah||59806,40604
+bayt anan||59753,40658
+kafr al labad||59753,40511
+saffa||59739,40640
+rujayb||59804,40547
+qarawat bani hasan||59750,40568
+az zababidah||59812,40482
+dayr istiya||59761,40566
+bayt surik||59764,40667
+turmus ayya||59802,40598
+al karmil||59759,40798
+al jiftlik||59858,40563
+anin||59769,40444
+burqah||59776,40510
+dayr ballut||59729,40588
+artas||59774,40711
+kubar||59766,40614
+bruqin||59750,40586
+bayt dajan||59825,40546
+dayr abu mash al||59741,40610
+faqqu ah||59834,40448
+khursa||59727,40778
+kafr qaddum||59762,40537
+az za ayyim||59796,40679
+ar rihiyah||59744,40783
+rummanah||59779,40437
+al fandaqumiyah||59779,40504
+ar ramadin||59698,40812
+jayyus||59732,40543
+bayt iba||59780,40532
+kifil haris||59766,40571
+rammun||59805,40631
+ibwayn||59778,40599
+far un||59729,40515
+zayta||59736,40483
+sayda||59755,40483
+al ittihad||59754,40617
+haris||59762,40572
+ayn yabrud||59792,40626
+raba||59829,40482
+baytin||59789,40633
+talfit||59803,40581
+kafr malik||59808,40613
+yatma||59797,40574
+urif||59784,40557
+sannirya||59735,40567
+juhr ad dik||59566,40787
+dura al qar||59785,40623
+sabastiyah||59777,40519
+sarrah||59775,40541
+kharbatha bani harith||59742,40627
+rantis||59727,40600
+bayt imrin||59782,40513
+umm an nasr||59589,40753
+bayt sira||59735,40646
+dayr sharaf||59775,40526
+qarawat bani zayd||59758,40591
+azmut||59808,40536
+talluzah||59804,40521
+al kum||59711,40762
+bayt maqdum||59714,40761
+sartah||59748,40575
+burin||59792,40549
+kafr jammal||59734,40535
+al badhan||59815,40525
+hajjah||59759,40542
+al lubban ash sharqiyah||59789,40586
+kafr qallil||59801,40546
+jalbun||59838,40458
+qaryut||59804,40586
+al burj||59699,40793
+kufayrit||59778,40464
+fahmah||59772,40484
+immatin||59766,40546
+asirah al qibliyah||59782,40551
+al mughayyir||59819,40603
+tayasir||59832,40498
+neve daniel||59762,40715
+aynabus||59790,40561
+nazlat isa||59739,40473
+jit||59770,40539
+atarah||59779,40609
+as sawiyah||59794,40581
+rabud||59727,40793
+yasid||59799,40512
+dayr al hatab||59811,40538
+misliyah||59802,40483
+shufah||59745,40519
+domea||59824,40591
+khallat ad dar||59754,40774
+marda||59776,40572
+al araqa||59778,40455
+bayt amrah||59736,40789
+at taybah||59774,40440
+majdal bani fadil||59823,40582
+dayr as sudan||59763,40599
+zayta jamma in||59774,40564
+bazzaryah||59768,40508
+jinsafut||59758,40551
+zububah||59784,40431
+rafat||59776,40652
+al judayrah||59777,40657
+abud||59741,40604
+dayr ibzi||59756,40636
+ramin||59764,40516
+al jalamah||59809,40442
+al qubaybah||59760,40662
+mashah||59736,40574
+arranah||59812,40446
+jalqamus||59823,40470
+ash shaykh sa d||59794,40695
+iktabah||59737,40502
+dayr qiddis||59735,40626
+al majd||59709,40779
+as surrah||59722,40782
+zawata||59785,40529
+anzah||59783,40491
+al musaddar||59549,40802
+bayt inun||59757,40754
+azun atme||59728,40569
+madama||59786,40548
+bayt iksa||59772,40669
+ash shuhada||59798,40468
+kafr ayn||59756,40594
+jifna||59781,40622
+qusin||59773,40531
+bil in||59742,40633
+ras karkar||59752,40628
+imrish||59724,40783
+bayt duqqu||59759,40655
+baqat al hatab||59754,40542
+bardalah||59856,40483
+yasuf||59788,40574
+usarin||59808,40568
+mirkah||59788,40479
+dayr al asal al fawqa||59705,40783
+an nassariyah||59830,40532
+ayn arik||59762,40640
+an naqurah||59778,40522
+shuyukh al arrub||59762,40734
+an nazlah ash sharqiyah||59753,40475
+jurat ash sham ah||59769,40724
+mikhmas||59799,40651
+al lubban al gharbi||59733,40598
+kafr abbush||59746,40536
+arab ar rashaydah||59787,40749
+bayt qad||59821,40455
+az zubaydat||59869,40553
+wadi rahhal||59769,40719
+khallat an nu man||59790,40702
+khallat hamamah||59776,40700
+khallat al mayyah||59762,40791
+jurish||59812,40576
+abu qashsh||59773,40626
+budrus||59721,40620
+karmah||59730,40788
+farkhah||59765,40587
+at tirah||59757,40652
+marah rabbah||59774,40729
+bir al basha||59786,40471
+al midyah||59724,40630
+al hilah||59752,40781
+an nuway imah||59843,40645
+ajjul||59772,40602
+bayt ta mar||59789,40714
+al buq ah||59762,40759
+qalandiya||59780,40654
+an nabi ilyas||59727,40549
+wadi fukin||59751,40705
+al janiyah||59756,40629
+al attarah||59768,40502
+ayn al bayda||59863,40484
+qalqas||59749,40775
+qirah||59770,40569
+kafr qud||59785,40459
+udalah||59799,40559
+bayt hasan||59834,40531
+kafr sur||59740,40529
+khallat salih||59754,40799
+kafr zibad||59742,40535
+al fasayil||59845,40601
+bayt wazan||59782,40534
+al hashimiyah||59783,40457
+surda||59779,40630
+karney shomron||59749,40553

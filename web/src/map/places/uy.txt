@@ -1,0 +1,122 @@
+34372,60084
+montevideo||34392,60357
+salto||33898,59189
+paysandu||33866,59495
+las piedras||34384,60299
+rivera||34569,59034
+maldonado||34736,60356
+tacuarembo||34450,59298
+melo||34953,59512
+mercedes||33880,59804
+artigas||34315,58871
+minas||34656,60179
+san jose de mayo||34246,60166
+durazno||34299,59846
+florida||34385,60085
+barros blancos||34444,60306
+treinta y tres||34894,59797
+rocha||34907,60216
+san carlos||34745,60320
+pando||34456,60294
+fray bentos||33803,59759
+colonia del sacramento||33933,60209
+trinidad||34195,59892
+la paz||34382,60309
+canelones||34367,60229
+delta del tigre||34343,60311
+carmelo||33810,60053
+santa lucia||34336,60205
+progreso||34384,60278
+young||33993,59620
+dolores||33829,59896
+paso de carrasco||34430,60343
+rio branco||35171,59587
+juan l lacaze||34041,60194
+paso de los toros||34301,59659
+bella union||34000,58826
+chui||35150,59952
+nueva helvecia||34102,60154
+nueva palmira||33775,60010
+libertad||34273,60267
+rosario||34069,60159
+colonia nicolich||34438,60328
+piriapolis||34646,60344
+castillos||35039,60120
+tranqueras||34514,59130
+sarandi del yi||34546,59836
+punta del este||34741,60372
+pan de azucar||34657,60315
+san ramon||34457,60151
+lascano||34943,59944
+sarandi grande||34352,59964
+joaquin suarez||34435,60301
+tarariras||33995,60142
+sauce||34427,60272
+jose pedro varela||34851,59871
+guichon||34112,59508
+tala||34510,60168
+barra de carrasco||34436,60349
+cardona||34064,60010
+atlantida||34512,60313
+vichadero||34808,59318
+toledo||34418,60302
+empalme olmos||34474,60288
+vergara||35017,59702
+san jacinto||34480,60236
+santa rosa||34434,60221
+florencio sanchez||34063,60012
+minas de corrales||34591,59251
+ombues de lavalle||33942,60032
+la paloma||34954,60276
+tomas gomensoro||34046,58880
+quebracho||33916,59369
+villa constitucion||33931,59087
+solis de mataojo||34592,60255
+villa del carmen||34442,59799
+aigua||34790,60122
+casupa||34542,60087
+rodriguez||34295,60181
+isidoro noblia||34966,59378
+baltasar brum||34076,58974
+nuevo berlin||33873,59713
+jose batlle y ordonez||34690,59875
+ecilda paullier||34153,60173
+santa clara de olimar||34738,59694
+las toscas||34523,60300
+migues||34548,60217
+jose enrique rodo||34019,59952
+los cerrillos||34345,60257
+belen||33951,58996
+pajas blancas||34352,60323
+palmitas||33944,59889
+san bautista||34456,60201
+25 de mayo||34350,60117
+25 de agosto||34333,60191
+soca||34527,60283
+san javier||33852,59609
+mariscala||34784,60067
+montes||34566,60219
+cebollati||35057,59809
+acegua||34955,59349
+santiago vazquez||34347,60319
+san antonio||34422,60205
+alejandro gallinal||34571,60007
+santa bernardina||34299,59837
+juanico||34374,60253
+puntas de valdez||34250,60250
+cardal||34336,60151
+rafael perazza||34223,60229
+dieciocho de julio||35124,59947
+villa soriano||33800,59852
+tupambae||34787,59665
+blanquillo||34546,59643
+san felix||33861,59504
+piedras coloradas||33997,59513
+la floresta||34533,60308
+aguas corrientes||34335,60229
+velazquez||34922,60065
+villa sara||34883,59804
+santa catalina||34031,59983
+estacion porvenir||33930,59512
+curtina||34412,59440
+carlos reyles||34312,59739

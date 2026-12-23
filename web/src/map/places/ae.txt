@@ -1,0 +1,22 @@
+65351,42802
+dubai||65364,42800
+sharjah||65392,42721
+abu dhabi||65110,42992
+ajman city||65411,42701
+ras al khaimah city||65540,42581
+musaffah||65134,43020
+al fujairah city||65650,42788
+khalifah a city||65168,43000
+reef al fujairah city||65624,42780
+bani yas city||65175,43035
+zayed city||64918,43234
+umm al quwain city||65432,42651
+al shamkhah city||65197,43010
+al ain city||65489,43071
+khawr fakkan||65651,42722
+dibba al fujairah||65628,42642
+dibba al hisn||65631,42634
+adh dhayd||65523,42736
+ar ruways||64647,43096
+muzayri||64941,43389
+murbah||65656,42739

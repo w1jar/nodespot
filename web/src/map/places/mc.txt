@@ -1,0 +1,7 @@
+52061,36464
+monaco||52060,36465
+monte carlo||52063,36462
+la condamine||52061,36464
+fontvieille||52060,36467
+st roman||52065,36459
+moneghetti||52060,36463

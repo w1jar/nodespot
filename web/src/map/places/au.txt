@@ -1,0 +1,3823 @@
+90140,59784
+=NSW,91960,59935
+=VIC,90260,61348
+=QLD,92237,57545
+=WA,82225,59312
+=SA,88504,60353
+=ACT,91420,60488
+=TAS,90862,62966
+=NT,86534,53993
+sydney|NSW|92002,60009
+melbourne|VIC|90268,61362
+brisbane|QLD|92508,57940
+perth|WA|82184,59375
+adelaide|SA|88500,60366
+gold coast|QLD|92620,58107
+canberra|ACT|91424,60487
+newcastle|NSW|92161,59697
+wollongong|NSW|91915,60196
+logan city|QLD|92530,57994
+geelong|VIC|90100,61479
+hobart|TAS|90925,63209
+townsville|QLD|90779,55456
+cairns|QLD|90491,54771
+toowoomba|QLD|92209,57969
+darwin|NT|86345,53489
+rockingham|WA|82147,59481
+launceston|TAS|90871,62669
+bendigo|VIC|90078,60993
+ballarat|VIC|89958,61275
+mandurah|WA|82145,59564
+mackay|QLD|91435,56014
+bundaberg|QLD|92319,57135
+bunbury|WA|82123,59829
+maitland|NSW|92099,59632
+rockhampton|QLD|91807,56683
+adelaide hills|SA|88530,60360
+melbourne city centre|VIC|90268,61362
+hervey bay|QLD|92436,57264
+reservoir|VIC|90278,61327
+craigieburn|VIC|90264,61287
+point cook|VIC|90209,61397
+tamworth|NSW|91925,59094
+berwick|VIC|90375,61439
+blacktown|NSW|91921,59975
+pakenham|VIC|90409,61452
+port macquarie|NSW|92475,59205
+glen waverley|VIC|90324,61384
+werribee|VIC|90185,61392
+dubbo|NSW|91279,59470
+castle hill|NSW|91944,59964
+orange|NSW|91417,59814
+hoppers crossing|VIC|90195,61386
+st albans|VIC|90222,61337
+auburn|NSW|91954,60003
+baulkham hills|NSW|91942,59972
+frankston|VIC|90312,61478
+sunbury|VIC|90202,61279
+frankston east|VIC|90315,61474
+tarneit|VIC|90183,61370
+albany|WA|82745,60399
+rowville|VIC|90343,61404
+mt waverley|VIC|90314,61384
+bathurst|NSW|91550,59858
+southport|QLD|92611,58097
+mildura|VIC|89490,60115
+epping|VIC|90287,61304
+canning vale|WA|82199,59410
+preston|VIC|90282,61339
+bankstown|NSW|91954,60025
+shepparton|VIC|90389,60862
+surfers paradise|QLD|92619,58108
+noble park|VIC|90324,61415
+randwick|NSW|92014,60024
+gladstone|QLD|92016,56825
+baldivis|WA|82175,59499
+kwinana|WA|82161,59466
+maroubra|NSW|92009,60036
+dandenong|VIC|90333,61421
+narre warren south|VIC|90359,61443
+hurstville|NSW|91973,60042
+merrylands|NSW|91940,59997
+mill park|VIC|90296,61310
+warrnambool|VIC|89580,61562
+bundoora|VIC|90294,61321
+buderim|QLD|92516,57696
+doncaster east|VIC|90319,61352
+richmond|VIC|90278,61363
+mosman|NSW|92011,59999
+kellyville|NSW|91931,59956
+liverpool|NSW|91924,60026
+bentleigh east|VIC|90293,61399
+quakers hill|NSW|91912,59964
+parramatta|NSW|91945,59992
+geraldton|WA|81837,58353
+coffs harbour|NSW|92532,58838
+croydon|VIC|90356,61357
+narre warren|VIC|90361,61439
+ryde|NSW|91974,59993
+caboolture|QLD|92486,57820
+marrickville|NSW|91988,60022
+ferntree gully|VIC|90360,61386
+coburg|VIC|90269,61339
+strathfield|NSW|91967,60013
+sydney central business district|NSW|92002,60008
+keysborough|VIC|90326,61424
+hampton park|VIC|90347,61439
+south yarra|VIC|90275,61370
+alice springs|NT|87190,56779
+chatswood|NSW|91995,59986
+mt gambier|SA|89105,61368
+palmerston|NT|86384,53496
+upper coomera|QLD|92579,58069
+glen iris|VIC|90296,61380
+traralgon|VIC|90706,61496
+kew|VIC|90286,61359
+campsie|NSW|91973,60024
+greenacre|NSW|91960,60020
+brunswick|VIC|90269,61345
+carlingford|NSW|91958,59980
+endeavour hills|VIC|90350,61419
+northcote|VIC|90278,61345
+caroline springs|VIC|90205,61336
+south morang|VIC|90306,61304
+ashfield|NSW|91979,60016
+armidale|NSW|92129,58904
+epping|NSW|91967,59977
+mornington|VIC|90289,61504
+robina|QLD|92609,58129
+wyndham vale|VIC|90173,61389
+hawthorn|VIC|90288,61364
+dianella|WA|82187,59354
+granville|NSW|91947,60000
+glenmore park|NSW|91853,59983
+morphett vale|SA|88477,60435
+mt isa|QLD|88749,55887
+thornlie|WA|82210,59410
+brighton|VIC|90279,61394
+goulburn|NSW|91589,60306
+greystanes|NSW|91929,59994
+forest lake|QLD|92491,57990
+lalor|VIC|90282,61310
+southbank|VIC|90268,61365
+hornsby|NSW|91972,59954
+dandenong north|VIC|90336,61415
+ellenbrook|WA|82214,59315
+langwarrin|VIC|90324,61486
+glenroy|VIC|90259,61322
+busselton|WA|82040,59937
+boronia|VIC|90356,61380
+cheltenham|VIC|90291,61416
+camberwell|VIC|90297,61372
+roxburgh park|VIC|90257,61296
+cabramatta|NSW|91926,60019
+springvale|VIC|90320,61409
+mooroolbark|VIC|90366,61351
+malvern east|VIC|90290,61383
+north lakes|QLD|92506,57864
+morayfield|QLD|92486,57828
+hawthorn south|VIC|90288,61368
+glenferrie|VIC|90292,61368
+dee why|NSW|92025,59970
+morley|WA|82197,59354
+kirwan|QLD|90757,55466
+doreen|VIC|90319,61287
+doncaster|VIC|90312,61353
+truganina|VIC|90208,61363
+carrum downs|VIC|90326,61462
+thomastown|VIC|90282,61316
+st kilda|VIC|90272,61381
+greensborough|VIC|90306,61323
+essendon|VIC|90253,61339
+kallangur|QLD|92498,57873
+punchbowl|NSW|91959,60029
+clayton|VIC|90310,61398
+balwyn north|VIC|90304,61354
+gawler|SA|88541,60256
+burnie|TAS|90529,62528
+gosnells|WA|82224,59417
+cranbourne north|VIC|90361,61454
+st clair|NSW|91885,59985
+cranbourne|VIC|90356,61467
+adelaide city centre|SA|88501,60366
+lidcombe|NSW|91955,60008
+bexley|NSW|91977,60036
+deception bay|QLD|92507,57854
+wheelers hill|VIC|90329,61392
+seven hills|NSW|91926,59981
+wollongong city centre|NSW|91915,60197
+redbank plains|QLD|92461,57996
+wantirna south|VIC|90338,61386
+altona meadows|VIC|90218,61386
+carlton|VIC|90269,61357
+cherrybrook|NSW|91957,59960
+wodonga|VIC|90802,60773
+sunshine west|VIC|90227,61354
+ballajura|WA|82193,59339
+highton|VIC|90087,61487
+maroochydore|QLD|92528,57688
+labrador|QLD|92611,58090
+thornbury|VIC|90279,61342
+narangba|QLD|92489,57858
+griffith|NSW|90570,60150
+broken hill|NSW|89292,59379
+deer park|VIC|90213,61345
+fairfield|NSW|91931,60009
+yagoona|NSW|91950,60021
+wangaratta|VIC|90645,60855
+willetton|WA|82191,59408
+sunnybank hills|QLD|92515,57985
+westmead|NSW|91941,59987
+eltham|VIC|90319,61333
+frankston south|VIC|90316,61486
+eastwood|NSW|91967,59983
+mt martha|VIC|90282,61521
+cronulla|NSW|91986,60074
+wahroonga|NSW|91977,59959
+mulgrave|VIC|90327,61402
+earlwood|NSW|91979,60027
+melton west|VIC|90158,61314
+mt eliza|VIC|90301,61492
+ringwood|VIC|90343,61363
+engadine|NSW|91948,60075
+carnegie|VIC|90293,61390
+st ives|NSW|91989,59963
+capalaba|QLD|92556,57964
+hillside|VIC|90206,61318
+calamvale|QLD|92513,57989
+lakemba|NSW|91966,60026
+parafield gardens|SA|88503,60317
+pascoe vale|VIC|90259,61333
+helensvale|QLD|92592,58082
+nerang|QLD|92593,58104
+bracken ridge|QLD|92509,57893
+mt druitt|NSW|91894,59975
+pacific pines|QLD|92587,58088
+footscray|VIC|90250,61357
+surry hills|NSW|92004,60014
+umina beach|NSW|92031,59894
+paralowie|SA|88502,60308
+the gap|QLD|92483,57932
+mernda|VIC|90304,61287
+taree|NSW|92348,59362
+templestowe|VIC|90319,61341
+lilydale|VIC|90375,61339
+manly|NSW|92025,59986
+west pennant hills|NSW|91958,59968
+seaford|VIC|90315,61462
+alexandra hills|QLD|92564,57960
+glenwood|NSW|91926,59964
+cranbourne east|VIC|90361,61468
+mascot|NSW|91998,60028
+coorparoo|QLD|92516,57948
+burwood|NSW|91972,60014
+lara|VIC|90113,61436
+bentleigh|VIC|90288,61398
+banora point|NSW|92649,58174
+mitcham|VIC|90333,61363
+port melbourne|VIC|90262,61371
+kogarah|NSW|91982,60042
+casula|NSW|91917,60037
+cranebrook|NSW|91864,59955
+brighton east|VIC|90283,61393
+albany creek|QLD|92491,57904
+maryborough|QLD|92418,57342
+rockdale|NSW|91981,60036
+taylors lakes|VIC|90218,61321
+carindale|QLD|92528,57952
+north melbourne|VIC|90263,61356
+eight mile plains|QLD|92528,57976
+greenvale|VIC|90241,61298
+kingsford|NSW|92008,60028
+coogee|NSW|92015,60027
+prestons|NSW|91909,60034
+warragul|VIC|90536,61483
+scarborough|WA|82157,59357
+corio|VIC|90106,61457
+palm beach|QLD|92629,58144
+elwood|VIC|90273,61386
+miranda|NSW|91972,60066
+springfield lakes|QLD|92479,58003
+cessnock|NSW|92043,59664
+rochedale south|QLD|92534,57980
+kensington|NSW|92006,60026
+ingleburn|NSW|91907,60053
+duncraig|WA|82160,59336
+cranbourne west|VIC|90352,61461
+caulfield north|VIC|90285,61383
+burwood|VIC|90311,61374
+inala|QLD|92493,57981
+rooty hill|NSW|91898,59975
+newtown|NSW|91994,60019
+taylors hill|VIC|90210,61325
+meadow heights|VIC|90255,61304
+varsity lakes|QLD|92615,58135
+yarraville|VIC|90250,61363
+victoria point|QLD|92587,57976
+redland bay|QLD|92583,57985
+ascot vale|VIC|90256,61350
+byford|WA|82225,59463
+cleveland|QLD|92574,57959
+kambah|ACT|91405,60522
+emerald|QLD|91155,56726
+perth city centre|WA|82181,59375
+murray bridge|SA|88687,60431
+bossley park|NSW|91912,60007
+thornlands|QLD|92574,57968
+runcorn|QLD|92521,57981
+leichhardt|NSW|91988,60014
+concord|NSW|91973,60002
+keilor east|VIC|90240,61333
+west wodonga|VIC|90792,60774
+bayswater|WA|82199,59363
+horsham|VIC|89500,60977
+toongabbie|NSW|91931,59981
+birkdale|QLD|92560,57945
+ormeau|QLD|92567,58034
+burleigh waters|QLD|92618,58139
+hawthorn east|VIC|90291,61365
+revesby|NSW|91949,60036
+moonee ponds|VIC|90255,61345
+rockingham city centre|WA|82149,59484
+fawkner|VIC|90269,61327
+wantirna|VIC|90338,61374
+como|WA|82184,59388
+australind|WA|82143,59813
+echuca|VIC|90209,60780
+marsden|QLD|92527,58005
+grovedale|VIC|90097,61498
+brunswick west|VIC|90262,61344
+williamstown|VIC|90250,61379
+port lincoln|SA|87743,60298
+burpengary|QLD|92488,57843
+belmont|VIC|90095,61489
+blackburn|VIC|90320,61363
+macquarie fields|NSW|91915,60050
+forster|NSW|92366,59450
+morwell|VIC|90665,61510
+mt barker|SA|88574,60413
+pyrmont|NSW|91998,60010
+dulwich hill|NSW|91983,60021
+ocean grove|VIC|90144,61518
+mudgeeraba|QLD|92602,58133
+sale|VIC|90852,61466
+armadale|WA|82225,59439
+north parramatta|NSW|91945,59984
+devonport|TAS|90653,62573
+doonside|NSW|91907,59975
+penrith|NSW|91861,59970
+yeppoon|QLD|91873,56606
+frenchs forest|NSW|92006,59969
+west ryde|NSW|91965,59988
+surrey hills|VIC|90306,61363
+port kennedy|WA|82153,59513
+templestowe lower|VIC|90310,61345
+padstow|NSW|91953,60039
+mawson lakes|SA|88502,60328
+marsfield|NSW|91974,59979
+port pirie|SA|88338,59784
+eagleby|QLD|92560,58008
+campbelltown|NSW|91894,60075
+coomera|QLD|92594,58058
+halls head|WA|82138,59569
+redfern|NSW|92001,60017
+albion park|NSW|91882,60245
+butler|WA|82140,59274
+prospect|SA|88498,60350
+st kilda east|VIC|90278,61380
+jimboomba|QLD|92508,58054
+beaumaris|VIC|90287,61422
+balwyn|VIC|90300,61360
+rosebud|VIC|90252,61553
+torquay|VIC|90091,61544
+prahran|VIC|90276,61375
+kingsley|WA|82167,59329
+goonellabah|NSW|92588,58365
+chester hill|NSW|91944,60013
+newport|VIC|90246,61372
+ashgrove|QLD|92498,57933
+paddington|NSW|92009,60014
+penshurst|NSW|91968,60042
+springvale south|VIC|90319,61415
+wynnum|QLD|92544,57933
+dalby|QLD|92017,57851
+raymond terrace|NSW|92153,59640
+mentone|VIC|90296,61421
+clarkson|WA|82146,59287
+belmore|NSW|91969,60026
+clayton south|VIC|90310,61404
+toorak|VIC|90282,61371
+docklands|VIC|90264,61362
+hampton|VIC|90278,61410
+green valley|NSW|91908,60021
+forrestfield|WA|82224,59385
+minto|NSW|91903,60064
+balga|WA|82178,59343
+woodridge|QLD|92528,57992
+kingsgrove|NSW|91972,60033
+leopold|VIC|90130,61494
+panania|NSW|91944,60038
+wallsend|NSW|92129,59687
+lavington|NSW|90817,60745
+newman|WA|83260,56675
+new farm|QLD|92513,57940
+warwick|QLD|92232,58176
+ivanhoe|VIC|90290,61346
+potts point|NSW|92007,60009
+muswellbrook|NSW|91914,59476
+maylands|WA|82193,59368
+maribyrnong|VIC|90246,61347
+donvale|VIC|90326,61353
+altona north|VIC|90235,61369
+darlinghurst|NSW|92005,60013
+moranbah|QLD|91124,56268
+crestmead|QLD|92523,58009
+riverwood|NSW|91958,60035
+elanora|QLD|92625,58150
+wellington point|QLD|92569,57945
+landsdale|WA|82185,59328
+caringbah south|NSW|91978,60072
+wynnum west|QLD|92543,57937
+broadmeadows|VIC|90255,61315
+waikiki|WA|82154,59494
+aspley|QLD|92505,57909
+fitzroy north|VIC|90272,61353
+mermaid waters|QLD|92620,58123
+drouin|VIC|90516,61475
+high wycombe|WA|82223,59372
+indooroopilly|QLD|92493,57951
+hallett cove|SA|88476,60417
+woonona|NSW|91921,60170
+carrara|QLD|92602,58114
+south perth|WA|82185,59385
+bateau bay|NSW|92074,59847
+ashmore|QLD|92605,58104
+smithfield|NSW|91926,60003
+caringbah|NSW|91979,60065
+rhodes|NSW|91969,59995
+nundah|QLD|92517,57920
+kingswood park|NSW|91865,59975
+oxenford|QLD|92587,58073
+box hill|VIC|90313,61363
+rutherford|NSW|92093,59626
+bondi beach|NSW|92022,60017
+karratha|WA|82457,55891
+sandy bay|TAS|90923,63215
+charlestown|NSW|92137,59710
+wanneroo|WA|82167,59309
+manly west|QLD|92546,57942
+drummoyne|NSW|91987,60004
+box hill north|VIC|90313,61358
+south penrith|NSW|91860,59977
+turramurra|NSW|91980,59964
+gladesville|NSW|91981,59997
+mt gravatt east|QLD|92523,57963
+sunshine north|VIC|90230,61346
+nunawading|VIC|90326,61364
+the ponds|NSW|91920,59954
+caulfield south|VIC|90285,61390
+inverell|NSW|91975,58670
+bayswater|VIC|90352,61374
+mt annan|NSW|91878,60071
+winston hills|NSW|91939,59978
+east maitland|NSW|92106,59637
+secret harbour|WA|82155,59524
+east perth|WA|82186,59377
+avondale heights|VIC|90240,61343
+happy valley|SA|88481,60418
+roselands|NSW|91965,60031
+glebe|NSW|91996,60013
+condell park|NSW|91947,60028
+shailer park|QLD|92549,57997
+parkdale|VIC|90300,61424
+vermont south|VIC|90329,61377
+nambour|QLD|92489,57678
+diamond creek|VIC|90319,61310
+fairfield west|NSW|91921,60009
+melton south|VIC|90160,61324
+bowen|QLD|91180,55676
+figtree|NSW|91905,60199
+nollamara|WA|82179,59351
+yokine|WA|82181,59358
+west footscray|VIC|90244,61356
+lane cove north|NSW|91991,59988
+mareeba|QLD|90395,54790
+camperdown|NSW|91993,60016
+wentworthville|NSW|91936,59988
+brunswick east|VIC|90270,61347
+terrigal|NSW|92069,59869
+parkes|NSW|91160,59766
+fitzroy|VIC|90272,61356
+hinchinbrook|NSW|91906,60026
+warner|QLD|92486,57892
+maddington|WA|82218,59407
+annerley|QLD|92509,57954
+tewantin|QLD|92510,57605
+hope island|QLD|92598,58066
+wembley|WA|82172,59369
+mountain creek|QLD|92528,57702
+cremorne|NSW|92007,59995
+somerville|VIC|90324,61504
+northmead|NSW|91944,59981
+gracemere|QLD|91794,56700
+mudgee|NSW|91552,59586
+mt lawley|WA|82187,59369
+burleigh heads|QLD|92625,58139
+wallan|VIC|90272,61222
+nedlands|WA|82169,59385
+woodcroft|SA|88490,60425
+regents park|QLD|92512,58006
+canley heights|NSW|91923,60014
+pymble|NSW|91984,59967
+camp hill|QLD|92521,57948
+swan hill|VIC|89876,60505
+casino|NSW|92513,58378
+north ryde|NSW|91979,59985
+gympie|QLD|92407,57542
+aberfoyle park|SA|88498,60416
+toowong|QLD|92495,57945
+hallam|VIC|90352,61433
+urangan|QLD|92474,57266
+south melbourne|VIC|90269,61368
+bulleen|VIC|90301,61345
+craigmore|SA|88530,60289
+brassall|QLD|92430,57981
+botany|NSW|91999,60035
+sydenham|VIC|90213,61322
+parkinson|QLD|92508,57995
+woy woy|NSW|92035,59881
+sutherland|NSW|91960,60064
+edmonton|QLD|90485,54799
+glenorchy|TAS|90910,63192
+lane cove|NSW|91991,59991
+kilsyth|VIC|90366,61357
+carlton|NSW|91978,60043
+forest hill|VIC|90329,61368
+blackburn south|VIC|90321,61371
+hillarys|WA|82150,59328
+bellevue hill|NSW|92014,60013
+harrington park|NSW|91871,60061
+tarragindi|QLD|92513,57959
+dapto|NSW|91887,60222
+altona|VIC|90231,61381
+merewether|NSW|92151,59703
+ermington|NSW|91960,59991
+croydon|NSW|91977,60014
+mona vale|NSW|92029,59945
+arncliffe|NSW|91986,60032
+kingston|QLD|92532,58003
+grafton|NSW|92482,58640
+murrumba downs|QLD|92503,57878
+leeming|WA|82185,59415
+marangaroo|WA|82177,59334
+wishart|QLD|92528,57967
+killara|NSW|91989,59975
+peakhurst|NSW|91959,60041
+goodna|QLD|92472,57985
+warnbro|WA|82152,59502
+sylvania|NSW|91971,60057
+kellyville ridge|NSW|91922,59953
+south hedland|WA|82945,55792
+slacks creek|QLD|92542,57997
+ringwood east|VIC|90347,61363
+highett|VIC|90292,61410
+aldinga beach|SA|88461,60485
+clayfield|QLD|92516,57925
+mortdale|NSW|91965,60043
+balmain|NSW|91995,60005
+oatley|NSW|91964,60046
+kelso|QLD|90755,55492
+kelmscott|WA|82229,59431
+coombabah|QLD|92603,58079
+zetland|NSW|92002,60022
+ngunnawal|ACT|91420,60449
+neutral bay|NSW|92005,59999
+sans souci|NSW|91981,60050
+rivervale|WA|82198,59376
+bowral|NSW|91783,60214
+vermont|VIC|90332,61369
+seaton|SA|88477,60356
+menai|NSW|91949,60059
+wendouree|VIC|89952,61262
+balcatta|WA|82175,59350
+dingley village|VIC|90315,61421
+hamilton hill|WA|82161,59418
+morningside|QLD|92521,57938
+sippy downs|QLD|92515,57706
+canley vale|NSW|91930,60015
+young|NSW|91195,60158
+elsternwick|VIC|90278,61387
+kingston|TAS|90918,63246
+malvern|VIC|90286,61379
+bassendean|WA|82207,59361
+moorooka|QLD|92507,57961
+chermside|QLD|92509,57914
+southern river|WA|82211,59426
+burwood east|VIC|90319,61374
+bray park|QLD|92491,57885
+wiley park|NSW|91963,60028
+beverly hills|NSW|91967,60036
+kangaroo flat|VIC|90069,61008
+arundel|QLD|92601,58088
+seville grove|WA|82219,59435
+benalla|VIC|90551,60921
+kingaroy|QLD|92177,57651
+golden grove|SA|88537,60317
+new lambton|NSW|92141,59696
+sandringham|VIC|90281,61410
+kurunjang|VIC|90166,61313
+cowra|NSW|91305,59998
+norman gardens|QLD|91813,56668
+west hoxton|NSW|91898,60031
+little mountain|QLD|92526,57727
+aveley|WA|82219,59319
+pascoe vale south|VIC|90263,61336
+wyoming|NSW|92045,59854
+mt pritchard|NSW|91918,60021
+rose bay|NSW|92020,60009
+roseville|NSW|91995,59981
+success|WA|82181,59437
+bondi|NSW|92018,60018
+sebastopol|VIC|89955,61281
+keilor downs|VIC|90225,61330
+spearwood|WA|82161,59425
+chapel hill|QLD|92486,57951
+east victoria park|WA|82196,59387
+newtown|VIC|90093,61481
+noosaville|QLD|92519,57608
+moree|NSW|91623,58571
+matraville|NSW|92009,60041
+murrumbeena|VIC|90296,61392
+leumeah|NSW|91898,60070
+gunnedah|NSW|91738,59059
+edensor park|NSW|91910,60013
+salisbury north|SA|88506,60305
+hamilton|VIC|89451,61337
+kensington|VIC|90259,61354
+subiaco|WA|82174,59374
+kippa ring|QLD|92523,57865
+redlynch|QLD|90471,54771
+cairnlea|VIC|90219,61342
+bondi junction|NSW|92013,60017
+stirling|WA|82169,59353
+flagstaff hill|SA|88495,60407
+moorebank|NSW|91932,60034
+greenfields|WA|82156,59563
+lindfield|NSW|91991,59981
+macleod|VIC|90296,61333
+raceview|QLD|92438,57993
+nowra|NSW|91833,60351
+haymarket|NSW|92001,60013
+chirnside park|VIC|90365,61335
+charters towers|QLD|90629,55695
+ringwood north|VIC|90343,61357
+sunshine|VIC|90231,61351
+glenfield|NSW|91917,60042
+kempsey|NSW|92453,59090
+heathmont|VIC|90347,61368
+mooloolaba|QLD|92533,57695
+newtown|QLD|92203,57968
+wavell heights|QLD|92513,57917
+mt evelyn|VIC|90384,61351
+hastings|VIC|90329,61533
+portland|VIC|89334,61549
+carseldine|QLD|92506,57903
+pimpama|QLD|92583,58050
+artarmon|NSW|91995,59992
+brighton|QLD|92516,57886
+hunters hill|NSW|91985,59998
+strathpine|QLD|92497,57889
+coolum beach|QLD|92524,57647
+greenwood|WA|82167,59334
+braybrook|VIC|90237,61352
+joondalup|WA|82158,59307
+medowie|NSW|92185,59635
+doveton|VIC|90344,61425
+beecroft|NSW|91962,59969
+kings langley|NSW|91927,59970
+lurnea|NSW|91916,60032
+west end|QLD|92503,57944
+annandale|NSW|91991,60014
+tapping|WA|82165,59299
+jerrabomberra|NSW|91445,60521
+bardon|QLD|92494,57938
+bass hill|NSW|91943,60019
+five dock|NSW|91980,60009
+mayfield|NSW|92149,59686
+plumpton|NSW|91899,59970
+vaucluse|NSW|92022,60005
+greenslopes|QLD|92514,57953
+parkville|VIC|90264,61351
+oakleigh south|VIC|90303,61400
+boondall|QLD|92517,57904
+banksia grove|WA|82168,59291
+brookfield|VIC|90156,61322
+upper mt gravatt|QLD|92523,57969
+springwood|QLD|92536,57985
+kirrawee|NSW|91964,60066
+kedron|QLD|92508,57920
+woodvale|WA|82166,59322
+andergrove|QLD|91440,55993
+stanhope gardens|NSW|91924,59960
+macquarie park|NSW|91980,59980
+wollert|VIC|90287,61281
+newport|NSW|92032,59938
+karrinyup|WA|82160,59349
+currumbin waters|QLD|92631,58156
+tweed heads|NSW|92651,58163
+benowa|QLD|92607,58110
+alfredton|VIC|89949,61275
+georges hall|NSW|91941,60023
+athelstone|SA|88528,60346
+chipping norton|NSW|91933,60026
+berala|NSW|91954,60010
+runaway bay|QLD|92610,58080
+maidstone|VIC|90243,61350
+beaumont hills|NSW|91928,59953
+chippendale|NSW|91999,60015
+atwell|WA|82185,59438
+north bondi|NSW|92022,60016
+ballina|NSW|92657,58380
+beechboro|WA|82205,59347
+harrisdale|WA|82204,59427
+piara waters|WA|82199,59434
+biggera waters|QLD|92611,58086
+wattle grove|NSW|91929,60038
+zillmere|QLD|92512,57905
+ultimo|NSW|91999,60012
+wellard|WA|82176,59478
+armadale|VIC|90283,61376
+ayr|QLD|90946,55546
+colac|VIC|89885,61547
+kelso|NSW|91556,59858
+salisbury east|SA|88515,60319
+kenmore|QLD|92483,57953
+greenwith|SA|88532,60311
+everton park|QLD|92497,57921
+broadbeach|QLD|92620,58116
+bradbury|NSW|91893,60082
+gisborne|VIC|90165,61247
+belrose|NSW|92003,59966
+dalyellup|WA|82115,59856
+bonnyrigg|NSW|91914,60018
+golden square|VIC|90070,60998
+magill|SA|88521,60359
+ingle farm|SA|88509,60334
+girrawheen|WA|82178,59339
+montmorency|VIC|90310,61327
+south brisbane|QLD|92506,57944
+parkwood|QLD|92601,58093
+bayswater north|VIC|90361,61366
+frenchville|QLD|91818,56673
+leeton|NSW|90668,60238
+sunnybank|QLD|92517,57975
+fremantle|WA|82152,59409
+moe|VIC|90628,61490
+scarborough|QLD|92530,57857
+mt louisa|QLD|90764,55458
+mansfield|QLD|92527,57963
+freshwater|NSW|92024,59979
+chadstone|VIC|90304,61388
+yanchep|WA|82120,59243
+mosman park|WA|82157,59392
+ferny hills|QLD|92483,57918
+rozelle|NSW|91992,60007
+kardinya|WA|82171,59412
+cable beach|WA|83948,55073
+huntingdale|WA|82213,59418
+douglas|QLD|90765,55473
+homebush west|NSW|91963,60007
+brighton le sands|NSW|91986,60040
+north perth|WA|82181,59367
+kearneys spring|QLD|92206,57983
+petrie|QLD|92495,57877
+collingwood|VIC|90275,61358
+victoria park|WA|82196,59383
+lynbrook|VIC|90349,61447
+forbes|NSW|91113,59848
+quinns rocks|WA|82140,59284
+moss vale|NSW|91770,60239
+harristown|QLD|92204,57976
+annandale|QLD|90775,55470
+kangaroo point|QLD|92510,57943
+thornleigh|NSW|91966,59964
+emu plains|NSW|91852,59970
+thurgoona|NSW|90832,60744
+mitchelton|QLD|92491,57924
+springwood|NSW|91819,59953
+oxley|QLD|92495,57966
+algester|QLD|92509,57986
+wollstonecraft|NSW|91997,59997
+wakerley|QLD|92543,57945
+bentley|WA|82201,59391
+howrah|TAS|90946,63212
+paddington|QLD|92499,57938
+box hill south|VIC|90311,61368
+delahey|VIC|90216,61329
+colyton|NSW|91888,59980
+darley|VIC|90123,61307
+bridgeman downs|QLD|92498,57905
+ararat|VIC|89702,61176
+mango hill|QLD|92507,57870
+gladstone park|VIC|90246,61317
+coolangatta|QLD|92649,58161
+port douglas|QLD|90408,54643
+strathmore|VIC|90256,61334
+hope valley|SA|88528,60334
+norlane|VIC|90098,61463
+gorokan|NSW|92086,59805
+tweed heads south|NSW|92650,58169
+clontarf|QLD|92522,57873
+katoomba|NSW|91752,59959
+derrimut|VIC|90214,61354
+berkeley vale|NSW|92065,59836
+forestville|NSW|92002,59975
+karabar|NSW|91454,60518
+beenleigh|QLD|92556,58017
+bargara|QLD|92351,57119
+eaton|WA|82140,59825
+doubleview|WA|82162,59357
+taringa|QLD|92494,57947
+lesmurdie|WA|82236,59391
+rangeville|QLD|92217,57976
+salisbury|SA|88509,60311
+campbelltown|SA|88519,60351
+kings park|VIC|90216,61334
+rye|VIC|90226,61563
+clyde north|VIC|90370,61468
+mt sheridan|QLD|90481,54789
+horsley|NSW|91883,60217
+abbotsford|VIC|90278,61357
+mirrabooka|WA|82185,59345
+alexandria|NSW|92000,60020
+west busselton|WA|82034,59939
+south bunbury|WA|82120,59836
+bella vista|NSW|91932,59967
+north sydney|NSW|92002,59999
+tingalpa|QLD|92535,57942
+narrabeen|NSW|92027,59957
+petersham|NSW|91987,60018
+kuraby|QLD|92526,57984
+claremont|WA|82162,59384
+mordialloc|VIC|90301,61427
+melton|VIC|90163,61316
+innaloo|WA|82165,59356
+holland park|QLD|92519,57956
+skye|VIC|90338,61464
+andrews farm|SA|88517,60281
+padbury|WA|82158,59327
+canterbury|VIC|90301,61365
+cloverdale|WA|82207,59378
+highfields|QLD|92209,57939
+north rocks|NSW|91949,59977
+kosciuszko national park|NSW|91245,60822
+bentley park|QLD|90483,54794
+thornton|NSW|92120,59648
+stanmore|NSW|91990,60018
+kingscliff|NSW|92661,58189
+rouse hill|NSW|91921,59947
+meadow springs|WA|82154,59554
+narrabri|NSW|91606,58847
+kilmore|VIC|90265,61180
+erskineville|NSW|91996,60021
+noranda|WA|82194,59349
+narara|NSW|92038,59851
+alexander heights|WA|82185,59334
+broadbeach waters|QLD|92618,58118
+maryborough|VIC|89928,61093
+oakleigh|VIC|90302,61391
+cameron park|NSW|92113,59689
+eatons hill|QLD|92489,57900
+north adelaide|SA|88498,60359
+deniliquin|NSW|90265,60571
+mandurah city centre|WA|82148,59564
+boronia heights|QLD|92505,58009
+balgowlah|NSW|92016,59985
+kelvin grove|QLD|92504,57934
+rosemeadow|NSW|91887,60088
+mooroopna|VIC|90375,60869
+flemington|VIC|90258,61353
+swan view|WA|82236,59352
+collaroy|NSW|92028,59964
+ormond|VIC|90287,61392
+rosanna|VIC|90296,61335
+floreat|WA|82164,59371
+wagga wagga|NSW|90932,60433
+ocean reef|WA|82149,59312
+tamborine mountain|QLD|92555,58098
+marayong|NSW|91915,59969
+croydon north|VIC|90359,61345
+bli bli|QLD|92510,57675
+rostrevor|SA|88526,60354
+lalor park|NSW|91925,59973
+yarrawonga|VIC|90555,60738
+chelsea|VIC|90310,61445
+claremont|TAS|90903,63173
+ashburton|VIC|90301,61380
+bull creek|WA|82184,59409
+wynn vale|SA|88524,60322
+lilyfield|NSW|91990,60011
+narre warren north|VIC|90366,61421
+atherton|QLD|90410,54871
+margaret river|WA|81966,60038
+gordon|NSW|91986,59971
+greenbank|QLD|92495,58018
+coburg north|VIC|90267,61332
+berkeley|NSW|91903,60216
+harrison|ACT|91432,60458
+bairnsdale|VIC|91003,61365
+cromer|NSW|92019,59963
+fairfield heights|NSW|91927,60008
+warners bay|NSW|92126,59711
+maryland|NSW|92128,59680
+dural|NSW|91949,59947
+gymea|NSW|91968,60065
+hughesdale|VIC|90301,61392
+clarinda|VIC|90306,61406
+airport west|VIC|90245,61330
+gordon|ACT|91412,60546
+torquay|QLD|92466,57263
+durack|QLD|92496,57978
+mermaid beach|QLD|92621,58121
+collie|WA|82266,59840
+noble park north|VIC|90331,61409
+carnarvon|WA|81571,57140
+beckenham|WA|82211,59399
+healesville|VIC|90421,61305
+acacia ridge|QLD|92509,57976
+patterson lakes|VIC|90318,61452
+mt hawthorn|WA|82176,59364
+bruce|ACT|91414,60473
+chinchilla|QLD|91842,57712
+wanniassa|ACT|91414,60525
+margate|QLD|92527,57871
+cairns north|QLD|90488,54765
+ambarvale|NSW|91888,60083
+blackburn north|VIC|90320,61360
+mindarie|WA|82141,59289
+yangebup|WA|82171,59430
+beacon hill|NSW|92016,59970
+bonnyrigg heights|NSW|91908,60017
+loganlea|QLD|92537,58005
+beeliar|WA|82168,59434
+blaxland|NSW|91833,59970
+summer hill|NSW|91983,60017
+fairy meadow|NSW|91915,60185
+camira|QLD|92478,57992
+woollahra|NSW|92010,60016
+fortitude valley|QLD|92509,57937
+warriewood|NSW|92026,59949
+clifton springs|VIC|90154,61482
+windsor|VIC|90276,61376
+knoxfield|VIC|90347,61388
+spring hill|QLD|92506,57938
+east fremantle|WA|82158,59403
+illawong|NSW|91954,60053
+canterbury|NSW|91977,60024
+pennant hills|NSW|91964,59965
+riverstone|NSW|91907,59947
+cornubia|QLD|92560,58003
+miami|QLD|92623,58130
+narellan vale|NSW|91873,60070
+pooraka|SA|88507,60331
+pendle hill|NSW|91932,59988
+sorrento|WA|82153,59334
+hamilton|QLD|92517,57931
+cabramatta west|NSW|91920,60017
+cottesloe|WA|82155,59389
+safety bay|WA|82151,59491
+mcdowall|QLD|92498,57914
+roma|QLD|91330,57659
+killarney vale|NSW|92072,59841
+rothwell|QLD|92513,57861
+kyabram|VIC|90292,60839
+mooroobool|QLD|90481,54774
+murwillumbah|NSW|92609,58210
+kaleen|ACT|91418,60464
+belmont|NSW|92128,59729
+phillip island|VIC|90342,61598
+dunlop|ACT|91394,60456
+officer|VIC|90392,61448
+blakeview|SA|88531,60280
+noosa heads|QLD|92525,57606
+collingwood park|QLD|92461,57986
+sanctuary point|NSW|91841,60425
+bongaree|QLD|92544,57820
+merrimac|QLD|92604,58123
+gatton|QLD|92299,57969
+carramar|WA|82159,59289
+urraween|QLD|92451,57266
+seaforth|NSW|92011,59987
+windsor|QLD|92508,57930
+oakhurst|NSW|91900,59966
+mt colah|NSW|91977,59947
+kooringal|NSW|90938,60438
+darch|WA|82179,59329
+tugun|QLD|92639,58154
+bathurst city centre|NSW|91549,59859
+wentworth point|NSW|91965,59997
+middle ridge|QLD|92213,57984
+cecil hills|NSW|91903,60016
+heidelberg|VIC|90296,61339
+yamba|NSW|92600,58563
+nicholls|ACT|91416,60454
+kyneton|VIC|90125,61162
+blackmans bay|TAS|90921,63256
+peregian springs|QLD|92521,57635
+eastlakes|NSW|92003,60030
+tuart hill|WA|82176,59357
+berserker|QLD|91811,56676
+cammeray|NSW|92004,59993
+howard springs|NT|86401,53499
+allambie heights|NSW|92014,59975
+cairns city|QLD|90493,54770
+kununurra|WA|85762,54439
+kiama|NSW|91903,60278
+dallas|VIC|90260,61311
+albion park rail|NSW|91887,60244
+belmont|WA|82202,59372
+homebush|NSW|91968,60009
+tullamarine|VIC|90245,61322
+ashwood|VIC|90307,61380
+geelong west|VIC|90097,61476
+currambine|WA|82152,59303
+viewbank|VIC|90304,61336
+whyalla norrie|SA|88205,59730
+gordonvale|QLD|90495,54822
+kewdale|WA|82209,59384
+kalamunda|WA|82238,59382
+palmyra|WA|82163,59405
+kinross|WA|82150,59299
+keperra|QLD|92485,57923
+mt cotton|QLD|92565,57992
+gymea bay|NSW|91969,60071
+carina heights|QLD|92525,57953
+aspendale|VIC|90306,61437
+eltham north|VIC|90319,61322
+beerwah|QLD|92489,57750
+springfield|QLD|92477,57998
+griffin|QLD|92511,57879
+stafford heights|QLD|92503,57917
+paradise|SA|88519,60347
+macgregor|ACT|91392,60461
+castlemaine|VIC|90060,61100
+pottsville|NSW|92655,58229
+bonner|ACT|91427,60445
+applecross|WA|82176,59396
+arana hills|QLD|92488,57918
+cooloongup|WA|82160,59494
+cambridge park|NSW|91867,59969
+bellbird park|QLD|92469,57993
+south tamworth|NSW|91923,59101
+belconnen|ACT|91407,60471
+cootamundra|NSW|91119,60269
+beaconsfield|VIC|90380,61445
+wolli creek|NSW|91987,60030
+bulimba|QLD|92516,57935
+kialla|VIC|90393,60885
+williams landing|VIC|90207,61378
+whyalla stuart|SA|88201,59728
+newborough|VIC|90637,61488
+montrose|VIC|90375,61363
+reedy creek|QLD|92610,58143
+goondiwindi|QLD|91752,58280
+modbury heights|SA|88524,60326
+rydalmere|NSW|91955,59991
+lysterfield|VIC|90361,61404
+currimundi|QLD|92534,57722
+flinders|NSW|91904,60249
+daisy hill|QLD|92544,57991
+cooma|NSW|91423,60812
+bronte|NSW|92018,60020
+st helens park|NSW|91893,60088
+jindabyne|NSW|91284,60875
+mt pleasant|WA|82181,59404
+merrylands west|NSW|91936,59997
+heathridge|WA|82155,59313
+nambucca heads|NSW|92502,58949
+queens park|WA|82207,59392
+northam|WA|82410,59276
+sheidow park|SA|88480,60417
+upwey|VIC|90370,61392
+bomaderry|NSW|91836,60339
+narraweena|NSW|92021,59971
+kew east|VIC|90293,61356
+south mackay|QLD|91438,56017
+paradise point|QLD|92609,58072
+newnham|TAS|90865,62651
+taigum|QLD|92512,57901
+port augusta|SA|88270,59554
+ulladulla|NSW|91798,60512
+para hills|SA|88516,60327
+bald hills|QLD|92502,57894
+yass|NSW|91364,60336
+fairfield|VIC|90283,61350
+willoughby|NSW|92000,59988
+city beach|WA|82156,59369
+highland park|QLD|92593,58112
+yeppoon city centre|QLD|91871,56607
+davoren park|SA|88519,60286
+highbury|SA|88527,60340
+oak flats|NSW|91895,60242
+roleystone|WA|82242,59428
+corrimal|NSW|91918,60180
+woodcroft|NSW|91911,59972
+stafford|QLD|92503,57922
+bicton|WA|82162,59400
+aspendale gardens|VIC|90311,61435
+glenhaven|NSW|91944,59953
+long jetty|NSW|92080,59839
+burpengary east|QLD|92500,57839
+erskine park|NSW|91888,59991
+chermside west|QLD|92504,57914
+wamberal|NSW|92068,59858
+concord west|NSW|91968,60002
+warilla|NSW|91905,60239
+byron bay|NSW|92670,58312
+bundamba|QLD|92448,57985
+beaudesert|QLD|92499,58103
+yeronga|QLD|92505,57955
+haberfield|NSW|91984,60014
+strathalbyn|SA|88581,60478
+oakleigh east|VIC|90310,61392
+st leonards|NSW|92000,59994
+carine|WA|82162,59342
+waterford west|QLD|92537,58010
+west mackay|QLD|91434,56015
+south wentworthville|NSW|91934,59992
+molendinar|QLD|92600,58099
+franklin|ACT|91429,60458
+sinnamon park|QLD|92486,57964
+bligh park|NSW|91890,59933
+woolloongabba|QLD|92510,57947
+lennox head|NSW|92664,58357
+blue haven|NSW|92084,59790
+bonbeach|VIC|90312,61450
+kariong|NSW|92026,59866
+riverside|TAS|90847,62663
+queanbeyan|NSW|91453,60511
+carlisle|WA|82199,59384
+belfield|NSW|91968,60021
+wilson|WA|82198,59397
+underwood|QLD|92531,57984
+bacchus marsh|VIC|90122,61312
+tuncurry|NSW|92361,59448
+holland park west|QLD|92517,57959
+wauchope|NSW|92424,59214
+tweed heads west|NSW|92645,58166
+hamlyn terrace|NSW|92077,59803
+burton|SA|88501,60300
+braddon|ACT|91427,60482
+glenvale|QLD|92193,57972
+seymour|VIC|90316,61086
+loganholme|QLD|92552,58008
+helensburgh|NSW|91943,60113
+nuriootpa|SA|88610,60210
+pelican waters|QLD|92528,57742
+toormina|NSW|92525,58856
+hornsby heights|NSW|91971,59943
+salisbury|QLD|92509,57966
+attadale|WA|82167,59399
+auchenflower|QLD|92498,57942
+east melbourne|VIC|90274,61363
+delacombe|VIC|89949,61283
+hillvue|NSW|91919,59106
+caloundra west|QLD|92530,57734
+ulverstone|TAS|90606,62566
+northbridge|NSW|92005,59991
+aubin grove|WA|82184,59445
+findon|SA|88481,60356
+belmont north|NSW|92130,59727
+tumut|NSW|91172,60494
+carlton north|VIC|90269,61353
+narrabundah|ACT|91430,60504
+glenelg north|SA|88477,60379
+south grafton|NSW|92480,58649
+moama|NSW|90211,60767
+wembley downs|WA|82159,59362
+northgate|SA|88508,60342
+ropes crossing|NSW|91886,59964
+hamlyn heights|VIC|90091,61470
+edgeworth|NSW|92116,59695
+blakehurst|NSW|91975,60050
+nambucca|NSW|92495,58946
+oak park|VIC|90255,61328
+alkimos|WA|82135,59270
+st johns park|NSW|91917,60014
+norman park|QLD|92517,57944
+biloela|QLD|91810,56991
+cannonvale|QLD|91305,55754
+midland|WA|82225,59354
+wetherill park|NSW|91917,60001
+nelson bay|NSW|92262,59628
+bertram|WA|82179,59471
+gungahlin|ACT|91427,60454
+glen innes|NSW|92150,58658
+golden beach|QLD|92533,57739
+blackwater|QLD|91355,56744
+manoora|QLD|90482,54769
+highgate hill|QLD|92505,57947
+jannali|NSW|91961,60059
+picnic point|NSW|91944,60047
+villawood|NSW|91939,60014
+westminster|WA|82178,59347
+trinity beach|QLD|90471,54732
+winmalee|NSW|91837,59946
+manly vale|NSW|92017,59981
+fulham gardens|SA|88476,60361
+kurri kurri|NSW|92078,59660
+albert park|VIC|90264,61371
+bulli|NSW|91920,60167
+klemzig|SA|88510,60349
+heidelberg heights|VIC|90294,61337
+valley view|SA|88517,60336
+new town|TAS|90919,63201
+dudley park|WA|82148,59572
+burnside heights|VIC|90209,61331
+lindisfarne|TAS|90934,63198
+seaford rise|SA|88467,60456
+bushland beach|QLD|90744,55434
+centenary heights|QLD|92212,57977
+east toowoomba|QLD|92215,57972
+scoresby|VIC|90343,61392
+black rock|VIC|90282,61418
+madeley|WA|82174,59329
+east albury|NSW|90814,60759
+heathcote|NSW|91948,60081
+salisbury downs|SA|88506,60312
+wentworth falls|NSW|91771,59956
+thirroul|NSW|91923,60159
+alderley|QLD|92500,57927
+banksia beach|QLD|92540,57807
+whalan|NSW|91890,59972
+north albury|NSW|90814,60751
+lake albert|NSW|90940,60447
+cannington|WA|82205,59396
+wattle grove|WA|82222,59393
+adamstown|NSW|92146,59700
+wilsonton|QLD|92199,57964
+logan central|QLD|92530,57995
+stawell|VIC|89661,61097
+parmelia|WA|82173,59475
+raby|NSW|91894,60059
+geelong city centre|VIC|90100,61480
+lenah valley|TAS|90910,63206
+parkwood|WA|82200,59407
+naracoorte|SA|89094,61062
+waitara|NSW|91973,59956
+warwick farm|NSW|91927,60024
+greenwich|NSW|91995,59999
+north narrabeen|NSW|92027,59956
+south windsor|NSW|91890,59925
+wurtulla|QLD|92536,57718
+watson|ACT|91431,60471
+henley beach|SA|88471,60363
+barrack heights|NSW|91905,60243
+everton hills|QLD|92492,57916
+cranbrook|QLD|90765,55467
+moorabbin|VIC|90294,61407
+munno para west|SA|88522,60277
+bellmere|QLD|92469,57820
+wynyard|TAS|90479,62504
+bendigo city centre|VIC|90078,60993
+west hobart|TAS|90919,63208
+winthrop|WA|82175,59408
+norwood|SA|88508,60366
+cobram|VIC|90456,60704
+mullaloo|WA|82149,59318
+clifton hill|VIC|90276,61356
+clinton|QLD|92005,56833
+hocking|WA|82172,59315
+westmeadows|VIC|90246,61313
+eagle vale|NSW|91893,60066
+condon|QLD|90755,55474
+west perth|WA|82178,59374
+south lake|WA|82177,59427
+ascot|QLD|92516,57929
+naremburn|NSW|92000,59992
+holsworthy|NSW|91935,60048
+grange|SA|88470,60357
+sefton|NSW|91947,60016
+frankston north|VIC|90319,61471
+bibra lake|WA|82172,59423
+north mackay|QLD|91439,56004
+macgregor|QLD|92518,57971
+newington|NSW|91960,59998
+harris park|NSW|91947,59994
+east brisbane|QLD|92512,57944
+caulfield|VIC|90284,61386
+keilor|VIC|90231,61327
+mittagong|NSW|91790,60204
+flinders view|QLD|92437,57997
+banyo|QLD|92522,57913
+craigie|WA|82158,59321
+woodend|VIC|90147,61201
+fairlight|NSW|92020,59985
+point vernon|QLD|92449,57255
+kewarra beach|QLD|90468,54730
+mt warren park|QLD|92557,58023
+st andrews|NSW|91897,60061
+edithvale|VIC|90308,61440
+ferny grove|QLD|92482,57919
+toronto|NSW|92109,59725
+ormiston|QLD|92569,57956
+casey|ACT|91415,60447
+alstonville|NSW|92622,58373
+hebersham|NSW|91896,59968
+dromana|VIC|90268,61545
+kenwick|WA|82213,59402
+main beach|QLD|92619,58101
+allawah|NSW|91976,60044
+manunda|QLD|90486,54769
+narwee|NSW|91964,60035
+richmond|NSW|91875,59919
+amaroo|ACT|91424,60448
+minchinbury|NSW|91897,59982
+scone|NSW|91908,59407
+west lakes|SA|88471,60347
+north nowra|NSW|91826,60342
+hillcrest|QLD|92507,58003
+calwell|ACT|91419,60540
+worongary|QLD|92597,58123
+oatlands|NSW|91952,59985
+coopers plains|QLD|92511,57971
+southside|QLD|92402,57549
+hadfield|VIC|90262,61324
+west melbourne|VIC|90264,61360
+east ballina|NSW|92663,58378
+melville|WA|82167,59404
+palmwoods|QLD|92489,57696
+langford|WA|82206,59404
+fitzgibbon|QLD|92508,57900
+emerald|VIC|90400,61403
+port hedland|WA|82947,55764
+the range|QLD|91805,56686
+lawnton|QLD|92495,57883
+south toowoomba|QLD|92207,57973
+strathdale|VIC|90088,60996
+mckinnon|VIC|90292,61398
+whittlesea|VIC|90311,61256
+eleebana|NSW|92121,59717
+riverton|WA|82194,59402
+lockleys|SA|88480,60365
+kennington|VIC|90084,60998
+north ward|QLD|90782,55451
+ballarat central|VIC|89959,61273
+burdell|QLD|90750,55451
+girraween|NSW|91929,59986
+sarina|QLD|91449,56093
+inglewood|WA|82189,59363
+lugarno|NSW|91956,60047
+ruse|NSW|91900,60077
+eaglehawk|VIC|90070,60978
+shell cove|NSW|91906,60252
+woolgoolga|NSW|92556,58778
+heidelberg west|VIC|90289,61335
+jamisontown|NSW|91855,59976
+south granville|NSW|91947,60006
+cannon hill|QLD|92526,57942
+brinsmead|QLD|90477,54764
+modbury north|SA|88521,60332
+dawesville|WA|82119,59598
+bangor|NSW|91954,60059
+ballarat east|VIC|89963,61275
+maudsland|QLD|92574,58092
+north haven|SA|88470,60319
+albanvale|VIC|90213,61338
+oconnor|ACT|91420,60477
+bundaberg north|QLD|92318,57130
+niddrie|VIC|90248,61335
+unanderra|NSW|91902,60205
+palmerston|ACT|91422,60456
+balgownie|NSW|91911,60186
+south coogee|NSW|92016,60030
+city|ACT|91425,60486
+kanahooka|NSW|91891,60218
+valentine|NSW|92123,59725
+elermore vale|NSW|92132,59692
+telopea|NSW|91955,59984
+hillsdale|NSW|92008,60037
+leongatha|VIC|90541,61595
+tinana|QLD|92407,57345
+mont albert north|VIC|90308,61357
+red hill|QLD|91250,55766
+booragoon|WA|82176,59404
+christies beach|SA|88465,60437
+malabar|NSW|92013,60040
+mitchell park|SA|88490,60394
+kilburn|SA|88496,60343
+balaclava|VIC|90278,61380
+oyster bay|NSW|91966,60055
+stanthorpe|QLD|92204,58314
+cooranbong|NSW|92071,59745
+dundas valley|NSW|91959,59982
+warrandyte|VIC|90343,61339
+new norfolk|TAS|90850,63173
+bellbowrie|QLD|92467,57969
+somerton park|SA|88478,60389
+woree|QLD|90486,54779
+east cannington|WA|82210,59394
+bedford|WA|82191,59362
+wingham|NSW|92325,59347
+albury|NSW|90812,60757
+corowa|NSW|90663,60730
+merriwa|WA|82142,59281
+abbotsford|NSW|91980,60003
+broome|WA|83955,55071
+moonah|TAS|90917,63197
+modbury|SA|88523,60334
+monash|ACT|91414,60532
+aberglasslyn|NSW|92093,59621
+gawler east|SA|88545,60255
+enfield|SA|88501,60340
+strathfieldsaye|VIC|90099,61010
+caboolture south|QLD|92486,57823
+north tamworth|NSW|91923,59090
+east tamworth|NSW|91927,59093
+elizabeth bay|NSW|92008,60010
+darling heights|QLD|92203,57981
+beaconsfield|QLD|91435,55996
+west tamworth|NSW|91921,59098
+inverloch|VIC|90479,61649
+currans hill|NSW|91881,60068
+bennett springs|WA|82207,59345
+fairfield east|NSW|91936,60009
+redwood park|SA|88530,60326
+christie downs|SA|88471,60434
+south hobart|TAS|90919,63215
+adamstown heights|NSW|92142,59703
+chelsea heights|VIC|90315,61439
+west pymble|NSW|91981,59975
+normanhurst|NSW|91971,59961
+coolbellup|WA|82168,59417
+bannockburn|VIC|90047,61444
+windsor gardens|SA|88513,60345
+waurn ponds|VIC|90079,61504
+jindalee|QLD|92483,57961
+tannum sands|QLD|92047,56855
+evatt|ACT|91408,60462
+glengowrie|SA|88482,60386
+caversham|WA|82213,59352
+irymple|VIC|89492,60132
+middleton grange|NSW|91901,60025
+iluka|WA|82147,59304
+berowra heights|NSW|91983,59923
+curtin|ACT|91410,60501
+corlette|NSW|92252,59627
+woongarrah|NSW|92077,59800
+watsonia|VIC|90301,61327
+ocean shores|NSW|92649,58268
+enoggera|QLD|92493,57928
+glendenning|NSW|91904,59969
+lake munmorah|NSW|92106,59785
+lithgow|NSW|91708,59881
+glenfield park|NSW|90926,60437
+salisbury heights|SA|88521,60310
+jordan springs|NSW|91869,59960
+bullsbrook|WA|82222,59282
+south hurstville|NSW|91974,60046
+warradale|SA|88481,60389
+lyneham|ACT|91425,60472
+greenfield park|NSW|91914,60011
+singleton|NSW|91991,59577
+seabrook|VIC|90211,61385
+boambee east|NSW|92520,58854
+teneriffe|QLD|92513,57936
+ainslie|ACT|91429,60479
+calliope|QLD|92000,56873
+maffra|VIC|90829,61417
+campbell|ACT|91432,60488
+fletcher|NSW|92122,59678
+seddon|VIC|90247,61359
+chisholm|ACT|91425,60530
+edens landing|QLD|92547,58014
+kallaroo|WA|82154,59322
+lisarow|NSW|92046,59847
+campbellfield|VIC|90267,61309
+elizabeth downs|SA|88525,60289
+east lismore|NSW|92580,58368
+tahmoor|NSW|91832,60128
+port kembla|NSW|91917,60215
+laverton|VIC|90214,61379
+park avenue|QLD|91811,56674
+carey park|WA|82125,59836
+glass house mountains|QLD|92487,57762
+bell park|VIC|90094,61465
+west beach|SA|88475,60372
+new auckland|QLD|92010,56835
+kenthurst|NSW|91946,59938
+dunsborough|WA|81973,59924
+tumbi vmbi|NSW|92069,59842
+conder|ACT|91418,60546
+gregory hills|NSW|91881,60062
+swansea|NSW|92122,59749
+pemulwuy|NSW|91923,59994
+robertson|QLD|92516,57971
+worrigee|NSW|91843,60356
+schofields|NSW|91907,59958
+avoca|QLD|92308,57139
+prospect vale|TAS|90862,62685
+glen huntly|VIC|90289,61389
+guildford west|NSW|91935,60003
+red cliffs|VIC|89497,60157
+nairne|SA|88587,60402
+millicent|SA|88986,61284
+falcon|WA|82128,59582
+russell lea|NSW|91984,60006
+north richmond|NSW|91867,59913
+corinda|QLD|92495,57964
+heritage park|QLD|92517,58008
+glenbrook|NSW|91838,59975
+aitkenvale|QLD|90770,55466
+regents park|NSW|91949,60014
+redcliffe|WA|82207,59371
+rosebud west|VIC|90244,61556
+west kempsey|NSW|92452,59084
+karama|NT|86366,53472
+croydon hills|VIC|90351,61348
+hazelbrook|NSW|91794,59961
+maiden gully|VIC|90058,60992
+boulder|WA|83748,58994
+banks|ACT|91417,60551
+hamersley|WA|82169,59341
+griffith|ACT|91427,60501
+kiama downs|NSW|91904,60266
+beaconsfield|WA|82157,59413
+lakes entrance|VIC|91112,61380
+augustine heights|QLD|92466,58001
+south west rocks|NSW|92511,59028
+yamanto|QLD|92427,58001
+mansfield|VIC|90580,61095
+sandhurst|VIC|90335,61456
+sandgate|QLD|92519,57895
+junee|NSW|90995,60346
+cashmere|QLD|92474,57887
+lambton|NSW|92139,59692
+newmarket|QLD|92502,57930
+mt warrigal|NSW|91899,60237
+south kalgoorlie|WA|83743,58989
+st james|WA|82197,59391
+leura|NSW|91759,59958
+bell post hill|VIC|90089,61461
+mont albert|VIC|90308,61363
+ettalong beach|NSW|92036,59890
+hawthorne|QLD|92516,57940
+wonthaggi|VIC|90443,61642
+avenell heights|QLD|92324,57142
+salamander bay|NSW|92244,59628
+hammond park|WA|82181,59446
+st albans park|VIC|90109,61493
+willagee|WA|82168,59408
+white rock|QLD|90490,54786
+cowes|VIC|90344,61587
+flinders park|SA|88484,60360
+brooklyn park|SA|88482,60366
+lethbridge park|NSW|91889,59965
+the vines|WA|82223,59310
+warrawong|NSW|91913,60216
+doolandella|QLD|92496,57986
+west wollongong|NSW|91907,60196
+pinjarra|WA|82187,59598
+wakeley|NSW|91919,60011
+picton|NSW|91837,60110
+newton|SA|88523,60350
+churchill|VIC|90670,61536
+northfield|SA|88507,60339
+claremont meadows|NSW|91876,59978
+oran park|NSW|91872,60055
+oakey|QLD|92145,57929
+prospect|NSW|91920,59987
+newstead|TAS|90878,62670
+burnside|VIC|90209,61339
+kawungan|QLD|92457,57268
+collaroy plateau|NSW|92025,59962
+warranwood|VIC|90346,61348
+parkside|SA|88504,60372
+tanah merah|QLD|92547,58004
+metford|NSW|92114,59642
+joondanna|WA|82178,59360
+florey|ACT|91403,60467
+west gladstone|QLD|92013,56828
+boyne island|QLD|92043,56855
+bega|NSW|91623,60964
+plympton|SA|88487,60377
+waratah|NSW|92146,59689
+erina|NSW|92053,59864
+reynella|SA|88481,60422
+renmark|SA|89096,60113
+crows nest|NSW|92001,59995
+encounter bay|SA|88500,60586
+double bay|NSW|92012,60012
+nickol|WA|82443,55893
+caloundra|QLD|92534,57733
+clovelly|NSW|92016,60024
+hurlstone park|NSW|91980,60023
+hampton east|VIC|90286,61405
+ashtonfield|NSW|92113,59645
+romsey|VIC|90206,61199
+temora|NSW|90982,60204
+wulguru|QLD|90783,55474
+hendra|QLD|92520,57925
+roxby downs|SA|88027,58924
+bucasia|QLD|91433,55979
+north strathfield|NSW|91970,60005
+alphington|VIC|90287,61351
+narromine|NSW|91178,59466
+ningi|QLD|92522,57813
+alexandra headland|QLD|92528,57692
+safety beach|VIC|90278,61539
+berowra|NSW|91986,59926
+singleton heights|NSW|91989,59569
+moggill|QLD|92463,57976
+blair athol|SA|88499,60342
+mt low|QLD|90742,55445
+geebung|QLD|92513,57910
+baynton|WA|82445,55895
+hillbank|SA|88524,60301
+leanyer|NT|86361,53462
+ingham|QLD|90601,55273
+crestwood|NSW|91449,60509
+gwelup|WA|82165,59349
+orelia|WA|82173,59467
+mt claremont|WA|82162,59378
+south launceston|TAS|90874,62675
+toukley|NSW|92094,59807
+ridgewood|WA|82145,59280
+coogee|WA|82157,59430
+tanunda|SA|88600,60229
+holt|ACT|91392,60466
+hassall grove|NSW|91899,59964
+graceville|QLD|92495,57957
+loxton|SA|89047,60204
+forest lodge|NSW|91994,60013
+rural view|QLD|91435,55988
+glen alpine|NSW|91885,60082
+shenton park|WA|82166,59376
+avoca beach|NSW|92065,59876
+croydon south|VIC|90352,61361
+cordeaux heights|NSW|91899,60201
+whitsundays|QLD|91365,55707
+north epping|NSW|91970,59973
+north ipswich|QLD|92434,57983
+tatura|VIC|90342,60883
+drewvale|QLD|92515,57997
+monterey|NSW|91986,60044
+camden south|NSW|91860,60081
+bonogin|QLD|92598,58151
+humpty doo|NT|86427,53524
+elizabeth vale|SA|88519,60305
+somerville|WA|83737,58990
+shelley|WA|82191,59400
+bundall|QLD|92612,58111
+newcomb|VIC|90110,61486
+killarney heights|NSW|92006,59978
+crace|ACT|91419,60459
+broadwater|WA|82023,59940
+little bay|NSW|92012,60046
+murdoch|WA|82177,59414
+numurkah|VIC|90401,60762
+rasmussen|QLD|90756,55481
+narrandera|NSW|90709,60305
+erskine|WA|82141,59574
+blackheath|NSW|91745,59931
+port augusta west|SA|88266,59550
+elizabeth east|SA|88523,60297
+meadowbank|NSW|91969,59992
+edgewater|WA|82162,59314
+maida vale|WA|82230,59375
+old bar|NSW|92386,59381
+woody point|QLD|92529,57874
+parrearra|QLD|92534,57704
+camillo|WA|82223,59428
+trevallyn|TAS|90862,62671
+mile end|SA|88492,60365
+kepnock|QLD|92326,57138
+albion|VIC|90227,61350
+isabella plains|ACT|91413,60536
+bargo|NSW|91827,60151
+westleigh|NSW|91964,59957
+hoxton park|NSW|91904,60030
+logan village|QLD|92530,58034
+plumpton|VIC|90192,61317
+seaford|SA|88466,60455
+semaphore park|SA|88466,60340
+san remo|NSW|92089,59791
+munster|WA|82162,59435
+the basin|VIC|90366,61374
+wyong|NSW|92062,59814
+korumburra|VIC|90507,61580
+glenella|QLD|91429,56004
+manjimup|WA|82263,60134
+bellerive|TAS|90936,63208
+idalia|QLD|90782,55467
+belair|SA|88506,60389
+kingston|ACT|91430,60497
+stretton|QLD|92518,57989
+elanora heights|NSW|92022,59953
+darra|QLD|92487,57971
+busby|NSW|91911,60023
+epsom|VIC|90088,60979
+karalee|QLD|92451,57971
+kawana|QLD|91807,56670
+california gully|VIC|90072,60983
+bidwill|NSW|91895,59963
+spring farm|NSW|91864,60076
+george town|TAS|90785,62546
+mt pleasant|QLD|91433,56004
+elderslie|NSW|91865,60072
+abbotsbury|NSW|91906,60010
+fullarton|SA|88508,60374
+westlake|QLD|92476,57966
+narrogin|WA|82549,59698
+larrakeyah|NT|86342,53487
+edwardstown|SA|88491,60383
+barden ridge|NSW|91948,60065
+broadford|VIC|90291,61148
+forde|ACT|91429,60447
+north turramurra|NSW|91985,59957
+deeragun|QLD|90743,55450
+grange|QLD|92504,57926
+cockatoo|VIC|90415,61405
+ettalong|NSW|92038,59890
+crawley|WA|82171,59385
+gillen|NT|87185,56782
+east gosford|NSW|92043,59866
+ferndale|WA|82201,59402
+murarrie|QLD|92527,57939
+stockton|NSW|92162,59690
+kalgoorlie|WA|83743,58983
+hamilton|NSW|92152,59694
+whitfield|QLD|90481,54763
+evanston park|SA|88539,60263
+mt coolum|QLD|92525,57659
+bayview heights|QLD|90479,54782
+armstrong creek|VIC|90104,61509
+woolloomooloo|NSW|92005,60010
+cobar|NSW|90510,59226
+berri|SA|89055,60147
+earlville|QLD|90481,54779
+garran|ACT|91419,60506
+stuart park|NT|86345,53485
+ardross|WA|82177,59399
+koongal|QLD|91819,56679
+yallambie|VIC|90304,61330
+victor harbor|SA|88506,60578
+upper caboolture|QLD|92468,57830
+darling point|NSW|92011,60010
+dalkeith|WA|82167,59389
+ferryden park|SA|88489,60345
+mansfield park|SA|88487,60342
+rosebery|NT|86386,53503
+silverwater|NSW|91958,59997
+south plympton|SA|88488,60382
+north willoughby|NSW|92000,59985
+drysdale|VIC|90158,61488
+flora hill|VIC|90082,61001
+west croydon|SA|88489,60354
+derby|WA|84341,54881
+tenterfield|NSW|92228,58439
+lowood|QLD|92382,57940
+breakfast point|NSW|91975,60001
+gordon park|QLD|92507,57925
+rosehill|NSW|91951,59993
+loftus|NSW|91957,60068
+coromandel valley|SA|88505,60407
+upper kedron|QLD|92477,57925
+clear island waters|QLD|92611,58124
+north bendigo|VIC|90080,60988
+wellington|NSW|91374,59573
+bexley north|NSW|91976,60033
+kanwal|NSW|92081,59804
+blackwood|SA|88504,60397
+farmborough heights|NSW|91893,60206
+bungendore|NSW|91511,60476
+broadview|SA|88504,60348
+bridgewater|TAS|90897,63155
+putney|NSW|91974,59995
+tallai|QLD|92591,58127
+west ulverstone|TAS|90591,62562
+latrobe|TAS|90673,62598
+werrington|NSW|91876,59973
+north curl curl|NSW|92027,59974
+beachmere|QLD|92515,57834
+west launceston|TAS|90870,62674
+bowen hills|QLD|92510,57933
+st agnes|SA|88531,60333
+dysart|QLD|91208,56444
+wandina|WA|81843,58366
+new beith|QLD|92468,58042
+middle park|VIC|90267,61375
+queanbeyan east|NSW|91457,60508
+the entrance|NSW|92083,59832
+calala|NSW|91939,59121
+east devonport|TAS|90663,62577
+largs bay|SA|88468,60331
+brighton|TAS|90901,63141
+manning|WA|82185,59396
+turner|ACT|91424,60482
+huntfield heights|SA|88476,60443
+branyan|QLD|92298,57149
+pialba|QLD|92457,57264
+osborne park|WA|82170,59358
+heatley|QLD|90765,55463
+riverhills|QLD|92475,57969
+merimbula|NSW|91642,61038
+hobart city centre|TAS|90924,63211
+koondoola|WA|82185,59339
+thirlmere|NSW|91824,60122
+swanbourne|WA|82158,59380
+fig tree pocket|QLD|92489,57959
+milperra|NSW|91939,60033
+caves beach|NSW|92123,59755
+moruya|NSW|91689,60701
+elimbah|QLD|92486,57799
+croydon park|SA|88491,60350
+tamborine|QLD|92537,58071
+constitution hill|NSW|91938,59984
+bellambi|NSW|91921,60176
+faulconbridge|NSW|91815,59953
+westcourt|QLD|90487,54773
+torrensville|SA|88489,60363
+unley|SA|88500,60373
+shoalwater|WA|82142,59486
+legana|TAS|90846,62642
+ridgehaven|SA|88529,60330
+lismore|NSW|92577,58364
+youngtown|TAS|90881,62686
+shortland|NSW|92136,59680
+tregear|NSW|91887,59968
+ourimbah|NSW|92036,59824
+castletown|WA|83865,59997
+west leederville|WA|82175,59371
+scarness|QLD|92460,57263
+mt austin|NSW|90931,60437
+west moonah|TAS|90912,63198
+north st marys|NSW|91885,59971
+leichhardt|QLD|92426,57989
+como|NSW|91962,60053
+woolooware|NSW|91984,60069
+carrum|VIC|90315,61457
+hackham|SA|88479,60443
+enmore|NSW|91993,60020
+botanic ridge|VIC|90352,61476
+kingsville|VIC|90244,61360
+edge hill|QLD|90486,54764
+gerringong|NSW|91897,60305
+aberfeldie|VIC|90249,61343
+middle park|QLD|92478,57968
+peregian beach|QLD|92527,57633
+hilton|WA|82161,59411
+beldon|WA|82156,59317
+elizabeth park|SA|88524,60292
+wooloowin|QLD|92512,57926
+belgrave|VIC|90376,61396
+margate|TAS|90906,63266
+londonderry|NSW|91871,59935
+kotara|NSW|92138,59701
+whittington|VIC|90109,61491
+wandal|QLD|91804,56679
+kerang|VIC|89978,60641
+landsborough|QLD|92489,57734
+lower plenty|VIC|90310,61333
+mackay city|QLD|91441,56012
+sandstone point|QLD|92537,57820
+saratoga|NSW|92042,59878
+kirribilli|NSW|92004,60002
+wacol|QLD|92481,57976
+smithton|TAS|90312,62451
+ballarat north|VIC|89963,61266
+eaglemont|VIC|90296,61344
+nightcliff|NT|86348,53467
+cloncurry|QLD|89031,55881
+watanobbi|NSW|92062,59809
+port pirie south|SA|88337,59786
+wilston|QLD|92505,57929
+denistone|NSW|91970,59986
+suffolk park|NSW|92669,58324
+bellingen|NSW|92472,58888
+coodanup|WA|82154,59572
+sawtell|NSW|92528,58860
+launceston city centre|TAS|90872,62667
+buddina|QLD|92537,57699
+oaklands park|SA|88485,60392
+dernancourt|SA|88521,60343
+westbrook|QLD|92185,57987
+ashmont|NSW|90925,60433
+balmoral|QLD|92519,57936
+marion|SA|88487,60392
+west albury|NSW|90803,60759
+gosford|NSW|92040,59861
+acacia gardens|NSW|91921,59963
+seaford meadows|SA|88469,60449
+noarlunga downs|SA|88473,60441
+trafalgar|VIC|90598,61501
+somerset|TAS|90508,62522
+longford|TAS|90866,62731
+pagewood|NSW|92003,60034
+lake heights|NSW|91907,60216
+dover heights|NSW|92022,60010
+blacks beach|QLD|91442,55985
+beechworth|VIC|90746,60855
+east geelong|VIC|90103,61482
+karana downs|QLD|92446,57966
+mclaren vale|SA|88484,60465
+pearcedale|VIC|90343,61499
+cooroy|QLD|92475,57613
+bonython|ACT|91411,60538
+theodore|ACT|91422,60543
+pearsall|WA|82172,59319
+clearview|SA|88504,60342
+kingsbury|VIC|90288,61327
+east bunbury|WA|82128,59832
+penguin|TAS|90576,62553
+north gosford|NSW|92042,59857
+anna bay|NSW|92246,59648
+mowbray|TAS|90875,62656
+park orchards|VIC|90337,61349
+palm cove|QLD|90463,54721
+laidley|QLD|92331,57992
+watsonia north|VIC|90301,61322
+munno para|SA|88528,60278
+horningsea park|NSW|91901,60034
+thorneside|QLD|92555,57946
+marian|QLD|91373,56011
+tranmere|SA|88517,60358
+glenelg east|SA|88480,60382
+ivanhoe east|VIC|90295,61347
+maleny|QLD|92458,57719
+wonga park|VIC|90352,61333
+exmouth|WA|81700,56246
+risdon park|SA|88332,59785
+longreach|QLD|90069,56701
+meridan plains|QLD|92517,57724
+barwon heads|VIC|90136,61524
+point clare|NSW|92035,59867
+warwick|WA|82169,59338
+bateman|WA|82180,59409
+old beach|TAS|90907,63171
+mt lofty|QLD|92214,57965
+eastern heights|QLD|92438,57991
+hectorville|SA|88516,60353
+katanning|WA|82655,59949
+west bathurst|NSW|91545,59856
+belmont|QLD|92537,57950
+mardi|NSW|92056,59817
+silverdale|NSW|91836,60025
+koonawarra|NSW|91891,60222
+proserpine|QLD|91272,55791
+mullumbimby|NSW|92639,58281
+oakden|SA|88512,60340
+east lindfield|NSW|91996,59975
+whyalla|SA|88212,59731
+glenelg|SA|88476,60384
+ashcroft|NSW|91917,60025
+werrington county|NSW|91872,59968
+golden bay|WA|82156,59530
+tallebudgera|QLD|92620,58154
+keiraville|NSW|91907,60193
+bittern|VIC|90324,61545
+jan juc|VIC|90082,61549
+yarrabilba|QLD|92531,58047
+warana|QLD|92535,57708
+ravenswood|TAS|90884,62661
+pennington|SA|88481,60342
+oxley vale|NSW|91917,59085
+singleton|WA|82155,59536
+norwood|TAS|90884,62677
+connolly|WA|82153,59308
+narellan|NSW|91870,60068
+north balgowlah|NSW|92013,59982
+kings meadows|TAS|90878,62681
+helena valley|WA|82233,59364
+gulfview heights|SA|88519,60321
+latham|ACT|91398,60464
+nanango|QLD|92223,57692
+buninyong|VIC|89968,61304
+mundingburra|QLD|90776,55465
+downer|ACT|91429,60473
+gilles plains|SA|88514,60339
+parramatta park|QLD|90491,54772
+carramar|NSW|91934,60014
+darlington|WA|82245,59364
+largs north|SA|88470,60329
+shellharbour|NSW|91907,60249
+richlands|QLD|92487,57980
+strathfield south|NSW|91968,60017
+deagon|QLD|92517,57896
+wallaroo|SA|88232,60033
+fairview park|SA|88536,60322
+east mackay|QLD|91443,56013
+charleville|QLD|90623,57609
+lake haven|NSW|92085,59801
+sussex inlet|NSW|91829,60443
+nudgee|QLD|92524,57909
+tempe|NSW|91989,60027
+burraneer|NSW|91983,60072
+attwood|VIC|90246,61311
+padstow heights|NSW|91956,60042
+portarlington|VIC|90182,61468
+dakabin|QLD|92497,57865
+durack|NT|86381,53492
+weston|ACT|91405,60504
+elizabeth north|SA|88521,60291
+woodford|QLD|92438,57779
+canadian|VIC|89966,61278
+monbulk|VIC|90396,61383
+bonnells bay|NSW|92092,59756
+bridgewater|SA|88546,60395
+brighton|SA|88479,60396
+hammondville|NSW|91931,60036
+hackham west|SA|88476,60439
+mt hutton|NSW|92131,59714
+cooks hill|NSW|92159,59698
+parklea|NSW|91922,59961
+logan reserve|QLD|92525,58021
+brookfield|QLD|92472,57950
+walkley heights|SA|88512,60335
+condobolin|NSW|90875,59749
+prairiewood|NSW|91918,60007
+shalvey|NSW|91890,59962
+brompton|SA|88494,60354
+leppington|NSW|91888,60043
+maddingley|VIC|90120,61316
+glenorie|NSW|91947,59920
+bilgola plateau|NSW|92031,59935
+silkstone|QLD|92441,57988
+geraldton city centre|WA|81837,58353
+kareela|NSW|91968,60058
+doonan|QLD|92498,57620
+long gully|VIC|90072,60988
+spencer park|WA|82750,60392
+buff point|NSW|92092,59794
+blackett|NSW|91894,59965
+clermont|QLD|91010,56515
+lynwood|WA|82202,59404
+nhulunbuy|NT|87994,53410
+kings park|NSW|91919,59967
+redhead|NSW|92142,59724
+lockridge|WA|82208,59352
+sunrise beach|QLD|92529,57613
+jane brook|WA|82236,59346
+eden hill|WA|82207,59354
+hermit park|QLD|90778,55462
+turvey park|NSW|90934,60434
+rokeby|TAS|90958,63217
+lutwyche|QLD|92509,57926
+riverview|NSW|91990,59994
+wannanup|WA|82124,59588
+hurstbridge|VIC|90332,61301
+herne hill|VIC|90090,61475
+quirindi|NSW|91855,59230
+mckail|WA|82731,60385
+blayney|NSW|91459,59897
+windale|NSW|92134,59718
+coonabarabran|NSW|91466,59155
+old reynella|SA|88482,60425
+asquith|NSW|91977,59948
+lake cathie|NSW|92460,59244
+banksia|NSW|91984,60035
+marcoola|QLD|92526,57665
+churchlands|WA|82165,59365
+hillcrest|SA|88512,60344
+woodville south|SA|88482,60350
+tolland|NSW|90931,60440
+east corrimal|NSW|91920,60179
+evans head|NSW|92620,58461
+tom price|WA|82720,56475
+kidman park|SA|88480,60360
+mt clear|VIC|89968,61287
+rockville|QLD|92205,57962
+rapid creek|NT|86350,53466
+budgewoi|NSW|92098,59798
+pottsville beach|NSW|92657,58230
+mt gravatt|QLD|92523,57961
+willaston|SA|88539,60250
+north beach|WA|82155,59346
+eli waters|QLD|92447,57262
+brahma lodge|SA|88515,60314
+falls creek|VIC|90911,61030
+lathlain|WA|82196,59380
+port fairy|VIC|89510,61563
+paynesville|VIC|91033,61399
+ashbury|NSW|91978,60019
+aroona|QLD|92532,57726
+burns beach|WA|82145,59299
+blackbutt|NSW|91899,60245
+harvey|WA|82199,59746
+stratton|WA|82234,59348
+aldgate|SA|88537,60396
+west wyalong|NSW|90890,60028
+bilambil heights|NSW|92634,58175
+tyabb|VIC|90329,61515
+queenscliff|NSW|92024,59980
+kings beach|QLD|92540,57732
+gray|NT|86384,53497
+flynn|ACT|91401,60460
+emu heights|NSW|91847,59964
+balgowlah heights|NSW|92017,59988
+rossmoyne|WA|82186,59404
+miller|NSW|91912,60027
+south guildford|WA|82213,59362
+ascot park|SA|88488,60387
+richmond|SA|88490,60371
+camperdown|VIC|89764,61510
+giralang|ACT|91416,60462
+katherine east|NT|86746,54062
+brabham|WA|82215,59334
+colonel light gardens|SA|88499,60386
+oberon|NSW|91628,59954
+rosewater|SA|88478,60340
+camden|NSW|91860,60071
+geographe|WA|82051,59933
+leda|WA|82166,59478
+gateshead|NSW|92137,59714
+werrington downs|NSW|91869,59967
+plympton park|SA|88486,60384
+woombye|QLD|92492,57688
+macquarie hills|NSW|92124,59704
+holden hill|SA|88520,60340
+clare|SA|88503,59997
+bundaberg south|QLD|92322,57137
+north fremantle|WA|82153,59402
+north lambton|NSW|92140,59689
+south gladstone|QLD|92019,56829
+surrey downs|SA|88531,60322
+banksia park|SA|88538,60326
+woodroffe|NT|86383,53501
+fernvale|QLD|92404,57936
+dean park|NSW|91905,59965
+bellara|QLD|92542,57814
+clifton beach|QLD|90464,54724
+chifley|NSW|92012,60042
+slade point|QLD|91451,55991
+clovelly park|SA|88492,60390
+walkerston|QLD|91405,56016
+gooseberry hill|WA|82236,59376
+st peters|NSW|91995,60025
+meadowbrook|QLD|92540,58002
+pittsworth|QLD|92121,58018
+speers point|NSW|92118,59708
+gwandalan|NSW|92106,59765
+svensson heights|QLD|92314,57141
+birchgrove|NSW|91995,60003
+morphettville|SA|88483,60386
+rochedale|QLD|92537,57971
+tea tree gully|SA|88537,60328
+coolaroo|VIC|90260,61306
+glenroy|NSW|90808,60749
+new lambton heights|NSW|92137,59695
+morisset|NSW|92080,59756
+euroa|VIC|90436,60992
+kealba|VIC|90230,61335
+cooktown|QLD|90347,54349
+lota|QLD|92552,57941
+ooralea|QLD|91430,56020
+bohle plains|QLD|90748,55469
+tennant creek|NT|87275,55569
+bogangar|NSW|92658,58211
+creswick|VIC|89971,61225
+mawson|ACT|91416,60514
+north plympton|SA|88487,60376
+hawthorndene|SA|88508,60398
+white hills|VIC|90085,60983
+murrumbateman|NSW|91397,60381
+vincentia|NSW|91854,60413
+para hills west|SA|88512,60324
+east hills|NSW|91941,60040
+wamuran|QLD|92463,57806
+mickleham|VIC|90251,61264
+galston|NSW|91958,59937
+sylvania waters|NSW|91975,60059
+brookvale|NSW|92021,59973
+north booval|QLD|92443,57983
+st george|QLD|91281,58091
+embleton|WA|82197,59359
+farrer|ACT|91418,60518
+lake illawarra|NSW|91905,60237
+st peters|SA|88506,60358
+eden|NSW|91639,61100
+heckenberg|NSW|91914,60022
+sadleir|NSW|91914,60025
+gillieston heights|NSW|92091,59641
+lewisham|NSW|91986,60019
+st ives chase|NSW|91990,59954
+rivett|ACT|91399,60508
+robinvale|VIC|89659,60249
+queanbeyan west|NSW|91446,60511
+allenstown|QLD|91807,56687
+beresfield|NSW|92125,59654
+ardeer|VIC|90223,61348
+mt tarcoola|WA|81840,58359
+jesmond|NSW|92136,59688
+tanilba bay|NSW|92221,59636
+junortoun|VIC|90101,60997
+waverton|NSW|92000,59999
+gilgandra|NSW|91295,59296
+crib point|VIC|90333,61551
+ormeau hills|QLD|92571,58043
+bay view|NSW|92027,59939
+mt helen|VIC|89966,61295
+birrong|NSW|91950,60017
+pullenvale|QLD|92468,57957
+terry hills|NSW|92009,59947
+st kilda west|VIC|90270,61378
+old toongabbie|NSW|91936,59982
+red hill|ACT|91422,60501
+myrtleford|VIC|90757,60925
+briar hill|VIC|90311,61324
+camden park|SA|88483,60380
+phillip|ACT|91414,60509
+koo wee rup|VIC|90414,61498
+oxley park|NSW|91888,59976
+brown hill|VIC|89977,61268
+urunga|NSW|92504,58902
+alfords point|NSW|91951,60049
+grays point|NSW|91968,60073
+mt nasura|WA|82229,59436
+gwynneville|NSW|91913,60193
+towradgi|NSW|91917,60183
+woodville west|SA|88481,60352
+mt helena|WA|82281,59350
+north manly|NSW|92019,59978
+darlington|NSW|91999,60017
+glendale|NSW|92123,59697
+duffy|ACT|91398,60504
+melba|ACT|91404,60462
+west lakes shore|SA|88469,60343
+leederville|WA|82178,59370
+notting hill|VIC|90317,61394
+trinity park|QLD|90474,54737
+jamboree heights|QLD|92482,57968
+north geelong|VIC|90098,61466
+south fremantle|WA|82154,59413
+bakewell|NT|86387,53499
+miners rest|VIC|89945,61245
+invermay|TAS|90870,62663
+summerhill|TAS|90869,62680
+riverview|QLD|92458,57982
+eimeo|QLD|91438,55980
+coconut grove|NT|86348,53471
+taperoo|SA|88471,60324
+bulgarra|WA|82460,55887
+south turramurra|NSW|91976,59969
+newcastle city centre|NSW|92160,59696
+trott park|SA|88484,60416
+west ballina|NSW|92648,58380
+currumbin|QLD|92634,58150
+braitling|NT|87186,56773
+queens park|NSW|92013,60019
+wilton|NSW|91860,60134
+bonny hills|NSW|92455,59257
+samford valley|QLD|92463,57910
+thabeban|QLD|92319,57145
+home hill|QLD|90948,55571
+lyons|ACT|91409,60506
+kuranda|QLD|90455,54741
+hove|SA|88478,60393
+lewiston|SA|88498,60256
+malak|NT|86362,53470
+tura beach|NSW|91647,61030
+thursday island|QLD|89505,52956
+shoalhaven heads|NSW|91874,60340
+essendon north|VIC|90252,61336
+austral|NSW|91891,60029
+airds|NSW|91898,60082
+pitt town|NSW|91905,59915
+yowie bay|NSW|91973,60070
+moulden|NT|86381,53502
+mt riverview|NSW|91843,59963
+mundaring|WA|82269,59359
+wilberforce|NSW|91899,59907
+rochester|VIC|90195,60857
+page|ACT|91403,60471
+royal park|SA|88476,60348
+gowrie|ACT|91419,60530
+taroona|TAS|90930,63234
+woodberry|NSW|92132,59652
+wheeler heights|NSW|92022,59963
+herston|QLD|92505,57933
+higgins|ACT|91396,60469
+hawker|ACT|91399,60474
+seacombe gardens|SA|88485,60398
+ipswich|QLD|92434,57989
+richardson|ACT|91420,60536
+tiwi|NT|86355,53460
+barmera|SA|89017,60139
+glandore|SA|88491,60377
+north toowoomba|QLD|92211,57964
+south yunderup|WA|82161,59583
+hunterview|NSW|91994,59569
+east side|NT|87193,56777
+charnwood|ACT|91398,60458
+deakin|ACT|91418,60499
+harrington|NSW|92405,59352
+warrawee|NSW|91978,59962
+brookdale|WA|82223,59445
+geilston bay|TAS|90930,63190
+lake wendouree|VIC|89958,61269
+bundaberg west|QLD|92316,57137
+kilsyth south|VIC|90366,61364
+wandin north|VIC|90398,61351
+yarralumla|ACT|91418,60492
+pasadena|SA|88497,60391
+parap|NT|86345,53480
+east killara|NSW|91995,59971
+walkervale|QLD|92322,57140
+lakelands|WA|82159,59546
+ellen grove|QLD|92484,57986
+bolwarra heights|NSW|92107,59621
+ballan|VIC|90064,61286
+withers|WA|82120,59842
+waratah west|NSW|92142,59687
+woodville|SA|88484,60349
+kapunda|SA|88588,60167
+glen iris|WA|82132,59832
+woori yallock|VIC|90427,61350
+goodwood|SA|88498,60374
+perth|TAS|90881,62719
+gaythorne|QLD|92495,57924
+fairfield|QLD|92507,57952
+south townsville|QLD|90787,55456
+two rocks|WA|82108,59227
+hughes|ACT|91415,60503
+chelmer|QLD|92493,57954
+bordertown|SA|89103,60837
+hackett|ACT|91434,60475
+gloucester|NSW|92212,59393
+white gum valley|WA|82158,59410
+para vista|SA|88517,60330
+cardiff|NSW|92126,59701
+castlecrag|NSW|92006,59986
+eden hills|SA|88499,60397
+blair athol|NSW|91889,60074
+yorkeys knob|QLD|90478,54736
+smithfield plains|SA|88522,60281
+chiswick|NSW|91983,60003
+terranora|NSW|92639,58182
+fisher|ACT|91405,60513
+north warrandyte|VIC|90338,61332
+risdon vale|TAS|90932,63184
+windradyne|NSW|91540,59855
+stirling|SA|88533,60391
+angle vale|SA|88513,60269
+newport|QLD|92528,57859
+djugun|WA|83952,55071
+port noarlunga|SA|88464,60440
+waroona|WA|82201,59668
+noraville|NSW|92098,59809
+yarra glen|VIC|90382,61307
+redan|VIC|89955,61278
+merredin|WA|82854,59221
+scullin|ACT|91400,60470
+daw park|SA|88496,60387
+sorell|TAS|90990,63172
+twin waters|QLD|92523,57680
+tenambit|NSW|92115,59634
+fadden|ACT|91421,60528
+st helena|VIC|90312,61318
+driver|NT|86382,53496
+stoneville|WA|83824,59022
+middle swan|WA|82227,59342
+elizabeth south|SA|88517,60299
+greenacres|SA|88508,60346
+wadalba|NSW|92074,59810
+north wollongong|NSW|91916,60189
+weipa|QLD|89411,53535
+woronora heights|NSW|91952,60065
+hollywell|QLD|92610,58076
+myrtle bank|SA|88509,60377
+rosewood|QLD|92386,57992
+middlemount|QLD|91305,56511
+park holme|SA|88487,60388
+pomona|QLD|92460,57597
+araluen|NT|87182,56778
+greta|NSW|92053,59614
+st georges basin|NSW|91833,60421
+tootgarook|VIC|90236,61561
+dover gardens|SA|88482,60398
+glossodia|NSW|91882,59898
+connells point|NSW|91970,60049
+deloraine|TAS|90738,62701
+salter point|WA|82185,59398
+windaroo|QLD|92554,58027
+gulliver|QLD|90771,55462
+forresters beach|NSW|92077,59855
+elliminyt|VIC|89883,61558
+munruben|QLD|92509,58028
+railway estate|QLD|90783,55458
+hewett|SA|88542,60247
+tea gardens|NSW|92265,59609
+joyner|QLD|92485,57880
+cardiff south|NSW|92129,59705
+culburra beach|NSW|91877,60366
+burswood|WA|82196,59377
+midway point|TAS|90980,63177
+dharruk|NSW|91893,59969
+heathwood|QLD|92497,57992
+bedfordale|WA|82236,59448
+diggers rest|VIC|90200,61296
+bundaberg east|QLD|92328,57133
+davidson|NSW|92000,59967
+bayonet head|WA|82760,60381
+leschenault|WA|82146,59801
+wandi|WA|82188,59454
+wollongbar|NSW|92610,58366
+heatherton|VIC|90306,61415
+kurralta park|SA|88491,60374
+mangerton|NSW|91909,60200
+wright|ACT|91398,60500
+dayton|WA|82215,59342
+yakamia|WA|82744,60392
+beaconsfield upper|VIC|90393,61425
+soldiers hill|VIC|89961,61269
+bridgetown|WA|82260,60041
+bourkelands|NSW|90930,60443
+cedar vale|QLD|92508,58072
+cook|ACT|91407,60479
+gowanbrae|VIC|90247,61324
+coonamble|NSW|91219,59050
+russell island|QLD|92606,57997
+tolga|QLD|90410,54847
+north wonthaggi|VIC|90443,61632
+st marys|SA|88494,60392
+brendale|QLD|92496,57894
+kadina|SA|88255,60041
+westdale|NSW|91905,59094
+hobartville|NSW|91873,59921
+semaphore|SA|88467,60336
+woodbine|NSW|91895,60069
+hahndorf|SA|88558,60400
+niagara park|NSW|92041,59845
+heathcote|VIC|90197,61050
+mudjimba|QLD|92527,57674
+kearns|NSW|91889,60060
+glen forrest|WA|82252,59364
+bundanoon|NSW|91749,60274
+waikerie|SA|88885,60114
+maclean|NSW|92555,58569
+gilmore|ACT|91426,60533
+casuarina|NSW|92659,58202
+uralla|NSW|92084,58949
+howlong|NSW|90731,60725
+yarrawarrah|NSW|91954,60071
+korora|NSW|92532,58822
+williamstown|SA|88581,60279
+bedford park|SA|88491,60398
+fannie bay|NT|86343,53478
+seventeen mile rocks|QLD|92489,57966
+glen eden|QLD|92020,56839
+rosetta|TAS|90903,63187
+mt barker|WA|82685,60265
+old guildford|NSW|91940,60008
+mannum|SA|88695,60362
+blackalls park|NSW|92106,59720
+ascot|WA|82201,59370
+mckellar|ACT|91410,60464
+edgecliff|NSW|92010,60013
+port noarlunga south|SA|88463,60449
+burnett heads|QLD|92337,57104
+granville|QLD|92426,57343
+huonville|TAS|90847,63267
+trigg|WA|82155,59348
+moore park beach|QLD|92280,57087
+hurstville grove|NSW|91970,60046
+keilor park|VIC|90237,61329
+zilzie|QLD|91888,56655
+donnybrook|WA|82173,59910
+wangi wangi|NSW|92111,59744
+copacabana|NSW|92066,59882
+merbein|VIC|89463,60110
+gidgegannup|WA|82274,59310
+googong|NSW|91448,60539
+fern bay|NSW|92170,59675
+kalkie|QLD|92329,57128
+berriedale|TAS|90903,63186
+berry|NSW|91860,60314
+greenmount|WA|82236,59358
+seaview downs|SA|88483,60403
+lightning ridge|NSW|91105,58559
+hill top|NSW|91804,60170
+macleay island|QLD|92600,57985
+fulham|SA|88476,60366
+tocumwal|NSW|90436,60667
+narooma|NSW|91703,60806
+garbutt|QLD|90773,55455
+currajong|QLD|90772,55458
+mccrae|VIC|90258,61551
+bungarribee|NSW|91908,59979
+macquarie|ACT|91407,60476
+windang|NSW|91907,60232
+madora bay|WA|82154,59545
+kanimbla|QLD|90478,54771
+macksville|NSW|92478,58970
+stirling north|SA|88288,59548
+lane cove west|NSW|91987,59992
+wooroloo|WA|82309,59326
+ohalloran hill|SA|88486,60413
+denmark|WA|82598,60377
+port pirie west|SA|88333,59779
+toorak gardens|SA|88510,60368
+wilsonton heights|QLD|92201,57960
+burradoo|NSW|91780,60222
+daylesford|VIC|90040,61196
+wondunna|QLD|92461,57273
+claymore|NSW|91892,60069
+kalbarri|WA|81713,58016
+airlie beach|QLD|91310,55751
+wickham|WA|82538,55872
+henley beach south|SA|88471,60365
+oakford|WA|82204,59457
+nullagine|WA|83364,56234
+appin|NSW|91885,60121
+booval|QLD|92442,57986
+manifold heights|VIC|90093,61476
+gunn|NT|86387,53497
+yarrabah|QLD|90527,54791
+spotswood|VIC|90246,61367
+pimlico|QLD|90774,55460
+crookwell|NSW|91520,60207
+eschol park|NSW|91892,60063
+alexandra|VIC|90475,61144
+moffat beach|QLD|92539,57729
+research|VIC|90329,61322
+chapman|ACT|91399,60511
+parkhurst|QLD|91810,56658
+jandakot|WA|82186,59424
+mt buller|VIC|90677,61128
+sinagra|WA|82168,59306
+sunshine beach|QLD|92530,57609
+molong|NSW|91353,59751
+bellevue heights|SA|88495,60400
+torrens park|SA|88503,60382
+whitebridge|NSW|92143,59712
+cooloola cove|QLD|92498,57479
+eynesbury|VIC|90160,61357
+lemon tree passage|NSW|92233,59631
+dickson|ACT|91428,60475
+ashby|WA|82166,59303
+bright|VIC|90822,60983
+battery hill|QLD|92536,57725
+moana|SA|88466,60456
+elizabeth hills|NSW|91902,60019
+holder|ACT|91402,60504
+walcha|NSW|92109,59060
+sellicks beach|SA|88458,60505
+lawson|NSW|91786,59960
+bonville|NSW|92517,58866
+menora|WA|82184,59364
+rushcutters bay|NSW|92008,60011
+lansvale|NSW|91931,60020
+waramanga|ACT|91406,60510
+millbank|QLD|92312,57138
+tatton|NSW|90933,60444
+minyama|QLD|92534,57699
+yarra junction|VIC|90448,61350
+mcgraths hill|NSW|91898,59925
+boonah|QLD|92411,58106
+agnes water|QLD|92195,56935
+malvern|SA|88503,60376
+harlaxton|QLD|92213,57961
+kensington park|SA|88515,60363
+the oaks|NSW|91825,60080
+manilla|NSW|91867,58983
+palm island|QLD|90716,55300
+whyalla playford|SA|88212,59729
+two wells|SA|88476,60253
+gulgong|NSW|91537,59510
+millner|NT|86351,53469
+pearce|WA|82227,59282
+charmhaven|NSW|92084,59795
+stratford|VIC|90856,61414
+woodside|SA|88578,60375
+beaumont|SA|88517,60373
+castle cove|NSW|92003,59982
+spence|ACT|91407,60458
+north hobart|TAS|90921,63207
+pearce|ACT|91412,60513
+turrella|NSW|91984,60030
+hannans|WA|83737,58974
+kin kora|QLD|92013,56833
+forestdale|QLD|92501,58001
+westbourne park|SA|88499,60381
+jindalee|WA|82137,59276
+point lonsdale|VIC|90170,61527
+ottoway|SA|88482,60339
+grenfell|NSW|91157,60018
+glenside|SA|88509,60371
+park ridge|QLD|92509,58018
+clarence park|SA|88495,60378
+halekulani|NSW|92098,59793
+alfred cove|WA|82170,59402
+sutton|NSW|91458,60447
+forest hill|NSW|90963,60440
+weetangera|ACT|91403,60475
+lobethal|SA|88576,60358
+finley|NSW|90436,60613
+anglesea|VIC|90052,61571
+york|WA|82436,59354
+bringelly|NSW|91870,60031
+bensville|NSW|92050,59885
+henley brook|WA|82219,59330
+onkaparinga hills|SA|88491,60436
+leonay|NSW|91847,59975
+novar gardens|SA|88481,60379
+travancore|VIC|90260,61350
+willmot|NSW|91887,59961
+mollymook beach|NSW|91798,60502
+austinmer|NSW|91926,60156
+gawler south|SA|88540,60257
+south brighton|SA|88480,60400
+lancefield|VIC|90204,61174
+tully|QLD|90534,55065
+mannering park|NSW|92093,59772
+beverley park|NSW|91982,60045
+cumberland park|SA|88496,60381
+waterways|VIC|90314,61432
+warrane|TAS|90940,63200
+mt nelson|TAS|90922,63225
+glendalough|WA|82172,59364
+summerland point|NSW|92102,59767
+east ryde|NSW|91981,59990
+elizabeth grove|SA|88519,60301
+woodville north|SA|88484,60347
+aberdare|NSW|92050,59667
+smithfield|SA|88523,60283
+warrimoo|NSW|91833,59958
+curl curl|NSW|92025,59976
+bunyip|VIC|90477,61462
+gilston|QLD|92583,58118
+bellamack|NT|86384,53505
+wulagi|NT|86360,53467
+rankin park|NSW|92133,59695
+st leonards|VIC|90199,61487
+woodville gardens|SA|88486,60345
+kensington gardens|SA|88517,60365
+kahibah|NSW|92142,59707
+cremorne point|NSW|92007,60000
+capel|WA|82101,59905
+yalyalup|WA|82060,59944
+murgon|QLD|92206,57558
+seacliff park|SA|88481,60400
+dodges ferry|TAS|91006,63199
+muirhead|NT|86359,53460
+empire bay|NSW|92045,59884
+norville|QLD|92317,57143
+tin can bay|QLD|92501,57459
+wyee|NSW|92080,59781
+holloways beach|QLD|90483,54747
+mt ommaney|QLD|92481,57965
+warracknabeal|VIC|89554,60819
+lutana|TAS|90920,63192
+cartwright|NSW|91914,60028
+kenmore hills|QLD|92481,57952
+east ipswich|QLD|92437,57984
+hay|NSW|90234,60224
+yandina|QLD|92488,57658
+alice river|QLD|90726,55476
+chain valley bay|NSW|92103,59777
+birmingham gardens|NSW|92136,59685
+burnside|QLD|92484,57680
+davistown|NSW|92045,59881
+chifley|ACT|91410,60510
+lauderdale|TAS|90969,63222
+kuluin|QLD|92516,57688
+acton|ACT|91422,60485
+jewells|NSW|92134,59725
+holmview|QLD|92547,58018
+mt stuart|TAS|90917,63206
+hemmant|QLD|92537,57934
+craigburn farm|SA|88501,60404
+cohuna|VIC|90061,60665
+south kempsey|NSW|92453,59105
+new gisborne|VIC|90166,61238
+medina|WA|82166,59467
+holtze|NT|86390,53485
+waggrakine|WA|81844,58334
+rutherglen|VIC|90684,60750
+gembrook|VIC|90432,61411
+portland|NSW|91662,59839
+vasse|WA|82019,59951
+maningrida|NT|87286,53372
+piccadilly|WA|83740,58982
+huntly|VIC|90093,60961
+beveridge|VIC|90273,61246
+launching place|VIC|90436,61350
+north coogee|WA|82155,59422
+seville|VIC|90413,61356
+plenty|VIC|90310,61310
+peakhurst heights|NSW|91960,60046
+baranduda|VIC|90821,60797
+aranda|ACT|91411,60478
+vincent|QLD|90768,55461
+anula|NT|86358,53469
+scottsdale|TAS|90977,62566
+mulwala|NSW|90557,60726
+park grove|TAS|90523,62528
+milton|QLD|92501,57941
+dudley|NSW|92145,59718
+centennial park|NSW|92009,60019
+bardwell valley|NSW|91982,60031
+millbridge|WA|82149,59822
+chambers flat|QLD|92522,58028
+belgian gardens|QLD|90776,55449
+wadeye|NT|85978,53996
+underdale|SA|88485,60362
+panorama|SA|88500,60387
+catalina|NSW|91718,60639
+moonta bay|SA|88213,60070
+clarence gardens|SA|88494,60382
+telarah|NSW|92093,59630
+sydney olympic park|NSW|91963,60003
+mornington|TAS|90944,63203
+abermain|NSW|92063,59656
+emerald beach|NSW|92551,58795
+marden|SA|88510,60355
+tara|QLD|91794,57880
+lovely banks|VIC|90093,61451
+the gap|NT|87187,56784
+quarry hill|VIC|90078,60999
+willunga|SA|88487,60482
+serpentine|WA|82216,59509
+isaacs|ACT|91421,60516
+esperance|WA|83859,60006
+waterford|WA|82191,59396
+canowindra|NSW|91296,59907
+felixstow|SA|88513,60353
+emu park|QLD|91896,56645
+regency downs|QLD|92345,57961
+mcmahons point|NSW|92001,60001
+edmondson park|NSW|91906,60039
+kemps creek|NSW|91885,60013
+payneham|SA|88511,60355
+lyons|NT|86358,53460
+evanston|SA|88537,60260
+yulara|NT|86386,57250
+hadspen|TAS|90854,62692
+liberty grove|NSW|91968,60000
+innes park|QLD|92356,57136
+rosenthal heights|QLD|92226,58183
+kurnell|NSW|92001,60057
+parkerville|WA|82261,59350
+eglinton|NSW|91541,59845
+emerton|NSW|91891,59968
+vale park|SA|88508,60352
+marmion|WA|82155,59339
+sandy beach|NSW|92553,58790
+west wallsend|NSW|92106,59687
+moura|QLD|91658,57045
+goolwa|SA|88551,60561
+burrum heads|QLD|92392,57233
+hotham heights|VIC|90876,61075
+kirkwood|QLD|92010,56841
+coniston|NSW|91912,60204
+gelorup|WA|82122,59861
+bardwell park|NSW|91979,60031
+golden point|VIC|89964,61278
+jacana|VIC|90253,61317
+freeling|SA|88558,60206
+nyngan|NSW|90887,59248
+denistone east|NSW|91972,59985
+highgate|WA|82186,59371
+estella|NSW|90933,60415
+blairgowrie|VIC|90217,61555
+eumundi|QLD|92486,57632
+north brighton|SA|88478,60391
+east kurrajong|NSW|91887,59888
+terang|VIC|89700,61512
+glenelg south|SA|88476,60387
+katherine|NT|86740,54061
+sapphire beach|NSW|92538,58815
+austins ferry|TAS|90903,63167
+jindera|NSW|90802,60716
+tuross head|NSW|91704,60750
+galiwinku|NT|87657,53366
+balnarring|VIC|90315,61557
+cheltenham|SA|88479,60345
+cringila|NSW|91908,60212
+chuwar|QLD|92438,57971
+meringandan west|QLD|92191,57924
+milsons point|NSW|92003,60002
+bonnet bay|NSW|91959,60057
+melrose park|SA|88493,60385
+pacific paradise|QLD|92522,57675
+caravonica|QLD|90467,54756
+charters towers city|QLD|90629,55695
+orbost|VIC|91238,61320
+sunset|QLD|88752,55882
+newstead|QLD|92512,57936
+taranganba|QLD|91875,56611
+virginia|QLD|92519,57914
+crows nest|QLD|92237,57875
+larapinta|NT|87175,56777
+bungalow|QLD|90488,54775
+nhill|VIC|89347,60846
+kyogle|NSW|92499,58304
+birtinya|QLD|92533,57714
+seven hills|QLD|92521,57945
+torrens|ACT|91413,60517
+battery point|TAS|90926,63213
+salisbury park|SA|88520,60309
+woronora|NSW|91955,60061
+toogoom|QLD|92414,57255
+pioneer|QLD|88752,55885
+hayborough|SA|88514,60571
+dayboro|QLD|92451,57855
+coolamon|NSW|90888,60328
+callala bay|NSW|91867,60389
+north avoca|NSW|92065,59871
+risdon park south|SA|88332,59790
+marrara|NT|86359,53472
+mt pleasant|VIC|89963,61281
+laverton|WA|84000,58305
+mirboo north|VIC|90600,61569
+berkshire park|NSW|91882,59944
+brookwater|QLD|92471,58001
+usher|WA|82119,59846
+stirling|ACT|91403,60509
+llanarth|NSW|91542,59852
+walgett|NSW|91143,58750
+baxter|VIC|90319,61498
+north brighton|VIC|90279,61394
+wagaman|NT|86357,53466
+black hill|VIC|89963,61269
+magnetic island|QLD|90791,55423
+ravenswood|WA|82175,59582
+coober pedy|SA|87432,58428
+hawthorn|SA|88502,60381
+lismore heights|NSW|92583,58360
+kalinga|QLD|92514,57922
+sadadeen|NT|87195,56781
+kootingal|NSW|91959,59084
+alawa|NT|86354,53466
+montrose|TAS|90902,63190
+coldstream|VIC|90383,61330
+athol park|SA|88484,60341
+ceduna|SA|87131,59432
+nowra hill|NSW|91826,60366
+clyde|VIC|90370,61474
+camden haven|NSW|92443,59275
+marino|SA|88476,60405
+virginia|NT|86397,53505
+millswood|SA|88497,60375
+mossman|QLD|90381,54637
+gumdale|QLD|92543,57948
+tingira heights|NSW|92131,59719
+east launceston|TAS|90875,62669
+willow vale|QLD|92573,58058
+lower mitcham|SA|88501,60383
+yarram|VIC|90743,61627
+wee waa|NSW|91511,58815
+dicky beach|QLD|92538,57727
+townview|QLD|88751,55889
+nailsworth|SA|88502,60351
+princes hill|VIC|90268,61350
+karawara|WA|82189,59393
+gowrie junction|QLD|92190,57945
+mackenzie|QLD|92533,57964
+lammermoor|QLD|91878,56616
+port elliot|SA|88522,60571
+little hampton|SA|88573,60405
+bowenfels|NSW|91704,59881
+longueville|NSW|91990,59997
+eumemmerring|VIC|90347,61426
+bolton point|NSW|92114,59721
+angaston|SA|88624,60222
+telina|QLD|92015,56837
+the rocks|NSW|92002,60006
+one mile|QLD|92427,57991
+cundletown|NSW|92367,59356
+tarrawanna|NSW|91913,60181
+maitland city centre|NSW|92098,59632
+lower chittering|WA|82255,59254
+st helens|TAS|91177,62626
+spalding|WA|81843,58339
+carnes hill|NSW|91902,60033
+pegs creek|WA|82454,55891
+johnston|NT|86392,53497
+north boambee valley|NSW|92519,58843
+tecoma|VIC|90374,61393
+brunswick heads|NSW|92652,58278
+kogarah bay|NSW|91978,60046
+balaklava|SA|88448,60102
+cooroibah|QLD|92496,57596
+miles|QLD|91719,57688
+cobbitty|NSW|91855,60058
+gayndah|QLD|92114,57368
+bourke|NSW|90538,58771
+lamington|WA|83739,58979
+orana|WA|82739,60389
+heddon greta|NSW|92087,59655
+brentwood|WA|82181,59405
+glen osmond|SA|88514,60377
+east bendigo|VIC|90089,60987
+sturt|SA|88487,60398
+koroit|VIC|89546,61530
+aberdeen|NSW|91914,59445
+freshwater|QLD|90477,54759
+dundowran beach|QLD|92434,57259
+springdale heights|NSW|90819,60742
+shorewell park|TAS|90521,62533
+acton park|TAS|90968,63209
+cedar grove|QLD|92495,58065
+jubilee pocket|QLD|91314,55757
+bellbird|NSW|92033,59674
+nakara|NT|86355,53463
+dutton park|QLD|92508,57949
+glenunga|SA|88511,60373
+malanda|QLD|90443,54895
+banjup|WA|82191,59437
+wyongah|NSW|92080,59811
+cambridge gardens|NSW|91867,59966
+greenway|ACT|91407,60532
+windsor|NSW|91893,59924
+warburton|VIC|90470,61340
+longwarry|VIC|90491,61467
+guyra|NSW|92130,58812
+guildford|WA|82213,59358
+buxton|NSW|91815,60140
+chigwell|TAS|90901,63183
+moonee beach|NSW|92542,58809
+calista|WA|82166,59470
+mornington|QLD|88749,55889
+chittaway bay|NSW|92064,59829
+bangalow|NSW|92645,58324
+denham court|NSW|91902,60047
+dungog|NSW|92153,59523
+north wahroonga|NSW|91979,59955
+st leonards|TAS|90889,62676
+deebing heights|QLD|92430,58003
+goolwa beach|SA|88548,60562
+macedon|VIC|90156,61223
+south bowenfels|NSW|91699,59892
+linden park|SA|88513,60371
+iluka|NSW|92598,58551
+glenning valley|NSW|92063,59837
+lyndoch|SA|88581,60255
+wondai|QLD|92187,57582
+moil|NT|86356,53468
+fraser|ACT|91401,60455
+freemans reach|NSW|91888,59905
+branxton|NSW|92042,59606
+shoal bay|NSW|92271,59628
+kingston beach|TAS|90922,63248
+desert springs|NT|87191,56784
+soldiers hill|QLD|88747,55881
+coppabella|QLD|91195,56251
+heyfield|VIC|90774,61421
+wallerawang|NSW|91685,59856
+clarence town|NSW|92160,59583
+reynella east|SA|88488,60421
+westbury|TAS|90789,62703
+wandana heights|VIC|90084,61489
+woorim|QLD|92557,57816
+south kingsville|VIC|90242,61367
+oakville|NSW|91911,59925
+colebee|NSW|91902,59962
+mt morgan|QLD|91775,56763
+ascot|VIC|90093,60973
+barton|ACT|91428,60494
+warabrook|NSW|92143,59683
+grasmere|NSW|91852,60071
+dalmeny|NSW|91703,60789
+the gemfields|QLD|91055,56728
+myaree|WA|82172,59404
+cabarita|NSW|91977,60002
+phillip|NSW|91903,59108
+bilinga|QLD|92644,58160
+mt richon|WA|82228,59448
+forrest|ACT|91425,60497
+mayfield west|NSW|92146,59684
+crafers|SA|88528,60390
+winchelsea|VIC|89995,61514
+wattleglen|VIC|90329,61310
+glynde|SA|88515,60355
+mccracken|SA|88509,60573
+port sorell|TAS|90709,62569
+osborne|SA|88472,60322
+curra|QLD|92384,57504
+black forest|SA|88494,60377
+largs|NSW|92111,59621
+georgetown|NSW|92148,59690
+yeerongpilly|QLD|92503,57960
+kilcoy|QLD|92379,57776
+seacliff|SA|88479,60402
+seaholme|VIC|90235,61379
+woodford|NSW|91801,59964
+tongala|VIC|90266,60819
+nagambie|VIC|90320,61002
+balmain east|NSW|91998,60005
+garden suburb|NSW|92134,59701
+orchard hills|NSW|91864,59980
+newington|VIC|89951,61272
+glenalta|SA|88507,60393
+carrington|NSW|92157,59692
+gladstone central|QLD|92014,56823
+gleneagle|QLD|92495,58086
+bahrs scrub|QLD|92546,58023
+bunya|QLD|92484,57909
+samson|WA|82166,59414
+queenstown|SA|88475,60343
+currumbin valley|QLD|92610,58173
+wanguri|NT|86358,53463
+bundeena|NSW|91986,60081
+blackwall|NSW|92036,59887
+whyalla jenkins|SA|88198,59727
+mulgoa|NSW|91847,59999
+busselton city cenre|WA|82041,59936
+the hill|NSW|92161,59697
+gailes|QLD|92476,57985
+point frederick|NSW|92040,59866
+hazelwood park|SA|88516,60370
+east innisfail|QLD|90565,54948
+malua bay|NSW|91730,60661
+south nowra|NSW|91833,60357
+shorncliffe|QLD|92523,57896
+dennington|VIC|89565,61553
+jacobs well|QLD|92600,58038
+allenby gardens|SA|88487,60356
+rathmines|NSW|92107,59733
+floraville|NSW|92129,59724
+healy|QLD|88750,55893
+sandford|TAS|90972,63230
+evanston gardens|SA|88534,60263
+nathalia|VIC|90334,60751
+brooklyn|VIC|90234,61362
+rosslea|QLD|90777,55465
+churchill|QLD|92431,57995
+huntingdale|VIC|90308,61395
+blacksmiths|NSW|92126,59744
+kingsthorpe|QLD|92171,57943
+withcott|QLD|92229,57967
+horsley park|NSW|91902,60001
+south lismore|NSW|92571,58365
+moora|WA|82223,58948
+islington|NSW|92152,59692
+marleston|SA|88489,60372
+kingscote|SA|88233,60614
+osullivan beach|SA|88465,60431
+redbank|QLD|92463,57982
+denman|NSW|91858,59518
+mt crosby|QLD|92446,57963
+rangeway|WA|81842,58356
+oakdale|NSW|91809,60080
+barooga|NSW|90471,60699
+east branxton|NSW|92046,59606
+virginia|SA|88489,60277
+katherine south|NT|86738,54062
+robertson|NSW|91831,60251
+queenstown|TAS|90432,62908
+batehaven|NSW|91722,60641
+mitchell|NSW|91544,59862
+kiara|WA|82205,59352
+cowaramup|WA|81973,60003
+tumbarumba|NSW|91114,60655
+coombs|ACT|91400,60498
+hillman|WA|82157,59484
+millars well|WA|82449,55892
+mitcham|SA|88506,60383
+alberton|SA|88478,60343
+upper burnie|TAS|90528,62534
+wayville|SA|88498,60371
+werribee south|VIC|90199,61409
+jingili|NT|86354,53469
+marks point|NSW|92125,59739
+miandetta|TAS|90654,62579
+fitzroy crossing|WA|84880,55142
+chidlow|WA|82298,59345
+west rockhampton|QLD|91800,56682
+wattle park|SA|88521,60365
+wyreema|QLD|92182,57999
+craignish|QLD|92423,57263
+herbert|NT|86434,53510
+luddenham|NSW|91858,60012
+willoughby east|NSW|92001,59986
+jurien bay|WA|81955,58841
+bellfield|VIC|90288,61340
+cobden|VIC|89743,61543
+buccan|QLD|92537,58029
+yackandandah|VIC|90789,60839
+merriwa|NSW|91765,59436
+ludmilla|NT|86349,53477
+lower king|WA|82761,60376
+netley|SA|88486,60373
+kambalda west|WA|83786,59130
+corindi beach|NSW|92552,58748
+college grove|WA|82128,59845
+north haven|NSW|92448,59272
+foster|VIC|90611,61658
+paraburdoo|WA|82686,56629
+garfield|VIC|90465,61459
+halls creek|WA|85463,55150
+park ridge south|QLD|92509,58021
+woodville park|SA|88485,60352
+highvale|QLD|92445,57910
+clunes|VIC|89941,61180
+casuarina|WA|82186,59470
+campbells creek|VIC|90056,61107
+raworth|NSW|92116,59632
+esk|QLD|92340,57869
+shearwater|TAS|90703,62565
+gundagai|NSW|91140,60412
+invermay park|VIC|89961,61262
+keilor lodge|VIC|90223,61322
+taren point|NSW|91977,60060
+olinda|VIC|90380,61374
+kooralbyn|QLD|92455,58132
+barnsley|NSW|92106,59698
+kensington grove|QLD|92353,57961
+tumby bay|SA|87806,60180
+teesdale|VIC|90014,61439
+mt kuring gai|NSW|91980,59933
+wongaling beach|QLD|90582,55059
+holbrook|NSW|90921,60636
+clontarf|NSW|92015,59988
+tieri|QLD|91207,56579
+albert park|SA|88478,60347
+clemton park|NSW|91973,60028
+chinderah|NSW|92649,58187
+springvale|NSW|90925,60447
+murray|QLD|90776,55471
+wamboin|NSW|91481,60475
+renown park|SA|88494,60354
+granton|TAS|90897,63161
+dimboola|VIC|89454,60889
+batemans bay|NSW|91715,60631
+cossack|NT|86715,54059
+bellevue|WA|82230,59358
+sheldon|QLD|92556,57977
+heywood|VIC|89342,61474
+tathra|NSW|91662,60984
+tailem bend|SA|88738,60476
+nelly bay|QLD|90792,55424
+revesby heights|NSW|91950,60042
+denham|WA|81537,57461
+gulmarrad|NSW|92565,58578
+romaine|TAS|90526,62544
+coolbinia|WA|82180,59363
+voyager point|NSW|91937,60039
+tamarama|NSW|92020,60019
+dulwich|SA|88508,60369
+avondale|NSW|91875,60227
+birkenhead|SA|88472,60335
+drayton|QLD|92195,57982
+tighes hill|NSW|92153,59689
+mira mar|WA|82750,60395
+mayfield east|NSW|92153,59687
+ramsgate beach|NSW|91985,60048
+crescent head|NSW|92493,59126
+cape woolamai|VIC|90373,61619
+broulee|NSW|91715,60682
+tranmere|TAS|90949,63225
+primbee|NSW|91911,60222
+oonoonba|QLD|90784,55465
+barcaldine|QLD|90357,56735
+oxley|ACT|91411,60529
+tallebudgera valley|QLD|92599,58168
+tarro|NSW|92130,59654
+fingal bay|NSW|92270,59637
+catherine field|NSW|91881,60055
+wallacia|NSW|91845,60008
+hyde park|SA|88500,60375
+pine mountain|QLD|92417,57966
+kilkenny|SA|88487,60349
+port willunga|SA|88462,60479
+boambee|NSW|92519,58852
+boorowa|NSW|91310,60200
+girraween|NT|86415,53507
+turners beach|TAS|90620,62567
+jilliby|NSW|92060,59795
+yarragon|VIC|90572,61500
+rosedale|VIC|90775,61482
+dolls point|NSW|91985,60051
+milton|NSW|91788,60498
+spreyton|TAS|90653,62594
+eglinton|WA|82136,59256
+dora creek|NSW|92082,59747
+childers|QLD|92300,57249
+mt keira|NSW|91904,60186
+selby|VIC|90384,61398
+llandilo|NSW|91874,59957
+jamestown|SA|88501,59788
+peppermint grove|WA|82158,59390
+cranbourne south|VIC|90344,61475
+belgrave south|VIC|90370,61404
+yennora|NSW|91936,60007
+casterton|VIC|89279,61281
+coal point|NSW|92114,59734
+cardwell|QLD|90563,55162
+braidwood|NSW|91611,60540
+highgate|SA|88506,60377
+bardia|NSW|91906,60046
+cooran|QLD|92451,57588
+payneham south|SA|88512,60358
+millers point|NSW|92001,60006
+rocklea|QLD|92501,57963
+jamberoo|NSW|91882,60271
+thomson|VIC|90105,61487
+lake gardens|VIC|89949,61268
+clapham|SA|88500,60387
+warialda|NSW|91827,58596
+reid|ACT|91428,60487
+normanville|SA|88423,60542
+st georges|SA|88513,60374
+roseville chase|NSW|91999,59979
+garden island|WA|82138,59470
+millgrove|VIC|90459,61341
+tascott|NSW|92032,59870
+bow bowing|NSW|91900,60059
+colo vale|NSW|91802,60188
+teralba|NSW|92111,59709
+wy yung|VIC|90995,61357
+apollo bay|VIC|89909,61696
+yaroomba|QLD|92527,57654
+dynnyrne|TAS|90921,63219
+somers|VIC|90322,61562
+fennell bay|NSW|92111,59717
+rockbank|VIC|90186,61333
+ross|NT|87195,56793
+mapleton|QLD|92463,57677
+devon meadows|VIC|90361,61486
+wurrumiyanga|NT|86285,53290
+beulah park|SA|88513,60362
+plainland|QLD|92338,57971
+mt ousley|NSW|91913,60188
+cremorne|VIC|90276,61368
+broadmeadow|NSW|92147,59695
+chiltern|VIC|90725,60783
+wonthella|WA|81843,58349
+angle park|SA|88488,60343
+caulfield east|VIC|90289,61385
+melrose park|NSW|91964,59991
+penola|SA|89121,61208
+rainbow beach|QLD|92525,57454
+williamstown north|VIC|90245,61376
+normanton|QLD|89188,54989
+mt duneed|VIC|90094,61512
+bowen mountain|NSW|91840,59910
+yea|VIC|90397,61150
+badger creek|VIC|90421,61322
+kleinton|QLD|92208,57929
+balhannah|SA|88563,60387
+nimbin|NSW|92562,58295
+gaven|QLD|92593,58094
+millmerran|QLD|92020,58069
+leabrook|SA|88516,60366
+cambooya|QLD|92183,58018
+lang lang|VIC|90434,61521
+nichols point|VIC|89504,60124
+yarrambat|VIC|90315,61300
+wareemba|NSW|91981,60006
+walloon|QLD|92407,57983
+jabiru|NT|86899,53549
+rosemount|QLD|92500,57679
+cygnet|TAS|90853,63313
+bermagui|NSW|91684,60876
+beaufort|VIC|89829,61227
+barham|NSW|90036,60603
+south bathurst|NSW|91548,59866
+king creek|NSW|92432,59225
+peterborough|SA|88567,59711
+werris creek|NSW|91847,59178
+diddillibah|QLD|92514,57683
+callaghan|NSW|92140,59684
+grasmere|WA|82710,60396
+sorrento|VIC|90206,61547
+tooradin|VIC|90384,61503
+martin|WA|82235,59415
+mundoolun|QLD|92520,58076
+west hindmarsh|SA|88490,60359
+hilbert|WA|82218,59449
+woodpark|NSW|91933,60000
+nyora|VIC|90465,61545
+hatton vale|QLD|92352,57971
+crystal brook|SA|88392,59837
+north maclean|QLD|92505,58034
+mirani|QLD|91351,56015
+parkside|QLD|88747,55891
+russell vale|NSW|91915,60172
+farrar|NT|86388,53494
+port denison|WA|81922,58510
+basin view|NSW|91821,60420
+caddens|NSW|91873,59978
+cumbalum|NSW|92647,58367
+booral|QLD|92474,57287
+mclaren flat|SA|88495,60464
+yallourn north|VIC|90657,61484
+tivoli|QLD|92436,57979
+gol gol|NSW|89506,60111
+herne hill|WA|82229,59334
+yenda|NSW|90612,60135
+sheffield|TAS|90650,62655
+ferny creek|VIC|90370,61386
+river heads|QLD|92476,57303
+wentworth|NSW|89420,60089
+kinglake|VIC|90372,61263
+black river|QLD|90727,55443
+bulahdelah|NSW|92281,59524
+ripponlea|VIC|90278,61386
+allansford|VIC|89610,61564
+beverley|SA|88485,60355
+richmond|TAS|90955,63155
+anstead|QLD|92462,57962
+waverley|TAS|90885,62668
+st morris|SA|88515,60360
+chatswood west|NSW|91990,59984
+kurraba point|NSW|92006,60000
+midvale|WA|82231,59354
+maroochy river|QLD|92505,57663
+donald|VIC|89717,60858
+south albury|NSW|90808,60761
+blackall|QLD|90406,57000
+doomadgee|QLD|88563,55068
+maldon|VIC|90019,61075
+maylands|SA|88510,60360
+solomontown|SA|88340,59781
+sunset beach|WA|81840,58334
+mt st thomas|NSW|91909,60202
+dampier peninsula|WA|84129,54773
+beresford|WA|81839,58346
+woodgate|QLD|92378,57209
+ravenshoe|QLD|90412,54970
+palm beach|NSW|92034,59918
+streaky bay|SA|87280,59652
+hillston|NSW|90426,59880
+balranald|NSW|89878,60267
+lake cargelligo|NSW|90659,59819
+jensen|QLD|90737,55449
+longford|VIC|90857,61484
+mayfield|TAS|90870,62650
+seacombe heights|SA|88485,60401
+gilberton|SA|88504,60356
+kingston|SA|88986,60131
+kurwongbah|QLD|92493,57867
+gagebrook|TAS|90908,63159
+the entrance north|NSW|92084,59831
+bridport|TAS|90942,62508
+bingara|NSW|91826,58701
+ethelton|SA|88470,60339
+northbridge|WA|82183,59374
+wagin|WA|82595,59823
+burrill lake|NSW|91792,60522
+oakdowns|TAS|90960,63218
+wiluna|WA|83396,57667
+soldiers point|NSW|92242,59624
+kallista|VIC|90384,61391
+smythes creek|VIC|89940,61287
+inverleigh|VIC|90014,61463
+tusmore|SA|88514,60370
+cardiff heights|NSW|92131,59699
+culcairn|NSW|90844,60617
+clifton|QLD|92196,58086
+rosslyn park|SA|88521,60364
+gooburrum|QLD|92314,57122
+essendon west|VIC|90245,61341
+forest glen|QLD|92501,57697
+drummond cove|WA|81837,58320
+albany city centre|WA|82746,60399
+hazelwood north|VIC|90690,61522
+thebarton|SA|88491,60362
+maryville|NSW|92154,59691
+chandler|QLD|92541,57955
+old noarlunga|SA|88473,60452
+west beach|WA|83858,60011
+carwoola|NSW|91478,60519
+little grove|WA|82742,60413
+firle|SA|88515,60358
+macarthur|ACT|91424,60529
+beachlands|WA|81834,58355
+unley park|SA|88502,60378
+stuart|QLD|90790,55479
+hyde park|QLD|90777,55459
+bilingurr|WA|83953,55058
+daglish|WA|82169,59375
+black mountain|QLD|92465,57607
+mt compass|SA|88506,60508
+oakhurst|QLD|92399,57333
+karuah|NSW|92211,59606
+point piper|NSW|92014,60009
+telfer|WA|84239,56032
+frederickton|NSW|92465,59077
+marong|VIC|90037,60984
+west lamington|WA|83737,58983
+cranley|QLD|92201,57955
+dongara|WA|81926,58505
+cowandilla|SA|88489,60367
+netherby|SA|88507,60380
+west nowra|NSW|91829,60352
+kilaben bay|NSW|92109,59728
+metung|VIC|91070,61389
+lakelands|NSW|92125,59707
+morpeth|NSW|92120,59632
+merewether heights|NSW|92149,59703
+hampstead gardens|SA|88508,60348
+eulomogo|NSW|91301,59478
+table top|NSW|90833,60720
+bombala|NSW|91455,61046
+annangrove|NSW|91930,59939
+rodd point|NSW|91983,60008
+toodyay|WA|82352,59244
+camp mountain|QLD|92468,57919
+west gosford|NSW|92033,59861
+roebuck|WA|84028,55134
+augusta|WA|81989,60159
+barraba|NSW|91836,58866
+long beach|NSW|91735,60631
+wallington|VIC|90142,61507
+collinsville|QLD|91068,55835
+argenton|NSW|92120,59699
+silver sands|WA|82149,59558
+macquarie links|NSW|91908,60048
+stanwell park|NSW|91941,60129
+lilli pilli|NSW|91977,60076
+yungaburra|QLD|90440,54872
+sadliers crossing|QLD|92429,57986
+arcadia|NSW|91954,59925
+karnup|WA|82165,59528
+evandale|SA|88510,60358
+rose park|SA|88508,60367
+peachester|QLD|92468,57746
+buronga|NSW|89493,60110
+warren|NSW|91065,59293
+mt pleasant|NSW|91907,60186
+collinswood|SA|88503,60352
+forestville|SA|88494,60373
+utakarra|WA|81847,58355
+mundubbera|QLD|92028,57358
+douglas park|NSW|91865,60115
+jolimont|WA|82169,59373
+hodgson vale|QLD|92203,58002
+macclesfield|SA|88566,60449
+meadows|SA|88545,60451
+berridale|NSW|91341,60858
+hindmarsh island|SA|88574,60564
+tarcoola beach|WA|81840,58363
+surfside|NSW|91722,60627
+innisfail estate|QLD|90568,54944
+alligator creek|QLD|90816,55492
+bagdad|TAS|90895,63115
+coes creek|QLD|92486,57684
+bokarina|QLD|92536,57713
+south maclean|QLD|92504,58042
+valla beach|NSW|92503,58933
+junction hill|NSW|92479,58628
+arcadia vale|NSW|92107,59740
+yatala|QLD|92560,58018
+mortlake|VIC|89669,61456
+leinster|WA|83527,58082
+howard|QLD|92378,57274
+seven mile beach|TAS|90974,63201
+belgrave heights|VIC|90373,61401
+girards hill|NSW|92577,58365
+wandong|VIC|90287,61207
+bluff point|WA|81840,58340
+berrinba|QLD|92522,58000
+kurrajong heights|NSW|91841,59895
+waterview heights|NSW|92455,58646
+holmesville|NSW|92106,59692
+lake macdonald|QLD|92481,57603
+east kempsey|NSW|92459,59092
+keith|SA|88987,60765
+moolap|VIC|90120,61492
+kent town|SA|88506,60364
+rushworth|VIC|90283,60934
+puckapunyal|VIC|90289,61075
+pokolbin|NSW|92023,59654
+chewton|VIC|90071,61105
+benaraby|QLD|92037,56872
+babinda|QLD|90534,54893
+booker bay|NSW|92041,59890
+wundowie|WA|82328,59313
+kingston south east|SA|88848,61018
+sharon|QLD|92297,57138
+mt macedon|VIC|90162,61217
+lorn|NSW|92103,59630
+evandale|TAS|90904,62718
+quindalup|WA|81986,59931
+manningham|SA|88506,60349
+toogoolawah|QLD|92327,57821
+kandos|NSW|91658,59673
+hawks nest|NSW|92272,59610
+middle cove|NSW|92003,59984
+coraki|NSW|92579,58421
+ashfield|WA|82205,59364
+coral cove|QLD|92356,57140
+birdwood|SA|88601,60329
+bywong|NSW|91480,60446
+san remo|VIC|90382,61613
+little river|VIC|90139,61415
+aurukun|QLD|89369,53744
+woorree|WA|81849,58349
+tanawha|QLD|92508,57707
+shelly beach|NSW|92079,59843
+milingimbi|NT|87478,53387
+woodend|QLD|92431,57983
+queenton|QLD|90634,55694
+holroyd|NSW|91944,59997
+hmas cerberus|VIC|90333,61556
+cherbourg|QLD|92209,57574
+coleambally|NSW|90522,60324
+north lake|WA|82177,59418
+karumba|QLD|89123,54935
+cotswold hills|QLD|92193,57957
+brinkin|NT|86352,53463
+neerim south|VIC|90543,61433
+clarendon vale|TAS|90957,63213
+mission beach|QLD|90584,55046
+lockyer|WA|82739,60392
+corryong|VIC|91084,60799
+leonora|WA|83703,58387
+batlow|NSW|91152,60567
+willowbank|QLD|92409,58007
+boggabri|NSW|91678,58971
+hay point|QLD|91465,56057
+geeveston|TAS|90813,63317
+booragul|NSW|92114,59712
+carss park|NSW|91977,60049
+beaconsfield|TAS|90783,62582
+canungra|QLD|92546,58113
+hughenden|QLD|90056,55922
+blind bight|VIC|90372,61503
+cowell|SA|88034,59947
+dunedoo|NSW|91496,59396
+wongawallan|QLD|92564,58068
+ranelagh|TAS|90844,63259
+macmasters beach|NSW|92062,59885
+kapooka|NSW|90912,60443
+tuggerawong|NSW|92078,59813
+innisfail|QLD|90564,54945
+queenscliff|VIC|90184,61522
+winton|QLD|89734,56382
+haven|VIC|89498,60994
+renmark west|SA|89086,60109
+bamaga|QLD|89553,53044
+st george ranges|WA|84725,55372
+sandringham|NSW|91983,60051
+yoogali|NSW|90579,60154
+orangeville|NSW|91834,60064
+kojonup|WA|82544,59996
+cunnamulla|QLD|90468,58129
+narrawallee|NSW|91795,60496
+berrigan|NSW|90503,60615
+coledale|NSW|91929,60151
+alton downs|QLD|91764,56658
+coolah|NSW|91588,59334
+daceyville|NSW|92007,60029
+watermans bay|WA|82154,59341
+east bairnsdale|VIC|91015,61369
+lucknow|VIC|91014,61363
+hanwood|NSW|90567,60164
+sunshine bay|NSW|91724,60644
+sun valley|QLD|92016,56833
+monto|QLD|91978,57134
+grose vale|NSW|91854,59914
+abbey|WA|82016,59941
+moorak|SA|89095,61379
+berrimah|NT|86368,53482
+skennars head|NSW|92667,58369
+cambridge|TAS|90958,63192
+warragamba|NSW|91835,60017
+maitland|SA|88243,60179
+trinity gardens|SA|88512,60361
+canada bay|NSW|91976,60008
+nabiac|NSW|92327,59423
+port broughton|SA|88316,59920
+mt dandenong|VIC|90380,61368
+minden|QLD|92374,57969
+henty|NSW|90843,60567
+elliott heads|QLD|92358,57150
+aldavilla|NSW|92436,59091
+maraylya|NSW|91922,59917
+blackstone heights|TAS|90857,62677
+wulkuraka|QLD|92423,57986
+cockburn central|WA|82180,59430
+millthorpe|NSW|91440,59868
+valley heights|NSW|91829,59953
+the rock|NSW|90865,60483
+coominya|QLD|92361,57916
+binningup|WA|82138,59769
+montello|TAS|90527,62529
+millstream|QLD|90393,54983
+snug|TAS|90904,63280
+waterloo corner|SA|88495,60294
+mundijong|WA|82218,59487
+witta|QLD|92449,57701
+kalimna|VIC|91102,61381
+bullaburra|NSW|91783,59963
+smiths lake|NSW|92362,59516
+salisbury plain|SA|88518,60313
+port adelaide|SA|88473,60338
+allora|QLD|92217,58118
+vineyard|NSW|91903,59936
+lorne|VIC|89993,61618
+st andrews|VIC|90353,61287
+tennyson point|NSW|91977,59997
+strathalbyn|WA|81846,58345
+glenview|QLD|92505,57721
+langwarrin south|VIC|90332,61494
+alyangula|NT|87895,53886
+quorn|SA|88345,59504
+daguilar|QLD|92444,57789
+medindie|SA|88501,60355
+sefton park|SA|88501,60348
+mt vernon|NSW|91892,60006
+mt lewis|NSW|91958,60026
+ouyen|VIC|89533,60414
+kalorama|VIC|90380,61363
+beauty point|TAS|90784,62567
+silvan|VIC|90394,61363
+crafers west|SA|88523,60387
+carbrook|QLD|92569,58008
+windsor downs|NSW|91892,59939
+nathan|QLD|92517,57969
+mitchell|QLD|91104,57634
+royston park|SA|88509,60356
+stonyfell|SA|88521,60368
+raglan|NSW|91574,59858
+haddon|VIC|89921,61287
+greenwell point|NSW|91870,60359
+darling downs|WA|82220,59454
+dampier|WA|82420,55868
+mt nathan|QLD|92576,58096
+jarrahdale|WA|82239,59501
+avoca|VIC|89854,61108
+bar beach|NSW|92157,59701
+eden park|VIC|90301,61246
+boyanup|WA|82147,59880
+erindale|SA|88518,60366
+trangie|NSW|91107,59401
+marulan|NSW|91669,60291
+mission river|QLD|89433,53527
+timboon|VIC|89717,61598
+darlington point|NSW|90555,60245
+onslow|WA|81976,56159
+kambalda east|WA|83797,59132
+bindoon|WA|82249,59190
+cambewarra village|NSW|91822,60330
+ravenhall|VIC|90209,61345
+ngukurr|NT|87425,54138
+nulsen|WA|83854,60005
+boddington|WA|82354,59654
+woodbridge|WA|82220,59354
+brewarrina|NSW|90794,58730
+ardrossan|SA|88311,60195
+dorrigo|NSW|92421,58852
+canton beach|NSW|92096,59811
+burra|SA|88591,59943
+aldershot|QLD|92407,57318
+castlereagh|NSW|91855,59949
+yerrinbool|NSW|91816,60177
+menangle|NSW|91872,60096
+gin gin|QLD|92211,57174
+cleve|SA|87917,59953
+ashford|SA|88493,60373
+east carnarvon|WA|81577,57134
+pakenham upper|VIC|90421,61433
+jackass flat|VIC|90079,60978
+st andrews beach|VIC|90229,61574
+joslin|SA|88507,60356
+bakers creek|QLD|91430,56034
+woodrising|NSW|92113,59715
+gundaroo|NSW|91458,60402
+wellesley islands|QLD|88723,54686
+zuccoli|NT|86391,53502
+sydenham|NSW|91991,60025
+gordon|VIC|90030,61280
+paringa|SA|89107,60112
+lakewood|NSW|92433,59270
+herdsmans cove|TAS|90907,63161
+south murwillumbah|NSW|92611,58214
+ross creek|VIC|89931,61304
+winston|QLD|88750,55880
+nanum|QLD|89406,53541
+middleton|SA|88529,60564
+kinglake west|VIC|90343,61240
+tennyson|SA|88468,60352
+dinner plain|VIC|90900,61085
+gunbalanya|NT|86959,53450
+bluewater|QLD|90711,55431
+eudlo|QLD|92487,57710
+barellan point|QLD|92457,57973
+beverley|WA|82480,59426
+springsure|QLD|91136,56906
+maslin beach|SA|88467,60467
+champion lakes|WA|82218,59430
+bakers hill|WA|82350,59308
+barney point|QLD|92018,56824
+kotara south|NSW|92136,59704
+ridleyton|SA|88492,60354
+trentham|VIC|90089,61213
+kendall|NSW|92418,59271
+wandoan|QLD|91656,57522
+indented head|VIC|90198,61478
+ramsgate|NSW|91983,60047
+carisbrook|VIC|89949,61094
+monkland|QLD|92412,57549
+shepparton east|VIC|90410,60870
+salt ash|NSW|92199,59648
+peak hill|NSW|91164,59629
+moonbi|NSW|91964,59071
+bowraville|NSW|92459,58952
+craiglie|QLD|90408,54659
+monash|SA|89045,60133
+peterhead|SA|88472,60333
+robe|SA|88822,61134
+julatten|QLD|90373,54679
+gnangara|WA|82185,59317
+abercrombie|NSW|91540,59849
+yarravel|NSW|92434,59079
+ironbark|VIC|90073,60992
+mylor|SA|88544,60405
+williamtown|NSW|92179,59656
+petrie terrace|QLD|92504,57939
+ellalong|NSW|92031,59692
+belmont south|NSW|92127,59736
+razorback|NSW|91848,60104
+tomakin|NSW|91719,60671
+wattle ponds|NSW|91998,59562
+brunswick|WA|82184,59797
+nebo|QLD|91301,56172
+meningie|SA|88706,60624
+rocherlea|TAS|90877,62648
+mollymook|NSW|91797,60506
+menzies|QLD|88749,55885
+darlington|SA|88488,60401
+port hacking|NSW|91979,60076
+west haven|NSW|92440,59272
+cardup|WA|82218,59475
+tinonee|NSW|92337,59370
+cressy|TAS|90855,62761
+wyee point|NSW|92086,59768
+wickham|NSW|92155,59693
+one tree hill|SA|88546,60289
+echunga|SA|88554,60425
+wurruk|VIC|90843,61468
+brandon|QLD|90931,55540
+mulambin|QLD|91886,56624
+montville|QLD|92468,57695
+kalbar|QLD|92395,58089
+kangaroo ground|VIC|90342,61318
+moorooduc|VIC|90310,61504
+mallacoota|VIC|91598,61272
+st huberts island|NSW|92041,59885
+franklin|TAS|90836,63289
+minlaton|SA|88221,60313
+greenock|SA|88591,60207
+everard park|SA|88493,60374
+cabarlah|QLD|92222,57929
+buttaba|NSW|92105,59738
+briagolong|VIC|90854,61372
+south kolan|QLD|92269,57155
+helidon|QLD|92257,57967
+wahgunyah|VIC|90666,60735
+bouldercombe|QLD|91797,56740
+glengarry|VIC|90713,61468
+delaneys creek|QLD|92443,57794
+chatsworth|QLD|92393,57528
+hope vale|QLD|90309,54300
+ninderry|QLD|92493,57651
+nome|QLD|90819,55484
+somersby|NSW|92023,59842
+coutts crossing|NSW|92470,58687
+yarraman|QLD|92217,57745
+nicholson|VIC|91037,61363
+strathmerton|VIC|90411,60706
+tallangatta|VIC|90882,60806
+kew|NSW|92424,59272
+goodwood|TAS|90915,63190
+trunding|QLD|89408,53538
+kersbrook|SA|88570,60317
+brockman|WA|81570,57140
+machans beach|QLD|90485,54752
+forrestdale|WA|82204,59442
+mt melville|WA|82742,60398
+nana glen|NSW|92505,58785
+marble bar|WA|83262,56019
+lower beechmont|QLD|92568,58122
+yallingup|WA|81954,59935
+eagle point|VIC|91023,61392
+dimbulah|QLD|90308,54836
+junction village|VIC|90360,61475
+tomerong|NSW|91830,60408
+the junction|NSW|92155,59700
+murrurundi|NSW|91899,59314
+old erowal bay|NSW|91846,60419
+lockhart|NSW|90755,60466
+panton hill|VIC|90344,61301
+capella|QLD|91117,56594
+booie|QLD|92206,57650
+exeter|SA|88469,60336
+kamerunga|QLD|90473,54756
+depot hill|QLD|91811,56686
+jerilderie|NSW|90480,60512
+mortlake|NSW|91974,60000
+viveash|WA|82221,59351
+newcastle east|NSW|92163,59696
+the patch|VIC|90389,61389
+charlton|VIC|89819,60822
+blue bay|NSW|92083,59838
+pemberton|WA|82232,60202
+rangewood|QLD|90733,55469
+smythesdale|VIC|89913,61302
+lawrence|NSW|92527,58580
+semaphore south|SA|88467,60339
+wesburn|VIC|90454,61345
+wallalong|NSW|92125,59619
+fern hill|NSW|91913,60182
+mt kembla|NSW|91895,60197
+sassafras|VIC|90375,61380
+burbank|QLD|92541,57968
+pie creek|QLD|92391,57555
+cooee bay|QLD|91878,56611
+kyle bay|NSW|91972,60049
+west woombye|QLD|92479,57690
+south carnarvon|WA|81572,57143
+bucca|QLD|92250,57135
+avenel|VIC|90343,61043
+jandowae|QLD|91976,57727
+hillcrest|TAS|90526,62531
+east jindabyne|NSW|91292,60868
+currie|TAS|89959,62117
+city of cockburn|WA|82179,59424
+carrolls creek|NSW|92251,58367
+koomooloo|SA|88741,59904
+sunshine coast|QLD|92522,57687

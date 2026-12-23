@@ -1,0 +1,2210 @@
+54127,34845
+vienna||54548,34675
+wien||54548,34675
+graz||54292,35145
+linz||53968,34634
+favoriten||54551,34694
+donaustadt||54572,34664
+floridsdorf||54556,34657
+salzburg||53623,34845
+innsbruck||53165,35065
+ottakring||54528,34671
+simmering||54565,34685
+meidling||54537,34692
+klagenfurt am worthersee||53974,35325
+villach||53849,35331
+hernals||54519,34664
+hietzing||54527,34684
+dornbirn||52706,35003
+wiener neustadt||54509,34842
+steyr||54006,34744
+hotting||53158,35063
+feldkirch||52667,35077
+jakomini||54292,35150
+pradl||53171,35064
+lend||54282,35139
+bregenz||52708,34967
+gries||54285,35147
+baden||54509,34759
+geidorf||54290,35138
+weinzierl bei krems||54333,34595
+lustenau||52683,34998
+sankt polten||54343,34678
+modling||54525,34726
+eggenberg||54277,35144
+sankt peter||53983,35323
+sankt martin||53968,35328
+andritz||54284,35126
+wilten||53163,35067
+wels||53898,34692
+innere stadt||54548,34674
+hohenems||52690,35023
+stockerau||54505,34602
+strassgang||54278,35159
+sankt leonhard||54294,35144
+wetzelsdorf||54278,35151
+klosterneuburg||54535,34634
+amstetten||54131,34710
+telfs||53074,35047
+perchtoldsdorf||54518,34712
+krems an der donau||54337,34591
+liebenau||54296,35159
+worgl||53350,34973
+schwaz||53253,35029
+bludenz||52728,35109
+hard||52690,34975
+hall in tirol||53199,35057
+gmunden||53833,34795
+korneuburg||54537,34616
+spittal an der drau||53750,35254
+tulln||54461,34625
+schwechat||54574,34706
+waltendorf||54296,35145
+ried im innkreis||53747,34674
+brunn am gebirge||54524,34717
+rankweil||52679,35062
+lienz||53547,35242
+knittelfeld||54116,35084
+gotzis||52676,35037
+neunkirchen||54467,34877
+ganserndorf||54644,34620
+annabichl||53977,35315
+traun||53955,34670
+gosting||54277,35133
+arzl||53176,35057
+sankt veit an der glan||53989,35267
+imst||52983,35073
+lauterach||52703,34978
+strasshof an der nordbahn||54630,34630
+laakirchen||53839,34769
+kufstein||53380,34934
+enns||54021,34673
+purkersdorf||54493,34675
+mariatrost||54306,35132
+gerasdorf bei wien||54574,34639
+sankt johann in tirol||53451,34958
+viktring||53964,35338
+wiener neudorf||54532,34727
+voitsberg||54209,35155
+sankt valentin||54032,34692
+weiz||54338,35084
+eisenstadt||54590,34825
+rum||53181,35057
+guntramsdorf||54532,34742
+bruck an der mur||54245,35002
+neu guntramsdorf||54532,34735
+berndorf||54475,34784
+attnang puchheim||53810,34758
+maria enzersdorf||54523,34720
+saalfelden am steinernen meer||53569,34998
+deutsch wagram||54602,34637
+puntigam||54287,35159
+leibnitz||54316,35261
+judenburg||54074,35105
+wolfurt||52708,34982
+deutschlandsberg||54228,35248
+villacher vorstadt||53969,35325
+finkenstein am faaker see||53871,35343
+marchtrenk||53919,34682
+kitzbuhel||53442,34990
+leoben||54192,35019
+neusiedl am see||54678,34783
+villach innere stadt||53846,35330
+zirl||53122,35061
+langenzersdorf||54545,34635
+hochst||52678,34985
+wattens||53220,35052
+trofaiach||54169,34999
+seiersberg||54278,35173
+landeck||52935,35116
+zell am see||53555,35041
+vorchdorf||53867,34760
+bad voslau||54504,34776
+bischofshofen||53671,35002
+sankt ruprecht||53977,35335
+haid||53959,34676
+kottingbrunn||54508,34782
+freistadt||54029,34548
+ternitz||54454,34879
+oberwart||54502,35054
+hallein||53639,34893
+jenbach||53270,35012
+absam||53196,35052
+vosendorf||54539,34711
+hollabrunn||54468,34532
+bruck an der leitha||54657,34755
+gratkorn||54264,35118
+vols||53148,35071
+reutte||52977,34975
+altach||52681,35030
+gross enzersdorf||54597,34677
+traiskirchen||54526,34755
+liezen||53954,34941
+kremsmunster||53925,34739
+mattersburg||54556,34872
+hainburg an der donau||54707,34701
+auen||53846,35335
+wilhelmsburg||54335,34718
+mattighofen||53653,34717
+hafendorf||54255,34986
+gallneukirchen||54004,34614
+mistelbach||54605,34523
+frastanz||52675,35084
+gleisdorf||54364,35130
+spratzern||54338,34691
+horbranz||52708,34947
+furstenfeld||54468,35152
+neuhofen an der krems||53952,34704
+pressbaum||54468,34685
+lichtenegg||53889,34699
+pollau||54398,35050
+murzzuschlag||54353,34924
+kirchbichl||53360,34961
+micheldorf in oberosterreich||53926,34812
+breitenfurt bei wien||54486,34706
+ries||54301,35139
+perg||54065,34657
+oberndorf bei salzburg||53593,34782
+kirchenviertel||54263,35119
+amras||53171,35071
+wimpassing||53884,34692
+lochau||52708,34954
+hart||53960,34651
+deuchendorf||54256,34982
+horn||54349,34485
+judendorf||54194,35009
+volkendorf||53842,35332
+pinkafeld||54477,35023
+muhlau||53167,35057
+neuzeug||53981,34741
+himberg||54565,34727
+wolfnitz||53961,35308
+bad hall||53947,34746
+haag||53964,34649
+lind||53846,35326
+kirchberg in tirol||53421,34990
+ebreichsdorf||54558,34780
+kindberg||54292,34968
+kalsdorf bei graz||54300,35187
+axams||53133,35078
+oberhaid||53893,34688
+leopoldsdorf||54553,34713
+sollenau||54513,34804
+hart bei graz||54310,35155
+gablitz||54487,34666
+nuziders||52722,35105
+henndorf am wallersee||53662,34803
+scharding||53733,34573
+leobersdorf||54505,34791
+burmoos||53588,34768
+laahen||53891,34690
+feldbach||54413,35192
+pottschach||54446,34886
+eggendorf||54534,34820
+langenlois||54352,34567
+laa an der thaya||54551,34462
+neustift im stubaital||53144,35125
+gloggnitz||54427,34896
+sankt johann im pongau||53667,35030
+parndorf||54683,34762
+fischamend markt||54611,34713
+gmund||54161,34440
+leonding||53959,34645
+volkermarkt||54065,35310
+oberwaltersdorf||54534,34772
+langenfeld||53047,35142
+mollersdorf||54529,34751
+koblach||52667,35037
+vasoldsberg||54322,35166
+neudorfl||54527,34846
+grieskirchen||53843,34664
+volkermarkter vorstadt||53978,35325
+pottendorf||54551,34803
+viehofen||54338,34671
+kirchdorf an der krems||53923,34801
+altmunster||53823,34802
+zeltweg||54097,35098
+neumarkt am wallersee||53676,34782
+mils bei solbad hall||53204,35057
+koflach||54190,35145
+nenzing||52696,35097
+kossen||53446,34898
+ferlach||53973,35364
+ybbs an der donau||54190,34692
+landskron||53856,35328
+bernardin||53891,34695
+thalheim bei wels||53898,34699
+felixdorf||54512,34811
+fieberbrunn||53484,34978
+waidhofen an der thaya||54245,34420
+schwanenstadt||53826,34738
+spielberg bei knittelfeld||54106,35084
+altenmarkt im pongau||53727,35016
+scheibbs||54213,34759
+altheim||53676,34657
+braunau am inn||53623,34655
+barnbach||54202,35144
+hartberg||54435,35057
+wieselburg||54204,34706
+oberwagram||54347,34678
+ebensee||53827,34841
+oberalm||53639,34886
+wolkersdorf im weinviertel||54588,34602
+bisamberg||54542,34623
+eferding||53895,34633
+walding||53933,34615
+puch bei hallein||53637,34879
+gotzens||53142,35076
+eisenerz||54134,34954
+mader||52671,35030
+bad schallerbach||53866,34666
+sierning||53975,34743
+bad gastein||53649,35126
+thaur||53188,35052
+obertrum am see||53633,34787
+schwarzach||52712,34989
+seebach||53852,35328
+sankt stefan im rosental||54364,35212
+gainfarn||54498,34777
+zwettl stadt||54213,34508
+gumpoldskirchen||54521,34743
+schwertberg||54051,34648
+fussach||52684,34977
+gols||54698,34804
+grossarl||53667,35077
+grunburg||53962,34773
+schruns||52755,35140
+waidhofen an der ybbs||54104,34778
+vocklabruck||53793,34760
+sankt veit im pongau||53653,35036
+melk||54259,34667
+sankt georgen an der gusen||54014,34648
+gunskirchen||53875,34706
+kundl||53329,34982
+strasswalchen||53682,34770
+volders||53213,35057
+goss||54194,35026
+grodig||53621,34870
+mondsee||53708,34821
+gratwein||54255,35125
+taxach||53631,34875
+mayrhofen||53296,35105
+st veiter vorstadt||53974,35322
+haidershofen||54017,34730
+westendorf||53393,34996
+stadl traun||53850,34728
+trumau||54540,34764
+soll||53387,34966
+wals||53602,34851
+langholzfeld||53958,34660
+neualm||53635,34888
+seekirchen am wallersee||53648,34803
+inzing||53110,35061
+pichling bei koflach||54186,35153
+hof bei salzburg||53671,34836
+donawitz||54185,35023
+murau||53936,35128
+tribuswinkel||54520,34759
+althofen||54021,35224
+schwarzach im pongau||53653,35042
+pochlarn||54222,34678
+wordern||54503,34622
+tamsweg||53836,35120
+theresienfeld||54509,34824
+hinterbruhl||54513,34726
+gramatneusiedl||54580,34749
+pfaffstatten||54518,34754
+traisen||54333,34748
+schladming||53802,35012
+seefeld in tirol||53108,35038
+viktringer vorstadt||53975,35328
+neufeld an der leitha||54550,34817
+seitenstetten markt||54069,34748
+voldopp||53301,34991
+ludesch||52718,35091
+ternberg||53989,34784
+burgfried||53642,34894
+mauerbach||54491,34659
+attnang||53810,34755
+mannersdorf am leithagebirge||54611,34775
+munster||53287,35000
+gofis||52676,35077
+untere fellach||53841,35325
+weyer||54073,34821
+kapfenberg||54248,34991
+vomp||53245,35036
+lambach||53854,34723
+kaltenleutgeben||54500,34713
+burs||52722,35112
+krumpendorf||53949,35321
+mattsee||53639,34775
+schrems||54185,34434
+alberschwende||52731,34988
+scharding vorstadt||53733,34573
+kierling||54521,34632
+st agathen und perau||53849,35332
+ottensheim||53937,34623
+ober grafendorf||54318,34699
+asten||54005,34670
+weidling||54530,34640
+sankt florian||53994,34676
+kaprun||53544,35061
+lieboch||54260,35183
+kittsee||54740,34723
+laab||53626,34653
+zams||52942,35108
+rannersdorf||54573,34708
+doppl||53959,34658
+leitring||54322,35262
+seeboden||53754,35246
+langenwang||54338,34941
+fernitz||54306,35183
+klaus||52680,35046
+katzelsdorf||54519,34852
+frohnleiten||54255,35064
+eggenburg||54394,34495
+ebergassing||54588,34742
+loosdorf||54278,34678
+krieglach||54323,34949
+timelkam||53780,34760
+rechnitz||54567,35048
+ebbs||53394,34913
+oedt||53947,34673
+oberperfuss||53124,35073
+fulpmes||53153,35111
+priel||54120,35243
+ennsdorf||54029,34673
+fliess||52949,35125
+grobming||53861,34992
+sankt dionysen||53960,34668
+hornstein||54568,34811
+munchendorf||54551,34748
+biedermannsdorf||54540,34727
+steyregg||53992,34643
+sankt georgen im attergau||53745,34788
+lenzing||53780,34773
+wienersdorf||54525,34758
+brandln||53888,34701
+siegendorf im burgenland||54595,34852
+elixhausen||53630,34817
+siezenheim||53608,34838
+herzogenburg||54360,34644
+bad hofgastein||53639,35102
+pottsching||54548,34842
+fohnsdorf||54079,35091
+hausmannstatten||54309,35176
+mautern||54327,34598
+reding||54125,35247
+puchheim||53810,34761
+purbach am neusiedler see||54638,34798
+kleinhoflein im burgenland||54584,34827
+haselbach||53627,34656
+frauenkirchen||54702,34829
+andorf||53771,34607
+pregarten||54037,34614
+feldkirchen in karnten||53915,35285
+unterwaltersdorf||54560,34782
+laxenburg||54543,34733
+ellmau||53416,34962
+strassengel||54259,35125
+kematen in tirol||53130,35071
+lassnitzhohe||54329,35145
+ramsau am dachstein||53793,35000
+leobendorf||54532,34602
+forchtenstein||54540,34881
+kirchdorf in tirol||53457,34945
+sankt wolfgang im salzkammergut||53735,34869
+zistersdorf||54656,34535
+deutschkreutz||54620,34927
+seewalchen||53773,34781
+bad haring||53366,34964
+bergheim||53620,34831
+portschach am worthersee||53930,35320
+traismauer||54370,34616
+durnau||53790,34763
+hohenau||54696,34509
+niederndorf||53394,34906
+lichtenworth||54527,34833
+bruckneudorf||54662,34755
+gussing||54535,35148
+steinach am brenner||53185,35139
+blindenmarkt||54163,34708
+rohrbach bei mattersburg||54564,34883
+satteins||52685,35084
+wiesen||54538,34870
+mitterndorf an der fischa||54576,34763
+aldrans||53181,35071
+puchberg am schneeberg||54420,34850
+weigelsdorf||54556,34782
+puchenau||53954,34631
+stegersbach||54491,35105
+wildon||54310,35220
+bad erlach||54504,34874
+hopfgarten im brixental||53377,34989
+euratsfeld||54148,34727
+brixen im thale||53403,34989
+sankt margarethen im burgenland||54614,34843
+vandans||52740,35134
+kematen an der ybbs||54101,34751
+poysdorf||54620,34483
+fugen||53291,35031
+boheimkirchen||54378,34679
+grossgmain||53586,34876
+steinbrunn||54560,34831
+grosspetersdorf||54533,35075
+purgstall||54204,34737
+pfunds||52931,35186
+heidenreichstein||54199,34399
+ehrwald||53032,35009
+elsbethen||53634,34859
+hirtenberg||54494,34790
+leitendorf||54190,35023
+wollersdorf||54492,34817
+andelsbuch||52748,35004
+ebenfurth||54546,34812
+alpbach||53318,35010
+neukirchen||53809,34813
+zell||53375,34934
+buch in tirol||53265,35020
+eugendorf||53646,34816
+gossendorf||54302,35173
+silz||53037,35064
+sulz||52681,35055
+schwoich||53372,34949
+niklasdorf||54208,35016
+radfeld||53310,34989
+pottenstein||54471,34779
+retz||54432,34445
+matrei in osttirol||53481,35173
+weerberg||53241,35051
+reiterndorf||53786,34884
+haus im ennstal||53824,35005
+maurach||53265,35000
+sankt lorenzen im murztal||54269,34975
+kritzendorf||54528,34624
+igls||53169,35078
+debant||53560,35240
+hortendorf||54000,35321
+molln||53961,34808
+rohrbach in oberosterreich||53886,34522
+kaindorf an der sulm||54316,35257
+haiming||53023,35071
+weiden am see||54686,34792
+thalgau||53681,34827
+egg||52749,34996
+endach||53377,34940
+radstadt||53736,35016
+pasching||53945,34654
+trieben||54024,34974
+konigstetten||54485,34636
+schlins||52694,35091
+oetz||53028,35091
+windischgarsten||53980,34876
+sankt georgen am leithagebirge||54597,34824
+leopoldsdorf im marchfelde||54636,34669
+pottenbrunn||54361,34664
+gralla||54321,35248
+bludesch||52704,35091
+illmitz||54667,34860
+mauerkirchen||53648,34682
+leutasch||53096,35022
+schattendorf||54586,34882
+lassee||54673,34668
+wolfern||53992,34727
+werndorf||54303,35203
+jennersdorf||54484,35198
+pernitz||54433,34804
+bartholomaberg||52750,35139
+giesshubl||54510,34721
+velden am worthersee||53900,35330
+freindorf||53971,34668
+ranshofen||53615,34664
+krumbach markt||54498,34959
+rietz||53064,35056
+warmbad judendorf||53840,35334
+deutschfeistritz||54260,35092
+markt piesting||54479,34814
+wagnitz||54296,35179
+andau||54731,34855
+garsten||54002,34752
+unterwagram||54347,34673
+mauer bei amstetten||54111,34721
+wagna||54322,35267
+biberbach||54086,34749
+morbisch am see||54630,34865
+thal||54267,35141
+sistrans||53181,35077
+reinbach||53664,35031
+zurndorf||54723,34768
+meiningen||52661,35051
+dietersdorf||54074,35091
+monchhof||54706,34811
+ernsthofen||54022,34708
+thuringen||52713,35091
+spillern||54514,34602
+bad sauerbrunn||54536,34855
+weistrach||54051,34741
+pirka||54273,35173
+rottenmann||53986,34961
+solden||53056,35186
+schafwiesen||53909,34690
+marchegg||54697,34652
+unterpremstatten||54279,35187
+tschagguns||52750,35139
+raaba||54306,35159
+oberndorf in tirol||53440,34968
+frankenmarkt||53727,34768
+achenkirch||53252,34957
+reith im alpbachtal||53299,35002
+schwadorf||54605,34733
+horsching||53938,34667
+ostermiething||53564,34742
+glanegg||53611,34865
+oberndorf in der ebene||54358,34649
+fritzens||53219,35048
+breitenbach am inn||53326,34977
+viehhausen||53606,34851
+admont||54017,34937
+podersdorf am see||54677,34822
+maria lanzendorf||54561,34720
+gfohl||54301,34546
+frankenburg||53747,34733
+nassereith||53009,35043
+bad fischau||54491,34831
+vocklamarkt||53746,34760
+lechaschau||52974,34973
+kappl||52884,35145
+bramberg am wildkogel||53427,35062
+rohrendorf bei krems||54349,34587
+absdorf||54439,34595
+orth an der donau||54639,34701
+gaming||54191,34791
+arnoldstein||53808,35357
+lerchenfeld||54342,34590
+weiler||52681,35050
+marz||54560,34879
+grein||54127,34666
+trausdorf an der wulka||54599,34839
+grunau im almtal||53877,34822
+piesendorf||53533,35054
+sankt michael im lungau||53787,35132
+oberau||53347,34991
+grosshoflein||54578,34829
+weissach||53378,34939
+wenns||52981,35105
+hausmening||54115,34732
+sieghartskirchen||54448,34655
+sankt peter in der au markt||54062,34743
+fisching||54008,34669
+muhldorf bei feldbach||54419,35198
+stein an der donau||54328,34594
+mank||54261,34716
+natters||53159,35077
+waidring||53491,34934
+oberpullendorf||54585,34967
+enzersdorf an der fischa||54613,34726
+golling an der salzach||53657,34927
+wolfsbach||54074,34734
+oberhausen||54607,34688
+wallsee||54088,34692
+bezau||52750,35015
+riezlern||52830,35026
+gross siegharts||54279,34430
+bad goisern||53782,34909
+diemlach||54243,34994
+wispl||53888,34693
+wallern an der trattnach||53874,34665
+unterlangkampfen||53361,34947
+stattersdorf||54343,34685
+schonkirchen reyersdorf||54636,34614
+wartberg||54300,34957
+pitten||54495,34879
+friesach||54002,35191
+peggau||54264,35091
+mannsworth||54587,34701
+sommerein||54625,34768
+wulkaprodersdorf||54585,34845
+kennelbach||52713,34975
+ansfelden||53969,34674
+rothis||52682,35053
+tux||53258,35109
+bad sankt leonhard im lavanttal||54109,35188
+breitenbrunn||54648,34784
+mitterndorf||53380,34936
+mitterdorf im murztal||54310,34954
+aschach an der donau||53895,34610
+auersthal||54621,34606
+haidl||53904,34690
+stans||53255,35023
+hainfeld||54382,34747
+rust||54631,34844
+bad ischl||53783,34881
+maishofen||53556,35023
+bergland||54218,34697
+gars am kamp||54348,34516
+steinabruckl||54501,34815
+penz||54023,34748
+halbturn||54715,34815
+arzl im pitztal||52990,35088
+tarrenz||52991,35064
+stainach||53919,34954
+brixlegg||53299,34997
+mittersill||53468,35057
+lanzendorf||54568,34715
+stumm||53302,35054
+gallspach||53836,34674
+kuchl||53651,34916
+strassham||53929,34643
+rinn||53194,35071
+hagenbrunn||54556,34623
+lamprechtshausen||53599,34765
+zeillern||54113,34707
+munzkirchen||53769,34560
+au an der traun||53920,34687
+mieders||53162,35105
+oberhofen im inntal||53079,35050
+schwarzenberg||52737,35003
+radenthein||53809,35254
+umhausen||53036,35118
+kleinedling||54119,35248
+aschau im zillertal||53304,35064
+gaissau||52667,34982
+ampass||53184,35065
+prutz||52963,35139
+liesingtal||54170,35031
+braunau neustadt||53621,34659
+teesdorf||54523,34782
+kirchberg am wechsel||54442,34924
+sankt ulrich am pillersee||53492,34957
+aspang markt||54468,34947
+grossweikersdorf||54440,34565
+anif||53630,34865
+donnerskirchen||54624,34805
+georgenberg||53653,34913
+eggersdorf bei graz||54334,35122
+lunz am see||54175,34819
+adlwang||53949,34765
+roppen||53005,35084
+matzen||54639,34595
+gosau||53760,34933
+uttendorf||53491,35057
+honigsberg||54347,34935
+gschwandt||53846,34788
+grambach||54307,35167
+aigen im muhlkreis||53881,34492
+moosbrunn||54569,34755
+schlierbach||53922,34788
+nickelsdorf||54742,34786
+ferschnitz||54162,34722
+eben im pongau||53722,35009
+rehberg||54330,34582
+bad deutsch altenburg||54696,34706
+st anton am arlberg||52851,35121
+apetlon||54675,34867
+zell am ziller||53301,35077
+saalbach||53510,35013
+pucking||53941,34683
+leonstein||53953,34804
+durnkrut||54681,34564
+windhag||54112,34770
+sankt pantaleon||54047,34674
+zwolfaxing||54573,34716
+sankt stefan||54125,35251
+maria lankowitz||54185,35147
+oggau||54630,34831
+untersiebenbrunn||54648,34657
+hall bei admont||54018,34932
+sankt paul im levanttal||54132,35294
+matzendorf||54504,34806
+schwendau||53294,35092
+plankenau||53665,35039
+ybbsitz||54137,34783
+esch||53637,34828
+feistritz an der drau||53796,35294
+seyring||54579,34623
+obersiebenbrunn||54642,34651
+kumberg||54315,35106
+gunselsdorf||54517,34785
+aschbach markt||54098,34731
+wallern im burgenland||54705,34874
+obersdorf||54588,34609
+wolfsgraben||54478,34695
+schonwies||52960,35092
+gresten||54174,34768
+sankt andra vor dem hagenthale||54502,34627
+reisenberg||54589,34764
+rudersdorf||54477,35152
+haslach an der muhl||53900,34521
+hagenberg im muhlkreis||54032,34608
+klausen leopoldsdorf||54449,34725
+schorfling||53779,34784
+neumarkt in steiermark||54008,35142
+aschach an der steyr||53982,34756
+rosental an der kainach||54201,35151
+stainz||54241,35216
+fehring||54447,35197
+neufurth||54114,34729
+reith bei kitzbuhel||53431,34982
+gaweinstal||54608,34561
+schondorf||53794,34761
+ziersdorf||54424,34540
+hadersdorf am kamp||54366,34574
+ratzersdorf an der traisen||54352,34667
+birkfeld||54356,35030
+aschau||53306,35064
+obernberg am inn||53704,34628
+gaumberg||53964,34645
+kolsass||53231,35050
+tullnerbach lawies||54470,34683
+feldkirchen bei graz||54292,35166
+traunkirchen||53830,34826
+gaaden||54500,34739
+pamhagen||54697,34885
+riedlingsdorf||54481,35030
+schalchen||53655,34712
+ramsau im zillertal||53299,35089
+kronstorf||54018,34702
+wimpassing im schwarzatale||54454,34884
+muntlix||52683,35057
+kematen an der krems||53943,34715
+mariapfarr||53819,35111
+jois||54666,34777
+mittelberg||52826,35029
+glasenbach||53634,34858
+sillian||53450,35273
+losenstein||54010,34793
+furth bei gottweig||54337,34606
+sautens||53019,35091
+neulengbach||54417,34679
+weitra||54134,34469
+anthering||53616,34810
+maria neustift||54056,34789
+gramastetten||53942,34603
+mutters||53162,35077
+tiefgraben||53696,34814
+jochberg||53449,35018
+breitenau||54484,34872
+niederalm||53628,34874
+gamlitz||54320,35286
+fels am wagram||54394,34581
+werfen||53664,34978
+hittisau||52767,34985
+lech||52817,35088
+ufer||54028,34658
+naarn im machlande||54058,34668
+luftenberg an der donau||54004,34647
+haiden||53769,34878
+sankt lorenz||53708,34831
+prinzersdorf||54310,34678
+kirchschlag in der buckligen welt||54523,34968
+strass in steiermark||54340,35283
+kainbach||54310,35139
+hellmonsodt||53972,34581
+wimpassing an der leitha||54565,34796
+hof am leithaberge||54606,34782
+pischelsdorf in der steiermark||54390,35102
+hochpoint||53900,34694
+nauders||52917,35218
+hennersdorf||54545,34715
+weer||53235,35049
+obdach||54079,35145
+harland||54344,34694
+ernstbrunn||54542,34539
+zell arzberg||54109,34781
+vils||52954,34947
+hermagor||53713,35324
+tragwein||54062,34623
+otztal bahnhof||53014,35077
+erpersdorf||54422,34619
+mureck||54382,35291
+neckenmarkt||54596,34927
+kuhnsdorf||54066,35326
+gotzendorf an der leitha||54606,34755
+fuschl am see||53694,34844
+furnitz||53838,35350
+hartmannsdorf||54400,35150
+bruckl||54038,35274
+kaltenbach||53781,34882
+bad gleichenberg||54419,35223
+wiesmath||54523,34920
+pettenbach||53894,34778
+muhldorf||53875,34804
+mariatal||53298,34989
+sierndorf||54491,34582
+nostlbach||53957,34692
+kotschach||53613,35302
+stams||53051,35060
+kemeten||54487,35071
+berg||53958,34640
+passail||54310,35057
+hausleiten||54472,34602
+pols||54051,35084
+schlitters||53289,35017
+sankt marien||53966,34700
+grunbach am schneeberg||54441,34845
+gross engersdorf||54602,34612
+peuerbach||53826,34618
+waldprechting||53644,34803
+alland||54466,34737
+schonau an der triesting||54515,34789
+lingenau||52756,34988
+sankt gallenkirch||52770,35164
+adnet||53648,34887
+lengfelden||53625,34824
+heiligenkreuz am waasen||54330,35191
+obermieming||53051,35050
+schweinbach||54006,34620
+sankt oswald bei freistadt||54051,34553
+sulzberg||52754,34959
+scheffau am wilden kaiser||53403,34956
+olbendorf||54500,35098
+schalchham||53798,34762
+markersdorf an der pielach||54306,34685
+turnitz||54304,34790
+tattendorf||54528,34782
+sankt leonhard am forst||54246,34702
+tristach||53553,35247
+wolfau||54472,35071
+sankt marein im murztal||54269,34982
+prottes||54650,34600
+spital am pyhrn||53983,34900
+abtissendorf||54293,35174
+raab||53791,34615
+wagrain||53798,34759
+hutten||54440,34687
+tillmitsch||54310,35249
+maria anzbach||54425,34682
+munderfing||53662,34732
+eibiswald||54235,35300
+breitenwang||52982,34973
+litschau||54179,34366
+birgitz||53139,35077
+angern an der march||54674,34604
+langenlebarn oberaigen||54475,34624
+achau||54552,34728
+lengenfeld||54333,34565
+langen||52727,34961
+scharnitz||53129,35014
+finkenstein||53853,35350
+neukirchen am grossvenediger||53410,35070
+grinzens||53126,35079
+grins||52921,35115
+mullendorf||54573,34828
+bleiburg pliberk||54111,35339
+vigaun||53648,34899
+strobl||53745,34879
+semriach||54278,35084
+schutzen am gebirge||54618,34823
+gollersdorf||54478,34556
+dietach||54005,34724
+stoob||54577,34956
+horitschon||54596,34932
+alkoven||53919,34642
+allentsteig||54258,34470
+wartberg an der krems||53922,34766
+anger||53641,35109
+sankt ulrich bei steyr||54010,34753
+bad zell||54075,34616
+neumarkt im hausruckkreis||53813,34648
+zeiselmauer||54493,34625
+sankt andra am zicksee||54706,34851
+hippach||53296,35089
+reith bei seefeld||53111,35050
+ried im traunkreis||53910,34751
+bad radkersburg||54441,35299
+mitterberghutten||53671,35009
+hatting||53102,35059
+kremsdorf||53962,34678
+schwanberg||54225,35271
+niederstrass||53814,34756
+gries am brenner||53189,35157
+rufling||53949,34646
+sankt magdalen||53856,35328
+stetten||54551,34609
+seeham||53632,34775
+lembach im muhlkreis||53860,34555
+hirschegg||52825,35030
+karlstetten||54324,34654
+langenstein||54021,34657
+viechtwang||53879,34797
+hallwang||53634,34824
+bockfliess||54612,34611
+schwarzau am steinfeld||54492,34872
+sankt aegyd am neuwalde||54325,34822
+medraz||53151,35114
+ladendorf||54579,34539
+sankt georgen am ybbsfelde||54154,34708
+pinggau||54463,34992
+steinfeld||53680,35271
+strass||54370,34567
+lannach||54260,35195
+au||53630,34886
+ebenthal||53990,35332
+sellrain||53116,35084
+gattendorf||54718,34755
+brunn an der schneebergbahn||54489,34834
+winklarn||54124,34723
+hinterleiten||54435,34693
+vorau||54413,35007
+langenrohr||54447,34634
+muhlbach am hochkonig||53647,35018
+sankt lambrecht||53972,35145
+obsteig||53037,35050
+winden am see||54653,34782
+gaspoltshofen||53816,34702
+grafenworth||54383,34591
+petzenkirchen||54210,34700
+ried in der riedmark||54036,34649
+persenbeug||54191,34684
+mellau||52745,35029
+eching||53580,34773
+waizenkirchen||53849,34624
+velm||54565,34748
+hof||53699,35030
+mittertreffling||53990,34620
+obergau||53660,34931
+katsdorf||54021,34629
+scharnstein||53878,34801
+markt allhau||54468,35057
+flaurling||53090,35054
+dobriach||53794,35262
+stadl hausruck||53848,34727
+berndorf bei salzburg||53628,34763
+baumkirchen||53213,35050
+winzendorf||54476,34840
+dietachdorf||54008,34727
+ried im zillertal||53296,35050
+weisskirchen in steiermark||54093,35111
+trins||53171,35139
+neutillmitsch||54315,35247
+kirchberg am wagram||54416,34581
+reichenau an der rax||54402,34888
+sankt andra||54117,35267
+konigswiesen||54122,34593
+kirchberg an der pielach||54286,34750
+hohenweiler||52718,34934
+spitz||54282,34609
+hofkirchen im traunkreis||53994,34702
+see||52907,35139
+stinatz||54481,35090
+vorderthiersee||53361,34934
+ried im oberinntal||52958,35152
+mauterndorf||53800,35118
+strassburg stadt||53980,35216
+sattledt||53904,34731
+mariazell||54255,34855
+ertl||54064,34771
+sieggraben||54550,34906
+neudau||54473,35101
+petronell carnuntum||54685,34714
+gross schweinbarth||54620,34589
+vitis||54217,34444
+oslip||54617,34832
+oberpremstatten||54279,35183
+pinsdorf||53825,34791
+zillingdorf||54537,34824
+bad pirawarth||54611,34573
+plainfeld||53662,34831
+niederschockl||54306,35111
+ortgraben||54458,34989
+hoflein||54662,34734
+ischgl||52859,35168
+weissenbach am lech||52956,34992
+stallhofen||54227,35152
+sankt ruprecht an der raab||54351,35110
+pichl||53569,35057
+loipersbach im burgenland||54578,34887
+kilb||54280,34719
+zell an der pram||53786,34630
+grosslobming||54111,35098
+laussa||54014,34782
+angerberg||53342,34966
+finkenberg||53284,35110
+motz||53042,35057
+bergern||53920,34692
+strengen||52906,35121
+rosenau am sonntagberg||54094,34758
+krottendorf bei ligist||54227,35166
+neumarkt an der ybbs||54183,34703
+launsdorf||54014,35266
+wartberg ob der aist||54030,34617
+pama||54731,34741
+deutsch kaltenbrunn||54481,35134
+utschtal||54222,35009
+oehling||54111,34720
+hofen||52968,34982
+rohrbach an der golsen||54373,34742
+drassburg||54580,34866
+hochfilzen||53505,34982
+taugl||53667,34907
+dorfl||53793,34756
+leithaprodersdorf||54578,34789
+ilz||54424,35137
+schachen bei vorau||54405,35017
+mariahof||54000,35132
+abtenau||53707,34942
+ampflwang||53769,34727
+tadten||54718,34858
+himmelreich||53606,34844
+lofer||53526,34933
+greinsfurth||54123,34716
+mautern in steiermark||54120,35009
+sigless||54554,34855
+altlichtenberg||53961,34611
+neubau||53943,34670
+litzelsdorf||54492,35088
+batschuns||52687,35060
+pyhra||54357,34695
+muckendorf an der donau||54488,34623
+neu feffernitz||53800,35299
+gottelsberg||54333,35084
+mollbrucke||53715,35239
+grosssulz||54303,35195
+diesseits||53732,34640
+pill||53244,35040
+gugging||54513,34631
+klingenbach||54595,34864
+albersdorf||54361,35123
+bergham||53953,34644
+mitterpullendorf||54589,34971
+wilfersdorf||54620,34518
+neumarkt im muhlkreis||54023,34583
+lackenbach||54574,34931
+prambachkirchen||53862,34629
+wimsbach||53861,34734
+frohsdorf||54514,34872
+altenfelden||53881,34559
+oeynhausen||54526,34768
+brandenberg||53304,34972
+abwinden||54007,34654
+pillichsdorf||54593,34616
+krumegg||54342,35164
+reitberg||53655,34823
+waldneukirchen||53961,34762
+oberwolbling||54331,34629
+gneixendorf||54338,34579
+itter||53370,34982
+kaindorf||54420,35081
+ysper||54184,34641
+rauris||53610,35080
+proleb||54204,35009
+margarethen am moos||54611,34748
+farrach||54093,35098
+zellerndorf||54433,34470
+weissenbach bei liezen||53949,34941
+haag am hausruck||53790,34685
+stuhlfelden||53480,35055
+rohr im kremstal||53943,34733
+pettneu||52871,35113
+hofstetten||54309,34721
+erpfendorf||53463,34934
+ulrichskirchen||54579,34595
+laab im walde||54493,34697
+aurolzmunster||53738,34658
+krumnussbaum||54212,34675
+serfaus||52945,35156
+oberneukirchen||53951,34568
+langenegg||52749,34981
+vogau||54336,35282
+weikendorf||54657,34618
+niederbreitenbach||53356,34954
+hartheim||53921,34645
+aurach||53452,35004
+schenkenfelden||53989,34552
+hochtregist||54204,35132
+hitzendorf||54250,35159
+sankt jakob breitenau||54286,35012
+grossdorf||52754,34995
+eberndorf||54068,35338
+ulrichsberg||53864,34479
+gross gerungs||54155,34522
+hartkirchen||53890,34610
+scheffau am tennengebirge||53672,34932
+neusiedl an der zaya||54661,34511
+zell markt||54106,34779
+mitterhofen||53556,35016
+ledenitzen||53878,35349
+virgen||53460,35172
+sarleinsbach||53862,34534
+ehrenhausen||54330,35285
+sankt margarethen an der raab||54375,35152
+sankt gilgen||53713,34858
+sankt martin im muhlkreis||53900,34588
+inzersdorf im kremstal||53911,34791
+oberschutzen||54502,35029
+bodensdorf||53881,35298
+ellbogen||53181,35105
+grossebersdorf||54575,34610
+michelhausen||54427,34640
+bizau||52758,35022
+barwies||53046,35050
+wilfleinsdorf||54644,34755
+parschlug||54246,34976
+hinterglemm||53499,35019
+reichraming||54014,34810
+neusiedl||54434,34808
+pfaffenhofen||53079,35050
+schonberg im stubaital||53171,35098
+rabensburg||54694,34490
+gutau||54059,34588
+grossraming||54042,34810
+lans||53175,35075
+gniebing||54405,35188
+neutal||54568,34949
+maria saal||53986,35302
+treibach||54019,35227
+payerbach||54407,34889
+ohlsdorf||53831,34778
+habach||53656,34837
+gaschurn||52785,35178
+dolsach||53568,35242
+tulfes||53204,35067
+ruprechtshofen||54244,34705
+enzersfeld||54562,34610
+freidorf an der lassnitz||54236,35247
+sankt peter freienstein||54171,35016
+riefensberg||52766,34967
+landegg||54556,34803
+niederneukirchen||53983,34695
+st martin of tennengebirge||53716,34982
+neudorf bei staatz||54581,34460
+weisskirchen an der traun||53923,34694
+rain||53996,35333
+ubelbach||54232,35081
+edelschrott||54181,35164
+fiecht||53250,35030
+lermoos||53022,35008
+kobersdorf||54553,34929
+ranggen||53114,35068
+gailitz||53807,35351
+schleedorf||53653,34782
+heiligenblut||53568,35156
+tannheim||52921,34968
+weikersdorf am steinfelde||54484,34842
+heiligeneich||54415,34637
+eberstalzell||53884,34743
+audorf||53966,34671
+falkenburg||53912,34968
+irrsdorf||53690,34775
+ardagger stift||54120,34699
+reichenfels||54096,35170
+oblarn||53886,34985
+oberhart||53904,34685
+lockenhaus||54560,35006
+brunn||54250,35283
+kostendorf||53667,34782
+wagram||53953,34662
+neuhofen an der ybbs||54126,34737
+altenberg bei linz||53986,34606
+sooss||54505,34768
+walserfeld||53606,34848
+hinterberg||54186,35025
+faak am see||53864,35348
+asparn an der zaya||54583,34518
+pettnau||53100,35053
+grafendorf bei hartberg||54442,35034
+lehen||53616,34815
+vordernberg||54165,34973
+bad waltersdorf||54447,35103
+niederau||53356,34989
+mitterndorf im steirischen salzkammergut||53870,34945
+krumbach||52760,34975
+munzbach||54086,34650
+burgau||54471,35114
+zwentendorf||54420,34618
+neue heimat||53623,34659
+prellenkirchen||54709,34731
+puchlkirchen am trattberg||53770,34743
+kleinsoding||54245,35173
+hoheneich||54175,34439
+hetzendorf||54079,35098
+unternberg||53817,35127
+stephanshart||54116,34699
+wolfsthal||54722,34706
+maria alm am steinernen meer||53584,35007
+schleinbach||54577,34586
+moosburg||53937,35312
+maria ellend||54634,34720
+klein sankt paul||54039,35239
+doren||52744,34971
+waiern||53912,35282
+zagersdorf||54587,34859
+natternbach||53819,34596
+sachsenburg||53710,35242
+tillmitsch links der lassnitz||54312,35250
+sankt martin am ybbsfelde||54172,34693
+heimschuh||54304,35270
+selzthal||53976,34947
+stollhofen||54378,34615
+sankt stefan ob leoben||54161,35043
+spatenhof||54267,35188
+untereisenfeld||53900,34692
+roitham||53839,34751
+pulkau||54406,34467
+aflenz kurort||54233,34951
+plesching||53983,34628
+senftenberg||54318,34573
+feistritz im rosental||53935,35369
+patsch||53171,35089
+bairisch kolldorf||54426,35227
+schonering||53934,34637
+raffelstetten||54001,34663
+greifenburg||53661,35274
+bad aussee||53828,34923
+foderlach i||53878,35335
+thumersbach||53560,35038
+spannberg||54649,34568
+offenhausen||53843,34699
+gleinstatten||54269,35273
+wurflach||54460,34854
+hirm||54571,34850
+fiss||52949,35149
+angath||53351,34965
+niederdorf||54000,35328
+kapfing||53292,35036
+sammersdorf||53935,34686
+ausserbraz||52750,35112
+walchen||53524,35055
+ottnang am hausruck||53794,34722
+dickerldorf||53905,34688
+mehrnbach||53732,34675
+maria rain||53971,35354
+allhartsberg||54108,34751
+oberdorf im burgenland||54505,35084
+wolfsegg am hausruck||53798,34717
+kraubath an der mur||54148,35050
+rohrbach an der lafnitz||54444,35016
+innerbraz||52755,35111
+eisbach||54241,35125
+klein pochlarn||54227,34671
+steinhaus||53894,34713
+flirsch||52889,35111
+rainbach im muhlkreis||54021,34529
+grafenstein||54019,35329
+innerschwand||53722,34831
+kirchberg an der raab||54380,35178
+sinabelkirchen||54397,35131
+dalaas||52775,35122
+scheifling||54004,35111
+neuberg im burgenland||54517,35104
+weppersdorf||54563,34935
+altlengbach||54424,34698
+jerzens||52985,35111
+sankt michael in obersteiermark||54172,35034
+allerheiligen bei wildon||54321,35208
+nussdorf am haunsberg||53614,34778
+grafenschachen||54463,35023
+lafnitz||54448,35022
+trautmannsdorf an der leitha||54620,34752
+dorfgastein||53640,35074
+matrei am brenner||53181,35120
+dross||54327,34568
+bernstein||54514,35009
+rotenturm an der pinka||54514,35071
+grimmenstein||54480,34920
+schoppernau||52782,35045
+wiesing||53277,35007
+steinakirchen am forst||54180,34733
+polling in tirol||53097,35057
+herrnbaumgarten||54634,34471
+weissenbach an der triesting||54455,34769
+schwarzenbach||54542,34912
+weissenkirchen in der wachau||54297,34596
+innervillgraten||53437,35249
+wildermieming||53060,35043
+edlitz||54483,34928
+au am leithaberge||54599,34793
+zillingtal||54558,34838
+ollersdorf im burgenland||54491,35098
+poggstall||54223,34629
+seebenstein||54485,34886
+murzhofen||54273,34975
+lendorf||53731,35240
+kohfidisch||54544,35101
+turnau||54260,34944
+reichenthal||53996,34535
+maissau||54397,34522
+strallegg||54368,35004
+gross sankt florian||54255,35244
+hohenruppersdorf||54626,34568
+taxenbach||53601,35054
+engelhartstetten||54690,34686
+klein neusiedl||54613,34722
+spital am semmering||54375,34921
+feldkirchen an der donau||53903,34618
+baierdorf umgebung||54364,35056
+ritzing||54582,34921
+grosskrut||54645,34492
+eidenberg||53954,34597
+ungerdorf||54352,35139
+schlusslberg||53853,34670
+guttenbach||54526,35109
+paldau||54388,35196
+paudorf||54338,34614
+grossrussbach||54560,34564
+telfes im stubai||53157,35105
+millstatt||53772,35252
+oberlienz||53536,35235
+pflach||52977,34961
+kammern im liesingtal||54140,35012
+schardenberg||53749,34544
+drosing||54695,34537
+guttaring||54031,35219
+krimml||53382,35084
+haus||53824,35005
+fischbach||54347,34992
+obervogau||54329,35276
+krottendorf||54343,35091
+zwettl an der rodl||53964,34567
+raiding||54592,34941
+hochwolkersdorf||54522,34902
+schiefling am see||53916,35333
+feistritz am wechsel||54458,34927
+sankt johann in der haide||54452,35058
+preding||54280,35230
+schwarzenau||54238,34450
+nestelbach bei graz||54337,35148
+kirchbach in steiermark||54351,35200
+hausbrunn||54675,34500
+gurk||53970,35224
+hohenberg||54339,34800
+uderns||53296,35043
+piringsdorf||54560,34989
+rabenstein an der pielach||54297,34734
+stotzing||54596,34800
+reichenau im muhlkreis||53986,34571
+lanzenkirchen||54506,34871
+arnfels||54279,35304
+strass im zillertal||53283,35011
+niedernsill||53514,35057
+silbertal||52773,35134
+sankt martin bei lofer||53528,34941
+markgrafneusiedl||54620,34650
+sankt margarethen bei knittelfeld||54130,35084
+bernhardsthal||54686,34472
+poggersdorf||54014,35315
+stratzing||54333,34574
+flachau||53720,35032
+gnadenwald||53213,35043
+ebersdorf||54434,35092
+schwendt||53442,34914
+griffen||54092,35293
+gnas||54396,35224
+kolsassberg||53237,35058
+sankt radegund bei graz||54303,35098
+heiligenkreuz im lafnitztal||54517,35177
+bocksdorf||54494,35114
+schrattenberg||54645,34459
+strassen||53468,35273
+tulbing||54478,34639
+sankt stefan ob stainz||54239,35202
+raabs an der thaya||54306,34406
+oberloisdorf||54585,34990
+guntersdorf||54458,34490
+steinerkirchen an der traun||53877,34729
+pfarrkirchen bei bad hall||53944,34749
+pertlstein||54434,35197
+haugsdorf||54466,34466
+weyregg||53770,34802
+schnifis||52704,35084
+ardning||53990,34930
+hartl||54421,35098
+wiesfleck||54485,35015
+irdning||53917,34966
+neustift an der lafnitz||54454,35023
+kleinarl||53700,35059
+sankt gallen||54060,34891
+goldworth||53917,34625
+gerlos||53342,35081
+hart im zillertal||53296,35029
+teufenbach||53989,35120
+sankt ulrich am waasen||54315,35200
+ottenschlag||54228,34585
+ainet||53525,35227
+ort im innkreis||53732,34630
+loipersdorf bei furstenfeld||54472,35173
+wundschuh||54292,35203
+imsterberg||52971,35089
+echsenbach||54227,34462
+sodingberg||54214,35129
+taiskirchen im innkreis||53770,34651
+kalwang||54098,34998
+dobersberg||54256,34378
+gopfritz an der wild||54278,34458
+kirchstetten||54394,34685
+altlichtenwarth||54666,34492
+altenmarkt bei sankt gallen||54069,34876
+walpersbach||54509,34879
+bildstein||52713,34989
+galtur||52829,35186
+fladnitz im raabtal||54385,35176
+hatzendorf||54445,35182
+sankt andra im lungau||53829,35111
+filzmoos||53755,34995
+dienten am hochkonig||53612,35016
+enzenreith||54431,34899
+ausservillgraten||53453,35259
+trautmannsdorf in oststeiermark||54412,35223
+gaflenz||54090,34805
+antau||54578,34855
+kartitsch||53472,35283
+wolfsberg||54123,35237
+pruggern||53855,34999
+neukirchen am walde||53828,34592
+sebersdorf||54443,35097
+nitscha||54375,35125
+liebenfels||53969,35279
+leiben||54243,34659
+edelstal||54718,34720
+schweiggers||54185,34483
+kottmannsdorf||53954,35351
+rauchenwarth||54591,34727
+sankt peter am ottersbach||54378,35255
+wattenberg||53222,35057
+bruck an der grossglocknerstrasse||53562,35056
+sankt nikolai ob drassling||54347,35250
+wullersdorf||54472,34499
+alberndorf in der riedmark||54004,34592
+pottelsdorf||54566,34863
+jabing||54521,35075
+hainzenberg||53306,35084
+zobern||54481,34962
+sankt josef weststeiermark||54260,35210
+markt sankt martin||54563,34942
+engerwitzdorf||54012,34618
+kirchschlag bei linz||53966,34590
+sankt veit an der golsen||54353,34744
+sankt margarethen im lungau||53804,35140
+sochau||54449,35159
+stiwoll||54227,35132
+sankt michael im burgenland||54520,35120
+konigsdorf||54491,35173
+emmersdorf an der donau||54260,34661
+brand||52705,35132
+kukmirn||54503,35142
+gampern||53765,34766
+worschach||53931,34947
+walchsee||53422,34906
+fugenberg||53289,35029
+sankt oswald bei plankenwarth||54244,35137
+oberhaag||54259,35300
+erlauf||54218,34685
+sankt anton im montafon||52741,35125
+weibern||53806,34685
+allhaming||53936,34698
+weinburg||54315,34714
+ligist||54225,35175
+pichl bei wels||53861,34684
+pernegg an der mur||54262,35026
+miesenbach||54440,34828
+edelsbach bei feldbach||54399,35177
+regau||53802,34765
+fraxern||52687,35044
+unterwart||54509,35071
+hadres||54481,34465
+buchkirchen||53895,34668
+nochling||54161,34668
+leitersdorf im raabtal||54426,35196
+spielfeld||54344,35292
+dienersdorf||54417,35075
+bad tatzmannsdorf||54509,35037
+stubenberg||54389,35073
+werfenweng||53682,34984
+eberstein||54044,35251
+edelsgrub||54333,35159
+winklern||53576,35224
+waldzell||53730,34705
+nikitsch||54628,34953
+willendorf am steinfelde||54460,34849
+bad kreuzen||54113,34650
+unterfrauenhaid||54583,34939
+micheldorf||54005,35207
+dellach im drautal||53633,35279
+paternion||53788,35289
+karrosten||52990,35081
+roschitz||54394,34493
+raggal||52732,35087
+haringsee||54663,34681
+stronsdorf||54527,34489
+wurmla||54406,34655
+arbesbach||54154,34556
+ubersbach||54460,35163
+stadtschlaining||54523,35043
+gallzein||53270,35022
+oberndorf bei schwanenstadt||53821,34738
+hirnsdorf||54397,35094
+feld am see||53819,35264
+weng im innkreis||53661,34664
+hurm||54281,34697
+sankt peter am kammersberg||53940,35096
+holzhausen||53916,34669
+pram||53779,34664
+ehenbichl||52972,34982
+reuthe||52749,35021
+ravelsbach||54403,34532
+baldramsdorf||53737,35253
+obervellach||53668,35198
+jedenspeigen||54687,34554
+kobenz||54125,35071
+ferndorf||53785,35280
+mogersdorf||54509,35193
+leitzersdorf||54513,34587
+unterlamm||54462,35182
+dechantskirchen||54449,35002
+riegersburg||54425,35173
+wernstein am inn||53739,34549
+oberndorf an der melk||54229,34735
+bischofstetten||54297,34711
+windhaag bei perg||54078,34642
+krensdorf||54560,34850
+niederhollabrunn||54528,34581
+grossklein||54290,35280
+atzenbrugg||54418,34640
+sankt veit am vogau||54345,35278
+sigmundsherberg||54375,34476
+ramsau||54390,34760
+raasdorf||54601,34659
+zell am moos||53699,34803
+utzenaich||53739,34646
+langschlag||54135,34522
+altenmarkt bei furstenfeld||54458,35146
+weitersfeld||54393,34435
+abfaltersbach||53480,35271
+ubersaxen||52686,35069
+biberwier||53028,35016
+langau||54365,34413
+feistritz an der gail||53780,35344
+kleinzell||54371,34770
+sitzendorf an der schmida||54428,34512
+ranten||53912,35108
+kaisersdorf||54553,34953
+niederleis||54556,34532
+kaumberg||54416,34751
+dellach||53633,35310
+asperhofen||54424,34659
+tauplitz||53892,34943
+reichendorf||54378,35095
+pirching am traubenberg||54333,35193
+mooskirchen||54244,35180
+lutzmannsburg||54621,34983
+feistritz bei knittelfeld||54137,35063
+thaya||54247,34404
+pistorf||54269,35267
+oberzeiring||54023,35071
+deutsch jahrndorf||54750,34755
+gries im sellrain||53099,35093
+pians||52920,35118
+krakaudorf||53895,35099
+karres||52995,35084
+oberwang||53731,34817
+monichkirchen||54454,34964
+huttschlag||53676,35101
+lackendorf||54584,34931
+viehhofen||53537,35023
+raabau||54420,35188
+potzneusiedl||54708,34743
+pfons||53184,35115
+seckau||54106,35064
+ratschendorf||54393,35277
+rabenwald||54417,35009
+kopfing im innkreis||53794,34578
+wettmannstatten||54274,35242
+strem||54560,35154
+nikolsdorf||53587,35260
+halbenrain||54430,35286
+hauskirchen||54657,34511
+niederwolz||53993,35111
+klosterle||52801,35118
+pilgersdorf||54541,34992
+otterthal||54426,34920
+hundsheim||54704,34713
+bruck am ziller||53292,35013
+puch bei weiz||54366,35084
+mellach||54310,35200
+kautzen||54233,34372
+wang||54174,34743
+gosdorf||54387,35283
+wernberg||53870,35328
+gerersdorf||54321,34678
+zederhaus||53752,35109
+gersdorf an der feistritz||54403,35105
+hieflau||54096,34924
+eltendorf||54501,35169
+stanz bei landeck||52932,35112
+rettenegg||54384,34957
+hofstatten an der raab||54370,35145
+rohrberg||53310,35077
+bad gams||54229,35225
+eschenau||54324,34741
+burserberg||52716,35113
+mannersdorf an der rabnitz||54591,34998
+wartmannstetten||54465,34888
+weitensfeld||53942,35235
+wald am schoberpass||54077,34989
+sankt martin an der raab||54482,35204
+himmelberg||53897,35272
+kleinsolk||53872,35011
+unterstinkenbrunn||54541,34482
+fresach||53803,35288
+mils bei imst||52965,35088
+faistenau||53676,34854
+altenmarkt an der triesting||54444,34755
+mailberg||54495,34480
+leutschach||54297,35308
+leisach||53541,35249
+stummerberg||53310,35057
+gostling an der ybbs||54149,34842
+hollenstein an der ybbs||54104,34843
+warth||54477,34906
+ramingstein||53843,35142
+wangle||52969,34974
+wolfsberg im schwarzautal||54350,35236
+mischendorf||54532,35094
+kirnberg an der mank||54256,34731
+sankt margarethen an der sierning||54303,34695
+trattenbach||54407,34927
+semmering||54397,34913
+nestelbach im ilztal||54407,35139
+grossmugl||54508,34553
+stetteldorf am wagram||54450,34591
+bichlbach||52997,35001
+harmannsdorf||54548,34596
+sankt georgen an der stiefing||54328,35224
+forstau||53765,35018
+haselgehr||52917,35043
+drasenhofen||54625,34448
+stallhof||54245,35220
+moggers||52727,34941
+seibersdorf||54588,34779
+heiterwang||52986,34989
+vals||53204,35154
+ladis||52958,35142
+erl||53384,34893
+markt neuhodis||54554,35052
+seggauberg||54310,35267
+sankt kathrein am hauenstein||54359,34972
+sankt blasen||53972,35139
+oberaich||54227,35009
+sankt bartholoma||54239,35150
+strengberg||54070,34700
+kirchberg am walde||54191,34458
+krakauhintermuhlen||53884,35098
+gams bei hieflau||54106,34899
+tobadill||52921,35122
+metnitz||53949,35181
+sankt lorenzen am wechsel||54432,34992
+hirschbach||54201,34451
+rettenschoss||53408,34903
+oberweg||54065,35111
+sankt lorenzen bei knittelfeld||54138,35070
+raning||54394,35234
+herzogsdorf||53920,34582
+heiligenkreuz||54479,34738
+steindorf am ossiacher see||53891,35295
+stall||53621,35217
+rastenfeld||54259,34522
+arzberg||54310,35071
+kauns||52970,35141
+empersdorf||54333,35173
+rustorf||53831,34743
+pabneukirchen||54116,34627
+eberschwang||53767,34697
+wolfpassing||54185,34729
+hohenau an der raab||54319,35050
+neuhaus am klausenbach||54454,35227
+amlach||53545,35247
+worterberg||54472,35084
+sonntagberg||54100,34763
+mettersdorf am sassbach||54364,35252
+kirchbach||53662,35318
+martinsberg||54208,34605
+grossharras||54513,34484
+bad schonau||54509,34970
+traboch||54163,35019
+niederthalheim||53825,34720
+eckartsau||54666,34701
+windhaag bei freistadt||54045,34516
+reinsberg||54186,34767
+eggern||54208,34381
+rohr im gebirge||54371,34805
+hofamt priel||54188,34680
+loretto||54588,34796
+neustift bei gussing||54517,35163
+schlaiten||53515,35222
+hernstein||54474,34805
+geras||54354,34428
+gedersdorf||54358,34581
+sankt nikolai im solktal||53903,35043
+rosegg||53894,35340
+aibl||54229,35302
+sankt peter im sulmtal||54236,35274
+gerlosberg||53315,35084
+wildalpen||54162,34906
+schildorn||53740,34701
+sankt georgen an der leys||54230,34748
+floing||54374,35065
+schottwien||54409,34903
+grosssolk||53880,35002
+kainach bei voitsberg||54193,35117
+bachmanning||53832,34707
+niederoblarn||53894,34978
+bad blumau||54458,35125
+stein||54469,35174
+kasten bei boheimkirchen||54383,34698
+falkenstein||54606,34462
+atzbach||53807,34727
+stanzach||52935,35016
+koppl||53654,34841
+hafnerbach||54301,34671
+gutenbrunn||54200,34609
+rohrau||54681,34734
+bierbaum am auersbach||54387,35242
+pusterwald||53993,35048
+studenzen||54376,35170
+lilienfeld||54332,34756
+oberdorf am hochegg||54367,35181
+moosdorf||53608,34743
+greisdorf||54228,35203
+zettling||54287,35192
+obertilliach||53504,35290
+thomasberg||54481,34941
+edelstauden||54338,35179
+schachendorf||54565,35064
+frankenfels||54257,34769
+altenburg||54331,34491
+kapfenstein||54437,35219
+michaelerberg||53859,35005
+mariasdorf||54509,35023
+keutschach am see||53941,35338
+gschnitz||53153,35154
+stadl an der mur||53880,35139
+schoder||53917,35098
+schaffern||54475,34977
+irschen||53618,35271
+ottenthal||54605,34443
+kapellen||54341,34907
+pattigham||53746,34697
+eichenberg||52718,34954
+diex||54056,35274
+unken||53536,34906
+aigen im ennstal||53926,34961
+grossriedenthal||54407,34560
+hollenthon||54517,34931
+aurach am hongar||53798,34781
+terfens||53234,35040
+hollersbach im pinzgau||53451,35060
+sankt peter am hart||53638,34656
+holzgau||52873,35066
+viktorsberg||52687,35050
+rattenberg||53304,34993
+duns||52699,35081
+pramet||53747,34702
+pack||54162,35181
+huttau||53697,35002
+wies||54242,35286
+waldegg||54459,34816
+scharndorf||54666,34722
+klaffer am hochficht||53856,34471
+hannersdorf||54551,35079
+geboltskirchen||53787,34698
+aistersheim||53817,34684
+sibratsgfall||52788,34998
+sankt marein bei neumarkt||54008,35146
+elbigenalp||52899,35054
+attersee||53761,34796
+moschendorf||54577,35149
+oberwolz stadt||53968,35091
+muhlgraben||54456,35217
+kloch||54435,35268
+flattach||53648,35198
+sankt johann bei herberstein||54389,35091
+taufkirchen an der trattnach||53819,34659
+merkendorf||54418,35231
+musau||52965,34955
+kappel am krappfeld||54024,35238
+aggsbach||54279,34639
+waidmannsfeld||54439,34815
+sankt corona am wechsel||54444,34934
+redlham||53819,34751
+grafenschlag||54213,34553
+kaibing||54398,35091
+sallingberg||54231,34567
+rangersdorf||53597,35230
+jaidhof||54301,34539
+desselbrunn||53825,34753
+zellberg||53292,35077
+michaelnbach||53842,34642
+deutsch goritz||54397,35274
+worth an der lafnitz||54467,35085
+perwang am grabensee||53634,34759
+nesselwangle||52949,34975
+sankt johann im saggautal||54279,35293
+rohr im burgenland||54491,35125
+hof bei straden||54426,35254
+eichberg||54437,35017
+breitenfeld an der rittschein||54431,35159
+sankt peter ob judenburg||54052,35097
+leogang||53545,34993
+gaubitsch||54551,34490
+wald im pinzgau||53398,35071
+wendling||53796,34665
+allerheiligen im muhlkreis||54070,34636
+waldenstein||54171,34457
+auersbach||54407,35166
+palfau||54111,34886
+weiten||54239,34638
+sankt georgen ob judenburg||54027,35088
+kleinlobming||54125,35112
+eberau||54572,35129
+retznei||54324,35281
+muggendorf||54426,34799
+dietersdorf am gnasbach||54392,35250
+weinburg am sassbach||54367,35273
+deutsch griffen||53910,35231
+weingraben||54545,34962
+obernberg am brenner||53171,35166
+mariastein||53349,34957
+attendorf||54261,35171
+zerlach||54347,35195
+veitsch||54304,34936
+eisgarn||54195,34377
+going||53425,34963
+hackerberg||54477,35091
+jagerberg||54372,35232
+gutenstein||54414,34813
+barnkopf||54168,34599
+rennweg am katschberg||53782,35166
+gnesau||53878,35264
+gabersdorf||54329,35263
+berwang||52985,35006
+rons||52694,35084
+kirchberg ob der donau||53872,34576
+blons||52732,35081
+pernersdorf||54449,34469
+gastern||54228,34387
+eichfeld||54380,35284
+labuch||54352,35145
+gran||52931,34968
+weitersfelden||54090,34562
+treglwang||54053,34978
+mannsdorf an der donau||54629,34698
+sankt georgen ob murau||53917,35132
+huttenberg||54042,35196
+perlsdorf||54393,35208
+ragnitz||54331,35239
+ratsch an der weinstrasse||54325,35299
+inzenhof||54532,35166
+tieschen||54428,35260
+rassach||54242,35229
+neukirchen an der vockla||53760,34745
+oberdrauburg||53603,35277
+grabersdorf||54396,35236
+arriach||53847,35283
+sankt lorenzen bei scheifling||54002,35113
+lavamund||54152,35319
+hohentauern||54023,34995
+anras||53489,35265
+randegg||54159,34756
+maria schmolln||53672,34704
+elmen||52929,35034
+durnstein||54311,34596
+glodnitz||53922,35224
+lavant||53566,35254
+raxendorf||54244,34619
+sankt gotthard im muhlkreis||53926,34603
+sankt leonhard am hornerwald||54315,34511
+bad traunstein||54199,34579
+winklern bei oberwolz||53954,35091
+meggenhofen||53832,34687
+damuls||52748,35058
+unterfladnitz||54352,35098
+altaussee||53823,34911
+friedberg||54458,34995
+eppenstein||54094,35120
+rappottenstein||54189,34544
+perchau am sattel||54014,35132
+hainersdorf||54429,35126
+dorfbeuern||53616,34755
+sankt marein bei knittelfeld||54128,35061
+windigsteig||54245,34441
+haunoldstein||54292,34678
+brunn an der wild||54311,34471
+altmelon||54157,34569
+jungholz||52902,34938
+bromberg||54503,34900
+statzendorf||54345,34633
+schrems bei frohnleiten||54266,35058
+rachau||54139,35084
+oepping||53874,34510
+kulm am zirbitz||54024,35149
+thomatal||53819,35145
+siegersdorf bei herberstein||54384,35091
+kohlberg||54384,35213
+bretstein||54005,35036
+blaindorf||54408,35101
+kapelln||54377,34654
+gundersdorf||54231,35193
+muhlen||54030,35160
+glinzendorf||54622,34659
+sankt nikolai im sausal||54292,35245
+loruns||52736,35118
+schrattenthal||54417,34469
+krakauschatten||53880,35098
+globasnitz||54084,35352
+sankt oswald ob eibiswald||54207,35291
+soboth||54188,35302
+stallehr||52736,35118
+donnersbach||53925,34984
+bad leonfelden||53971,34544
+feistritz ob bleiburg||54102,35355
+badersdorf||54546,35091
+gressenberg||54199,35254
+tobaj||54528,35139
+straden||54408,35250
+gallizien||54032,35355
+poppendorf||54405,35231
+marbach an der donau||54208,34671
+schonbach||54176,34574
+tweng||53778,35098
+schandorf||54562,35074
+furth an der triesting||54437,34773
+stainz bei straden||54415,35244
+stambach||54426,35036
+sankt katharein an der laming||54212,34980
+pierbach||54099,34616
+oberrettenbach||54389,35111
+handenberg||53613,34706
+unterbergla||54254,35251
+schnepfau||52763,35029
+preitenegg||54146,35197
+thurn||53547,35233
+sankt ilgen||54213,34947
+sankt margareten im rosental||54007,35357
+allerheiligen im murztal||54278,34982
+prigglitz||54424,34884
+maria taferl||54211,34667
+sankt aegidi||53816,34562
+schwarzau im schwarzautal||54351,35222
+forchach||52940,35002
+fendels||52966,35151
+salla||54157,35132
+gnadendorf||54556,34504
+untertauern||53750,35050
+trossing||54394,35247
+naas||54332,35070
+stossing||54393,34710
+maria laach am jauerling||54262,34635
+krusdorf||54406,35238
+krumau am kamp||54291,34516
+steeg||52860,35073
+stockenboi||53756,35284
+kohlschwarz||54199,35125
+hintersee||53690,34886
+eichgraben||54440,34690
+mortschach||53588,35204
+hopfgarten in defereggen||53482,35206
+gerolding||54282,34657
+vorderhornbach||52928,35021
+heiligenbrunn||54560,35162
+redleiten||53741,34728
+potting||53825,34644
+durnstein in der steiermark||53998,35177
+kirchschlag||54229,34597
+weinzierl am walde||54287,34581
+haugschlag||54181,34349
+untertilliach||53522,35293
+thorl||54229,34960
+japons||54325,34430
+geistthal||54213,35105
+oppenberg||53963,34975
+zoblen||52911,34965
+unterkohlstatten||54532,35016
+mitterlabill||54343,35218
+kleinmurbisch||54535,35159
+buchbach||54440,34887
+unterperfuss||53125,35064
+schrocken||52803,35067
+fornach||53730,34752
+unterauersbach||54381,35227
+loich||54278,34763
+heugraben||54497,35125
+apfelberg||54120,35091
+zeutschach||53991,35145
+stenzengreith||54310,35091
+sankt martin am grimming||53884,34973
+hohenthurn||53795,35352
+frannach||54343,35208
+waldhausen||54240,34544
+pernegg||54338,34455
+aderklaa||54593,34643
+modriach||54181,35193
+rothelstein||54269,35043
+hollenegg||54226,35257
+gallmannsegg||54185,35098
+molbling||54009,35234
+ebenau||53660,34848
+hengsberg||54287,35227
+puchenstuben||54247,34791
+ungenach||53782,34742
+reingers||54204,34356
+altendorf||54449,34906
+zell am pettenfirst||53778,34728
+mortantsch||54328,35088
+baumgarten bei gnas||54380,35207
+ruden||54105,35311
+neukirchen bei lambach||53838,34720
+lang||54307,35239
+breitenfeld am tannenriegel||54343,35234
+garanas||54199,35267
+flatschach||54097,35084
+fallbach||54560,34490
+mitterkirchen im machland||54082,34683
+ludmannsdorf||53926,35359
+weilbach||53714,34646
+mitterdorf an der raab||54333,35105
+waldkirchen am wesen||53839,34578
+trebesing||53753,35219
+piberegg||54199,35134
+trahutten||54210,35244
+sittersdorf||54057,35357
+oberhofen am irrsee||53694,34782
+murzsteg||54303,34896
+pitschgau||54241,35294
+waldkirchen an der thaya||54264,34370
+schwarzau im gebirge||54363,34839
+parbasdorf||54611,34643
+schlatt||53830,34732
+st georgen am langsee||54008,35262
+ottenschlag im muhlkreis||53996,34567
+wippenham||53716,34669
+wernersdorf||54224,35288
+steinbach am attersee||53763,34832
+johnsbach||54051,34954
+rohrenbach||54306,34490
+raach am hochgebirge||54426,34913
+maria worth||53934,35328
+pfaffing||53743,34754
+freiland bei deutschlandsberg||54204,35240
+aichkirchen||53831,34716
+oberstorcha||54389,35186
+steuerberg||53920,35259
+nebelberg||53846,34499
+arnreit||53887,34542
+ahorn||53937,34543
+sankt georgen bei obernberg am inn||53704,34640
+maierdorf||54403,35216
+andlersdorf||54630,34685
+osterwitz||54192,35230
+hainsdorf im schwarzautal||54345,35239
+ganz||54356,34927
+weichselbaum||54497,35196
+gasen||54324,35016
+weiden bei rechnitz||54542,35050
+neidling||54321,34662
+manning||53796,34725
+gaal||54075,35061
+pitzenberg||53812,34731
+oberkurzheim||54051,35077
+ossiach||53884,35305
+sulztal an der weinstrasse||54319,35301
+krispl||53662,34879
+kloster||54190,35220
+pennewang||53847,34706
+schattwald||52906,34962
+neuhaus||54134,35321
+grosshofen||54617,34654
+sankt georgen am fillmannsbach||53613,34709
+palting||53646,34755
+dunserberg||52701,35080
+hardegg||54403,34406
+haibach im muhlkreis||53984,34576
+seitenberg||53913,35275
+frauenberg||54262,34997
+tschanigraben||54528,35166
+mautbrucken||53943,35286
+reifling||54074,35118
+muhlbachl||53181,35118
+wudmath||53884,35336
+atzesberg||53853,34536
+puhret||53812,34747
+schrattenbach||54442,34853
+namlos||52963,35030
+gramais||52926,35064
+grafenegg||54375,34582
+rutzenham||53811,34736
+weissenkirchen im attergau||53727,34782
+schleben||53870,35327
+tiefenbach||54504,34953
+edt bei lambach||53856,34713
+wagnergraben||53618,34753
+glojach||54352,35227
+hofling||54177,34739
+draschen||53908,35266
+unterjosefstal||54049,34640
+frauenstein||53971,35248
+fresen||53901,35292
+triebendorf||53954,35125
+stattegg||54282,35118
+stadl paura||53852,34727
+staatz||54580,34479
+schwarzenbach an der pielach||54273,34789
+schmirn||53213,35139
+sankt veit in defereggen||53453,35202
+sankt roman||53781,34560
+sankt martin im sulmtal||54249,35272
+sankt martin im innkreis||53733,34639
+sankt marein bei graz||54357,35166
+sankt kathrein am offenegg||54329,35050
+sankt johann am tauern||54019,35030
+sankt jakob im walde||54384,34982
+sankt anna am aigen||54436,35241
+ratten||54366,34975
+pragraten||53440,35166
+pollauberg||54403,35043
+opponitz||54117,34812
+neuberg an der murz||54326,34900
+muhr||53749,35132
+monichwald||54412,34990
+mitterbach am erlaufsee||54249,34839
+miesenbach bei birkfeld||54380,35023
+mieming||53051,35050
+lodersdorf||54429,35189
+lassing||53961,34954
+langegg bei graz||54343,35152
+landl||54092,34904
+kramsach||53299,34991
+kitzeck im sausal||54293,35262
+hochburg ach||53577,34707
+gossenberg||53838,35002
+goldegg||53639,35042
+st ruprecht falkendorf||53894,35131
+eben am achensee||53267,35003
+dorfstetten||54162,34626
+behamberg||54023,34755
+annaberg||54271,34815
+bad kleinkirchheim||53828,35248
+aich||53839,35000
+sankt jakob in defereggen||53425,35205
+navis||53092,34951
+heinfels||53458,35274
+kals am grossglockner||53513,35172
+hochleithen||54592,34572
+wildschonau||53344,35007
+langkampfen||53361,34948
+berg im drautal||53649,35275
+afiesl||53924,34518
+grosskirchheim||53582,35184
+pfarrwerfen||53668,34986
+sonnberg im muhlkreis||53975,34569
+sonntag||52749,35075
+micheldorf in karnten||54008,35207
+assling||53511,35259
+thiersee||53366,34929
+mauer||53953,35278
+sticklberg||54383,34956
+klaffenegg||54378,34961
+klausner||53986,34937
+illitsch||53852,35360
+wasserburg||54045,34647
+loitzenberg||54042,34648
+kreuzstetten||54576,34561
