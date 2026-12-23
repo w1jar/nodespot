@@ -13,7 +13,7 @@ Goal: download one file from a working node, re-image the SD card, install **nod
 | **nodespot** config file | `/etc/nodespot/nodespot.conf` | `nodespot/nodespot.conf` | Always. The web port (`listen` in `[server]`) is not restored: the node keeps its own. |
 | Node config | `/etc/nodespot/node.json` | `node/node.json` | When present. Station (callsign, radio, IDs, active mode) and the settings of every mode. The remembered targets (`tune.json`) and the remembered BrandMeister static timeslots (`bmstatics.json`, relearned from BrandMeister at the next duplex login) are not part of the backup. Mode passwords are left out unless the person creating the backup asks for them (`parts.secrets`). The MMDVM modem settings (`station.radio.mmdvm`) are included; a restore always sets their `txHold`, so the hat only listens until you press Save in Settings > Radio. |
 | K4H818 settings | `/etc/nodespot/k4h818.json` | not included | Not in backups. It only records what the node last programmed into the K4H818 (experimental). The settings themselves are in `node.json` (`station.radio.k4h818`), so a restored node programs the module again when it starts, or from the radio settings. |
-| SA818 settings | `/etc/nodespot/sa818.json` | `node/sa818.json` | When present. The SA818 keeps its channel in its own memory, which cannot be read back; this file is the only copy. |
+| SA818 settings | `/etc/nodespot/sa818.json` | `node/sa818.json` | When present: what the module was last programmed with (its memory cannot be read back). The restore preview shows it. The channel itself is in the station settings (`node.json`). |
 | Update channel | suite in `/etc/apt/sources.list.d/nodespot.list` | manifest `channel` | Recorded and shown in the preview; not changed by a restore. |
 
 **Not included** (listed on the restore page as "set up separately"): network and WiFi, hostname, timezone, SSH keys and OS user accounts, other software, firewall rules other than **nodespot**'s own.
@@ -76,8 +76,8 @@ Settings, Maintenance, Backup and restore. The request body is `{"secrets": true
 2. **Preview** (the helper runs the restore as a dry run first). The page shows the backup (hostname, date, **nodespot** version, callsign), this node, the account after the restore, the number of favorites and schedules, the modes that will be set up, the SA818 channel (bandwidth, RX and TX frequency, tones, squelch), which parts are present, warnings and the "set up separately" checklist.
    - Warning codes: `os_release`, `arch`, `skipped_files`, `no_secrets` (the backup has no passwords), `missing_secrets` (modes restored without their password, see below), `no_node` (the backup has no node config).
 3. **Apply** (helper `backup-restore`; the request body is `{"code": "..."}`, the setup code on a fresh install):
-   1. **Restore node settings.** A blank password in the backup is filled from this node's current config. A mode that still lacks a required password keeps its other settings, is named in `missingSecrets` and reports the password missing (it does not start until it is entered); if it was the active mode, the node starts with no active mode. The result is validated before it is written (0600, owned by `nodespot-node`).
-   2. **Restore SA818 settings** (0600, owned by `nodespot-node`).
+   1. **Restore SA818 settings** (when the backup has them): this node's `sa818.json` is removed and the backup's is not written. It says what the module of the backed-up node was programmed with, not what this node's module has; with a matching file the node would not program the module.
+   2. **Restore node settings.** A blank password in the backup is filled from this node's current config. A mode that still lacks a required password keeps its other settings, is named in `missingSecrets` and reports the password missing (it does not start until it is entered); if it was the active mode, the node starts with no active mode. The result is validated before it is written (0600, owned by `nodespot-node`).
    3. **Restore nodespot.conf**, keeping this node's `listen` port.
    4. **Restart the node** (`systemctl restart nodespot-node`).
    5. The server stages `nodespot.db.restore` (and `qso.db.restore`, when the backup has a QSO log) and restarts itself; on start it swaps the database in (the previous one is kept as `nodespot.db.pre-restore`) and runs migrations forward, then merges the QSO log (below).
@@ -101,7 +101,7 @@ At the first start of 1.4.8 the QSOs in the `qsos` table of `nodespot.db` are co
 ## Hardware notes
 
 - The node keeps its node numbers and passwords, so the old SD card must not be running at the same time (registration would flap between the two).
-- The restored SA818 settings are programmed into the module when the node starts after the restore; the radio tune page can program it again.
+- The channel in the restored station settings is programmed into the SA818 when the node starts after the restore; the radio tune page can program it again.
 
 ## Security
 

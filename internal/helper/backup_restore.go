@@ -135,8 +135,9 @@ func (o *Ops) planNode(rs *restoreSet, res *RestoreResult) ([]byte, error) {
 }
 
 // BackupRestore validates the archive read from in completely, then (unless
-// req.DryRun) writes the node config, the SA818 settings and nodespot.conf and
-// restarts the node. Errors before the first change are returned as errors;
+// req.DryRun) writes the node config and nodespot.conf, clears the record of what
+// the SA818 was programmed with (so the node programs it) and restarts the
+// node. Errors before the first change are returned as errors;
 // failures while applying are reported in the result.
 func (o *Ops) BackupRestore(ctx context.Context, req *RestoreRequest, in io.Reader) (RestoreResult, error) {
 	if req == nil {
@@ -186,6 +187,21 @@ func (o *Ops) BackupRestore(ctx context.Context, req *RestoreRequest, in io.Read
 		return err == nil
 	}
 	nuid, ngid := lookupIDs(o.nodeUser(), o.nodeUser(), "root")
+	if sa != nil {
+		// The file records what the module of the backup's node was programmed
+		// with, not what this node's module has. Written here, it would match
+		// the restored station settings and the node would skip programming,
+		// leaving the module on whatever frequency it was on. Without a file
+		// the node programs the restored channel (node.json) when it starts.
+		// This comes first, so a failure leaves the node as it was.
+		err := os.Remove(o.sa818State())
+		if errors.Is(err, os.ErrNotExist) {
+			err = nil
+		}
+		if !step("Restore SA818 settings", err, "the node programs the SA818 when it starts") {
+			return res, nil
+		}
+	}
 	if nodeData != nil {
 		detail := "modes: " + strings.Join(res.Modes, ", ")
 		if len(res.Modes) == 0 {
@@ -195,11 +211,6 @@ func (o *Ops) BackupRestore(ctx context.Context, req *RestoreRequest, in io.Read
 			detail += "; enter the password again (none in the backup): " + strings.Join(res.MissingSecrets, ", ")
 		}
 		if !step("Restore node settings", writeFileAt(o.nodeConfig(), nodeData, nuid, ngid, 0o600), detail) {
-			return res, nil
-		}
-	}
-	if sa != nil {
-		if !step("Restore SA818 settings", writeFileAt(o.sa818State(), sa, nuid, ngid, 0o600), "") {
 			return res, nil
 		}
 	}
