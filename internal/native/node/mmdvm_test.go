@@ -2,6 +2,7 @@ package node
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -104,7 +105,7 @@ func TestMMDVMConfigValidate(t *testing.T) {
 	}{
 		{"defaults", MMDVMConfig{}, ""},
 		{"all set", MMDVMConfig{Device: "/dev/ttyAMA0", Baud: 115200, RXFreqHz: 441000000, TXFreqHz: 446000000,
-			RXOffsetHz: -500, TXOffsetHz: 500, RFPower: ip(100), ColorCode: ip(15), ResetGPIO: ip(0)}, ""},
+			DMRRXOffsetHz: ip(-500), TXOffsetHz: 500, RFPower: ip(100), ColorCode: ip(15), ResetGPIO: ip(0)}, ""},
 		{"relative device", MMDVMConfig{Device: "serial0"}, "serial port"},
 		{"device outside /dev", MMDVMConfig{Device: "/etc/passwd"}, "serial port"},
 		{"device with dots", MMDVMConfig{Device: "/dev/../etc/passwd"}, "serial port"},
@@ -117,7 +118,7 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"banned 70 cm", MMDVMConfig{RXFreqHz: 436000000}, "bans"},
 		{"banned 2 m", MMDVMConfig{RXFreqHz: 145900000, Duplex: bp(false)}, "bans"},
 		{"gap", MMDVMConfig{RXFreqHz: 300000000, Duplex: bp(false)}, "none of the bands"},
-		{"offset pushes into the ban", MMDVMConfig{RXFreqHz: 434950000, RXOffsetHz: 100000}, "bans"},
+		{"offset pushes into the ban", MMDVMConfig{RXFreqHz: 434950000, DMRRXOffsetHz: ip(100000)}, "bans"},
 		{"tx default is rx", MMDVMConfig{RXFreqHz: 441000000, TXOffsetHz: -100000}, ""},
 		{"power", MMDVMConfig{RFPower: ip(101)}, "RF power"},
 		{"color code", MMDVMConfig{ColorCode: ip(16)}, "color code"},
@@ -441,38 +442,82 @@ func TestMMDVMHatResolved(t *testing.T) {
 	}
 }
 
-// Each hat mode has its own receive offset, falls back to the shared one when
-// it is unset, and keeps an explicit 0. Transmit is not changed.
+// Each hat mode has its own receive offset, 0 when it is unset. Transmit is
+// not changed.
 func TestMMDVMHatRXOffsets(t *testing.T) {
 	const f = 441000000
-	all := MMDVMConfig{RXFreqHz: f, RXOffsetHz: 150, TXOffsetHz: -50,
-		DMRRXOffsetHz: ip(200), YSFRXOffsetHz: ip(300), NXDNRXOffsetHz: ip(500), P25RXOffsetHz: ip(0)}
-	for hat, own := range map[string]uint32{"": 200, HatDMR: 200, HatYSF: 300, HatNXDN: 500, HatP25: 0} {
-		m, shared := all, MMDVMConfig{RXFreqHz: f, RXOffsetHz: 150, TXOffsetHz: -50, HatMode: hat}
+	all := MMDVMConfig{RXFreqHz: f, TXOffsetHz: -50,
+		DMRRXOffsetHz: ip(200), YSFRXOffsetHz: ip(300), NXDNRXOffsetHz: ip(500), P25RXOffsetHz: ip(-100)}
+	for hat, own := range map[string]int{"": 200, HatDMR: 200, HatYSF: 300, HatNXDN: 500, HatP25: -100} {
+		m, unset := all, MMDVMConfig{RXFreqHz: f, TXOffsetHz: -50, HatMode: hat}
 		m.HatMode = hat
-		if rx, tx, ok := m.Resolved().ModemFreq(); rx != f+own || tx != f-50 || !ok {
+		if rx, tx, ok := m.Resolved().ModemFreq(); int(rx) != f+own || tx != f-50 || !ok {
 			t.Errorf("%q, own offset: ModemFreq = %d, %d, %v; want %d, %d", hat, rx, tx, ok, f+own, f-50)
 		}
-		if rx, tx, ok := shared.Resolved().ModemFreq(); rx != f+150 || tx != f-50 || !ok {
-			t.Errorf("%q, unset: ModemFreq = %d, %d, %v; want %d, %d", hat, rx, tx, ok, f+150, f-50)
+		if rx, tx, ok := unset.Resolved().ModemFreq(); rx != f || tx != f-50 || !ok {
+			t.Errorf("%q, unset: ModemFreq = %d, %d, %v; want %d, %d", hat, rx, tx, ok, f, f-50)
 		}
-	}
-	var c MMDVMConfig
-	if err := json.Unmarshal([]byte(`{"dmrRxOffsetHz":0,"ysfRxOffsetHz":0,"nxdnRxOffsetHz":0,"p25RxOffsetHz":0}`), &c); err != nil ||
-		c.DMRRXOffsetHz == nil || c.YSFRXOffsetHz == nil || c.NXDNRXOffsetHz == nil || c.P25RXOffsetHz == nil {
-		t.Errorf("offsets of 0 from JSON: %v %+v", err, c)
 	}
 }
 
-// An offset measured in DMR is saved where DMR reads it.
-func TestSetDMRRXOffset(t *testing.T) {
-	m := MMDVMConfig{RXOffsetHz: 100}
-	if old := m.SetDMRRXOffset(300); old != 100 || m.RXOffsetHz != 300 || m.DMRRXOffsetHz != nil {
-		t.Errorf("no DMR offset: old %d, %+v", old, m)
+// The one receive offset older versions had for every mode was measured in
+// DMR: it becomes DMR's, unless DMR has its own, and is not written again.
+func TestMMDVMOldRXOffset(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		dmr  int
+		has  bool
+		nxdn int
+	}{
+		{`{"rxOffsetHz":150}`, 150, true, 0},
+		{`{"rxOffsetHz":150,"dmrRxOffsetHz":-20}`, -20, true, 0},
+		{`{"rxOffsetHz":150,"dmrRxOffsetHz":0}`, 0, true, 0},
+		{`{"rxOffsetHz":150,"nxdnRxOffsetHz":500}`, 150, true, 500},
+		{`{"rxOffsetHz":0}`, 0, false, 0},
+		{`{}`, 0, false, 0},
+	} {
+		var m MMDVMConfig
+		if err := json.Unmarshal([]byte(c.in), &m); err != nil {
+			t.Fatal(err)
+		}
+		r := m.Resolved()
+		if r.DMRRXOffsetHz != c.dmr || (m.DMRRXOffsetHz != nil) != c.has || r.NXDNRXOffsetHz != c.nxdn || r.YSFRXOffsetHz != 0 || r.P25RXOffsetHz != 0 {
+			t.Errorf("%s: %+v", c.in, r)
+		}
+		b, err := json.Marshal(m)
+		if err != nil || strings.Contains(string(b), `"rxOffsetHz"`) {
+			t.Errorf("%s: written as %s, %v", c.in, b, err)
+		}
+		var again MMDVMConfig
+		if err := json.Unmarshal(b, &again); err != nil || !reflect.DeepEqual(again, m) {
+			t.Errorf("%s: read back %+v, %v", c.in, again, err)
+		}
 	}
-	m = MMDVMConfig{RXOffsetHz: 100, DMRRXOffsetHz: ip(-20)}
-	if old := m.SetDMRRXOffset(300); old != -20 || m.RXOffsetHz != 100 || *m.DMRRXOffsetHz != 300 {
-		t.Errorf("DMR offset: old %d, shared %d, dmr %d", old, m.RXOffsetHz, *m.DMRRXOffsetHz)
+}
+
+// A measured offset is saved for the mode it was measured in.
+func TestSetRXOffset(t *testing.T) {
+	for _, hat := range HatModes {
+		m := MMDVMConfig{HatMode: HatDMR}
+		for i, want := range []int{0, 300} {
+			if old, err := m.SetRXOffset(hat, 300+i); err != nil || old != want {
+				t.Errorf("%s: old %d, %v; want %d", hat, old, err, want)
+			}
+		}
+		for _, other := range HatModes {
+			m.HatMode = other
+			want := 0
+			if other == hat {
+				want = 301
+			}
+			if got := m.Resolved().RXOffset(); got != want {
+				t.Errorf("%s saved: %s has %d, want %d", hat, other, got, want)
+			}
+		}
+	}
+	var m MMDVMConfig
+	if _, err := m.SetRXOffset("dstar", 300); err == nil {
+		t.Error("an offset for an unknown mode was taken")
 	}
 }
 

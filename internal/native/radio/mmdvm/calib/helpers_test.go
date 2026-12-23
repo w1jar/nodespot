@@ -138,9 +138,9 @@ func writeConfig(t *testing.T, mut func(*node.Config)) string {
 		t.Fatal(err)
 	}
 	c.Station.Radio.Preset = "mmdvm"
-	cc, pw := 3, 40
+	cc, pw, off := 3, 40, 100
 	c.Station.Radio.MMDVM = &node.MMDVMConfig{Device: "/dev/ttyAMA0", Baud: 115200, RXFreqHz: baseRX, TXFreqHz: baseRX + 100_000,
-		RXOffsetHz: 100, TXOffsetHz: -50, ColorCode: &cc, RFPower: &pw}
+		DMRRXOffsetHz: &off, TXOffsetHz: -50, ColorCode: &cc, RFPower: &pw}
 	if mut != nil {
 		mut(c)
 	}

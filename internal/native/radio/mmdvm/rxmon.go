@@ -12,17 +12,19 @@ type RXEventKind int
 
 // The kinds of [RXEvent].
 const (
-	// RXBurst is one received DMR_DATA burst. Voice is true for a voice
-	// burst (three AMBE frames), and FECErrors then counts the bit errors
-	// the FEC corrected in them.
+	// RXBurst is one received air frame that decoded: a DMR burst, or a
+	// YSF, NXDN or P25 frame (an LDU). Voice is true for one with voice:
+	// FECErrors then counts the bit errors the voice FEC corrected in it,
+	// of the FECBits bits it protects.
 	RXBurst RXEventKind = iota + 1
-	// RXLost is a DMR_LOST: the modem lost the signal.
+	// RXLost is a DMR_LOST (YSF_LOST, NXDN_LOST, P25_LOST): the modem lost
+	// the signal.
 	RXLost
 	// RXCallStart is the first decoded call header (or late-entry LC) of a
 	// call: Src, Dst and Private are set.
 	RXCallStart
 	// RXCallEnd is the end of the call the driver was tracking, whatever
-	// the cause (terminator, DMR_LOST, silence, a different call).
+	// the cause (terminator, lost signal, silence, a different call).
 	RXCallEnd
 )
 
@@ -33,8 +35,21 @@ type RXEvent struct {
 	Time      time.Time
 	Voice     bool
 	FECErrors int
+	FECBits   int
 	Src, Dst  uint32
 	Private   bool
+}
+
+// ambeFECBits is how many bits of an AMBE+2 frame its FEC protects: the
+// 24-bit and 23-bit Golay codes.
+const ambeFECBits = 24 + 23
+
+// voiceBits is the bits the FEC protects in a DMR burst.
+func voiceBits(voice bool) int {
+	if voice {
+		return 3 * ambeFECBits
+	}
+	return 0
 }
 
 // monitor passes e to the monitor, if any. rxMu must be held.
@@ -55,7 +70,7 @@ type retuneReq struct {
 
 // Retune sends a new SET_FREQ (and SET_CONFIG, which programs it) to the open modem without reopening it. It is
 // for receive-only drivers (Settings.RXOnly); the RF power stays 0 whatever
-// f says. The modem goes idle, takes the frequency and returns to DMR mode,
+// f says. The modem goes idle, takes the frequency and returns to its mode,
 // so the transceiver is reprogrammed in a mode it expects. A frequency the
 // modem NAKs is returned as an error, the driver stays up, and the earlier
 // frequency is kept for the next open. Retune waits for the modem to

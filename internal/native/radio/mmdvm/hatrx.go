@@ -31,6 +31,7 @@ func (d *Driver) onHatRX(f Frame) {
 	d.hatSilenceLocked(o)
 	switch f.Cmd {
 	case lostCmd:
+		d.monitor(RXEvent{Kind: RXLost, Slot: d.slotNumber(1), Time: now})
 		d.hat.rx(nil, true, o)
 	case dataCmd:
 		fr, ok := hatRXFrame(f.Cmd, f.Payload)
@@ -216,10 +217,14 @@ func (o hatRX) voice(data []byte) {
 	if !r.active {
 		return
 	}
-	d.monitor(RXEvent{Kind: RXBurst, Slot: d.slotNumber(1), Time: o.now, Voice: true})
 	d.sinkVoice(network.VoiceFrame{Call: r.call, Seq: r.seq, Codec: d.hat.codec(),
 		Data: append([]byte(nil), data...)})
 	r.seq++
+}
+
+func (o hatRX) heard(errs, bits int) {
+	o.d.monitor(RXEvent{Kind: RXBurst, Slot: o.d.slotNumber(1), Time: o.now,
+		Voice: bits > 0, FECErrors: errs, FECBits: bits})
 }
 
 func (o hatRX) command(r wiresx.Request) {

@@ -102,12 +102,14 @@ func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
 	}
 	switch duid {
 	case p25air.DUIDHDU, p25air.DUIDTDU, p25air.DUIDTDULC:
+		o.heard(0, 0)
 		p.finish(o)
 	case p25air.DUIDLDU1, p25air.DUIDLDU2:
 		l, ok := p25air.DecodeLDU(data)
 		if !ok {
 			return
 		}
+		o.heard(l.VoiceErrs, p25VoiceBits)
 		defer func() { // after a call it starts has reset the counts
 			p.ldus++
 			p.errs += l.VoiceErrs
@@ -149,6 +151,7 @@ func (p *p25Hat) rxControl(cmd byte, data []byte, o hatOut) {
 	if duid, ok := p.duid(data); ok {
 		switch duid {
 		case p25air.DUIDHDU, p25air.DUIDTDU, p25air.DUIDTDULC:
+			o.heard(0, 0)
 			p.finish(o)
 		}
 	}

@@ -96,10 +96,6 @@
       <input id="rt-mm-tx" class="input tabular-nums" type="number" inputmode="decimal" min="100" max="1000" step="0.0001" bind:value={mf.txMHz} />
     </div>
     <div>
-      <label class="label" for="rt-mm-rxoff">Receive offset (Hz)</label>
-      <input id="rt-mm-rxoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.rxOffsetHz} placeholder="0" />
-    </div>
-    <div>
       <label class="label" for="rt-mm-txoff">Transmit offset (Hz)</label>
       <input id="rt-mm-txoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.txOffsetHz} placeholder="0" />
     </div>
@@ -141,8 +137,8 @@
     {/if}
     <div>
       <label class="label" for="rt-mm-hatoff">{hat.label} receive offset (Hz)</label>
-      <input id="rt-mm-hatoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf[hat.offset]} placeholder={String(mf.rxOffsetHz || 0)} data-testid="mm-hat-offset" />
-      <p class="mt-1 text-xs text-muted">Used in {hat.label} only. Empty uses the receive offset above.</p>
+      <input id="rt-mm-hatoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf[hat.offset]} placeholder="0" data-testid="mm-hat-offset" />
+      <p class="mt-1 text-xs text-muted">Used in {hat.label} only: each hat mode has its own. The receive tuner finds it.</p>
     </div>
   </div>
   <p class="text-xs text-muted">The radio volume is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>

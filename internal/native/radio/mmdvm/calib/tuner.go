@@ -12,6 +12,7 @@ import (
 // session, searches, and can search again. It is node.RXTuner.
 type Tuner struct {
 	s    *Session
+	hat  string
 	o    AutoOptions
 	wait time.Duration
 
@@ -28,11 +29,13 @@ type Tuner struct {
 
 var _ node.RXTuner = (*Tuner)(nil)
 
-// NewTuner opens s in the background (waiting up to wait for the modem)
+// NewTuner tunes the hat mode hat (node.HatDMR and so on), which s must be
+// set up for. It opens s in the background (waiting up to wait for the modem)
 // and starts a search with o. Close ends it and closes s.
-func NewTuner(s *Session, o AutoOptions, wait time.Duration) *Tuner {
+func NewTuner(s *Session, hat string, o AutoOptions, wait time.Duration) *Tuner {
+	o.defaults()
 	ctx, cancel := context.WithCancel(context.Background())
-	t := &Tuner{s: s, o: o, wait: wait, ctx: ctx, cancel: cancel, opening: true}
+	t := &Tuner{s: s, hat: hat, o: o, wait: wait, ctx: ctx, cancel: cancel, opening: true}
 	t.wg.Add(1)
 	go func() {
 		defer t.wg.Done()
@@ -73,6 +76,12 @@ func (t *Tuner) Again() {
 
 // Status is the search's state.
 func (t *Tuner) Status() node.RXTune {
+	st := t.status()
+	st.Mode, st.SpanHz = t.hat, t.o.Span
+	return st
+}
+
+func (t *Tuner) status() node.RXTune {
 	t.mu.Lock()
 	opening, openErr, a := t.opening, t.openErr, t.auto
 	t.mu.Unlock()

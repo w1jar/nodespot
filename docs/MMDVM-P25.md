@@ -30,10 +30,11 @@ P25 needs the radio and the hat close to the same frequency. A radio a few
 hundred Hz off may light nothing in nodespot although it hears the hat well.
 On the radio above, the P25 transmit carrier was about 500 Hz high, while its
 YSF was not. What worked: `P25 TX offset` at -500 Hz in the radio (Settings,
-Advanced in that firmware) and the hat's usual RX offset (150 Hz on that hat)
-in nodespot. If the radio has no such setting, set **P25 receive offset
-(Hz)** (`p25RxOffsetHz`) in nodespot instead, by the same amount the other way
-(650 there); not both. It is used in P25 only.
+Advanced in that firmware) and a receive offset of 150 Hz in nodespot. Without
+that radio setting, **P25 receive offset (Hz)** (`p25RxOffsetHz`) does the same
+alone, by the same amount the other way (650 there). It is used in P25 only.
+With the hat mode saved as P25, the receive tuner (Settings > Station > Radio)
+finds it, from -1000 to +1000 Hz; the radio must use the hat's NAC.
 
 The `nodespot-node` log tells what happens to a transmission that shows no
 call:
@@ -235,8 +236,9 @@ a spectrum display or service monitor. Use the placeholder NAC 659 and unit
    try again; if that works, the NID layout is right but the NAC differs, and if
    it does not, suspect the NID (BCH, parity) or the sync word. Then try NAC 1 on
    the radio with the node at 659: it must be ignored.
-3. **RX offset.** Sweep the offset in steps while keying every few seconds and
-   record the range where LDU1 decodes (NID ok, link control ok). Use the centre.
+3. **RX offset.** Run the receive tuner in P25 with the radio keyed, save its
+   suggestion and record the good range. Check that LDU1 then decodes (NID ok,
+   link control ok).
 4. **Deviation.** Receive with the radio's normal setting, then check the
    modulation with a monitor. P25 Phase 1 is C4FM at fixed deviation, so a
    decode failure at a good offset points to the modem's input level, not a mode

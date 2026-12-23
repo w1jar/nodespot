@@ -26,7 +26,7 @@ test('defaults round-trip to an empty config', () => {
 
 test('settings round-trip, frequencies in MHz', () => {
   const c = { device: '/dev/ttyAMA0', baud: 460800, duplex: false, rxFreqHz: 441456789, txFreqHz: 441456789,
-    rxOffsetHz: -250, txOffsetHz: 300, rfPower: 0, colorCode: 0, resetGpio: 0 };
+    dmrRxOffsetHz: -250, txOffsetHz: 300, rfPower: 0, colorCode: 0, resetGpio: 0 };
   const f = mmdvmForm(c);
   assert.equal(f.rxMHz, 441.456789);
   assert.equal(mmdvmError(f), '');
@@ -68,7 +68,7 @@ test('validation', () => {
   const bad: [Partial<ReturnType<typeof mmdvmForm>>, string][] = [
     [{ device: 'serial0' }, 'serial port'], [{ device: '/dev/../etc/passwd' }, 'serial port'], [{ device: '/dev/..' }, 'serial port'],
     [{ baud: 9600 }, 'baud'], [{ rxMHz: 50 }, 'receive frequency'], [{ rxMHz: 441, txMHz: 436 }, 'bans'], [{ rxMHz: 146 }, 'bans'], [{ rxMHz: 160, duplex: false, txMHz: 160 }, 'none of the bands'], [{ rxMHz: 146.5 }, 'only UHF'], [{ txMHz: 2000 }, 'transmit frequency'],
-    [{ txOffsetHz: 200000 }, 'transmit offset'], [{ rxOffsetHz: 1.5 }, 'receive offset'], [{ rfPower: 101 }, 'RF power'],
+    [{ txOffsetHz: 200000 }, 'transmit offset'], [{ dmrRxOffsetHz: 1.5 }, 'DMR receive offset'], [{ rfPower: 101 }, 'RF power'],
     [{ colorCode: 16 }, 'color code'], [{ resetGpio: -1 }, 'reset GPIO'],
   ];
   for (const [o, want] of bad) assert.match(mmdvmError({ ...ok, ...o }), new RegExp(want), JSON.stringify(o));
@@ -113,9 +113,9 @@ test('frequency rules mirror the modem firmware', () => {
 });
 
 test('offsets count and transmit defaults to receive', () => {
-  const f = { ...mmdvmForm(undefined), rxMHz: 438.0001, rxOffsetHz: -200 };
+  const f = { ...mmdvmForm(undefined), rxMHz: 438.0001, dmrRxOffsetHz: -200 };
   assert.match(mmdvmError(f), /bans/);
-  assert.equal(mmdvmError({ ...f, rxOffsetHz: '' }), '');
+  assert.equal(mmdvmError({ ...f, dmrRxOffsetHz: '' }), '');
   assert.equal(mmdvmError({ ...mmdvmForm(undefined), rxMHz: '', txMHz: 436 }), '');
 });
 
@@ -167,8 +167,8 @@ test('the P25 NAC is typed in hex and saved as a number', () => {
   for (const v of ['XYZ', '1000', '0x1', '-1']) assert.equal(mmdvmError({ ...f, p25Nac: v }), 'The P25 NAC must be hex, 000 to FFF', v);
 });
 
-test('hat mode receive offsets: each only in its mode, empty uses the receive offset, 0 is kept', () => {
-  const c = { hatMode: 'nxdn', rxFreqHz: 441e6, rxOffsetHz: 150, dmrRxOffsetHz: 200, ysfRxOffsetHz: 300, nxdnRxOffsetHz: 500, p25RxOffsetHz: -400 };
+test('hat mode receive offsets: each only in its mode, empty is 0', () => {
+  const c = { hatMode: 'nxdn', rxFreqHz: 441e6, dmrRxOffsetHz: 200, ysfRxOffsetHz: 300, nxdnRxOffsetHz: 500, p25RxOffsetHz: -400 };
   const f = mmdvmForm(c);
   assert.equal(mmdvmError(f), '');
   assert.deepEqual(mmdvmConfig(f), c);
@@ -176,7 +176,7 @@ test('hat mode receive offsets: each only in its mode, empty uses the receive of
     const key = hatModeOf(hatMode).offset;
     const g = { ...f, hatMode };
     assert.equal(mmdvmModemFreq(g)!.rx, 441e6 + off, hatMode);
-    assert.equal(mmdvmModemFreq({ ...g, [key]: '' })!.rx, 441000150, hatMode);
+    assert.equal(mmdvmModemFreq({ ...g, [key]: '' })!.rx, 441e6, hatMode);
     assert.equal(mmdvmModemFreq({ ...g, [key]: 0 })!.rx, 441e6, hatMode);
     assert.equal(mmdvmConfig({ ...g, [key]: 0 })[key], 0, hatMode);
     assert.equal(key in mmdvmConfig({ ...g, [key]: '' }), false, hatMode);

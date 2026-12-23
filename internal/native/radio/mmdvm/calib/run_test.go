@@ -48,18 +48,13 @@ func (r *runRig) run(t *testing.T) int {
 	return calib.Run(ctx, r.opts)
 }
 
-// Calibration measures DMR and starts from the offset DMR uses, whatever mode
-// the hat is set to and whatever offset that mode has.
-func TestRunUsesDMROffset(t *testing.T) {
-	for _, dmr := range []*int{nil, new(int)} {
-		want := 100 // the shared offset
-		if dmr != nil {
-			*dmr, want = -70, -70
-		}
-		nxdn := 500
+// Calibration measures the mode the hat is set to and starts from its offset.
+func TestRunUsesHatModeOffset(t *testing.T) {
+	for hat, want := range map[string]int{node.HatDMR: 100, node.HatYSF: 0, node.HatNXDN: 500, node.HatP25: -70} {
+		nxdn, p25 := 500, -70
 		r := newRun(t, func(c *node.Config) {
 			m := c.Station.Radio.MMDVM
-			m.HatMode, m.NXDNRXOffsetHz, m.DMRRXOffsetHz = node.HatNXDN, &nxdn, dmr
+			m.HatMode, m.NXDNRXOffsetHz, m.P25RXOffsetHz = hat, &nxdn, &p25
 		})
 		var got node.MMDVMSettings
 		settings := r.opts.Settings
@@ -67,8 +62,8 @@ func TestRunUsesDMROffset(t *testing.T) {
 		r.opts.Yes, r.opts.In = true, strings.NewReader("q")
 		r.run(t)
 		rx, _, _ := got.ModemFreq()
-		if got.HatMode != node.HatDMR || int64(rx) != int64(got.RXFreqHz)+int64(want) || got.RXFreqHz == 0 {
-			t.Errorf("hat %q, receive %d; want dmr, %d%+d", got.HatMode, rx, got.RXFreqHz, want)
+		if got.HatMode != hat || int64(rx) != int64(got.RXFreqHz)+int64(want) || got.RXFreqHz == 0 {
+			t.Errorf("hat %q, receive %d; want %s, %d%+d", got.HatMode, rx, hat, got.RXFreqHz, want)
 		}
 	}
 }
@@ -244,7 +239,7 @@ func TestRunHardStop(t *testing.T) {
 	noTX(t, r.m)
 }
 
-// A whole sweep with -yes, and the saved config: only rxOffsetHz changes,
+// A whole sweep with -yes, and the saved config: only DMR's offset changes,
 // mode and owner stay.
 func TestRunSweepSavesCenter(t *testing.T) {
 	r := newRun(t, nil)
@@ -271,7 +266,7 @@ func TestRunSweepSavesCenter(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, r.out.String())
 	}
 	out := r.out.String()
-	for _, s := range []string{"[1/9] key up for about 3 s now (offset -900 Hz)", "suggested receive offset: ", "saved receive offset: +100 Hz -> "} {
+	for _, s := range []string{"[1/9] key up for about 3 s now (offset -900 Hz)", "suggested DMR receive offset: ", "saved DMR receive offset: +100 Hz -> "} {
 		if !strings.Contains(out, s) {
 			t.Errorf("output lacks %q:\n%s", s, out)
 		}
@@ -280,16 +275,16 @@ func TestRunSweepSavesCenter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := after.Station.Radio.MMDVM.RXOffsetHz
+	got := *after.Station.Radio.MMDVM.DMRRXOffsetHz
 	if got < 175 || got > 425 {
 		t.Errorf("saved %d, want about 300", got)
 	}
 	// Everything else is as it was.
-	after.Station.Radio.MMDVM.RXOffsetHz = 100
+	*after.Station.Radio.MMDVM.DMRRXOffsetHz = 100
 	a, _ := json.Marshal(after)
 	b, _ := json.Marshal(before)
 	if string(a) != string(b) {
-		t.Errorf("config changed beyond rxOffsetHz:\n%s\n%s", a, b)
+		t.Errorf("config changed beyond the offset:\n%s\n%s", a, b)
 	}
 	st, _ := os.Stat(r.cfg)
 	if st.Mode().Perm() != 0o640 {
@@ -322,7 +317,7 @@ func TestRunSweepAsksBeforeSaving(t *testing.T) {
 	if code := r.run(t); code != 0 {
 		t.Fatalf("exit %d: %s", code, r.out.String())
 	}
-	if !strings.Contains(r.out.String(), "Save receive offset ") || !strings.Contains(r.out.String(), "not saved.") {
+	if !strings.Contains(r.out.String(), "Save DMR receive offset ") || !strings.Contains(r.out.String(), "not saved.") {
 		t.Errorf("output %s", r.out.String())
 	}
 	if readFile(t, r.cfg) != before {
@@ -353,14 +348,14 @@ func TestRunSweepSoftStop(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, r.out.String())
 	}
 	o := r.out.String()
-	if !strings.Contains(o, "sweep ended early with 5 of 9 steps") || !strings.Contains(o, "suggested receive offset") {
+	if !strings.Contains(o, "sweep ended early with 5 of 9 steps") || !strings.Contains(o, "suggested DMR receive offset") {
 		t.Errorf("output %s", o)
 	}
 }
 
 func TestSaveOffset(t *testing.T) {
 	p := writeConfig(t, nil)
-	old, err := calib.SaveOffset(p, -250)
+	old, err := calib.SaveOffset(p, node.HatDMR, -250)
 	if err != nil || old != 100 {
 		t.Fatalf("old %d err %v", old, err)
 	}
@@ -369,12 +364,22 @@ func TestSaveOffset(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := c.Station.Radio.MMDVM
-	if m.RXOffsetHz != -250 || m.TXOffsetHz != -50 || m.Device != "/dev/ttyAMA0" || *m.ColorCode != 3 || *m.RFPower != 40 || m.RXFreqHz != baseRX {
+	if *m.DMRRXOffsetHz != -250 || m.YSFRXOffsetHz != nil || m.TXOffsetHz != -50 || m.Device != "/dev/ttyAMA0" || *m.ColorCode != 3 || *m.RFPower != 40 || m.RXFreqHz != baseRX {
 		t.Errorf("%+v", m)
+	}
+	// Another mode's goes in its own place.
+	if old, err := calib.SaveOffset(p, node.HatNXDN, 650); err != nil || old != 0 {
+		t.Fatalf("nxdn: old %d err %v", old, err)
+	}
+	if c, err = node.LoadConfig(p); err != nil {
+		t.Fatal(err)
+	}
+	if m := c.Station.Radio.MMDVM; *m.NXDNRXOffsetHz != 650 || *m.DMRRXOffsetHz != -250 || m.P25RXOffsetHz != nil {
+		t.Errorf("nxdn: %+v", m)
 	}
 	// Out of range is refused by the node's validation and nothing changes.
 	before := readFile(t, p)
-	if _, err := calib.SaveOffset(p, 200_000); err == nil {
+	if _, err := calib.SaveOffset(p, node.HatDMR, 200_000); err == nil {
 		t.Error("an offset beyond the limit was saved")
 	}
 	if readFile(t, p) != before {

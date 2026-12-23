@@ -32,11 +32,10 @@ the hat's receive (COS) LED stays dark, and the node hears nothing. The LED
 lights on the NXDN sync word, before the RAN matters.
 
 **NXDN receive offset (Hz)**, next to **NXDN RAN** (`nxdnRxOffsetHz`), is used
-instead of **Receive offset** while the hat runs NXDN; every hat mode has one
-(see "Receive offset per mode" in [MMDVM.md](MMDVM.md)). The receive tuner and
-`nodespot-node calibrate` measure DMR only, so find this one by hand: change it
-in 100 Hz steps, key the radio at each, and use the middle of the range that
-works. First on-air result (2026-12-22, one DM-32UV on Open25-DM32): nothing
+while the hat runs NXDN; every hat mode has its own (see "Receive offset per
+mode" in [MMDVM.md](MMDVM.md)). With the hat mode saved as NXDN, the receive
+tuner (Settings > Station > Radio) finds it, from -1000 to +1000 Hz, and
+`nodespot-node calibrate` can look further. First on-air result (2026-12-22, one DM-32UV on Open25-DM32): nothing
 at +150 Hz, received at +500 Hz.
 
 ## What was built
@@ -179,9 +178,9 @@ Use placeholder IDs (unit 1997, group 2002) in shared logs.
 
 1. **Start-up.** Set `hatMode: "nxdn"`, a receive frequency and `nxdnRan: 1`. Start the node. Expected: no NAK on SET_CONFIG or
    SET_MODE, modem state NXDN.
-2. **RX offset.** Key the radio (RAN 1, a known unit ID) repeatedly and sweep
-   `nxdnRxOffsetHz` as in the YSF plan, noting where the voice call header decodes with a
-   correct source. Choose the centre of the range. Record the range width.
+2. **RX offset.** Run the receive tuner in NXDN with the radio keyed (RAN 1, a
+   known unit ID) and save its suggestion. Check that a call then decodes with a
+   correct source. Record the range width.
 3. **Rate and deviation.** The radio must be on 4800 / 6.25 kHz; the hat cannot
    decode 9600 / 12.5 kHz. With a service monitor, check the radio's deviation:
    ±1050 Hz at the outer symbols, ±350 Hz at the inner ones.
