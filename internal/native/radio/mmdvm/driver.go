@@ -903,7 +903,9 @@ func (d *Driver) dropTrailingSilenceLocked(i int) {
 // it are dropped, a duplex modem is told DMR_ABORT for the slot, and the
 // terminator follows at once, so the radios hear the call end and the
 // transmitter does not play out seconds of stale audio. The other slot is
-// not touched. It is used when the mode behind a call goes away mid-call.
+// not touched. It is used when the mode behind a call goes away, mid-call or
+// while a call that has ended is still queued. The hat modes have no abort
+// command: what the modem already holds plays out before the terminator.
 func (d *Driver) AbortSlot(slot int) error {
 	i, ok := d.slotIndex(slot)
 	if !ok {
@@ -911,6 +913,14 @@ func (d *Driver) AbortSlot(slot int) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.hat != nil {
+		had := d.hatCall != 0 || len(d.hq) > 0
+		d.hq, d.hatCall = nil, 0
+		if had && d.open {
+			d.queueHatLocked(d.hat.txEnd())
+		}
+		return nil
+	}
 	d.abortSlotLocked(i, "aborted")
 	d.poke()
 	return nil
@@ -923,6 +933,9 @@ func (d *Driver) abortSlotLocked(i int, reason string) {
 	var end []dmr.TXFrame
 	if t.tx != nil && !t.cut {
 		end = t.tx.End()
+	}
+	if last, ok := t.queuedEnd(); ok {
+		end = []dmr.TXFrame{{Burst: last}}
 	}
 	had := len(t.queue) > 0 || t.tx != nil
 	d.dropSlotLocked(i, reason)
@@ -938,6 +951,27 @@ func (d *Driver) abortSlotLocked(i int, reason string) {
 		d.lastOwn[i] = nil
 		d.queueLocked(i, nil, end)
 	}
+}
+
+// queuedEnd is the terminator still queued for the transmission the modem has
+// part of, when that one has already ended (EndTX, the TX timeout, or a newer
+// call queued behind it).
+func (t *txSlot) queuedEnd() (dmr.Burst, bool) {
+	if len(t.own) == 0 {
+		return dmr.Burst{}, false
+	}
+	st := t.own[0]
+	if st == nil || st.written == 0 || (st == t.stat && !t.cut) {
+		return dmr.Burst{}, false
+	}
+	k := 0
+	for k+1 < len(t.own) && t.own[k+1] == st {
+		k++
+	}
+	if t.meta[k].voice {
+		return dmr.Burst{}, false // the queue was full: it never got one
+	}
+	return t.queue[k], true
 }
 
 // dropSlotLocked logs the transmissions of slot i that have not finished

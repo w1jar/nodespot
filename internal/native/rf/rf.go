@@ -232,6 +232,12 @@ type slot struct {
 	txStart    time.Time
 	txFrames   int
 
+	// netQueued is set once a network call was put on the air: the radio may
+	// still be playing its queue after the call ended here (a held call's
+	// whole queue is written at once). Link then cuts it. The node's own
+	// calls (Announce, PrivateNotice) clear it: they are not cut.
+	netQueued bool
+
 	// annCall is the id of the node's own announcement on the air (see
 	// Announce), 0 when none: the slot is its until it ends.
 	annCall uint64
@@ -477,6 +483,7 @@ func (e *Endpoint) Link(slotN int, m mode.FrameMode) error {
 		}
 	}
 	e.endNet(s, now, false)
+	e.cutQueued(s)
 	e.unlinkLocked(s)
 	if !keepRF && !keepHang {
 		s.state, s.since = StateIdle, now
@@ -1075,6 +1082,7 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 		return
 	}
 	e.txAt = now
+	s.netQueued = true
 	s.state, s.since = StateNet, now
 	s.txStart, s.txFrames = now, 0
 	s.aired = true
@@ -1174,6 +1182,7 @@ type slotAborter interface{ AbortSlot(slot int) error }
 func (e *Endpoint) stopTX(s *slot, cut bool) {
 	var err error
 	if a, ok := e.r.(slotAborter); ok && cut {
+		s.netQueued = false
 		err = a.AbortSlot(s.n)
 	} else {
 		err = e.r.EndTX(s.n)
@@ -1182,6 +1191,22 @@ func (e *Endpoint) stopTX(s *slot, cut bool) {
 		s.st.Errors++
 	}
 	e.airStop(s, e.cfg.Now())
+}
+
+// cutQueued drops what the radio still holds of a network call that has
+// already ended here, when the mode behind it goes away: without it the old
+// call would play on after the switch. A radio with nothing left queued
+// ignores it.
+func (e *Endpoint) cutQueued(s *slot) {
+	if !s.netQueued {
+		return
+	}
+	s.netQueued = false
+	if a, ok := e.r.(slotAborter); ok {
+		if err := a.AbortSlot(s.n); err != nil {
+			s.st.Errors++
+		}
+	}
 }
 
 // dropNet forgets the pending network call: its frames are ignored.
@@ -1337,6 +1362,7 @@ func (e *Endpoint) notice(slotN int, src, dst uint32) error {
 	if e.cfg.Codec == network.CodecIMBE {
 		silence = p25.IMBESilence[:]
 	}
+	s.netQueued = false
 	for range noticeFrames {
 		if err := e.r.WriteVoice(network.VoiceFrame{Call: h.Call, Codec: e.cfg.Codec, Data: silence}); err != nil {
 			s.st.Errors++
@@ -1450,6 +1476,7 @@ func (e *Endpoint) startAnnounce(a Announcement) (uint64, error) {
 		return 0, err
 	}
 	e.txAt = now
+	s.netQueued = false
 	s.annCall = h.Call
 	s.state, s.hangRF, s.since = StateHang, false, now
 	s.until = now.Add(time.Duration(len(a.Frames))*audio.FrameDuration + e.cfg.Hang + time.Second)

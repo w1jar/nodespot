@@ -511,8 +511,10 @@ func newHatMeter(e *Engine) *hatMeter {
 // for the vocoder (a slow decoder can be seconds behind) and the pacer's
 // backlog. It never blocks; requests made before the worker gets to it
 // merge into one. The radio's own frames (jobs) are kept: the level check
-// measures them and Listen never plays them.
+// measures them and Listen never plays them. The pacer is emptied here
+// already: it plays on its own clock while the worker is busy decoding.
 func (m *hatMeter) flushListen() {
+	m.pace.flush()
 	select {
 	case m.flush <- struct{}{}:
 	default:
