@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.5
+For nodespot 1.8.6
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -490,9 +490,14 @@ then copy `levelcheck.pcm` to `/etc/nodespot/prompts/`. The node brings the samp
 
 1. Take a handheld radio and talk on the node's frequency.
 2. Press **Auto-set** and keep talking in a normal voice. The meter shows your level.
-3. The card reports whether the level is good. You can also move the **Receive level (sound chip)** slider yourself.
+3. If you are too loud, Auto-set turns the level down and says so. Keep talking, or key up and talk once more, until it says **Done**. If you are still too loud at the lowest level, it also turns **Mic boost** off.
+4. Talk again. **Last transmission** says whether the level is good. You can also move the **Receive level (sound chip)** slider yourself.
 
 ![Audio tuning, receive](images/manual/audio-tuning-receive.png)
+
+**Mic boost** is a fixed gain of about 20 dB inside the sound chip, before the slider. If your level is good, leave it as it is. Turn it off if you are too loud with the slider at the bottom, and on if you are too quiet with the slider all the way up. Press **Auto-set** after you change it. The switch shows only when the sound chip has a boost. A new node on an SA818 board starts with it off (on with a CM119B chip). A node first set up with an earlier version keeps the boost as it was, which is usually on, so its levels do not change.
+
+If Auto-set says you are **still too loud at the lowest receive level**, the radio itself sends too much sound to the chip. On an SA818 board lower **Volume (1 to 8)** in **Settings, Radio, Channel**, for example to 4. On another radio lower its own volume or audio output. Then press **Auto-set** again.
 
 **Sound chip, transmit**
 
@@ -1396,6 +1401,9 @@ Do the steps in [Tuning the audio and levels](#tuning-the-audio-and-levels), or 
 
 **I cannot hear anything on the radio.**
 Check [Checking with Parrot](#checking-with-parrot) first. If you do not hear yourself, check the radio interface in **Settings, Radio, Interface** and the transmit level in **Settings, Sound, Levels**. Check that the mode is active and connected on the **Dashboard**.
+
+**Others say I am too loud or distorted (analog radio).**
+Press **Auto-set** under **Sound chip** in **Settings, Sound, Levels** and talk in a normal voice. If the slider is already at the bottom, turn **Mic boost** off, press **Auto-set** again, and see [Tuning the audio and levels](#tuning-the-audio-and-levels).
 
 **The node hears a carrier only when the channel is quiet.**
 The carrier polarity is the wrong way around. In **Settings, Radio, Interface** open **Advanced: pins and polarity** and change **Carrier polarity (carrierfrom)** (SA818 boards) or **Invert COS (low is carrier)**.

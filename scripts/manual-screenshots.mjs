@@ -121,12 +121,12 @@ async function settingsPictures(page, main) {
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 
-  // The mock reports a 2.0.0 install; show 1.8.5, up to date (this page only).
+  // The mock reports a 2.0.0 install; show 1.8.6, up to date (this page only).
   const asRelease = async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.8.5', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.8.6', updateAvailable: false, updateVersion: '' } });
   };
   await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
   await go(page, main.url, '/settings/system/account');
@@ -141,13 +141,13 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.8.5', candidate: '1.8.5', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.8.6', candidate: '1.8.6', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.8.5', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.8.6', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
