@@ -14,6 +14,10 @@ Release notes are taken from the section of the tag being released
 - Now Calling map: the caller's bubble has the callsign, the name and the place on three lines, with the state for the US and Canada and the country elsewhere
 - Now Calling map: no row of earlier callers on a phone, and only the nodespot icon at the top left, without the name and the number of callers
 
+### Fixed
+
+- Dashboard: in Split, a tap on a pinned favorite asks which timeslot to use instead of replacing what runs on one
+
 ## [1.8.1] - 2026-12-24
 
 ### Added

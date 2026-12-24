@@ -176,7 +176,7 @@
     return tileLast(n, c.mode, c.slot);
   };
   const allPins = $derived(pinnedFavorites(app.favorites));
-  // The PINNED row under the tiles (doTap connects a pin of a running mode, or switches the mode first).
+  // The PINNED row under the tiles (tap connects a pin of a running mode, or switches the mode first; in Split it asks for the timeslot).
   const rowPins = $derived(pinRow.shown);
   // Re-order: the pins in a draft list the Reorder component changes; Done saves the order of the whole row with one request, Cancel drops it.
   let reordering = $state(false);
@@ -432,7 +432,7 @@
     {:else}
     <div class="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Pinned favorites">
       {#each rowPins as f (f.id)}
-        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, pinSources), pinTitle(f), () => doTap(f), 'slot-pin', false, pinTx(f, pinSources), pinDotLinked(f, pinSources), pinDotTx(f, pinSources))}
+        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, pinSources), pinTitle(f), () => tap(f), 'slot-pin', false, pinTx(f, pinSources), pinDotLinked(f, pinSources), pinDotTx(f, pinSources))}
       {/each}
     </div>
     {/if}
