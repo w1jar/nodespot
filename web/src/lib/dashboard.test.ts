@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, firstBackground, chipLabel, chipTargets, modeChipClass, modeChipState, chipIdle, IDLE_DOT, cardTimer, pinLinked, pinOn, pinOnTx, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, firstBackground, chipLabel, chipTargets, modeChipClass, modeChipState, chipIdle, IDLE_DOT, cardTimer, pinLinked, pinOn, pinOnTx, slotView, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { PinTile } from './dashboard.ts';
 import type { BMState, Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
@@ -155,6 +155,22 @@ test('pinOnTx: the red outline is for a call on the mode on the radio, also to a
   const node = { background: [{ mode: 'bm', state: 'connected', target: { id: '93' }, talker: { callsign: 'N1CALL', since: '' } }] } as Pick<NodeJSON, 'background'>;
   assert.equal(pinOnTx(p('bm', '93'), backgroundPinTiles(node, [])), false);
   assert.equal(pinDotTx(p('bm', '93'), backgroundPinTiles(node, [])), true);
+});
+
+test('slotView: on the map a call on the timeslot not shown lights no pin', () => {
+  const p = (target: string, slot: number) => ({ mode: 'bm', target, slot }) as Pick<Favorite, 'mode' | 'target' | 'slot'>;
+  const info = { slots: [1, 2] } as ModeInfo;
+  const tiles: PinTile[] = [{ mode: 'bm', slot: 1, cur: '91', info, tx: true, liveTg: '91' }, { mode: 'bm', slot: 2, cur: '93', info, tx: true, liveTg: '93' }];
+  for (const [view, one, two] of [[0, true, true], [1, true, false], [2, false, true]] as const) {
+    const v = slotView(tiles, view);
+    assert.equal(pinOnTx(p('91', 1), v), one);
+    assert.equal(pinOnTx(p('93', 2), v), two);
+    assert.equal(pinDotTx(p('93', 2), v), two);
+    assert.equal(pinOn(p('91', 1), v) && pinOn(p('93', 2), v), true, 'both stay linked');
+  }
+  // One tile without timeslots, and a mode in the background, are as they were.
+  assert.equal(pinOnTx(p('91', 1), slotView([{ mode: 'bm', slot: 0, cur: '91', tx: true }], 2)), true);
+  assert.equal(pinDotTx(p('91', 1), slotView([{ mode: 'bm', slot: 1, cur: '91', tx: true, background: true }], 2)), true);
 });
 
 test('pinDotLinked/pinDotTx: BrandMeister in the background lights its statics, and a call to one pulses that one only', () => {

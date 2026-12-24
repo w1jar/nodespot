@@ -350,6 +350,9 @@ export const pinDotTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: r
 /** The pin has the red outline: the node transmits a call to it now, on a mode the radio is on (not one in the background). */
 export const pinOnTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinDotTx(f, tiles.filter((c) => !c.background));
 
+/** The tiles as the Now Calling map shows them on one timeslot (0: all): a call on the other timeslot lights no pin there. The links stay. */
+export const slotView = (tiles: readonly PinTile[], slot: number): PinTile[] => tiles.map((c) => (slot && !c.background && c.slot && c.slot !== slot ? { ...c, tx: false } : c));
+
 /** The dot of a favorite under one tile (hang: the tile's call hang is on this favorite's talkgroup, so its dot pulses): linked when tuned or a static of the tile; red when tuned and the tile plays a network call (tx), or a static and the call is its talkgroup. */
 export function favDot(f: Pick<Favorite, 'mode' | 'target'>, c: Pick<PinTile, 'cur' | 'tx' | 'statics' | 'liveTg'> & { hang?: Hang; nowMs?: number }): { linked: boolean; tx: boolean; hang: boolean } {
   const dot = (linked: boolean, tx: boolean) => ({ linked, tx, hang: !tx && !!c.hang && String(c.hang.tg) === f.target && hangText(c.hang, c.nowMs ?? Date.now()) !== '' });
