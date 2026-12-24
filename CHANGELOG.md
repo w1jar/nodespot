@@ -9,6 +9,7 @@ Release notes are taken from the section of the tag being released
 
 - Now Calling map: a tap on a caller or on the card opens the caller's details, as on the Dashboard; the Google Maps link opens Google Maps
 - Now Calling map: the row of earlier callers along the bottom is gone
+- Now Calling map: softer blue dots; only the last caller's is bright, the earlier ones are dim
 
 ### Fixed
 

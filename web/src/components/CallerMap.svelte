@@ -6,7 +6,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, sinceSec, sourceLabel, callerAria, who } from '../lib/nowcalling';
-  import { KEEP_MS, KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
+  import { KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
   import type { Places, Point, Spot, View } from '../lib/callermap';
   import { favStatusDot, pinDotLinked, pinDotTx, pinOn } from '../lib/dashboard';
   import { hasSlots, modeTitle } from '../lib/modes';
@@ -116,9 +116,8 @@
     }
     return [...by.values()];
   });
-  /** 0 for the newest caller, 1 for one about to leave the map: older markers fade. */
-  const newest = $derived(Math.max(0, ...callers.map((c) => Date.parse(c.start) || 0)));
-  const age = (c: NowCall) => Math.min(1, Math.max(0, (newest - (Date.parse(c.start) || 0)) / KEEP_MS));
+  /** The newest caller on the map who is not talking has the one brighter blue dot; those heard before are dim. */
+  const last = $derived(callers.find((c) => !c.active && pointOf(c)));
 
   // ---- The camera. x, y is the middle of the part above the card, so the view holds still when the card changes height.
   let mapEl: HTMLElement, cv: HTMLCanvasElement, dock: HTMLElement;
@@ -358,7 +357,7 @@
     <div class="pins">
       {#each pins as p (p.key)}
         {@const c = p.on[0] ?? p.calls[0]}
-        <button type="button" class="pin" class:live={p.on.length > 0} style:--age={age(c).toFixed(2)} data-testid="map-pin" aria-label={callerAria(caller(c)())} onclick={() => openCaller(caller(c))} {@attach pinEl(p.key)}>
+        <button type="button" class="pin" class:live={p.on.length > 0} class:last={!!last && p.calls.includes(last)} data-testid="map-pin" aria-label={callerAria(caller(c)())} onclick={() => openCaller(caller(c))} {@attach pinEl(p.key)}>
           <i class="ring"></i><i class="ring"></i><i class="dot"></i><span class="hit"></span>
           {#if p.on.length}<span class="bubble">{#each p.on as o (o.id)}<b>{who(o)}</b>{#if firstName(o)}<span>{firstName(o)}</span>{/if}{#if bubblePlace(o)}<span>{bubblePlace(o)}</span>{/if}{/each}</span>
           {:else}<span class="tag">{who(c)}{#if firstName(c)}<small>{firstName(c)}</small>{/if}</span>{/if}
@@ -415,8 +414,11 @@
   .pin { position: absolute; left: 0; top: 0; width: 0; height: 0; }
   .pin i { position: absolute; border-radius: 50%; }
   .hit { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; }
-  .dot { --r: clamp(11px, 1.3vmin, 17px); --c: color-mix(in srgb, var(--place) calc(var(--age) * 75%), var(--pin)); width: calc(var(--r) * 2); height: calc(var(--r) * 2); left: calc(var(--r) * -1); top: calc(var(--r) * -1);
-    background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 0 calc(var(--r) * 1.6) calc(var(--r) * 0.5) color-mix(in srgb, var(--c) calc(80% - var(--age) * 60%), transparent); }
+  .dot { --r: clamp(11px, 1.3vmin, 17px); --c: color-mix(in srgb, var(--land) 40%, color-mix(in srgb, var(--pin) 40%, var(--place))); --rim: color-mix(in srgb, var(--land) 60%, #fff); width: calc(var(--r) * 2); height: calc(var(--r) * 2); left: calc(var(--r) * -1); top: calc(var(--r) * -1);
+    background: var(--c); border: 3px solid var(--rim); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); }
+  .last .dot { --c: color-mix(in srgb, var(--pin) 88%, var(--place)); }
+  .last .dot, .live .dot { --rim: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 0 calc(var(--r) * 1.2) calc(var(--r) * 0.3) color-mix(in srgb, var(--c) 55%, transparent); }
+  .pin:not(.last, .live) .tag { color: var(--muted); }
   .tag { position: absolute; white-space: nowrap; font: 700 clamp(15px, 2vmin, 26px)/1 var(--font-mono); padding: 7px 10px; border-radius: 6px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
   .tag small { font: 500 0.86em/1 var(--font-sans); color: var(--muted); margin-left: 6px; }
   .pin.live { z-index: 5; }
