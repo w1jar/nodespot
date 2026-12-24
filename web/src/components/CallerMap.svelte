@@ -509,5 +509,10 @@
     .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
     .call { width: min(100%, 460px); }
   }
+  /* A phone, upright or on its side, has no room for the earlier callers; their dots stay on the map. */
+  @media (max-width: 600px), (max-height: 500px) {
+    .before { display: none; }
+    .row { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  }
   @media (prefers-reduced-motion: reduce) { .live .ring { animation: none; transform: scale(0.55); opacity: 0.55; } .live .ring + .ring { transform: scale(0.9); opacity: 0.35; } }
 </style>

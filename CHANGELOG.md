@@ -12,6 +12,7 @@ Release notes are taken from the section of the tag being released
 ### Changed
 
 - Now Calling map: the caller's bubble has the callsign, the name and the place on three lines, with the state for the US and Canada and the country elsewhere
+- Now Calling map: no row of earlier callers on a phone
 
 ## [1.8.1] - 2026-12-24
 
