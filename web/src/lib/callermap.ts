@@ -121,6 +121,23 @@ export function locate(p: Places, s: Spot): { at: Point; near: boolean } | null 
   return at ? { at, near: true } : null;
 }
 
+/** The place line of a caller's bubble: "City, State" in the US and Canada (the name written out), "City, Country" elsewhere. Without a city, the state or the country alone. */
+export function bubblePlace(c: Pick<NowCall, 'city' | 'state' | 'country' | 'cc' | 'location'>): string {
+  let city = (c.city ?? '').trim(), state = (c.state ?? '').trim(), country = (c.country ?? '').trim(), cc = (c.cc ?? '').trim().toLowerCase() || countryCode(country);
+  if (!city && !state && !country) {
+    // The free text of the node list, read as spotOf reads it; text that names no place stays as it is.
+    const parts = (c.location ?? '').split(',').map((p) => p.trim()).filter(Boolean), last = parts[parts.length - 1], spot = spotOf({ location: c.location });
+    if (!spot || parts.length < 2) return parts.join(', ');
+    const isState = stateKnown(last) || (spot.cc === 'ca' && regionKey('ca', last) !== '');
+    city = parts[0]; country = isState ? '' : last; cc = isState && spot.cc !== 'ca' ? 'us' : spot.cc;
+    state = isState ? last : parts.length > 2 ? parts[parts.length - 2] : '';
+  }
+  if (!cc && stateKnown(state)) cc = 'us';
+  const region = cc === 'ca' ? (REGIONS.ca[regionKey('ca', state)] ?? state) : cc === 'us' ? stateName(state) : '';
+  const out = region ? [city, region] : [city || state, country];
+  return out.filter((x, i) => x && out.indexOf(x) === i).join(', ');
+}
+
 /** A Google Maps search for a caller's place; '' when the place is not known. */
 export function mapsUrl(c: Pick<NowCall, 'city' | 'state' | 'country' | 'location'>): string {
   const q = placeText(c);

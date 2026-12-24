@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.2] - 2026-12-24
+
+### Added
+
+- Now Calling map: buttons for your pinned favorites, with the connected one and calls marked
+
+### Changed
+
+- Now Calling map: the caller's bubble has the callsign, the name and the place on three lines, with the state for the US and Canada and the country elsewhere
+
 ## [1.8.1] - 2026-12-24
 
 ### Added

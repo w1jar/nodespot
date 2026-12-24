@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.1
+For nodespot 1.8.2
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -277,10 +277,11 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 
 **Map** in the menu opens a full-screen map of the callers in a new tab, made for a tablet or a monitor in the shack. The map is built in and needs no map service.
 
-![The Now Calling map: a live call with its bubble, earlier callers as dots, the Now calling card and the row of earlier callers](images/manual/map.png)
+![The Now Calling map: a live call with its bubble, earlier callers as dots, the Now calling card, the pinned favorites and the row of earlier callers](images/manual/map.png)
 
-- The map starts at the first caller and zooms out as others are heard, so that all of them stay in view. The caller on the air now pulses in red, with a bubble showing the callsign, name and city.
+- The map starts at the first caller and zooms out as others are heard, so that all of them stay in view. The caller on the air now pulses in red, with a bubble showing the callsign, the name and the place: city and state for the US and Canada, city and country for the rest of the world.
 - The **Now calling** card at the bottom left shows the caller with the country's flag, the name and place, the mode and target and the call time. Earlier callers line up along the bottom.
+- Your **pinned** favorites are the buttons at the bottom right (on a phone, one row that scrolls sideways). One tap connects, and switches the mode first if needed; in Split a tap asks which timeslot, unless the mode already runs on one. The one connected has a blue border and a green dot; the dot pulses red while a call is on it. To add or re-order them, see **Pinned** under [Set up your station](#set-up-your-station).
 - The map shows the **last 10 callers within 30 minutes**; their dots fade with age. Calls shorter than 2 seconds (kerchunks) are left out. A map you have just opened starts with the calls the node still has, so it can show fewer at first.
 - **Tap a caller** to open the place in Google Maps.
 - Drag the map to move it, and zoom with two fingers or the mouse wheel; more state and city names appear as you zoom in. The map then stays where you put it until you press **Show all callers**.

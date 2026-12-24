@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KEEP_MAX, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, onSlot, parsePlaces, spotOf, worldSpan } from './callermap.ts';
+import { KEEP_MAX, bubblePlace, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, onSlot, parsePlaces, spotOf, worldSpan } from './callermap.ts';
 import type { NowCall } from './types';
 
 const places = (cc: string) => parsePlaces(readFileSync(new URL(`../map/places/${cc}.txt`, import.meta.url), 'utf8'));
@@ -59,6 +59,31 @@ test('nothing known means no place and no link', () => {
   assert.equal(spotOf({}), null);
   assert.equal(mapsUrl({}), '');
   assert.equal(mapsUrl({ city: 'Tampa', state: 'FL', country: 'United States' }), 'https://www.google.com/maps/search/?api=1&query=Tampa%2C%20Florida%2C%20United%20States');
+});
+
+test('the bubble names the state in the US and Canada, the country elsewhere', () => {
+  const is = (c: Parameters<typeof bubblePlace>[0], want: string) => assert.equal(bubblePlace(c), want, JSON.stringify(c));
+  is({ city: 'Springfield', state: 'IL', country: 'United States', cc: 'US' }, 'Springfield, Illinois');
+  is({ city: 'Springfield', state: 'Illinois' }, 'Springfield, Illinois');
+  is({ city: 'Toronto', state: 'ON', country: 'Canada' }, 'Toronto, Ontario');
+  is({ city: 'San Juan', state: 'PR', country: 'United States', cc: 'US' }, 'San Juan, Puerto Rico');
+  is({ city: 'Leeds', state: 'England', country: 'United Kingdom', cc: 'GB' }, 'Leeds, United Kingdom');
+  is({ city: 'Perth', state: 'WA', country: 'Australia', cc: 'AU' }, 'Perth, Australia');
+  is({ city: 'Osaka', country: 'Japan' }, 'Osaka, Japan');
+  // Parts missing, or the same name twice.
+  is({ city: 'Tampa', country: 'United States' }, 'Tampa, United States');
+  is({ state: 'TX', country: 'United States' }, 'Texas');
+  is({ country: 'Canada' }, 'Canada');
+  is({ state: 'Bayern', country: 'Germany' }, 'Bayern, Germany');
+  is({ city: 'Singapore', country: 'Singapore' }, 'Singapore');
+  is({}, '');
+  // The free text of the node list.
+  is({ location: 'Springfield, IL' }, 'Springfield, Illinois');
+  is({ location: 'Springfield, IL, USA' }, 'Springfield, Illinois');
+  is({ location: 'Toronto, ON' }, 'Toronto, Ontario');
+  is({ location: 'Toronto, ON, Canada' }, 'Toronto, Ontario');
+  is({ location: 'Leeds, England, UK' }, 'Leeds, UK');
+  is({ location: 'Hub (fake)' }, 'Hub (fake)');
 });
 
 const T0 = Date.parse('2026-01-01T00:00:00Z');

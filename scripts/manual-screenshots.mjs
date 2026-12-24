@@ -120,12 +120,12 @@ async function settingsPictures(page, main) {
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 
-  // The mock reports a 2.0.0 install; show 1.8.1, up to date (this page only).
+  // The mock reports a 2.0.0 install; show 1.8.2, up to date (this page only).
   const asRelease = async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.8.1', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.8.2', updateAvailable: false, updateVersion: '' } });
   };
   await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
   await go(page, main.url, '/settings/system/account');
@@ -140,13 +140,13 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.8.1', candidate: '1.8.1', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.8.2', candidate: '1.8.2', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.8.1', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.8.2', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -280,7 +280,7 @@ try {
 
   // ---- The Now Calling map at an iPad's size (MOCK_MAP: a new made-up caller every 11 s), then on a two-slot hat with the TS1 | TS2 switch.
   if (!process.argv[2] || process.argv[2] === 'map') {
-    await Promise.all([[{ MOCK_MAP: '1' }, 'map'], [{ MOCK_MAP: '1', MOCK_HAT: '1' }, 'map-timeslots']].map(async ([env, name]) => { // together: each waits over a minute
+    await Promise.all([[{ MOCK_MAP: '1', MOCK_TALKER: 'remote' }, 'map'], [{ MOCK_MAP: '1', MOCK_HAT: '1', MOCK_TALKER: 'remote' }, 'map-timeslots']].map(async ([env, name]) => { // together: each waits over a minute
       const sv = await mock(env); servers.push(sv);
       const p = await newPage(browser, sv.url, 1180, 820);
       await sleep(1200); await login(p);
