@@ -386,7 +386,7 @@
   <div class="dock" bind:this={dock}>
     <div class="row">
       <section class="band" aria-label="Now calling">
-        {#if top}{@render spot(top, `call${top.active ? ' on' : ''}`, card, true)}
+        {#if top}{@render spot(top, `call ${top.active ? 'on' : 'last'}`, card, true)}
         {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="who">Nobody heard yet</div></div>{/if}
       </section>
       <div class="side">
@@ -480,6 +480,10 @@
   .top { grid-column: 1/-1; display: flex; justify-content: space-between; gap: 16px; font-size: clamp(14px, min(1.8vh, 3.8cqw), 20px); font-weight: 500; color: var(--sub); white-space: nowrap; }
   .top > * { overflow: hidden; text-overflow: ellipsis; }
   .top span { display: flex; align-items: center; gap: 9px; flex: none; }
+  .call.on { border-color: color-mix(in srgb, var(--ring) 50%, transparent); }
+  /* Last call: everything on the card is dimmed the same; the small text starts from the full color, so it stays readable. */
+  .call.last > * { opacity: 0.6; }
+  .last .top, .last .time, .last .go { color: var(--fg); }
   .call.on .top span { color: var(--fg); font-weight: 600; }
   .top i { width: 0.65em; height: 0.65em; border-radius: 50%; background: var(--ring); }
   /* --s: the height of the flag and the largest callsign; a long callsign (--n characters) gets smaller, to fit between the flag and the time. */

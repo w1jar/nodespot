@@ -9,6 +9,7 @@ Release notes are taken from the section of the tag being released
 
 - Now Calling map: on a phone on its side the pinned favorites are one row that scrolls sideways
 - Now Calling map: the card leaves out the country for the US and Canada, where the flag shows it
+- Now Calling map: the card has a faint red outline during a call and is dimmed for the last call
 
 ## [1.8.3] - 2026-12-24
 
