@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.27] - 2026-12-24
+
+### Changed
+
+- Favorites and pinned favorites: the one a call is being transmitted on now, on the mode the radio is on, has a red outline
+
+### Fixed
+
+- Pinned favorites: the blue outline is only on the one the radio is on; one linked in the background keeps its green dot
+
 ## [1.7.26] - 2026-12-23
 
 ### Added

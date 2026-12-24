@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, firstBackground, chipLabel, chipTargets, modeChipClass, modeChipState, chipIdle, IDLE_DOT, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, firstBackground, chipLabel, chipTargets, modeChipClass, modeChipState, chipIdle, IDLE_DOT, cardTimer, pinLinked, pinOn, pinOnTx, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { PinTile } from './dashboard.ts';
 import type { BMState, Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
@@ -124,6 +124,37 @@ test('pinLinked/pinTx: a background mode tuned to the pin lights it, and a call 
   assert.equal(pinLinked(p('bm', '91', 2), duplex), true);
   assert.equal(pinTx(p('bm', '91', 2), duplex), true);
   assert.equal(pinLinked(p('bm', '91', 1), duplex), false);
+});
+
+test('pinOn: the outline is for the mode on the radio, not for one in the background', () => {
+  const p = (mode: string, target: string, slot?: number) => ({ mode, target, slot }) as Pick<Favorite, 'mode' | 'target' | 'slot'>;
+  const node = { background: [{ mode: 'bm', state: 'connected', target: { id: '93' } }] } as Pick<NodeJSON, 'background'>;
+  const src = [{ mode: 'allstar', slot: 0, cur: '1999' }, ...backgroundPinTiles(node, [])];
+  assert.equal(pinOn(p('allstar', '1999'), src), true);
+  assert.equal(pinOn(p('allstar', '2000'), src), false);
+  assert.equal(pinOn(p('bm', '93'), src), false);
+  assert.equal(pinDotLinked(p('bm', '93'), src), true, 'its dot stays green');
+  // Both slots of a background mode; the same mode on the radio's two slots.
+  const info = { name: 'bm', slots: [1, 2] } as ModeInfo;
+  const behind = backgroundPinTiles({ background: [{ mode: 'bm', state: 'connected', slots: [{ slot: 1, state: 'ready' }, { slot: 2, state: 'connected', target: { id: '91' } }] }] } as Pick<NodeJSON, 'background'>, [info]);
+  assert.equal(pinOn(p('bm', '91', 2), behind), false);
+  const front = [{ mode: 'bm', slot: 1, cur: '91', info }, { mode: 'bm', slot: 2, cur: '93', info }];
+  assert.equal(pinOn(p('bm', '91', 1), front), true);
+  assert.equal(pinOn(p('bm', '93', 2), front), true);
+  assert.equal(pinOn(p('bm', '91', 2), front), false);
+});
+
+test('pinOnTx: the red outline is for a call on the mode on the radio, also to a static', () => {
+  const p = (mode: string, target: string) => ({ mode, target }) as Pick<Favorite, 'mode' | 'target' | 'slot'>;
+  const front = (o: Partial<PinTile>): PinTile[] => [{ mode: 'bm', slot: 0, cur: '93', statics: [91], ...o }];
+  assert.equal(pinOnTx(p('bm', '93'), front({})), false);
+  assert.equal(pinOnTx(p('bm', '93'), front({ tx: true, liveTg: '93' })), true);
+  assert.equal(pinOnTx(p('bm', '93'), front({ tx: true, liveTg: '91' })), false);
+  assert.equal(pinOnTx(p('bm', '91'), front({ tx: true, liveTg: '91' })), true, 'a static');
+  // A call on a mode in the background pulses its dot only.
+  const node = { background: [{ mode: 'bm', state: 'connected', target: { id: '93' }, talker: { callsign: 'N1CALL', since: '' } }] } as Pick<NodeJSON, 'background'>;
+  assert.equal(pinOnTx(p('bm', '93'), backgroundPinTiles(node, [])), false);
+  assert.equal(pinDotTx(p('bm', '93'), backgroundPinTiles(node, [])), true);
 });
 
 test('pinDotLinked/pinDotTx: BrandMeister in the background lights its statics, and a call to one pulses that one only', () => {
