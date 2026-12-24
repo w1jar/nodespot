@@ -291,6 +291,8 @@ export interface PinTile {
   statics?: readonly number[];
   /** The talkgroup of the network call the tile plays now, when known. */
   liveTg?: string;
+  /** A mode running in the background, not on the radio: it lights a pin's dot, never its outline (pinOn). */
+  background?: boolean;
 }
 
 /** The targets the background modes are tuned to, as PinTiles: one per linked slot of a mode on both slots of a duplex hat, else one. Each carries
@@ -301,8 +303,8 @@ export function backgroundPinTiles(node: Pick<NodeJSON, 'background'> | null | u
     const info = modes.find((m) => m.name === b.mode);
     const st = modeStatics(info, bm);
     const tgs = (slot: number): number[] => [...new Set(st.filter((x) => !slot || x.slot === slot).map((x) => x.tg))];
-    if (b.slots?.length) return b.slots.map((s) => ({ mode: b.mode, slot: s.slot, cur: s.target?.id, info, tx: !!s.talker, statics: tgs(s.slot), liveTg: s.talker?.target }));
-    return [{ mode: b.mode, slot: 0, cur: b.target?.id, info, tx: !!b.talker, statics: tgs(0), liveTg: b.talker?.target }];
+    if (b.slots?.length) return b.slots.map((s) => ({ mode: b.mode, slot: s.slot, cur: s.target?.id, info, tx: !!s.talker, statics: tgs(s.slot), liveTg: s.talker?.target, background: true }));
+    return [{ mode: b.mode, slot: 0, cur: b.target?.id, info, tx: !!b.talker, statics: tgs(0), liveTg: b.talker?.target, background: true }];
   });
 }
 
@@ -317,6 +319,9 @@ const pinTiles = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly
 };
 
 export const pinLinked = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinTiles(f, tiles).length > 0;
+
+/** The pin has the blue outline: the radio is on it now, so its mode is on a tile and tuned to it. A pin linked by a background mode has only its dot. */
+export const pinOn = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinLinked(f, tiles.filter((c) => !c.background));
 
 /** The tuned target plays a call when its tile plays a network call that is on it: a call to a static of the slot is not. A call with no talkgroup
  * known (and a background mode) counts, as before. */
@@ -335,12 +340,18 @@ const staticTiles = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: reado
 /** A static plays a call when the tile plays a network call whose talkgroup is this one (unknown talkgroup: not lit). */
 const staticTalking = (f: Pick<Favorite, 'target'>, c: Pick<PinTile, 'tx' | 'liveTg'>, m17 = false): boolean => !!c.tx && !!c.liveTg && rowIsTarget(f.target, c.liveTg, m17);
 
-/** The pin's status dot is linked like pinLinked, and also when the talkgroup is a static of a tile's slot. The highlight keeps using pinLinked. */
+/** The pin's status dot is linked like pinLinked, and also when the talkgroup is a static of a tile's slot. The outline is pinOn's. */
 export const pinDotLinked = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinLinked(f, tiles) || staticTiles(f, tiles).length > 0;
 
 /** The pin's dot pulses red like pinTx, and for a static while its tile plays a network call to that talkgroup. */
 export const pinDotTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean =>
   pinTx(f, tiles) || staticTiles(f, tiles).some((c) => staticTalking(f, c, hasModule(f.mode)));
+
+/** The pin has the red outline: the node transmits a call to it now, on a mode the radio is on (not one in the background). */
+export const pinOnTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinDotTx(f, tiles.filter((c) => !c.background));
+
+/** The tiles as the Now Calling map shows them on one timeslot (0: all): a call on the other timeslot lights no pin there. The links stay. */
+export const slotView = (tiles: readonly PinTile[], slot: number): PinTile[] => tiles.map((c) => (slot && !c.background && c.slot && c.slot !== slot ? { ...c, tx: false } : c));
 
 /** The dot of a favorite under one tile (hang: the tile's call hang is on this favorite's talkgroup, so its dot pulses): linked when tuned or a static of the tile; red when tuned and the tile plays a network call (tx), or a static and the call is its talkgroup. */
 export function favDot(f: Pick<Favorite, 'mode' | 'target'>, c: Pick<PinTile, 'cur' | 'tx' | 'statics' | 'liveTg'> & { hang?: Hang; nowMs?: number }): { linked: boolean; tx: boolean; hang: boolean } {

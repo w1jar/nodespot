@@ -224,6 +224,7 @@ export interface Caller {
   /** The mode runs on both timeslots, so the slot means something. */
   slots: boolean;
   via?: string; start?: string; end?: string; /** Duration in seconds when the source gave one but no end time. */ durSec?: number; active: boolean;
+  /** Set where the sheet offers Google Maps (the Now Calling map): the link to the caller's place, '' when it is not known. */ maps?: string;
 }
 
 const trim = (s: string | undefined): string => (s ?? '').trim();
@@ -298,11 +299,12 @@ export function callerRows(c: Caller, now: number, o: { ended?: boolean; fmt?: (
   return rows;
 }
 
-/** The lookup buttons of a caller: QRZ for a real-looking callsign, radioid.net for a DMR ID (not for AllStar, EchoLink or NXDN). */
+/** The lookup buttons of a caller: QRZ for a real-looking callsign, radioid.net for a DMR ID (not for AllStar, EchoLink or NXDN), Google Maps when the caller came with that link. */
 export function callerLinks(c: Caller): { label: string; href: string }[] {
   const out: { label: string; href: string }[] = [];
   const q = lookupCall(c.call), r = radioidUrl({ kind: c.kind, dmrId: c.dmrId });
   if (q) out.push({ label: 'QRZ lookup', href: q });
   if (r) out.push({ label: 'radioid.net', href: r });
+  if (c.maps) out.push({ label: 'Google Maps', href: c.maps });
   return out;
 }

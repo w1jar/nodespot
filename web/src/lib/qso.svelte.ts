@@ -10,8 +10,8 @@ import type { TimeZoneMode } from './qso';
 import type { Caller } from './nowcalling';
 import type { Qso, QsoDefaults, QsoInput, QsoLookup } from './types';
 
-export const qsoState = $state<{ open: Qso[]; defaults: QsoDefaults | null; /** The QSO whose window is open (null: none). */ windowId: number | null; /** A bump when a QSO changed, so the log page reloads. */ rev: number; dup: { input: QsoInput; existingId: number } | null }>(
-  { open: [], defaults: null, windowId: null, rev: 0, dup: null });
+export const qsoState = $state<{ open: Qso[]; defaults: QsoDefaults | null; /** The QSO whose window is open (null: none). */ windowId: number | null; /** A bump when a QSO changed, so the log page reloads. */ rev: number; dup: { input: QsoInput; existingId: number } | null; /** Log QSO was pressed in this tab: from then on the map has the QSO window too. */ used: boolean }>(
+  { open: [], defaults: null, windowId: null, rev: 0, dup: null, used: false });
 
 let autoShown = false;
 export async function refreshOpenQsos(): Promise<void> {
@@ -34,6 +34,9 @@ const changed = () => { qsoState.rev++; forgetPastQsos(); };
 
 /** Starts a QSO from a caller (the Log QSO button). A QSO with the same call and start time asks first (qsoState.dup). */
 export async function startQso(c: Caller): Promise<void> {
+  qsoState.used = true;
+  // On the map nothing has asked for the QSO in progress yet.
+  if (!autoShown) await refreshOpenQsos();
   if (alreadyOpen()) return;
   const d = qsoState.defaults ?? (await loadQsoDefaults());
   await startFrom(qsoFromCaller(c, d));

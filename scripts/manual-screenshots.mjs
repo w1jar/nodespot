@@ -16,6 +16,7 @@
 //   node scripts/manual-screenshots.mjs ipsc3    (only the IPSC3 connection form: connection-ipsc3)
 //   node scripts/manual-screenshots.mjs settings (only the Settings pages: settings-station to host-lists, backup, updates, diagnostics, README's settings-about)
 //   node scripts/manual-screenshots.mjs map      (only the Now Calling map: map, map-timeslots)
+//   node scripts/manual-screenshots.mjs dashboard (only the Dashboard: dashboard, dashboard-phone, README's brandmeister-timeslots-dark)
 //   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
@@ -120,12 +121,12 @@ async function settingsPictures(page, main) {
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 
-  // The mock reports a 2.0.0 install; show 1.8.4, up to date (this page only).
+  // The mock reports a 2.0.0 install; show 1.8.5, up to date (this page only).
   const asRelease = async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.8.4', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.8.5', updateAvailable: false, updateVersion: '' } });
   };
   await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
   await go(page, main.url, '/settings/system/account');
@@ -140,13 +141,13 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.8.4', candidate: '1.8.4', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.8.5', candidate: '1.8.5', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.8.4', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.8.5', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -195,9 +196,38 @@ async function hatPictures(browser) {
   await p.context().close();
 }
 
+/** The Dashboard, on a signed-in page that shows it. */
+async function dashboardShot(page) {
+  // The mock's ASL node hears a caller now and then; wait for one so this shot always shows the tile's single live call (TX).
+  await page.waitForSelector('main :text-is("TX")', { timeout: 60000 }).catch(() => {});
+  await page.setViewportSize({ width: 1280, height: 940 });
+  await sleep(500);
+  await save(page, 'dashboard');
+}
+/** The Dashboard on a phone; returns the page. */
+async function phoneShot(browser, url) {
+  const phone = await newPage(browser, url, 390, 900);
+  await sleep(1200); await login(phone);
+  await go(phone, url, '/');
+  await save(phone, 'dashboard-phone');
+  return phone;
+}
+
 const ONLY_DONE = new Error('done'); // thrown to stop after the one picture asked for on the command line
 const browser = await chromium.launch();
 const servers = [];
+/** The README's Dashboard on a duplex hat; returns the page and its mock server. */
+async function hatShot(browser) {
+  const duplex = await mock({ MOCK_HAT: '1' }); servers.push(duplex);
+  const page = await newPage(browser, duplex.url, 1280, 900);
+  await sleep(1200); await login(page);
+  await go(page, duplex.url, '/', 3500);
+  const readme = join(root, 'docs/images/brandmeister-timeslots-dark.png');
+  await page.screenshot({ path: readme });
+  optimize(readme);
+  made.push(`../brandmeister-timeslots-dark.png (${Math.round(statSync(readme).size / 1024)} KB)`);
+  return { page, server: duplex };
+}
 try {
   // ---- Secure page (Settings, Network, Web page): the HTTPS card with the certificate's fingerprint (placeholder data from the mock).
   if (!process.argv[2] || process.argv[2] === 'https') {
@@ -384,7 +414,7 @@ try {
 
   // ---- Push-to-talk from the browser. Mock servers: MOCK_PTT=1 starts the switch on; MOCK_INSECURE=1 forces "PTT needs HTTPS".
   // A second Chromium with a fake microphone (no permission prompt) so the hold really keys. Tile shots include the popover below the tile.
-  if (process.argv[2] !== 'settings') {
+  if (process.argv[2] !== 'settings' && process.argv[2] !== 'dashboard') {
     const mic = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
     const pttPage = async (env, path = '/', phone = false) => {
       const sv = await mock(env); servers.push(sv);
@@ -465,15 +495,12 @@ try {
   await page.setViewportSize({ width: 1280, height: 1500 });
   await login(page);
 
+  if (process.argv[2] === 'dashboard') { await Promise.all([go(page, main.url, '/').then(() => dashboardShot(page)), phoneShot(browser, main.url), hatShot(browser)]); throw ONLY_DONE; }
   if (process.argv[2] === 'settings') { await settingsPictures(page, main); throw ONLY_DONE; }
 
   // Dashboard
   await go(page, main.url, '/');
-  // The mock's ASL node hears a caller now and then; wait for one so this shot always shows the tile's single live call (TX).
-  await page.waitForSelector('main :text-is("TX")', { timeout: 60000 }).catch(() => {});
-  await page.setViewportSize({ width: 1280, height: 940 });
-  await sleep(500);
-  await save(page, 'dashboard');
+  await dashboardShot(page);
   await page.setViewportSize({ width: 1280, height: 1500 });
   {
     const b = await section(page, 'Last heard').evaluate((e) => { const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left - 12), y: Math.max(0, r.top - 8), width: r.width + 24, height: r.height + 16 }; });
@@ -581,10 +608,7 @@ try {
   await saveReadme(page.locator('dialog[data-testid=mode-settings-dialog]'), 'brandmeister-settings');
 
   // A phone-size view of the dashboard (the mode row is a grid of three columns), its tuner (opened from the tile's Connect button) and the Modes popup
-  const phone = await newPage(browser, main.url, 390, 900);
-  await sleep(1200); await login(phone);
-  await go(phone, main.url, '/');
-  await save(phone, 'dashboard-phone');
+  const phone = await phoneShot(browser, main.url);
   await phone.click('[data-testid=slot-more]');
   await sleep(600);
   await save(phone, 'mode-switch-phone');
@@ -690,14 +714,8 @@ try {
 
   // ---- README shot: BrandMeister on a duplex MMDVM hat (MOCK_HAT=1: TG 91 static on TS1, TG 93 dynamic on TS2, favorites
   // TG 91-98, N1CALL talking), the Dashboard at the README's desktop size. Written to docs/images, not the manual's folder.
-  const duplex = await mock({ MOCK_HAT: '1' }); servers.push(duplex);
-  page = await newPage(browser, duplex.url, 1280, 900);
-  await sleep(1200); await login(page);
-  await go(page, duplex.url, '/', 3500);
-  const readme = join(root, 'docs/images/brandmeister-timeslots-dark.png');
-  await page.screenshot({ path: readme });
-  optimize(readme);
-  made.push(`../brandmeister-timeslots-dark.png (${Math.round(statSync(readme).size / 1024)} KB)`);
+  const { page: duplexPage, server: duplex } = await hatShot(browser);
+  page = duplexPage;
 
   // The Connect dialog on the same hat (opened from the tile's Connect button): TS1 / TS2 in the title bar, the list headed "TALKGROUPS · TS1".
   await page.locator('[data-testid=slot-more]').first().click();

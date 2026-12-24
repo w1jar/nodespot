@@ -3,6 +3,19 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.5] - 2026-12-24
+
+### Changed
+
+- Now Calling map: a tap on a caller or on the card opens the caller's details, as on the Dashboard; the Google Maps link opens Google Maps
+- Now Calling map: the row of earlier callers along the bottom is gone
+- Now Calling map: softer blue dots; only the last caller's has a white ring and a glow
+- Favorites and pinned favorites (Dashboard and map): the one a call is being transmitted on now, on the mode the radio is on, has a red outline
+
+### Fixed
+
+- Pinned favorites (Dashboard and map): the blue outline is only on the one the radio is on; one linked in the background keeps its green dot
+
 ## [1.8.4] - 2026-12-24
 
 ### Changed
