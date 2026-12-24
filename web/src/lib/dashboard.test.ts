@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, firstBackground, chipLabel, chipTargets, modeChipClass, modeChipState, chipIdle, IDLE_DOT, cardTimer, pinLinked, pinOn, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, firstBackground, chipLabel, chipTargets, modeChipClass, modeChipState, chipIdle, IDLE_DOT, cardTimer, pinLinked, pinOn, pinOnTx, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { PinTile } from './dashboard.ts';
 import type { BMState, Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
@@ -142,6 +142,19 @@ test('pinOn: the outline is for the mode on the radio, not for one in the backgr
   assert.equal(pinOn(p('bm', '91', 1), front), true);
   assert.equal(pinOn(p('bm', '93', 2), front), true);
   assert.equal(pinOn(p('bm', '91', 2), front), false);
+});
+
+test('pinOnTx: the red outline is for a call on the mode on the radio, also to a static', () => {
+  const p = (mode: string, target: string) => ({ mode, target }) as Pick<Favorite, 'mode' | 'target' | 'slot'>;
+  const front = (o: Partial<PinTile>): PinTile[] => [{ mode: 'bm', slot: 0, cur: '93', statics: [91], ...o }];
+  assert.equal(pinOnTx(p('bm', '93'), front({})), false);
+  assert.equal(pinOnTx(p('bm', '93'), front({ tx: true, liveTg: '93' })), true);
+  assert.equal(pinOnTx(p('bm', '93'), front({ tx: true, liveTg: '91' })), false);
+  assert.equal(pinOnTx(p('bm', '91'), front({ tx: true, liveTg: '91' })), true, 'a static');
+  // A call on a mode in the background pulses its dot only.
+  const node = { background: [{ mode: 'bm', state: 'connected', target: { id: '93' }, talker: { callsign: 'N1CALL', since: '' } }] } as Pick<NodeJSON, 'background'>;
+  assert.equal(pinOnTx(p('bm', '93'), backgroundPinTiles(node, [])), false);
+  assert.equal(pinDotTx(p('bm', '93'), backgroundPinTiles(node, [])), true);
 });
 
 test('pinDotLinked/pinDotTx: BrandMeister in the background lights its statics, and a call to one pulses that one only', () => {
