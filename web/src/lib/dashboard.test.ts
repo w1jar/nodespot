@@ -157,7 +157,7 @@ test('pinOnTx: the red outline is for a call on the mode on the radio, also to a
   assert.equal(pinDotTx(p('bm', '93'), backgroundPinTiles(node, [])), true);
 });
 
-test('slotView: on the map a call on the timeslot not shown lights no pin', () => {
+test('slotView: on the map a call on the timeslot not shown outlines no pin; its dot, from the tiles as they are, is red', () => {
   const p = (target: string, slot: number) => ({ mode: 'bm', target, slot }) as Pick<Favorite, 'mode' | 'target' | 'slot'>;
   const info = { slots: [1, 2] } as ModeInfo;
   const tiles: PinTile[] = [{ mode: 'bm', slot: 1, cur: '91', info, tx: true, liveTg: '91' }, { mode: 'bm', slot: 2, cur: '93', info, tx: true, liveTg: '93' }];
@@ -166,6 +166,7 @@ test('slotView: on the map a call on the timeslot not shown lights no pin', () =
     assert.equal(pinOnTx(p('91', 1), v), one);
     assert.equal(pinOnTx(p('93', 2), v), two);
     assert.equal(pinDotTx(p('93', 2), v), two);
+    assert.equal(pinDotTx(p('91', 1), tiles) && pinDotTx(p('93', 2), tiles), true);
     assert.equal(pinOn(p('91', 1), v) && pinOn(p('93', 2), v), true, 'both stay linked');
   }
   // One tile without timeslots, and a mode in the background, are as they were.

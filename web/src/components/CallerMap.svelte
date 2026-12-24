@@ -74,7 +74,7 @@
   /** The caller for the details sheet, with the Google Maps link. */
   const caller = (c: NowCall) => { const get = followNow(c, slots(c)), maps = mapsUrl(c); return (): Caller => ({ ...get(), maps }); };
 
-  // ---- The pinned favorites, as in the Dashboard's Pinned row: one tap connects, the dot says what goes on there, the border which one the radio is on (red while the node transmits a call to it).
+  // ---- The pinned favorites, as in the Dashboard's Pinned row: one tap connects, the dot says what goes on there, on either timeslot; the border says which one the radio is on (red while the node transmits a call to it on the timeslot shown).
   const favs = $derived(pinRow.shown);
   const sources = $derived(slotView(pinRow.sources, slot));
   const needsBM = $derived(pinRow.needsBM);
@@ -436,8 +436,8 @@
         {#if favs.length}<div class="favs" class:l={more.l} class:r={more.r} bind:this={rowEl} onscroll={rowEnds} ontouchmove={rowHold} onwheel={rowWheel} onpointerdown={rowDown} onclickcapture={rowClick} role="group" aria-label="Pinned favorites" data-testid="map-pinned" data-over-map>
           {#each favs as f (f.id)}
             {@const on = pinOn(f, sources)}
-            {@const lk = pinDotLinked(f, sources)}
-            {@const tx = lk && pinDotTx(f, sources)}
+            {@const lk = pinDotLinked(f, pinRow.sources)}
+            {@const tx = lk && pinDotTx(f, pinRow.sources)}
             {@const dot = favStatusDot(lk, tx)}
             <button type="button" class:on class:tx={pinOnTx(f, sources)} aria-pressed={on} disabled={!!slotUi.busy} title={pinTitle(f)} aria-label="{pinTitle(f)}. {dot.label}" onclick={() => show(tap(f))}>
               <b>{f.label || f.target}</b><span><i class={dot.cls}></i><em>{modeTitle(f.mode, app.modes)}</em></span>
