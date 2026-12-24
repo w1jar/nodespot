@@ -12,6 +12,7 @@ import type { Favorite } from './types';
 const running = (): string[] => (isSplit(app.node) ? [modeOnSlot(app.node, 1), modeOnSlot(app.node, 2)] : [app.node?.active ?? '']).filter(Boolean);
 
 export const pinRow = {
+  get running(): string[] { return running(); },
   /** The pinned favorites of the modes in the mode row (added, or running), including those of the mode(s) a tile runs. The pins of other modes are
    * only hidden: they stay stored in place and return when the mode is added. */
   get shown(): Favorite[] { return shownPins(pinnedFavorites(app.favorites), rowModes(app.modes, added.names, running()).map((m) => m.name)); },

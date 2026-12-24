@@ -6,7 +6,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, sinceSec, sourceLabel, callerAria, who } from '../lib/nowcalling';
-  import { KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, slotBusy, spotOf, worldSpan } from '../lib/callermap';
+  import { KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, rowScroll, slotBusy, spotOf, worldSpan } from '../lib/callermap';
   import type { Places, Point, Spot, View } from '../lib/callermap';
   import { favStatusDot, pinDotLinked, pinDotTx, pinOn, pinOnTx, slotView } from '../lib/dashboard';
   import { hasSlots, modeTitle } from '../lib/modes';
@@ -79,6 +79,39 @@
   const sources = $derived(slotView(pinRow.sources, slot));
   const needsBM = $derived(pinRow.needsBM);
   $effect(() => { if (needsBM) return trackBM(); });
+  // One row, that glides to the favorites of the mode running now (both modes in Split), whichever timeslot is shown. A swipe or the wheel moves it by hand;
+  // it goes back 20 s after the last one, as the map does, or when the mode changes.
+  const EDGE = 28; // the fade at an end with more favorites, as in the CSS
+  let rowEl = $state<HTMLElement>(), rowHeld = $state(false), more = $state.raw({ l: false, r: false });
+  let rowAt = 0, rowMode = '', rowOpen: HTMLElement | undefined;
+  const mode = $derived(pinRow.running.join(' '));
+  const rowKey = $derived(favs.map((f) => [f.id, f.label || f.target, pinRow.running.includes(f.mode), pinOn(f, sources)].join()).join('|'));
+  function rowEnds() {
+    const e = rowEl;
+    if (e) more = { l: e.scrollLeft > 1, r: e.scrollLeft < e.scrollWidth - e.clientWidth - 1 };
+  }
+  function rowGo(cut = false) {
+    const e = rowEl;
+    rowEnds();
+    if (!e || rowHeld) return;
+    const bs = [...e.children] as HTMLElement[], x0 = bs[0]?.offsetLeft ?? 0;
+    const to = rowScroll(favs.map((f, i) => ({ l: bs[i].offsetLeft - x0, r: bs[i].offsetLeft - x0 + bs[i].offsetWidth, now: pinRow.running.includes(f.mode), on: pinOn(f, sources) })), e.clientWidth, EDGE);
+    if (to !== null) e.scrollTo({ left: to, behavior: cut || still.matches ? 'instant' : 'smooth' });
+  }
+  function rowHold() { if (more.l || more.r) { rowHeld = true; rowAt = Date.now(); } }
+  // A mouse wheel turns up and down, the row goes sideways.
+  function rowWheel(e: WheelEvent & { currentTarget: HTMLElement }) {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollBy({ left: e.deltaY, behavior: 'instant' });
+    rowHold();
+  }
+  $effect(() => {
+    void rowKey; const m = mode, e = rowEl;
+    untrack(() => {
+      if (m !== rowMode) rowHeld = false;
+      rowGo(e !== rowOpen); rowMode = m; rowOpen = e;
+    });
+  });
+  $effect(() => { if (clock.now - rowAt > 20000 && untrack(() => rowHeld)) { rowHeld = false; untrack(() => rowGo()); } });
 
   // ---- Where they are: one small file per country, loaded when a caller from there is heard.
   const files = import.meta.glob('../map/places/*.txt', { query: '?url&no-inline', import: 'default', eager: true }) as Record<string, string>;
@@ -171,6 +204,7 @@
     V = Math.max(120, H - dock.offsetHeight);
     measure();
     if (opened) go(true); else v = clampView({ x: 0.5, y: 0.38, k: W }, screen());
+    rowGo(true);
     redraw();
   }
   function frame(now: number) {
@@ -381,11 +415,11 @@
     <div class="row">
       <section class="band" aria-label="Now calling">
         {#if top}<div class="call {top.active ? 'on' : 'last'}" data-over-map>{@render card(top)}</div>
-        {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="who">Nobody heard yet</div></div>{/if}
+        {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="sign"><div class="who">Nobody heard yet</div></div><div class="who" aria-hidden="true">&nbsp;</div></div>{/if}
       </section>
       <div class="side">
         <div class="credit" data-over-map>{failed ? 'The map did not load' : 'Natural Earth, GeoNames'}</div>
-        {#if favs.length}<div class="favs" role="group" aria-label="Pinned favorites" data-testid="map-pinned" data-over-map>
+        {#if favs.length}<div class="favs" class:l={more.l} class:r={more.r} bind:this={rowEl} onscroll={rowEnds} ontouchmove={rowHold} onwheel={rowWheel} role="group" aria-label="Pinned favorites" data-testid="map-pinned" data-over-map>
           {#each favs as f (f.id)}
             {@const on = pinOn(f, sources)}
             {@const lk = pinDotLinked(f, sources)}
@@ -460,9 +494,11 @@
   .row { display: flex; align-items: flex-end; gap: 12px; padding: 0 clamp(16px, 2vw, 32px) max(16px, env(safe-area-inset-bottom)); }
   .band { pointer-events: auto; }
   .side { flex: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  /* See-through like the card, at most three lines of them; more scroll. */
-  .favs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-height: 176px; overflow-y: auto; scrollbar-width: none; pointer-events: auto; }
-  .favs button { min-height: 52px; max-width: 13rem; padding: 7px 17px; border-radius: 10px; text-align: left; line-height: 1.25; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
+  /* See-through like the card, in one row that scrolls sideways and fades out at an end with more. */
+  .favs { --l: 0px; --r: 0px; display: flex; gap: 8px; max-width: 100%; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+  .favs.l { --l: 28px; } .favs.r { --r: 28px; }
+  .favs.l, .favs.r { mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+  .favs button { flex: none; min-height: 52px; max-width: 13rem; padding: 7px 17px; border-radius: 10px; text-align: left; line-height: 1.25; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
   .favs button:hover { background: color-mix(in srgb, var(--surface) 80%, transparent); }
   .favs button.on { border-color: var(--accent); }
   .favs button.tx { border-color: color-mix(in srgb, var(--ring) 50%, transparent); } /* as the card (.call.on) */
@@ -506,8 +542,7 @@
     .clock span { display: none; }
     .row { flex-direction: column; align-items: stretch; gap: 6px; }
     .side { display: contents; } .credit { align-self: flex-end; } .band { order: 1; }
-    .favs { order: 2; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
-    .favs button { flex: none; }
+    .favs { order: 2; }
     .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
     .call { width: min(100%, 460px); }
   }
@@ -524,8 +559,6 @@
     .band { order: 0; }
     .side { display: flex; }
     .call { width: clamp(300px, 37vw, 660px); }
-    .favs { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; }
-    .favs button { flex: none; }
   }
   /* A narrow phone: the time stays beside the timeslots. */
   @media (max-width: 400px) { .slots { gap: 6px; } .slots button { padding: 0 9px; gap: 5px; } }

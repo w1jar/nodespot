@@ -11,8 +11,10 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 
+- Now Calling map: pinned favorites are one row on every screen, which scrolls by itself to those of the current mode
 - Now Calling map: Listen, TS1 and TS2 are easier to see as buttons
 - Now Calling map: softer red outline on pinned favorites
+- Now Calling map: the card keeps its size when nobody was heard yet
 
 ## [1.8.7] - 2026-12-24
 

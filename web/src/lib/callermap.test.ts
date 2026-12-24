@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KEEP_MAX, bubblePlace, cardPlace, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, onSlot, parsePlaces, slotBusy, spotOf, worldSpan } from './callermap.ts';
+import { KEEP_MAX, bubblePlace, cardPlace, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, onSlot, parsePlaces, rowScroll, slotBusy, spotOf, worldSpan } from './callermap.ts';
 import type { NowCall } from './types';
 
 const places = (cc: string) => parsePlaces(readFileSync(new URL(`../map/places/${cc}.txt`, import.meta.url), 'utf8'));
@@ -209,4 +209,20 @@ test('cardPlace leaves out the country only after a US state or a Canadian provi
   is({ city: 'Tampa', country: 'United States', cc: 'US' }, 'Tampa, United States');
   is({ city: 'Leeds', state: 'England', country: 'United Kingdom', cc: 'GB' }, 'Leeds, England, United Kingdom');
   is({ location: 'Springfield, IL' }, 'Springfield, IL');
+});
+
+test('rowScroll: the running mode in the middle, all of it when it fits', () => {
+  // Ten buttons of 100 with gaps of 10: 1090 wide.
+  const row = (now: number[], on = -1) => Array.from({ length: 10 }, (_, i) => ({ l: i * 110, r: i * 110 + 100, now: now.includes(i), on: i === on }));
+  assert.equal(rowScroll(row([4, 5]), 500, 20), 295); // 440 to 650 in the middle
+  assert.equal(rowScroll(row([0, 1]), 500, 20), 0); // not before the start
+  assert.equal(rowScroll(row([8, 9]), 500, 20), 590); // nor past the end
+  assert.equal(rowScroll(row([4, 5]), 1200, 20), 0); // the whole row fits
+  assert.equal(rowScroll(row([]), 500, 20), null); // no favorite of this mode: stay
+  // Three don't fit: from the first one, then on to the one the radio is on.
+  assert.equal(rowScroll(row([3, 4, 5]), 300, 20), 310);
+  assert.equal(rowScroll(row([3, 4, 5], 3), 300, 20), 310);
+  assert.equal(rowScroll(row([3, 4, 5], 5), 300, 20), 370);
+  // Narrower than one button: its start shows.
+  assert.equal(rowScroll(row([3, 4, 5], 5), 90, 20), 530);
 });
