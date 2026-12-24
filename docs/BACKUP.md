@@ -58,7 +58,7 @@ The password is never stored, logged, audited or put into the archive; the audit
 
 ## Creating a backup
 
-Settings, Maintenance, Backup and restore. The request body is `{"secrets": true|false, "encrypt": true|false, "password": "..."}` (`password` only with `encrypt`); audited as `backup.create` with `secrets`, `size` and `encrypted`.
+Settings, System, Backup and restore. The request body is `{"secrets": true|false, "encrypt": true|false, "password": "..."}` (`password` only with `encrypt`); audited as `backup.create` with `secrets`, `size` and `encrypted`.
 
 1. The server asks the helper (`backup-create`). The helper reads `node.json` (removing the mode passwords unless `secrets` is set) and `sa818.json` and streams a JSON header plus a tar of those parts over its socket.
 2. The server adds `nodespot.db` and `qso.db` (each `VACUUM INTO` a temp file in its private data directory) and `nodespot.conf`, writes `manifest.json` first, gzips and streams it to the HTTP response. Size limit 256 MiB.
@@ -68,7 +68,7 @@ Settings, Maintenance, Backup and restore. The request body is `{"secrets": true
 ### Where
 
 - **Fresh install (the main case):** the first-run page offers "Restore from a backup". It needs the one-time setup code (`sudo nodespot admin setup-code`), so nobody on the network can push a configuration onto a new node.
-- **Running node:** Settings, Maintenance, Backup and restore, Restore (password re-entry).
+- **Running node:** Settings, System, Backup and restore, Restore (password re-entry).
 
 ### Steps
 

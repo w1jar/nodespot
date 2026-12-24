@@ -9,7 +9,7 @@ import (
 )
 
 // The transmit test tone: a 1 kHz tone keyed on the radio for a few seconds
-// so the operator can set the transmit level (Settings > Station > Audio).
+// so the operator can set the transmit level (Settings > Sound > Levels).
 const (
 	TestToneHz      = 1000
 	DefaultTestTone = 5 * time.Second

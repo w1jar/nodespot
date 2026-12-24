@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.8.1] - 2026-12-23
+## [1.8.1] - 2026-12-24
 
 ### Added
 

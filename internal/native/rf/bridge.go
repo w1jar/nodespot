@@ -139,7 +139,7 @@ type Bridge struct {
 }
 
 // Levels are the audio levels of a Bridge, the node's analog audio settings
-// (Settings > Station > Audio). ToRadio is the mode's audio sent to the radio
+// (Settings > Sound > Levels). ToRadio is the mode's audio sent to the radio
 // (the analog network to radio direction), FromRadio the radio's audio sent
 // to the mode. Each has an AGC (on or off, with its target and maximum gain)
 // and a static gain in dB applied before it, as on the analog path. A zero AGC target or maximum gain

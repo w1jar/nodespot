@@ -12,9 +12,11 @@
 //   node scripts/manual-screenshots.mjs hat      (only the MMDVM hat pictures: mmdvm-hat, mmdvm-modem, mmdvm-rxtune)
 //   node scripts/manual-screenshots.mjs ber      (only the live BER on the tile: mmdvm-ber)
 //   node scripts/manual-screenshots.mjs linkdown (only the IPSC3 tile: ipsc3-linkup, ipsc3-linkdown)
-//   node scripts/manual-screenshots.mjs v1717    (only the 1.7.17 pictures: display-card, nextion-pages, modes-add, connection-ipsc3, radio-interface)
+//   node scripts/manual-screenshots.mjs nextion  (only the Nextion display cards: display-card, nextion-pages)
+//   node scripts/manual-screenshots.mjs ipsc3    (only the IPSC3 connection form: connection-ipsc3)
+//   node scripts/manual-screenshots.mjs settings (only the Settings pages: settings-station to host-lists, backup, updates, diagnostics, README's settings-about)
+//   node scripts/manual-screenshots.mjs map      (only the Now Calling map: map, map-timeslots)
 //   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile)
-//   node scripts/manual-screenshots.mjs v1718    (only the 1.7.18 pictures: display-card, nextion-pages, userlist)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
@@ -83,6 +85,76 @@ async function saveCard(page, name) {
   await save({ screenshot: (o) => page.screenshot({ ...o, clip: b }) }, name);
 }
 
+/** Screenshot of the box around several elements that follow each other on a page. */
+async function saveSpan(page, selectors, name) {
+  const b = await page.evaluate((qs) => {
+    const r = qs.map((q) => document.querySelector(q).getBoundingClientRect());
+    const x = Math.min(...r.map((a) => a.left)) - 12, y = Math.min(...r.map((a) => a.top)) - 12;
+    return { x, y, width: Math.max(...r.map((a) => a.right)) + 12 - x, height: Math.max(...r.map((a) => a.bottom)) + 12 - y };
+  }, selectors);
+  await save({ screenshot: (o) => page.screenshot({ ...o, clip: b }) }, name);
+}
+
+/** The Settings pages of a node running ASL on a SHARI, and the README's Account and about. */
+async function settingsPictures(page, main) {
+  // Settings: the first page with the list of pages beside it, then single cards
+  await go(page, main.url, '/settings/station/callsign');
+  await save(page.locator('main'), 'settings-station');
+  await go(page, main.url, '/settings/station/lookup');
+  await page.waitForSelector('section[aria-label="radioid.net user list"] dl', { timeout: 15000 });
+  await save(section(page, 'radioid.net user list'), 'userlist');
+  await go(page, main.url, '/settings/radio/interface');
+  await page.locator('select:has(option[value=other])').first().selectOption(''); // the automatic port, not saved (the mock's saved path is an odd one)
+  await sleep(400);
+  await save(section(page, 'Interface'), 'radio-interface');
+  await page.click('button:has-text("Discard")'); // or the next pages show it as not saved
+  await sleep(300);
+  await go(page, main.url, '/settings/radio/channel');
+  await save(section(page, 'Radio, Channel'), 'radio-channel');
+  await go(page, main.url, '/settings/sound/levels');
+  for (const [part, name] of [['Receive', 'audio-tuning-receive'], ['Transmit', 'audio-tuning-transmit']]) {
+    const half = section(page, 'Sound chip').locator('div.space-y-2', { has: page.locator(`h3:text-is("${part}")`) });
+    await half.evaluate((e) => { e.style.padding = '12px'; e.style.border = '0'; }); // a margin around the crop
+    await save(half, name);
+  }
+  await go(page, main.url, '/settings/station/hostlists');
+  await save(page.locator('main'), 'host-lists');
+
+  // The mock reports a 2.0.0 install; show 1.8.1, up to date (this page only).
+  const asRelease = async (route) => {
+    const r = await route.fetch();
+    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
+    const j = await r.json();
+    return route.fulfill({ response: r, json: { ...j, version: '1.8.1', updateAvailable: false, updateVersion: '' } });
+  };
+  await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
+  await go(page, main.url, '/settings/system/account');
+  await saveReadme(page.locator('main'), 'settings-about');
+  await page.unroute('**/api/about'); await page.unroute('**/api/system');
+
+  // Backup and restore, updates, diagnostics
+  await go(page, main.url, '/settings/system/backup');
+  await save(section(page, 'Backup'), 'backup');
+  // The mock reports a 2.0.0 install; show the manual's version as installed and up to date instead (this page only).
+  await page.route('**/api/updates', async (route) => {
+    const r = await route.fetch();
+    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
+    const j = await r.json();
+    return route.fulfill({ response: r, json: { ...j, installed: '1.8.1', candidate: '1.8.1', upgradable: false, notes: null, checked: new Date().toISOString() } });
+  });
+  await page.route('**/api/system', async (route) => {
+    const r = await route.fetch();
+    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
+    const j = await r.json();
+    return route.fulfill({ response: r, json: { ...j, version: '1.8.1', updateAvailable: false, updateVersion: '' } });
+  });
+  await go(page, main.url, '/settings/system/updates');
+  await save(page.locator('main'), 'updates');
+  await page.unroute('**/api/updates'); await page.unroute('**/api/system');
+  await go(page, main.url, '/settings/system/diagnostics');
+  await save(page.locator('main'), 'diagnostics');
+}
+
 async function newPage(browser, base, width = 1280, height = 1500) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'America/New_York', locale: 'en-US' }); // fixed zone: the QSO log shows local times
   await ctx.addInitScript(() => { try { localStorage.setItem('nodespot-theme', 'dark'); } catch { /* ignore */ } });
@@ -104,16 +176,16 @@ async function go(page, base, hash, wait = 1800) {
 }
 const section = (page, label) => page.locator(`section[aria-label="${label}"]`).first();
 
-/** The MMDVM hat pictures (MOCK_HAT=1): the Channel card, the modem card, then the receive tuner: Start, confirm, wait for the
+/** The MMDVM hat pictures (MOCK_HAT=1): the cards of the Channel page, the modem card, then the receive tuner: Start, confirm, wait for the
  *  mock search to finish (about 25 s), and its box with the chart and the suggestion. */
 async function hatPictures(browser) {
   const sx = await mock({ MOCK_HAT: '1' }); servers.push(sx);
   const p = await newPage(browser, sx.url);
   await sleep(1200); await login(p);
-  await go(p, sx.url, '/settings/station/radio', 2500);
+  await go(p, sx.url, '/settings/radio/channel', 2500);
   await p.waitForSelector('[data-testid=rxtune-start]', { timeout: 15000 });
   await p.fill('#rt-mm-rx', '438.8000'); await p.fill('#rt-mm-tx', '438.8000'); await p.evaluate(() => document.activeElement?.blur());
-  await save(section(p, 'Channel'), 'mmdvm-hat');
+  await saveSpan(p, ['section[aria-label="Frequency and power"]', 'section[aria-label="Hat mode"]', 'section[aria-label="ID and timing"]'], 'mmdvm-hat');
   await save(section(p, 'MMDVM modem'), 'mmdvm-modem');
   await p.click('[data-testid=rxtune-start]');
   await p.click('dialog[open] button:has-text("Start")');
@@ -127,12 +199,12 @@ const ONLY_DONE = new Error('done'); // thrown to stop after the one picture ask
 const browser = await chromium.launch();
 const servers = [];
 try {
-  // ---- Secure page (Settings, System): the HTTPS card with the certificate's fingerprint (placeholder data from the mock).
+  // ---- Secure page (Settings, Network, Web page): the HTTPS card with the certificate's fingerprint (placeholder data from the mock).
   if (!process.argv[2] || process.argv[2] === 'https') {
     const sp = await mock(); servers.push(sp);
     const p = await newPage(browser, sp.url);
     await sleep(1200); await login(p);
-    await go(p, sp.url, '/settings/system/https');
+    await go(p, sp.url, '/settings/network/web');
     await save(section(p, 'HTTPS'), 'https');
     await p.context().close();
     if (process.argv[2] === 'https') throw ONLY_DONE;
@@ -171,62 +243,55 @@ try {
     if (process.argv[2] === 'notlinked') throw ONLY_DONE;
   }
 
-  // ---- 1.7.18 pictures: the Nextion display cards (MOCK_NEXTION; the layout is now picked in the pages card) and the radioid.net
-  // user list card (Settings, Station, Caller lookup) with its DMR and NXDN ID counts.
-  if (process.argv[2] === 'v1718') {
+  // ---- The Nextion display cards (MOCK_NEXTION): the display itself, and its pages with a mode's page picked.
+  if (!process.argv[2] || process.argv[2] === 'nextion') {
     const sn = await mock({ MOCK_NEXTION: '1' }); servers.push(sn);
     const p = await newPage(browser, sn.url);
     await sleep(1200); await login(p);
-    await go(p, sn.url, '/settings/station/display', 2500);
+    await go(p, sn.url, '/settings/radio/display', 2500);
     await p.waitForSelector('[data-testid=nextion-pages-card] [data-testid=nx-mode-btn-dmr]', { timeout: 15000 });
     await save(p.locator('[data-testid=display-card]'), 'display-card');
     await p.click('[data-testid=nx-mode-btn-dmr]');
     await sleep(500);
     await save(p.locator('[data-testid=nextion-pages-card]'), 'nextion-pages');
-    await go(p, sn.url, '/settings/station/lookup');
-    await p.waitForSelector('section[aria-label="radioid.net user list"] dl', { timeout: 15000 });
-    await save(section(p, 'radioid.net user list'), 'userlist');
     await p.context().close();
-    throw ONLY_DONE;
+    if (process.argv[2] === 'nextion') throw ONLY_DONE;
   }
 
-  // ---- 1.7.17 pictures: the Nextion display cards (MOCK_NEXTION), the Add mode picker and the IPSC3 connection form on an empty node
-  // (MOCK_EMPTY), and the radio Interface card, which now has the SA818 serial port.
-  if (process.argv[2] === 'v1717') {
-    const sn = await mock({ MOCK_NEXTION: '1' }); servers.push(sn);
-    let p = await newPage(browser, sn.url);
-    await sleep(1200); await login(p);
-    await go(p, sn.url, '/settings/station/display', 2500);
-    await p.waitForSelector('[data-testid=nextion-pages-card] [data-testid=nx-mode-btn-dmr]', { timeout: 15000 });
-    await save(p.locator('[data-testid=display-card]'), 'display-card');
-    await p.click('[data-testid=nx-mode-btn-dmr]');
-    await sleep(500);
-    await save(p.locator('[data-testid=nextion-pages-card]'), 'nextion-pages');
-    await go(p, sn.url, '/settings/station/radio');
-    await p.waitForSelector('text=SA818 serial port', { timeout: 15000 });
-    await p.locator('select:has(option[value=other])').selectOption(''); // the automatic port, not saved (the mock's saved path is an odd one)
-    await sleep(400);
-    await save(section(p, 'Interface'), 'radio-interface');
-    await p.context().close();
-
+  // ---- The IPSC3 connection form, opened from the Add mode picker on an empty node (MOCK_EMPTY).
+  if (!process.argv[2] || process.argv[2] === 'ipsc3') {
     const se = await mock({ MOCK_EMPTY: '1' }); servers.push(se);
-    p = await newPage(browser, se.url, 1280, 1100);
+    const p = await newPage(browser, se.url, 1280, 1100);
     await sleep(1200); await login(p);
     await go(p, se.url, '/', 2500);
-    await p.click('[data-testid=slot-stop]');
+    await p.click('[data-testid=slot-stop]'); // the mock node runs ASL
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.waitForSelector('[data-testid=modes-empty]', { timeout: 15000 });
     await p.click('[data-testid=add-mode]');
     await p.waitForSelector('dialog[data-testid=add-mode-dialog][open]');
     await sleep(500);
-    await save(p.locator('dialog[data-testid=add-mode-dialog]'), 'modes-add');
     await p.click('[data-testid=add-mode-ipsc3]');
     await p.waitForSelector('[data-testid=add-connection-form] option', { state: 'attached', timeout: 15000 });
     await sleep(500);
-    console.log('IPSC3 options:', JSON.stringify(await p.$$eval('#ac-preset option', (o) => o.map((x) => ({ text: x.textContent.trim(), disabled: x.disabled })))));
     await save(p.locator('[data-testid=add-connection-form]'), 'connection-ipsc3');
     await p.context().close();
-    throw ONLY_DONE;
+    if (process.argv[2] === 'ipsc3') throw ONLY_DONE;
+  }
+
+  // ---- The Now Calling map at an iPad's size (MOCK_MAP: a new made-up caller every 11 s), then on a two-slot hat with the TS1 | TS2 switch.
+  if (!process.argv[2] || process.argv[2] === 'map') {
+    await Promise.all([[{ MOCK_MAP: '1' }, 'map'], [{ MOCK_MAP: '1', MOCK_HAT: '1' }, 'map-timeslots']].map(async ([env, name]) => { // together: each waits over a minute
+      const sv = await mock(env); servers.push(sv);
+      const p = await newPage(browser, sv.url, 1180, 820);
+      await sleep(1200); await login(p);
+      await go(p, sv.url, '/map', 2500);
+      await sleep(80000); // let some callers gather
+      await p.waitForSelector('.callermap .pin.live', { state: 'attached', timeout: 60000 }); // a pin has no size of its own
+      await sleep(3500); // the view has moved to its place
+      await save(p, name);
+      await p.context().close();
+    }));
+    if (process.argv[2] === 'map') throw ONLY_DONE;
   }
 
   if (process.argv[2] === 'hat') { await hatPictures(browser); throw ONLY_DONE; }
@@ -303,21 +368,23 @@ try {
     const sk = await mock(); servers.push(sk);
     const p = await newPage(browser, sk.url);
     await sleep(1200); await login(p);
-    await go(p, sk.url, '/settings/station/radio');
+    await go(p, sk.url, '/settings/radio/interface');
     await p.selectOption('select[id$="preset"]', 'k4h818-usb');
     await sleep(500);
-    await p.fill('#k4-rx', '446.100').catch(() => {});
-    await p.fill('#k4-rxtone', '100.0').catch(() => {});
-    await sleep(300);
     await save(section(p, 'Interface'), 'radio-k4h818-interface');
-    await save(section(p, 'Channel'), 'radio-k4h818-card');
+    await go(p, sk.url, '/settings/radio/channel'); // the board picked above is kept, not saved
+    await p.waitForSelector('#k4-rx', { timeout: 15000 });
+    await p.fill('#k4-rx', '446.100');
+    await p.fill('#k4-rxtone', '100.0'); await p.evaluate(() => document.activeElement?.blur());
+    await sleep(300);
+    await save(section(p, 'K4H818'), 'radio-k4h818-card');
     await p.context().close();
     if (process.argv[2] === 'k4h818') throw ONLY_DONE;
   }
 
   // ---- Push-to-talk from the browser. Mock servers: MOCK_PTT=1 starts the switch on; MOCK_INSECURE=1 forces "PTT needs HTTPS".
   // A second Chromium with a fake microphone (no permission prompt) so the hold really keys. Tile shots include the popover below the tile.
-  {
+  if (process.argv[2] !== 'settings') {
     const mic = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
     const pttPage = async (env, path = '/', phone = false) => {
       const sv = await mock(env); servers.push(sv);
@@ -372,13 +439,13 @@ try {
       await save(p.locator('[data-testid=slot-card]').first(), 'ptt-phone');
       await p.locator('[data-testid=slot-ptt-bar]').first().tap();
       await p.context().close();
-      p = await pttPage({ MOCK_PTT: '1' }, '/settings/station/station');
+      p = await pttPage({ MOCK_PTT: '1' }, '/settings/sound/mic');
       await save(section(p, 'Push-to-talk from the browser'), 'ptt-switch');
       await p.context().close();
     }
-    // The Browser mic card (Settings, Station, Audio) with a mic check result. The mock's check hears a quiet voice, so it says "Too quiet".
+    // The Browser mic card (Settings, Sound, Browser mic and PTT) with a mic check result. The mock's check hears a quiet voice, so it says "Too quiet".
     if (!process.argv[2] || process.argv[2] === 'ptt' || process.argv[2] === 'browser-mic') {
-      p = await pttPage({ MOCK_PTT: '1' }, '/settings/station/audio');
+      p = await pttPage({ MOCK_PTT: '1' }, '/settings/sound/mic');
       await p.click('[data-testid=mic-start]');
       await p.waitForSelector('[data-testid=mic-result]', { timeout: 15000 });
       await sleep(400);
@@ -398,6 +465,8 @@ try {
   await page.setViewportSize({ width: 1280, height: 1500 });
   await login(page);
 
+  if (process.argv[2] === 'settings') { await settingsPictures(page, main); throw ONLY_DONE; }
+
   // Dashboard
   await go(page, main.url, '/');
   // The mock's ASL node hears a caller now and then; wait for one so this shot always shows the tile's single live call (TX).
@@ -411,19 +480,7 @@ try {
     await save({ screenshot: (o) => page.screenshot({ ...o, clip: b }) }, 'last-heard');
   }
 
-  // Settings, Station
-  await go(page, main.url, '/settings/station/station');
-  await save(section(page, 'Station'), 'settings-station');
-  await go(page, main.url, '/settings/station/radio');
-  await page.locator('select:has(option[value=other])').first().selectOption(''); // the automatic port, not saved (the mock's saved path is an odd one)
-  await sleep(400);
-  await save(section(page, 'Interface'), 'radio-interface');
-  await save(section(page, 'Channel'), 'radio-channel');
-  await go(page, main.url, '/settings/station/audio');
-  await save(section(page, 'Sound chip'), 'audio-tuning-receive');
-  await save(section(page, 'Sound chip'), 'audio-tuning-transmit');
-  await go(page, main.url, '/settings/station/hostlists');
-  await save(page.locator('main'), 'host-lists');
+  await settingsPictures(page, main);
 
   // The Dashboard's Modes popup (the "Edit modes" button at the end of the mode row), a mode's settings popup and the Dashboard's tuner
   // (#/?panel=<mode> opens it on that mode: the connect row and the favorites or talkgroup list)
@@ -518,43 +575,10 @@ try {
   await page.click('dialog[open] button:has-text("Discard")');
   await sleep(800);
 
-  // README shots (docs/images, not the manual's folder): BrandMeister's settings popup, and Settings, About.
+  // README shots (docs/images, not the manual's folder): BrandMeister's settings popup (settings-about is in settingsPictures).
   // The README reuses the manual's dashboard, phone dashboard, schedules and updates shots directly.
   await go(page, main.url, '/?mode=bm');
   await saveReadme(page.locator('dialog[data-testid=mode-settings-dialog]'), 'brandmeister-settings');
-  // The mock reports a 2.0.0 install; show 1.4.0, up to date (this page only).
-  const asRelease = async (route) => {
-    const r = await route.fetch();
-    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
-    const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.4.0', updateAvailable: false, updateVersion: '' } });
-  };
-  await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
-  await go(page, main.url, '/settings/about');
-  await saveReadme(page.locator('main'), 'settings-about');
-  await page.unroute('**/api/about'); await page.unroute('**/api/system');
-
-  // Backup and restore, updates, diagnostics
-  await go(page, main.url, '/settings/maintenance/backup');
-  await save(section(page, 'Backup'), 'backup');
-  // The mock reports a 2.0.0 install; show the manual's version as installed and up to date instead (this page only).
-  await page.route('**/api/updates', async (route) => {
-    const r = await route.fetch();
-    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
-    const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.4.0', candidate: '1.4.0', upgradable: false, notes: null, checked: new Date().toISOString() } });
-  });
-  await page.route('**/api/system', async (route) => {
-    const r = await route.fetch();
-    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
-    const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.4.0', updateAvailable: false, updateVersion: '' } });
-  });
-  await go(page, main.url, '/settings/system/updates');
-  await save(page.locator('main'), 'updates');
-  await page.unroute('**/api/updates'); await page.unroute('**/api/system');
-  await go(page, main.url, '/settings/maintenance/diagnostics');
-  await save(page.locator('main'), 'diagnostics');
 
   // A phone-size view of the dashboard (the mode row is a grid of three columns), its tuner (opened from the tile's Connect button) and the Modes popup
   const phone = await newPage(browser, main.url, 390, 900);
@@ -622,16 +646,16 @@ try {
   const hat = await mock({ MOCK_PIHAT: '1' }); servers.push(hat);
   page = await newPage(browser, hat.url);
   await sleep(1200); await login(page);
-  await go(page, hat.url, '/settings/station/radio', 2500);
+  await go(page, hat.url, '/settings/radio/interface', 2500);
   await save(section(page, 'Interface'), 'pihat-serial-setup');
   await page.click('button:has-text("Prepare serial port")');
   await sleep(1500);
   await save(section(page, 'Interface'), 'pihat-serial-restart');
   await page.context().close();
 
-  // ---- MMDVM hat: the dial plan cards. The mock has no dial plan endpoint, so the page is given
-  // a placeholder answer for it (the card is the real UI; only the data is made up).
-  const mm = await mock(); servers.push(mm);
+  // ---- MMDVM hat: the dial plan cards. The page is given a placeholder dial plan (the card is
+  // the real UI; only the data is made up).
+  const mm = await mock({ MOCK_HAT: '1' }); servers.push(mm);
   page = await newPage(browser, mm.url);
   await sleep(1200); await login(page);
   let ysf = false; // the card of a YSF hat instead (Wires-X)
@@ -641,12 +665,7 @@ try {
     return route.fulfill({ json: { plan: { switchIds: [1234568] }, modeSwitch: true, announce: true, unlinkTg: 4000, stationId: 1234567, dmr: !ysf, ysf, analog: false,
       modes: rows.map(([mode, title, code, digits]) => ({ mode, title, code, defaultCode: code, digits, prefix: 7 })) } });
   });
-  await go(page, mm.url, '/settings/station/radio', 1500);
-  await page.selectOption('select >> nth=0', { label: 'MMDVM hat' }).catch(() => {});
-  await sleep(300);
-  await page.click('section[aria-label="Interface"] button:has-text("Save")').catch(() => {});
-  await sleep(1500);
-  await go(page, mm.url, '/settings/station/radio', 2500);
+  await go(page, mm.url, '/settings/radio/dial-plan', 2500);
   await save(page.locator('[data-testid=dialplan-card]'), 'dialplan-card');
   ysf = true;
   await page.reload(); await sleep(2500);
@@ -691,9 +710,9 @@ try {
   await page.keyboard.press('Escape');
   await sleep(400);
 
-  // ---- The same hat on the Audio page: the leveler (Target loudness, Play sample) and the hat's guided test at Listen, Talk
+  // ---- The same hat on the Levels page (Settings, Sound): the leveler (Target loudness, Play sample) and the hat's guided test at Listen, Talk
   // and Results. The mock's tune simulation answers the steps; its Talk step produces takes every few seconds.
-  await go(page, duplex.url, '/settings/station/audio', 2500);
+  await go(page, duplex.url, '/settings/sound/levels', 2500);
   await save(page.locator('[data-testid=au-box-in]'), 'audio-hat-leveler');
   const gt = section(page, 'Guided test');
   await page.check('text=My volume is about half');

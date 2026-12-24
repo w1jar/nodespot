@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.0
+For nodespot 1.8.1
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -15,6 +15,8 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 2. [Preparing the SD card](#preparing-the-sd-card)
 3. [Installing nodespot](#installing-nodespot)
 4. [First-run setup](#first-run-setup)
+   - [Listen in the browser](#listen-in-the-browser)
+   - [Now Calling map](#now-calling-map)
    - [Push-to-talk from the browser](#push-to-talk-from-the-browser)
 5. [Radio setup](#radio-setup)
    - [Analog radio (SA818 / SHARI)](#analog-radio-sa818--shari)
@@ -55,7 +57,7 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 
 Everything else (Imager, installing, first-run setup, favorites, schedules, backup, updates) is the same for both. The hat can also be set to YSF, NXDN or P25, for a radio of that kind. A D-Star hat mode is not available yet.
 
-> **32-bit boards.** An older Raspberry Pi, such as the original Pi Zero W, can only run the 32-bit operating system. **nodespot** installs there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Station, Radio**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
+> **32-bit boards.** An older Raspberry Pi, such as the original Pi Zero W, can only run the 32-bit operating system. **nodespot** installs there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Radio, Interface**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
 
 ## Preparing the SD card
 
@@ -180,7 +182,7 @@ The **Dashboard** opens. It is where you operate the radio, laid out like a radi
 - The **radio tile**, the front panel of the radio. The tile shows the active mode, the one that uses the radio (other modes may run in the background, see [Background modes](#the-modes)), and links it to one target. Its top line is the mode, its status and, during a call, the call time, all in the status colour: "● ASL LINKED", "● ASL TX 00:17" (on a hat "TS2 · BrandMeister"). At its right are two small buttons: the gear **ASL settings** opens the mode's settings popup, and the power button **Stop ASL** stops the mode (no confirmation; modes in the background keep running, and the first of them in the row becomes the active mode). With no mode active the tile says "No mode active. Pick one in the row above." and has no **Connect** button. Below the top line, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the tile glows: red when your radio transmits a caller from the network, blue when you transmit yourself, from your radio or from the browser (the tile then shows your own callsign and, on an analog radio, where your transmission goes, for example "sending to TG 91"); on an analog radio it flashes amber when nothing is linked and your transmission goes nowhere (see [Where your transmissions go](#where-your-transmissions-go)); a caller's callsign, name and place (city, region and country) show in the tile (the callsign only; on DMR the line above shows the talkgroup that is playing, with "receiving" after its name), the caller's country flag follows the callsign, and hovering it shows the country (looked up in the radioid.net list or on hamdb.org), and only one call can be live at a time. Between calls it shows the last station heard on that mode in grey, so it does not look like a live call, with how long ago after the callsign ("· 7s ago"). Next to a callsign a small badge with a history icon and a number, for example **↺ 3**, tells how many QSOs you logged with that call; press it to list them (see [Logging a QSO](#logging-a-qso)). At the left of that call row is the **speaker button** that plays the tile's audio in your browser; see [Listen in the browser](#listen-in-the-browser). Next to it is the **microphone button** for [push-to-talk from the browser](#push-to-talk-from-the-browser) (shown once Push to talk is on in Settings, grey until it is set up). A blue edge means linked, amber connecting, red an error. On a computer the call row ends with **Log QSO** (on a phone, tap the callsign instead). At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border; more favorites wrap onto further rows), with **Connect** at its end. On a phone the tile shows no favorites: **Connect** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
 - On an MMDVM hat in DMR mode there is one tile per timeslot, **TS1** and **TS2**, in Split and in Duplex while a DMR mode runs on both slots. A tile shows that slot's own target and call timer. In Split each slot can run its own mode; on a duplex hat one mode runs, with one target per timeslot, and **Stop** stops it for both tiles. Other modes on a duplex hat (YSF, NXDN, P25 and so on) get one tile.
 - **Pinned**: your pinned favorites of every mode, under the tiles. The linked one has a green dot and a blue border, and so does a pin a background mode is tuned to; the dot pulses red while the node transmits a call on it (a background mode's pin: while a call is heard on it). On a phone the buttons sit two to a row, on a computer as many as fit, and more pins wrap onto further rows (the row never scrolls sideways). Every pin has a dot like a favorite (see [Favorite dots](#asl-allstarlink)). One tap connects it; in Split a tap asks which timeslot, unless the mode already runs on one. With two or more pins, **Re-order** at the right of the Pinned line lets you put them in your own order, across modes: drag a pin by its handle (or focus the handle and press the arrow keys), then press **Done** to save, or **Cancel** to keep the old order. A newly pinned favorite goes to the end.
-- **Last heard**: a history of the stations heard, newest first: callsign, name and place (city, region and country; a US state spelled out), the target, the mode and how long ago. Past calls are listed one after another; it is not a list of live calls. A switch above the list chooses **Active mode** (the default: only the calls of the mode you are using; in Split, the modes on the two slots) or **All modes** (background modes too); the browser remembers the choice. The list shows the 25 latest calls; **Show more** under it adds 25 more, back to the last 200 the node keeps (the list starts empty after the node restarts). Press a callsign for the caller details. Next to it the past-QSO badge shows how many QSOs you logged with that call and opens them, and on a computer **Log QSO** starts a QSO (on a phone, the caller details have both).
+- **Last heard**: a history of the stations heard, newest first: callsign, name and place (city, region and country; a US state spelled out), the target, the mode and how long ago. Past calls are listed one after another; it is not a list of live calls. A switch above the list chooses **Active mode** (the default: only the calls of the mode you are using; in Split, the modes on the two slots) or **All modes** (background modes too); the browser remembers the choice. The list shows the 25 latest calls; **Show more** under it adds 25 more, back to the last 200 the node keeps (the list starts empty after the node restarts). Press a callsign for the caller details. Next to it the past-QSO badge shows how many QSOs you logged with that call and opens them, and on a computer **Log QSO** starts a QSO (on a phone, the caller details have both). The **Search** box above the list finds rows by any field: callsign, name, place, target or mode. Type more than one word to narrow it down ("texas bm"); a DMR ID is found from its first 6 digits on.
 
 ![The Dashboard's Last heard list, with the Active mode and All modes switch above it at the right](images/manual/last-heard.png)
 
@@ -201,15 +203,28 @@ The tuner on a phone (the same controls, in one column):
 
 ![The tuner on a phone](images/manual/mode-switch-phone.png)
 
-The pages are **Dashboard**, **Schedules** and **Settings**. You set up the modes on the Dashboard, with **Edit modes** in the mode row (there are no separate pages for modes; old `#/connections?mode=…` links open the Dashboard with that mode's settings). Settings has five groups: **Station**, **System**, **Maintenance**, **About** and **Account**. Under **Station** you find the tabs **Station**, **Radio**, **Audio**, **Caller lookup** and **Host lists**.
+The pages are **Dashboard**, **Map** (the [Now Calling map](#now-calling-map), which opens in a new tab), **Schedules**, **QSO log** and **Settings**. You set up the modes on the Dashboard, with **Edit modes** in the mode row (there are no separate pages for modes; old `#/connections?mode=…` links open the Dashboard with that mode's settings).
 
-![Settings, Station](images/manual/settings-station.png)
+**Settings** has five groups of pages, listed at the left:
 
-Below the station form, the **Station** tab has a card with the switch **Push-to-talk from the browser**. It is off until you turn it on, and it needs the secure page. See [Push-to-talk from the browser](#push-to-talk-from-the-browser).
+| Group | Pages |
+| --- | --- |
+| **Station** | Callsign and ID, Caller lookup, Host lists |
+| **Radio** | Interface, Channel, Timing, Dial plan, Display |
+| **Sound** | Levels, Browser mic and PTT |
+| **Network** | Connection, WiFi, Web page |
+| **System** | Overview, Updates, Backup and restore, Services and logs, Diagnostics, Terminal, Account and about |
 
-![The push-to-talk switch in Settings, Station](images/manual/ptt-switch.png)
+![Settings, Station, Callsign and ID, with the list of pages at the left](images/manual/settings-station.png)
 
-A node has one account, and it has full access. To change its password, use **Settings, Account**. Everyone who knows the password can do everything, so keep it private.
+- **Find a setting**, at the top, is the quickest way to a setting: type a word such as "squelch" and press the result. Its page opens with the setting marked.
+- The list shows the present value next to some pages, for example your callsign or the frequency.
+- A page with fields to save has a bar at its end that names what is **Not saved**, with **Discard** and **Save**. If you go to another page first, your changes are kept and the list marks the page **Not saved**. Many switches and sliders apply at once; the page says so.
+- On a phone, Settings opens with the list. Each page has a **‹ Settings** button back to it.
+
+Links and bookmarks to the old Settings pages (up to 1.8.0) still work.
+
+A node has one account, and it has full access. To change its password, use **Settings, System, Account and about**. Everyone who knows the password can do everything, so keep it private.
 
 ### Listen in the browser
 
@@ -221,9 +236,9 @@ Press the speaker to start listening. The button turns blue, the arcs beside the
 
 ![The same tile while listening: the speaker with moving arcs and the level meter under it](images/manual/listen-tile-playing.png)
 
-On an MMDVM hat the audio is flat, so Listen would sound duller than an analog radio's. **Settings, Station, Audio, Advanced, Filters** has a switch, **Brighter Listen audio (emphasis)**, on by default, that adds the same treble lift an analog radio's Listen has. It changes only what you hear in the browser, never what goes on the air or to the network, and it is shown for a hat only.
+On an MMDVM hat the audio is flat, so Listen would sound duller than an analog radio's. **Settings, Sound, Levels, Advanced, Filters** has a switch, **Brighter Listen audio (emphasis)**, on by default, that adds the same treble lift an analog radio's Listen has. It changes only what you hear in the browser, never what goes on the air or to the network, and it is shown for a hat only.
 
-![The Filters group in Settings, Station, Audio, Advanced on a hat, with the Brighter Listen audio (emphasis) switch](images/manual/listen-emphasis.png)
+![The Filters group in Settings, Sound, Levels, Advanced on a hat, with the Brighter Listen audio (emphasis) switch](images/manual/listen-emphasis.png)
 
 What you hear:
 
@@ -258,6 +273,27 @@ With an MMDVM hat in DMR mode, BrandMeister, TGIF, YSF and NXDN calls can only b
 
 If you hear nothing: check that the browser tab is not muted and the volume is up, that the tile shows a call or the radio receives a signal, and that the speaker is blue (listening). A browser may need one click on the page before it plays sound; the speaker button counts as that click.
 
+### Now Calling map
+
+**Map** in the menu opens a full-screen map of the callers in a new tab, made for a tablet or a monitor in the shack. The map is built in and needs no map service.
+
+![The Now Calling map: a live call with its bubble, earlier callers as dots, the Now calling card and the row of earlier callers](images/manual/map.png)
+
+- The map starts at the first caller and zooms out as others are heard, so that all of them stay in view. The caller on the air now pulses in red, with a bubble showing the callsign, name and city.
+- The **Now calling** card at the bottom left shows the caller with the country's flag, the name and place, the mode and target and the call time. Earlier callers line up along the bottom.
+- The map shows the **last 10 callers within 30 minutes**; their dots fade with age. Calls shorter than 2 seconds (kerchunks) are left out. A map you have just opened starts with the calls the node still has, so it can show fewer at first.
+- **Tap a caller** to open the place in Google Maps.
+- Drag the map to move it, and zoom with two fingers or the mouse wheel; more state and city names appear as you zoom in. The map then stays where you put it until you press **Show all callers**.
+- **Listen** at the top left plays the audio, as on the Dashboard. It keeps playing when the mode or the talkgroup changes, and stops when you close the map. It never turns on push-to-talk.
+- **TS1 | TS2**, next to Listen, shows only when a mode runs on both timeslots of a hat. The map, the card and Listen follow the timeslot you pick, never both, and the browser remembers it.
+- The **full screen** button is at the top right, next to the clock (a browser that does not allow it has no button). Press **nodespot** at the top left for the Dashboard.
+
+![The map on a hat with two timeslots, with the TS1 and TS2 switch](images/manual/map-timeslots.png)
+
+**Where the places come from.** A caller's city, state and country come from the [caller lookup](#caller-names), the same as on the Dashboard. It is the place in the caller's registration, not where they are at the moment. When only the state or the country is known, the dot is in the middle of it. A caller with no known place is named in the card but has no dot.
+
+**To keep a tablet's screen on,** open the map over the [secure page](#secure-page-https): browsers let a page keep the screen on only there, and some not at all. Otherwise set the tablet's own auto-lock to never.
+
 ### Push-to-talk from the browser
 
 You can talk to the network from the Dashboard with the microphone of your computer or phone. Every radio tile has a **microphone button** next to the speaker button. It sends your voice to the mode the tile is linked to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign.
@@ -268,10 +304,12 @@ You can talk to the network from the Dashboard with the microphone of your compu
 
 Push-to-talk is off until you turn it on, and while it is off the microphone button is hidden. Turning on Listen then shows a one-time notice, "Listening, PTT is not enabled in Settings", until the page is reloaded. Once it is on, the button is grey until the other steps are done. The button checks them in this order, and its note (press it, or hover over it on a computer) tells you the first one that is missing:
 
-1. **The switch.** In **Settings, Station**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once. Turning the switch on asks the browser for the microphone at once (on the secure page), so the first press does not stop at the browser's prompt.
+1. **The switch.** In **Settings, Sound, Browser mic and PTT**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once. Turning the switch on asks the browser for the microphone at once (on the secure page), so the first press does not stop at the browser's prompt.
 2. **A secure page.** Browsers allow the microphone only on a secure page. If you opened **nodespot** with plain `http://`, the button says **PTT needs HTTPS** and its note has a link to the secure address. Open that address instead and sign in there; see [Secure page (HTTPS)](#secure-page-https).
 3. **Listen on for that tile.** The button says **Turn on Listen first** until the tile's speaker is on. Push-to-talk never turns Listen on by itself. With Auto Listen on, the button says **Arm PTT in the header first** until **Arm PTT** is on. See [Listen in the browser](#listen-in-the-browser).
 4. **The microphone.** The first time you press the button, the browser asks to use the microphone. Choose **Allow**. If you blocked it, the button says "Microphone blocked: allow it in the browser settings"; change it in the browser's site settings for the node's address.
+
+![The push-to-talk switch in Settings, Sound, Browser mic and PTT](images/manual/ptt-switch.png)
 
 ![The button greyed on a plain HTTP page, with the link to the secure page](images/manual/ptt-https.png)
 
@@ -282,7 +320,7 @@ With the switch on, a secure page and Listen on, the button is a white microphon
 ![Ready to talk: Listen is on and the microphone button is ready](images/manual/ptt-idle.png)
 
 - **On a computer:** hold the button down and talk, and let go to stop. Or hold the **Space** bar: it talks on the tile whose Listen is playing, and only when you are not typing in a field or have a dialog open.
-- **On a phone or tablet:** tap the button to start and tap it again to stop. On a phone (a narrow screen) the small microphone button is replaced by a big full-width **Tap to talk** bar under the tile, above **Connect**; it works the same way, turns red with **Transmitting · tap to stop**, the level meter and the time left while you talk, and shows why it is grey (or **Turn on Listen to talk**) when it cannot. If you prefer to hold the button while you talk, as with a mouse, turn on **Hold to talk on touch screens** under Settings → Station → Push-to-talk from the browser (saved in that browser only); the bar then reads **Hold to talk**.
+- **On a phone or tablet:** tap the button to start and tap it again to stop. On a phone (a narrow screen) the small microphone button is replaced by a big full-width **Tap to talk** bar under the tile, above **Connect**; it works the same way, turns red with **Transmitting · tap to stop**, the level meter and the time left while you talk, and shows why it is grey (or **Turn on Listen to talk**) when it cannot. If you prefer to hold the button while you talk, as with a mouse, turn on **Hold to talk on touch screens** in **Settings, Sound, Browser mic and PTT** (saved in that browser only); the bar then reads **Hold to talk**.
 
 ![The Dashboard tile on a phone while talking: the red Transmitting, tap to stop bar under the tile](images/manual/ptt-phone.png)
 
@@ -315,13 +353,13 @@ Use a **headset**. With the computer's speakers on, your microphone hears the ne
 
 ## Radio setup
 
-Go to **Settings, Station, Radio**. The **Interface** card has a **Radio interface** list. **Automatic** works for most people: the line under the list tells you what **nodespot** found ("Detected: ...") and what it thinks the board is ("Looks like: ...").
+Go to **Settings, Radio, Interface**. The page has a **Radio interface** list. **Automatic** works for most people: the line under the list tells you what **nodespot** found ("Detected: ...") and what it thinks the board is ("Looks like: ...").
 
 ![Settings, Radio, Interface](images/manual/radio-interface.png)
 
 Pick your board from the list if it is wrong. The two subsections below cover the analog boards and the MMDVM hat.
 
-The same card has the switch **Keep modes running in the background** (on by default; off by default on a 32-bit board such as the original Pi Zero W, where you can turn it on), which controls background modes (see **Background modes** in the Dashboard section); press **Save** to apply it. With a hat set to **Split** timeslots it shows off and cannot be changed: Split runs one mode on each slot.
+The same page has the switch **Keep modes running in the background** (on by default; off by default on a 32-bit board such as the original Pi Zero W, where you can turn it on), which controls background modes (see **Background modes** in the Dashboard section); press **Save** to apply it. With a hat set to **Split** timeslots it shows off and cannot be changed: Split runs one mode on each slot.
 
 | Your hardware | Pick |
 | --- | --- |
@@ -342,7 +380,7 @@ This part is for the SHARI boards and URI-type interfaces. If you use an MMDVM h
 
 1. Plug the board into a USB port on the Pi.
 2. Choose **SHARI USB (Pi3/Pi4)** (or leave **Automatic** on).
-3. Set the channel in the **Channel** card (see below) and press **Save**. The node programs the radio module for you.
+3. Set the channel on **Settings, Radio, Channel** (see below) and press **Save and program**. The node programs the radio module for you.
 
 #### SHARI PiHat
 
@@ -365,17 +403,17 @@ If something goes wrong, open **Details** in the card. It lists the port and wha
 
 1. Plug the interface into a USB port and choose **USB interface (URI-style)**.
 2. Set the frequency, tones and squelch on the radio itself. **nodespot** only keys the radio (PTT) and listens for the carrier.
-3. If the node hears a carrier only when the channel is quiet, open **Advanced: pins and polarity** and tick **Invert COS (low is carrier)**.
+3. If the node hears a carrier only when the channel is quiet, open **Advanced: pins and polarity** and turn on **Invert COS (low is carrier)**.
 
 #### The channel (SHARI and other SA818 boards)
 
-The **Channel** card sets the radio module:
+**Settings, Radio, Channel** sets the radio module:
 
 ![Settings, Radio, Channel](images/manual/radio-channel.png)
 
 - **Frequency (MHz)**, **CTCSS / DCS** (a tone such as `100.0`, or a DCS code such as `D023N`; empty for none) and **Squelch (0 to 8)**.
-- **Narrow channel (12.5 kHz)**, **Volume (1 to 8)**, **Tail tone** and the **Filters**. The defaults are fine to start with.
-- Press **Save**. **nodespot** programs the module when a value has changed. **Program the SA818** programs it again by hand.
+- **Narrow channel (12.5 kHz)**, **Volume (1 to 8)**, **Tail tone** and the module's filters (**Pre/de-emphasis**, **High-pass**, **Low-pass**). The defaults are fine to start with.
+- Press **Save and program**. **nodespot** programs the module when a value has changed. **Program the SA818** programs it again by hand.
 
 #### SHARI RevK boards (K4H818, experimental)
 
@@ -386,7 +424,7 @@ The SHARI RevK boards carry a Kits 4 Hams K4H818 radio module instead of the SA8
 
 2. Under the list, **K4H818 serial port** and **K4H818 reset** are filled in for the board (USB and the DTR line for the PiX; the Pi's serial port and GPIO 19 for the PiHat). Change them only for a board wired differently.
 3. On the PiHat, switch the Pi's serial port over once, as for the SHARI PiHat: **Prepare serial port**, then **Restart**.
-4. Fill in the **K4H818 radio module** card under **Channel** (below) and press **Save**. The preset reads the carrier (COS) on the sound chip's GPIO2 the same way as the SHARI boards do (the vendor has not confirmed this), and does not read the module's CTCSS signal (GPIO1). If the node hears nothing, or always hears a carrier, tick or untick **Invert COS** under **Advanced: pins and polarity**.
+4. Fill in the **K4H818 radio module** card on **Settings, Radio, Channel** (below) and press **Save and program**. The preset reads the carrier (COS) on the sound chip's GPIO2 the same way as the SHARI boards do (the vendor has not confirmed this), and does not read the module's CTCSS signal (GPIO1). If the node hears nothing, or always hears a carrier, change **Invert COS** on the Interface page, under **Advanced: pins and polarity**.
 
 ![The K4H818 radio module card](images/manual/radio-k4h818-card.png)
 
@@ -397,7 +435,7 @@ The **K4H818 radio module** card has:
 - **Squelch (0 to 15)**, default 5. **Volume (0 to 39)**, default 30. **TX gain (0 to 15)**, default 11.
 - **Filters**: emphasis, voice high-pass and low-pass, tone high-pass and low-pass, RSSI low-pass. All on by default.
 
-Press **Save**. **nodespot** programs the module when a value changed, and **Program the K4H818** programs it again by hand. **Read from the module** shows the firmware version and the settings the module holds, without changing them, next to what **nodespot** last wrote. Differences show as a warning, except a frequency: if the module reads back a different frequency from the one sent, programming fails with an error. Do not transmit until it has been programmed again.
+Press **Save and program**. **nodespot** programs the module when a value changed, and **Program the K4H818** programs it again by hand. **Read from the module** shows the firmware version and the settings the module holds, without changing them, next to what **nodespot** last wrote. Differences show as a warning, except a frequency: if the module reads back a different frequency from the one sent, programming fails with an error. Do not transmit until it has been programmed again.
 
 Programming takes the radio off the air for a few seconds: the module is reset into its setup mode, receives nothing and cannot transmit, and is reset back into service at the end. **nodespot** never keys the radio during that time. At start the node programs the module only if the saved values differ from what it last wrote, to spare the module's memory.
 
@@ -407,10 +445,10 @@ On the PiHat the node needs the Pi's GPIO 19. The package adds the node's user t
 
 #### Tuning the audio and levels
 
-Go to **Settings, Station, Audio**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (an analog radio, or a DMR radio on an MMDVM hat), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the card **Browser mic** (how you sound when you talk from the browser), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
+Go to **Settings, Sound, Levels**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (an analog radio, or a DMR radio on an MMDVM hat), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. (How you sound when you talk from the browser is on a page of its own, see [Browser mic](#browser-mic).) Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
 
 
-The sliders move the level up or down by up to 6 dB from what the node aims for in each mode. A slider saves when you let go of it (a short message confirms it). **Advanced** has the AGC switches, the filters, **Use one fixed level in every mode** (a slider is then off and says it is fixed in Advanced), **Reset to defaults** with **Undo**, and a table of the levels in use. Old links to Audio Tuning open this tab.
+The sliders move the level up or down by up to 6 dB from what the node aims for in each mode. A slider saves when you let go of it (a short message confirms it). **Advanced** has the AGC switches, the filters, **Use one fixed level in every mode** (a slider is then off and says it is fixed in Advanced), **Reset to defaults** with **Undo**, and a table of the levels in use. Old links to Audio Tuning open this page.
 
 **Guided test**
 
@@ -462,7 +500,7 @@ then copy `levelcheck.pcm` to `/etc/nodespot/prompts/`. The node brings the samp
 
 ![Audio tuning, transmit](images/manual/audio-tuning-transmit.png)
 
-**With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your own radio for BrandMeister, TGIF, Beacon, DMR+, YSF or NXDN. The Audio page has no sound chip card then. It has the guided test at the top (above), and the **Radio level check** under **Last transmission**. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise your radio's mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. The check needs the software AMBE vocoder. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check judges your own transmissions against its own fixed **Check target**, -38 dBov, which does not follow the Target loudness below.
+**With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your own radio for BrandMeister, TGIF, Beacon, DMR+, YSF or NXDN. The Levels page has no sound chip card then. It has the guided test at the top (above), and the **Radio level check** under **Last transmission**. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise your radio's mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. The check needs the software AMBE vocoder. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check judges your own transmissions against its own fixed **Check target**, -38 dBov, which does not follow the Target loudness below.
 
 **Leveling the network calls you hear.** With **Level incoming network calls** on, the node evens out the BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN stations it sends to your radio (ASL, EchoLink, P25 and M17 are leveled by the audio settings before they reach the hat). With the hat in P25 mode it evens out the P25 calls instead. The leveler needs the software vocoder, except in P25 mode; without it the switch is grayed out with "Needs the software vocoder." and calls go to your radio as they came. The leveler cuts a loud station by up to 24 dB and raises a quiet one by at most 6 dB, and it skips your own calls, parrots and the echo talkgroup. If the vocoder fails during a call, that call is sent as it came, not leveled, and the card says "Leveler: the vocoder failed, the last call was not leveled" until a later call is leveled or 10 minutes pass.
 
@@ -481,7 +519,7 @@ To fix a radio that is always too quiet or too loud on the networks without touc
 
 ##### Browser mic
 
-The **Browser mic** card, under **Your radio on the network** on **Settings, Station, Audio**, is for [push-to-talk from the browser](#push-to-talk-from-the-browser). The node levels your voice to the loudness of the network the same way it levels your radio's audio (when the radio AGC is on in Advanced), so you do not set a target here; the mic check only judges your level against it. What the card does is get a clean, strong enough voice out of your microphone to begin with. **These settings are kept in this browser only**, not on the node: every computer and phone has its own microphone. The card is shown even while push-to-talk is off, with a note and a link to the switch.
+The **Browser mic** card on **Settings, Sound, Browser mic and PTT** is for [push-to-talk from the browser](#push-to-talk-from-the-browser). The node levels your voice to the loudness of the network the same way it levels your radio's audio (when the radio AGC is on in Advanced), so you do not set a target here; the mic check only judges your level against it. What the card does is get a clean, strong enough voice out of your microphone to begin with. **These settings are kept in this browser only**, not on the node: every computer and phone has its own microphone. The card is shown even while push-to-talk is off, with a note to turn it on with the switch above the card.
 
 ![The Browser mic card with a mic check result](images/manual/browser-mic.png)
 
@@ -504,7 +542,7 @@ The **Browser mic** card, under **Your radio on the network** on **Settings, Sta
 
 Parrot plays your voice back to you. It needs no network and no account, so it proves that the radio and the audio work.
 
-1. On the Dashboard tap **Parrot** in the mode row. The tile shows the parrot running. (On the Audio tab, **Switch to parrot** does the same.) If Parrot is not in the row, add it with **Edit modes**, **Add mode**.
+1. On the Dashboard tap **Parrot** in the mode row. The tile shows the parrot running. (On **Settings, Sound, Levels**, **Switch to parrot** does the same.) If Parrot is not in the row, add it with **Edit modes**, **Add mode**.
 2. Key your radio, say a few words and unkey.
 3. A moment later you hear yourself. On an analog radio the **Codec** the parrot uses is picked on the tile (the Parrot tile has no **Connect** button) or with the gear, **Parrot settings**.
 4. Press the power button on the tile (**Stop Parrot**) when you are done.
@@ -536,15 +574,15 @@ The node reads the digits in this order:
 
 A wrong code, a number the active mode does not dial (an ASL node with too few digits, for instance), a number in the Parrot or with no mode active, or an unfinished command does nothing. A new `*` starts over, and the digits are cleared when you unkey.
 
-The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat: 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Beacon, 9999 Parrot. You can change them there. The unlink code is the dial plan's too (the default 4000 applies to an analog radio, since its field shows with a hat only). A mode code wins over a number that is the same.
+The codes are in the **Switch modes from the radio** card on **Settings, Radio, Dial plan**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat: 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Beacon, 9999 Parrot. You can change them there. The unlink code is the dial plan's too (the default 4000 applies to an analog radio, since its field shows with a hat only). A mode code wins over a number that is the same.
 
 After a mode switch the node says the mode's name when **Announce mode changes** is on. After a dial you hear where you linked ("linked to node 1 9 9 7", "linked to talkgroup 9 1"), and after an unlink you hear "unlinked", in the same voice (see [Mode announcements](#mode-announcements)). If **Announce mode changes** is off, or the clip cannot be played, there is no confirmation: look at the Dashboard tile. The node's log shows the digits it heard for each command, for example "audio: BM tuned to 3125 by DTMF *73125", so you can check what it decoded.
 
 - **Wait before the first digit.** On a radio that uses a CTCSS tone, the node only hears you after the tone has opened its squelch. Pause about 300 ms (a third of a second) after you key up before you press `*`. Otherwise the first digit is lost.
 - **Hold each key a moment.** A very short key press can be missed. Press each key for about a tenth of a second.
-- **First word of the announcement cut?** The radio you listen on needs time to open its squelch after the node keys up. Battery save, dual watch, scan and a CTCSS tone squelch all add to it. Raise **Key-up delay** in the **Timing and ID** card (500 ms by default, up to 1000 ms), or turn battery save, dual watch and scan off on that radio. The delay applies only when the node keys up from idle; network audio waits for it and is not lost.
+- **First word of the announcement cut?** The radio you listen on needs time to open its squelch after the node keys up. Battery save, dual watch, scan and a CTCSS tone squelch all add to it. Raise **Key-up delay** on **Settings, Radio, Timing** (500 ms by default, up to 1000 ms), or turn battery save, dual watch and scan off on that radio. The delay applies only when the node keys up from idle; network audio waits for it and is not lost.
 - **A command never reaches the network.** Nothing before the first sound of your transmission is sent, and the audio is held back 40 ms so the `*` is caught before it goes out. Once the node hears the `*`, nothing you send is passed on until you press `#` or unkey. A transmission with no sound (a kerchunk) is not sent either. A `*` with no digits mutes the rest of that transmission. A command is at most 10 digits.
-- **There is no PIN.** An analog radio sends no caller ID, so anyone who can key your receiver can switch the node and tune its targets. If your frequency is not private, turn it all off: clear the **Switch modes from the radio** checkbox in that card and press **Save**. With it cleared, no DTMF command works.
+- **There is no PIN.** An analog radio sends no caller ID, so anyone who can key your receiver can switch the node and tune its targets. If your frequency is not private, turn off **Switch modes from the radio** in that card and press **Save**. With it off, no DTMF command works.
 
 #### Where your transmissions go
 
@@ -561,13 +599,13 @@ On an analog radio the node cannot tell which talkgroup, reflector or node you m
 
 ### MMDVM hat
 
-An MMDVM hat is a digital radio board that plugs onto the Pi's GPIO header. A DMR handheld talks to the hat, and the hat talks to the network you chose. Setup is on **Settings, Station, Radio**.
+An MMDVM hat is a digital radio board that plugs onto the Pi's GPIO header. A DMR handheld talks to the hat, and the hat talks to the network you chose. Setup is in **Settings, Radio**, on the pages **Interface** and **Channel**.
 
 #### Hardware and connection
 
 1. Fit the hat on the Pi's GPIO header with the Pi powered off, and attach its antenna (or a dummy load for the first tests).
-2. Start the node and open **Settings, Station, Radio**. In the **Radio interface** list choose **MMDVM hat** and press **Save**.
-3. A card named **MMDVM modem** appears. It shows the board, its firmware and whether it answers. The Pi normally uses its serial port for a text login screen and for Bluetooth, so the card has a **Prepare the Pi** button. Press it once. It frees the serial port for the hat. Restart the Pi if the card says a restart is needed.
+2. Start the node and open **Settings, Radio, Interface**. In the **Radio interface** list choose **MMDVM hat** and press **Save**.
+3. Open **Settings, Radio, Channel**. It now has a card named **MMDVM modem**. It shows the board, its firmware and whether it answers. The Pi normally uses its serial port for a text login screen and for Bluetooth, so the card has a **Prepare the Pi** button. Press it once. It frees the serial port for the hat. Restart the Pi if the card says a restart is needed.
 4. **Reset modem** closes the serial port and opens it again. Use it if the hat stops answering.
 
 ![The MMDVM modem card](images/manual/mmdvm-modem.png)
@@ -578,11 +616,11 @@ The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly
 
 ![Settings, Radio, MMDVM hat settings](images/manual/mmdvm-hat.png)
 
-- **Hat mode:** the kind of radio you use: **DMR**, **YSF**, **NXDN** or **P25**. The hat runs one of them at a time and both receives and transmits in it. Next to it are the settings of that mode: the **NXDN RAN** (NXDN), the **P25 NAC (hex)** (P25, as your radio shows it, usually 293) and the mode's own receive offset (see "Receive offset" below). See [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
+- **Mode of the hat:** the kind of radio you use: **DMR**, **YSF**, **NXDN** or **P25**. The hat runs one of them at a time and both receives and transmits in it. Below it are the settings of that mode: the **NXDN RAN** (NXDN), the **P25 NAC (hex)** (P25, as your radio shows it, usually 293) and the mode's own receive offset (see "Receive offset" below). See [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
 - **Experimental modes** is greyed out: no hat mode needs it now. It is there for D-Star, which is not available on a hat yet.
-- **Timeslots** (in the **Interface** card, with the hat in DMR mode): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other hat modes don't show it.
-- **Transmit:** the hat sends network calls to your radio, in every hat mode, once the station callsign and DMR ID and the receive and transmit frequencies are set. **RF power** 0 makes the hat listen only; empty is 100. After a backup is restored the hat only listens until you check the frequencies and press **Save** in the **Channel** card; the modem card says so. The modem card also says why a hat is not transmitting. Test into a dummy load at low power first, and only transmit where your license allows.
-- **Source ID on the air for non-DMR callers** (hat in DMR mode only): the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**. Some radios show 0 or a blank, so test it on your radio. Saved with the Radio card; the setting itself is `station.fallbackId`.
+- **Timeslots** (on **Settings, Radio, Interface**, with the hat in DMR mode): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other hat modes don't show it.
+- **Transmit:** the hat sends network calls to your radio, in every hat mode, once the station callsign and DMR ID and the receive and transmit frequencies are set. **RF power** 0 makes the hat listen only; empty is 100. After a backup is restored the hat only listens until you check the frequencies and press **Save** on **Settings, Radio, Channel**; the modem card says so. The modem card also says why a hat is not transmitting. Test into a dummy load at low power first, and only transmit where your license allows.
+- **Source ID on the air for non-DMR callers** (hat in DMR mode only): the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**. Some radios show 0 or a blank, so test it on your radio. Saved with **Save** on that page; the setting itself is `station.fallbackId`.
 - **CW ID on the hat:** off by default; applies at once. The modem sends your callsign in Morse after the hat transmits, within the station ID interval (10 minutes if none is set), in a quiet moment and never in the middle of a call, and once more when activity ends. A DMR radio does not decode it; it is for station identification. It does not follow the analog **Identify the station** switch, and only runs while the hat transmits (see **Transmit**). **CW ID level** (shown while the switch is on; 0 to 100 percent, default 50) sets the Morse tone's level; saving a change reopens the modem.
 - **Advanced timing** (open it under the hat settings; both apply at once, without a restart):
   - **Gap between calls (ms):** 300 by default, 0 to 2000 in steps of 50. The pause before a call that waits behind another one on the same slot. Some radios keep the previous caller on screen without it.
@@ -590,11 +628,11 @@ The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly
 
 #### Timeslots: Simplex, Duplex or Split
 
-With an MMDVM hat in DMR mode, the **Interface** card, under the hat picker, has a **Timeslots** choice. It is saved with **Save** in the **Channel** card below it.
+With an MMDVM hat in DMR mode, **Settings, Radio, Interface** has a **Timeslots** choice under the hat picker. Press **Save** on that page and confirm.
 
 - **Simplex:** one timeslot (slot 2), any band. Use it for a hat with one radio chip.
 - **Duplex:** both timeslots, one mode. Needs a dual-chip hat and takes UHF only. This is the default for a dual-chip hat, and for a hat the node can't identify.
-- **ESSID:** in Settings > Station, next to the DMR ID, there is an **ESSID** field, 01 to 99 or empty (the default), shared by every DMR mode and used for every login whatever the Timeslots setting. The DMR ID times 100 plus the ESSID is the hotspot ID the networks see; empty uses the plain DMR ID. Older configs are converted when loaded: BrandMeister's ESSID wins, else TGIF's, then DMR+'s. When TGIF or BrandMeister stops, **nodespot** unlinks the hotspot: a call to 4000 for TGIF, and for BrandMeister either a drop of the dynamic talkgroups through the API (with a BrandMeister API key) or, without a key, the same call to 4000. Both are also done at login on a slot with nothing to tune. BrandMeister statics are not touched by that, but they follow the login type (see [BrandMeister](#dmr-brandmeister-tgif-and-dmr-other-master)): switching to or from Split moves them between the timeslots and the simplex slot when an API key is set.
+- **ESSID:** in **Settings, Station, Callsign and ID**, next to the DMR ID, there is an **ESSID** field, 01 to 99 or empty (the default), shared by every DMR mode and used for every login whatever the Timeslots setting. The DMR ID times 100 plus the ESSID is the hotspot ID the networks see; empty uses the plain DMR ID. Older configs are converted when loaded: BrandMeister's ESSID wins, else TGIF's, then DMR+'s. When TGIF or BrandMeister stops, **nodespot** unlinks the hotspot: a call to 4000 for TGIF, and for BrandMeister either a drop of the dynamic talkgroups through the API (with a BrandMeister API key) or, without a key, the same call to 4000. Both are also done at login on a slot with nothing to tune. BrandMeister statics are not touched by that, but they follow the login type (see [BrandMeister](#dmr-brandmeister-tgif-and-dmr-other-master)): switching to or from Split moves them between the timeslots and the simplex slot when an API key is set.
 - **Same network twice:** in Split two modes on the same DMR network at once (BrandMeister on TS1 and DMR+ pointed at a BrandMeister master on TS2) would share one login ID, so the second one is refused with a message naming the first. Stop it first, or use a mode on another network.
 - **Split:** a different mode on each timeslot. Each network sees a simplex hotspot, so a network such as BrandMeister and another mode can be on the air at once. One mode can't be on both timeslots. Beacon can only be on TS2: the node refuses it on TS1 (a schedule, a radio mode switch or a saved TS1 choice included), and tapping Beacon puts it on TS2 without asking.
 
@@ -660,7 +698,7 @@ With a YSF, NXDN or P25 radio, set **Hat mode** to its kind. These hat modes run
 - `04000`, or **Disconnect** on the radio, unlinks;
 - any other number links that reflector, talkgroup or node in the active mode.
 
-The radio's room list has the favorites of the active mode first, then the modes, then the mode's own list. A favorite with a number over 99999 gets a room number from 80000 up, shown in the list. The settings are in the **Wires-X dial plan** card on **Settings, Station, Radio**, which is there in YSF mode in place of the DMR dial plan.
+The radio's room list has the favorites of the active mode first, then the modes, then the mode's own list. A favorite with a number over 99999 gets a room number from 80000 up, shown in the list. The settings are in the **Wires-X dial plan** card on **Settings, Radio, Dial plan**, which is there in YSF mode in place of the DMR dial plan.
 
 ![The Wires-X dial plan card with the hat in YSF mode](images/manual/wiresx-card.png)
 
@@ -668,7 +706,7 @@ The radio's room list has the favorites of the active mode first, then the modes
 
 #### Calibration
 
-Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the receive offset with the **receive tuner** on **Settings, Station, Radio**, under the **MMDVM modem** card. It tunes the hat mode that is saved, with a handheld of that kind, so do it once for each mode you use: to tune another mode, choose it in **Hat mode** and press **Save** first. In YSF, NXDN and P25 the tuner was tested only in simulation, not yet on the air.
+Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the receive offset with the **receive tuner** on **Settings, Radio, Channel**, in the **MMDVM modem** card. It tunes the hat mode that is saved, with a handheld of that kind, so do it once for each mode you use: to tune another mode, choose it in **Mode of the hat** and press **Save** first. In YSF, NXDN and P25 the tuner was tested only in simulation, not yet on the air.
 
 Put your handheld on the hat's channel, as the tuner shows it: the hat's receive frequency, with its color code (DMR) or NAC (P25). A YSF radio can use any DG-ID, and an NXDN radio any RAN.
 
@@ -712,7 +750,7 @@ DMR carries voice in a format called AMBE. When the hat is on DMR and you use Br
 
 #### The DMR dial plan
 
-A DMR radio changes the node's mode and target by dialing. The numbers are in the **DMR dial plan** card on **Settings, Station, Radio** (it appears when the hat is on DMR; in YSF mode the **Wires-X dial plan** card is there instead).
+A DMR radio changes the node's mode and target by dialing. The numbers are in the **DMR dial plan** card on **Settings, Radio, Dial plan** (it appears when the hat is on DMR; in YSF mode the **Wires-X dial plan** card is there instead).
 
 ![The DMR dial plan card](images/manual/dialplan-card.png)
 
@@ -736,7 +774,7 @@ You can change a code in the card. A mode that is already active is left alone.
 
 **Confirmation.** The node answers every switch with a short private call from the code back to your radio, on the slot you used, so your radio shows the code. It is silent unless **Announce mode changes** is on; then you hear the mode's name (see [Mode announcements](#mode-announcements)).
 
-**Who may switch.** The station's own DMR ID may always switch. To allow other radios, type their DMR IDs in **Also allowed to switch**, separated by commas or spaces. A private call from any other ID is ignored. To stop switching from the radio altogether, clear **Switch modes from the radio** and press **Save**.
+**Who may switch.** The station's own DMR ID may always switch. To allow other radios, type their DMR IDs in **Also allowed to switch**, separated by commas or spaces. A private call from any other ID is ignored. To stop switching from the radio altogether, turn off **Switch modes from the radio** and press **Save**.
 
 **Dial a reflector or node.** For YSF, NXDN, P25, M17, ASL and EchoLink, make a normal **group call** to the number itself. The hint on each mode's row shows an example. For instance:
 
@@ -761,11 +799,11 @@ Saving the card takes effect at once; you do not restart the node.
 
 ### Status display (OLED or Nextion)
 
-A small screen can show the node's state: a 128x64 I2C OLED (the little screen on many MMDVM hats) or a Nextion serial touch screen. When idle it shows your callsign, the time, the mode and the node's IP address; during a call, the caller's callsign, name and place, the talkgroup or link, and whether the call comes from the radio or the network. The settings are on **Settings, Station, Display** (the tab after **Audio**). The Nextion screen has not been tested on hardware yet; the card says so. Wiring and the details of each layout are in `docs/DISPLAY.md`.
+A small screen can show the node's state: a 128x64 I2C OLED (the little screen on many MMDVM hats) or a Nextion serial touch screen. When idle it shows your callsign, the time, the mode and the node's IP address; during a call, the caller's callsign, name and place, the talkgroup or link, and whether the call comes from the radio or the network. The settings are on **Settings, Radio, Display**. The Nextion screen has not been tested on hardware yet; the card says so. Wiring and the details of each layout are in `docs/DISPLAY.md`.
 
-![Settings, Station, Display: a Nextion screen](images/manual/display-card.png)
+![Settings, Radio, Display: a Nextion screen](images/manual/display-card.png)
 
-1. Tick **Use the display** (off by default) and pick the **Kind of display**.
+1. Turn on **Use the display** (off by default) and pick the **Kind of display**.
 2. **OLED:** pick the **Chip**, SSD1306 (0.96") or SH1106 (1.3"); if the picture is shifted or garbled, switch the chip. **Address** is 0x3c on most screens (0x3d on some) and the **I2C bus** is 1. **Prepare I2C** turns on the Pi's I2C bus; the Pi needs one reboot after it (the card says so). **Brightness**, **Rotate 180 degrees** and **Invert** set the picture. **Idle after (minutes)** and **Then** dim or blank the screen after a quiet time (0 keeps it as it is); a call wakes it.
 3. **Nextion:** flash a layout on the screen first (a `.tft` file on a microSD card; **nodespot** ships none, the layouts are in the MMDVM-Display project on GitHub). Then set:
    - **Port:** `modem` sends through the MMDVM hat's own Nextion header; otherwise a serial port of the Pi or a USB serial adapter, such as `/dev/ttyAMA0` or `/dev/ttyUSB0`. It must not be the MMDVM modem's own port or the SA818's port: saving is refused then.
@@ -774,7 +812,7 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
    - **Brightness** during a call and **Idle brightness** while nothing happens (0 to 100).
    - **Listening hang (seconds):** when a call ends, the screen shows "Listening" in the call's box for this long (20 s by default, 1 to 600) before the idle page, as hotspot software does. The layout's own scripts (last heard lines, flags) act on it. It only changes the screen and never keys the radio.
    - **Show the date and time when idle.**
-4. Press **Save**. The change applies at once. **Show test message** (Nextion) or **Show test pattern** (OLED) shows a test for about 10 seconds; the display must be on and saved first. **Revert** drops unsaved changes.
+4. Press **Save**. The change applies at once. **Show test message** (Nextion) or **Show test pattern** (OLED) shows a test for about 10 seconds; the display must be on and saved first. **Discard** drops unsaved changes.
 
 **Who the caller is.** A DMR call usually carries only a DMR ID, and an NXDN call only an NXDN ID: the display looks them up in the radioid.net lists the web app downloads (see [Caller names](#caller-names)), as **Now calling** does. A caller those lists do not know (most YSF, P25, M17 and EchoLink callers) gets the name and place from the hamdb.org answers the web app keeps, when **Look up callsigns on hamdb.org** is on. An AllStar call shows the keyed node's callsign, with its description and location as the name and place; the destination is the node number. An EchoLink link (`-L`), repeater (`-R`) or conference is not named after its owner, since whoever talks through it is someone else. On a Nextion screen each text is sent whole (up to 64 characters), and the layout's box cuts it at its own length, so a longer or two-line box shows more.
 
@@ -805,7 +843,7 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
 
 **nodespot** has one radio and works in **one active mode at a time**: ASL, EchoLink, BrandMeister, TGIF, Beacon, DMR (other master), YSF, P25, NXDN, M17, D-Star or Parrot. Whatever mode is active, its audio goes out on the radio (on an MMDVM hat, every mode except D-Star). Networks are never bridged to each other.
 
-**Background modes.** A mode you switch away from is not stopped: it stays connected to its target in the **background**, so you can see where the action is. Only the active mode plays audio, goes out on the radio, takes push-to-talk and uses the vocoder; the voice of a background mode is dropped without being decoded. Its chip in the mode row has a green status dot, which pulses red while someone talks on it, and its calls are listed in **Last heard** with the mode's name. A tap on the chip makes it the active mode again, still linked (it does not dial its target again, and neither does a tap on a pin or favorite of the target a mode is already linked to); if a call is going on there, you hear it from that moment. To turn a mode off, make it active and press the power button on the tile: the first mode in the row that runs in the background then becomes the active mode, still linked (with none, no mode is active). Removing the active mode in **Edit modes** does the same, and removing a mode that runs in the background stops it (a mode that is not in the row never runs in the background). After an upgrade only the active mode is on; the others join the background once you have switched to them and away. After a restart every background mode connects again and the active mode becomes active again. **Parrot** always stops when you switch away from it. In **Split** timeslots there are no background modes: a switch stops the old mode as before. To turn background modes off, go to **Settings, Station, Radio** and, in the **Interface** card, switch off **Keep modes running in the background**, then press **Save**: the node then runs one mode at a time, as before 1.6.0. Switching stops the old mode, saving the setting stops every background mode, and none start at boot. Connecting a mode in the background keeps its login on the network: two modes on the same DMR network with the same hotspot ID will fight over it, and a talkgroup a network drops after a while without traffic is dropped in the background too.
+**Background modes.** A mode you switch away from is not stopped: it stays connected to its target in the **background**, so you can see where the action is. Only the active mode plays audio, goes out on the radio, takes push-to-talk and uses the vocoder; the voice of a background mode is dropped without being decoded. Its chip in the mode row has a green status dot, which pulses red while someone talks on it, and its calls are listed in **Last heard** with the mode's name. A tap on the chip makes it the active mode again, still linked (it does not dial its target again, and neither does a tap on a pin or favorite of the target a mode is already linked to); if a call is going on there, you hear it from that moment. To turn a mode off, make it active and press the power button on the tile: the first mode in the row that runs in the background then becomes the active mode, still linked (with none, no mode is active). Removing the active mode in **Edit modes** does the same, and removing a mode that runs in the background stops it (a mode that is not in the row never runs in the background). After an upgrade only the active mode is on; the others join the background once you have switched to them and away. After a restart every background mode connects again and the active mode becomes active again. **Parrot** always stops when you switch away from it. In **Split** timeslots there are no background modes: a switch stops the old mode as before. To turn background modes off, go to **Settings, Radio, Interface** and switch off **Keep modes running in the background**, then press **Save**: the node then runs one mode at a time, as before 1.6.0. Switching stops the old mode, saving the setting stops every background mode, and none start at boot. Connecting a mode in the background keeps its login on the network: two modes on the same DMR network with the same hotspot ID will fight over it, and a talkgroup a network drops after a while without traffic is dropped in the background too.
 
 **DMR+ connections.** DMR+ is a list of connections you name yourself. On the Dashboard press **Edit modes** in the mode row, then **+ Add mode** and one of the three connection entries: **DMR+ connection** (start from *DMR+ IPSC2* or *Custom* and fill in the master), **FreeSTAR connection** or **IPSC3 connection** (pick the server, see [IPSC3 servers](#dmr-brandmeister-tgif-and-dmr-other-master)), and give it a name (for example "Home DMR+"; left empty, the preset's name is used). Each connection is its own mode with its own password, options, static talkgroups and favorites, and appears on the Dashboard, in mode switching and in the dial plan (the first keeps 9003, new ones get 9011 and up). For FreeSTAR (FreeDMR / SystemX **Options format**), static talkgroups work through the Talkgroups list or `TS1=`/`TS2=` in the options; FreeSTAR Selfcare passwords (`PASS=`) are not supported. Open a connection's settings to **Rename** it. Removing a connection from the row (X, then **Remove and clear settings**) deletes it with its favorites and disables its schedules; plain **Remove** only takes it off the row. BrandMeister, TGIF and Beacon stay single modes.
 
@@ -1137,7 +1175,7 @@ Link announcements are for **analog (sound-chip) radios only**. On an MMDVM hat 
 
 **Nothing linked.** On an analog radio and on an MMDVM hat in YSF mode the same setting makes the node say "Not linked, transmission was not sent" after you transmit with nothing linked (see [Where your transmissions go](#where-your-transmissions-go)).
 
-**Turn it on or off.** Go to **Settings, Station, Radio**. The checkbox **Announce mode changes** is in the **DMR dial plan** card (MMDVM hat) or the **Switch modes from the radio** card (analog radio). It is on by default. Press **Save** after you change it.
+**Turn it on or off.** Go to **Settings, Radio, Dial plan**. The switch **Announce mode changes** is in the **DMR dial plan** card (MMDVM hat) or the **Switch modes from the radio** card (analog radio). It is on by default. Press **Save** after you change it.
 
 **It waits for a free channel.** On a hat the announcement starts about 1.5 seconds after you unkey, so the radio is ready to decode it. The node waits up to 5 seconds for the channel to be quiet. If it is still busy, the announcement is skipped. It never cuts into a call. On an analog radio the node keys the transmitter to play it; on a hat it is sent as the answer to your private call (or on the mode's slot for a schedule). On a hat set to YSF, NXDN or P25 there is no mode announcement.
 
@@ -1282,7 +1320,7 @@ A backup is one file with your station, your mode settings, the radio module set
 
 ### Make a backup
 
-1. Go to **Settings, Maintenance, Backup & restore**.
+1. Go to **Settings, System, Backup and restore**.
 2. Tick **Include the mode passwords** only if you want the passwords in the file.
 3. Press **Download backup**.
 
@@ -1305,7 +1343,7 @@ On a freshly installed node:
 
 ![Restore on a new node](images/manual/setup-restore.png)
 
-On a node that is already running, use **Settings, Maintenance, Backup & restore, Restore from a backup...** and type your password to confirm.
+On a node that is already running, use **Settings, System, Backup and restore, Restore from a backup...** and type your password to confirm.
 
 Do not run the old node and the new one at the same time. Both would log in to the networks with the same details.
 
@@ -1315,7 +1353,7 @@ After the restart, sign in with your old account. A mode whose password was not 
 
 ## Updates
 
-**nodespot** tells you when an update is ready: a count shows next to **Settings** and on the Updates tab.
+**nodespot** tells you when an update is ready: a count shows next to **Settings** and next to **Updates** in its list of pages.
 
 1. Go to **Settings, System, Updates**.
 2. Under **nodespot**, press **Check now**. If a new version is found, press **Update to <version>** and confirm. **nodespot** restarts, the active link drops for a moment and the page reconnects by itself.
@@ -1330,11 +1368,11 @@ You can also update on the Pi itself with `sudo apt update && sudo apt upgrade`.
 
 Besides the normal address, **nodespot** answers over HTTPS on port 8443 (443 if you moved **nodespot** to port 80). Browsers only allow the microphone, needed for [push-to-talk in the browser](#push-to-talk-from-the-browser), on a secure page. The normal `http://` address keeps working and is never redirected.
 
-1. Go to **Settings, System, Secure page** and press the link under **Secure address**, for example `https://nodespot.local:8443/`. You can also type it yourself.
+1. Go to **Settings, Network, Web page** and, under **Secure page (HTTPS)**, press the link under **Secure address**, for example `https://nodespot.local:8443/`. You can also type it yourself.
 2. The browser warns that the connection is not private. The node made its own certificate, which no browser knows. Compare the **SHA-256 fingerprint** shown in the settings with the one the browser shows (in Chrome: **Not secure**, **Certificate details**; in Firefox: **Advanced**, **View Certificate**). If they match, choose **Advanced** and **Proceed** (Firefox: **Accept the Risk and Continue**).
 3. Sign in. HTTP and HTTPS are separate sites for the browser, so you sign in once on each. Do the click-through once per browser.
 
-![Settings, System, Secure page](images/manual/https.png)
+![Settings, Network, Web page: the secure page](images/manual/https.png)
 
 If the warning comes back, the node's name or address changed and it made a new certificate: check the fingerprint again. The **Serve nodespot over HTTPS as well as HTTP** switch (on by default) turns the secure address off. If another program uses the port, the page says so and HTTP is not affected. With firewalld, the packaged `nodespot` service opens 8443; for another port, open it yourself. The HTTPS address can be changed with `https_listen` under `[server]` in `/etc/nodespot/nodespot.conf` (default `:8443`, or `:443` when the web port is 80).
 
@@ -1356,10 +1394,10 @@ On the Pi, run `sudo nodespot admin setup-code` to show the setup link code agai
 Do the steps in [Tuning the audio and levels](#tuning-the-audio-and-levels), or press **Dismiss** if you do not want the reminder.
 
 **I cannot hear anything on the radio.**
-Check [Checking with Parrot](#checking-with-parrot) first. If you do not hear yourself, check the radio interface in **Settings, Station, Radio** and the transmit level in **Settings, Station, Audio**. Check that the mode is active and connected on the **Dashboard**.
+Check [Checking with Parrot](#checking-with-parrot) first. If you do not hear yourself, check the radio interface in **Settings, Radio, Interface** and the transmit level in **Settings, Sound, Levels**. Check that the mode is active and connected on the **Dashboard**.
 
 **The node hears a carrier only when the channel is quiet.**
-The carrier polarity is the wrong way around. In **Settings, Station, Radio** change **Carrier polarity (carrierfrom)** (SA818 boards) or tick **Invert COS (low is carrier)** under **Advanced: pins and polarity**.
+The carrier polarity is the wrong way around. In **Settings, Radio, Interface** open **Advanced: pins and polarity** and change **Carrier polarity (carrierfrom)** (SA818 boards) or **Invert COS (low is carrier)**.
 
 **The PiHat card says the radio cannot be programmed.**
 Do the three steps in the **Set up your SHARI PiHat** card in order, including the restart. Open **Details** to see what is still using the serial port.
@@ -1368,7 +1406,7 @@ Do the three steps in the **Set up your SHARI PiHat** card in order, including t
 Open the mode's settings and press **Install** in the yellow box. See [The software AMBE vocoder](#the-software-ambe-vocoder). It needs the 64-bit operating system.
 
 **A mode says "Set up".**
-It is missing a required value, usually a password or an ID. Open its settings and fill in the fields marked with a red star. For DMR, add your DMR ID in **Settings, Station, Station**.
+It is missing a required value, usually a password or an ID. Open its settings and fill in the fields marked with a red star. For DMR, add your DMR ID in **Settings, Station, Callsign and ID**.
 
 **EchoLink does not log in.**
 The message names the callsign **nodespot** used ("EchoLink refused the login for N0CALL-L"). Check that this exact callsign (the `-L` or `-R` one) is validated at echolink.org and that the password is the one for it, not your phone app's. To log in as the other kind, change **Node type** (with the callsign box empty) or type the full callsign. Make EchoLink the active mode; the directory search only works once it has logged in.
@@ -1382,7 +1420,7 @@ Check, in order: the radio's channel uses the same **color code** as the hat (de
 On a hat set to YSF, NXDN or P25 there is no color code or slot. Check the **NXDN RAN** or the **P25 NAC (hex)**, that an NXDN radio is on the narrow (4800, 6.25 kHz) kind, and the mode's own receive offset (run the receive tuner in that mode): see [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
 
 **I hear nothing from the network on my radio (MMDVM hat).**
-The hat must transmit: the callsign, DMR ID and frequencies set in **Settings, Station, Radio**, **RF power** above 0, and no restore hold (press **Save** after a restore), or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need the software vocoder. On a duplex hat the radio must be on a slot the mode is linked to.
+The hat must transmit: the callsign and DMR ID set in **Settings, Station, Callsign and ID**, the frequencies in **Settings, Radio, Channel**, **RF power** above 0, and no restore hold (press **Save** after a restore), or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need the software vocoder. On a duplex hat the radio must be on a slot the mode is linked to.
 
 **My AMBE-3000 chip does not work.**
 Check the settings in `node.json` (see [An AMBE-3000 chip](#an-ambe-3000-chip-experimental)). For a stick, check `ambeDevice` and try 230400 as `ambeBaud`. For an AMBEserver, check its address and that port 2460 is reachable. The node's log has lines that start with "AMBE vocoder" (ready, takes the D-Star rate, call summary, timeouts). See "How do I read the node's log?" below, and include them when you ask for help.
@@ -1394,7 +1432,7 @@ ASL, EchoLink, P25 and M17 need the software AMBE vocoder to reach a DMR radio. 
 Make the call on a talkgroup in your radio's group list, speak for at least a second, and unkey. The reply plays after the **Playback delay (ms)** (1 second by default) on the same slot. A key-up while the reply is playing is ignored. The hat must transmit (see Transmit above).
 
 **Switching modes from my radio does nothing.**
-Check that **Switch modes from the radio** is ticked in the dial plan card. On a hat, make a **private** call (not a group call) to the code, from your station's DMR ID or an ID listed in **Also allowed to switch**. On an analog radio, key up, wait a moment, press `*`, the code, then `#`, and hold each key a moment.
+Check that **Switch modes from the radio** is on in **Settings, Radio, Dial plan**. On a hat, make a **private** call (not a group call) to the code, from your station's DMR ID or an ID listed in **Also allowed to switch**. On an analog radio, key up, wait a moment, press `*`, the code, then `#`, and hold each key a moment.
 
 **How do I read the node's log?**
 On the Pi run:
@@ -1405,17 +1443,20 @@ journalctl -u nodespot-node --since "10 min ago"
 
 Lines such as "mode switch refused for ID", "software AMBE vocoder is not answering" or "AMBE vocoder answer timed out" (a chip) usually name the problem. Include them when you ask for help.
 
+**A caller is not on the map.**
+The map needs the caller's place from the lists in **Settings, Station, Caller lookup**; a caller without one is named in the card only. Calls under 2 seconds, and callers older than 30 minutes or beyond the last 10, are not shown. On a hat with two timeslots, check the **TS1 | TS2** switch.
+
 **There is no radio audio on my old Pi Zero W.**
 Radio audio is not supported on 32-bit boards. Use a Raspberry Pi Zero 2 W or newer with the 64-bit system.
 
 **I need to send information to someone who helps me.**
-Go to **Settings, Maintenance, Diagnostics**. Leave **Hide my callsign and public IP address** ticked, press **Download diagnostics** and read the file before you share it. Passwords and secrets are replaced by `<redacted>`.
+Go to **Settings, System, Diagnostics**. Leave **Hide my callsign and public IP address** ticked, press **Download diagnostics** and read the file before you share it. Passwords and secrets are replaced by `<redacted>`.
 
 ![Diagnostics](images/manual/diagnostics.png)
 
 ## Getting help
 
-Ask a question or report a problem on the **nodespot** issues page: <https://github.com/w1jar/nodespot/issues>. The quickest way is **Report a bug** in **nodespot** (Settings, About, or the station sheet on the Dashboard): it opens the form with your version, hardware, radio and OS already filled in. Add the diagnostics file if you can. Never paste passwords into an issue.
+Ask a question or report a problem on the **nodespot** issues page: <https://github.com/w1jar/nodespot/issues>. The quickest way is **Report a bug** in **nodespot** (**Settings, System, Account and about**, or the station sheet on the Dashboard): it opens the form with your version, hardware, radio and OS already filled in. Add the diagnostics file if you can. Never paste passwords into an issue.
 
 ---
 
