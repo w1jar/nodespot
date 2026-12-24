@@ -22,6 +22,9 @@
   import worldUrl from '../map/world.json?url';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import Maximize from '@lucide/svelte/icons/maximize';
+  import Moon from '@lucide/svelte/icons/moon';
+  import Sun from '@lucide/svelte/icons/sun';
+  import { theme, themeLabel, toggleTheme } from '../lib/theme.svelte';
   import Flag from './Flag.svelte';
   import HearButton from './HearButton.svelte';
   import Logo from './Logo.svelte';
@@ -41,7 +44,7 @@
   let picked = $state(untrack(() => (listen.status !== 'off' && listen.slot > 0 ? listen.slot : saved())));
   $effect(() => { const s = (nc?.current ?? nc?.recent[0])?.slot; if (two && s && !untrack(() => picked)) picked = s; });
   const slot = $derived(two ? picked || 1 : 0);
-  function pick(s: number) { picked = s; try { localStorage.setItem(SLOT_KEY, String(s)); } catch { /* storage blocked */ } follow(); }
+  function pick(s: number) { picked = s; try { localStorage.setItem(SLOT_KEY, String(s)); } catch { /* storage blocked */ } follow(); if (split) { rowHeld = false; rowGo(); } }
   /** A pinned favorite was connected: the page goes to its timeslot. */
   async function show(done: Promise<number | undefined>) { const s = await done; if (s && s !== slot) pick(s); }
   $effect(() => {
@@ -79,13 +82,14 @@
   const sources = $derived(slotView(pinRow.sources, slot));
   const needsBM = $derived(pinRow.needsBM);
   $effect(() => { if (needsBM) return trackBM(); });
-  // One row, that glides to the favorites of the mode running now (both modes in Split), whichever timeslot is shown. A swipe, a drag or the wheel moves it by hand;
+  // One row, that glides to the favorites of the mode running now, whichever timeslot is shown; in Split to those of the mode on the timeslot shown. A swipe, a drag or the wheel moves it by hand;
   // it goes back 20 s after the last one, as the map does, or when the mode changes.
   const EDGE = 28; // the fade at an end with more favorites, as in the CSS
   let rowEl = $state<HTMLElement>(), rowHeld = $state(false), more = $state.raw({ l: false, r: false });
   let rowAt = 0, rowMode = '', rowOpen: HTMLElement | undefined;
-  const mode = $derived(pinRow.running.join(' '));
-  const rowKey = $derived(favs.map((f) => [f.id, f.label || f.target, pinRow.running.includes(f.mode), pinOn(f, sources)].join()).join('|'));
+  const runs = $derived(split && slot ? [modeOnSlot(app.node, slot)] : pinRow.running);
+  const mode = $derived(runs.join(' '));
+  const rowKey = $derived(favs.map((f) => [f.id, f.label || f.target, runs.includes(f.mode), pinOn(f, sources)].join()).join('|'));
   function rowEnds() {
     const e = rowEl;
     if (e) more = { l: e.scrollLeft > 1, r: e.scrollLeft < e.scrollWidth - e.clientWidth - 1 };
@@ -95,7 +99,7 @@
     rowEnds();
     if (!e || rowHeld) return;
     const bs = [...e.children] as HTMLElement[], x0 = bs[0]?.offsetLeft ?? 0;
-    const to = rowScroll(favs.map((f, i) => ({ l: bs[i].offsetLeft - x0, r: bs[i].offsetLeft - x0 + bs[i].offsetWidth, now: pinRow.running.includes(f.mode), on: pinOn(f, sources) })), e.clientWidth, EDGE);
+    const to = rowScroll(favs.map((f, i) => ({ l: bs[i].offsetLeft - x0, r: bs[i].offsetLeft - x0 + bs[i].offsetWidth, now: runs.includes(f.mode), on: pinOn(f, sources) })), e.clientWidth, EDGE);
     if (to !== null) e.scrollTo({ left: to, behavior: cut || still.matches ? 'instant' : 'smooth' });
   }
   function rowHold() { if (more.l || more.r) { rowHeld = true; rowAt = Date.now(); } }
@@ -422,7 +426,8 @@
       {#if two}<div class="slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button class:busy={busy[s]} aria-pressed={slot === s} aria-label={busy[s] ? `TS${s}, call in progress` : `TS${s}`} onclick={() => pick(s)}><i class={favStatusDot(busy[s], busy[s]).cls}></i>TS{s}</button>{/each}</div>{/if}</div>
     {#if app.conn !== 'live'}<div class="plate conn" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
     <div class="plate clock" data-over-map><div>{time} <span>{utc} UTC</span></div>
-      {#if canFull}<button onclick={full} data-over-map aria-label="Full screen" title="Full screen"><Maximize size={20} /></button>{/if}</div>
+      <div class="tools"><button onclick={toggleTheme} data-over-map aria-label={themeLabel()} title={themeLabel()}>{#if theme.value === 'dark'}<Moon size={20} />{:else}<Sun size={20} />{/if}</button>
+        {#if canFull}<button onclick={full} data-over-map aria-label="Full screen" title="Full screen"><Maximize size={20} /></button>{/if}</div></div>
   </header>
   {#if held}<button class="follow" onclick={follow} data-over-map>Show all callers</button>{/if}
   <div class="dock" bind:this={dock}>
@@ -500,7 +505,8 @@
   .slots button.busy:hover { background: color-mix(in srgb, var(--ring) 36%, var(--surface)); }
   .slots button[aria-pressed='true'] { --edge: var(--accent); }
   .slots i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
-  .clock button { width: 44px; height: 44px; margin: -8px -14px -8px 0; display: grid; place-items: center; }
+  .tools { display: flex; margin: -8px -14px -8px 0; }
+  .tools button { width: 44px; height: 44px; display: grid; place-items: center; }
   .follow { position: absolute; right: clamp(16px, 2vw, 32px); top: 72px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
 
   /* The card is see-through, over the map; the map's names keep clear of it, so only outlines show behind the text. */
@@ -560,11 +566,12 @@
     .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
     .call { width: min(100%, 460px); }
   }
-  /* A phone held upright: the time stays in the top row, the full screen button is a plate of its own under it, then "Show all callers"; the connection's state goes to the second row. */
+  /* A phone held upright: the time stays in the top row, the theme and full screen buttons are plates of their own under it, then "Show all callers"; the connection's state goes to the second row. */
   @media (max-width: 600px) {
     .conn { order: 1; }
     .clock { position: relative; font-size: 16px; padding: 8px 10px; }
-    .clock button { position: absolute; right: 0; top: calc(100% + 8px); margin: 0; border-radius: 10px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
+    .tools { position: absolute; right: 0; top: calc(100% + 8px); margin: 0; gap: 8px; }
+    .tools button { border-radius: 10px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
     .follow { top: 120px; }
   }
   /* On its side the pinned favorites are one row beside the card, that scrolls sideways; upright they are one below it. */

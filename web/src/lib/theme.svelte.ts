@@ -1,23 +1,18 @@
-export type Theme = 'system' | 'light' | 'dark';
-// Dark is the default; 'system' is stored explicitly so it can be told apart
-// from "never chose".
+export type Theme = 'light' | 'dark';
+const KEY = 'nodespot-theme';
+const store = (t: Theme) => { try { localStorage.setItem(KEY, t); } catch { /* ignore */ } };
+// Dark is the default. A "system" from before 1.8.8, when the switch had three positions, becomes what it shows now.
 function read(): Theme {
-  try { const v = localStorage.getItem('nodespot-theme'); if (v === 'light' || v === 'dark' || v === 'system') return v; } catch { /* ignore */ }
+  try {
+    const v = localStorage.getItem(KEY);
+    if (v === 'system') { const t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; store(t); return t; }
+    if (v === 'light') return v;
+  } catch { /* ignore */ }
   return 'dark';
 }
 export const theme = $state<{ value: Theme }>({ value: read() });
-function apply() {
-  const dark = theme.value === 'dark' || (theme.value === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.classList.toggle('dark', dark);
-}
-export function setTheme(t: Theme) {
-  theme.value = t;
-  try { localStorage.setItem('nodespot-theme', t); } catch { /* ignore */ }
-  apply();
-}
-// dark -> light -> system -> dark
-export function cycleTheme() { setTheme(theme.value === 'dark' ? 'light' : theme.value === 'light' ? 'system' : 'dark'); }
-export function initTheme() {
-  apply();
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (theme.value === 'system') apply(); });
-}
+const other = (): Theme => (theme.value === 'dark' ? 'light' : 'dark');
+export const themeLabel = (): string => `Theme: ${theme.value}. Switch to ${other()}.`;
+function apply() { document.documentElement.classList.toggle('dark', theme.value === 'dark'); }
+export function toggleTheme() { theme.value = other(); store(theme.value); apply(); }
+export const initTheme = apply;

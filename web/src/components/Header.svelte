@@ -2,7 +2,7 @@
   import { app, logout } from '../lib/store.svelte';
   import { router, navigate } from '../lib/router.svelte';
   import { isSettingsPath } from '../lib/sysnav';
-  import { theme, cycleTheme } from '../lib/theme.svelte';
+  import { theme, themeLabel, toggleTheme } from '../lib/theme.svelte';
   import { auto, setArmPtt, setAuto } from '../lib/listen.svelte';
   import { releaseAfterPointer } from '../lib/focusmode';
   import { clickOutside } from '../lib/outsideclick';
@@ -11,7 +11,6 @@
   import Logo from './Logo.svelte';
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
-  import Monitor from '@lucide/svelte/icons/monitor';
   import Wifi from '@lucide/svelte/icons/wifi';
   import WifiOff from '@lucide/svelte/icons/wifi-off';
   import User from '@lucide/svelte/icons/user';
@@ -57,12 +56,10 @@
     if (open) { open = false; menuBtn?.focus(); }
   }
   const connLabel = $derived({ live: 'Live', connecting: 'Connecting…', reconnecting: 'Reconnecting…', offline: 'Offline' }[app.conn]);
-  const nextTheme = $derived(theme.value === 'dark' ? 'light' : theme.value === 'light' ? 'system' : 'dark');
   const autoLabel = $derived(`Auto Listen: ${auto.on ? 'on' : 'off'}. Keeps listening while you change reflector or mode.`);
   const armShown = $derived(app.pttOn); // PTT stays the Settings > Sound switch's call; always shown then, so the header does not shift
   const armOff = $derived(!auto.on); // disabled until Auto Listen is on
   const armLabel = $derived(armOff ? 'Arm PTT: turn on Auto Listen to arm push-to-talk.' : `Arm PTT: ${auto.ptt ? 'on' : 'off'}. Lets the push-to-talk buttons work while Auto Listen follows the tiles.`);
-  const themeLabel = $derived(`Theme: ${theme.value}. Switch to ${nextTheme}.`);
 </script>
 
 <svelte:window onclick={(e) => { if (menu && clickOutside(e, (t) => !(t as HTMLElement).closest?.('[data-usermenu]'))) menu = false; }} onkeydown={onKey} />
@@ -101,8 +98,8 @@
           <Mic size={16} />
         </button>
       {/if}
-      <button class="btn btn-sm btn-icon hidden xl:inline-flex" onclick={cycleTheme} aria-label={themeLabel} title={themeLabel}>
-        {#if theme.value === 'dark'}<Moon size={16} />{:else if theme.value === 'light'}<Sun size={16} />{:else}<Monitor size={16} />{/if}
+      <button class="btn btn-sm btn-icon hidden xl:inline-flex" onclick={toggleTheme} aria-label={themeLabel()} title={themeLabel()}>
+        {#if theme.value === 'dark'}<Moon size={16} />{:else}<Sun size={16} />{/if}
       </button>
       <div class="relative hidden xl:block" data-usermenu>
         <button class="btn btn-sm" aria-haspopup="menu" aria-expanded={menu} onclick={() => (menu = !menu)}>
@@ -151,8 +148,8 @@
               <span class="text-xs {auto.ptt && !armOff ? 'rounded-full bg-danger px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.ptt && !armOff ? 'On' : 'Off'}</span>
             </button>
           {/if}
-          <button class={item(false)} onclick={cycleTheme} aria-label={themeLabel}>
-            <span class="flex items-center gap-2">{#if theme.value === 'dark'}<Moon size={16} />{:else if theme.value === 'light'}<Sun size={16} />{:else}<Monitor size={16} />{/if}Theme</span>
+          <button class={item(false)} onclick={toggleTheme} aria-label={themeLabel()}>
+            <span class="flex items-center gap-2">{#if theme.value === 'dark'}<Moon size={16} />{:else}<Sun size={16} />{/if}Theme</span>
             <span class="text-xs capitalize">{theme.value}</span>
           </button>
           <p class="flex min-h-11 items-center gap-2 px-3 text-xs text-muted"><User size={15} />{app.user?.username}</p>
