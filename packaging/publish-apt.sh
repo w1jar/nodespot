@@ -19,7 +19,9 @@
 #   GPG_KEY_ID    key to sign with (default: first secret key in the keyring)
 #   GNUPGHOME     keyring directory (default: gpg's default)
 #   APT_URL       public base URL (default https://w1jar.github.io/nodespot)
-#   KEEP          versions retained per architecture and pool directory (default 5)
+#   KEEP          stable versions retained per architecture (default 5)
+#   KEEP_BETA     beta versions retained per architecture and release line (X.Y),
+#                 so 1.8.x builds never push out a 1.7.x one (default 2)
 #   TAG           release tag (vX.Y.Z) for the release notes
 #   CODE_DIR      checkout of the code repo, for the tag annotation and CHANGELOG.md
 #                 (default: the repo containing this script)
@@ -72,6 +74,7 @@ CODE_DIR=${CODE_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}
 APT_URL=${APT_URL:-https://w1jar.github.io/nodespot}
 APT_URL=${APT_URL%/}
 KEEP=${KEEP:-5}
+KEEP_BETA=${KEEP_BETA:-2}
 ARCHES="arm64 amd64 armhf"
 # armhf (32-bit, ARMv6 hard-float: Raspberry Pi Zero W and other 32-bit boards)
 # is published like the other architectures. Releases made while armhf was not
@@ -222,9 +225,13 @@ remove)
 	;;
 esac
 
-# --- 2. retention: newest $KEEP versions per architecture, per pool directory --
-# (separately, so unpromoted builds never push a release out of the pool; the
-# version just added or promoted is never pruned, whatever its age)
+# --- 2. retention, per architecture and pool directory -------------------------
+# stable: the newest $KEEP versions. beta: the newest $KEEP_BETA of each release
+# line (X.Y). The pools are separate, so unpromoted builds never push a release
+# out, and the lines are separate, so a 1.7.x build waiting for its promotion is
+# not pruned by newer 1.8.x ones. The version just added or promoted is never
+# pruned, whatever its age. Every checkout downloads the whole pool, so its size
+# is what makes the Release, Promote and Pages runs slow.
 if [ "$MODE" != remove ]; then
 	for pool in "$POOL_STABLE" "$POOL_BETA"; do
 		for arch in $ARCHES; do
@@ -247,7 +254,16 @@ if [ "$MODE" != remove ]; then
 					tv=${versions[i]}; versions[i]=${versions[best]}; versions[best]=$tv
 				fi
 			done
-			for ((i = KEEP; i < count; i++)); do
+			declare -A kept=() # versions seen so far, per group
+			for ((i = 0; i < count; i++)); do
+				group=all
+				max=$KEEP
+				if [ "$pool" = "$POOL_BETA" ]; then
+					group=$(cut -d. -f1,2 <<<"${versions[i]}") # 1.8.5 -> 1.8
+					max=$KEEP_BETA
+				fi
+				kept[$group]=$((${kept[$group]:-0} + 1))
+				[ "${kept[$group]}" -gt "$max" ] || continue
 				[ "${versions[i]}" != "$released" ] || continue
 				echo "publish-apt: pruning ${files[i]}"
 				rm -f -- "${files[i]}"
