@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.6
+For nodespot 1.8.8
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -281,15 +281,15 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 
 - The map starts at the first caller and zooms out as others are heard, so that all of them stay in view. The caller on the air now pulses in red, with a bubble showing the callsign, the name and the place: city and state for the US and Canada, city and country for the rest of the world.
 - The **Now calling** card at the bottom left shows the caller with the country's flag, the name and place (without the country for the US and Canada), the mode and target and the call time. It has a faint red outline during a call; after it, the card says **Last call** and is dimmed.
-- Your **pinned** favorites are the buttons at the bottom right (on a phone, upright or on its side, one row that scrolls sideways). One tap connects, and switches the mode first if needed; in Split a tap asks which timeslot, unless the mode already runs on one. The borders and the dots are the same as on the Dashboard: blue for the one your radio is on now, red while the node transmits a call on it. With the **TS1 | TS2** switch, only a call on the timeslot shown turns a button red. To add or re-order them, see **Pinned** under [Set up your station](#set-up-your-station).
+- Your **pinned** favorites are the row of buttons at the bottom right (under the card on a phone held upright). When they don't all fit, the row fades out at the ends and scrolls by itself to the favorites of the mode that runs now, on either timeslot (in Split, of both modes). Swipe or drag it, or turn the mouse wheel over it, to see the others; it goes back 20 seconds later, or when the mode changes. One tap connects, and switches the mode first if needed; in Split a tap asks which timeslot, unless the mode already runs on one. The borders and the dots are the same as on the Dashboard: blue for the one your radio is on now, red while the node transmits a call on it. With the **TS1 | TS2** switch, the dot turns red for a call on either timeslot, the border only for one on the timeslot shown. To add or re-order them, see **Pinned** under [Set up your station](#set-up-your-station).
 - The map shows the **last 10 callers within 30 minutes**; their dots are blue, and the last caller's has a white ring and a glow. Callers in the same town share one dot, which names the newest. Calls shorter than 2 seconds (kerchunks) are left out. A map you have just opened starts with the calls the node still has, so it can show fewer at first.
 - **Tap a caller** on the map, or the card, for the same details as on the Dashboard, with **Log QSO** and the lookup buttons. **Google Maps**, there and on the card, opens the caller's place in Google Maps.
 - Drag the map to move it, and zoom with two fingers or the mouse wheel; more state and city names appear as you zoom in. The map then stays where you put it until you press **Show all callers**.
 - **Listen** at the top left (on a phone only the speaker) plays the audio, as on the Dashboard. It keeps playing when the mode or the talkgroup changes, and stops when you close the map. It never turns on push-to-talk.
-- **TS1 | TS2**, next to Listen, shows only when a mode runs on both timeslots of a hat. The map, the card and Listen follow the timeslot you pick, never both, and the browser remembers it. A tap on a pinned favorite switches to that favorite's timeslot.
+- **TS1 | TS2**, next to Listen, shows only when a mode runs on both timeslots of a hat. The map, the card and Listen follow the timeslot you pick, never both, and the browser remembers it. The one you picked has a blue outline. A button turns red, with a pulsing dot, during a call on its timeslot, so you also see activity on the one not shown (calls under 2 seconds are left out). A tap on a pinned favorite switches to that favorite's timeslot.
 - The **full screen** button is at the top right, next to the clock, or under it on a phone (a browser that does not allow it has no button). Press the **nodespot** icon at the top left for the Dashboard.
 
-![The map on a hat with two timeslots, with the TS1 and TS2 switch](images/manual/map-timeslots.png)
+![The map on a hat with two timeslots: the TS1 and TS2 switch, with a call on TS1](images/manual/map-timeslots.png)
 
 **Where the places come from.** A caller's city, state and country come from the [caller lookup](#caller-names), the same as on the Dashboard. It is the place in the caller's registration, not where they are at the moment. When only the state or the country is known, the dot is in the middle of it. A caller with no known place is named in the card but has no dot.
 

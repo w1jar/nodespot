@@ -178,6 +178,9 @@ export function isKerchunk(c: NowCall): boolean {
 /** The calls running now, by slot. */
 export const liveCalls = (n: NowCalling | null): NowCall[] => (n?.calls && n.calls.length > 1 ? n.calls : n?.current ? [n.current] : []).filter((c) => c.active !== false);
 
+/** Whether a call is going on on the timeslot, whoever it is from (a call without a slot counts for both). `ready` as for mergeCallers: kerchunks do not count. */
+export const slotBusy = (n: NowCalling | null, slot: number, ready: (c: NowCall) => boolean = () => true): boolean => liveCalls(n).some((c) => (!c.slot || c.slot === slot) && ready(c));
+
 /** Now Calling reduced to one timeslot; slot 0 leaves it as it is, and a call without a slot stays on both. */
 export function onSlot(n: NowCalling | null, slot: number): NowCalling | null {
   if (!n || !slot) return n;
@@ -227,6 +230,20 @@ export const worldSpan = (v: View, s: Screen): [number, number] => [(EDGE - v.x)
 export function clampView(c: View, s: Screen): View {
   const k = Math.min(K_MAX, Math.max(kMin(s), c.k)), h = s.v / 2 / k, half = Math.min(0.5, s.w / 2 / k), e = end(s);
   return { x: Math.min(EDGE + 1 - half, Math.max(EDGE + half, c.x)), y: h * 2 > e - NORTH ? (NORTH + e) / 2 : Math.min(e - h, Math.max(NORTH + h, c.y)), k };
+}
+
+/** A pinned favorite's button in the row on the map: its edges, whether its mode runs now, and whether the radio is on it. */
+export interface RowPin { l: number; r: number; now: boolean; on: boolean }
+
+/** Where the row of pinned favorites scrolls to: those of the modes running now in the middle. When they don't all fit it starts at the first of them,
+ * and moves on only as far as the one the radio is on needs. `edge` is kept free at both ends, where the row fades out. null: nothing to show, stay. */
+export function rowScroll(ps: readonly RowPin[], width: number, edge: number): number | null {
+  const now = ps.filter((p) => p.now);
+  if (!now.length) return null;
+  const l = Math.min(...now.map((p) => p.l)), r = Math.max(...now.map((p) => p.r)), most = Math.max(0, Math.max(...ps.map((p) => p.r)) - width);
+  const on = now.find((p) => p.on);
+  const x = r - l <= width - 2 * edge ? (l + r - width) / 2 : Math.max(l - edge, on ? Math.min(on.r + edge - width, on.l - edge) : 0);
+  return Math.round(Math.min(most, Math.max(0, x)));
 }
 
 /** The view that holds every point, with room for their labels; a single point gets about 13 degrees of longitude, a few states. null without points. */
