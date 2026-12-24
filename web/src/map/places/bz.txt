@@ -11,3 +11,9 @@ punta gorda||25331,45468
 placencia||25454,45348
 shipyard||25374,44947
 valley of peace||25324,45110
+cayo||25258,45161
+san ignacio cayo||25258,45161
+progresso||25441,44848
+hope creek||25469,45206
+copper bank||25457,44822
+ambergris caye||25570,44933

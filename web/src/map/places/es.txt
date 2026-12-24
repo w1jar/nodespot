@@ -6942,3 +6942,408 @@ vilarnaz||47816,36972
 beranuy||50165,36984
 acered||49554,37430
 argensola||50401,37271
+bcn||50600,37349
+palma de mallorca||50736,38014
+las palmas de g c||45718,41861
+las palmas de gc||45718,41861
+las palmas||45718,41861
+valladolis||48688,37250
+vitoria gasteiz||49258,36802
+vitoria||49258,36802
+hospitalet de llobregat||50583,37360
+lhospitalet||50583,37360
+coruna||47668,36603
+la coruna||47668,36603
+elx||49805,38480
+uvieu||48376,36608
+tenerife||45485,41745
+donostia||49451,36626
+donosti||49451,36626
+san sebastian||49451,36626
+castellon de la plana||49986,37863
+castellon||49986,37863
+san cristobal de la laguna||45467,41740
+lerida||50173,37265
+len||48453,36896
+orense||47816,36996
+baracaldo||49170,36632
+las rozas||48924,37679
+roquetas||49274,39005
+el puerto||48269,39064
+puerto de santa maria||48269,39064
+chiclana||48293,39124
+sant cugat||50579,37319
+torrente||49871,38061
+torremolinos malaga||48750,39055
+la linea||48515,39211
+prat de llobregat||50582,37372
+alcoi||49868,38323
+cerdanyola||50595,37311
+san vicente del raspeig||49854,38433
+san vicente||49854,38433
+sant vicent del raspeig||49854,38433
+arganda del rey||49045,37749
+santurce||49158,36620
+mieres del camino||48398,36650
+barajas||49006,37686
+orotava||45410,41770
+granadilla||45396,41855
+langreo||48421,36632
+renteria||49472,36626
+san pedro alcantara||48614,39100
+montcada||50606,37314
+crevillent||49775,38485
+vinaroz||50132,37687
+campello||49890,38421
+moron||48485,38881
+san andres de la barca||50548,37328
+almazora||49982,37877
+cangas||47560,37023
+el palmar||49678,38594
+calpe||50012,38345
+muchamiel||49876,38426
+conil||48309,39173
+arrasate||49308,36720
+mondragon||49308,36720
+riba roja de turia||49841,38022
+sant joan dalacant||49879,38431
+la felguera||48419,36628
+llanos de aridane||45023,41685
+alhama||49604,38625
+arahal||48460,38831
+puzol||49917,37997
+la zubia||49004,38882
+burlada||49551,36811
+laudio||49177,36690
+llodio||49177,36690
+astillero||48939,36592
+benicasim||50019,37840
+la eliana||49852,38015
+san lorenzo del escorial||48848,37643
+amorebieta etxano||49241,36662
+lasarte oria||49438,36643
+pollensa||50838,37903
+guardamar||49818,38541
+grao||50004,37867
+corvera||48364,36541
+estella||49435,36869
+villalba||47866,36631
+corbera del llobregat||50533,37339
+zizur nagusia||49530,36825
+cuevas de almanzora||49477,38820
+siero||48427,36595
+puente tocinos||49694,38575
+sopelana||49171,36601
+sant sadurni||50496,37335
+benifayo||49882,38116
+ciudad quesada||49801,38550
+a laracha||47615,36648
+la palma||48180,38788
+premia de dalt||50653,37308
+gozon||48391,36510
+la bisbal||50847,37140
+villava||49554,36809
+bunyol||49782,38069
+soto del real||48950,37584
+el sauzal||45440,41746
+muro de alcoy||49879,38296
+aldea de san nicolas||45616,41896
+el puig||49916,38007
+ortigueira||47819,36484
+olleria||49847,38248
+montserrat||49833,38087
+alsasua||49399,36783
+valencina||48313,38778
+arico||45421,41840
+bigues||50620,37240
+playa san juan||45329,41836
+zarandona||49691,38569
+xixona||49860,38382
+cala ratjada||50962,37962
+moncofar||49959,37927
+polinya del valles||50597,37289
+gorliz||49184,36587
+mora de ebro||50176,37462
+real sitio de san ildefonso||48887,37529
+burgo de osma||49149,37276
+xeraco||49940,38206
+agurain||49336,36801
+palomares||48317,38811
+muxia||47439,36705
+calzada de calatrava||48951,38324
+el verger||50003,38273
+paguera||50680,38025
+alquerias||49714,38569
+huarte||49558,36809
+liencres||48909,36569
+bjar||49788,38349
+elizondo||49578,36689
+oion||49323,36932
+oyon||49323,36932
+polop de la marina||49964,38352
+javali nuevo||49662,38578
+urduliz||49179,36601
+setenil||48561,38970
+castellar||48485,39159
+estartit||50888,37102
+colonia sant jordi||50831,38104
+benavides de orbigo||48363,36932
+torrejon||49074,37624
+formentera del segura||49793,38543
+lesaca||49528,36650
+etxarri aranatz||49426,36780
+canoves||50653,37240
+garrovillas de alconetar||48180,37963
+berrioplano||49531,36800
+infiesto||48510,36612
+los nietos||49782,38696
+vilafames||49986,37816
+meruelo||49003,36569
+llano del beal||49768,38705
+ribafrecha||49336,36988
+playa de santiago||45223,41883
+cornudella de montsant||50251,37395
+rossell||50061,37633
+el torno||48349,37809
+sa rapita||50817,38087
+acehuche||48157,37929
+montagut||50721,37036
+aldover||50139,37537
+galdames||49139,36650
+sudanell||50158,37287
+tortella||50731,37034
+figueras||48048,36539
+vall llobrega||50868,37166
+puerto de santiago||45321,41818
+puerto santiago||45321,41818
+el ballestero||49318,38274
+montoliu de lleida||50167,37283
+rioseco de tapia||48392,36847
+la pera||50826,37114
+torrefresneda||48302,38222
+turon||49151,38970
+cabaces||50204,37401
+talarn||50250,37052
+urizaharra||49248,36880
+santa cruz de llanera||48352,36569
+la alamedilla||48103,37686
+sotogrande||48529,39171
+mollet||50833,36987
+albuerne||48259,36529
+santirso||48310,36573
+figaredo||47477,36688
+los cristianos||45356,41877
+coiras||47782,36915
+a barrela||47885,36532
+a caniza||47704,37041
+abadiano||49275,36687
+agualada||47556,36682
+albatarrec||50167,37283
+albendin||48823,38689
+algezares||49691,38593
+almassera||49901,38035
+ambroz||48983,38866
+amer||50723,37118
+ametlla de mar||50222,37529
+apatamonasterio||49282,36695
+aranaz||49521,36670
+arcas||49412,37864
+arguayo||45338,41814
+arneva||49739,38553
+arriondas||48559,36596
+arrona estacion||49370,36639
+arroyo||48111,38608
+arseguel||50440,36991
+artica||49542,36808
+as lamas||47810,36934
+ascoy||49606,38474
+asorey||47734,36839
+baio||47510,36688
+banyeres del penedes||50440,37388
+benadalid||48536,39060
+benagalbon||48821,39014
+benalmadena costa||48740,39062
+berducedo||48119,36656
+bertamirans||47597,36798
+bolnuevo||49635,38726
+bossost||50194,36827
+brion||47704,36561
+busto||48382,36517
+buzanada||45374,41871
+cabezo de torres||49688,38564
+cabra del campo||50356,37345
+cabreton||49471,37123
+calahonda||49052,39026
+caleta de velez||48869,39010
+canyamars||50681,37271
+carbajal de la legua||48443,36875
+casau||50218,36856
+castellbell i el vilar||50518,37258
+castelltersol||50588,37215
+castellvell del camp||50306,37428
+castrillo de las piedras||48335,36968
+centenillo||48964,38454
+cerler||50150,36899
+chapela||47592,37021
+chio||45334,41819
+chirche||45344,41824
+cicero||49031,36591
+colinas de trasmonte||48386,37120
+cordeiro||47973,36636
+cuarte||49869,37078
+cumbres de san bartolome||48127,38545
+domaio||47588,37009
+el berron||48415,36598
+el bruc||50495,37277
+el campillo||49154,38476
+el castillo||48326,36825
+el chorrillo||49332,38940
+el espinar||49679,38672
+el papiol||50560,37333
+el perellonet||49919,38111
+el pinar||45036,41683
+el tablero||45466,41760
+els guiamets||50208,37456
+els monjos||50463,37374
+escunhau||50229,36860
+espana||48519,39309
+esparza||49695,36800
+etxebarri||49302,36732
+folgueroles||50644,37145
+ganame||48322,37344
+gran tarajal||46105,41826
+grimaldo||48236,37916
+hidalgo||48222,39016
+iglesia||48014,36732
+l aldea||50170,37587
+la beguda alta||50510,37308
+la caridad||45448,41738
+la felipa||49527,38203
+la floresta||50255,37302
+la isla||48548,36562
+la nou de gaia||50384,37425
+la pobla de lillet||50548,37030
+la vall d uixo||49935,37921
+la vall den bas||50685,37022
+la vall duixo||49935,37921
+la xara||50019,38277
+las pajanosas||48306,38725
+lastres||48536,36549
+legazpia||49351,36725
+legutio||49266,36753
+les escaules||50801,37002
+les pobles||50389,37359
+lezana de mena||49072,36714
+lieres||48454,36599
+llanos de alba||48433,36818
+loiu||49185,36624
+los palacios||49690,38561
+los ramos||49714,38577
+luarca||48183,36538
+lugo de llanera||48384,36577
+luiaondo||49167,36706
+maianca||47688,36602
+makirriain||49543,36793
+maliano||48934,36585
+marcon||47606,36965
+martin||47757,36680
+masella||50528,36990
+menaka||49222,36605
+miami platja||50261,37489
+mijas costa||48700,39095
+minas de riotinto||48168,38679
+moal||48155,36727
+montbrio del camp||50278,37450
+moralet||49839,38423
+mortera||48910,36576
+mor||47940,36548
+moscari||50816,37943
+muriedas||48928,36581
+muskiz||49139,36618
+navalespino||48815,37644
+neda||47734,36554
+noain||49546,36835
+o pino||47685,36769
+ochavillo del rio||48575,38659
+oiartzun||49483,36631
+okariz||49345,36806
+orihuela costa||49797,38585
+ormaiztegui||49373,36728
+osona||49242,37280
+otazu||49270,36809
+palau solita i plegamans||50605,37276
+palmanyola||50743,37980
+parbayon||48919,36602
+pasai antxo||49467,36625
+perez||49078,36761
+petrel||49785,38402
+petrer||49785,38402
+pontedeume||47730,36590
+puente san miguel||48865,36607
+puentenansa||48776,36648
+puerto de mazarron||49651,38727
+queixans||50534,36972
+quilos||48133,36884
+rasal||49838,36981
+real||50037,38277
+redes||47721,36583
+ribera de molina||49667,38567
+roda de ter||50642,37128
+roquetes||50140,37559
+rourell||50338,37413
+san andres y sauces||45062,41639
+san blas||49776,38641
+san cibrian||48920,36569
+san clodio||47975,36947
+san fulgencio||49801,38533
+san jose de la rinconada||48349,38754
+san matias||48342,38782
+san miguel de escalada||48524,36911
+san miguel del camino||48417,36911
+san pablode buceite||48497,39108
+san roque del acebal||48686,36594
+sant antoni de vilamajor||50667,37246
+sant cebria de vallalta||50722,37265
+sant esteve sesrovires||50523,37310
+sant fost de campsentelles||50620,37302
+sant hipolit de voltrega||50622,37116
+sant jaume d enveja||50202,37601
+sant llorenc savall||50572,37241
+sant quirze de besora||50620,37084
+sant salvador||50517,37324
+santa maria de trassierra||48644,38596
+santa maria del aguila||49229,38998
+sarral||50347,37328
+seixo||47792,36567
+serdio||48764,36607
+sodupe||49153,36667
+somo||48963,36573
+sotrondio||48443,36640
+tahiche||46238,41571
+tajonar||49553,36833
+talavera||50372,37278
+teis||47588,37025
+tigaday||44995,41971
+torre de benagalbon||48821,39022
+torrelles de foix||50435,37351
+torrox costa||48904,39016
+trobajo del camino||48442,36898
+ujo||48391,36667
+unha||50251,36854
+urbina||49267,36766
+usansolo||49218,36661
+vacarisses||50532,37271
+valdelafuente||48469,36908
+valdenoches||49143,37609
+valdesoto||48435,36605
+valldoreix||50568,37323
+valle de cabuerniga||48805,36659
+varea||49331,36948
+vera playa||49496,38849
+vilac||50222,36852
+viladecaballs||50542,37289
+vilallonga del camp||50335,37415
+vilassar de dalt||50657,37302
+villanueva del rio||48420,38704
+villarreal||47996,38316
+zariquiegui||49521,36840

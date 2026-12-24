@@ -1,3 +1,7 @@
 78846,49639
 singapore||78847,49642
 woodlands||78830,49601
+bedok||78873,49632
+jurong west||78812,49625
+river valley||78843,49640
+orchard||78843,49638

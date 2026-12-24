@@ -16,3 +16,8 @@ calibishie||32959,45614
 colihaut||32927,45645
 rosalie||32981,45679
 pont casse||32958,45679
+canefield||32947,45690
+copthall||32956,45695
+delices||32982,45702
+goodwill||32949,45697
+morne prosper||32956,45699

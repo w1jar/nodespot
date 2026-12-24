@@ -9719,3 +9719,221 @@ dimaro folgarida||53020,35443
 campo dei fiori||52555,35755
 bishopric of perugia||53441,36702
 roman catholic diocese of terni||53512,36911
+millano||52553,35789
+reggio di calabria||54350,38534
+reggio emilia||52953,36091
+berghem||52685,35697
+bozen||53150,35379
+ostia||53410,37222
+fiumicino||53399,37207
+giugliano||53945,37519
+cinisello||52560,35752
+carpi||53022,36058
+montesilvano||53929,36930
+cava dei tirreni||54085,37603
+mazzara||53497,38694
+casalnuovo||53984,37526
+meran||53100,35307
+bassano||53258,35669
+aquila||53722,36990
+mira||53369,35801
+san giuliano||52581,35817
+marghera||53396,35795
+spinea||53376,35779
+desenzano||52927,35787
+san lazzaro di savena||53169,36180
+montecchio maggiore||53170,35774
+genzano||53525,37231
+rosignano solvay||52899,36597
+cusano milanino||52551,35755
+brixen||53238,35288
+salsomaggiore||52774,36045
+lido di venezia||53435,35811
+villorba||53405,35691
+appiano sulla strada del vino||53127,35392
+eppan||53127,35392
+savignano||53444,36327
+san giorgio jonico||54828,37691
+castellana grotte||54768,37534
+figline e incisa valdarno||53187,36508
+piove di sacco||53344,35856
+marcon||53416,35750
+bruneck||53315,35254
+cervignano||53705,35648
+fagnano olona||52461,35708
+trezzo||52643,35733
+valmadrera||52600,35638
+gemona del friuli||53645,35466
+santarcangelo di romagna||53457,36338
+favaro veneto||53411,35774
+nervi||52509,36213
+caldogno||53195,35732
+ariano irpino||54196,37434
+fiumefreddo di sicilia||54225,38646
+castelletto ticino||52398,35688
+troina||54054,38649
+pavullo||53010,36233
+medicina||53233,36176
+camposanpiero||53315,35750
+san maurizio canavese||52120,35887
+besana brianza||52582,35695
+lugagnano di sona||53023,35802
+gavardo||52901,35740
+lonato del garda||52910,35791
+laveno mombello||52395,35613
+jesolo||53512,35762
+colico||52605,35523
+renon||53183,35359
+ritten||53183,35359
+soverato||54597,38330
+negrar di valpolicella||53039,35764
+kaltern||53124,35410
+borgoricco||53317,35761
+boiano||54020,37313
+roccella jonica||54555,38459
+marina di gioiosa jonica||54537,38466
+borgotaro||52714,36172
+sterzing||53175,35216
+albissola marina||52362,36235
+telese terme||54035,37412
+casalbordino||54055,37064
+almese||52056,35926
+rivanazzano terme||52504,36000
+piancogno||52840,35608
+marcallo con casone||52464,35782
+schlanders||52991,35323
+gibellina||53575,38641
+loria||53296,35684
+tezze sul brenta||53252,35700
+montopoli in valdarno||52986,36488
+volpago||53366,35665
+gravedona||52584,35518
+godega di santurbano||53444,35605
+cavaion veronese||52992,35759
+auer||53138,35437
+andorno micca||52238,35731
+ulten||53057,35356
+sistiana||53788,35667
+algund||53090,35302
+san fior||53434,35607
+tramin||53123,35439
+castronovo di sicilia||53779,38686
+francavilla||54501,37828
+prad am stilfserjoch||52942,35327
+castel guelfo||53243,36195
+arcugnano||53208,35777
+caprino bergamasco||52637,35676
+innichen||53411,35281
+duino aurisina||53798,35676
+cavriglia||53191,36546
+villa di tirano||52815,35494
+casei gerola||52480,35970
+sand in taufers||53322,35210
+vahrn||53233,35279
+costigliole||52273,36057
+fogliano redipuglia||53745,35630
+maccagno con pino e veddasca||52426,35559
+olang||53342,35270
+schluderns||52940,35309
+selva di val gardena||53267,35353
+girlan||53134,35390
+soveria||54633,38236
+morsano al tagliamento||53591,35632
+welsberg||53363,35271
+niederdorf||53381,35279
+lanzo||52506,35584
+schenna||53108,35299
+vezza||52888,35481
+montegrosso dasti||52288,36043
+partschins||53076,35301
+revine lago||53404,35576
+tscherms||53096,35322
+luserna san giovanni||52013,36048
+piateda||52760,35512
+gossensass||53178,35198
+enemonzo||53578,35412
+zinasco||52508,35922
+tosi||53203,36459
+torrevecchia teatina||53948,36978
+padola||53466,35334
+steinegg||53182,35381
+pierantonio||53441,36644
+bagno di romagna||53322,36425
+rivarolo||52866,36010
+lajen||53213,35332
+macchie||53353,36722
+comelico superiore||53476,35339
+pozzo della chiana||53278,36633
+latignano||52933,36495
+beura cardezza||52305,35544
+anterselva||53361,35230
+taufers im muenstertal||52906,35317
+campolongo tapogliano||53721,35631
+vodo cadore||53402,35408
+vodo di cadore||53402,35408
+lido di tarquinia||53252,37038
+triggianello||54769,37520
+baragazza||53111,36312
+cisano sul neva||52263,36329
+borgo vodice||53640,37367
+montoro||53726,36571
+galliera||53165,36071
+bioglio||52260,35730
+falconara||54469,38119
+selvena||53234,36833
+montefollonico||53262,36697
+castiglione chiavarese||52644,36255
+fonte||54199,37692
+fontana liri||53770,37264
+dierico||53648,35368
+castelferro||52395,36068
+cerete||52776,35629
+zappolino||53086,36193
+verica||53029,36236
+massa e cozzile||52985,36397
+albaredo per san marco||52664,35535
+gazzo veronese||53077,35917
+socchieve||53569,35417
+civitella cesi||53340,37041
+sarre||53878,37055
+ortonovo||52793,36328
+canosa||53919,37529
+cadeo||52731,35982
+venetico||54273,38505
+san giovanni teatino||53945,36968
+cantavenna||52283,35912
+cavallara||52960,35973
+nuova portis||53650,35433
+genga stazione||53605,36590
+paestum||54169,37704
+parlascio||52945,36544
+curtatone||52978,35913
+luni||53351,35531
+falcade||53294,35434
+ne||52608,36224
+fonte nuova||54056,37082
+fontenuova||54056,37082
+cogno||53274,35735
+agli||54540,38227
+querceta||52972,36402
+monteveglio||53081,36180
+eupilio||52577,35660
+magre||53134,35599
+novella||53143,35711
+bo||53333,35875
+staffoli||53627,37005
+cimone||53162,35698
+peschiera borromeo||52592,35800
+arma di taggia||52181,36426
+bindo||52606,35573
+castegnero nanto||53216,35801
+cornigliano ligure||52465,36201
+grassina||53136,36468
+lago patria||53898,37521
+lido di camaiore||52841,36401
+mugello||53167,36381
+oriago di mira||53381,35798
+porto mantovano||52997,35898
+quiesa||52880,36420
+talsano||54801,37712
+torre pedrera||53476,36321

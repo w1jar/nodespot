@@ -162,3 +162,66 @@ naale||59740,40622
 fiq||59917,40353
 al butayhah||59898,40310
 al khushniyah||59947,40280
+petach tikva||59691,40580
+petach tikwa||59691,40580
+petah tikva||59691,40580
+rishon le zion||59664,40619
+rishon lezion||59664,40619
+rishon leziyon||59664,40619
+natanya||59683,40500
+beer sheva||59664,40853
+beersheva||59664,40853
+beit shemesh||59720,40697
+ashqelon||59603,40717
+ashquelon||59603,40717
+herzlia||59674,40555
+herzliyya||59674,40555
+kefar saba||59696,40552
+kfar sava||59696,40552
+modiin||59726,40644
+naharia||59749,40277
+nahariya||59749,40277
+kiryat ata||59754,40342
+אילת||59708,41399
+akko||59743,40304
+ako||59743,40304
+nes ziona||59666,40632
+kiryat bialik||59746,40337
+kiryat ono||59682,40589
+kiryat yam||59742,40330
+tsfat||59860,40292
+sderot||59610,40765
+tirat carmel||59714,40359
+kfar yona||59704,40506
+kiryat malachi||59652,40698
+kiryat tivon||59757,40375
+tivon||59757,40375
+yafa an naseriyye||59800,40383
+binyamina||59707,40438
+omar||59680,40849
+katzrin||59914,40283
+kfar vradim||59799,40282
+givat brener||59667,40653
+shimshit||59791,40368
+mitzpe yeriho||59832,40669
+nordiya||59693,40506
+givat ela||59790,40372
+kfar shmaryahu||59672,40549
+shefayim||59674,40538
+yokneam||59754,40394
+beer ora||59719,41350
+megadim||59712,40370
+beit ezra||59627,40696
+mishmarot||59718,40449
+manof||59788,40328
+sede eliezer||59879,40265
+sde eliyahu||59865,40465
+avshalom||59536,40872
+korazim||59875,40309
+avital||59807,40426
+kfar hanagid||59652,40646
+kfar truman||59701,40616
+qiryat ono||59685,40602
+ramat efal||59676,40594
+yonatan||59943,40301
+zofar||59773,41077

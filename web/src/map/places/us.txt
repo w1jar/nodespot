@@ -16490,3 +16490,5575 @@ north haverhill|new hampshire|29993,36327
 west caldwell|new jersey|29362,37548
 washington street courthouse annex|alabama|25841,39677
 allenstown|new hampshire|30165,36685
+phila|pennsylvania|29121,37875
+bronx|new york|29482,37548
+jax|florida|27318,41151
+washington|district of columbia|28601,38255
+colorado spgs|colorado|20883,38277
+stl|missouri|24945,38351
+klein|texas|23463,41242
+slc|utah|18919,37580
+roc|new york|28440,36686
+manchester|new jersey|29397,37523
+greely|colorado|20914,37704
+n charleston|south carolina|27785,40328
+charter township of clinton|michigan|26967,36901
+dorchester|massachusetts|30257,37010
+san buenaventura|california|16863,39853
+lehigh|florida|27326,42323
+sylmar|california|17097,39844
+brick|new jersey|29406,37836
+south ozone park|new york|29495,37614
+boynton|florida|27759,42354
+daytona|florida|27494,41510
+cordova|tennessee|25062,39557
+middletown|new jersey|29412,37715
+reseda|california|17073,39879
+west bloomfield|michigan|26838,36908
+bensalem|pennsylvania|29180,37820
+st clr shores|michigan|26975,36935
+canyon country|california|17091,39805
+clay|new york|28841,36674
+abington|pennsylvania|29134,37814
+wilmington|california|17149,40020
+havertown|pennsylvania|29081,37865
+e brunswick|new jersey|29329,37702
+gwynn oak|maryland|28696,38099
+winnetka|california|17063,39875
+brighton|massachusetts|30234,36990
+north brunswick|new jersey|29311,37693
+southington|connecticut|29756,37272
+henrietta|new york|28441,36722
+hallandale|florida|27737,42522
+n ft myers|florida|27256,42310
+hillsborough|new jersey|29257,37674
+pleasant grv|utah|18962,37726
+hermitage|tennessee|25938,39201
+lake worth beach|florida|27758,42325
+sewell|new jersey|29127,37942
+clifton park|new york|29508,36796
+vestavia|alabama|25892,40131
+santa rosa beach|florida|26048,41130
+cicero|new york|28856,36678
+dania|florida|27738,42500
+west roxbury|massachusetts|30236,37017
+n royalton|ohio|27299,37377
+madison hts|michigan|26915,36939
+glenville|new york|29430,36772
+allston|massachusetts|30243,36987
+fredricksburg|virginia|28483,38466
+vestal|new york|28874,37090
+roslindale|massachusetts|30243,37013
+mililani|hawaii|6107,43897
+ellendale|tennessee|25048,39531
+wexford|pennsylvania|27762,37630
+white bear|minnesota|24164,35939
+east amherst|new york|28140,36738
+new smyrna|florida|27520,41568
+barefoot bay|florida|27647,41950
+chestnut hill|massachusetts|30232,36998
+pacific palisades|california|17076,39931
+middleboro|massachusetts|30302,37162
+mira loma|california|17357,39949
+bloomfield|connecticut|29797,37186
+basking ridge|new jersey|29292,37600
+washington|ohio|26599,37805
+charlestown|massachusetts|30261,36980
+la canada|california|17170,39880
+montville|connecticut|29958,37316
+millburn|new jersey|29360,37594
+new caney|texas|23552,41208
+cortlandt manor|new york|29480,37389
+broadview hts|ohio|27310,37377
+avon|connecticut|29769,37193
+midlothian|virginia|28431,38746
+killingly|connecticut|30036,37182
+denville|new jersey|29312,37532
+highland vlg|texas|23043,40250
+warren|new jersey|29301,37636
+ft campbell|kentucky|25705,39043
+east norriton|pennsylvania|29073,37803
+hvre de grace|maryland|28863,38021
+campton hills|illinois|25445,37145
+south park|pennsylvania|27779,37749
+lumberton|new jersey|29221,37870
+landenberg|pennsylvania|28952,37939
+west henrietta|new york|28427,36730
+newtonville|massachusetts|30221,36990
+jblm|washington|15951,35129
+natrona heights|pennsylvania|27853,37631
+winchester|connecticut|29685,37159
+lake shasta|california|16008,37610
+colts neck|new jersey|29397,37753
+newton highlands|massachusetts|30222,37001
+ballston lake|new york|29481,36778
+chuckey|tennessee|27031,39194
+brooklyn|maryland|28722,38135
+lake hiawatha|new jersey|29338,37536
+west newton|massachusetts|30213,36990
+belmont|michigan|26220,36716
+kamuela|hawaii|6758,44321
+lake hopatcong|new jersey|29273,37512
+bristow|virginia|28462,38317
+whippany|new jersey|29329,37557
+columbus|new jersey|29244,37832
+haiku|hawaii|6577,44057
+croton|new york|29475,37416
+villanova|pennsylvania|29070,37844
+bailey|colorado|20702,38073
+canal wnchstr|ohio|26999,37915
+dundee|illinois|25477,37085
+riverdale|maryland|28630,38231
+coal|pennsylvania|28734,37570
+elkins park|pennsylvania|29131,37830
+ephriam|utah|19004,38089
+middlebury|vermont|29675,36356
+lauderdale|florida|27751,42457
+ave maria|florida|27378,42412
+killingworth|connecticut|29843,37360
+northboro|massachusetts|30100,37002
+los ranchos|new mexico|20377,39555
+augusta|west virginia|28156,38112
+cummings|georgia|26628,39877
+foxboro|massachusetts|30209,37097
+mt vernon|maryland|28718,38111
+manchester|massachusetts|30342,36905
+jonesboro|tennessee|27091,39167
+moultonboro|new hampshire|30168,36456
+haskell|new jersey|29362,37482
+abingdon|maryland|28811,38052
+cheltenham|pennsylvania|29141,37836
+kirkville|new york|28902,36716
+dulles|virginia|28496,38206
+pt pleasant beach|new jersey|29431,37825
+ocean view|hawaii|6732,44603
+oceanview|hawaii|6732,44603
+utqiagvik|alaska|6448,21298
+speedwell|tennessee|26702,39111
+cresco|pennsylvania|29089,37436
+asheville|ohio|26958,37961
+broad brook|connecticut|29849,37154
+westboro|massachusetts|30107,37021
+cedar knolls|new jersey|29320,37558
+bel aire|kansas|22981,38656
+carmel|california|16132,39077
+acme|pennsylvania|27936,37812
+barkhamsted|connecticut|29746,37148
+scott afb|illinois|25042,38381
+pilesgrove|new jersey|29075,37984
+rush|new york|28432,36746
+loxahatchee|florida|27700,42304
+berwyn hts|maryland|28636,38220
+lehigh valley|pennsylvania|29029,37614
+clinton corners|new york|29510,37185
+south pittsburgh|tennessee|26193,39606
+airville|pennsylvania|28776,37919
+orion|michigan|26878,36827
+fairchild afb|washington|17320,34919
+south hackensack|new jersey|29431,37543
+hellam|pennsylvania|28721,37856
+cumberland|maine|30484,36440
+country club|missouri|23661,37919
+byron|new york|28316,36715
+canadensis|pennsylvania|29097,37422
+sparrowbush|new york|29244,37345
+burns|minnesota|23618,36270
+berks|pennsylvania|28888,37659
+hillsboro|new hampshire|30028,36702
+crown point|new york|29601,36381
+lake city|tennessee|26624,39194
+middlesex|vermont|29811,36249
+newton center|massachusetts|30222,36998
+chester borough|new jersey|29251,37572
+connellys springs|north carolina|27357,39357
+burrillville|rhode island|30090,37135
+new market|maryland|28536,38081
+deansboro|new york|29048,36747
+castleton|new york|29514,36927
+jack|alabama|26111,40749
+pekin|indiana|26106,38394
+branchport|new york|28568,36897
+lillian|alabama|25712,41125
+tower lakes|illinois|25513,37035
+newton lower falls|massachusetts|30207,36998
+amelia|virginia|28339,38803
+grizzly flats|california|16520,38348
+vanceboro|north carolina|28568,39505
+grand rapids|ohio|26704,37340
+wooster|arkansas|24318,39541
+ellsworth|pennsylvania|27773,37817
+millport|alabama|25533,40093
+linesville|pennsylvania|27660,37250
+thornville|ohio|27106,37895
+arp|texas|23595,40535
+bouse|arizona|18332,39969
+hulmeville|pennsylvania|29191,37806
+roberta|georgia|26663,40372
+carlsborg|washington|15786,34724
+clayton|indiana|25966,37970
+cummington|massachusetts|29752,36948
+hill city|south dakota|21229,36388
+louise|texas|23221,41541
+webster|florida|27207,41700
+wenona|illinois|25264,37473
+attica|michigan|26898,36733
+riley|kansas|23103,38111
+lincoln|new hampshire|30092,36344
+littleton|maine|31155,35484
+omaha|texas|23682,40220
+harmony|maine|30682,35983
+morristown|minnesota|24043,36274
+searsport|maine|30854,36184
+indian springs|nevada|17869,39072
+branchville|south carolina|27551,40197
+poca|west virginia|27274,38406
+willards|maryland|29070,38435
+wolcott|indiana|25822,37581
+downs|illinois|25314,37714
+eustace|texas|23331,40509
+dalton|new hampshire|30085,36201
+dubois|wyoming|19547,36541
+lawrence|michigan|26097,37040
+belmont|wisconsin|24907,36845
+castile|new york|28318,36885
+faison|north carolina|28296,39570
+morgantown|indiana|26039,38085
+franconia|new hampshire|30070,36274
+ladoga|indiana|25889,37889
+scotts hill|tennessee|25487,39435
+blue rapids|kansas|23150,37973
+avonmore|pennsylvania|27927,37665
+hillburn|new york|29397,37447
+killen|alabama|25684,39656
+mentone|indiana|26101,37429
+brooklyn|connecticut|30014,37201
+camp hill|alabama|26207,40346
+maypearl|texas|23052,40507
+yemassee|south carolina|27541,40382
+lisbon|new hampshire|30025,36279
+aurora|oregon|15901,35882
+boyce|louisiana|24259,40808
+maineville|ohio|26605,38105
+mainville|ohio|26605,38105
+coker|alabama|25642,40198
+odebolt|iowa|23542,37005
+rougemont|north carolina|28076,39193
+tumbling shoals|arkansas|24454,39425
+garysburg|north carolina|28456,39113
+ridgway|colorado|20066,38519
+corvallis|montana|18302,35450
+falls city|oregon|15712,36025
+hollywood|alabama|26119,39703
+new berlin|new york|29075,36887
+sherman|maine|30995,35628
+buffalo city|wisconsin|24482,36273
+magnolia|ohio|27417,37621
+otego|new york|29118,36973
+bethlehem|new hampshire|30087,36253
+east freedom|pennsylvania|28214,37728
+grandfield|oklahoma|22588,39870
+lamar|south carolina|27760,39890
+ottoville|ohio|26573,37518
+sunset beach|california|17203,40042
+union bridge|maryland|28562,38014
+st paul|virginia|27136,38956
+plain dealing|louisiana|23973,40311
+pomona|kansas|23485,38362
+temple|oklahoma|22712,39856
+wayland|iowa|24539,37438
+meadowview|virginia|27260,39006
+ecru|mississippi|25271,39828
+houston|minnesota|24564,36453
+pound|virginia|27055,38880
+white deer|texas|21896,39462
+woodruff|wisconsin|25084,35618
+burgin|kentucky|26454,38660
+crivitz|wisconsin|25553,35881
+benton|wisconsin|24894,36908
+stewartstown|new hampshire|30137,35970
+dolores|colorado|19860,38758
+elkhart lake|wisconsin|25551,36426
+panaca|nevada|18225,38647
+parrish|alabama|25754,40037
+rough and ready|california|16351,38136
+slaughter|louisiana|24683,41027
+evarts|kentucky|26892,38970
+liverpool|pennsylvania|28614,37649
+west point|iowa|24597,37597
+dillon|colorado|20544,37992
+strawberry|arizona|19030,39810
+calmar|iowa|24482,36675
+hydro|oklahoma|22617,39423
+plymouth|california|16432,38402
+colver|pennsylvania|28114,37660
+weidman|michigan|26398,36482
+cedar crest|new mexico|20452,39573
+genoa|nebraska|22853,37327
+highlandville|missouri|24089,38946
+pleasantville|ohio|27077,37927
+newark valley|new york|28838,37038
+sardinia|ohio|26720,38215
+drexel|missouri|23720,38403
+amenia|new york|29568,37178
+choudrant|louisiana|24302,40435
+genesee|idaho|17521,35355
+grapeview|washington|15879,35037
+janesville|iowa|24316,36879
+pinesdale|montana|18273,35444
+grayland|washington|15530,35250
+marion|pennsylvania|28418,37910
+owyhee|nevada|17750,37141
+washington|new hampshire|29973,36678
+baileyville|maine|31276,35911
+millville|pennsylvania|28742,37448
+rice|texas|23195,40529
+bath|new hampshire|30009,36297
+cotter|arkansas|24296,39175
+gardiner|new york|29403,37241
+atkinson|illinois|24996,37337
+ocracoke|north carolina|28894,39571
+quinter|kansas|22158,38193
+brooksville|maine|30921,36228
+mansfield center|connecticut|29945,37209
+le grand|iowa|24229,37119
+leming|texas|22643,41553
+new salem|massachusetts|29908,36932
+blue hill|maine|30948,36202
+ferguson|kentucky|26500,38900
+leland|illinois|25333,37266
+new braintree|massachusetts|29965,37003
+paradise|utah|18934,37282
+swisher|iowa|24530,37179
+halsey|oregon|15803,36213
+jamestown|indiana|25936,37884
+mason|west virginia|27214,38210
+mendon|illinois|24643,37826
+tellico plains|tennessee|26585,39486
+twisp|washington|16633,34610
+worthing|south dakota|23121,36620
+bechtelsville|pennsylvania|28992,37722
+dryden|michigan|26910,36765
+mi wuk village|california|16615,38550
+mooresburg|tennessee|26881,39149
+schaefferstown|pennsylvania|28807,37749
+whitney point|new york|28898,36998
+ranchester|wyoming|20232,36008
+underwood|iowa|23423,37350
+beloit|ohio|27502,37521
+genoa|nevada|16709,38216
+tilden|nebraska|22824,37104
+hampton|new york|29652,36545
+hesperia|michigan|26100,36528
+elkhorn city|kentucky|27125,38817
+highlands|north carolina|26889,39592
+kersey|pennsylvania|28168,37359
+huntington|massachusetts|29757,37033
+shirland|illinois|25223,36955
+marine|illinois|25062,38294
+santee|south carolina|27643,40122
+bowman|south carolina|27588,40164
+palmyra|indiana|26081,38429
+springville|california|16995,39224
+bloomville|ohio|26940,37473
+deer river|minnesota|23946,35037
+frankford|delaware|29101,38390
+rio vista|texas|22952,40533
+shabbona|illinois|25312,37208
+burnsville|mississippi|25468,39664
+rupert|west virginia|27586,38586
+far hills|new jersey|29268,37609
+belwood|north carolina|27355,39448
+clay city|illinois|25457,38329
+delta junction|alaska|9519,26645
+lilly|pennsylvania|28161,37703
+salem|new york|29631,36679
+clinton|washington|16012,34770
+jasper|missouri|23805,38806
+la honda|california|16035,38812
+lakeville|connecticut|29600,37135
+la conner|washington|15973,34599
+pine river|minnesota|23777,35287
+east marion|new york|29906,37446
+centuria|wisconsin|24291,35794
+diamond|missouri|23801,38925
+skidmore|texas|22865,41813
+tesuque|new mexico|20574,39350
+altoona|alabama|26021,39938
+cassville|wisconsin|24725,36853
+pahoa|hawaii|6960,44477
+seaman|ohio|26785,38239
+pittsburg|new hampshire|30169,35952
+silver lake|indiana|26141,37466
+avoca|new york|28494,36968
+clermont|georgia|26730,39786
+cottonwood|idaho|17681,35557
+telford|tennessee|27071,39183
+wiconisco|pennsylvania|28697,37649
+bremond|texas|23145,40882
+friendsville|tennessee|26629,39351
+mayville|michigan|26847,36617
+thrall|texas|22973,41068
+pine hill|alabama|25670,40616
+whitewood|south dakota|21212,36183
+atwood|tennessee|25367,39278
+fair bluff|north carolina|28045,39842
+ft calhoun|nebraska|23326,37324
+ilwaco|washington|15544,35452
+monroe|maine|30828,36123
+ashton|illinois|25216,37172
+blairs|virginia|27952,39034
+lamoure|north dakota|22696,35433
+pembroke|maine|31344,35991
+smithville|mississippi|25447,39923
+sunol|california|16142,38715
+butler|ohio|27104,37644
+cimarron|new mexico|20857,39093
+chilton|texas|23038,40844
+east brady|pennsylvania|27885,37498
+magdalena|new mexico|20210,39908
+old ft|north carolina|27172,39396
+rimersburg|pennsylvania|27916,37477
+hyndman|pennsylvania|28134,37922
+gloster|mississippi|24716,40871
+goshen|kentucky|26229,38430
+perry|kansas|23502,38191
+woodbury|georgia|26505,40285
+stonington|connecticut|30026,37369
+moulton|texas|23016,41394
+sturgeon|missouri|24366,38134
+albany|ohio|27166,38136
+lebo|kansas|23374,38426
+lockwood|missouri|23902,38789
+onsted|michigan|26614,37119
+grant|alabama|26041,39769
+oscoda|michigan|26853,36199
+roslyn|washington|16391,35081
+eton|georgia|26455,39669
+gassaway|west virginia|27563,38334
+hotchkiss|colorado|20078,38289
+lake waukomis|missouri|23712,38135
+belmont|west virginia|27428,38082
+cottondale|florida|26284,41001
+heath springs|south carolina|27590,39747
+chesnee|south carolina|27261,39559
+loreauville|louisiana|24517,41239
+new tripoli|pennsylvania|28958,37610
+garden plain|kansas|22866,38693
+grace|idaho|18964,36905
+windsor|new york|28989,37093
+buffalo center|iowa|23904,36598
+burrton|kansas|22870,38564
+mendocino|california|15611,38108
+pinnacle|north carolina|27657,39155
+wiggins|colorado|21091,37774
+sheffield|illinois|25073,37360
+borden|indiana|26126,38408
+swansea|south carolina|27473,40034
+gladbrook|iowa|24246,37051
+gouldsboro|pennsylvania|29040,37402
+lake george|new york|29524,36582
+stonington|illinois|25224,37988
+jackson|new hampshire|30228,36306
+millheim|pennsylvania|28479,37533
+pembroke|kentucky|25735,39001
+greene|rhode island|30071,37237
+marblehead|ohio|27018,37293
+sumner|maine|30434,36210
+victor|iowa|24362,37222
+new haven|kentucky|26225,38693
+marion|montana|18149,34718
+montrose|iowa|24607,37664
+oriental|north carolina|28696,39599
+ennis|montana|18964,35835
+gray|maine|30463,36406
+wakefield|virginia|28614,38934
+export|pennsylvania|27882,37706
+milltown|wisconsin|24303,35765
+grant|michigan|26164,36617
+scio|oregon|15875,36088
+oakland|illinois|25548,37983
+battle lake|minnesota|23413,35464
+harrisville|pennsylvania|27775,37442
+illiopolis|illinois|25211,37911
+troy|idaho|17564,35280
+attica|ohio|26976,37469
+lee|maine|31032,35831
+pomona park|florida|27336,41417
+mountainair|new mexico|20489,39772
+new madison|ohio|26470,37870
+norwich|vermont|29914,36472
+walnut creek|ohio|27300,37661
+glasgow|west virginia|27382,38497
+troy|montana|17808,34568
+tunnel hill|georgia|26377,39664
+benton|kansas|23025,38647
+falling waters|west virginia|28364,38017
+south fork|pennsylvania|28113,37724
+brooklin|maine|30953,36259
+maben|mississippi|25254,40095
+cleveland|north carolina|27590,39360
+fouke|arkansas|23921,40193
+mt savage|maryland|28089,37968
+pierce|colorado|20901,37626
+redfield|iowa|23834,37275
+west winfield|new york|29113,36788
+delton|michigan|26276,36934
+dewar|oklahoma|23350,39454
+grand ridge|florida|26382,41028
+west salem|illinois|25554,38389
+baconton|georgia|26622,40812
+cedar valley|utah|18866,37737
+greers ferry|arkansas|24395,39413
+richmondville|new york|29288,36883
+wilson|arkansas|24988,39416
+jennings|florida|26917,41063
+mansfield|illinois|25415,37781
+tully|new york|28859,36821
+ft lawn|south carolina|27529,39711
+new berlin|pennsylvania|28615,37537
+new knoxville|ohio|26579,37678
+naalehu|hawaii|6783,44603
+new milford|pennsylvania|28965,37169
+rockaway beach|missouri|24122,39027
+summertown|tennessee|25746,39462
+gaston|indiana|26250,37744
+harmony|pennsylvania|27742,37566
+reeds spring|missouri|24062,39010
+jonesville|south carolina|27311,39665
+onamia|minnesota|23981,35548
+piney point|maryland|28748,38523
+sarepta|louisiana|24042,40315
+lumberport|west virginia|27681,38084
+dorchester|wisconsin|24907,35971
+dunkirk|ohio|26766,37570
+geyserville|california|15860,38322
+henefer|utah|19028,37486
+neola|iowa|23440,37327
+tioga|texas|23078,40125
+colo|iowa|24079,37115
+la fontaine|indiana|26189,37612
+mendon|michigan|26264,37119
+sorrento|florida|27343,41638
+dresser|wisconsin|24268,35832
+au gres|michigan|26751,36343
+autaugaville|alabama|25929,40467
+dagsboro|delaware|29098,38379
+riner|virginia|27655,38900
+smithfield|pennsylvania|27831,37929
+startex|south carolina|27195,39634
+annawan|illinois|25027,37346
+chilmark|massachusetts|30349,37366
+farwell|michigan|26426,36426
+riegelsville|pennsylvania|29112,37641
+rockford|tennessee|26683,39328
+elsinore|utah|18848,38331
+pleasantville|pennsylvania|27895,37274
+tatum|new mexico|21301,40195
+utica|mississippi|24827,40573
+gallatin gateway|montana|19112,35739
+notasulga|alabama|26202,40425
+gallant|alabama|26043,39947
+mcbee|south carolina|27707,39789
+ellenboro|north carolina|27289,39498
+mclouth|kansas|23553,38148
+rio grande|ohio|27117,38261
+rockwood|pennsylvania|28013,37888
+bear river city|utah|18854,37265
+garber|oklahoma|22893,39118
+lone rock|wisconsin|24945,36675
+verona|new york|29008,36692
+key colony beach|florida|27495,42910
+medley|florida|27687,42566
+blue ridge|texas|23222,40181
+humboldt|nebraska|23349,37798
+mannsville|oklahoma|23089,39884
+rural valley|pennsylvania|27968,37566
+lometa|texas|22669,40865
+pittsville|wisconsin|24965,36192
+sanford|michigan|26561,36488
+wilbur|washington|17026,34861
+bloomsbury|new jersey|29143,37620
+braymer|missouri|23946,38007
+point reyes station|california|15887,38549
+cohasset|california|16186,37885
+doniphan|nebraska|22675,37576
+winslow|indiana|25774,38438
+scribner|nebraska|23148,37246
+germantown|new york|29474,37071
+pentwater|michigan|25991,36446
+wheatfield|indiana|25818,37421
+long grove|iowa|24838,37234
+pleasureville|kentucky|26357,38451
+selma|indiana|26314,37788
+coleman|florida|27203,41640
+darlington|indiana|25897,37818
+hopedale|illinois|25163,37705
+parkman|maine|30713,35920
+snead|alabama|26001,39907
+theresa|new york|28945,36279
+dunkerton|iowa|24400,36908
+leeds|utah|18511,38840
+stateline|nevada|16683,38231
+seligman|missouri|23906,39089
+west middlesex|pennsylvania|27652,37428
+clay city|indiana|25802,38119
+crossroads|texas|23055,40203
+parksley|virginia|28985,38650
+taholah|washington|15474,35031
+candor|north carolina|27849,39510
+oreana|illinois|25315,37880
+royal center|indiana|25972,37542
+celeste|texas|23279,40182
+new holland|ohio|26873,38019
+aulander|north carolina|28579,39190
+high rolls|new mexico|20601,40296
+plainfield|wisconsin|25141,36279
+point|texas|23369,40303
+van buren|indiana|26249,37633
+brookfield|massachusetts|29972,37042
+crab orchard|kentucky|26526,38761
+halifax|pennsylvania|28630,37688
+schroon lake|new york|29511,36424
+castalia|ohio|26998,37345
+greenville|virginia|28012,38572
+benton|pennsylvania|28782,37421
+penryn|california|16342,38271
+wallingford|vermont|29728,36565
+afton|iowa|23834,37482
+hooper|nebraska|23181,37267
+arena|wisconsin|25024,36682
+campbellsburg|kentucky|26333,38388
+jacksons gap|alabama|26163,40318
+north walpole|new hampshire|29876,36692
+story|wyoming|20309,36139
+tolar|texas|22800,40482
+ubly|michigan|26963,36474
+dibble|oklahoma|22881,39598
+germanton|north carolina|27714,39178
+melbourne|iowa|24138,37144
+piedmont|south dakota|21281,36272
+rising star|texas|22510,40578
+shickshinny|pennsylvania|28847,37436
+crawford|georgia|26902,39986
+morgantown|pennsylvania|28919,37802
+readlyn|iowa|24382,36858
+catheys valley|california|16639,38772
+frederica|delaware|29037,38215
+merrill|oregon|16222,37112
+newington|new hampshire|30324,36707
+otisville|michigan|26799,36682
+savoy|texas|23231,40081
+blooming grove|texas|23134,40579
+columbus|pennsylvania|27894,37144
+fairacres|new mexico|20320,40510
+magazine|arkansas|23943,39559
+milford center|ohio|26823,37793
+waverly hall|georgia|26462,40385
+parker|pennsylvania|27866,37457
+wagener|south carolina|27400,40063
+chocowinity|north carolina|28583,39435
+coalmont|tennessee|26193,39495
+hoagland|indiana|26391,37512
+island pond|vermont|30033,36045
+manns harbor|north carolina|28955,39308
+moxee|washington|16560,35354
+paw paw|illinois|25283,37238
+syracuse|ohio|27229,38219
+bowman|georgia|26936,39878
+clarkton|north carolina|28151,39783
+juniata|nebraska|22637,37643
+north irwin|pennsylvania|27857,37735
+adair|oklahoma|23536,39118
+burr oak|michigan|26300,37179
+mulga|alabama|25841,40097
+blanchardville|wisconsin|25038,36817
+orleans|vermont|29935,36044
+paisley|florida|27350,41582
+sonoita|arizona|19262,40714
+eastover|south carolina|27585,39988
+gallipolis ferry|west virginia|27167,38300
+taylortown|north carolina|27921,39539
+colcord|oklahoma|23696,39178
+fordland|missouri|24183,38868
+hewitt|wisconsin|24972,36112
+lyons|nebraska|23201,37145
+penney farms|florida|27275,41264
+middlesex|north carolina|28277,39341
+owensville|ohio|26629,38174
+madisonville|louisiana|24956,41128
+peggs|oklahoma|23584,39241
+arlington|wisconsin|25172,36616
+cissna park|illinois|25585,37652
+hegins|pennsylvania|28751,37621
+keysville|virginia|28199,38909
+correctionville|iowa|23393,36943
+faith|north carolina|27649,39410
+walnut springs|texas|22847,40590
+afton|new york|29020,37036
+star lake|new york|29158,36300
+monroe|new hampshire|29985,36261
+middleburg|virginia|28407,38229
+linn valley|kansas|23692,38439
+montgomery|texas|23418,41133
+roy|washington|15961,35171
+morrill|maine|30792,36190
+naches|washington|16472,35282
+plumerville|arkansas|24266,39555
+spearville|kansas|22290,38626
+avella|pennsylvania|27650,37758
+dayton|wyoming|20205,36021
+east sparta|ohio|27401,37615
+pleasant plains|illinois|25022,37904
+waldron|indiana|26204,38055
+canon|georgia|26914,39831
+gosport|indiana|25926,38092
+lyndonville|new york|28225,36621
+windfall|indiana|26123,37726
+branchville|new jersey|29235,37439
+mackinaw city|michigan|26464,35665
+waleska|georgia|26513,39841
+dawson|texas|23135,40644
+deckerville|michigan|27018,36544
+penhook|virginia|27881,38929
+annabella|utah|18872,38322
+copenhagen|new york|28980,36403
+milltown|indiana|26034,38452
+twin valley|minnesota|23261,35066
+brinnon|washington|15862,34894
+mc lean|texas|22056,39531
+mccammon|idaho|18835,36877
+union|connecticut|29956,37125
+woodridge|new york|29285,37230
+forest hill|louisiana|24297,40922
+marlow|new hampshire|29945,36701
+shalimar|florida|25950,41114
+wonewoc|wisconsin|24938,36496
+clayton|oklahoma|23513,39749
+rutledge|pennsylvania|29075,37894
+wellston|oklahoma|23038,39373
+ludlow|vermont|29805,36594
+polk|pennsylvania|27797,37357
+lyons|michigan|26404,36752
+rutledge|georgia|26774,40072
+white swan|washington|16464,35423
+folsom|louisiana|24948,41055
+gray court|south carolina|27191,39742
+piper city|illinois|25502,37582
+cumby|texas|23378,40234
+meriden|kansas|23453,38150
+oakley|idaho|18366,37031
+smithers|west virginia|27415,38509
+springport|michigan|26473,36980
+wellington|missouri|23894,38170
+calhan|colorado|21029,38205
+goshen|new hampshire|29959,36630
+grand junction|iowa|23822,37110
+herminie|pennsylvania|27856,37762
+ryan|oklahoma|22790,39940
+bradford|vermont|29964,36365
+cresson|texas|22884,40434
+gurley|alabama|26007,39711
+lakeville|indiana|26035,37299
+stantonsburg|north carolina|28382,39403
+kirby|arkansas|23989,39863
+richland|michigan|26262,36981
+russell|massachusetts|29761,37051
+glen ellen|california|15966,38444
+garibaldi|oregon|15580,35751
+kansas|oklahoma|23667,39198
+loon lake|washington|17324,34736
+columbiaville|michigan|26830,36685
+newton|utah|18891,37173
+white lake|north carolina|28199,39731
+climax|michigan|26296,37032
+woods hole|massachusetts|30369,37298
+hessmer|louisiana|24411,40916
+adams|minnesota|24245,36529
+blackduck|minnesota|23737,34872
+lake park|minnesota|23307,35219
+blair|oklahoma|22407,39684
+mountain pine|arkansas|24119,39755
+hammond|maine|30877,35907
+sioux rapids|iowa|23569,36785
+washingtonville|ohio|27566,37529
+avon|north carolina|29025,39490
+cedarville|new jersey|29111,38099
+kirklin|indiana|26011,37788
+houtzdale|pennsylvania|28236,37557
+resaca|georgia|26405,39752
+kimball|minnesota|23805,35849
+doerun|georgia|26690,40831
+rocky ridge|utah|18937,37885
+toomsuba|mississippi|25415,40472
+conway|north carolina|28548,39118
+grawn|michigan|26196,36105
+riceboro|georgia|27380,40696
+franklin|idaho|18942,37117
+port trevorton|pennsylvania|28648,37600
+ridgeville|indiana|26381,37753
+la farge|wisconsin|24822,36526
+rossville|tennessee|25127,39593
+valley view|texas|23010,40118
+new harmony|indiana|25574,38527
+screven|georgia|27217,40777
+valley springs|south dakota|23203,36523
+oppelo|arkansas|24231,39575
+walnut grove|missouri|24014,38780
+florence|montana|18311,35322
+grantsville|maryland|28014,37968
+hatton|north dakota|22930,34910
+lake village|indiana|25709,37442
+alden|iowa|24062,36926
+walnut|mississippi|25306,39628
+wittmann|arizona|18742,40022
+alcester|south dakota|23158,36737
+iron river|wisconsin|24609,35349
+oakfield|maine|31069,35537
+silverhill|alabama|25625,41082
+vermontville|michigan|26382,36885
+bradford|arkansas|24596,39466
+foxfield|colorado|20891,38006
+marshallville|ohio|27296,37529
+oakman|alabama|25725,40043
+hardy|arkansas|24588,39160
+section|alabama|26115,39752
+tampico|illinois|25059,37259
+west bend|iowa|23766,36761
+atwater|ohio|27455,37484
+bingham|maine|30588,35949
+anmoore|west virginia|27697,38126
+axis|alabama|25548,40958
+madrid|new york|29130,36070
+warren|texas|23775,41060
+linden|indiana|25860,37790
+belgrade|minnesota|23610,35794
+hancock|minnesota|23390,35776
+iron station|north carolina|27457,39460
+marion|louisiana|24377,40313
+crofton|kentucky|25699,38906
+menan|idaho|18892,36470
+morrisdale|pennsylvania|28271,37511
+new vineyard|maine|30522,36049
+willsboro|new york|29613,36224
+conneautville|pennsylvania|27676,37212
+patterson|georgia|27183,40809
+deshler|nebraska|22855,37807
+makaweli|hawaii|5661,43758
+midvale|ohio|27396,37699
+vass|north carolina|27977,39523
+rich creek|virginia|27549,38790
+amanda|ohio|27015,37985
+brownstown|illinois|25291,38219
+cass lake|minnesota|23721,35018
+darby|montana|18284,35567
+gordon|pennsylvania|28796,37584
+alanson|michigan|26448,35797
+jackman|maine|30485,35726
+knoxville|arkansas|24065,39480
+valliant|oklahoma|23585,39946
+jefferson|south carolina|27670,39728
+mounds|illinois|25223,38883
+pocahontas|illinois|25128,38279
+victor|montana|18292,35409
+hedrick|iowa|24359,37429
+tickfaw|louisiana|24865,41072
+tuscola|texas|22279,40541
+whitelaw|wisconsin|25605,36306
+woodland|north carolina|28552,39154
+glen ullin|north dakota|21714,35248
+metolius|oregon|16339,36134
+orient|new york|29916,37441
+bainbridge|indiana|25886,37944
+elkhart|iowa|24022,37199
+north|south carolina|27472,40075
+quitman|arkansas|24385,39479
+scio|ohio|27476,37714
+st leonard|maryland|28748,38405
+addison|alabama|25783,39879
+hickory|pennsylvania|27692,37749
+manchester|vermont|29702,36683
+nevada|ohio|26908,37559
+thorndike|maine|30757,36138
+edgemont|south dakota|21159,36630
+glenwood|georgia|27036,40550
+milford|texas|23071,40568
+nicholson|pennsylvania|28950,37261
+brownton|minnesota|23792,36078
+cleveland|new york|28921,36653
+cottageville|south carolina|27644,40301
+north topsail beach|north carolina|28491,39782
+ulm|montana|19026,34997
+columbia|alabama|26358,40840
+graeagle|california|16495,37943
+mt morris|pennsylvania|27759,37954
+axtell|nebraska|22465,37684
+fairmount|georgia|26472,39800
+hanson|kentucky|25700,38777
+morrison|oklahoma|23053,39166
+smiths grove|kentucky|26053,38905
+atlanta|indiana|26104,37780
+baker|california|17757,39520
+canton|kansas|22937,38436
+efland|north carolina|28009,39241
+lyles|tennessee|25737,39296
+newborn|georgia|26751,40108
+wickes|arkansas|23795,39845
+karlstad|minnesota|23189,34520
+merrill|iowa|23264,36851
+spencer|new york|28752,37043
+greenville|indiana|26115,38441
+lake park|georgia|26895,41038
+stamping ground|kentucky|26476,38477
+bridger|montana|19746,35856
+heuvelton|new york|29054,36122
+patoka|indiana|25671,38429
+sharon|connecticut|29590,37167
+la mesa|new mexico|20359,40569
+grandview|indiana|25839,38596
+toledo|washington|15876,35400
+bingham canyon|utah|18853,37655
+chesapeake|ohio|27095,38422
+lakeview|arkansas|24293,39142
+montcalm|west virginia|27430,38800
+tangier|virginia|28891,38634
+stratford|iowa|23909,37020
+whitakers|north carolina|28413,39232
+wilton|north dakota|22005,35108
+bulls gap|tennessee|26921,39180
+delta|pennsylvania|28798,37957
+lake tapawingo|missouri|23802,38210
+lyons|indiana|25810,38222
+white|georgia|26460,39852
+mineral city|ohio|27400,37639
+perrysville|ohio|27136,37618
+point comfort|texas|23178,41678
+richmond|vermont|29724,36205
+auburn|pennsylvania|28863,37640
+bowdoinham|maine|30584,36358
+high shoals|north carolina|27444,39473
+howard|pennsylvania|28428,37487
+loretto|kentucky|26278,38701
+bingen|washington|16260,35690
+chiloquin|oregon|16148,36905
+montgomery|louisiana|24197,40718
+tigerton|wisconsin|25260,36074
+roff|oklahoma|23100,39736
+southwest harbor|maine|31021,36254
+lawtey|florida|27202,41243
+two rivers|alaska|9156,26108
+apple valley|utah|18577,38892
+bloomington|wisconsin|24743,36788
+niota|tennessee|26515,39435
+kerkhoven|minnesota|23522,35897
+la rue|ohio|26838,37648
+moyie springs|idaho|17725,34458
+savoy|massachusetts|29714,36909
+surry|new hampshire|29911,36738
+concrete|washington|16182,34536
+east bernstadt|kentucky|26634,38857
+ider|alabama|26200,39707
+mckenna|washington|15957,35199
+somerville|alabama|25889,39788
+stewardson|illinois|25381,38124
+zavalla|texas|23770,40884
+porum|oklahoma|23537,39489
+bethel springs|tennessee|25387,39530
+campbell|new york|28556,37034
+cherokee|kansas|23664,38802
+delaware water gap|pennsylvania|29127,37500
+pilot knob|missouri|24822,38706
+aroma park|illinois|25608,37463
+leighton|alabama|25686,39711
+sterrett|alabama|25978,40131
+center valley|pennsylvania|29057,37665
+moncure|north carolina|28034,39398
+mc clure|ohio|26683,37356
+ridgeway|virginia|27817,39070
+corydon|kentucky|25638,38663
+saluda|north carolina|27125,39530
+wellsburg|iowa|24184,36949
+elmore city|oklahoma|22945,39737
+mill creek|west virginia|27786,38314
+north freedom|wisconsin|25037,36570
+wayne|oklahoma|22968,39638
+detroit|texas|23537,40060
+man|west virginia|27256,38664
+maplesville|alabama|25868,40350
+pelion|south carolina|27432,40026
+sharpsburg|maryland|28403,38054
+tekonsha|michigan|26393,37087
+calumet|michigan|25429,35072
+cedar key|florida|26935,41533
+oriskany falls|new york|29039,36768
+preston|maryland|28914,38320
+west lebanon|indiana|25726,37760
+amity|arkansas|24039,39858
+collbran|colorado|20011,38132
+loyalton|california|16600,37975
+nucla|colorado|19848,38478
+rosedale|indiana|25755,37994
+blythe|georgia|27166,40183
+grover|north carolina|27375,39551
+la moille|illinois|25200,37296
+lytle creek|california|17361,39860
+barton|vermont|29951,36071
+beech creek|pennsylvania|28448,37465
+mellen|wisconsin|24816,35446
+walkerville|montana|18740,35563
+york haven|pennsylvania|28690,37818
+galena|ohio|26978,37780
+medora|indiana|26064,38280
+montvale|virginia|27852,38789
+woodheights|missouri|23844,38096
+albany|new hampshire|30231,36378
+hollow rock|tennessee|25480,39255
+athol|idaho|17581,34783
+cascade|montana|18972,35062
+science hill|kentucky|26490,38861
+sciencehill|kentucky|26490,38861
+arivaca|arizona|19074,40748
+battle creek|iowa|23445,37003
+corfu|new york|28221,36760
+memphis|indiana|26177,38402
+selma|oregon|15662,37017
+clarkston|utah|18875,37152
+corinne|utah|18858,37289
+fostoria|michigan|26841,36649
+ector|texas|23257,40088
+minford|ohio|26983,38268
+normangee|texas|23301,40926
+pennville|indiana|26348,37678
+rawlings|maryland|28088,38026
+forest view|illinois|25613,37193
+monson|maine|30694,35859
+pikeville|north carolina|28338,39441
+sebeka|minnesota|23586,35323
+sligo|pennsylvania|27919,37452
+ellendale|minnesota|24083,36411
+hebron|north dakota|21654,35213
+hendricks|minnesota|23215,36165
+berlin heights|ohio|27085,37373
+rocky hill|new jersey|29268,37713
+beechmont|kentucky|25824,38862
+clio|south carolina|27904,39752
+hauser|idaho|17492,34855
+ohio city|ohio|26496,37577
+gaston|oregon|15795,35800
+horseshoe bend|idaho|17723,36395
+olin|iowa|24683,37122
+ostrander|ohio|26885,37761
+philadelphia|tennessee|26554,39378
+fair play|south carolina|26948,39775
+ooltewah|tennessee|26372,39584
+quincy|ohio|26675,37749
+reeseville|wisconsin|25321,36629
+scranton|kansas|23406,38296
+turbotville|pennsylvania|28675,37455
+miller|missouri|23933,38848
+antwerp|new york|28998,36285
+mcdade|texas|22990,41166
+shelby|nebraska|22937,37422
+brownsdale|minnesota|24203,36462
+galesville|maryland|28738,38274
+heidelberg|mississippi|25282,40646
+saybrook|illinois|25409,37703
+shipshewana|indiana|26228,37244
+ft gay|west virginia|27057,38532
+mapleton|maine|31066,35302
+peconic|new york|29871,37475
+six mile|south carolina|26994,39675
+cloudcroft|new mexico|20627,40294
+deer creek|illinois|25185,37628
+hawk point|missouri|24686,38228
+elloree|south carolina|27619,40104
+welaka|florida|27313,41424
+colfax|indiana|25926,37787
+junction city|california|15818,37591
+mc rae|arkansas|24494,39571
+mcrae|arkansas|24494,39571
+calhoun|louisiana|24345,40441
+doyle|california|16638,37848
+chestertown|new york|29500,36496
+clarks hill|indiana|25910,37768
+matlacha|florida|27203,42321
+parks|louisiana|24491,41189
+sheridan|montana|18834,35793
+sherman|mississippi|25322,39826
+charleston|tennessee|26456,39512
+fairdealing|missouri|24829,39040
+new bloomfield|missouri|24419,38318
+viola|wisconsin|24814,36552
+eleva|wisconsin|24592,36139
+millerstown|pennsylvania|28568,37658
+mullan|idaho|17833,34980
+kingston|north carolina|27330,39490
+sycamore|georgia|26767,40716
+west point|california|16520,38432
+niantic|illinois|25232,37911
+hoffman|minnesota|23391,35644
+new underwood|south dakota|21434,36326
+bethlehem|georgia|26746,39970
+cecilton|maryland|28926,38073
+freedom|maine|30751,36156
+paul smiths|new york|29374,36192
+sullivan|wisconsin|25392,36740
+blairstown|iowa|24421,37156
+riceville|tennessee|26474,39479
+sea ranch lakes|florida|27752,42454
+wabasso|minnesota|23540,36206
+auxier|kentucky|27012,38665
+elysian|minnesota|23979,36285
+forestville|new york|28006,36946
+hull|texas|23710,41211
+puryear|tennessee|25463,39116
+cochranville|pennsylvania|28911,37897
+loretto|minnesota|23990,35951
+noble|illinois|25493,38326
+port leyden|new york|29071,36522
+aynor|south carolina|28000,39947
+prospect|maine|30871,36147
+west mansfield|ohio|26793,37712
+eureka|utah|18855,37875
+new florence|pennsylvania|28035,37720
+young|arizona|19177,39913
+allenhurst|georgia|27331,40680
+fremont|wisconsin|25315,36261
+mertztown|pennsylvania|28982,37674
+almena|wisconsin|24435,35808
+whitehall|west virginia|27727,38067
+birch tree|missouri|24585,38926
+grantsboro|north carolina|28655,39562
+minnesota lake|minnesota|23936,36423
+palmer|tennessee|26231,39490
+racine|ohio|27246,38228
+tioga|pennsylvania|28574,37156
+viburnum|missouri|24685,38673
+carney|oklahoma|23052,39334
+south wilmington|illinois|25479,37429
+cordova|illinois|24911,37241
+dover|idaho|17608,34657
+kasota|minnesota|23899,36249
+middleton|tennessee|25308,39588
+brighton|iowa|24495,37428
+coggon|iowa|24575,37017
+port deposit|maryland|28857,38001
+stratton|colorado|21499,38109
+valier|illinois|25266,38567
+wartrace|tennessee|26018,39430
+adrian|georgia|27059,40435
+bokchito|oklahoma|23294,39941
+edmeston|new york|29099,36859
+eighty four|pennsylvania|27741,37792
+greenwood|florida|26344,40977
+malta|ohio|27261,37985
+adams|tennessee|25815,39068
+alapaha|georgia|26883,40810
+campbell|texas|23347,40231
+green mountain falls|colorado|20829,38241
+happy|texas|21707,39697
+harts|west virginia|27186,38562
+potrero|california|17607,40411
+quechee|vermont|29884,36498
+russia|ohio|26553,37773
+thaxton|mississippi|25228,39844
+bryantown|maryland|28655,38376
+stephen|minnesota|23091,34574
+kingston|georgia|26404,39867
+bennington|kansas|22891,38207
+higginson|arkansas|24524,39544
+st charles|iowa|23942,37386
+queenstown|maryland|28845,38221
+sheridan|michigan|26368,36664
+hosford|florida|26445,41133
+mendon|ohio|26523,37613
+mooreville|mississippi|25395,39857
+elgin|iowa|24547,36761
+lake hughes|california|17099,39719
+yarnell|arizona|18681,39872
+shoshoni|wyoming|19969,36655
+weir|kansas|23674,38815
+bangor|california|16276,38079
+mocanaqua|pennsylvania|28850,37441
+mokelumne hill|california|16470,38467
+motley|minnesota|23709,35441
+rossiter|pennsylvania|28075,37531
+clear lake|minnesota|23889,35797
+peterstown|west virginia|27556,38784
+hammondsport|new york|28549,36969
+brookfield|new hampshire|30260,36532
+freelandville|indiana|25748,38266
+ridgeley|west virginia|28118,37988
+strawn|texas|22639,40428
+bettsville|ohio|26879,37402
+davis|illinois|25163,36963
+port austin|michigan|26946,36344
+roxton|texas|23410,40098
+stockton|utah|18789,37693
+norwood|missouri|24329,38885
+reedsville|pennsylvania|28446,37616
+round hill|virginia|28398,38170
+imboden|arkansas|24674,39199
+lecompton|kansas|23501,38202
+trimble|missouri|23732,38049
+wingo|kentucky|25350,39047
+earlsboro|oklahoma|23110,39519
+elmwood|nebraska|23252,37551
+st george|kansas|23217,38150
+canistota|south dakota|22975,36517
+elk horn|iowa|23594,37274
+joliet|montana|19730,35781
+oak glen|california|17515,39930
+cohutta|georgia|26402,39624
+ririe|idaho|18952,36504
+tyrone|new mexico|19916,40376
+bridgewater|maine|31155,35404
+sebec|maine|30801,35866
+hornersville|missouri|24968,39254
+washington|oklahoma|22921,39590
+ozawkie|kansas|23481,38134
+rose city|michigan|26634,36199
+elgin|nebraska|22755,37128
+simla|colorado|21088,38167
+stockbridge|wisconsin|25473,36334
+allardt|tennessee|26421,39137
+collins|ohio|27086,37397
+egan|louisiana|24304,41181
+martins creek|pennsylvania|29115,37572
+munds park|arizona|18989,39628
+union|washington|15805,35028
+claflin|kansas|22630,38387
+crescent|iowa|23373,37358
+dexter|iowa|23826,37301
+glenville|minnesota|24089,36526
+micanopy|florida|27144,41416
+sanders|arizona|19630,39536
+florien|louisiana|24040,40791
+lidgerwood|north dakota|23013,35546
+lone oak|texas|23350,40281
+risingsun|ohio|26826,37393
+trenton|texas|23239,40137
+flintville|tennessee|25995,39589
+ft cobb|oklahoma|22657,39577
+remington|virginia|28387,38384
+webster|wisconsin|24342,35625
+breesport|new york|28685,37057
+lyndon|illinois|25021,37227
+suttons bay|michigan|26208,35982
+allison|pennsylvania|27815,37862
+black rock|arkansas|24695,39231
+carbonado|washington|16097,35140
+eagle lake|maine|30947,35156
+timnath|colorado|20837,37665
+balaton|minnesota|23369,36272
+langdon|new hampshire|29895,36681
+ovid|new york|28660,36867
+columbia falls|maine|31187,36108
+interlaken|new york|28688,36890
+oak city|utah|18796,38084
+trimble|tennessee|25225,39199
+tuxedo park|new york|29386,37419
+whitsett|north carolina|27899,39244
+yermo|california|17550,39642
+harrisville|new york|29077,36303
+manzanita|oregon|15574,35688
+marquette|kansas|22824,38376
+huntsville|utah|18953,37396
+monroe|oregon|15751,36240
+onalaska|washington|15912,35345
+caneyville|kentucky|25975,38775
+fairmount|illinois|25603,37841
+kevil|kentucky|25309,38893
+lovelady|texas|23487,40894
+newport|new york|29163,36674
+jarratt|virginia|28481,38988
+west milford|west virginia|27665,38146
+catawba|north carolina|27479,39369
+eau claire|michigan|26028,37127
+holland|indiana|25823,38486
+hooversville|pennsylvania|28080,37805
+shelby|iowa|23486,37302
+cuyahoga heights|ohio|27317,37332
+cygnet|ohio|26766,37404
+pavo|georgia|26739,40948
+portal|georgia|27241,40433
+yatesville|pennsylvania|28841,37557
+chaumont|new york|28853,36336
+grove city|minnesota|23699,35913
+north creek|new york|29448,36478
+nortonville|kansas|23518,38069
+boomer|west virginia|27420,38520
+boyce|virginia|28317,38185
+cherry valley|arkansas|24791,39473
+jasper|minnesota|23223,36420
+symsonia|kentucky|25411,38951
+cranesville|pennsylvania|27682,37157
+pleasant hope|missouri|24091,38761
+san jose|illinois|25110,37747
+worthington|pennsylvania|27880,37552
+amherst|new hampshire|30104,36797
+central|utah|18438,38778
+new salisbury|indiana|26085,38462
+peck|michigan|26995,36646
+tamaroa|illinois|25214,38524
+la plata|new mexico|19947,38948
+stevens|pennsylvania|28846,37779
+richfield|north carolina|27706,39450
+welch|oklahoma|23585,38967
+croghan|new york|29058,36402
+hamilton|virginia|28427,38170
+wabasso|florida|27657,41972
+hopkins|michigan|26178,36887
+la fargeville|new york|28898,36287
+camp douglas|wisconsin|24925,36392
+fonda|iowa|23654,36903
+wausa|nebraska|22905,36934
+glencoe|oklahoma|23076,39190
+greensboro|florida|26460,41074
+redwood|new york|28944,36245
+three lakes|wisconsin|25233,35657
+walpole|new hampshire|29882,36715
+gilbert|south carolina|27391,39972
+milroy|indiana|26258,38040
+new london|north carolina|27717,39459
+pelsor|arkansas|24155,39339
+sugar grove|pennsylvania|27961,37128
+virgin|utah|18559,38850
+briny breezes|florida|27764,42359
+foxworth|mississippi|25036,40858
+scottsville|virginia|28196,38644
+shipman|illinois|24988,38176
+smelterville|idaho|17727,34950
+carey|idaho|18349,36628
+martin|kentucky|27013,38723
+ottertail|minnesota|23456,35405
+pangburn|arkansas|24490,39465
+south williamson|kentucky|27143,38688
+tacna|arizona|18346,40380
+fallston|north carolina|27361,39464
+groveland|california|16602,38630
+kewanna|indiana|25996,37486
+milner|georgia|26612,40241
+reedsville|west virginia|27834,38035
+camden|indiana|25961,37636
+colbert|georgia|26885,39934
+columbia cross roads|pennsylvania|28666,37183
+east bend|north carolina|27635,39194
+eden|utah|18941,37382
+emlenton|pennsylvania|27859,37427
+holcomb|mississippi|25007,40027
+crescent city|illinois|25595,37577
+galena|maryland|28923,38096
+mc elhattan|pennsylvania|28511,37434
+plainview|arkansas|24084,39613
+port matilda|pennsylvania|28318,37566
+winona|texas|23565,40449
+ocean isle beach|north carolina|28215,39982
+wilmer|alabama|25455,40992
+adams|nebraska|23192,37691
+burlington|indiana|26001,37683
+lewis run|pennsylvania|28150,37170
+quilcene|washington|15868,34835
+whitesburg|georgia|26413,40116
+cedar bluffs|nebraska|23163,37346
+jamestown|pennsylvania|27656,37314
+paauilo|hawaii|6842,44316
+switzer|west virginia|27226,38646
+fairfax|missouri|23502,37735
+minden|iowa|23460,37320
+morganza|louisiana|24557,41020
+murchison|texas|23403,40518
+north troy|vermont|29889,35975
+south dayton|new york|28040,36985
+west point|indiana|25821,37732
+westpoint|indiana|25821,37732
+central bridge|new york|29350,36854
+meadow|texas|21609,40168
+lawndale|north carolina|27344,39469
+shelburne|vermont|29659,36215
+artemus|kentucky|26711,38981
+culbertson|nebraska|21989,37774
+millville|delaware|29132,38378
+oxford|wisconsin|25119,36446
+st lucie|florida|27683,42053
+tower hill|illinois|25289,38079
+turtle lake|north dakota|21975,34960
+hammond|oregon|15569,35496
+michie|tennessee|25435,39591
+casco|maine|30410,36359
+fairland|indiana|26149,38008
+moores hill|indiana|26364,38177
+porter|oklahoma|23466,39313
+pratt|west virginia|27393,38499
+arcadia|ohio|26801,37453
+colmesneil|texas|23772,40965
+humboldt|south dakota|23035,36499
+interlochen|michigan|26176,36112
+smock|pennsylvania|27838,37859
+stagecoach|texas|23413,41211
+laurel hill|florida|25983,40946
+andover|new jersey|29238,37498
+perdido beach|alabama|25693,41148
+westfield|maine|31133,35347
+sharpsville|indiana|26087,37720
+smallwood|new york|29217,37246
+east millstone|new jersey|29283,37675
+honeoye|new york|28468,36825
+riegelwood|north carolina|28271,39833
+valencia|pennsylvania|27781,37612
+jay|florida|25791,40950
+juliaetta|idaho|17582,35344
+depauville|new york|28871,36308
+worden|montana|19955,35592
+barnegat light|new jersey|29415,37946
+derby|vermont|29963,35993
+newton grove|north carolina|28235,39527
+arcadia|missouri|24825,38718
+clarkrange|tennessee|26384,39206
+edgerton|missouri|23713,38037
+milton|new hampshire|30281,36589
+point blank|texas|23552,41017
+turrell|arkansas|24928,39481
+wabeno|wisconsin|25372,35800
+prairie du rocher|illinois|24973,38544
+corning|ohio|27198,38002
+north springfield|vermont|29854,36618
+roberts|idaho|18854,36470
+rosman|north carolina|26994,39561
+cecilia|kentucky|26123,38690
+gresham|wisconsin|25337,36030
+murrayville|illinois|24930,38008
+wyalusing|pennsylvania|28816,37245
+ainsworth|iowa|24569,37386
+avon|south dakota|22761,36743
+newcastle|texas|22573,40216
+port washington|ohio|27355,37739
+roper|north carolina|28718,39310
+weston|vermont|29780,36634
+bethel|vermont|29824,36426
+britton|michigan|26714,37127
+lanesville|indiana|26115,38489
+matthews|indiana|26250,37717
+bradley|arkansas|23985,40247
+bucoda|washington|15869,35254
+ft white|florida|27024,41282
+metamora|michigan|26864,36767
+bailey|north carolina|28300,39344
+lyons falls|new york|29065,36506
+zephyr cove|nevada|16679,38217
+calumet|oklahoma|22745,39405
+ghent|new york|29551,36998
+keota|oklahoma|23633,39523
+smithton|missouri|24141,38332
+vanderbilt|michigan|26483,35916
+waverly|kansas|23444,38434
+west baden springs|indiana|25941,38373
+harmony|north carolina|27563,39284
+cordova|maryland|28890,38262
+jeromesville|ohio|27168,37565
+max meadows|virginia|27514,38933
+subiaco|arkansas|23990,39510
+new lothrop|michigan|26675,36701
+hokah|minnesota|24626,36455
+new alexandria|pennsylvania|27938,37713
+wade|north carolina|28129,39554
+williamsfield|illinois|24996,37521
+au sable forks|new york|29535,36191
+loudon|new hampshire|30148,36636
+palmyra|nebraska|23226,37601
+pittsburg|illinois|25320,38651
+proctorville|ohio|27117,38418
+byron|michigan|26682,36812
+leesburg|indiana|26153,37370
+mulliken|michigan|26418,36835
+sandrock|alabama|26175,39865
+savannah|new york|28678,36719
+caledonia|ohio|26953,37626
+trout lake|washington|16242,35577
+castalian springs|tennessee|26026,39133
+dansville|michigan|26582,36913
+east ellijay|georgia|26535,39717
+elaine|arkansas|24763,39843
+ashley|michigan|26535,36674
+carlock|illinois|25241,37646
+park city|kentucky|26098,38890
+cove|oregon|17276,35856
+keyport|washington|15939,34885
+reardan|washington|17256,34898
+sharon|south carolina|27405,39626
+norfolk|connecticut|29666,37124
+bunnlevel|north carolina|28117,39505
+damon|texas|23407,41484
+omar|west virginia|27222,38659
+harveysburg|ohio|26664,38037
+austin|pennsylvania|28308,37259
+stark|new hampshire|30160,36129
+stewart|minnesota|23754,36080
+valley head|alabama|26218,39756
+websterville|vermont|29870,36300
+ponce de leon|florida|26128,41025
+richfield|pennsylvania|28580,37607
+petersburg|tennessee|25934,39501
+brooks|georgia|26539,40183
+clarksville|ohio|26672,38074
+dearing|georgia|27115,40143
+hot springs|montana|18148,34923
+long lake|new york|29328,36372
+chester|maine|30972,35811
+robbinston|maine|31358,35942
+canute|oklahoma|22422,39466
+doyle|tennessee|26247,39319
+maybee|michigan|26801,37120
+sunbright|tennessee|26481,39185
+taylor|arkansas|24039,40247
+geneva|minnesota|24092,36430
+little river|kansas|22774,38432
+new limerick|maine|31122,35536
+vaughn|washington|15896,35032
+pittsfield|vermont|29774,36450
+traskwood|arkansas|24263,39796
+coatesville|indiana|25925,37971
+elko|minnesota|24076,36143
+kirkersville|ohio|27057,37873
+roscoe|new york|29191,37147
+tijeras|new mexico|20448,39582
+delbarton|west virginia|27171,38675
+kinston|alabama|26064,40865
+pink hill|north carolina|28404,39591
+polo|missouri|23878,38020
+alba|missouri|23773,38840
+ft greely|alaska|9518,26688
+rankin|illinois|25584,37689
+arapahoe|north carolina|28660,39601
+falls village|connecticut|29621,37138
+hillsboro|indiana|25782,37818
+macksville|kansas|22509,38587
+sunfish lake|minnesota|24139,36023
+la crosse|indiana|25863,37375
+north fairfield|ohio|27052,37454
+republic|ohio|26940,37448
+russell|iowa|24112,37499
+st john|washington|17338,35135
+claremont|minnesota|24167,36345
+hiddenite|north carolina|27475,39302
+salisbury mills|new york|29411,37334
+south cle elum|washington|16403,35097
+thompsonville|illinois|25344,38602
+shoreham|new york|29748,37508
+winchester|kansas|23537,38102
+alexander|maine|31259,35938
+grandview|iowa|24670,37391
+hannibal|new york|28728,36623
+hooven|ohio|26456,38154
+hamersville|ohio|26671,38247
+kelayres|pennsylvania|28888,37529
+west decatur|pennsylvania|28256,37519
+grand ridge|illinois|25325,37405
+hickory|mississippi|25271,40505
+moscow|tennessee|25166,39589
+pattison|texas|23335,41314
+hoboken|georgia|27185,40876
+melba|idaho|17631,36602
+northport|michigan|26218,35921
+charlotte|virginia|28156,38903
+dennard|arkansas|24299,39352
+fordsville|kentucky|25912,38701
+hartman|arkansas|23996,39463
+mcclellanville|south carolina|27927,40251
+vassar|kansas|23438,38344
+cullom|illinois|25481,37538
+west chazy|new york|29581,36043
+allenspark|colorado|20687,37787
+bryson|texas|22671,40227
+north woodstock|new hampshire|30087,36350
+garfield|arkansas|23896,39114
+minor hill|tennessee|25790,39591
+suring|wisconsin|25452,35973
+camden point|missouri|23683,38056
+campobello|south carolina|27181,39571
+fillmore|indiana|25902,37978
+norway|iowa|24466,37158
+strattanville|pennsylvania|27965,37418
+canaan|new hampshire|29997,36498
+magnolia|kentucky|26182,38768
+millry|alabama|25469,40729
+otho|iowa|23847,36962
+alexandria|ohio|27052,37826
+chandlerville|illinois|24957,37840
+putney|vermont|29855,36754
+thornton|texas|23174,40802
+bancroft|michigan|26649,36791
+bland|missouri|24546,38466
+floodwood|minnesota|24189,35201
+gas|kansas|23515,38600
+cato|new york|28730,36681
+effingham|kansas|23500,38031
+mayfield|utah|18969,38177
+cairnbrook|pennsylvania|28106,37815
+carroll|ohio|27028,37931
+deerwood|minnesota|23917,35386
+foristell|missouri|24734,38284
+freeville|new york|28793,36929
+newville|alabama|26295,40798
+de kalb junction|new york|29091,36166
+hillsboro|alabama|25780,39732
+markleville|indiana|26218,37866
+summerville|pennsylvania|28004,37450
+elizabethtown|indiana|26163,38170
+waco|georgia|26338,40046
+walsh|colorado|21589,38788
+westport|new york|29601,36291
+bell buckle|tennessee|26013,39408
+laurelville|ohio|27017,38048
+san ardo|california|16415,39262
+austinburg|ohio|27540,37207
+hudson|indiana|26366,37296
+mercer|wisconsin|24983,35510
+onley|virginia|28968,38682
+runnells|iowa|24067,37304
+waterville valley|new hampshire|30139,36381
+blairstown|new jersey|29178,37499
+miltonvale|kansas|22932,38093
+cedarville|california|16619,37297
+dows|iowa|24027,36875
+bolton landing|new york|29540,36532
+mckenzie|alabama|25913,40759
+talco|texas|23582,40160
+tignall|georgia|27016,39991
+barker|new york|28179,36619
+snook|texas|23204,41100
+tannersville|new york|29407,37048
+eva|alabama|25900,39835
+grassflat|pennsylvania|28302,37492
+alba|texas|23435,40348
+goessel|kansas|22959,38486
+hoyleton|illinois|25202,38417
+portland|pennsylvania|29140,37521
+winthrop|new york|29226,36053
+cove|texas|23666,41313
+fairfield|pennsylvania|28509,37935
+falkner|mississippi|25296,39663
+friant|california|16747,38927
+honomu|hawaii|6914,44366
+sargent|nebraska|22397,37256
+deary|idaho|17623,35254
+gordonville|pennsylvania|28852,37851
+west elizabeth|pennsylvania|27806,37759
+coalport|pennsylvania|28185,37585
+jamesport|missouri|23944,37867
+shipman|virginia|28100,38670
+dearborn|missouri|23675,38031
+mt vernon|oregon|16913,36200
+seven valleys|pennsylvania|28675,37910
+west|north carolina|28198,39543
+wilton|wisconsin|24853,36434
+bonneau|south carolina|27789,40179
+felton|pennsylvania|28732,37911
+gettysburg|ohio|26529,37817
+laurel|indiana|26337,38038
+lilesville|north carolina|27782,39621
+odum|georgia|27214,40719
+camden|michigan|26456,37214
+christiansburg|ohio|26659,37838
+cromwell|indiana|26218,37345
+hatteras|north carolina|28975,39535
+laurel run|pennsylvania|28927,37411
+o brien|oregon|15638,37097
+orangeville|pennsylvania|28774,37464
+chalmers|indiana|25870,37616
+cherry valley|new york|29235,36822
+enterprise|mississippi|25325,40552
+springfield|south carolina|27422,40115
+myrtle|mississippi|25245,39759
+rushsylvania|ohio|26758,37690
+tryon|oklahoma|23066,39313
+velarde|new mexico|20563,39214
+alton|new hampshire|30217,36573
+joppa|alabama|25957,39847
+lennon|michigan|26686,36751
+liverpool|texas|23534,41483
+beaver falls|new york|29048,36406
+green lane|pennsylvania|29036,37735
+paxton|nebraska|21845,37447
+poland|new york|29150,36659
+summersville|missouri|24540,38861
+ft towson|oklahoma|23537,39941
+lyle|washington|16309,35697
+potts camp|mississippi|25193,39729
+springfield|louisiana|24848,41120
+buffalo|kentucky|26195,38744
+grindstone|pennsylvania|27825,37852
+alburg|vermont|29639,35982
+alexander|new york|28262,36782
+congerville|illinois|25221,37633
+cross hill|south carolina|27227,39845
+hiwasse|arkansas|23796,39120
+arrowsic|maine|30617,36420
+dawson|illinois|25149,37911
+lizton|indiana|25960,37899
+morley|michigan|26266,36558
+waldo|wisconsin|25570,36487
+bauxite|arkansas|24300,39760
+calhoun|tennessee|26459,39509
+coleville|california|16804,38372
+ohio|illinois|25150,37287
+bokoshe|oklahoma|23671,39546
+hoffman|illinois|25205,38381
+paw paw|west virginia|28206,38027
+charter oak|iowa|23447,37096
+whittemore|iowa|23770,36721
+benzonia|michigan|26084,36121
+gilmore city|iowa|23765,36847
+green ridge|missouri|24053,38353
+white|south dakota|23153,36193
+carlos|minnesota|23530,35587
+kandiyohi|minnesota|23630,35921
+quaker city|ohio|27417,37869
+red level|alabama|25941,40803
+amsterdam|ohio|27521,37686
+fairview|illinois|24955,37627
+hebron|new hampshire|30054,36480
+monroe|pennsylvania|27857,37600
+stockport|ohio|27280,38021
+tovey|illinois|25151,38007
+dalmatia|pennsylvania|28638,37620
+emigrant|montana|19241,35827
+hampton|florida|27186,41301
+kingman|indiana|25756,37870
+mesa|washington|16943,35345
+mountain lakes|new hampshire|30012,36315
+bud|west virginia|27395,38735
+malott|washington|16748,34644
+sonora|kentucky|26141,38740
+west farmington|ohio|27507,37348
+arbyrd|missouri|24934,39251
+crestview|kentucky|26551,38209
+richfield|idaho|18290,36726
+spring valley|ohio|26665,37999
+urich|missouri|23889,38410
+glen aubrey|new york|28886,37025
+nichols|new york|28787,37114
+freeman|missouri|23749,38354
+gates|oregon|15995,36068
+hunter|new york|29384,37042
+lattimore|north carolina|27316,39502
+mt blanchard|ohio|26790,37530
+oxford junction|iowa|24734,37128
+wyano|pennsylvania|27862,37786
+freeport|michigan|26302,36834
+glennallen|alaska|9570,27829
+mineral|virginia|28359,38569
+thorne bay|alaska|13188,31294
+truro|iowa|23931,37415
+depew|oklahoma|23193,39336
+rose bud|arkansas|24422,39497
+warner|south dakota|22640,35844
+homeworth|ohio|27482,37553
+mc kenney|virginia|28410,38928
+mckenney|virginia|28410,38928
+trapper creek|alaska|8269,27705
+fletcher|ohio|26635,37805
+quantico|virginia|28530,38388
+lashmeet|west virginia|27445,38776
+dakota|illinois|25132,36976
+easton|washington|16339,35076
+lost creek|west virginia|27680,38160
+penn|pennsylvania|27877,37738
+towanda|illinois|25306,37653
+whigham|georgia|26577,40973
+bruceville|indiana|25718,38304
+byers|texas|22725,39924
+springfield|west virginia|28141,38056
+st cloud|wisconsin|25509,36430
+albion|iowa|24170,37080
+friendsville|maryland|27943,37980
+ft ann|new york|29587,36587
+mackay|idaho|18441,36395
+pewamo|michigan|26431,36744
+breda|iowa|23618,37054
+moore|texas|22497,41559
+onyx|california|17161,39375
+otis|colorado|21399,37804
+pollock|louisiana|24331,40764
+arroyo hondo|new mexico|20647,39084
+emden|illinois|25143,37749
+ethridge|tennessee|25749,39500
+kittrell|north carolina|28212,39192
+lockhart|south carolina|27372,39682
+brewster|minnesota|23481,36478
+haysi|virginia|27141,38851
+jefferson city|montana|18881,35420
+murray|nebraska|23353,37524
+north adams|michigan|26521,37133
+deal island|maryland|28903,38517
+fithian|illinois|25591,37817
+gordon|texas|22675,40429
+holt|missouri|23794,38056
+new meadows|idaho|17699,35984
+stem|north carolina|28133,39200
+benham|kentucky|26959,38935
+buffalo gap|texas|22269,40518
+petersburg|pennsylvania|28320,37649
+sorento|illinois|25118,38218
+vansant|virginia|27195,38842
+fries|virginia|27506,39022
+gadsden|tennessee|25281,39345
+gem lake|minnesota|24158,35950
+laura|ohio|26553,37860
+munnsville|new york|29004,36754
+standish|maine|30402,36464
+jamesville|north carolina|28640,39333
+kanosh|utah|18767,38289
+menlo|georgia|26257,39784
+oglesby|texas|22915,40799
+paradise|texas|22865,40230
+rockford|washington|17464,34988
+alford|florida|26280,41034
+galena|alaska|6409,26198
+melbourne|kentucky|26565,38207
+carmichaels|pennsylvania|27785,37895
+elkmont|alabama|25841,39634
+fair play|missouri|24007,38703
+tremont|mississippi|25484,39868
+coalton|ohio|27052,38177
+hallsboro|north carolina|28167,39839
+kennedy|new york|28027,37063
+summerhill|pennsylvania|28122,37720
+west manchester|ohio|26493,37893
+bell|florida|26983,41336
+bowersville|georgia|26921,39822
+martinsville|ohio|26718,38102
+richmond|ohio|27563,37700
+versailles|illinois|24818,37900
+hanna|indiana|25894,37340
+urbanna|virginia|28729,38700
+wilmington|vermont|29758,36795
+ferrelview|missouri|23704,38106
+lingle|wyoming|21015,37071
+mt auburn|illinois|25205,37943
+sopchoppy|florida|26530,41238
+tall timbers|maryland|28738,38513
+idaville|indiana|25931,37582
+sacramento|kentucky|25760,38778
+knapp|wisconsin|24423,35990
+south heights|pennsylvania|27712,37649
+avery|texas|23672,40097
+clarksburg|ohio|26902,38037
+elfrida|arizona|19531,40712
+glenbeulah|wisconsin|25542,36440
+ideal|georgia|26614,40488
+karnak|illinois|25285,38821
+hamilton|mississippi|25441,40034
+pacific junction|iowa|23389,37486
+sterling|ohio|27264,37505
+crawfordsville|arkansas|24910,39533
+fawn grove|pennsylvania|28763,37956
+glenburn|north dakota|21883,34547
+panama|new york|27921,37094
+bedias|texas|23347,41008
+cawker city|kansas|22657,38034
+michigantown|indiana|26002,37739
+monroe center|illinois|25278,37085
+richmond|kansas|23541,38430
+shartlesville|pennsylvania|28860,37671
+coleridge|nebraska|22999,36932
+emery|south dakota|22883,36515
+ewing|missouri|24524,37856
+proctorsville|vermont|29823,36599
+shippenville|pennsylvania|27928,37400
+south mills|north carolina|28798,39115
+cushman|arkansas|24513,39312
+leedey|oklahoma|22404,39313
+mecosta|michigan|26326,36508
+point arena|california|15641,38250
+qulin|missouri|24931,39063
+fielding|utah|18857,37191
+lipan|texas|22765,40439
+newburg|missouri|24471,38603
+titonka|iowa|23877,36655
+townsend|tennessee|26735,39380
+buckner|illinois|25273,38579
+croton|ohio|27030,37771
+ione|washington|17384,34452
+macclesfield|north carolina|28425,39354
+minocqua|wisconsin|25080,35628
+otterville|missouri|24166,38325
+portage|ohio|26764,37372
+german valley|illinois|25146,37041
+hillsboro|tennessee|26119,39470
+sunrise beach|missouri|24227,38511
+douglassville|pennsylvania|28965,37764
+finleyville|pennsylvania|27777,37766
+snover|michigan|26953,36569
+pendergrass|georgia|26756,39892
+strasburg|illinois|25384,38092
+wilkinson|indiana|26220,37899
+almond|new york|28406,37001
+huntley|montana|19916,35616
+irondale|missouri|24812,38632
+mosier|oregon|16279,35702
+new era|michigan|26015,36532
+seligman|arizona|18645,39499
+dillwyn|virginia|28206,38733
+grimesland|north carolina|28558,39418
+mt enterprise|texas|23700,40636
+nunn|colorado|20894,37601
+warner|new hampshire|30051,36638
+watauga|tennessee|27140,39141
+clarendon|pennsylvania|28030,37204
+jenkins|minnesota|23796,35316
+shiloh|georgia|26473,40343
+amana|iowa|24480,37196
+elk park|north carolina|27228,39214
+henlawson|west virginia|27226,38607
+mooers|new york|29559,35987
+mt vernon|south dakota|22705,36473
+reyno|arkansas|24791,39144
+harmony|new jersey|29129,37586
+little rock|iowa|23366,36576
+branson west|missouri|24064,39028
+ruth|nevada|18059,38118
+converse|louisiana|23974,40681
+ewing|virginia|26825,39049
+parkton|north carolina|28052,39643
+coloma|wisconsin|25133,36348
+hunts point|washington|16047,34909
+groton|vermont|29946,36281
+lake arthur|new mexico|21009,40281
+orland|indiana|26341,37222
+perrysville|indiana|25713,37839
+bird city|kansas|21796,37948
+cooperstown|pennsylvania|27814,37308
+abbeville|mississippi|25138,39778
+edison|ohio|26983,37655
+fountain|north carolina|28433,39380
+salemburg|north carolina|28194,39605
+thompsonville|michigan|26127,36160
+washburn|missouri|23898,39066
+clinton|pennsylvania|27696,37680
+gustavus|alaska|12295,29901
+mc dermott|ohio|26926,38277
+morrison|colorado|20780,37983
+osyka|mississippi|24869,40933
+almond|wisconsin|25165,36262
+belleville|arkansas|24042,39578
+ft garland|colorado|20713,38773
+mansfield|georgia|26740,40108
+spencer|nebraska|22583,36793
+hemingway|south carolina|27931,40029
+rudolph|wisconsin|25053,36170
+troutville|virginia|27813,38777
+hanover|michigan|26513,37084
+keene|california|17066,39534
+miltona|minnesota|23530,35559
+narrowsburg|new york|29149,37268
+sidman|pennsylvania|28125,37738
+claypool|indiana|26144,37445
+lindsey|ohio|26883,37338
+minnesott beach|north carolina|28663,39620
+marion center|pennsylvania|28042,37577
+oakesdale|washington|17433,35120
+edna|kansas|23511,38902
+kennedy|alabama|25560,40085
+naples|maine|30386,36373
+ochelata|oklahoma|23339,39062
+peeples valley|arizona|18685,39855
+huntsville|ohio|26721,37697
+millsap|texas|22775,40363
+royal|iowa|23532,36720
+stanton|tennessee|25166,39453
+sturgeon lake|minnesota|24216,35423
+hilda|south carolina|27431,40189
+solomon|arizona|19546,40342
+birchwood|wisconsin|24568,35709
+gateway|arkansas|23908,39100
+williamsburg|new mexico|20196,40241
+alberton|montana|18202,35172
+de land|illinois|25376,37814
+denmark|iowa|24629,37587
+gilbert|west virginia|27259,38708
+hawkeye|iowa|24458,36768
+neshkoro|wisconsin|25217,36375
+moreland|georgia|26453,40185
+mattoon|wisconsin|25266,35971
+st paul|oregon|15840,35889
+waveland|indiana|25821,37902
+weldon|illinois|25349,37814
+winslow|arkansas|23851,39337
+evergreen|north carolina|28083,39810
+kingsland|arkansas|24363,39994
+salvisa|kentucky|26428,38602
+winthrop|washington|16615,34562
+lone wolf|oklahoma|22431,39613
+naselle|washington|15608,35430
+burlison|tennessee|25061,39420
+leaf river|illinois|25166,37075
+weld|maine|30438,36091
+maynard|arkansas|24751,39124
+salley|south carolina|27416,40092
+tabernash|colorado|20599,37860
+monrovia|maryland|28536,38085
+amo|indiana|25941,37971
+copalis beach|washington|15507,35127
+ellendale|delaware|29049,38287
+leslie|arkansas|24289,39327
+orbisonia|pennsylvania|28363,37770
+fairview|west virginia|27709,38005
+lane|oklahoma|23337,39847
+peachland|north carolina|27704,39612
+iola|texas|23313,41009
+maceo|kentucky|25835,38621
+milton|iowa|24399,37613
+ronda|north carolina|27516,39193
+sinclair|wyoming|20246,37206
+burkeville|virginia|28277,38858
+harrod|ohio|26689,37600
+portland|arkansas|24580,40201
+tabor|south dakota|22873,36764
+bellwood|nebraska|22989,37366
+bloomingburg|new york|29322,37288
+evant|texas|22736,40780
+lamont|oklahoma|22901,39030
+niangua|missouri|24213,38788
+stony ridge|ohio|26804,37304
+arlington|iowa|24536,36840
+boys town|nebraska|23297,37396
+eastman|wisconsin|24717,36682
+leonard|michigan|26905,36796
+woodford|vermont|29700,36790
+darlington|maryland|28833,37988
+greeleyville|south carolina|27781,40087
+hornbeak|tennessee|25195,39155
+jane lew|west virginia|27665,38179
+crawford|colorado|20109,38324
+beaver crossing|nebraska|22977,37574
+birdseye|indiana|25918,38461
+bulger|pennsylvania|27687,37720
+urbana|missouri|24120,38628
+warwick|georgia|26689,40665
+wrenshall|minnesota|24338,35328
+ballico|california|16471,38764
+hazel|kentucky|25465,39096
+hermon|new york|29103,36181
+owensburg|indiana|25908,38245
+ripley|oklahoma|23082,39262
+broomes island|maryland|28738,38425
+malden on hudson|new york|29463,37086
+stapleton|georgia|27092,40208
+beallsville|ohio|27490,37913
+mccune|kansas|23606,38799
+new strawn|kansas|23405,38480
+rayland|ohio|27586,37792
+hatfield|arkansas|23784,39784
+mt pleasant|arkansas|24512,39282
+pelham|tennessee|26144,39504
+soso|mississippi|25202,40689
+wallace|california|16395,38504
+crown city|ohio|27144,38364
+clay springs|arizona|19362,39825
+milford|new york|29182,36900
+nevis|minnesota|23656,35187
+perrysburg|new york|28055,36950
+plainfield|vermont|29882,36254
+pomeroy|pennsylvania|28920,37871
+tiger|georgia|26824,39662
+hanoverton|ohio|27517,37584
+hurley|south dakota|23031,36637
+mc cutchenville|ohio|26872,37496
+melfa|virginia|28961,38696
+clarksville|michigan|26322,36805
+darden|tennessee|25495,39393
+hustonville|kentucky|26440,38758
+new haven|ohio|27033,37481
+perrinton|michigan|26478,36675
+dearing|kansas|23413,38903
+dover|north carolina|28490,39536
+mesick|michigan|26191,36205
+perrin|texas|22759,40269
+thornton|arkansas|24308,40021
+weaubleau|missouri|24016,38611
+carbon|indiana|25800,38003
+cumming|iowa|23955,37314
+waubun|minnesota|23350,35099
+ash fork|arizona|18754,39533
+cove city|north carolina|28522,39546
+kirkwood|pennsylvania|28868,37910
+taneyville|missouri|24157,39013
+franktown|colorado|20902,38078
+la sal|utah|19653,38463
+ryderwood|washington|15821,35425
+staley|north carolina|27902,39339
+waverly|west virginia|27395,38097
+bennett|iowa|24730,37219
+duncombe|iowa|23891,36945
+garden valley|idaho|17791,36327
+orcas|washington|15849,34512
+wells river|vermont|29987,36302
+yantis|texas|23451,40303
+akron|michigan|26802,36528
+fredonia|kentucky|25540,38851
+big springs|nebraska|21646,37470
+hermosa|south dakota|21336,36424
+kila|montana|18206,34711
+ringsted|iowa|23747,36633
+houston|delaware|29026,38247
+jamestown|missouri|24311,38302
+oakview|missouri|23731,38143
+bascom|ohio|26865,37444
+east new market|maryland|28909,38361
+new goshen|indiana|25705,38009
+arenzville|illinois|24896,37902
+worthington springs|florida|27105,41280
+mc kean|pennsylvania|27738,37123
+mckean|pennsylvania|27738,37123
+otter lake|michigan|26818,36664
+salt rock|west virginia|27161,38459
+westphalia|missouri|24445,38417
+chireno|texas|23791,40773
+houlton|wisconsin|24225,35949
+trenton|kentucky|25760,39019
+union|iowa|24149,37030
+bloxom|virginia|28994,38633
+chamois|missouri|24508,38334
+davy|west virginia|27318,38756
+eastbrook|maine|31038,36098
+freetown|indiana|26075,38228
+wiley|colorado|21467,38518
+linwood|kansas|23600,38217
+minburn|iowa|23881,37213
+morral|ohio|26885,37607
+williamsburg|kansas|23481,38403
+williston|tennessee|25175,39556
+blanket|texas|22559,40667
+damascus|arkansas|24331,39485
+danville|vermont|29961,36203
+duck|north carolina|28957,39210
+mohrsville|pennsylvania|28895,37685
+medusa|new york|29408,36958
+pitsburg|ohio|26531,37862
+xenia|illinois|25379,38348
+altoona|kansas|23427,38740
+bennington|new hampshire|30021,36744
+fairview|missouri|23864,38986
+haydenville|ohio|27131,38045
+holy cross|iowa|24723,36896
+sand city|california|16153,39056
+sardis|tennessee|25474,39459
+smithton|pennsylvania|27850,37802
+athens|vermont|29842,36694
+concord|georgia|26545,40250
+hartland|vermont|29889,36539
+delanson|new york|29392,36841
+everglades city|florida|27394,42560
+lockwood|california|16366,39288
+madison|pennsylvania|27867,37768
+orient|iowa|23774,37418
+sandia|texas|22811,41886
+south vienna|ohio|26774,37884
+amboy|indiana|26131,37639
+bostic|north carolina|27268,39487
+la crosse|florida|27110,41308
+lacrosse|florida|27110,41308
+letts|iowa|24656,37371
+staatsburg|new york|29464,37178
+sunnyside|utah|19337,38020
+woodburn|kentucky|25965,38978
+dorchester|new hampshire|30014,36456
+hoodsport|washington|15795,35007
+hopewell junction|new york|29498,37277
+van buren|ohio|26764,37442
+grand rivers|kentucky|25490,38922
+laytonsville|maryland|28571,38142
+mondamin|iowa|23327,37230
+odessa|delaware|28983,38054
+bartlett|new hampshire|30199,36332
+st louisville|ohio|27106,37795
+badger|minnesota|23329,34434
+comfrey|minnesota|23638,36319
+molena|georgia|26528,40276
+columbus city|iowa|24618,37397
+dewey beach|delaware|29146,38327
+round lake|minnesota|23481,36539
+blanca|colorado|20690,38770
+florence|south dakota|22964,35951
+tremont city|ohio|26712,37854
+beaverdam|ohio|26673,37554
+churdan|iowa|23757,37065
+gaines|michigan|26691,36793
+havana|arkansas|24020,39572
+bancroft|idaho|18921,36851
+brookline station|missouri|24050,38866
+brookline|missouri|24050,38866
+dawson|pennsylvania|27874,37841
+jenkinsburg|georgia|26657,40172
+martin|georgia|26893,39783
+mcgregor|minnesota|24079,35332
+scotts mills|oregon|15925,35956
+windham|new york|29374,37007
+custer|washington|15934,34377
+east liberty|ohio|26783,37738
+callender|iowa|23807,36986
+trinway|ohio|27219,37807
+allen|nebraska|23099,36966
+gilman city|missouri|23924,37806
+green camp|ohio|26886,37664
+la valle|wisconsin|24964,36523
+western grove|arkansas|24180,39234
+callisburg|texas|23053,40048
+clallam bay|washington|15483,34656
+garrison|iowa|24405,37068
+lewisberry|pennsylvania|28650,37809
+newbury|vermont|29984,36331
+thayne|wyoming|19166,36775
+bunn|north carolina|28263,39282
+capon bridge|west virginia|28212,38111
+eccles|west virginia|27426,38649
+klickitat|washington|16347,35649
+meadow bridge|west virginia|27540,38623
+raymondville|missouri|24491,38805
+remer|minnesota|23912,35150
+vanlue|ohio|26811,37502
+latham|illinois|25233,37869
+evening shade|oklahoma|23631,39397
+farnhamville|iowa|23777,37018
+kennard|nebraska|23277,37318
+port jefferson|ohio|26640,37738
+beverly beach|florida|27460,41413
+jennings|oklahoma|23175,39206
+newry|maine|30337,36173
+temperanceville|virginia|29015,38611
+barryton|michigan|26348,36457
+rowe|massachusetts|29750,36861
+trinidad|california|15516,37471
+bemus point|new york|27947,37061
+bradford|new hampshire|30011,36642
+sadler|texas|23098,40053
+wanette|oklahoma|23047,39623
+williamson|georgia|26566,40220
+stoystown|pennsylvania|28068,37821
+wheatland|missouri|24055,38592
+arnoldsville|georgia|26884,39979
+cazadero|california|15810,38384
+emerson|arkansas|24113,40248
+lynchburg|south carolina|27758,39927
+sharpsburg|georgia|26487,40167
+declo|idaho|18437,36927
+deming|washington|16051,34416
+ney|ohio|26521,37352
+arley|alabama|25774,39920
+cherry tree|pennsylvania|28109,37593
+garden prairie|illinois|25354,37027
+santa|idaho|17653,35111
+clear spring|maryland|28352,37982
+colt|arkansas|24775,39565
+new hampton|new hampshire|30096,36514
+pilger|nebraska|23041,37118
+smithville flats|new york|28942,36974
+sunburst|montana|18913,34392
+aspers|pennsylvania|28549,37865
+lohrville|iowa|23737,37020
+mardela springs|maryland|28956,38410
+millbrook|illinois|25402,37271
+baldwin|illinois|25044,38508
+lorimor|iowa|23874,37445
+lubec|maine|31393,36027
+bunceton|missouri|24222,38294
+elderton|pennsylvania|27961,37605
+fabius|new york|28893,36807
+granton|wisconsin|24872,36133
+lupton|michigan|26659,36195
+timberon|new mexico|20641,40405
+wales|utah|18990,38043
+ellenboro|west virginia|27484,38123
+hersey|michigan|26265,36420
+mineral point|missouri|24799,38592
+pungoteague|virginia|28941,38703
+williamsville|missouri|24847,38933
+bricelyn|minnesota|23941,36530
+conesville|ohio|27253,37791
+french gulch|california|15934,37603
+marengo|ohio|26997,37712
+new ross|indiana|25913,37871
+boone|colorado|21040,38485
+creighton|missouri|23869,38398
+enola|arkansas|24388,39543
+kulm|north dakota|22514,35455
+condon|montana|18414,34957
+donalds|south carolina|27126,39820
+menlo|iowa|23777,37301
+red feather lakes|colorado|20669,37565
+delano|pennsylvania|28869,37552
+ellsworth|michigan|26321,35907
+packwood|washington|16203,35332
+sperryville|virginia|28271,38340
+swanville|minnesota|23710,35612
+white stone|virginia|28781,38696
+acampo|california|16312,38511
+clayville|new york|29097,36752
+elim|alaska|4928,26274
+clayton|michigan|26601,37173
+elcho|wisconsin|25227,35801
+parsonsburg|maryland|29036,38436
+vincent|ohio|27314,38083
+jeffersonville|new york|29185,37203
+mayetta|kansas|23410,38096
+tishomingo|mississippi|25491,39733
+akron|alabama|25627,40321
+charlotte|maine|31321,35964
+newark|maryland|29086,38484
+vallonia|indiana|26084,38273
+west jefferson|alabama|25814,40064
+leasburg|missouri|24640,38540
+new richmond|indiana|25839,37787
+ashippun|wisconsin|25412,36664
+libertyville|iowa|24430,37508
+russell|minnesota|23347,36238
+schellsburg|pennsylvania|28154,37840
+dennysville|maine|31325,36010
+dozier|alabama|26010,40775
+dungannon|virginia|27091,38983
+gaastra|michigan|25387,35553
+grey eagle|minnesota|23681,35646
+portage des sioux|missouri|24905,38245
+sadieville|kentucky|26517,38435
+bayside|texas|22996,41863
+lee|florida|26861,41123
+atkinson|north carolina|28286,39769
+chilhowee|missouri|23929,38364
+winslow|illinois|25058,36937
+auburn|wyoming|19166,36824
+copper center|alaska|9631,27907
+copperhill|tennessee|26564,39614
+lester|west virginia|27417,38666
+bloomingdale|indiana|25764,37918
+gordon|alabama|26362,40889
+stilesville|indiana|25935,37989
+burdett|new york|28653,36964
+hancock|vermont|29766,36390
+new marshfield|ohio|27162,38101
+clifford|michigan|26895,36625
+georgetown|louisiana|24338,40688
+northmoor|missouri|23724,38152
+waldo|ohio|26923,37691
+eubank|kentucky|26484,38826
+inlet|new york|29224,36456
+maple falls|washington|16090,34374
+bronson|iowa|23274,36968
+deer creek|minnesota|23522,35419
+kennard|texas|23560,40818
+organ|new mexico|20390,40470
+osage|minnesota|23540,35205
+petersburg|nebraska|22756,37176
+white hills|arizona|18223,39358
+cold brook|new york|29156,36653
+rensselaer falls|new york|29078,36132
+cuba|alabama|25451,40469
+detour|michigan|26694,35578
+fayetteville|ohio|26686,38151
+marble|north carolina|26688,39550
+newburg|west virginia|27819,38079
+plainville|georgia|26379,39811
+readsboro|vermont|29737,36831
+salt lick|kentucky|26774,38531
+westport|oregon|15729,35523
+forbestown|california|16315,38032
+sheldahl|iowa|23973,37172
+vicco|kentucky|26927,38848
+harpers ferry|iowa|24680,36669
+hedgesville|west virginia|28335,38019
+lincoln|michigan|26830,36096
+st regis|montana|18027,35050
+cedar hill|tennessee|25834,39079
+marshall|indiana|25781,37913
+orange|new hampshire|30008,36495
+waco|north carolina|27381,39487
+avant|oklahoma|23316,39100
+milburn|oklahoma|23181,39866
+rosburg|washington|15656,35443
+cook|nebraska|23288,37672
+liberty|tennessee|26120,39266
+rienzi|mississippi|25409,39689
+youngstown|pennsylvania|27954,37756
+kampsville|illinois|24831,38111
+ruma|illinois|25001,38525
+dalton|nebraska|21396,37342
+gracemont|oklahoma|22705,39546
+flemington|west virginia|27741,38122
+seminary|mississippi|25140,40752
+stevinson|california|16430,38809
+cornish|utah|18902,37131
+hop bottom|pennsylvania|28954,37231
+kelleys island|ohio|27025,37272
+kempton|indiana|26047,37753
+west union|south carolina|26933,39691
+blackwell|texas|22134,40581
+finlayson|minnesota|24190,35495
+rutland|illinois|25266,37498
+vernon|indiana|26220,38223
+watts|oklahoma|23730,39231
+wellston|michigan|26123,36278
+arcadia|kansas|23716,38699
+geff|illinois|25443,38416
+newsoms|virginia|28576,39053
+olmsted|illinois|25253,38860
+sherwood|michigan|26323,37121
+hartsburg|illinois|25155,37767
+lisle|new york|28888,36990
+phoenicia|new york|29357,37090
+bigelow|arkansas|24269,39609
+littlefield|arizona|18353,38962
+mooresboro|north carolina|27306,39508
+pollocksville|north carolina|28550,39608
+rhodes|iowa|24115,37150
+ronald|washington|16382,35077
+herndon|pennsylvania|28655,37599
+hindsboro|illinois|25518,37972
+summer shade|kentucky|26194,38963
+bath|illinois|24961,37788
+prattsville|arkansas|24291,39841
+rembert|south carolina|27630,39915
+ridgeway|south carolina|27511,39844
+walton|nebraska|23177,37567
+benton ridge|ohio|26724,37491
+burns|wyoming|21011,37422
+ewing|illinois|25319,38542
+burton|texas|23168,41199
+disney|oklahoma|23607,39103
+glover|vermont|29948,36087
+great meadows|new jersey|29191,37540
+morganton|georgia|26596,39652
+seymour|illinois|25437,37819
+state university|arkansas|24872,39284
+easton|illinois|25044,37773
+morristown|ohio|27479,37835
+brocton|illinois|25574,37961
+goldston|north carolina|27964,39408
+mingo|iowa|24088,37208
+sumner|mississippi|24898,39957
+bertram|iowa|24573,37140
+coupland|texas|22948,41110
+donnelsville|ohio|26681,37887
+edwardsport|indiana|25763,38285
+reynolds|north dakota|23026,34897
+nerstrand|minnesota|24148,36230
+persia|iowa|23453,37278
+prague|nebraska|23109,37378
+rochester|vermont|29776,36410
+stow|maine|30282,36300
+tunnelton|west virginia|27848,38077
+kendrick|idaho|17598,35329
+schuyler|virginia|28139,38646
+snyder|nebraska|23114,37232
+finger|tennessee|25389,39488
+lynnville|tennessee|25832,39482
+argyle|new york|29586,36654
+bagley|iowa|23769,37179
+catlett|virginia|28433,38341
+clark|missouri|24349,38117
+little mountain|south carolina|27385,39881
+manns choice|pennsylvania|28169,37857
+middle river|minnesota|23288,34580
+rowesville|south carolina|27545,40157
+turkey|north carolina|28282,39612
+cameron|north carolina|27985,39499
+clifton|virginia|28504,38296
+harpers ferry|west virginia|28406,38101
+sedalia|kentucky|25387,39048
+casar|north carolina|27329,39435
+cameron|oklahoma|23740,39564
+eva|tennessee|25554,39246
+rentz|georgia|26947,40483
+halfway|oregon|17468,36019
+pacific beach|washington|15499,35087
+endicott|washington|17310,35203
+hunker|pennsylvania|27883,37784
+switz city|indiana|25819,38205
+walloon lake|michigan|26407,35868
+white heath|illinois|25413,37827
+good hope|georgia|26775,40019
+goodhope|georgia|26775,40019
+allagash|maine|30822,35139
+bethpage|tennessee|26024,39103
+de soto|wisconsin|24667,36584
+nathrop|colorado|20535,38308
+northport|washington|17283,34378
+quinwood|west virginia|27581,38553
+gonvick|minnesota|23468,34870
+blakesburg|iowa|24268,37507
+clifton|idaho|18887,37051
+mt hood|oregon|16231,35760
+somerville|ohio|26489,38016
+custer|michigan|26050,36381
+ephraim|wisconsin|25787,35911
+le raysville|pennsylvania|28839,37182
+oaks|oklahoma|23651,39211
+rose|oklahoma|23603,39193
+west harrison|indiana|26439,38124
+dillon beach|california|15843,38484
+georgetown|mississippi|24954,40651
+hall summit|louisiana|24083,40551
+lockridge|iowa|24514,37495
+merino|colorado|21291,37682
+silex|missouri|24707,38174
+bennett|north carolina|27905,39417
+frontenac|minnesota|24345,36164
+heron|montana|17790,34737
+lund|nevada|18053,38269
+old monroe|missouri|24793,38242
+prairie home|missouri|24280,38285
+sims|north carolina|28317,39351
+stantonville|tennessee|25437,39556
+westminster|vermont|29873,36719
+brodnax|virginia|28325,39025
+mapleton|illinois|25075,37652
+negley|ohio|27628,37570
+railroad|pennsylvania|28695,37945
+virgie|kentucky|27061,38806
+malcom|iowa|24289,37230
+nehalem|oregon|15585,35688
+tetonia|idaho|19122,36434
+alma|colorado|20538,38116
+famersburg|iowa|24620,36760
+grand beach|michigan|25890,37206
+stratton|ohio|27604,37668
+rushville|missouri|23604,38007
+woodbury|pennsylvania|28231,37776
+bushton|kansas|22668,38392
+iaeger|west virginia|27274,38761
+westville|florida|26152,41008
+lead hill|arkansas|24190,39124
+newport center|vermont|29915,35992
+asbury|new jersey|29164,37604
+chickaloon|alaska|8760,28014
+island park|idaho|19064,36198
+new ringgold|pennsylvania|28889,37608
+chidester|arkansas|24161,40046
+concord|vermont|30031,36196
+grand chain|illinois|25271,38835
+riverside|washington|16804,34552
+cairo|west virginia|27456,38143
+centennial|wyoming|20516,37383
+centerview|missouri|23932,38309
+mc connells|south carolina|27437,39654
+mcconnells|south carolina|27437,39654
+orient|ohio|26902,37929
+covington|texas|22984,40551
+falcon|north carolina|28153,39545
+granville|north dakota|21988,34650
+kingsville|missouri|23869,38310
+louviers|colorado|20831,38047
+addy|washington|17267,34613
+collinston|louisiana|24480,40382
+delight|arkansas|24027,39936
+newington|georgia|27360,40415
+north lawrence|ohio|27325,37552
+spring mills|pennsylvania|28453,37547
+sturgis|mississippi|25265,40166
+wellington|maine|30667,35957
+westport|kentucky|26257,38403
+elpaso|arkansas|24418,39567
+manilla|indiana|26217,38012
+okahumpka|florida|27251,41657
+ewing|kentucky|26705,38422
+langston|alabama|26090,39766
+perry|arkansas|24224,39594
+sparta|kentucky|26415,38333
+lake ann|michigan|26155,36081
+marquez|texas|23263,40857
+milledgeville|tennessee|25453,39483
+henry|south dakota|22926,36021
+hiwassee|virginia|27580,38934
+hope|north dakota|22855,35041
+jamestown|colorado|20725,37816
+parmele|north carolina|28524,39331
+ashland|louisiana|24139,40563
+fayetteville|texas|23146,41288
+goltry|oklahoma|22736,39085
+iroquois|south dakota|22819,36220
+little hocking|ohio|27306,38125
+shannon|north carolina|28018,39661
+wingate|indiana|25813,37795
+blain|pennsylvania|28469,37735
+byars|oklahoma|23042,39652
+carlton|georgia|26935,39932
+castalia|north carolina|28317,39240
+benedict|maryland|28700,38393
+blanchard|idaho|17504,34754
+cromberg|california|16475,37909
+kaycee|wyoming|20378,36474
+rodanthe|north carolina|29037,39408
+sylvan grove|kansas|22668,38215
+oil trough|arkansas|24594,39395
+dyer|nevada|17204,38690
+walland|tennessee|26719,39362
+brownsville|california|15504,37559
+bryant|indiana|26399,37664
+frohna|missouri|25105,38700
+soper|oklahoma|23417,39936
+wellsville|pennsylvania|28629,37839
+burlington|michigan|26367,37082
+carmine|texas|23143,41210
+earl|north carolina|27352,39544
+jefferson|pennsylvania|27761,37883
+marietta|mississippi|25425,39778
+prescott|michigan|26686,36288
+raymond|ohio|26815,37736
+rosewood|ohio|26678,37778
+arcadia|oklahoma|22965,39383
+dendron|virginia|28629,38907
+hazleton|indiana|25683,38400
+martelle|iowa|24622,37114
+opdyke|illinois|25336,38481
+ten sleep|wyoming|20152,36349
+dalton|minnesota|23357,35507
+grafton|iowa|24147,36619
+jemez springs|new mexico|20362,39348
+lake leelanau|michigan|26190,35980
+lignite|north dakota|21510,34394
+mantoloking|new jersey|29431,37844
+idledale|colorado|20766,37979
+widener|arkansas|24810,39602
+darlington|pennsylvania|27660,37563
+bath|north carolina|28663,39448
+cloverdale|oregon|15587,35891
+hillsboro|west virginia|27719,38525
+peyton|colorado|20977,38208
+whitesboro|oklahoma|23643,39714
+rosston|arkansas|24090,40083
+worton|maryland|28863,38120
+gardiner|oregon|15525,36466
+howell|utah|18765,37198
+maywood|nebraska|22049,37618
+mulhall|oklahoma|22943,39246
+rachel|west virginia|27693,38032
+raiford|florida|27157,41237
+sugar city|colorado|21205,38491
+gillsville|georgia|26768,39844
+kennerdell|pennsylvania|27822,37394
+lockbourne|ohio|26952,37927
+saratoga|indiana|26412,37772
+schell city|missouri|23857,38566
+streetman|texas|23243,40649
+sweet water|alabama|25592,40577
+farmington|kentucky|25409,39038
+hardinsburg|indiana|26034,38410
+bishop|georgia|26823,40007
+houston lake|missouri|23717,38149
+linn creek|missouri|24247,38559
+macks creek|missouri|24175,38585
+petersham|massachusetts|29948,36939
+zumbro falls|minnesota|24327,36252
+eitzen|minnesota|24594,36551
+howard|ohio|27131,37710
+mayslick|kentucky|26711,38390
+mt eaton|ohio|27305,37605
+roosevelt|oklahoma|22494,39661
+skillman|new jersey|29246,37705
+applegate|michigan|27045,36610
+dillsboro|north carolina|26874,39484
+elmer city|washington|16957,34762
+lenora|kansas|22221,37999
+medford|maine|30875,35860
+richview|illinois|25228,38439
+shady dale|georgia|26781,40147
+walton|kansas|22984,38531
+olar|south carolina|27449,40220
+cambridge|vermont|29757,36112
+chewsville|maryland|28435,37987
+easton|missouri|23711,37958
+oak grove|arkansas|24045,39111
+pavillion|wyoming|19808,36652
+animas|new mexico|19776,40626
+fancy gap|virginia|27585,39039
+sandia park|new mexico|20454,39553
+torreon|new mexico|20473,39704
+cypress|illinois|25273,38796
+fishers island|new york|29992,37398
+portersville|pennsylvania|27738,37521
+sanders|kentucky|26404,38341
+tyaskin|maryland|28924,38459
+amsterdam|missouri|23725,38449
+fiddletown|california|16457,38395
+murdock|nebraska|23256,37520
+benedict|nebraska|22887,37490
+magnolia|delaware|29034,38192
+saddlebrooke|missouri|24106,38983
+topsfield|maine|31185,35807
+walcott|north dakota|23073,35356
+blue springs|mississippi|25313,39812
+boones mill|virginia|27790,38882
+cabot|vermont|29913,36206
+oakhurst|texas|23523,41020
+rogers|ohio|27604,37569
+corinth|kentucky|26510,38397
+union|nebraska|23355,37561
+east rochester|ohio|27490,37586
+mingus|texas|22660,40433
+snelling|california|16545,38742
+elbert|colorado|20962,38139
+losantville|indiana|26338,37849
+reading|kansas|23345,38389
+wachapreague|virginia|28975,38712
+hecla|south dakota|22736,35623
+jerico springs|missouri|23887,38706
+seagrove|north carolina|27841,39426
+willow hill|illinois|25549,38219
+lake tomahawk|wisconsin|25113,35650
+douglassville|texas|23791,40216
+belleville|new york|28856,36445
+forsan|texas|21843,40573
+lakeline|ohio|27374,37249
+port mansfield|texas|22938,42344
+tustin|michigan|26261,36322
+watha|north carolina|28344,39731
+kite|georgia|27079,40382
+merom|indiana|25676,38198
+olsburg|kansas|23162,38064
+posen|michigan|26750,35869
+roopville|georgia|26353,40128
+henderson|new york|28838,36421
+sheldon|wisconsin|24734,35850
+joice|iowa|24041,36607
+gainesville|new york|28296,36881
+tillar|arkansas|24596,40043
+welch|texas|21631,40304
+scranton|arkansas|24018,39487
+bates city|missouri|23869,38216
+burns|kansas|23087,38541
+greenbush|virginia|28977,38664
+oden|arkansas|23951,39739
+piffard|new york|28375,36810
+seibert|colorado|21425,38111
+vinton|ohio|27127,38226
+elliston|montana|18769,35350
+pamplin|virginia|28144,38831
+reydon|oklahoma|22245,39387
+straughn|indiana|26308,37927
+brandywine|west virginia|27988,38352
+jacksonville|vermont|29772,36822
+lamy|new mexico|20589,39446
+landisburg|pennsylvania|28526,37733
+midland|virginia|28410,38361
+modoc|south carolina|27165,40036
+napoleon|missouri|23869,38171
+noxon|montana|17838,34763
+blencoe|iowa|23311,37148
+belle mead|new jersey|29261,37688
+chugwater|wyoming|20883,37212
+conner|montana|18299,35604
+harrison|idaho|17560,34987
+pyatt|arkansas|24210,39184
+curtiss|wisconsin|24879,35990
+glenbrook|nevada|16684,38186
+kell|illinois|25304,38399
+levering|michigan|26448,35721
+packwood|iowa|24421,37444
+golconda|nevada|17364,37510
+gurley|nebraska|21397,37374
+taylorsville|georgia|26392,39918
+thurman|iowa|23403,37559
+bloomville|new york|29220,36997
+dennison|minnesota|24156,36204
+kirbyville|missouri|24121,39054
+lucas|iowa|24039,37482
+montrose|georgia|26902,40425
+nauvoo|alabama|25698,39950
+sellers|south carolina|27924,39852
+basin|montana|18816,35467
+sand coulee|montana|19120,35009
+stanwood|michigan|26264,36524
+verona|illinois|25416,37412
+ludlow falls|ohio|26573,37859
+new harmony|utah|18525,38756
+adair|illinois|24862,37706
+chunchula|alabama|25500,40960
+huson|montana|18242,35160
+markleeville|california|16727,38327
+pine village|indiana|25763,37694
+toronto|south dakota|23155,36140
+karns city|pennsylvania|27854,37495
+pope|mississippi|25014,39875
+slaughters|kentucky|25694,38752
+anawalt|west virginia|27379,38806
+burbank|ohio|27224,37497
+college springs|iowa|23578,37632
+gordon|ohio|26525,37883
+lebanon|kansas|22623,37927
+marquand|missouri|24953,38773
+osage|wyoming|20994,36369
+schoenchen|kansas|22408,38320
+canadian|oklahoma|23429,39550
+cassel|california|16237,37522
+maple city|michigan|26151,36029
+sayner|wisconsin|25130,35582
+cable|wisconsin|24641,35493
+city of industry|california|17234,39940
+gerlach|nevada|16846,37621
+macy|indiana|26076,37508
+ravenna|texas|23266,40056
+reevesville|south carolina|27598,40212
+sedalia|colorado|20845,38061
+tygh valley|oregon|16341,35875
+cairo|missouri|24322,38034
+calpine|california|16545,37979
+gilbertown|alabama|25466,40650
+new church|virginia|29019,38580
+plainfield|new hampshire|29901,36541
+siasconset|massachusetts|30566,37395
+tenstrike|minnesota|23701,34904
+adona|arkansas|24195,39597
+apple grove|west virginia|27175,38337
+buncombe|illinois|25284,38759
+desert center|california|17944,40043
+garfield|georgia|27195,40396
+hancock|new hampshire|30006,36755
+moss landing|california|16170,38991
+phippsburg|colorado|20293,37774
+dixon|montana|18246,35043
+marblemount|washington|16264,34541
+albrightsville|pennsylvania|29000,37487
+egg harbor|wisconsin|25751,35954
+mineral|washington|16060,35288
+addison|pennsylvania|27961,37949
+barnett|missouri|24257,38439
+denton|nebraska|23099,37589
+garrison|minnesota|23937,35458
+hartstown|pennsylvania|27672,37288
+hull|georgia|26863,39942
+peck|idaho|17660,35385
+radnor|ohio|26903,37718
+shumway|illinois|25374,38152
+altamont|missouri|23864,37898
+cranberry lake|new york|29212,36276
+frisco|north carolina|28992,39530
+glendo|wyoming|20826,36933
+kellyton|alabama|26102,40287
+minnesota city|minnesota|24514,36326
+bynum|texas|23055,40619
+eagle rock|missouri|23957,39080
+galway|new york|29436,36738
+kennedyville|maryland|28890,38109
+malta|idaho|18509,37007
+bloomingdale|ohio|27551,37733
+delta|alabama|26197,40134
+palestine|ohio|26460,37840
+bremen|kentucky|25773,38797
+caledonia|illinois|25308,36983
+litchfield|california|16559,37719
+churchville|virginia|28010,38493
+fountain|michigan|26061,36344
+funk|nebraska|22431,37690
+larkspur|colorado|20865,38136
+allen city|kentucky|27020,38710
+atlanta|kansas|23121,38771
+bucyrus|kansas|23689,38316
+government camp|oregon|16179,35853
+reed point|montana|19572,35692
+beaman|iowa|24216,37039
+greenbackville|virginia|29058,38569
+seven devils|north carolina|27268,39214
+talmo|georgia|26744,39885
+vinegar bend|alabama|25460,40850
+colerain|north carolina|28675,39199
+enville|tennessee|25437,39479
+south haven|minnesota|23830,35857
+starr|south carolina|27029,39820
+trenton|south carolina|27266,40032
+albin|wyoming|21084,37338
+golden|mississippi|25503,39783
+long key|florida|27551,42878
+carney|michigan|25679,35741
+fairlee|vermont|29960,36398
+roderfield|west virginia|27304,38766
+state line|indiana|25687,37786
+west sunbury|pennsylvania|27807,37490
+woodruff|utah|19122,37300
+camden|missouri|23883,38147
+deaver|wyoming|19834,36016
+elida|new mexico|21206,39965
+garfield|kansas|22432,38545
+ogema|minnesota|23354,35131
+raymond|nebraska|23116,37508
+hughesville|missouri|24085,38276
+worthville|kentucky|26370,38357
+crane|indiana|25860,38257
+custar|ohio|26710,37388
+meansville|georgia|26581,40264
+nathalie|virginia|28070,38946
+ogdensburg|wisconsin|25269,36187
+parnell|missouri|23716,37698
+woodland|alabama|26278,40156
+burlington|west virginia|28078,38097
+rockbridge|ohio|27077,38010
+metcalf|illinois|25609,37930
+new paris|pennsylvania|28154,37819
+oldtown|idaho|17489,34687
+round mountain|texas|22682,41119
+amberg|wisconsin|25557,35774
+ferryville|wisconsin|24694,36611
+cavendish|vermont|29831,36599
+porter|minnesota|23287,36115
+power|montana|18976,34879
+shevlin|minnesota|23539,34956
+lamont|florida|26719,41136
+flintstone|maryland|28176,37965
+glenford|ohio|27134,37898
+millville|minnesota|24362,36267
+pantego|north carolina|28705,39409
+smartsville|california|16306,38144
+spokane|missouri|24084,38969
+clam gulch|alaska|7946,28911
+lewisville|ohio|27439,37943
+oconee|illinois|25248,38116
+opdyke west|texas|21583,40083
+shongaloo|louisiana|24084,40299
+westby|montana|21097,34397
+mullin|texas|22593,40754
+new blaine|arkansas|24050,39511
+stuart|oklahoma|23306,39643
+douglas|nebraska|23226,37641
+half way|missouri|24099,38708
+halfway|missouri|24099,38708
+hunter|oklahoma|22872,39074
+medon|tennessee|25314,39454
+pierson|michigan|26251,36623
+sparks|oklahoma|23105,39403
+west|mississippi|25062,40215
+bridgewater|iowa|23703,37402
+mcdermitt|nevada|17301,37123
+newry|south carolina|26969,39703
+register|georgia|27254,40489
+winton|minnesota|24500,34792
+omaha|arkansas|24114,39113
+palo verde|california|18130,40136
+snowville|utah|18692,37135
+smithboro|illinois|25183,38255
+syracuse|missouri|24202,38336
+viola|delaware|29008,38203
+adamsburg|pennsylvania|27873,37745
+houston|arkansas|24251,39598
+kempton|pennsylvania|28930,37630
+leslie|missouri|24658,38425
+red rock|arizona|19076,40420
+soldier|iowa|23395,37127
+casa|arkansas|24153,39602
+foley|missouri|24794,38201
+lenhartsville|pennsylvania|28920,37649
+poneto|indiana|26327,37619
+westland|pennsylvania|27702,37757
+cloverdale|ohio|26582,37485
+ellison bay|wisconsin|25813,35872
+san antonio|new mexico|20315,39974
+alsea|oregon|15668,36214
+graham|missouri|23601,37785
+moorland|iowa|23807,36956
+morriston|florida|27101,41487
+pax|west virginia|27427,38605
+rutherford|california|15993,38410
+waitsfield|vermont|29771,36288
+elk creek|california|15961,38001
+grand view|wisconsin|24692,35429
+orlando|oklahoma|22951,39217
+sparta|ohio|27028,37714
+dover|illinois|25168,37331
+burlington|oklahoma|22660,38958
+elgin|arizona|19299,40721
+elizabeth|indiana|26118,38530
+jerusalem|ohio|27474,37912
+milton|north carolina|27998,39083
+rockville|missouri|23867,38548
+sycamore|south carolina|27438,40268
+chester|arkansas|23840,39378
+palmer|iowa|23722,36885
+reddick|illinois|25486,37457
+yoder|wyoming|21029,37153
+arkdale|wisconsin|25031,36351
+blackey|kentucky|26950,38874
+pleasant plain|ohio|26636,38118
+cashiers|north carolina|26918,39574
+leon|west virginia|27233,38307
+lincoln|iowa|24252,37023
+westphalia|kansas|23475,38509
+montrose|west virginia|27830,38193
+rye|colorado|20853,38600
+collins|missouri|23994,38611
+defiance|missouri|24784,38349
+lansing|north carolina|27358,39097
+long barn|california|16629,38540
+pinetown|north carolina|28650,39402
+randolph|iowa|23454,37539
+ward|colorado|20692,37832
+cedar grove|indiana|26406,38090
+hodges|south carolina|27154,39850
+louann|arkansas|24224,40150
+rarden|ohio|26877,38246
+republican city|nebraska|22439,37822
+roosevelt|minnesota|23584,34425
+scipio|indiana|26190,38190
+foss|oklahoma|22453,39455
+julian|pennsylvania|28350,37543
+mentor|minnesota|23294,34886
+big creek|mississippi|25164,39996
+council hill|oklahoma|23430,39421
+spray|oregon|16724,36037
+tokeland|washington|15561,35292
+gardners|pennsylvania|28554,37856
+mineral bluff|georgia|26590,39639
+eros|louisiana|24327,40481
+las nutrias|new mexico|20342,39787
+whaleyville|maryland|29083,38433
+flemington|missouri|24027,38642
+salem|south carolina|26951,39647
+waverly|alabama|26228,40367
+donnelly|idaho|17756,36078
+haigler|nebraska|21684,37853
+havensville|kansas|23312,38035
+rexford|montana|18008,34385
+turney|missouri|23800,37990
+valley ford|california|15854,38461
+winston|montana|18984,35385
+ahmeek|michigan|25445,35051
+ekron|kentucky|26061,38598
+townsend|wisconsin|25392,35843
+alpine|arizona|19682,39998
+godwin|north carolina|28144,39536
+hookstown|pennsylvania|27646,37640
+driftwood|texas|22769,41218
+forksville|pennsylvania|28722,37313
+gaylesville|alabama|26234,39857
+springport|indiana|26279,37841
+frierson|louisiana|23975,40527
+gravois mills|missouri|24215,38464
+green bank|west virginia|27825,38424
+okolona|arkansas|24073,39948
+redfield|kansas|23644,38630
+virgilina|virginia|28118,39081
+five points|alabama|26292,40274
+harman|west virginia|27910,38246
+billingsley|alabama|25912,40393
+cassville|pennsylvania|28326,37751
+genoa|colorado|21250,38118
+belmore|ohio|26684,37436
+burtrum|minnesota|23699,35629
+merrifield|minnesota|23841,35389
+willimantic|maine|30720,35852
+brookeville|maryland|28595,38153
+cantrall|illinois|25090,37880
+crestone|colorado|20639,38574
+downsville|louisiana|24329,40403
+hensley|arkansas|24387,39777
+weldona|colorado|21120,37732
+astoria|south dakota|23181,36145
+webb|iowa|23608,36764
+virden|new mexico|19722,40383
+jenner|california|15801,38414
+marydel|maryland|28960,38178
+raywick|kentucky|26269,38727
+lorraine|kansas|22690,38372
+sharon|oklahoma|22407,39174
+everton|arkansas|24193,39215
+harrison city|pennsylvania|27875,37729
+ithaca|ohio|26513,37881
+linden|north carolina|28126,39523
+neskowin|oregon|15560,35931
+ranger|georgia|26470,39778
+spearsville|louisiana|24276,40301
+waves|north carolina|29037,39417
+marietta|texas|23738,40222
+quantico|maryland|28960,38441
+thurman|ohio|27098,38254
+deerfield|virginia|27943,38503
+east burke|vermont|30017,36133
+scottsburg|virginia|28114,39007
+snyder|colorado|21223,37738
+st joe|arkansas|24221,39258
+cheshire|ohio|27191,38238
+mccool|mississippi|25182,40213
+slick|oklahoma|23259,39345
+friendly|west virginia|27484,38033
+port murray|new jersey|29190,37571
+westfield|iowa|23165,36838
+baskerville|virginia|28257,39031
+browning|illinois|24897,37811
+inman|nebraska|22631,36979
+perkinsville|vermont|29857,36603
+rangeley|maine|30377,35986
+whitewater|missouri|25057,38840
+divide|colorado|20790,38239
+grand marsh|wisconsin|25082,36406
+mead|oklahoma|23192,39947
+new edinburg|arkansas|24378,40028
+salesville|ohio|27406,37868
+byron|maine|30380,36081
+cross anchor|south carolina|27262,39731
+ramah|colorado|21065,38174
+shelocta|pennsylvania|27972,37619
+yucca|arizona|18292,39653
+black hawk|colorado|20696,37931
+los ojos|new mexico|20397,39017
+wann|oklahoma|23388,38952
+climax springs|missouri|24153,38536
+guys mills|pennsylvania|27784,37260
+smoaks|south carolina|27552,40250
+eagle|michigan|26448,36818
+mineral|california|16224,37732
+woodland|mississippi|25263,40021
+galesburg|kansas|23512,38758
+brice|ohio|26991,37888
+louisburg|missouri|24128,38658
+oakvale|west virginia|27510,38806
+ratliff city|oklahoma|22914,39796
+tensed|idaho|17522,35107
+wesley|maine|31205,35991
+bascom|florida|26356,40958
+eagles mere|pennsylvania|28727,37341
+higden|arkansas|24388,39415
+fenwick|west virginia|27616,38492
+moffat|colorado|20581,38573
+volcano|california|16491,38416
+fairfield|kentucky|26282,38596
+floyd|new mexico|21228,39875
+laporte|minnesota|23679,35085
+loma mar|california|16025,38829
+smithville|oklahoma|23710,39790
+seven springs|north carolina|28376,39533
+crook|colorado|21444,37544
+todd mission|texas|23380,41174
+colon|nebraska|23165,37383
+greensboro|vermont|29918,36138
+paradise valley|nevada|17352,37310
+plato|missouri|24382,38747
+mt union|iowa|24614,37471
+pawleys island|south carolina|28022,40136
+smithfield|kentucky|26318,38436
+friendsville|pennsylvania|28876,37153
+campo|colorado|21506,38886
+florissant|colorado|20753,38237
+hartsburg|missouri|24359,38327
+henry|nebraska|21098,37122
+norwich|ohio|27280,37863
+viking|minnesota|23221,34671
+alder|montana|18859,35845
+interior|south dakota|21671,36467
+dazey|north dakota|22722,35095
+wheaton|kansas|23244,38038
+guffey|colorado|20689,38307
+kinsman|illinois|25397,37423
+solway|minnesota|23575,34960
+stout|ohio|26839,38338
+goodrich|north dakota|22187,34978
+luzerne|iowa|24394,37160
+nicasio|california|15917,38551
+nogal|new mexico|20637,40095
+wilburton number two|pennsylvania|28787,37559
+lonsdale|arkansas|24220,39764
+carpenter|wyoming|21009,37476
+saulsbury|tennessee|25253,39594
+sharon|north dakota|22807,34928
+amagon|arkansas|24692,39419
+auburn|west virginia|27540,38184
+bradley|california|16444,39315
+brumley|missouri|24309,38542
+cedar|michigan|26168,36032
+centrahoma|oklahoma|23237,39742
+lumber bridge|north carolina|28035,39648
+mcfall|missouri|23827,37818
+round top|texas|23140,41237
+white bird|idaho|17694,35671
+stockton|maryland|29052,38553
+ward|south carolina|27297,39994
+la jose|pennsylvania|28145,37553
+needham|alabama|25462,40613
+pelzer|south carolina|27096,39731
+sweetwater|oklahoma|22247,39466
+altoona|florida|27320,41588
+como|north carolina|28608,39096
+herrings|new york|28985,36353
+sheridan lake|colorado|21586,38408
+cottage grove|tennessee|25422,39138
+hope|idaho|17692,34658
+idalia|colorado|21585,37965
+pinehill|new mexico|19886,39610
+bruceton mills|west virginia|27877,37981
+california|kentucky|26593,38247
+duffield|virginia|27001,39021
+gramling|south carolina|27185,39584
+oldtown|maryland|28163,38024
+tarrytown|georgia|27067,40505
+yale|illinois|25549,38175
+guilford|missouri|23684,37796
+pollock|missouri|24143,37727
+otway|ohio|26892,38266
+hendrix|oklahoma|23221,40023
+lemoyne|nebraska|21719,37392
+mapleton|kansas|23643,38568
+east montpelier|vermont|29865,36257
+florence|indiana|26410,38295
+union grove|alabama|25986,39812
+bartlett|kansas|23553,38904
+rickreall|oregon|15770,36000
+gardner|north dakota|23064,35113
+johnsonville|illinois|25406,38388
+cope|south carolina|27498,40155
+ralston|iowa|23713,37106
+aredale|iowa|24165,36808
+ethelsville|alabama|25495,40142
+williford|arkansas|24623,39182
+maybell|colorado|19976,37669
+scott|arkansas|24418,39713
+smithville|arkansas|24638,39241
+hartly|delaware|28969,38158
+aldie|virginia|28433,38227
+dana|iowa|23822,37081
+plano|iowa|24154,37582
+powhatan|arkansas|24689,39240
+barnard|kansas|22766,38150
+oakwood|oklahoma|22582,39292
+clio|california|16505,37951
+talking rock|georgia|26526,39776
+fruitdale|south dakota|21195,36102
+tonopah|arizona|18629,40116
+oxbow|maine|30975,35408
+swanton|maryland|27991,38053
+wallace|kansas|21780,38250
+ohiopyle|pennsylvania|27919,37904
+thayer|iowa|23875,37482
+youngsville|new mexico|20401,39204
+weston|colorado|20875,38877
+datil|new mexico|20043,39898
+placerville|idaho|17792,36384
+laconia|indiana|26087,38562
+excello|missouri|24312,37990
+cotopaxi|colorado|20642,38442
+harwood|missouri|23846,38588
+hillsdale|wyoming|20978,37414
+jenkinsville|south carolina|27420,39857
+smyrna|south carolina|27387,39595
+hawk springs|wyoming|21038,37202
+foster|kentucky|26608,38290
+surprise|nebraska|22969,37453
+fence lake|new mexico|19812,39727
+lowman|idaho|17883,36330
+mt lemmon|arizona|19233,40465
+concho|arizona|19554,39787
+clam lake|wisconsin|24749,35511
+hillman|minnesota|23918,35575
+port tobacco|maryland|28606,38391
+macomb|oklahoma|23053,39560
+yellow pine|idaho|17918,35986
+shoshone|california|17702,39278
+antler|north dakota|21866,34355
+dalton|missouri|24169,38075
+gascoyne|north dakota|21367,35529
+wolcott|colorado|20367,37965
+weeki wachee|florida|27063,41730
+lake buena vista|florida|27350,41769
+posey|california|17033,39336
+accord|massachusetts|30310,37056
+achilles|virginia|28767,38825
+adams run|south carolina|27681,40372
+ada|michigan|26253,36762
+adger|alabama|25807,40155
+adkins|texas|22712,41452
+adna|washington|15816,35323
+afton|tennessee|27017,39202
+afton|texas|21995,40026
+afton|virginia|28100,38561
+agate|colorado|21127,38052
+alexander|north carolina|27050,39371
+alkol|west virginia|27243,38515
+allenton|michigan|26960,36775
+allouez|michigan|25442,35055
+almo|kentucky|25478,39029
+alpha|ohio|26660,37962
+alpine|alabama|26045,40164
+alpine|tennessee|26329,39133
+alplaus|new york|29472,36800
+alta loma|california|17334,39906
+alton bay|new hampshire|30213,36566
+alton|virginia|28055,39071
+alto|michigan|26283,36799
+alto|new mexico|20644,40148
+alvaton|kentucky|26013,38967
+alverton|pennsylvania|27892,37807
+alviso|california|16118,38774
+amargosa valley|nevada|17667,39047
+amelia island|florida|27373,41061
+amissville|virginia|28335,38335
+amston|connecticut|29905,37261
+anaheim hills|california|17284,39999
+anchorville|michigan|27031,36862
+andover|connecticut|29897,37220
+andreas|pennsylvania|28947,37584
+angelus oaks|california|17505,39898
+annapolis junction|maryland|28670,38174
+anthony|florida|27191,41485
+antioch|tennessee|25924,39248
+apple springs|texas|23620,40863
+appleton|new york|28153,36620
+ararat|north carolina|27622,39129
+ararat|virginia|27636,39062
+arbor vitae|wisconsin|25093,35608
+arden|north carolina|27079,39451
+arleta|california|17102,39866
+arlington|new jersey|29406,37574
+aroda|virginia|28269,38458
+arrington|tennessee|25914,39314
+arthurdale|west virginia|27829,38040
+art|texas|22469,41020
+arvonia|virginia|28239,38684
+asbury|west virginia|27622,38636
+ashford|connecticut|29966,37169
+ashley falls|massachusetts|29629,37101
+ashton|maryland|28608,38165
+ash|north carolina|28187,39924
+aston|pennsylvania|29042,37903
+atascosa|texas|22574,41492
+atlanta|new york|28480,36914
+atwood|california|17269,39992
+auburn|ohio|26472,38078
+augusta|new jersey|29242,37445
+auke bay|alaska|12595,29917
+austin|colorado|20014,38296
+austin|kentucky|26106,38984
+ava|new york|29034,36585
+avondale|west virginia|27282,38779
+axtell|texas|23064,40721
+aydlett|north carolina|28915,39156
+aylett|virginia|28582,38648
+bacona|oregon|15799,35665
+bagdad|kentucky|26373,38480
+bahama|north carolina|28090,39212
+bakers mills|new york|29438,36510
+baker|florida|25922,41001
+baldwin place|new york|29511,37364
+baldwin|maryland|28758,38040
+balko|oklahoma|22032,39051
+ballard|west virginia|27561,38757
+balsam|north carolina|26921,39465
+bankston|alabama|25647,40057
+banner|kentucky|27027,38714
+banner|wyoming|20315,36129
+banta|california|16286,38659
+barboursville|virginia|28255,38513
+barnesville|pennsylvania|28880,37561
+barren springs|virginia|27555,38955
+bartonsville|pennsylvania|29089,37491
+barto|pennsylvania|28997,37716
+bass river|massachusetts|30499,37251
+batson|texas|23720,41177
+battery park|virginia|28729,38924
+baxter|kentucky|26853,38972
+bayview|idaho|17622,34770
+bazetta|ohio|27561,37371
+beacon falls|connecticut|29705,37329
+bear creek|north carolina|27949,39400
+beaufort|missouri|24670,38424
+beaverdam|virginia|28429,38594
+bee branch|arkansas|24335,39456
+beech bluff|tennessee|25380,39407
+beech island|south carolina|27253,40138
+beechgrove|tennessee|26044,39396
+bee|virginia|27174,38883
+belcamp|maryland|28824,38050
+belden|mississippi|25337,39843
+belews creek|north carolina|27758,39184
+belgrade lakes|maine|30587,36158
+belgrade|missouri|24764,38648
+belleview|missouri|24794,38683
+belleville|west virginia|27296,38173
+bellvue|colorado|20786,37630
+belvidere|north carolina|28740,39176
+belvidere|tennessee|26059,39566
+bemiss|georgia|26877,40957
+ben franklin|texas|23398,40122
+ben wheeler|texas|23416,40463
+bens run|west virginia|27470,38051
+bent mountain|virginia|27745,38874
+bentley|louisiana|24309,40768
+berlin center|ohio|27515,37484
+berlin|connecticut|29793,37263
+berlin|vermont|29840,36281
+berrien center|michigan|26034,37138
+berryton|kansas|23436,38239
+berwick|illinois|24850,37566
+bethany|connecticut|29723,37337
+bethlehem|connecticut|29664,37256
+bethlehem|kentucky|26370,38431
+beulah|colorado|20837,38546
+beverly|washington|16685,35239
+bidwell|ohio|27139,38247
+big canoe|georgia|26586,39793
+big prairie|ohio|27196,37615
+bismarck|arkansas|24119,39841
+bitely|michigan|26150,36459
+blachly|oregon|15685,36287
+black creek|georgia|27364,40555
+black creek|new york|28270,37018
+black river|michigan|26860,36044
+blacklick|ohio|26997,37860
+blackstock|south carolina|27458,39759
+blackwell|missouri|24827,38557
+blakeslee|pennsylvania|29002,37458
+bledsoe|kentucky|26843,38950
+bloomfield township|michigan|26868,36906
+bloomfield|michigan|26880,36920
+blooming grove|pennsylvania|28627,37932
+bloomingdale|new york|29420,36204
+blue creek|ohio|26853,38297
+blue jay|california|17442,39864
+blue river|oregon|16016,36302
+bluemont|virginia|28379,38178
+bluff dale|texas|22772,40494
+bluffton|arkansas|24000,39642
+boaz|kentucky|25379,38963
+boggstown|indiana|26134,38016
+boiceville|new york|29371,37120
+bois d arc|missouri|24026,38834
+boles|arkansas|23875,39684
+bolingbroke|georgia|26721,40297
+bolton|connecticut|29880,37208
+bon aqua|tennessee|25743,39285
+bon secour|alabama|25631,41156
+bonaire|georgia|26779,40431
+boncarbo|colorado|20918,38848
+bonnerdale|arkansas|24061,39818
+bonner|montana|18371,35224
+booktown|ohio|26914,37349
+boring|oregon|16007,35803
+boring|tennessee|27106,39111
+boston|virginia|28297,38381
+botsford|connecticut|29651,37357
+bouckville|new york|29014,36787
+bowling green|indiana|25830,38081
+bowman|california|16376,38239
+bow|new hampshire|30125,36695
+bow|washington|16000,34527
+box springs|georgia|26483,40434
+boyds|maryland|28524,38152
+boyers|pennsylvania|27806,37453
+boynton|pennsylvania|28037,37942
+bozrah|connecticut|29945,37279
+brackney|pennsylvania|28909,37126
+bradford|massachusetts|30257,36832
+bradyville|tennessee|26065,39358
+brandamore|pennsylvania|28939,37838
+brant rock|massachusetts|30377,37089
+brantwood|wisconsin|24968,35750
+brant|michigan|26603,36646
+breezewood|pennsylvania|28267,37858
+breezy point|new york|29465,37655
+bremo bluff|virginia|28251,38674
+briarfield|alabama|26034,40140
+briceville|tennessee|26615,39207
+brierfield|alabama|25859,40267
+brighton|missouri|24070,38763
+brighton|utah|19005,37638
+bristolville|ohio|27536,37350
+bristol|colorado|21580,38530
+broad run|virginia|28413,38281
+brockport|pennsylvania|28131,37397
+brock|texas|22794,40387
+brogue|pennsylvania|28755,37904
+bronston|kentucky|26494,38928
+brookfield|connecticut|29608,37314
+brooklyn|pennsylvania|28943,37215
+brookston|texas|23417,40073
+browns summit|north carolina|27857,39195
+brownsboro|alabama|25988,39695
+brownsville|vermont|29869,36566
+bruceville|texas|22990,40831
+brunswick|new york|29566,36845
+brunswick|tennessee|25064,39519
+brush creek|tennessee|26103,39228
+brush valley|pennsylvania|28037,37663
+bryceville|florida|27239,41134
+buchanan|tennessee|25498,39118
+buckingham|iowa|24320,37023
+buckingham|pennsylvania|29150,37740
+buffalo junction|virginia|28158,39060
+buffalo valley|tennessee|26170,39220
+bumpass|virginia|28406,38586
+bunker hill|west virginia|28318,38098
+burgess|virginia|28792,38614
+burghill|ohio|27620,37360
+burkett|texas|22437,40611
+burlington flats|new york|29116,36841
+burlington|connecticut|29732,37208
+burneyville|oklahoma|22975,39978
+burnt hills|new york|29474,36779
+burt|new york|28135,36624
+bushkill|pennsylvania|29166,37458
+bush|louisiana|25028,41062
+butler|tennessee|27213,39147
+cabin creek|west virginia|27367,38504
+cabins|west virginia|27999,38218
+cabot|pennsylvania|27843,37579
+caddo gap|arkansas|23995,39812
+cadet|missouri|24809,38577
+caliente|california|17048,39511
+callao|virginia|28733,38584
+callaway|virginia|27764,38919
+camby|indiana|26023,37980
+camp connell|california|16589,38464
+camp pendleton|california|17376,40161
+campbell hall|new york|29371,37324
+campton|new hampshire|30102,36416
+canby|washington|17216,34969
+candler|florida|27231,41554
+candler|north carolina|27030,39427
+cane ridge|tennessee|25932,39261
+canton|connecticut|29752,37187
+canvas|west virginia|27563,38478
+cape elizabeth|maine|30500,36530
+cape fair|missouri|24025,39017
+capistrano beach|california|17313,40126
+capshaw|alabama|25891,39687
+cardiff by the sea|california|17422,40273
+cardiff|maryland|28853,37993
+careywood|idaho|17599,34747
+carlton|washington|16634,34658
+carson|virginia|28501,38911
+cartersville|virginia|28309,38690
+cascade|colorado|20841,38255
+cascilla|mississippi|24999,39995
+casco|michigan|27036,36839
+cashion|arizona|18806,40135
+cassadaga|florida|27434,41587
+cassatt|south carolina|27657,39824
+casscoe|arkansas|24632,39770
+castro|california|15990,38658
+cataula|georgia|26425,40394
+cataumet|massachusetts|30383,37246
+catawba|virginia|27747,38790
+catawissa|missouri|24783,38423
+catharpin|virginia|28452,38270
+caulfield|missouri|24415,39057
+cayuga|texas|23340,40623
+cayuga|wisconsin|24810,35478
+cayuta|new york|28695,37016
+cebolla|new mexico|20420,39083
+cecil|pennsylvania|27730,37738
+cedar creek|texas|22916,41230
+cedar glen|california|17454,39862
+cedar grove|north carolina|28009,39211
+cedar grove|tennessee|25390,39331
+cedar lake|michigan|26396,36590
+cedarpines park|california|17409,39863
+cedarville|michigan|26566,35577
+cedar|minnesota|24087,35847
+center barnstead|new hampshire|30206,36616
+center conway|new hampshire|30261,36364
+center hill|arkansas|24849,39248
+center point|texas|22490,41275
+center tuftonboro|new hampshire|30209,36495
+centerville|idaho|17808,36396
+central village|connecticut|30026,37225
+chadds ford|pennsylvania|29002,37904
+chalfant valley|california|17121,38738
+champions gate|florida|27328,41810
+championsgate|florida|27328,41810
+chana|illinois|25217,37129
+chancellor|alabama|26145,40876
+chandler|utah|18924,37521
+chaplin|connecticut|29965,37198
+chapmansboro|tennessee|25794,39161
+chappell hill|texas|23262,41212
+charm|ohio|27282,37673
+chatfield|texas|23220,40530
+chattaroy|washington|17401,34807
+chenango forks|new york|28931,37033
+cherokee|texas|22581,40941
+cherry valley|massachusetts|30035,37031
+cherryville|missouri|24645,38625
+chesterfield|michigan|26988,36873
+chesterfield|new jersey|29267,37816
+chester|connecticut|29875,37344
+chestnutridge|missouri|24097,38980
+cheyney|pennsylvania|29020,37883
+chimacum|washington|15897,34757
+china spring|texas|22971,40724
+chincoteague island|virginia|29066,38598
+chinquapin|north carolina|28384,39667
+christmas valley|oregon|16490,36655
+chugiak|alaska|8477,28252
+cinebar|washington|15963,35333
+clarklake|michigan|26571,37076
+clarkridge|arkansas|24347,39104
+clarksboro|new jersey|29105,37930
+clarksburg|pennsylvania|27949,37664
+clarksville|florida|26337,41117
+clarksville|maryland|28627,38144
+clarksville|new york|29454,36905
+clark|colorado|20300,37601
+clark|wyoming|19680,36012
+claverack|new york|29518,37037
+clear creek|west virginia|27404,38602
+clear lake|texas|23196,40254
+clearfield|kentucky|26825,38516
+clearville|pennsylvania|28227,37888
+clearwater beach|florida|26992,41900
+clearwater|idaho|17808,35567
+cleveland|south carolina|27076,39585
+cliffwood|new jersey|29378,37699
+climax|new york|29486,36985
+climax|north carolina|27856,39298
+clintonville|west virginia|27611,38610
+cloudland|georgia|26251,39773
+clyde|michigan|26773,36866
+clyo|georgia|27426,40450
+cobalt|connecticut|29846,37285
+cobbs creek|virginia|28779,38747
+cobb|georgia|26670,40623
+cochise|arizona|19466,40572
+cocolalla|idaho|17606,34717
+coden|alabama|25489,41134
+cogan station|pennsylvania|28589,37375
+coker creek|tennessee|26587,39520
+colbert|washington|17405,34833
+colden|new york|28143,36880
+cole city|georgia|26231,39626
+coleman|oklahoma|23217,39856
+colfax|north carolina|27774,39230
+colgate|wisconsin|25498,36671
+college grove|tennessee|25924,39341
+collettsville|north carolina|27313,39294
+colliers|west virginia|27627,37724
+cologne|texas|23005,41670
+colora|maryland|28862,37977
+columbia station|ohio|27237,37377
+columbia|connecticut|29916,37233
+columbus|michigan|27038,36790
+comins|michigan|26652,36049
+commerce|michigan|26808,36900
+como|colorado|20585,38105
+comstock|michigan|26246,37014
+comstock|texas|21896,41359
+concan|texas|22302,41419
+concord|ohio|26644,38210
+conifer|colorado|20749,38031
+conover|ohio|26654,37809
+conover|wisconsin|25206,35554
+conowingo|maryland|28845,37974
+constable|new york|29362,36000
+cookson|oklahoma|23633,39368
+cooksville|maryland|28605,38103
+coolin|idaho|17542,34561
+copake falls|new york|29576,37077
+copper hill|virginia|27740,38895
+coral|michigan|26277,36607
+corapeake|north carolina|28729,39084
+corbett|oregon|16030,35763
+cordesville|south carolina|27810,40236
+cord|arkansas|24627,39333
+cornettsville|kentucky|26923,38876
+cornish city|new hampshire|29903,36567
+corolla|north carolina|28935,39137
+corona del mar|california|17257,40081
+corryton|tennessee|26727,39216
+cortaro|arizona|19142,40492
+cory|indiana|25776,38081
+cosby|tennessee|26876,39331
+cottekill|new york|29416,37177
+cottondale|alabama|25708,40217
+cougar|washington|16028,35556
+counce|tennessee|25480,39595
+council|north carolina|28203,39805
+coventry|connecticut|29907,37203
+covington|pennsylvania|28590,37217
+cox creek|kentucky|26257,38609
+coxs creek|kentucky|26257,38609
+coyote|california|16183,38848
+craftsbury common|vermont|29894,36108
+cranberry|pennsylvania|27858,37364
+crane hill|alabama|25816,39915
+craryville|new york|29560,37056
+crawley|west virginia|27597,38596
+cream ridge|new jersey|29299,37809
+crescent|oregon|16196,36569
+creston|north carolina|27327,39121
+crisp|michigan|26089,36788
+cromona|kentucky|27029,38858
+crooked river ranch|oregon|16323,36197
+cropwell|alabama|26036,40096
+cross junction|virginia|28252,38103
+crumpton|maryland|28911,38131
+crystal beach|texas|23711,41431
+crystal|michigan|26413,36645
+cuchara|colorado|20805,38791
+cuddy|pennsylvania|27733,37731
+culleoka|tennessee|25838,39447
+cumberland foreside|maine|30501,36451
+cumberland furnace|tennessee|25733,39176
+cummings|north dakota|23033,34962
+cunningham|tennessee|25726,39133
+curran|michigan|26720,36084
+curtis|michigan|26182,35494
+curtis|washington|15803,35340
+cushing|wisconsin|24264,35747
+custer park|illinois|25519,37402
+custer|kentucky|26040,38665
+custer|wisconsin|25159,36164
+cutler|ohio|27281,38091
+cyclone|west virginia|27309,38667
+dahinda|illinois|24970,37520
+dale|texas|22899,41281
+damascus|pennsylvania|29148,37232
+dameron|maryland|28786,38519
+danielsville|pennsylvania|29020,37568
+dartmouth|massachusetts|30276,37281
+davisburg|michigan|26794,36839
+davisville|west virginia|27362,38146
+dayton|maryland|28615,38132
+dayville|connecticut|30031,37179
+deep gap|north carolina|27358,39187
+deep river|connecticut|29879,37350
+deep run|north carolina|28416,39560
+deer harbor|washington|15833,34502
+deer lodge|tennessee|26456,39199
+del haven|new jersey|29189,38201
+del rio|tennessee|26937,39296
+delaplane|virginia|28355,38248
+delran|new jersey|29174,37844
+dennisville|new jersey|29215,38149
+depauw|indiana|26051,38454
+derby|new york|28062,36866
+desha|arkansas|24533,39359
+devault|pennsylvania|29018,37831
+dewey|arizona|18822,39769
+dewey|illinois|25477,37742
+dewittville|new york|27932,37032
+dexter|oregon|15883,36394
+diamond point|new york|29531,36562
+diamond|ohio|27494,37456
+diana|texas|23680,40376
+dingmans ferry|pennsylvania|29202,37411
+disputanta|virginia|28548,38880
+dittmer|missouri|24809,38454
+dixon springs|tennessee|26097,39145
+dobbin|texas|23396,41140
+dora|missouri|24384,39000
+dorchester center|massachusetts|30258,37012
+dorchester|south carolina|27668,40234
+dorena|oregon|15872,36470
+dorr|michigan|26188,36849
+dorset|ohio|27592,37241
+doswell|virginia|28482,38622
+douglass|texas|23644,40718
+dowling park|florida|26879,41179
+drake|colorado|20739,37701
+drasco|arkansas|24459,39395
+drayton|south carolina|27248,39621
+dresden|maine|30632,36320
+drummonds|tennessee|25025,39452
+drums|pennsylvania|28890,37486
+dry fork|virginia|27945,39008
+duck creek village|utah|18705,38740
+dudley|north carolina|28323,39519
+duette|florida|27188,42021
+duff|tennessee|26648,39115
+dugspur|virginia|27608,38986
+dulzura|california|17561,40398
+dunbarton|new hampshire|30107,36706
+dunmore|west virginia|27811,38446
+dunnsville|virginia|28661,38623
+dunnville|kentucky|26386,38853
+durham|maine|30521,36369
+dusty|washington|17319,35250
+eads|tennessee|25097,39540
+eagle bay|new york|29218,36451
+eagle creek|oregon|16011,35832
+early branch|south carolina|27520,40364
+earlysville|virginia|28201,38517
+east baldwin|maine|30367,36438
+east berlin|connecticut|29802,37264
+east berne|new york|29424,36890
+east boothbay|maine|30670,36414
+east chatham|new york|29577,36968
+east claridon|ohio|27468,37296
+east corinth|vermont|29938,36337
+east derry|new hampshire|30197,36785
+east dorset|vermont|29720,36654
+east durham|new york|29418,36982
+east freetown|massachusetts|30289,37206
+east granby|connecticut|29798,37144
+east hampstead|new hampshire|30238,36786
+east hartland|connecticut|29749,37122
+east leroy|michigan|26328,37060
+east lyme|connecticut|29940,37356
+east olympia|washington|15879,35186
+east point|kentucky|27003,38662
+east taunton|massachusetts|30270,37165
+east wakefield|new hampshire|30276,36510
+east wallingford|vermont|29757,36574
+east wareham|massachusetts|30368,37212
+east waterboro|maine|30367,36527
+east weymouth|massachusetts|30300,37042
+east windsor hill|connecticut|29832,37174
+east windsor|new jersey|29294,37761
+east worcester|new york|29258,36888
+eastern|kentucky|26998,38743
+eastford|connecticut|29978,37158
+eastsound|washington|15860,34470
+eastview|kentucky|26096,38717
+eaton|new york|28997,36802
+eau galle|wisconsin|24441,36093
+eckert|colorado|20010,38274
+eddy|texas|22985,40840
+edelstein|illinois|25103,37514
+edgarton|west virginia|27183,38724
+edgemont|arkansas|24390,39405
+edgemoor|south carolina|27497,39676
+edinburg|pennsylvania|27656,37487
+edisto island|south carolina|27700,40425
+edwards|california|17240,39635
+edwards|illinois|25071,37586
+edwards|missouri|24120,38525
+edward|north carolina|28646,39500
+effingham|south carolina|27846,39927
+egg harbor|new jersey|29277,38079
+eggleston|virginia|27606,38823
+eight mile|alabama|25520,41012
+el dorado|california|16431,38331
+el prado|new mexico|20674,39120
+eldora|new jersey|29193,38141
+eldred|new york|29199,37298
+elk creek|virginia|27451,39020
+elkhorn|west virginia|27386,38789
+elkland|missouri|24158,38768
+elkton|florida|27382,41327
+elk|washington|17423,34755
+ellabell|georgia|27365,40569
+ellenwood|georgia|26587,40077
+ellerslie|georgia|26444,40402
+ellington|new york|28026,37041
+elliottsburg|pennsylvania|28531,37716
+elliott|north carolina|28274,39615
+elm grove|louisiana|24013,40495
+elma|new york|28155,36801
+elmore|vermont|29854,36151
+elora|tennessee|26012,39605
+embudo|new mexico|20566,39197
+emerald hills|california|17477,40374
+emmalena|kentucky|26924,38806
+empire|alabama|25830,40011
+ennice|north carolina|27501,39078
+enterprise|florida|27426,41618
+eola|illinois|25488,37205
+eola|texas|22197,40806
+equality|alabama|26083,40359
+equinunk|pennsylvania|29105,37175
+erie|michigan|26807,37199
+ernul|north carolina|28589,39524
+escobosa|new mexico|20475,39635
+essex|connecticut|29891,37362
+essex|new york|29624,36242
+essington|pennsylvania|29084,37908
+ethel|louisiana|24686,41003
+ethel|washington|15905,35362
+etiwanda|california|17355,39905
+etlan|virginia|28260,38387
+etna|new hampshire|29938,36480
+etoile|texas|23768,40810
+etters|pennsylvania|28661,37803
+eucha|oklahoma|23644,39134
+eula|texas|22344,40497
+eure|north carolina|28652,39121
+evansville|arkansas|23751,39339
+evans|washington|17215,34463
+evans|west virginia|27283,38282
+evington|virginia|27975,38842
+ewell|maryland|28880,38574
+exeter|maine|30793,35978
+fair haven|michigan|27041,36866
+fairbanks|indiana|25688,38139
+fairdale|west virginia|27399,38650
+fairfax|vermont|29720,36104
+fairfield|virginia|27975,38615
+falcon|colorado|20942,38242
+fall creek|oregon|15883,36378
+falls|pennsylvania|28931,37322
+farmdale|ohio|27609,37331
+farmington|new york|28519,36733
+farner|tennessee|26579,39557
+farnham|virginia|28715,38613
+farnsworth|texas|21954,39158
+feasterville trevose|pennsylvania|29170,37803
+feeding hills|massachusetts|29811,37096
+fentress|texas|22840,41336
+ferguson|north carolina|27398,39239
+feura bush|new york|29478,36905
+figsboro|virginia|27817,38997
+finksburg|maryland|28642,38041
+fischer|texas|22704,41265
+fishers|new york|28482,36742
+fisherville|kentucky|26260,38506
+fisty|kentucky|26916,38807
+flag pond|tennessee|27067,39263
+flaherty|kentucky|26093,38630
+flanders|new jersey|29251,37549
+flat gap|kentucky|26976,38596
+flatgap|kentucky|26976,38596
+fleetwood|north carolina|27357,39163
+fleming|ohio|27330,38078
+flinton|pennsylvania|28189,37597
+flintstone|georgia|26293,39630
+flint|texas|23514,40542
+florahome|florida|27255,41343
+florence|massachusetts|29813,36996
+florence|vermont|29705,36471
+floyds knobs|indiana|26146,38458
+flushing|new york|29495,37579
+fogelsville|pennsylvania|28991,37646
+fombell|pennsylvania|27722,37563
+ford|washington|17276,34800
+forest falls|california|17522,39917
+forest hill|maryland|28781,38008
+forest knolls|california|15920,38568
+forestport|new york|29109,36576
+forestville|connecticut|29744,37242
+fork union|virginia|28260,38656
+forkston|pennsylvania|28854,37297
+fork|south carolina|27979,39850
+fortescue|new jersey|29119,38133
+fortson|georgia|26406,40410
+foster|oregon|15924,36203
+foster|west virginia|27283,38539
+fountain town|indiana|26171,37968
+fountaintown|indiana|26171,37968
+fountainville|pennsylvania|29125,37734
+fountain|florida|26272,41104
+foxboro|wisconsin|24364,35376
+frametown|west virginia|27539,38347
+frankford|west virginia|27671,38599
+franklin springs|new york|29058,36731
+franklinville|new jersey|29146,37996
+frazer|pennsylvania|29012,37846
+fraziers bottom|west virginia|27225,38371
+frederick|pennsylvania|29020,37748
+frederic|michigan|26457,36059
+freedom|new york|28241,36940
+freehold|new york|29431,36987
+freeland|maryland|28699,37965
+french creek|west virginia|27695,38259
+frisco|oklahoma|23173,39729
+fruitland park|mississippi|25230,40962
+ft blackmore|virginia|27059,39001
+ft defiance|virginia|28063,38488
+ft gordon|georgia|27177,40140
+ft klamath|oregon|16112,36857
+ft mc coy|florida|27231,41461
+ft mccoy|florida|27231,41461
+ft mitchell|alabama|26383,40497
+ft ogden|florida|27235,42179
+ft polk|louisiana|24110,40920
+ft richardson|alaska|8420,28329
+furlong|pennsylvania|29144,37750
+galata|montana|19069,34563
+gales creek|oregon|15774,35741
+galivants ferry|south carolina|27987,39928
+galloway|new jersey|29312,38043
+galloway|ohio|26899,37889
+galvin|washington|15826,35277
+gamaliel|arkansas|24380,39111
+gansevoort|new york|29541,36670
+gap mills|west virginia|27664,38727
+garden valley|california|16428,38270
+garnerville|new york|29446,37418
+garnet valley|pennsylvania|29042,37918
+garrett|kentucky|26991,38756
+garrison|new york|29460,37351
+gates|north carolina|28675,39095
+gateway|colorado|19729,38331
+gatewood|missouri|24697,39070
+gavilan hills|california|17397,40019
+geeseytown|pennsylvania|28237,37695
+geigertown|pennsylvania|28934,37784
+geismar|louisiana|24720,41187
+georgetown|florida|27323,41452
+georgetown|maine|30626,36437
+georgetown|massachusetts|30280,36849
+georgetown|tennessee|26404,39512
+georgia|vermont|29690,36079
+germansville|pennsylvania|28970,37602
+gerrardstown|west virginia|28307,38085
+getzville|new york|28120,36736
+gibbon glade|pennsylvania|27890,37952
+gile|wisconsin|24937,35404
+gillette|new jersey|29315,37612
+gillett|pennsylvania|28668,37140
+gilmanton iron works|new hampshire|30195,36586
+glade hill|virginia|27844,38927
+glade park|colorado|19794,38220
+glade valley|north carolina|27486,39106
+gladwyne|pennsylvania|29089,37843
+gladys|virginia|28035,38866
+gleason|wisconsin|25140,35851
+glen arm|maryland|28752,38055
+glen flora|texas|23280,41466
+glen mills|pennsylvania|29030,37887
+glen park|indiana|25740,37292
+glendale springs|north carolina|27394,39150
+gleneden beach|oregon|15546,36019
+glenelg|maryland|28613,38123
+glenfield|new york|29055,36474
+glenford|new york|29409,37121
+glenmont|new york|29508,36895
+glenmoore|pennsylvania|28952,37826
+glennie|michigan|26743,36144
+glenoma|washington|16067,35369
+glenville|pennsylvania|28662,37946
+glenwood|florida|27402,41549
+glenwood|new jersey|29308,37400
+glenwood|new york|28151,36889
+glenwood|washington|16308,35569
+glen|new hampshire|30227,36319
+gloucester|virginia|28743,38779
+glymphville|south carolina|27383,39814
+glynn|louisiana|24624,41056
+gold hill|north carolina|27684,39432
+goldvein|virginia|28429,38414
+goode|virginia|27947,38798
+goodson|missouri|24097,38678
+goodspring|tennessee|25805,39561
+goodview|virginia|27854,38848
+gordonville|texas|23096,40015
+gore|virginia|28241,38123
+goshen|connecticut|29660,37185
+gould city|michigan|26195,35538
+gowen|michigan|26305,36649
+grady|alabama|26055,40611
+grafton|vermont|29832,36680
+grahamsville|new york|29292,37178
+granada hills|california|17077,39858
+granby|connecticut|29781,37139
+grand island|florida|27298,41614
+grand junction|michigan|26091,36970
+grand marais|michigan|26115,35306
+grandy|north carolina|28922,39185
+granite canon|wyoming|20789,37456
+grantham|pennsylvania|28612,37801
+grantville|pennsylvania|28709,37721
+grant|florida|27632,41915
+grassy creek|north carolina|27392,39071
+grattan|michigan|26283,36713
+graytown|ohio|26872,37292
+gray|kentucky|26664,38943
+gray|pennsylvania|28030,37809
+great lakes|illinois|25597,37006
+great mills|maryland|28751,38489
+green bay|virginia|28246,38876
+green harbor|massachusetts|30375,37093
+green mountain|north carolina|27150,39271
+green pond|south carolina|27607,40369
+green sea|south carolina|28062,39905
+greenacres|washington|17454,34899
+greenbank|washington|15952,34721
+greenbrae|california|15965,38591
+greenfield center|new york|29487,36696
+greentown|pennsylvania|29082,37374
+greenville|wisconsin|25407,36246
+greenwell springs|louisiana|24724,41071
+greenwood|texas|22924,40154
+gregory|arkansas|24627,39557
+gregory|michigan|26643,36950
+groveland|new york|28397,36872
+grover|missouri|24823,38369
+gualala|california|15687,38302
+guatay|california|17623,40330
+guilderland|new york|29469,36857
+guild|tennessee|26239,39600
+guilford|indiana|26413,38158
+guilford|vermont|29840,36814
+gum spring|virginia|28362,38652
+haddam|connecticut|29858,37316
+haddock|georgia|26825,40269
+haddon|new jersey|29140,37895
+hadley|pennsylvania|27713,37340
+hagerhill|kentucky|27002,38648
+haines falls|new york|29417,37048
+halethorpe|maryland|28700,38132
+hale|michigan|26721,36216
+halfmoon|new york|29523,36810
+hamburg|michigan|26722,36953
+hamer|south carolina|27964,39786
+hamilton|massachusetts|30321,36883
+hamilton|michigan|26109,36867
+hamilton|new jersey|29422,37783
+hampshire|tennessee|25752,39407
+hamptonville|north carolina|27567,39235
+hampton|connecticut|29985,37202
+hampton|kentucky|25452,38824
+hampton|tennessee|27174,39171
+hamshire|texas|23802,41302
+hansford|west virginia|27390,38501
+harbert|michigan|25936,37170
+harbor city|california|17139,40017
+harborcreek|pennsylvania|27791,37059
+hardyville|virginia|28786,38729
+hardy|kentucky|27154,38706
+hardy|virginia|27830,38842
+harleton|texas|23729,40387
+harmony|florida|27460,41833
+harned|kentucky|25996,38660
+harpersfield|new york|29254,36957
+harpswell|maine|30565,36431
+harpursville|new york|28993,37055
+harriet|arkansas|24300,39271
+harshaw|wisconsin|25096,35710
+hartfield|virginia|28765,38731
+hartland|michigan|26735,36875
+hartsel|colorado|20612,38210
+hartwood|virginia|28454,38431
+harwinton|connecticut|29706,37207
+harwood|maryland|28717,38266
+hattieville|arkansas|24226,39512
+haven beach|new jersey|29385,38005
+haverford|pennsylvania|29085,37853
+hayes|virginia|28749,38826
+haywood|virginia|28263,38413
+hazen|nevada|16932,38015
+hazlet|new jersey|29391,37707
+heartland|texas|23208,40382
+heaters|west virginia|27600,38303
+heber|arizona|19279,39802
+heiskell|tennessee|26652,39240
+helendale|california|17410,39696
+hellier|kentucky|27091,38823
+heltonville|indiana|26007,38244
+helton|kentucky|26836,38939
+henderson|colorado|20871,37887
+henley|missouri|24355,38451
+henrico|north carolina|28380,39084
+henrico|virginia|28162,39064
+henryville|pennsylvania|29100,37458
+hereford|arizona|19417,40793
+hesperus|colorado|19989,38823
+hewett|west virginia|27263,38586
+hewitt|new jersey|29358,37440
+hext|texas|22353,40978
+hibernia|new jersey|29308,37513
+hickman|tennessee|26128,39219
+hickory tavern|south carolina|27170,39772
+higgins lake|michigan|26450,36174
+high bridge|wisconsin|24795,35420
+highgate center|vermont|29710,35996
+highland lakes|new jersey|29314,37427
+highland|michigan|26773,36882
+higley|arizona|18966,40178
+hilham|tennessee|26266,39126
+hillister|texas|23783,41043
+hillsdale|indiana|25725,37935
+hillsdale|new york|29576,37055
+hilmar|california|16431,38781
+hiltons|virginia|27092,39043
+hinckley|ohio|27293,37405
+hines|minnesota|23713,34891
+hinton|virginia|28063,38408
+hixon|tennessee|26164,39458
+hixson|tennessee|26324,39562
+hockley|texas|23377,41249
+holden|louisiana|24814,41095
+holladay|tennessee|25515,39313
+holland|pennsylvania|29169,37795
+hollister|florida|27274,41378
+holliswood|new york|29510,37599
+hollsopple|pennsylvania|28075,37781
+hollywood|maryland|28730,38451
+holmdel|new jersey|29393,37732
+holmes|pennsylvania|29081,37893
+holtwood|pennsylvania|28798,37919
+homewood|california|16622,38187
+honoraville|alabama|25998,40658
+hope hull|alabama|26012,40521
+hope|rhode island|30122,37221
+horner|west virginia|27672,38218
+hortense|georgia|27234,40826
+horton|michigan|26523,37065
+house springs|missouri|24842,38428
+howell|new jersey|29387,37798
+hubertus|wisconsin|25494,36655
+hubert|north carolina|28543,39707
+huddleston|virginia|27924,38868
+huffman|texas|23587,41249
+hughsonville|new york|29465,37278
+hume|california|16968,38998
+hume|virginia|28333,38278
+hunlock creek|pennsylvania|28871,37417
+hunters|washington|17166,34713
+huntingdon valley|pennsylvania|29149,37813
+huntington|connecticut|29682,37383
+hurdle mills|north carolina|28042,39175
+hurlburt field|florida|25917,41121
+huron|indiana|25925,38317
+huron|tennessee|25408,39410
+husser|louisiana|24906,41039
+husum|washington|16254,35656
+hydes|maryland|28752,38044
+ickesburg|pennsylvania|28513,37692
+ida|michigan|26785,37155
+idlewild|michigan|26166,36406
+idlewylde|maryland|28725,38083
+ijamsville|maryland|28521,38089
+indian harbor beach|florida|27613,41845
+indian lake estates|florida|27395,41951
+indian lake|new york|29369,36446
+indian land|south carolina|27486,39623
+indian mound|tennessee|25641,39096
+indian orchard|massachusetts|29861,37062
+indian springs|ohio|26520,38091
+indian valley|alabama|25901,40154
+ingleside|illinois|25517,36979
+ingle|kentucky|26428,38890
+ingomar|pennsylvania|27761,37646
+inlet beach|florida|26109,41169
+intercession city|florida|27359,41810
+intervale|new hampshire|30239,36333
+ira|vermont|29705,36541
+ireland|west virginia|27650,38284
+ironia|new jersey|29271,37558
+irvington|alabama|25491,41095
+irving|new york|28024,36909
+isom|kentucky|26973,38858
+ivanhoe|texas|23293,40043
+ivoryton|connecticut|29878,37364
+jackson springs|north carolina|27882,39539
+jackson|iowa|24624,37064
+jacobsburg|ohio|27527,37871
+jamesville|new york|28869,36748
+jamison|pennsylvania|29142,37765
+jarbidge|nevada|17936,37169
+jarvisburg|north carolina|28926,39199
+jayess|mississippi|24943,40817
+jay|vermont|29879,35993
+jeddo|michigan|27060,36687
+jefferson valley|new york|29503,37368
+jeffersonton|virginia|28357,38347
+jeffersonville|pennsylvania|29063,37811
+jefferson|colorado|20611,38083
+jefferson|massachusetts|30033,36985
+jefferson|new york|29275,36941
+jenkins|missouri|23976,39000
+jeremiah|kentucky|26964,38865
+jersey|virginia|28572,38498
+jetersville|virginia|28307,38820
+joelton|tennessee|25871,39161
+johannesburg|michigan|26540,35978
+johns island|south carolina|27749,40356
+johnsburg|new york|29455,36509
+johnstown|north dakota|22925,34702
+jonesboro|texas|22812,40735
+jonesville|vermont|29740,36213
+joppa|maryland|28790,38062
+jordanville|new york|29180,36777
+jordan|arkansas|24393,39189
+joyce|washington|15629,34705
+juliette|georgia|26722,40244
+jumping branch|west virginia|27507,38693
+kathleen|georgia|26776,40446
+kearneysville|west virginia|28365,38079
+keasbey|new jersey|29360,37670
+keauhou|hawaii|6677,44458
+keavy|kentucky|26622,38922
+keene|kentucky|26488,38593
+keezletown|virginia|28111,38426
+keithville|louisiana|23934,40500
+kelso|tennessee|25981,39567
+kelton|pennsylvania|28923,37927
+kendalia|texas|22633,41267
+kendall|new york|28323,36620
+keno|oregon|16131,37074
+kents store|virginia|28298,38615
+kent|new york|28296,36620
+kewadin|michigan|26285,36001
+keymar|maryland|28545,38003
+keystone|indiana|26317,37641
+kimball|michigan|27066,36765
+kimberlin heights|tennessee|26736,39292
+kingsville|ohio|27590,37162
+kingwood|texas|23560,41239
+kinsman|ohio|27614,37329
+kintnersville|pennsylvania|29117,37655
+kirby|west virginia|28132,38152
+kirkland|arizona|18691,39807
+kirksville|indiana|25941,38202
+knife river|minnesota|24506,35193
+knoxville|maryland|28427,38101
+kodak|tennessee|26770,39277
+korona|florida|27445,41447
+kresgeville|pennsylvania|29027,37530
+kunkletown|pennsylvania|29042,37549
+kyles ford|tennessee|26932,39072
+la crescenta|california|17156,39872
+la grange|california|16538,38691
+la otto|indiana|26334,37386
+la pointe|wisconsin|24782,35262
+la salle|michigan|26819,37171
+labadie|missouri|24764,38386
+laceys spring|alabama|25943,39767
+lachine|michigan|26746,35942
+lackawaxen|pennsylvania|29171,37315
+lackey|virginia|28735,38843
+laclede|idaho|17568,34691
+lafayette|new jersey|29253,37456
+lafayette|new york|28860,36786
+lagrangeville|new york|29510,37252
+lake ariel|pennsylvania|29060,37325
+lake balboa|california|17085,39882
+lake frederick|virginia|28288,38202
+lake george|colorado|20734,38225
+lake mathews|california|17388,40019
+lake milton|ohio|27508,37456
+lake view terrace|california|17122,39854
+lakebay|washington|15906,35070
+lakeland|louisiana|24612,41064
+lakemont|georgia|26829,39684
+lakeshore|mississippi|25157,41178
+lakeside|arizona|19452,39895
+lakeside|michigan|25926,37178
+lakeview|north carolina|27970,39527
+lakeville|massachusetts|30292,37179
+lakeville|ohio|27187,37619
+lakeville|pennsylvania|29090,37331
+lakewood ranch|florida|27102,42085
+lakewood|pennsylvania|29061,37177
+lamoine|maine|31015,36177
+lamont|michigan|26137,36742
+lampe|missouri|24045,39074
+lancing|tennessee|26485,39227
+land o lakes|wisconsin|25217,35512
+landers|california|17669,39858
+landisville|new jersey|29184,38030
+lanexa|virginia|28639,38775
+langley|kentucky|27003,38737
+langsville|ohio|27172,38201
+lanoka harbor|new jersey|29398,37906
+lanse|pennsylvania|28297,37502
+laotto|indiana|26334,37386
+laquey|missouri|24360,38654
+larue|texas|23424,40571
+lascassas|tennessee|26030,39292
+laurel bloomery|tennessee|27289,39073
+laurel springs|north carolina|27427,39127
+lavinia|tennessee|25372,39320
+lawrence|new jersey|29256,37758
+layland|west virginia|27508,38612
+leachtown|west virginia|27377,38167
+lebanon|connecticut|29941,37257
+lebanon|georgia|26525,39899
+leburn|kentucky|26957,38802
+ledgewood|new jersey|29262,37536
+lee center|new york|29023,36629
+leeds|massachusetts|29806,36990
+leicester|north carolina|27029,39387
+lenore|idaho|17625,35372
+lenox dale|massachusetts|29654,36996
+lenoxdale|massachusetts|29654,36996
+lenox|missouri|24511,38695
+leoma|tennessee|25737,39555
+leonard|oklahoma|23389,39296
+leo|indiana|26386,37410
+lerona|west virginia|27506,38749
+leroy|west virginia|27349,38252
+leslie|west virginia|27577,38557
+letart|west virginia|27241,38255
+lexington|indiana|26215,38342
+liberty township|ohio|26560,38075
+liberty|ohio|26576,37959
+liberty|west virginia|27297,38359
+lick creek|kentucky|27140,38790
+lighthouse pt|florida|27751,42430
+lilliwaup|washington|15802,34983
+lily|kentucky|26646,38914
+lily|wisconsin|25318,35852
+limeport|pennsylvania|29042,37673
+limestone|tennessee|27047,39190
+lincoln city|indiana|25834,38530
+lincoln university|pennsylvania|28910,37927
+lincoln|delaware|29049,38264
+linden|pennsylvania|28572,37407
+linden|virginia|28312,38250
+lineboro|maryland|28654,37960
+linthicum heights|maryland|28705,38145
+linville falls|north carolina|27238,39283
+linville|north carolina|27258,39246
+linwood|massachusetts|30099,37085
+linwood|michigan|26677,36462
+linwood|north carolina|27689,39354
+litchfield|maine|30574,36279
+litchfield|ohio|27216,37431
+lithia|florida|27174,41940
+little switzerland|north carolina|27197,39320
+littlerock|washington|15828,35213
+littleton|massachusetts|30136,36920
+livermore|colorado|20773,37568
+lizella|georgia|26717,40344
+llano|california|17273,39777
+llano|new mexico|20644,39220
+lochmere|new hampshire|30131,36565
+lockport|kentucky|26398,38419
+locust dale|virginia|28298,38454
+locust grove|virginia|28491,38811
+locust|new jersey|29437,37714
+logandale|nevada|18199,39063
+lohn|texas|22386,40830
+londonderry|ohio|27003,38122
+long beach|new jersey|29404,37972
+long lane|missouri|24192,38709
+long pond|pennsylvania|29038,37473
+longs|south carolina|28130,39967
+lopez island|washington|15857,34543
+loranger|louisiana|24889,41053
+lords valley|pennsylvania|29149,37357
+lorida|florida|27430,42067
+lost creek|kentucky|26854,38755
+lothian|maryland|28719,38278
+lottsburg|virginia|28745,38587
+lotus|california|16414,38289
+loudonville|new york|29513,36857
+lower gwynedd|pennsylvania|29102,37793
+lowmansville|kentucky|27019,38602
+lowpoint|illinois|25191,37539
+loysville|pennsylvania|28515,37725
+lucas|kentucky|26101,38961
+lucerne|indiana|25999,37542
+lucinda|pennsylvania|27953,37379
+lummi island|washington|15920,34459
+luzerne|michigan|26591,36123
+lyme|connecticut|29940,37356
+lynch station|virginia|27972,38872
+lynchburg|missouri|24363,38751
+lyons|wisconsin|25456,36877
+mabelvale|arkansas|24337,39726
+mabie|west virginia|27782,38262
+macks inn|idaho|19073,36168
+macomb|michigan|26956,36858
+madison|tennessee|25913,39180
+maidens|virginia|28366,38689
+mainesburg|pennsylvania|28612,37202
+maine|new york|28872,37050
+makinen|minnesota|24342,35027
+malaga|new jersey|29153,38013
+malaga|washington|16611,35020
+manakin sabot|virginia|28416,38713
+manalapan|new jersey|29335,37764
+manchester township|new jersey|29339,37874
+manitou beach|michigan|26581,37133
+manson|north carolina|28255,39123
+mantua|new jersey|29119,37933
+manville|rhode island|30146,37133
+maple hill|north carolina|28418,39724
+mapleville|rhode island|30098,37141
+maplewood|ohio|26660,37721
+marble|pennsylvania|27934,37368
+marbury|maryland|28568,38369
+marcella|arkansas|24477,39341
+marcola|oregon|15872,36295
+marcy|new york|29088,36690
+marietta|new york|28799,36779
+marietta|south carolina|27083,39603
+marilla|new york|28179,36806
+marion station|maryland|28953,38559
+marion|maryland|28953,38559
+markleton|pennsylvania|27993,37908
+marlborough|connecticut|29872,37259
+marlboro|massachusetts|30285,36852
+marlboro|vermont|29798,36798
+marmora|new jersey|29265,38122
+marshalls creek|pennsylvania|29131,37477
+marshes siding|kentucky|26533,39012
+marston|north carolina|27894,39614
+martin|ohio|26851,37287
+martin|south carolina|27368,40257
+mary d|pennsylvania|28873,37581
+maryknoll|new york|29491,37427
+maryland|new york|29198,36920
+masonville|colorado|20775,37681
+masterson|texas|21678,39393
+mather|california|16707,38614
+matheson|colorado|21118,38156
+mattaponi|virginia|28674,38736
+maurepas|louisiana|24816,41162
+may city|iowa|23479,36623
+mayfield|michigan|26242,36119
+maylene|alabama|25872,40213
+mayport|pennsylvania|27986,37480
+mazama|washington|16554,34514
+mc alpin|florida|26958,41213
+mc calla|alabama|25829,40164
+mc david|florida|25745,40978
+mc donald|tennessee|26394,39571
+mc gaheysville|virginia|28130,38442
+mc henry|mississippi|25239,41030
+mcallister|montana|18963,35797
+mcalpin|florida|26958,41213
+mccalla|alabama|25829,40164
+mccoy|texas|22681,41621
+mcdonald|tennessee|26394,39571
+mcgaheysville|virginia|28130,38442
+mchenry|maryland|27958,38018
+mckenzie bridge|oregon|16066,36294
+mckinnon|tennessee|25581,39160
+mcmillan|michigan|26198,35440
+mcnairy|tennessee|25381,39504
+mcneil|texas|22855,41112
+meadowbrook|pennsylvania|27857,37904
+meadows of dan|virginia|27668,39014
+mears|michigan|25995,36484
+mechanicstown|ohio|27514,37633
+medford|new jersey|29216,37894
+medway|ohio|26664,37901
+mekinock|north dakota|22955,34756
+meldrim|georgia|27395,40562
+melrose park|pennsylvania|29130,37836
+melrose|florida|27208,41351
+memphis|new york|28784,36713
+merritt|north carolina|28690,39577
+mesa|colorado|19961,38158
+mica|washington|17441,34945
+michael|illinois|24827,38134
+mickleton|new jersey|29101,37934
+mico|texas|22521,41403
+middle haddam|connecticut|29847,37288
+middlefield|connecticut|29802,37301
+middlesex|new york|28536,36857
+middleton|new hampshire|30258,36563
+middletown springs|vermont|29689,36560
+midland|georgia|26437,40420
+midway park|north carolina|28516,39703
+milanville|pennsylvania|29149,37244
+milan|new york|29502,37139
+milford|virginia|28507,38565
+mill spring|north carolina|27177,39509
+milldale|connecticut|29752,37283
+millersville|maryland|28709,38197
+miller|california|16238,38938
+millington|new jersey|29301,37611
+millrift|pennsylvania|29238,37341
+mills|pennsylvania|28420,37142
+milton|tennessee|26061,39293
+mina|south dakota|22567,35802
+mine hill|new jersey|29280,37538
+mineral point|pennsylvania|28101,37720
+minotola|new jersey|29181,38032
+mirror lake|new hampshire|30201,36507
+mist|oregon|15762,35578
+moapa|nevada|18161,39036
+mohegan lake|new york|29484,37375
+molina|colorado|19983,38150
+monclova|ohio|26741,37286
+moneta|virginia|27884,38860
+monkton|maryland|28718,38010
+monroe township|new jersey|29330,37742
+monroe|connecticut|29665,37370
+monroe|new jersey|29322,37561
+monroe|virginia|28020,38748
+montague|new jersey|29224,37381
+montpelier|virginia|28421,38636
+montrose|california|17160,39878
+montville|new jersey|29338,37524
+montville|ohio|27486,37268
+moon township|pennsylvania|27711,37673
+moon|pennsylvania|27711,37673
+moorestown|new jersey|29183,37870
+moore|south carolina|27224,39666
+moose|wyoming|19245,36495
+moran|michigan|26436,35579
+moran|wyoming|19303,36423
+morgan mill|texas|22731,40482
+moriah|new york|29582,36344
+morning view|kentucky|26540,38278
+moro|illinois|24994,38245
+morris chapel|tennessee|25458,39500
+morris|connecticut|29668,37239
+mosca|colorado|20591,38697
+moseley|virginia|28395,38757
+mossville|illinois|25120,37560
+moss|tennessee|26218,39065
+mound house|nevada|16757,38140
+mountaindale|new york|29297,37237
+mountainville|new york|29423,37345
+mt bethel|pennsylvania|29136,37528
+mt clare|west virginia|27682,38141
+mt desert|maine|31018,36222
+mt eden|kentucky|26347,38553
+mt freedom|new jersey|29286,37556
+mt hamilton|california|16211,38804
+mt holly|virginia|28689,38541
+mt hood parkdale|oregon|16223,35778
+mt judea|arkansas|24150,39296
+mt lookout|west virginia|27525,38514
+mt mourne|north carolina|27542,39425
+mt nebo|west virginia|27541,38502
+mt olive|new jersey|29241,37547
+mt perry|ohio|27161,37902
+mt royal|new jersey|29108,37927
+mt solon|virginia|28032,38451
+mt tabor|new jersey|29311,37540
+muncy valley|pennsylvania|28726,37366
+munger|michigan|26730,36546
+munith|michigan|26597,36975
+murdock|kansas|22797,38710
+murrayville|georgia|26693,39806
+myakka city|florida|27177,42097
+myakka|florida|27177,42097
+nancy|kentucky|26459,38898
+nanjemoy|maryland|28551,38412
+naoma|west virginia|27365,38619
+napili|hawaii|6481,44035
+naples|idaho|17669,34523
+naples|north carolina|27083,39476
+narvon|pennsylvania|28895,37821
+nashport|ohio|27173,37832
+natural bridge|virginia|27905,38703
+natural dam|arkansas|23779,39389
+navajo|arizona|19573,39568
+neavitt|maryland|28810,38316
+nebo|north carolina|27241,39366
+neches|texas|23473,40653
+needham heights|massachusetts|30213,37011
+neon|kentucky|27024,38856
+neotsu|oregon|15561,35972
+nesbit|mississippi|24998,39650
+neshanic station|new jersey|29242,37673
+nevils|georgia|27289,40523
+new boston|michigan|26833,37061
+new canton|virginia|28250,38677
+new concord|kentucky|25513,39080
+new derry|pennsylvania|27968,37730
+new enterprise|pennsylvania|28220,37796
+new franken|wisconsin|25604,36156
+new harbor|maine|30697,36410
+new hartford|connecticut|29729,37166
+new hill|north carolina|28073,39378
+new hudson|michigan|26773,36930
+new london|pennsylvania|28923,37937
+new munster|wisconsin|25492,36904
+new providence|pennsylvania|28834,37885
+new scotland|new york|29468,36886
+new ulm|texas|23197,41292
+newalla|oklahoma|23010,39472
+newberry springs|california|17587,39668
+newburg|maryland|28624,38440
+newbury park|california|16969,39885
+newbury|massachusetts|30321,36833
+newbury|ohio|27432,37321
+newfield|new york|28725,36986
+newfoundland|new jersey|29324,37475
+newfoundland|pennsylvania|29078,37379
+newhall|california|17075,39818
+newman lake|washington|17474,34854
+newport coast|california|17267,40082
+newportville|pennsylvania|29194,37813
+newport|michigan|26859,37121
+newport|virginia|27640,38820
+newton falls|new york|29170,36280
+newton|west virginia|27450,38364
+newtown square|pennsylvania|29055,37863
+nicktown|pennsylvania|28110,37634
+nine mile falls|washington|17348,34854
+nineveh|indiana|26088,38088
+nineveh|new york|28999,37049
+ninole|hawaii|6898,44347
+nordland|washington|15919,34740
+nordman|idaho|17515,34497
+normandy beach|new jersey|29428,37857
+norman|indiana|26035,38235
+north anson|maine|30583,36029
+north attleboro|massachusetts|30185,37128
+north bangor|new york|29333,36034
+north bay|new york|28959,36657
+north benton|ohio|27497,37498
+north billerica|massachusetts|30199,36903
+north bloomfield|ohio|27537,37321
+north chatham|massachusetts|30568,37233
+north chelmsford|massachusetts|30171,36882
+north chesterfield|virginia|28447,38791
+north chili|new york|28387,36699
+north clarendon|vermont|29732,36529
+north dartmouth|massachusetts|30286,37256
+north dighton|massachusetts|30243,37172
+north easton|massachusetts|30249,37097
+north ferrisburgh|vermont|29664,36262
+north franklin|connecticut|29955,37258
+north grafton|massachusetts|30081,37034
+north industry|ohio|27398,37588
+north lima|ohio|27595,37512
+north oxford|massachusetts|30037,37066
+north salem|new hampshire|30216,36807
+north salem|new york|29564,37369
+north sandwich|new hampshire|30167,36423
+north stonington|connecticut|30033,37330
+north stratford|new hampshire|30103,36070
+north tazewell|virginia|27354,38877
+north vassalboro|maine|30660,36173
+north waldoboro|maine|30729,36291
+north waterboro|maine|30351,36508
+north weymouth|massachusetts|30293,37030
+north windham|connecticut|29957,37215
+north yarmouth|maine|30487,36430
+northeast harbor|maine|31031,36248
+northfield center|ohio|27350,37377
+northford|connecticut|29780,37347
+noti|oregon|15709,36339
+nottingham|maryland|28763,38087
+nottingham|pennsylvania|28884,37949
+nova|ohio|27138,37482
+novelty|ohio|27405,37310
+nunnelly|tennessee|25703,39317
+oak ridge|new jersey|29309,37476
+oak run|california|16104,37608
+oakdale|connecticut|29956,37320
+oakfield|tennessee|25335,39367
+oakland gardens|new york|29509,37583
+oakland|michigan|26134,36844
+oakpark|virginia|28289,38443
+oaks|pennsylvania|29039,37810
+obrien|florida|26961,41245
+ocean view|new jersey|29241,38155
+ocklawaha|florida|27242,41563
+ocoee|tennessee|26467,39568
+oilville|virginia|28393,38677
+ojibwa|wisconsin|24690,35657
+ojo caliente|new mexico|20543,39164
+okatie|south carolina|27506,40494
+okauchee|wisconsin|25434,36702
+okeana|ohio|26453,38093
+olalla|washington|15961,35000
+olanta|pennsylvania|28193,37523
+old fields|west virginia|28070,38170
+old ft|tennessee|26463,39588
+old hickory|tennessee|25931,39179
+old lyme|connecticut|29909,37376
+oldfort|tennessee|26463,39588
+oldwick|new jersey|29237,37613
+olga|washington|15879,34503
+olin|north carolina|27545,39285
+olivebridge|new york|29385,37149
+olmsted|ohio|27251,37342
+ona|west virginia|27163,38423
+oneco|connecticut|30053,37236
+oneco|florida|27070,42066
+onondaga|michigan|26510,36955
+orefield|pennsylvania|29004,37627
+oregonia|ohio|26640,38056
+orleans|michigan|26351,36719
+orondo|washington|16604,34916
+ortley beach|new jersey|29425,37875
+orwell|new york|28890,36526
+orwell|vermont|29639,36438
+osceola|florida|27484,41642
+oshtemo|michigan|26201,37025
+osteen|florida|27455,41626
+osterburg|pennsylvania|28189,37796
+oswegatchie|new york|29147,36291
+otis orchards|washington|17470,34885
+otisfield|maine|30401,36340
+otis|oregon|15570,35963
+ottawa|wisconsin|25431,36754
+otto|north carolina|26837,39589
+ottsville|pennsylvania|29122,37686
+overgaard|arizona|19291,39816
+overpeck|ohio|26524,38056
+overton|nevada|18209,39081
+ovett|mississippi|25269,40777
+oysterville|washington|15548,35356
+ozark|illinois|25344,38734
+pacoima|california|17104,39859
+paeonian springs|virginia|28439,38165
+paicines|california|16312,39017
+paige|texas|23024,41190
+paint lick|kentucky|26553,38708
+palermo|new jersey|29258,38132
+palestine|west virginia|27387,38207
+palmer park|maryland|28647,38246
+palmer|pennsylvania|27800,37890
+palmyra|tennessee|25698,39118
+palomar mountain|california|17534,40173
+palos verdes peninsula|california|17117,40025
+palos verdes|california|17102,40151
+panorama city|california|17097,39871
+paradox|colorado|19733,38443
+parish|florida|27104,42022
+paris|ohio|27454,37567
+park valley|utah|18520,37190
+parker dam|california|18294,39850
+parksville|kentucky|26419,38714
+parkton|maryland|28706,37988
+parlin|colorado|20353,38395
+parlin|new jersey|29351,37690
+paron|arkansas|24234,39687
+parrish|florida|27104,42022
+patriot|ohio|27116,38298
+patterson|new york|29554,37303
+patterson|north carolina|27343,39269
+patton|california|17438,39901
+pauline|south carolina|27258,39666
+pauma valley|california|17506,40177
+paw creek|north carolina|27517,39516
+peach bottom|pennsylvania|28826,37948
+peach creek|west virginia|27226,38617
+pearblossom|california|17247,39777
+pearce|arizona|19494,40640
+pearcy|arkansas|24086,39803
+pecks mill|west virginia|27228,38598
+peckville|pennsylvania|29007,37317
+peck|kansas|22952,38756
+pedro|ohio|27037,38350
+pelkie|michigan|25379,35249
+pembroke|massachusetts|30331,37095
+penacook|new hampshire|30111,36638
+penfield|new york|28479,36695
+penn laird|virginia|28110,38437
+penn run|pennsylvania|28052,37633
+pennellville|new york|28814,36637
+penrose|north carolina|27045,39517
+pensacola beach|florida|25795,41150
+pequannock|new jersey|29361,37510
+pequea|pennsylvania|28787,37898
+perkinston|mississippi|25239,41006
+perkiomenville|pennsylvania|29034,37740
+peshastin|washington|16499,34939
+petersburg|new york|29628,36840
+petty|texas|23386,40080
+pfafftown|north carolina|27677,39216
+pheba|mississippi|25292,40086
+phelps|wisconsin|25253,35550
+philomont|virginia|28405,38198
+philpot|kentucky|25836,38667
+phoenix|maryland|28718,38033
+phyllis|kentucky|27129,38769
+pickett|oklahoma|23118,39684
+pickton|texas|23502,40271
+pidcoke|texas|22809,40845
+pilgrim|kentucky|27105,38644
+pine brook|new jersey|29350,37544
+pine city|new york|28647,37108
+pine grove|louisiana|24791,41029
+pinetop|arizona|19462,39905
+pinetta|florida|26847,41066
+pinewood|minnesota|23576,34928
+piney flats|tennessee|27138,39124
+pine|colorado|20743,38071
+pinsonfork|kentucky|27149,38730
+pinson|tennessee|25355,39443
+pioneertown|california|17640,39894
+pioneer|tennessee|26579,39125
+pipe creek|texas|22518,41346
+pipersville|pennsylvania|29128,37703
+pipestem|west virginia|27511,38733
+pisgah forest|north carolina|27028,39523
+pitman|pennsylvania|28744,37597
+pittsburg|missouri|24083,38631
+pittsgrove|new jersey|29103,37996
+pittstown|new jersey|29178,37646
+pittsville|virginia|27927,38929
+placida|florida|27149,42258
+plainsboro|new jersey|29278,37737
+plantersville|texas|23372,41151
+plantsville|connecticut|29752,37277
+playa del rey|california|17098,39964
+playa vista|california|17103,39956
+pleasant grove|arkansas|24470,39332
+pleasant grove|california|16254,38281
+pleasant lake|michigan|26570,36979
+pleasant mills|indiana|26433,37574
+pleasant mt|pennsylvania|29046,37219
+pleasant shade|tennessee|26125,39138
+pleasantville|tennessee|25639,39383
+plymouth|new york|28999,36890
+pocono manor|pennsylvania|29067,37456
+pocono summit|pennsylvania|29059,37452
+point harbor|north carolina|28946,39242
+points|west virginia|28164,38060
+poland|indiana|25847,38059
+pollock|idaho|17678,35849
+pomfret center|connecticut|30011,37164
+pomfret|connecticut|30010,37160
+pomona|illinois|25184,38704
+pompton plains|new jersey|29362,37504
+ponte vedra|florida|27394,41184
+poolville|texas|22817,40288
+port bolivar|texas|23677,41456
+port crane|new york|28935,37060
+port elizabeth|new jersey|29172,38106
+port hadlock|washington|15900,34748
+port republic|maryland|28742,38396
+port republic|virginia|28108,38468
+portal|arizona|19683,40637
+porter corners|new york|29476,36688
+porter ranch|california|17069,39852
+porterfield|wisconsin|25613,35912
+porter|texas|23547,41225
+portland|ohio|27286,38217
+post|oregon|16531,36299
+poudre park|colorado|20749,37608
+poughquag|new york|29533,37267
+pounding mill|virginia|27303,38897
+powder springs|tennessee|26758,39181
+powell butte|oregon|16384,36266
+powells point|north carolina|28928,39214
+powell|tennessee|26659,39258
+pownal|maine|30504,36404
+prairie dell|texas|22894,40973
+prairie lea|texas|22846,41343
+prather|california|16802,38910
+preston|washington|16131,34958
+pride|louisiana|24728,41034
+priest lake|idaho|17549,34523
+primm springs|tennessee|25764,39330
+prim|arkansas|24414,39373
+princeton|louisiana|24024,40416
+princewick|west virginia|27439,38692
+procious|west virginia|27442,38398
+proctor|arkansas|24896,39578
+prole|iowa|23965,37342
+prospect|tennessee|25832,39600
+prospect|virginia|28178,38817
+prosperity|pennsylvania|27696,37841
+providence forge|virginia|28599,38769
+providence|north carolina|27953,39095
+pulteney|new york|28565,36925
+purdon|texas|23162,40626
+purlear|north carolina|27421,39206
+putnam station|new york|29618,36464
+putnam valley|new york|29479,37369
+quaker hill|connecticut|29971,37344
+quebeck|tennessee|26231,39331
+quincy|indiana|25913,38055
+quincy|kentucky|26908,38352
+quinton|alabama|25815,40057
+quinton|virginia|28577,38737
+rabun gap|georgia|26835,39623
+raccoon ford|virginia|28350,38445
+raccoon|kentucky|27100,38752
+ragland|west virginia|27187,38677
+ragley|louisiana|24102,41093
+ralph|alabama|25620,40266
+ramer|alabama|26050,40593
+ramsay|montana|18698,35574
+ramsey|indiana|26068,38459
+ranchita|california|17634,40210
+rancho mission viejo|california|17345,40113
+randle|washington|16123,35361
+randolph center|vermont|29831,36385
+randolph|mississippi|25231,39886
+raywood|texas|23702,41244
+reading|vermont|29851,36571
+readyville|tennessee|26063,39328
+reagan|tennessee|25460,39432
+red banks|mississippi|25121,39668
+red house|west virginia|27251,38382
+red rock|texas|22932,41270
+redding|connecticut|29616,37381
+redfox|kentucky|26960,38848
+reedville|virginia|28812,38628
+reelsville|indiana|25843,38018
+reliance|tennessee|26528,39546
+reliance|texas|23267,41018
+remlap|alabama|25944,40008
+remus|michigan|26349,36517
+renfrew|pennsylvania|27788,37564
+reno|pennsylvania|27847,37341
+rensselaerville|new york|29406,36928
+reva|virginia|28296,38398
+rexford|new york|29476,36801
+rhoadesville|virginia|28353,38476
+rhododendron|oregon|16136,35843
+rice|virginia|28252,38827
+rice|washington|17175,34583
+richards|texas|23378,41085
+ridgedale|missouri|24105,39095
+ridge|maryland|28785,38531
+rileyville|virginia|28226,38302
+rillton|pennsylvania|27852,37753
+rimforest|california|17437,39870
+rimrock|arizona|18960,39728
+rineyville|kentucky|26119,38661
+ringgold|virginia|27974,39059
+ringle|wisconsin|25160,36015
+ringoes|new jersey|29203,37702
+ripplemead|virginia|27587,38806
+rising fawn|georgia|26241,39691
+riverside|new jersey|29179,37846
+riverside|rhode island|30176,37209
+riverton|connecticut|29718,37136
+rives junction|michigan|26538,36977
+rixeyville|virginia|28339,38368
+roach|missouri|24212,38575
+roans prairie|texas|23349,41070
+roaring branch|pennsylvania|28624,37284
+roaring brook|pennsylvania|28856,37398
+roaring river|north carolina|27499,39198
+robertsville|missouri|24774,38426
+rochdale|massachusetts|30026,37049
+rociada|new mexico|20716,39326
+rock cave|west virginia|27683,38276
+rock island|tennessee|26219,39340
+rock springs|georgia|26421,39982
+rock spring|georgia|26321,39669
+rockaway park|new york|29490,37647
+rockfield|kentucky|25954,38954
+rockingham|virginia|28084,38437
+rockton|pennsylvania|28152,37465
+rockvale|tennessee|25964,39352
+rockville|virginia|28423,38669
+rockwell|texas|23458,40083
+rocky comfort|missouri|23864,39011
+rocky face|georgia|26381,39676
+rocky hill|connecticut|29822,37247
+rocky mt|missouri|24260,38458
+rock|michigan|25787,35549
+rock|west virginia|27438,38795
+rogerson|idaho|18168,37040
+rollingbay|washington|15969,34900
+romance|arkansas|24430,39528
+romney|indiana|25860,37767
+rootstown|ohio|27433,37456
+rosanky|texas|22974,41280
+rosemont|pennsylvania|29077,37849
+rosendale|new york|29422,37180
+roslyn|pennsylvania|29128,37810
+rotterdam junction|new york|29432,36793
+round pond|maine|30705,36382
+round top|new york|29437,37021
+rowe|virginia|27213,38876
+roxborough|colorado|20810,38050
+roxbury|connecticut|29636,37287
+roxbury|massachusetts|30251,37000
+royal oak|maryland|28840,38310
+royal|arkansas|24100,39775
+rozet|wyoming|20776,36254
+ruby|virginia|28468,38394
+rudyard|michigan|26500,35483
+rumford|rhode island|30180,37179
+rush|colorado|21086,38275
+russellville|tennessee|26890,39180
+russell|new york|29125,36196
+ruther glen|virginia|28484,38598
+ruth|mississippi|24912,40811
+ryland|alabama|25978,39688
+sacramento|pennsylvania|28725,37627
+sadsburyville|pennsylvania|28919,37865
+sagamore beach|massachusetts|30409,37197
+sagamore hills|ohio|27342,37378
+sagerton|texas|22235,40254
+saginaw|alabama|25891,40208
+saginaw|minnesota|24321,35230
+sagle|idaho|17626,34677
+salem|alabama|26323,40413
+salisbury|illinois|25056,37898
+salkum|washington|15937,35362
+salol|minnesota|23453,34399
+salt flat|texas|20808,40693
+salt springs|florida|27296,41465
+san ysidro|california|17488,40428
+sand creek|michigan|26638,37187
+sanderson|florida|27146,41177
+sandy hook|connecticut|29644,37337
+sandy ridge|north carolina|27749,39097
+sandy run|south carolina|27510,40014
+sandy springs|south carolina|27014,39747
+sandyville|west virginia|27316,38252
+santa ysabel|california|17591,40244
+santo|texas|22718,40411
+sarver|pennsylvania|27848,37591
+satsuma|florida|27318,41400
+saugus|california|17072,39809
+scaly mountain|north carolina|26857,39606
+scheller|illinois|25251,38507
+schuyler falls|new york|29567,36118
+sciota|pennsylvania|29079,37519
+sciotoville|ohio|26975,38304
+scobey|mississippi|25037,39966
+scotch grove|iowa|24692,37057
+scotland|connecticut|29977,37234
+scotrun|pennsylvania|29078,37468
+scott township|pennsylvania|27756,37717
+scottsmoor|florida|27534,41651
+scotts|michigan|26274,37048
+scroggins|texas|23560,40289
+sea island|georgia|27403,40876
+seaford|virginia|28769,38854
+seal rock|oregon|15532,36168
+seale|alabama|26342,40512
+seaview|california|15770,38380
+seaville|new jersey|29249,38143
+selkirk|new york|29500,36922
+seminole|alabama|25702,41092
+semora|north carolina|28014,39097
+seneca rocks|west virginia|27951,38277
+seney|michigan|26126,35438
+sequatchie|tennessee|26224,39571
+serena|illinois|25352,37313
+setauket|new york|29689,37516
+shady valley|tennessee|27242,39090
+shamong|new jersey|29296,37924
+sharon|vermont|29874,36445
+sharps chapel|tennessee|26721,39150
+shawboro|north carolina|28863,39129
+shawnee mission|kansas|23704,38211
+shawnee on delaware|pennsylvania|29136,37488
+shawnee|pennsylvania|28466,37645
+sheffield|vermont|29968,36128
+shelbiana|kentucky|27085,38775
+shelbyville|michigan|26212,36899
+sheldon springs|vermont|29728,36009
+sheldonville|massachusetts|30170,37109
+sheldon|vermont|29738,36019
+shermans dale|pennsylvania|28563,37740
+sherwood forest|california|16366,38152
+shiloh|north carolina|28865,39175
+shiloh|tennessee|25455,39571
+shoals junction|south carolina|27138,39827
+shock|west virginia|27509,38297
+shohola|pennsylvania|29190,37317
+shoreham|vermont|29634,36403
+shrewsbury|vermont|29759,36551
+side lake|minnesota|24162,34900
+silver city|michigan|25119,35242
+silver creek|georgia|26344,39888
+silver lake|new hampshire|30229,36405
+silverado|california|17323,40032
+silverlake|washington|15886,35457
+simpsonville|maryland|28644,38151
+simsbury|connecticut|29777,37168
+sims|arkansas|23975,39725
+sinnemahoning|pennsylvania|28307,37375
+six lakes|michigan|26347,36583
+skamokawa|washington|15706,35468
+skaneateles falls|new york|28762,36748
+skyland|north carolina|27077,39443
+slanesville|west virginia|28188,38084
+slate hill|new york|29312,37348
+slatersville|rhode island|30117,37122
+slingerlands|new york|29482,36885
+smiths creek|michigan|27054,36778
+snow camp|north carolina|27936,39305
+sod|west virginia|27257,38487
+solsberry|indiana|25901,38188
+somers|new york|29532,37372
+somis|california|16945,39861
+sophia|north carolina|27816,39329
+south acworth|new hampshire|29921,36672
+south beach|oregon|15542,36124
+south chatham|massachusetts|30549,37241
+south china|maine|30675,36209
+south colby|washington|15962,34959
+south dartmouth|massachusetts|30294,37274
+south easton|massachusetts|30255,37104
+south glastonbury|connecticut|29834,37246
+south grafton|massachusetts|30085,37056
+south hero|vermont|29638,36111
+south kent|connecticut|29591,37241
+south new berlin|new york|29060,36923
+south otselic|new york|28950,36879
+south plymouth|new york|29010,36903
+south pomfret|vermont|29850,36491
+south portsmouth|kentucky|26941,38316
+south range|wisconsin|24449,35332
+south salem|new york|29569,37392
+south strabane|pennsylvania|27732,37808
+south wales|new york|28173,36855
+south weymouth|massachusetts|30292,37056
+southampton|pennsylvania|29155,37795
+southfields|new york|29396,37402
+southfield|massachusetts|29658,37084
+southport|florida|27402,41849
+southside|tennessee|25751,39141
+spanishburg|west virginia|27467,38767
+sparks|maryland|28710,38027
+speedwell|virginia|27452,38988
+spencerville|indiana|26411,37388
+spicewood|texas|22734,41105
+spofford|new hampshire|29883,36780
+sprague river|oregon|16249,36951
+sprakers|new york|29302,36786
+spring branch|texas|22660,41293
+spring brook|new york|28146,36814
+spring brook|pennsylvania|28997,37381
+spring church|pennsylvania|27920,37637
+spring grove|virginia|28619,38865
+springfield|arkansas|24290,39519
+springs|pennsylvania|28014,37954
+springville|indiana|25939,38241
+springville|tennessee|25513,39183
+springwater|new york|28446,36882
+spruce head|maine|30796,36358
+spruce|michigan|26815,36034
+st amant|louisiana|24759,41185
+st benedict|pennsylvania|28131,37629
+st bernard|louisiana|25039,41300
+st germain|wisconsin|25142,35615
+st helena island|south carolina|27619,40486
+st stephens church|virginia|28596,38642
+st thomas|pennsylvania|28390,37888
+staffordsville|kentucky|26988,38633
+stahlstown|pennsylvania|27963,37803
+stambaugh|kentucky|27010,38629
+standish|california|16549,37725
+stanfordville|new york|29524,37171
+stanley|new mexico|20562,39560
+stanley|new york|28584,36811
+star|texas|22690,40783
+state road|north carolina|27537,39156
+steeles tavern|virginia|27999,38599
+steens|mississippi|25468,40093
+stella|north carolina|28569,39686
+stendal|indiana|25793,38479
+stephenson|virginia|28304,38133
+stephentown|new york|29618,36916
+sterling|connecticut|30048,37231
+stevenson|connecticut|29671,37351
+still pond|maryland|28876,38100
+stillwater|florida|27064,41845
+stillwater|maine|30920,36008
+stillwell|kansas|23707,38300
+stilwell|kansas|23707,38300
+stirling|new jersey|29307,37613
+stittville|new york|29087,36660
+stockholm|new jersey|29301,37460
+stockton|georgia|26945,40955
+stone ridge|virginia|28483,38292
+stoneham|colorado|21204,37637
+stoneham|maine|30330,36265
+stormville|new york|29515,37282
+strafford|vermont|29895,36413
+stratford|new york|29251,36677
+stratham|new hampshire|30302,36736
+strawberry plains|tennessee|26754,39247
+street|maryland|28783,37978
+strunk|kentucky|26546,39054
+stumpy point|north carolina|28961,39372
+sturkie|arkansas|24480,39111
+sudbury|vermont|29665,36439
+suffield|connecticut|29819,37129
+suffield|ohio|27404,37484
+sugar grove|north carolina|27281,39180
+sugar grove|west virginia|27966,38392
+sugar valley|georgia|26386,39759
+sullivan|ohio|27161,37482
+sulphur|indiana|25980,38493
+sulphur|kentucky|26313,38398
+sumerduck|virginia|28409,38410
+summer lake|oregon|16451,36755
+summerdale|pennsylvania|28631,37746
+summerfield|florida|27213,41574
+summers|arkansas|23752,39275
+summit point|west virginia|28345,38129
+summitville|tennessee|26113,39419
+summit|new york|29281,36904
+sumner|texas|23424,40034
+sun valley|california|17119,39874
+sunset|south carolina|27000,39617
+superior|michigan|25389,35142
+supply|north carolina|28259,39941
+surveyor|west virginia|27412,38655
+sutherland|virginia|28456,38855
+sutton|alaska|8640,28064
+swan creek|michigan|26641,36600
+sweet valley|pennsylvania|28849,37388
+swoope|virginia|27998,38517
+swords creek|virginia|27245,38910
+taberg|new york|28995,36629
+tabernacle|new jersey|29193,38224
+tafton|pennsylvania|29116,37343
+taftville|connecticut|29987,37282
+taft|tennessee|25912,39603
+tahoe city|california|16628,38156
+tahuya|washington|15818,35021
+talbott|tennessee|26829,39216
+talisheek|louisiana|25034,41086
+tamassee|south carolina|26939,39650
+tamiment|pennsylvania|29159,37440
+tarzana|california|17068,39889
+taswell|indiana|25955,38455
+teaberry|kentucky|27044,38774
+tebbetts|missouri|24455,38353
+tecumseh|kansas|23450,38201
+tecumseh|missouri|24365,39066
+telephone|texas|23328,40020
+ten mile|tennessee|26482,39383
+tennessee colony|texas|23378,40663
+terrell|north carolina|27506,39409
+thatcher|idaho|18965,36968
+thetford center|vermont|29932,36428
+thomasville|pennsylvania|28653,37884
+thomas|michigan|26862,36791
+thompson|ohio|27486,37237
+thorn hill|tennessee|26829,39145
+thornhill|tennessee|26829,39145
+thornhurst|pennsylvania|29005,37427
+thornton|kentucky|27006,38863
+thornton|washington|17392,35123
+thorofare|new jersey|29112,37915
+tichnor|arkansas|24647,39900
+tilghman|maryland|28796,38319
+timberlake|north carolina|28069,39170
+tinnie|new mexico|20770,40157
+tippecanoe|indiana|26079,37416
+tipton|michigan|26649,37115
+titusville|new jersey|29200,37745
+titus|alabama|26023,40375
+toano|virginia|28666,38791
+tobyhanna|pennsylvania|29051,37427
+toddville|iowa|24523,37085
+todd|north carolina|27335,39162
+tollhouse|california|16834,38916
+toluca lake|california|17123,39896
+toney|alabama|25907,39644
+topinabee|michigan|26501,35782
+toponas|colorado|20331,37836
+toutle|washington|15907,35446
+towaco|new jersey|29348,37521
+tow|texas|22647,40973
+tracys landing|maryland|28723,38296
+trade|tennessee|27293,39148
+tram|kentucky|27043,38723
+transfer|pennsylvania|27658,37371
+travis afb|california|16130,38477
+trenton|alabama|26041,39696
+tres piedras|new mexico|20565,39046
+trevor|wisconsin|25522,36929
+trout run|pennsylvania|28595,37350
+troutrun|pennsylvania|28595,37350
+troy mills|iowa|24533,37013
+troy|virginia|28265,38590
+truxton|new york|28881,36854
+tuckasegee|north carolina|26910,39518
+tunas|missouri|24159,38626
+turners station|kentucky|26342,38376
+turnersburg|north carolina|27554,39300
+turtletown|tennessee|26568,39567
+tutor key|kentucky|27009,38628
+twelve mile|indiana|26049,37542
+twin peaks|california|17435,39867
+twin rocks|pennsylvania|28093,37677
+tyner|kentucky|26693,38803
+ulster park|new york|29451,37175
+ulster|pennsylvania|28749,37179
+underwood|washington|16243,35684
+union mills|north carolina|27232,39444
+union pier|michigan|25919,37186
+uniontown|arkansas|23766,39411
+unionville|connecticut|29754,37212
+unionville|pennsylvania|28963,37896
+upatoi|georgia|26461,40429
+upper black eddy|pennsylvania|29139,37652
+upper darby|pennsylvania|29091,37884
+upperville|virginia|28365,38220
+upton|new york|29754,37541
+usk|washington|17422,34631
+utica|kentucky|25802,38713
+vacherie|louisiana|24800,41254
+vale|north carolina|27390,39426
+valier|pennsylvania|28043,37524
+valley city|ohio|27241,37405
+valley forge|pennsylvania|29036,37823
+valley village|california|17112,39892
+valleyford|washington|17434,34953
+van wyck|south carolina|27543,39658
+vauxhall|new jersey|29366,37596
+venetia|pennsylvania|27766,37768
+verbank|new york|29525,37223
+verdemont|california|17398,39882
+verdugo city|california|17156,39876
+vermontville|new york|29426,36187
+vernon hill|virginia|28027,39008
+vernon|connecticut|29867,37189
+vernon|new jersey|29310,37419
+vernon|vermont|29857,36835
+vestaburg|michigan|26415,36593
+victor|west virginia|27479,38526
+vida|oregon|15953,36306
+vienna|ohio|27593,37405
+viera|florida|27573,41815
+vieux carre|louisiana|24982,41270
+vilas|north carolina|27287,39184
+villa ridge|illinois|25224,38868
+vinemont|alabama|25871,39866
+viper|kentucky|26903,38859
+virginia city highlands|nevada|16766,38081
+voluntown|connecticut|30036,37282
+waban|massachusetts|30215,36999
+waccabuc|new york|29557,37385
+waco|kentucky|26627,38663
+waddell|arizona|18770,40077
+wadmalaw island|south carolina|27713,40389
+wagarville|alabama|25548,40793
+waha|idaho|17541,35491
+waiteville|west virginia|27661,38758
+wakefield|rhode island|30138,37331
+wales center|new york|28186,36833
+walhonding|ohio|27181,37727
+walker|west virginia|27393,38154
+wall township|new jersey|29424,37798
+wallback|west virginia|27464,38373
+wallingford|kentucky|26774,38430
+wallingford|pennsylvania|29066,37897
+walling|tennessee|26222,39334
+walnut shade|missouri|24113,39016
+walton|west virginia|27388,38347
+walworth|new york|28535,36692
+wanakena|new york|29189,36310
+wantage|new jersey|29291,37403
+wapwallopen|pennsylvania|28853,37465
+waquoit|massachusetts|30411,37274
+ward cove|alaska|13410,31429
+wardsboro|vermont|29780,36729
+wareham|massachusetts|30355,37210
+warfordsburg|pennsylvania|28281,37948
+warminster|pennsylvania|29139,37783
+warners|new york|28797,36712
+warnock|ohio|27517,37850
+warrensville|north carolina|27356,39110
+warren|vermont|29762,36319
+warrington|pennsylvania|29129,37767
+warriors mark|pennsylvania|28297,37602
+warwick|pennsylvania|28949,37798
+washburn|tennessee|26780,39169
+washington crossing|pennsylvania|29203,37751
+washington island|wisconsin|25853,35832
+washington|michigan|26934,36849
+waterford works|new jersey|29209,37958
+waterford|maine|30356,36292
+waterford|virginia|28442,38151
+waters|michigan|26473,36020
+watkins|colorado|20942,37950
+wattsville|alabama|26033,40053
+wauconda|washington|16941,34458
+waverly|georgia|27299,40904
+wawina|minnesota|24134,35151
+waynesburg|kentucky|26480,38807
+waynesville|georgia|27281,40861
+webster|kentucky|26017,38612
+webster|minnesota|24069,36157
+weems|virginia|28766,38694
+welches|oregon|16122,35843
+wellborn|texas|23250,41086
+wellesley hills|massachusetts|30200,37006
+wellington|alabama|26141,40006
+wellington|kentucky|26802,38603
+wellington|nevada|16840,38305
+wells|maine|30394,36622
+wells|michigan|25811,35665
+wendel|california|16602,37731
+west atlantic city|new jersey|29309,38082
+west baldwin|maine|30339,36426
+west berlin|new jersey|29183,37927
+west chesterfield|new hampshire|29857,36781
+west chester|ohio|26553,38100
+west cornwall|connecticut|29622,37170
+west coxsackie|new york|29495,36987
+west creek|new jersey|29359,37990
+west danville|vermont|29946,36203
+west dummerston|vermont|29829,36773
+west edmeston|new york|29089,36835
+west end|north carolina|27898,39528
+west enfield|maine|30931,35877
+west farmington|maine|30512,36105
+west franklin|new hampshire|30094,36577
+west friendship|maryland|28624,38110
+west gardiner|maine|30587,36270
+west groton|massachusetts|30104,36895
+west harrison|new york|29515,37478
+west harwich|massachusetts|30523,37246
+west lebanon|new hampshire|29914,36497
+west los angeles|california|17103,39931
+west monroe|new york|28870,36638
+west olive|michigan|26070,36775
+west ossipee|new hampshire|30221,36430
+west paducah|kentucky|25349,38894
+west river|maryland|28723,38271
+west shokan|new york|29365,37134
+west stockholm|new york|29194,36085
+west suffield|connecticut|29808,37126
+west topsham|vermont|29913,36317
+west van lear|kentucky|27005,38648
+west wardsboro|vermont|29763,36734
+west windsor|new jersey|29272,37748
+westampton|new jersey|29222,37854
+westbrook|connecticut|29876,37387
+westchester|california|17111,39960
+westchester|ohio|26553,38100
+westfield|north carolina|27654,39105
+westford|vermont|29720,36124
+westlake|florida|26913,41096
+westlake|oregon|15524,36407
+westminister|maryland|28898,37985
+westmoreland city|pennsylvania|27868,37738
+weston|connecticut|29616,37419
+westover|maryland|28970,38529
+westport|massachusetts|30271,37261
+westtown|new york|29294,37368
+westtown|pennsylvania|29013,37883
+wetmore|michigan|25939,35424
+wharton|west virginia|27312,38607
+wheelwright|massachusetts|29961,36990
+white hall|maryland|28714,37995
+white horse beach|massachusetts|30401,37148
+white lake|michigan|26791,36862
+white oak|georgia|27297,40925
+white oak|west virginia|27480,38681
+white plains|maryland|28628,38364
+white post|virginia|28305,38198
+white rock|south carolina|27423,39898
+white sulphur springs|new york|29215,37197
+whiteford|maryland|28793,37963
+whitepine|colorado|20446,38381
+whites creek|tennessee|25880,39177
+whitesburg|tennessee|26906,39175
+whitesville|new york|28399,37108
+whitewater|california|17600,39972
+whitewater|colorado|19874,38221
+whitingham|vermont|29754,36825
+whiting|new jersey|29339,37874
+whitmore|california|16134,37629
+whittier|north carolina|26845,39462
+wildersville|tennessee|25455,39344
+wilder|tennessee|26364,39177
+wildwood|georgia|26275,39622
+williamsburg|michigan|26277,36061
+williamsburg|missouri|24527,38246
+williamsfield|ohio|27619,37295
+willington|connecticut|29927,37168
+willis|virginia|27644,38972
+willow city|texas|22583,41129
+willow hill|pennsylvania|28392,37819
+willow springs|north carolina|28187,39422
+willow spring|north carolina|28130,39407
+wilson|michigan|25712,35694
+windham|maine|30442,36443
+windsor mill|maryland|28678,38099
+windsor|ohio|27518,37295
+wingdale|new york|29564,37253
+wingina|virginia|28132,38700
+winnabow|north carolina|28307,39897
+winston|georgia|26438,40039
+wirtz|virginia|27808,38896
+witter|arkansas|23977,39290
+wittman|maryland|28807,38292
+wolf lake|illinois|25156,38747
+wolfeboro falls|new hampshire|30221,36519
+woodbine|kentucky|26642,38956
+woodbine|maryland|28594,38089
+woodford|virginia|28498,38533
+woodland|pennsylvania|28238,37493
+woodlawn|tennessee|25692,39081
+woodleaf|north carolina|27614,39348
+woodstock valley|connecticut|29980,37144
+woodstock|connecticut|30007,37141
+woodstock|maryland|28647,38100
+wynnewood|pennsylvania|29091,37857
+yellow spring|west virginia|28192,38153
+yoder|colorado|21049,38275
+yoder|indiana|26340,37518
+yorklyn|delaware|28979,37927
+yorktown|new york|29498,37384
+york|maine|30375,36690
+york|new york|28365,36794
+yuba|oklahoma|23277,40011
+zieglerville|pennsylvania|29033,37757
+zion crossroads|virginia|28272,38583
+zionsville|pennsylvania|29026,37683
+zirconia|north carolina|27107,39528
+zuni|virginia|28658,38970

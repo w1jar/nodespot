@@ -1037,3 +1037,15 @@ el carmen de atrato||28849,48359
 puerto libertador||28981,47802
 la apartada||29073,47757
 el colegio||29321,48726
+bogot||29422,48718
+santiago de cali||28744,49047
+cartagena de indias||29030,47096
+buga||28806,48916
+mompox||29326,47422
+antioquia||28937,48175
+atlantico||29329,47080
+cauca||29962,48433
+mexico||29014,49252
+nazareth||30200,46592
+rio claro||29013,48611
+san vicente ferrer||29406,48726

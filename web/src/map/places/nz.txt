@@ -139,3 +139,83 @@ maungatapere||98389,60646
 waitangi||956,63620
 kaitaia||98129,60429
 linton military camp||98773,62289
+whanganui||98625,62118
+rangiora||97940,63371
+havelock north||99134,62022
+mosgiel||97319,64374
+te awamutu||98703,61430
+waikanae||98630,62464
+orewa||98522,60932
+johnsonville||98556,62589
+te puke||98981,61349
+carterton||98758,62514
+morrinsville||98756,61303
+glendowie||98575,61028
+huntly||98656,61272
+manaia||98781,62492
+mt maunganui||98941,61301
+onerahi||98435,60651
+stratford||98412,61903
+alexandra||97047,64125
+marton||98716,62167
+dannevirke||98917,62217
+dairy flat||98514,60961
+pokeno||98617,61162
+taumarunui||98683,61739
+temuka||97578,63726
+te aroha||98808,61261
+narrow neck||98555,61013
+inglewood||98383,61839
+whangaparaoa||98546,60950
+snells beach||98533,60872
+northland||98543,62612
+waimate||97514,63921
+ashhurst||98821,62248
+greytown||98739,62536
+pahiatua||98845,62307
+waverley||97372,64377
+featherston||98700,62547
+renwick||98287,62692
+lake hawea||97017,63874
+waitakere||98485,61025
+taihape||98833,62026
+twizel||97250,63738
+mataura||96903,64495
+woodville||98852,62265
+ohakune||98722,61928
+waipu||98458,60726
+southbridge||97847,63567
+tokomaru bay||99528,61474
+roxburgh||97032,64241
+kaiwaka||98458,60789
+tuatapere||96579,64477
+otane||99065,62100
+kaeo||98273,60424
+matakana||98532,60852
+riversdale||98322,62691
+onewhero||98588,61191
+waihola||97250,64437
+coalgate||97769,63439
+owaka||97130,64605
+norsewood||98950,62168
+duntroon||97412,63971
+ardmore||98611,61089
+dipton||96769,64384
+eketahuna||98807,62378
+feilding||98761,62221
+hobsonville||98513,61007
+kumeroa||98886,62267
+mercer||98624,61174
+napier south||99139,61961
+newcastle||97000,63903
+ohau||98681,62385
+ongaonga||99005,62112
+orepuki||96593,64537
+otaua||98539,61184
+paraparaumu beach||98606,62471
+pukekohe||98584,61147
+puketotara||98657,61457
+tapanui||97017,64399
+timberlea||98639,62544
+waikaia||96903,64317
+waikanae beach||98617,62457

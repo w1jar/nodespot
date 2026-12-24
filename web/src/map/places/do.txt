@@ -207,3 +207,19 @@ la caya||30244,44417
 matayaya||30113,44655
 guerra||30639,44752
 villa la mata||30481,44618
+sdq||30585,44778
+santiago||30364,44490
+higuey||30914,44736
+la vega||30408,44558
+barahona||30250,44855
+azua de compostela||30351,44783
+valverde||30256,44461
+neyba||30161,44772
+montecristi||30098,44373
+coson||30669,44536
+haina||30557,44790
+la cumbre||30282,44416
+sabana perdida||30594,44756
+san marcos||30354,44388
+santa cruz||30583,44755
+villa mella||30583,44755

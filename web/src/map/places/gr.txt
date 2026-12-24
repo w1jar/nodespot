@@ -1017,3 +1017,117 @@ ampelokipoi||56368,37620
 fournoi||57356,38721
 nea lava||56115,37789
 mosynopolis maximianopolis μαξιμιανουπολις||57035,37445
+athen||56591,38579
+αθηνα||56591,38579
+skg||56371,37624
+θεσσαλονικη||56371,37624
+patras||56038,38486
+peiraias||56568,38593
+pireas||56568,38593
+pireus||56568,38593
+larissa||56228,37992
+λαρισα||56228,37992
+herakleion||56984,39498
+heraklion||56984,39498
+iraklion||56984,39498
+iraklio||56984,39498
+nikea||56569,38585
+chalandri||56611,38565
+nea smirni||56587,38592
+maroussi||56611,38555
+ζωγραφου||56603,38581
+aegaleo||56579,38579
+egaleo||56579,38579
+αιγαλεω||56579,38579
+paleo faliro||56584,38598
+chalkis||56556,38409
+petroupoli||56579,38558
+πετρουπολη||56579,38558
+rhodes||57839,39119
+rhodos||57839,39119
+alexandroupolis||57188,37548
+kifissia||56614,38547
+agrinion||55947,38353
+sykies thessaloniki||56375,37621
+beroia||56167,37667
+corfou||55533,37994
+kerkyra||55533,37994
+lagadas||56407,37584
+κοζανη||56053,37749
+argyroupolis||56597,38606
+καρδιτσα||56089,38087
+rethimno||56801,39486
+ρεθυμνο||56801,39486
+thebes||56477,38458
+thiva||56477,38458
+holargos||56611,38573
+aspropirgos||56553,38551
+corinth||56375,38594
+kamatero||56585,38553
+mitilini||57376,38179
+mytilini||57376,38179
+tripolis||56216,38745
+agia barbara||56572,38577
+moschato||56577,38591
+dafni||56593,38590
+pirgos||55956,38687
+artemis||56666,38584
+sparta||56231,38897
+alexandria||56234,37630
+messolonghi||55953,38442
+ialissos||57821,39126
+hermoupolis||56929,38768
+nea moudania||56468,37769
+argostoli||55691,38509
+likovrisi||56606,38548
+markopoulo mesogaias||56648,38614
+siteia||57251,39539
+lefkas||55751,38278
+almiros||56322,38153
+αλμυρος||56322,38153
+lavrion||56682,38673
+polykastron||56269,37495
+aigina||56508,38662
+kantza||56626,38577
+xylokastron||56287,38545
+karistos||56782,38568
+stylis||56282,38248
+lindos||57802,39237
+gythio||56268,39008
+iraklia||56467,37425
+simi||57732,39056
+veria||56199,37681
+achinos||56571,37522
+filoti||57083,38905
+syros||56927,38766
+nea figaleia||56048,38769
+nea figalia||56048,38769
+lagkadikia||56457,37626
+λαγκαδα||57257,38404
+plana||56538,37723
+agnanta||55856,38048
+sfikia||56169,37718
+manesi||56340,38692
+metamorfosis||56557,37774
+kakovatos||56012,38764
+lithi||57222,38456
+athamanio||55893,38083
+pangrati||55693,38059
+kastria||56148,38592
+xanthochori||56250,38556
+limnos||57198,38405
+amfiali||56561,38583
+amiras||57068,39596
+attika||56590,38573
+attiki||56590,38573
+doxato||56730,37458
+glyka nera||56624,38576
+kefalonia||55695,38530
+korfes||56120,38542
+kounoupidiana||56688,39428
+mintzeika||56062,38509
+naoussa||57011,38880
+neo faliro||56574,38592
+neos kosmos||56233,38901
+pagrati||56597,38583
+potamies||57052,39523

@@ -89,31 +89,37 @@ const TERRITORY: Record<string, string> = { 'puerto rico': 'pr', 'us virgin isla
 const STATE_NAMES = new Map([...STATES].map((s) => [normPlace(s), s]));
 const stateKnown = (s: string | undefined): boolean => STATES.has(stateName(s)) || STATE_NAMES.has(normPlace(s ?? ''));
 
-/** One country's data file, ready for lookups. */
-export interface Places { center: Point | null; regions: Map<string, Point>; cities: Map<string, { region: string; at: Point }[]> }
+/** One country's data file, ready for lookups. `joined` has the cities by their name without the spaces. */
+export interface Places { center: Point | null; regions: Map<string, Point>; cities: Map<string, City[]>; joined: Map<string, City[]> }
+interface City { region: string; at: Point }
 
-/** Reads a data file: "x,y" of the country, "=region,x,y" lines, then "name|region|x,y" lines, the largest city first. */
+const join = (name: string): string => name.replace(/ /g, '');
+
+/** Reads a data file: "x,y" of the country, "=region,x,y" lines, then "name|region|x,y" lines, the largest city first (then the small places callers name, see scripts/map/build.mjs). */
 export function parsePlaces(text: string): Places {
-  const out: Places = { center: null, regions: new Map(), cities: new Map() };
+  const out: Places = { center: null, regions: new Map(), cities: new Map(), joined: new Map() };
   const pt = (x: string, y: string): Point => ({ x: +x / UNITS, y: +y / UNITS });
   for (const line of text.split('\n')) {
     if (!line) continue;
     if (line[0] === '=') { const [r, x, y] = line.slice(1).split(','); out.regions.set(r, pt(x, y)); continue; }
     const [name, region, xy] = line.split('|');
     if (xy === undefined) { const [x, y] = line.split(','); out.center = pt(x, y); continue; }
-    const [x, y] = xy.split(','), list = out.cities.get(name), item = { region, at: pt(x, y) };
-    if (list) list.push(item); else out.cities.set(name, [item]);
+    const [x, y] = xy.split(','), item = { region, at: pt(x, y) };
+    for (const [by, k] of [[out.cities, name], [out.joined, join(name)]] as const) { const list = by.get(k); if (list) list.push(item); else by.set(k, [item]); }
   }
   return out;
 }
 
-/** Where a place is: the city (in its region when one is given; else the largest of that name), else the middle of the region, else of the country. `near` says it is only the region or the country. */
+/** The names a city is looked up by, the one given first. "New York" is listed as "New York City"; people also write "Foo Township" and Koeln for Köln. */
+export function cityNames(c: string): string[] {
+  return c ? [...new Set([c, `${c} city`, c.replace(/ (city|township|twp|town|village)$/, ''), c.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u')])] : [];
+}
+
+/** Where a place is: the city (in its region when one is given; else the largest of that name; "Yarmouthport" finds "Yarmouth Port" when no city is written like that), else the middle of the region, else of the country. `near` says it is only the region or the country. */
 export function locate(p: Places, s: Spot): { at: Point; near: boolean } | null {
-  // "New York" is listed as "New York City"; people also write "Foo Township" and Koeln for Köln.
-  const c = s.city, plain = c.replace(/ (city|township|twp|town|village)$/, '');
-  const names = c ? [...new Set([c, `${c} city`, plain, c.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u')])] : [];
-  for (const n of names) {
-    const list = p.cities.get(n);
+  const names = cityNames(s.city);
+  for (const [by, keys] of [[p.cities, names], [p.joined, names.map(join)]] as const) for (const n of keys) {
+    const list = by.get(n);
     const hit = list && (s.region ? list.find((x) => x.region === s.region) : list[0]);
     if (hit) return { at: hit.at, near: false };
   }

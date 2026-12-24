@@ -37,3 +37,20 @@ zhubei||83613,42874
 jiayi shi||83458,43287
 chang hua||83490,43107
 nangan||83315,42470
+new taipei city||83738,42805
+new taipei||83738,42805
+newtaipeicity||83738,42805
+newtaipei||83738,42805
+新北市||83738,42805
+台中市||83523,43085
+banciao||83741,42820
+chiayi||83458,43287
+changhwa||83490,43107
+xi zhi||83794,42804
+yunlin||83484,43218
+i lan||83820,42899
+ilan||83820,42899
+chungli||83461,43097
+tucheng||83734,42831
+xindian district||83761,42836
+zhongli||83678,42835

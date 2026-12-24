@@ -11,3 +11,6 @@ canaries||33038,46100
 anse la raye||33045,46087
 laborie||33060,46143
 choiseul||33042,46137
+babonneau||33071,46071
+plateau||33074,46064
+rodney bay||33070,46052

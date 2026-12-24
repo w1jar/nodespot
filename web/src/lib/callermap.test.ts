@@ -40,6 +40,18 @@ test('a city elsewhere is found whatever its region says, under its own or its E
   near({ city: 'Osaka', country: 'Japan', cc: 'JP' }, 135.5, 34.69);
 });
 
+test('a town written with or without spaces is found; one written exactly like that goes first', () => {
+  near({ city: 'Yarmouthport', state: 'Massachusetts', country: 'United States' }, -70.24, 41.7);
+  near({ city: 'New Port Richey', state: 'FL', country: 'United States' }, -82.72, 28.24);
+  const p = parsePlaces('5,5\ngreen acres||10,10\ngreenacres||20,20\nyarmouth port||30,30\n');
+  const x = (city: string) => Math.round((locate(p, { cc: 'xx', region: '', city })?.at.x ?? 0) * 1e5);
+  assert.deepEqual(['green acres', 'greenacres', 'yarmouthport', 'yar mouth'].map(x), [10, 20, 30, 5]);
+});
+
+test('small places that callers name are in the data', () => {
+  near({ city: 'Bass River', state: 'Massachusetts', country: 'United States' }, -70.2, 41.65);
+});
+
 test('an unknown town falls back to the state, then the country', () => {
   const s = at({ city: 'Nowhere Corners', state: 'Texas', country: 'United States', cc: 'US' });
   assert.ok(s?.near);

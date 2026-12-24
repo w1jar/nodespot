@@ -562,3 +562,11 @@ cerro pelado||27350,47725
 rio luis||27440,47579
 guibale||27399,47627
 ciricito abajo||27756,47546
+ciudad de panama||27911,47491
+santiago||27505,47742
+loma bonita||28177,47484
+burunga||27869,47500
+costa del este||27927,47486
+el valle de anton||27741,47602
+paitilla||27912,47495
+paso canoas||26990,47620

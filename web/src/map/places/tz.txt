@@ -283,3 +283,4 @@ kiwengwa||60938,51667
 koani ndogo||60912,51707
 koani||60912,51707
 nganane||60986,51781
+chihoni||59894,51702

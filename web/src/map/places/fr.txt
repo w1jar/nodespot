@@ -8682,3 +8682,588 @@ egriselles le bocage||50884,34711
 azay le ferron||50297,35233
 avesnes sur helpe||51090,33861
 roman catholic diocese of poitiers||50097,35343
+la cote||49680,35511
+neuilly||50630,34391
+brive||50426,35910
+alby||50597,36389
+rochefort sur mer||49731,35599
+cherbourg en cotentin||49551,34070
+petit quevilly||50295,34166
+romorantin||50486,35023
+mandelieu||51927,36537
+isle sur la sorgue||51403,36393
+bry||50701,34411
+berck sur mer||50444,33741
+amberieu||51487,35592
+cosne sur loire||50813,35005
+st brevin||49398,35072
+mont louis||50231,35014
+argeles sur mer||50840,36916
+aulnoye||51066,33827
+magny||50573,34451
+coulounieix chamiers||50191,35910
+sophia antipolis||51958,36507
+lempdes||50887,35668
+chemille||49799,35085
+courcelles||50838,33734
+sains||50745,33721
+longpont||50637,34493
+dives||49972,34223
+st pierre dirube||49596,36564
+saintry||50693,34512
+maille||50154,35015
+cambon||49611,36609
+villedieu||49662,34413
+soorts hossegor||49612,36491
+mauleon||49754,36660
+castillon||49987,36030
+st leger||50322,34158
+hussigny||51630,34132
+oberhoffen||52184,34434
+lapeyrouse||50420,36478
+bitschwiller||51966,34832
+boisset||51114,36344
+laons||49614,36561
+cosne dallier||50786,35385
+st jean pla de corts||50775,36930
+font romeu||50567,36932
+lamothe||49969,35431
+st hilaire du touvet||51634,35854
+l hopital||48822,34625
+aulnay de saintonge||49904,35568
+st vivien||49712,35803
+creney||51148,34623
+vieux boucau||49610,36444
+chens||51742,35446
+pontfaverger||51199,34216
+lorrez||50806,34664
+oppede||51434,36428
+st crepin||50577,34231
+le sappey||51604,35869
+sivry courtry||50765,34541
+chaux||51899,34879
+sassetot le mauconduit||50146,33999
+commana||48901,34589
+lauzerville||50435,36533
+prisches||51047,33880
+la saulce||51669,36197
+esse||49604,34779
+fontenailles||50820,34531
+mollans||51442,36270
+st jean de marsacq||49651,36506
+arsy||50747,34172
+st reverend||49492,35295
+louey||50005,36678
+laives||51346,35317
+vincelles||51009,34884
+fourneaux||51847,35898
+croix chapeau||49721,35532
+aignan||50023,36478
+la douze||50240,35948
+varsberg||51841,34269
+ecos||50458,34272
+thiel sur acolin||50995,35366
+maury||50720,36816
+st loup de naud||50889,34539
+chanat la mouteyre||50837,35644
+st julien de coppel||50920,35698
+marsas||49894,35946
+cuigy en bray||50507,34161
+deyme||50424,36562
+betting||51893,34288
+kurtzenhouse||52168,34452
+chauffry||50884,34422
+chevru||50888,34453
+norroy le veneur||51696,34265
+entrechaux||51427,36278
+grugies||50908,33995
+landrethun le nord||50495,33545
+revel tourdan||51398,35822
+neuville st amand||50926,33990
+cuzorn||50263,36150
+benais||50060,35052
+servoz||51878,35603
+marsaneix||50218,35934
+servins||50732,33736
+civaux||50185,35398
+barembach||52008,34562
+la rouxiere||49704,34992
+st fuscien||50643,33985
+perpezac le noir||50431,35844
+st jean de la motte||50016,34868
+st firmin||50310,34827
+simard||51439,35286
+sauzon||49104,35021
+la lucerne d outremer||49604,34434
+leojac||50403,36356
+plaissan||50979,36532
+st benoit des ondes||49485,34502
+st auvent||50259,35654
+st corneille||50095,34734
+st denis les rebais||50892,34412
+vauxbuin||50915,34190
+cuvat||51700,35586
+st ouen sur iton||50193,34454
+sougy||50496,34739
+villiers en desoeuvre||50417,34363
+souge le ganelon||49992,34629
+jayat||51422,35428
+labergement les seurre||51415,35173
+ste blandine||51511,35757
+valdeblore||51992,36334
+hardinvast||49542,34096
+marsonnas||51409,35439
+alleriot||51374,35248
+sainneville sur seine||50080,34105
+lussas||51242,36124
+piblange||51782,34235
+hattstatt||52028,34757
+coings||50476,35219
+bage||51370,35452
+beurlay||49767,35632
+vanosc||51264,35884
+piegros la clastre||51416,36098
+grezieu le marche||51228,35713
+valderies||50620,36357
+beon||51440,34429
+premontre||50948,34112
+helfrantzkirch||52060,34924
+puttelange les thionville||51740,34136
+st ciers de canesse||49831,35939
+le val david||50347,34349
+jallans||50380,34731
+baigts de bearn||49767,36549
+tornac||51110,36353
+sendets||49928,36632
+chambles||51176,35797
+ambres||50504,36465
+rettel||51758,34154
+pugny chatenod||51652,35696
+lesdins||50925,33959
+monneville||50549,34254
+clavette||49714,35520
+st gervais sur roubion||51358,36136
+blyes||51459,35637
+druye||50149,35046
+epoisses||51160,34965
+lanne||49672,36529
+venesmes||50642,35238
+gironville sur essonne||50662,34609
+chaffois||51743,35208
+francois||49904,35427
+delme||51775,34390
+rouez||49968,34703
+baurech||49878,36080
+maisoncelles en brie||50831,34399
+le horps||49872,34596
+st nic||48810,34677
+cappel||51902,34312
+marcay||50063,35390
+epannes||49838,35484
+bouchet||51354,36246
+escamps||50965,34874
+moussey||51950,34583
+la chapelle palluau||49549,35261
+pelves||50809,33789
+arleux en gohelle||50798,33757
+pisany||49783,35695
+bourseville||50424,33869
+brux||50054,35482
+aspres sur buech||51598,36159
+plelauff||49108,34676
+brignon||51170,36366
+allegre les fumades||51179,36285
+amagne||51251,34122
+bessens||50348,36409
+rethondes||50816,34165
+tortequesne||50844,33789
+vouzan||50096,35736
+longeault||51459,35083
+bourre||50341,35031
+jugeals nazareth||50433,35941
+etrez||51441,35442
+ravel||50943,35665
+pact||51386,35834
+st bueil||51580,35784
+montge en goele||50764,34328
+la chaussaire||49682,35091
+angerville la martel||50140,34017
+puy st martin||51381,36118
+blies guersviller||51967,34279
+courtomer||50099,34499
+grosville||49516,34126
+misson||49733,36521
+brancourt en laonnois||50950,34123
+thouarsais bouildroux||49755,35327
+rochesson||51885,34752
+dalou||50456,36732
+mariol||50971,35568
+magny sur tille||51437,35060
+angliers||50032,35194
+gaillon sur montcient||50528,34328
+laluque||49724,36418
+angoustrine||50544,36941
+gimel les cascades||50514,35855
+st etienne lardeyrol||51111,35944
+la chapelle aux bois||51759,34746
+pernois||50608,33892
+hondainville||50639,34197
+st mars sur la futaie||49718,34581
+amancey||51687,35157
+menneville||50518,33619
+olargues||50809,36533
+souvignargues||51145,36434
+st laurent la vernede||51238,36321
+douzens||50722,36674
+st pierre de trivisy||50676,36454
+woelfling||51993,34306
+prailles||49939,35447
+langourla||49329,34643
+amigny rouy||50918,34082
+boisredon||49850,35849
+tagolsheim||52020,34903
+la genevraye||50763,34628
+pommier de beaurepaire||51422,35815
+sinard||51572,35994
+royere de vassiviere||50532,35643
+la laupie||51346,36128
+veaugues||50766,35068
+st hostien||51124,35944
+pecqueuse||50569,34491
+beceleuf||49859,35387
+savas mepin||51405,35773
+st nizier de fornas||51134,35813
+les sauvages||51216,35606
+pressac||50158,35530
+st elix le chateau||50316,36639
+la goutelle||50766,35640
+st julien sur sarthe||50100,34557
+urvillers||50919,34005
+caorches st nicolas||50153,34307
+dung||51876,34967
+ste austreberthe||50271,34088
+salles sur l hers||50496,36633
+grostenquin||51872,34351
+galfingue||52007,34883
+ardes||50868,35813
+mietesheim||52123,34393
+montroy||49719,35514
+sarrouilles||50035,36655
+souvigne||50110,34959
+auberville la campagne||50167,34115
+crouy sur cosson||50447,34906
+gaye||51057,34476
+tourville les ifs||50111,34038
+le brignon||51078,35998
+champdotre||51473,35098
+germignac||49906,35746
+champniers et reilhac||50203,35707
+queant||50828,33837
+sewen||51918,34841
+landelles||50333,34566
+verderonne||50694,34202
+berze la ville||51307,35430
+danne et quatre vents||52026,34442
+lessac||50188,35549
+vernou en sologne||50467,34968
+epaux bezu||50930,34297
+thimory||50723,34794
+gilly sur loire||51050,35360
+lissac||50406,35932
+davayat||50864,35597
+vertain||50979,33823
+attignat oncin||51605,35772
+boissieres||51176,36449
+st martin de sescas||49955,36139
+deaux||51153,36336
+tourtour||51751,36520
+rimont||50356,36747
+courbeveille||49754,34765
+luchy||50588,34106
+st bernard||51640,35843
+narcy||50853,35076
+grosmagny||51913,34876
+betteville||50220,34108
+la sauvetat du dropt||50094,36111
+st nicolas les citeaux||51404,35126
+le vibal||50765,36240
+pludual||49171,34483
+st martin de jussac||50262,35626
+fontaine sur somme||50539,33902
+maranville||51350,34705
+preixan||50635,36689
+lizant||50077,35542
+boissettes||50724,34545
+anteuil||51823,35014
+greolieres||51929,36441
+campagne les guines||50528,33551
+rang||51823,34998
+la breille les pins||50022,35033
+cere la ronde||50331,35066
+mellionnec||49084,34689
+bayas||49942,35948
+vitry sur loire||51030,35302
+lescout||50585,36540
+lelling||51863,34325
+bulat pestivien||49075,34583
+le bourg dun||50246,33973
+matton et clemency||51446,34059
+merenvielle||50321,36505
+quantilly||50679,35081
+mesnil st laurent||50933,33988
+loray||51804,35111
+ancier||51564,34990
+fresne la mere||49966,34387
+la bosse||50528,34195
+manneville la raoult||50088,34183
+mezieres sous lavardin||50008,34697
+xermamenil||51795,34539
+choye||51600,35013
+la vernarede||51114,36250
+moragne||49777,35588
+pranles||51272,36062
+pelleautier||51672,36161
+vercheny||51458,36084
+nohant en gout||50714,35132
+ciral||49961,34555
+ervauville||50829,34724
+kappelkinger||51919,34354
+boussieres en cambresis||50936,33842
+bettencourt st ouen||50587,33903
+olette||50631,36913
+camps sur lisle||49991,35966
+ecot||51869,34999
+montagny ste felicite||50761,34287
+coulomby||50558,33607
+marliens||51440,35086
+preserville||50452,36545
+pronleroy||50709,34142
+thors||49913,35643
+andelu||50507,34392
+fresnois la montagne||51569,34132
+ectot les baons||50224,34068
+azy sur marne||50936,34341
+st pierre de soucy||51697,35777
+orelle||51815,35890
+epreville pres le neubourg||50245,34286
+forest montiers||50484,33808
+lamillarie||50600,36420
+brettnach||51823,34233
+st theoffrey||51602,35977
+st denoual||49333,34541
+le pout||49900,36053
+les cabannes||50539,36336
+marchemoret||50770,34321
+baronville||51836,34370
+vions||51613,35646
+mennessis||50909,34046
+chatain||50120,35547
+biltzheim||52052,34779
+saugon||49860,35902
+st christophe a berry||50870,34162
+mesnil bruntel||50821,33959
+ozon||51334,35907
+ur||50538,36948
+taurinya||50674,36904
+coursegoules||51956,36441
+mussey sur marne||51430,34604
+mejannes le clap||51208,36275
+tagsdorf||52028,34918
+prugny||51095,34659
+froideterre||51814,34882
+abainville||51526,34540
+fenery||49899,35299
+meloisey||51315,35159
+mortroux||50532,35417
+le chastang||50482,35905
+canehan||50374,33924
+caussols||51917,36461
+st sauveur les bray||50891,34578
+st hilaire de beauvoir||51115,36456
+bleigny le carreau||51023,34830
+crestot||50270,34255
+chassant||50296,34639
+prasville||50475,34646
+la haye||50095,34551
+la roche sur le buis||51475,36255
+santeau||50600,34725
+censeau||51685,35248
+bizeneuille||50760,35412
+boutancourt||51325,34050
+bus||50450,34280
+st connec||49189,34688
+treflevenez||48841,34589
+lannedern||48917,34636
+combre||51184,35566
+egry||50677,34719
+osly courtil||50896,34171
+st paul le gaultier||49970,34628
+montigny lallier||50862,34295
+villebourg||50147,34906
+hauriet||49806,36465
+gouvets||49696,34371
+mehers||50405,35038
+arrigny||51308,34501
+bussy le grand||51254,34937
+mazerulles||51772,34444
+st martin sepert||50409,35801
+saron sur aube||51037,34524
+bonneval sur arc||51957,35826
+brie sous mortagne||49793,35777
+montautour||49682,34677
+souilhe||50531,36604
+st jean de rives||50493,36461
+morvilliers||51283,34603
+anveville||50205,34044
+coutencon||50832,34565
+niederstinzel||51953,34400
+ochancourt||50448,33870
+bult||51835,34639
+villers buzon||51625,35080
+dosches||51180,34628
+la chapelle rainsouin||49856,34720
+lhuitre||51180,34523
+tilloy et bellay||51282,34335
+aston||50465,36830
+menil erreux||50053,34549
+luisetaines||50884,34566
+villars colmars||51834,36298
+vazeilles limandre||51027,35928
+audelange||51552,35118
+blosville||49642,34184
+velving||51815,34240
+lannux||49939,36498
+montbernard||50215,36630
+loutehel||49422,34788
+chapelle vallon||51122,34580
+lahitte||50189,36493
+houdelmont||51692,34538
+st bonnet de vieille vigne||51181,35366
+merouville||50527,34638
+arrentes de corcieux||51908,34702
+massac seran||50517,36492
+aillon le vieux||51693,35715
+sauvagnat ste marthe||50892,35740
+mont sur monnet||51621,35291
+thulay||51906,34999
+ignol||50791,35186
+neuilly le bisson||50065,34553
+neuf mesnil||49574,34210
+balesta||50158,36669
+pradelles cabardes||50679,36589
+clitourps||49618,34062
+madirac||49889,36067
+vereaux||50800,35222
+armentieres sur avre||50227,34476
+garanou||50486,36833
+franqueville||50585,33873
+caudebronde||50642,36601
+leudon en brie||50909,34455
+st pierre des bois||49961,34786
+sentein||50265,36792
+gailhan||51120,36423
+aunay les bois||50079,34536
+gombergean||50301,34906
+viam||50523,35732
+fenioux||49863,35357
+equilly||49613,34411
+montambert||51019,35267
+la chatelaine||51616,35223
+baudinard sur verdon||51704,36471
+la neuville les wasigny||51211,34068
+tourrenquets||50192,36457
+seniergues||50430,36090
+brulange||51819,34355
+caussade riviere||50005,36548
+nadaillac||50397,36032
+plagne||50295,36685
+lanne soubiran||49970,36461
+ecretteville sur mer||50135,34005
+clavans en haut oisans||51708,35945
+goutevernisse||50325,36664
+avezan||50221,36410
+ringeldorf||52113,34416
+ste colombe de duras||50035,36094
+monget||49855,36529
+colmier le haut||51380,34852
+alliat||50441,36814
+hagnicourt||51275,34083
+lanet||50693,36759
+passy sur seine||50930,34584
+boisleux au mont||50773,33824
+boisset les prevanches||50369,34354
+boutaresse||50825,35829
+ceignac||50701,36256
+chateau l eveque||50190,35876
+cissac medoc||49769,35883
+clermont lherault||50953,36505
+crecy la chapelle||50808,34402
+crouttes sur marne||50900,34351
+crozet||51670,35463
+dampierre en bray||50463,34115
+esery||51733,35519
+fontaines d ozillac||49894,35820
+fournets luisans||51823,35127
+gelacourt||51871,34561
+gerbamont||51877,34760
+hossegor||49619,36481
+hoste||51912,34314
+jetterswiller||52060,34481
+la cadiere d azur||51598,36671
+la cadiere dazur||51598,36671
+la cadiere||51598,36671
+la chapelle largeau||49767,35194
+la marne||49519,35173
+la tuiliere||50746,35815
+lacanau ocean||49668,35972
+lanfains||49191,34615
+le burgaud||50323,36441
+le genest st isle||49755,34720
+le pont chretien chabenet||50407,35328
+les milles||51496,36553
+lhoumeau||49670,35499
+longue jumelles||49968,35016
+lorry les metz||51700,34282
+marcy letoile||51307,35664
+marsac sur lisle||50185,35900
+mimizan plage||49642,36280
+montreuil juigne||49830,34956
+montville||50301,34108
+narbonne plage||50879,36684
+neuville les dieppe||50306,33946
+onet le chateau||50717,36217
+pelvoux||51802,36019
+penvins||49254,34966
+pineuilh||50063,36039
+pont pean||49527,34756
+port leucate||50844,36799
+quessy cite||50912,34057
+reignier||49893,35618
+robert||50569,35803
+rohrwiller||52196,34445
+roncenay||51125,34679
+rougemontier||50200,34190
+savoie||51134,34671
+scheibenhard||52260,34352
+seillons source d argens||51634,36556
+semousies||51101,33845
+siouville hague||49489,34104
+st andre de cubzac||49877,35975
+st antonin noble val||50491,36304
+st barthelemy d anjou||49862,34982
+st barthelemy danjou||49862,34982
+st jean d arvey||51666,35741
+st maixent l ecole||49942,35410
+st michel deuzet||51262,36284
+st pal de chalencon||51099,35832
+st paul sur yenne||51607,35705
+st remy du nord||51088,33813
+ste marie la mer||50838,36846
+susville||51750,36220
+talmont st hilaire||49551,35389
+tart labbaye||51456,35097
+teillet argenty||50698,35472
+thorenc||51892,36435
+thorigne fouillard||49561,34696
+torigny les villes||49728,34328
+trois epis||52009,34720

@@ -57,3 +57,4 @@ dubova driloni||55658,36854
 lloqan||55634,36925
 glanica||55851,36915
 junik||55633,36943
+prishtina||55880,36869

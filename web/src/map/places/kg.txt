@@ -81,3 +81,4 @@ toguz bulak||69365,37915
 ak tatyr||69579,37872
 ormosh||69795,37878
 ak say||69589,37903
+kara balty||70513,36815

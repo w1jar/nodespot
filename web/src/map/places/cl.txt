@@ -142,3 +142,145 @@ el tabo||30093,59869
 colina||30368,59788
 chanaral||30384,57590
 cameron||30654,67722
+santiago de chile||30375,59872
+stgo||30375,59872
+maipu||30343,59891
+nunoa||30394,59869
+penalolen||30407,59876
+ccp||29708,61017
+quilicura||30357,59842
+serena||30208,58712
+renca||30359,59853
+alto hospicio||30526,55751
+san pedro de la paz||29694,61021
+hualpen||29694,61004
+padre las casas||29834,61697
+padre hurtado||30332,59909
+la calera||30223,59649
+concon||30134,59694
+placilla||30120,59758
+chillan viejo||29963,60946
+casablanca||30166,59825
+llay llay||30290,59667
+quintero||30130,59649
+los alamos||29594,61296
+paillaco||29756,62167
+curacavi||30242,59852
+los vilos||30139,59362
+sagrada familia||30171,60390
+la cruz||30215,59663
+san esteban||30394,59653
+el quisco||30085,59852
+aysen||29808,64186
+caldera||30328,57815
+coelemu||29805,60899
+maullin||29556,62736
+teodoro schmidt||29697,61780
+villa alegre||30071,60619
+pichilemu||30000,60182
+futrono||29893,62189
+combarbala||30277,59123
+tucapel||30014,61178
+santa barbara||29994,61310
+calle larga||30382,59672
+isla de maipo||30306,59968
+curacautin||30031,61583
+olmue||30225,59719
+galvarino||29783,61573
+puren||29702,61439
+requinoa||30329,60149
+puerto saavedra||29612,61706
+yungay||29994,61119
+andacollo||30254,58818
+pinto||30030,60974
+punitaqui||30206,59011
+algarrobo||30090,59843
+hijuelas||30237,59653
+los lagos||29775,62093
+canela||30319,59254
+nancagua||30223,60272
+chanco||29852,60641
+huasco||30216,58254
+la florida||29816,61016
+peumo||30229,60183
+nogales||30213,59626
+ercilla||29896,61449
+las cabras||30193,60151
+pemuco||29973,61069
+romeral||30243,60377
+los muermos||29594,62653
+santa maria||30373,59636
+maria elena||30650,56370
+donihue||30288,60129
+calera de tango||30334,59927
+maule||30086,60568
+codegua||30370,60065
+santo domingo||30104,59931
+curarrehue||30115,61911
+freirina||30255,58268
+coltauco||30255,60150
+san jose de maipo||30457,59932
+sanjosedemaipo||30457,59932
+til til||30297,59748
+tiltil||30297,59748
+puchuncavi||30162,59629
+pichidegua||30198,60172
+peralillo||30144,60214
+paihuano||30412,58752
+empedrado||29923,60592
+cholchol||29765,61640
+antuco||30090,61192
+rio negro||29662,62433
+yerbas buenas||30115,60645
+huara||30619,55671
+san nicolas||29940,60904
+capitan pastene||29724,61495
+malloa||30294,60201
+lolol||30108,60301
+marchigue||30106,60187
+marchihue||30106,60187
+lago ranco||29867,62259
+maria pinto||30244,59892
+paredones||30028,60271
+achao||29586,63055
+cajon||29860,61667
+cerrillos||30088,60231
+colchagua||30166,60237
+conaripe||29999,61987
+curepto||29995,60421
+el bosque||29634,62754
+el palomar||29505,62906
+el palqui||30289,58984
+el salvador||30660,57559
+estacion central||30567,55190
+independencia||30370,59857
+la cisterna||30366,59903
+la estrella||30096,60122
+la granja||30395,59914
+la reina||30404,59867
+las condes||30399,59858
+litueche||30076,60093
+macul||30398,59886
+maipo||30338,59964
+malalhue||29859,61977
+malloco||30320,59919
+mincha sur||30162,59264
+navidad||30047,60038
+niquen||29839,61902
+pelluhue||29840,60668
+polcura||30077,61177
+puerto octay||29755,62498
+quemchi||29590,62932
+quinta normal||30367,59867
+quinta||30259,60321
+recoleta||30375,59858
+san fabian de alico||30115,60910
+san fernando||30375,59637
+san francisco de limache||30203,59716
+san joaquin||30384,59886
+san miguel||30373,59883
+san ramon||29853,61040
+san rosendo||29799,61169
+treguaco||29814,60880
+vichuquen||30002,60351
+vitacura||30394,59850

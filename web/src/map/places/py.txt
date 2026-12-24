@@ -140,3 +140,7 @@ yegros||34333,57623
 santa elena||34223,57303
 cerrito||33989,57901
 chore||34283,56927
+cambyreta||34511,57906
+boqueron||33787,57784
+loma pyta||34016,57252
+luque||34030,57258

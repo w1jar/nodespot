@@ -24,3 +24,5 @@ masons bay||29478,43570
 hard bargain||28454,42418
 governors harbour||28824,42773
 black point||28782,43099
+fpo||28139,42351
+hope town||28623,42350

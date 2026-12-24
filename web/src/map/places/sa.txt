@@ -94,3 +94,6 @@ ain albaraha||62159,42898
 shokhaib||62852,42980
 unaizah||62212,42489
 al majma ah||62599,42544
+jubail||63784,42201
+ras tanura||63908,42297
+aljawf||61995,44850

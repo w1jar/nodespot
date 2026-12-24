@@ -377,3 +377,17 @@ san sebastian||31341,47225
 santa cruz de los taques||30484,46692
 independencia||30901,47114
 el junko||31366,47075
+guayana||32600,47672
+bolivar||32348,47736
+santa teresa||31482,47142
+altagracia||30133,47006
+el tigrito||32176,47521
+lecheria||32030,47154
+caja seca||30259,47450
+chachopo||30342,47508
+colombia||32463,47405
+el junquito||31366,47077
+guarico||31217,47217
+los millanes||32234,46908
+puerto ordaz||32570,47692
+san jose de los altos||31414,47109

@@ -4140,3 +4140,574 @@ highland|SCT|48825,30387
 chaddleworth|ENG|49610,33259
 clubmoor|ENG|49185,32374
 sauchen|SCT|49306,30540
+hull|ENG|49907,32228
+burton on trent|ENG|49544,32664
+hemel|ENG|49875,33142
+grays thurrock|ENG|50090,33267
+fulham|ENG|49945,33265
+great grimsby|ENG|49979,32312
+derry londonderry|NIR|47970,31631
+londonderry|NIR|47970,31631
+putney|ENG|49939,33273
+fylde coast|ENG|49190,32187
+chingford|ENG|50000,33198
+tunbridge wells|ENG|50073,33419
+wimbledon|ENG|49942,33291
+finchley|ENG|49946,33211
+bognor|ENG|49811,33574
+barrow|ENG|49103,32056
+staines upon thames|ENG|49859,33287
+leamington spa|ENG|49578,32902
+clacton|ENG|50321,33126
+eltham|ENG|50015,33278
+benfleet|ENG|50155,33232
+bexhill|ENG|50131,33544
+ashton|ENG|49417,32348
+newark|ENG|49773,32544
+st annes|ENG|49168,32229
+bridgewater|ENG|49166,33421
+bishops strotford|ENG|50044,33090
+chadderton|ENG|49406,32322
+malvern|ENG|49354,32981
+letchworth|ENG|49937,33041
+thamesmead|ENG|50033,33254
+saddleworth|ENG|49443,32320
+thornaby|ENG|49639,31854
+wallington|ENG|49957,33316
+poulton|ENG|49171,32187
+dereham|ENG|50259,32721
+conisborough|ENG|49658,32352
+hoyland|ENG|49597,32343
+wimborne|ENG|49449,33573
+blaydon|ENG|49524,31647
+woolston|ENG|49617,33525
+ickenham|ENG|49877,33227
+boldon|ENG|49596,31658
+wombourne|ENG|49394,32789
+croxley green|ENG|49875,33196
+oakwood|ENG|49603,32601
+hillingdon|ENG|49874,33241
+berwick|ENG|49443,31254
+st helier|ENG|49949,33308
+blandford|ENG|49400,33539
+kingston|ENG|49917,33295
+tolworth|ENG|49922,33309
+birchington|ENG|50362,33311
+hatch end|ENG|49896,33208
+sherborn|ENG|49301,33502
+south queensferry|SCT|49056,31144
+merstham|ENG|49956,33363
+dunmow|ENG|50101,33089
+titchfield|ENG|49656,33543
+lee on solent|ENG|49666,33565
+norton on derwent|ENG|49782,32045
+gedling|ENG|49700,32586
+north anston|ENG|49660,32411
+gorleston|ENG|50481,32771
+ash vale|ENG|49799,33361
+barton on sea|ENG|49535,33592
+stansted|ENG|50056,33077
+mytchett|ENG|49798,33350
+ongar|ENG|50068,33165
+llanelwy|WLS|49043,32456
+hopton|ENG|50481,32789
+fishbourne|ENG|49772,33550
+upton on severn|ENG|49384,33003
+south uist|SCT|47963,30510
+barnetby|ENG|49887,32308
+llandyssul|WLS|48803,33013
+bures|ENG|50215,33044
+owston|ENG|49783,32346
+aughnacloy|NIR|48062,31911
+north kessock|SCT|48820,30378
+aldington|ENG|50262,33437
+montgomery|WLS|49126,32777
+pathhead|SCT|49176,31205
+dunning|SCT|49004,30984
+monkton|SCT|48724,31379
+hartland|ENG|48755,33480
+hedgerley|ENG|49832,33224
+sixpenny handley|ENG|49444,33500
+ullesthorpe|ENG|49652,32812
+wigtown|SCT|48765,31694
+llanymynech|WLS|49142,32676
+docking|ENG|50174,32621
+mendlesham|ENG|50300,32918
+findhorn|SCT|48998,30298
+dartington|ENG|48970,33722
+lapford|ENG|48943,33540
+cilgerran|WLS|48713,33007
+longridge|SCT|48978,31216
+chesterton|ENG|49671,33082
+dailly|SCT|48688,31495
+castle acre|ENG|50191,32711
+farmborough|ENG|49309,33325
+kington langley|ENG|49412,33261
+castletown|SCT|49059,29805
+woolacombe|ENG|48831,33401
+stogursey|ENG|49127,33398
+shotley|ENG|50347,33045
+great brickhill|ENG|49809,33047
+caersws|WLS|49047,32797
+padbury|ENG|49735,33045
+chedworth|ENG|49466,33121
+west butterwick|ENG|49794,32323
+whithorn|SCT|48773,31759
+lazonby|ENG|49249,31752
+harlaxton|ENG|49809,32628
+mallaig|SCT|48380,30635
+gawcott|ENG|49719,33040
+newcastleton|SCT|49219,31543
+filby|ENG|50456,32732
+yelvertoft|ENG|49688,32862
+walkerburn|SCT|49163,31326
+sellindge|ENG|50279,33432
+hundon|ENG|50149,32982
+lindal in furness|ENG|49125,32026
+sporle|ENG|50203,32729
+wilbarston|ENG|49777,32811
+gargunnock|SCT|48866,31077
+long preston|ENG|49373,32099
+borden|ENG|50195,33330
+great totham|ENG|50197,33128
+maenclochog|WLS|48670,33071
+bicker|ENG|49950,32611
+aberdyfi|WLS|48876,32785
+pulham market|ENG|50342,32837
+cheswardine|ENG|49328,32637
+gringley on the hill|ENG|49752,32386
+netherseal|ENG|49562,32706
+thurleigh|ENG|49871,32934
+tetsworth|ENG|49721,33162
+clynderwen|WLS|48686,33103
+hurstbourne tarrant|ENG|49596,33355
+upper denby|ENG|49540,32315
+rosemarkie|SCT|48857,30332
+walkeringham|ENG|49766,32378
+bradworthy|ENG|48782,33521
+elston|ENG|49759,32564
+habrough|ENG|49926,32293
+hampstead norreys|ENG|49655,33263
+little gaddesden|ENG|49844,33117
+portpatrick|SCT|48579,31706
+chipping|ENG|49282,32163
+winster|ENG|49544,32510
+north kilworth|ENG|49696,32830
+swinford|ENG|49676,32846
+hildenborough|ENG|50068,33376
+east stour|ENG|49365,33474
+spean bridge|SCT|48633,30691
+walcott|ENG|49913,32531
+pentraeth|WLS|48828,32444
+kirkby in furness|ENG|49115,31998
+lumphanan|SCT|49253,30571
+musbury|ENG|49158,33589
+cuminestown|SCT|49351,30357
+elphinstone|SCT|49176,31178
+chearsley|ENG|49733,33126
+roslea|NIR|48005,31998
+rosslea|NIR|48005,31998
+llwyngwril|WLS|48866,32728
+corringham|ENG|49808,32385
+marston magna|ENG|49282,33478
+kinnesswood|SCT|49075,31034
+wymondham|ENG|49794,32686
+swynnerton|ENG|49383,32613
+finningham|ENG|50285,32904
+corwen|WLS|49062,32584
+upavon|ENG|49498,33347
+lound|ENG|49733,32405
+hadlow down|ENG|50051,33480
+port william|SCT|48727,31746
+wangford|ENG|50451,32870
+rushton|ENG|49788,32833
+staverton|ENG|49664,32921
+culham|ENG|49648,33188
+shorwell|ENG|49624,33634
+thornton in craven|ENG|49404,32141
+eakring|ENG|49723,32504
+nash|ENG|49759,33030
+dunster|ENG|49043,33397
+shropham|ENG|50257,32805
+eltisley|ENG|49960,32932
+durweston|ENG|49388,33532
+kirkby mallory|ENG|49631,32758
+tilbrook|ENG|49884,32892
+langley|ENG|50029,33033
+threapwood|ENG|49213,32575
+hillesley|ENG|49351,33209
+cornhill on tweed|ENG|49383,31315
+honington|ENG|50224,32879
+peasemore|ENG|49627,33259
+chilton|ENG|49721,33122
+forton|ENG|49227,32129
+soulbury|ENG|49801,33060
+shutlanger|ENG|49739,32967
+seagry|ENG|49423,33244
+badminton|ENG|49365,33237
+bramdean|ENG|49687,33457
+ashendon|ENG|49728,33112
+beaworthy|ENG|48838,33577
+southrey|ENG|49917,32490
+st martins|ENG|48252,33930
+seavington st michael|ENG|49211,33507
+colby|ENG|49301,31834
+garndolbenmaen|WLS|48822,32587
+wigston|ENG|49635,32802
+charterhouse|ENG|49246,33345
+marianglas|WLS|48820,32420
+roybridge|SCT|48656,30695
+trimdon station|ENG|49609,31774
+aberangell|WLS|48968,32728
+aberthin|WLS|49048,33271
+achfary|SCT|48635,29955
+aldingbourne|ENG|49809,33548
+alsagers bank|ENG|49364,32561
+anlaby common|ENG|49886,32229
+antingham|ENG|50375,32643
+arisaig|SCT|48376,30682
+arley|ENG|49563,32803
+ashen|ENG|50152,33008
+ballantrae|SCT|48610,31582
+ballynure|NIR|48347,31740
+bapchild|ENG|50213,33330
+barton st david|ENG|49262,33439
+barwell|ENG|49627,32773
+beltoft|ENG|49784,32319
+benholm|SCT|49355,30730
+bentham|ENG|49410,33099
+bethel|WLS|48831,32499
+blackwater|ENG|49784,33332
+blaenau gwent|WLS|49128,33150
+blaenffos|WLS|48711,33030
+blaengarw|WLS|49003,33199
+blaina|WLS|49123,33140
+blennerhasset|ENG|49090,31745
+blunsdon|ENG|49500,33211
+bocking|ENG|50154,33080
+bodffordd|WLS|48788,32454
+boldon colliery|ENG|49592,31654
+bolnhurst|ENG|49886,32933
+bookham|ENG|49896,33354
+borley|ENG|50192,33007
+bradeley|ENG|49396,32548
+breaston|ENG|49634,32623
+bridge of don|SCT|49415,30539
+brighton and hove|ENG|49963,33555
+brilley|ENG|49145,32968
+broad oak|ENG|49236,33084
+bucknall|ENG|49931,32483
+bulmer|ENG|49745,32069
+burghfield common|ENG|49703,33302
+byfleet|ENG|49869,33327
+cadishead|ENG|49323,32378
+caergeiliog|WLS|48745,32452
+canisbay|SCT|49132,29785
+canonbie|SCT|49180,31592
+carloway|SCT|48125,29979
+carmyllie|SCT|49242,30852
+carrbridge|SCT|48940,30491
+carshalton beeches|ENG|49951,33323
+castlemorris|WLS|48597,33057
+cayton|ENG|49894,31997
+chandlers ford|ENG|49611,33485
+chediston|ENG|50406,32874
+chelmorton|ENG|49491,32469
+church crookham|ENG|49767,33363
+clachan|SCT|47954,30439
+claverham|ENG|49223,33304
+claxton|ENG|50398,32774
+cleveland|ENG|49910,33245
+coads green|ENG|48775,33668
+cockburnspath|SCT|49344,31173
+cofton hackett|ENG|49446,32861
+coldridge|ENG|48930,33542
+coleshill|ENG|49526,32805
+combe st nicholas|ENG|49167,33522
+connahs quay|WLS|49148,32475
+corfe mullen|ENG|49438,33579
+coseley|ENG|49421,32784
+coxford|ENG|49598,33508
+craigie|SCT|48752,31357
+cranberry|ENG|49372,32613
+crathorne|ENG|49633,31889
+crawford|SCT|48986,31402
+crayford|ENG|50051,33277
+crockenhill|ENG|50045,33308
+culford|ENG|50193,32896
+cyffylliog|WLS|49054,32525
+deepcar|ENG|49564,32353
+deeping gate|ENG|49917,32727
+deeping st james|ENG|49920,32726
+dervaig|SCT|48282,30845
+dingestow|WLS|49226,33127
+dogdyke|ENG|49946,32537
+drummore|SCT|48641,31779
+dunamanagh|NIR|47972,31694
+dunmurry|NIR|48334,31847
+dunton|ENG|49776,33072
+duston|ENG|49736,32919
+earlsheaton|ENG|49551,32256
+east ardsley|ENG|49571,32239
+east howdon|ENG|49589,31633
+east malling|ENG|50122,33351
+east preston|ENG|49864,33560
+ebford|ENG|49045,33617
+edgeworth|ENG|49423,33143
+efailwen|WLS|48691,33079
+emmer green|ENG|49732,33262
+enfield|ENG|49459,32890
+englefield green|ENG|49840,33288
+erdington|ENG|49495,32789
+fenton|ENG|49796,32452
+filton|ENG|49284,33252
+forest|ENG|50001,33222
+framsden|ENG|50336,32945
+frilford heath|ENG|49622,33176
+friskney|ENG|50050,32540
+gallowstree common|ENG|49721,33249
+garve|SCT|48698,30319
+gatley|ENG|49379,32393
+gayton|ENG|49730,32948
+glynarthen|WLS|48758,32982
+goffs oak|ENG|49976,33162
+gomersal|ENG|49531,32235
+great barr|ENG|49463,32784
+great clifton|ENG|49031,31798
+grimoldby|ENG|50025,32404
+gulberwick|SCT|49664,28968
+gwinear|ENG|48509,33833
+hadfield|ENG|49452,32360
+haisthorpe|ENG|49922,32078
+hanging houghton|ENG|49751,32870
+hardwick|ENG|50352,32823
+haughton le skerne|ENG|49578,31852
+heapey|ENG|49277,32259
+heathrow|ENG|49874,33270
+hednesford|ENG|49445,32708
+high spen|ENG|49504,31661
+higherford|ENG|49387,32175
+highstead|ENG|50327,33322
+hilperton|ENG|49390,33329
+holland on sea|ENG|50332,33119
+hollybush|WLS|49108,33158
+holmrook|ENG|49050,31925
+horsebridge|ENG|49581,33446
+horsham st faith|ENG|50356,32721
+hullbridge|ENG|50170,33202
+huntingfield|ENG|50399,32890
+hurst green|ENG|49310,32185
+huthwaite|ENG|49639,32514
+ingham|ENG|49839,32418
+irby in the marsh|ENG|50056,32508
+irby|ENG|49946,32331
+isle of man|SCT|49012,31599
+isle of wight|ENG|50111,33413
+johnstown|WLS|49156,32572
+kempsford|ENG|49507,33179
+kenfig hill|WLS|48979,33241
+kentish town|ENG|49961,33233
+kent|ENG|50145,33354
+kesh|NIR|47856,31854
+keston|ENG|50008,33317
+kibworth beauchamp|ENG|49723,32788
+kildary|SCT|48869,30250
+killiecrankie|SCT|48950,30767
+king s somborne|ENG|49587,33443
+kings heath|ENG|49474,32836
+kings somborne|ENG|49587,33443
+kirby cross|ENG|50339,33103
+kirk michael|SCT|49026,30776
+kirkpatrick fleming|SCT|49129,31618
+langley mill|ENG|49631,32566
+lanreath|ENG|48733,33748
+lavant|ENG|49782,33535
+leagrave|ENG|49872,33076
+lindfield|ENG|49978,33473
+litchfield|ENG|49628,33353
+littleover|ENG|49581,32619
+llanddulas|WLS|48988,32441
+llangadfan|WLS|49038,32719
+llanishen|WLS|49234,33156
+llansilin|WLS|49118,32646
+llanybydder|WLS|48845,32998
+lochcarron|SCT|48473,30432
+lochinver|SCT|48544,30041
+lordswood|ENG|49631,33483
+loughgall|NIR|48166,31913
+lower darwen|ENG|49312,32239
+lower slaughter|ENG|49511,33076
+lower stondon|ENG|49911,33031
+lurgan|NIR|48243,31891
+lydlinch|ENG|49344,33512
+lytham|ENG|49177,32232
+maids moreton|ENG|49728,33024
+markham moor|ENG|49743,32456
+martlesham heath|ENG|50354,33004
+martley|ENG|49344,32924
+marybank|SCT|48739,30355
+mawdesley|ENG|49231,32283
+meare|ENG|49227,33402
+menith wood|ENG|49325,32887
+mere brow|ENG|49199,32267
+middlesex|ENG|49925,33242
+milton malsor|ENG|49743,32944
+minsterworth|ENG|49359,33098
+morton|ENG|49782,32390
+mottram|ENG|49441,32362
+moulsford|ENG|49680,33232
+munlochy|SCT|48815,30353
+new skelton|ENG|49731,31841
+newby bridge|ENG|49177,31982
+newcastle|ENG|49134,32835
+newhall|ENG|49565,32683
+newnham|ENG|49296,32888
+north cove|ENG|50453,32829
+north holmwood|ENG|49909,33384
+north hykeham|ENG|49837,32491
+north leverton|ENG|49772,32422
+north london|ENG|49966,33232
+north ockendon|ENG|50083,33237
+north perrott|ENG|49237,33529
+north weald|ENG|50047,33159
+north yorkshire|ENG|49736,32073
+northfleet|ENG|50090,33280
+northstowe|ENG|50016,32901
+ollerton|ENG|49718,32475
+oswaldtwistle|ENG|49333,32230
+oulton broad|ENG|50473,32818
+oulton|ENG|49120,31710
+partick|SCT|48804,31203
+peel|SCT|49194,31334
+penge|ENG|49986,33294
+pensnett|ENG|49407,32806
+pentwynmawr|WLS|49121,33185
+penygraig|WLS|49043,33205
+piccadilly|ENG|49537,32768
+piddletrenthide|ENG|49327,33566
+pilling|ENG|49192,32140
+pill|ENG|49254,33266
+pleasley|ENG|49654,32495
+point|ENG|48591,33824
+polegate|ENG|50068,33556
+pontnewydd|WLS|49148,33092
+portmahomack|SCT|48936,30204
+powick|ENG|49375,32956
+prestwood|ENG|49795,33168
+ravenfield|ENG|49647,32366
+ravensden|ENG|49882,32952
+red lodge|ENG|50136,32893
+rhos on sea|WLS|48958,32436
+rhosybol|WLS|48787,32404
+richhill|NIR|48181,31926
+ridley|ENG|50089,33322
+ripple|ENG|49394,33016
+roadwater|ENG|49061,33415
+romansleigh|ENG|48941,33491
+romiley|ENG|49420,32383
+rosliston|ENG|49545,32692
+rotherfield|ENG|50060,33457
+rushmere st andrew|ENG|50337,33002
+saltney|WLS|49186,32493
+sandiacre|ENG|49642,32611
+sandwell|ENG|49454,32805
+scarning|ENG|50247,32726
+scratby|ENG|50474,32723
+seaton sluice|ENG|49588,31588
+sefton|ENG|49174,32341
+selsted|ENG|50326,33408
+selston|ENG|49638,32542
+shillingford|ENG|49683,33197
+shoeburyness|ENG|50217,33241
+shotton|WLS|49156,32481
+slade green|ENG|50053,33270
+smalldale|ENG|49514,32423
+somercotes|ENG|49619,32538
+sompting|ENG|49905,33551
+south lanarkshire|SCT|48831,31246
+south normanton|ENG|49627,32526
+south oxhey|ENG|49893,33200
+south woodham ferrers|ENG|50171,33191
+southend|ENG|49523,33275
+spreyton|ENG|48932,33585
+st andrew|ENG|49266,33384
+st athan|WLS|49052,33299
+st keverne|ENG|48586,33893
+st lawrence|WLS|48611,33077
+st nicholas at wade|ENG|50348,33321
+st sampsons|ENG|48710,33757
+staffin|SCT|48276,30315
+stalmine|ENG|49179,32155
+stanbury|ENG|49447,32189
+standish|ENG|49259,32304
+stanford|ENG|50204,32797
+stewartstown|NIR|48145,31833
+stisted|ENG|50171,33080
+stone cross|ENG|50081,33558
+stowupland|ENG|50284,32943
+strangford|NIR|48456,31933
+strathcarron|SCT|48492,30419
+stunts green|ENG|50087,33525
+sully|WLS|49105,33297
+sutton on sea|ENG|50078,32430
+taverham|ENG|50334,32722
+tempo|NIR|47926,31926
+the hague|ENG|49444,32367
+theddlethorpe|ENG|50060,32405
+thrybergh|ENG|49639,32367
+thurmaston|ENG|49695,32722
+tolleshunt darcy|ENG|50221,33134
+tongue|SCT|48773,29868
+tormarton|ENG|49351,33253
+tothill|ENG|50035,32428
+towyn|WLS|48866,32759
+tremadog|WLS|48850,32603
+trewennack|ENG|48542,33866
+trinant|WLS|49125,33169
+trinity|ENG|49947,33291
+tweedmouth|ENG|49441,31255
+tylers green|ENG|49805,33193
+tylorstown|WLS|49047,33189
+tyndrum|SCT|48691,30921
+upholland|ENG|49245,32327
+voe|SCT|49616,28751
+wainscott|ENG|50142,33295
+walderslade|ENG|50144,33329
+wallyford|SCT|49162,31171
+walmer|ENG|50385,33388
+walton le dale|ENG|49259,32234
+waterside|SCT|49444,30465
+weddington|ENG|49595,32789
+weisdale|SCT|49641,28898
+west buckland|ENG|48912,33448
+west chiltington|ENG|49875,33497
+west saltoun|SCT|49206,31191
+westbury on severn|ENG|49330,33111
+westgate|ENG|49405,31756
+westmancote|ENG|49418,33015
+westward ho|ENG|48823,33461
+whatlington|ENG|50140,33505
+whippingham|ENG|49648,33593
+whitehill|ENG|49553,31698
+whiteoak green|ENG|49583,33111
+whitfield|ENG|49352,31678
+whitnash|ENG|49577,32909
+whitwick|ENG|49624,32695
+wilby|ENG|50275,32818
+willesborough|ENG|50249,33416
+wilsontown|SCT|48978,31249
+wincle|ENG|49427,32487
+wirral|ENG|49137,32401
+wistanstow|ENG|49212,32821
+wolfhill|SCT|49063,30897
+woodacott cross|ENG|48807,33545
+woodbury salterton|ENG|49056,33614
+woodditton|ENG|50119,32942
+woodham ferrers|ENG|50166,33181
+wordsley|ENG|49399,32813
+worle|ENG|49187,33318
+wormhill|ENG|49495,32453
+worsley|ENG|49339,32344
+wynyard|ENG|49625,31805
+ynysboeth|WLS|49071,33186
+ystrad meurig|WLS|48912,32903

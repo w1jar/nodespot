@@ -334,3 +334,6 @@ el chal||25096,45311
 san juan ostuncalco||24531,45821
 la maquina||24565,45985
 fray bartolome de las casas||25039,45553
+san miguel petapa||24844,45928
+izabal||25240,45669
+monterroso||24893,45976

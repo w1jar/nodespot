@@ -120,3 +120,19 @@ santa catalina||34031,59983
 estacion porvenir||33930,59512
 curtina||34412,59440
 carlos reyles||34312,59739
+juan lacaze||34041,60194
+chuy||35150,59952
+costa azul||34957,60265
+punta del diablo||35128,60069
+cerrito||34422,60245
+ciudad de la costa||34458,60329
+ciudad del plata||34338,60311
+el pinar||34475,60321
+la teja||34379,60344
+parque del plata||34522,60309
+pocitos||34402,60360
+punta negra||34662,60353
+san luis||34558,60312
+shangrila||34445,60338
+solymar||34455,60332
+villa serrana||34727,60160

@@ -1391,3 +1391,268 @@ banholt||51613,33570
 schiermonnikoog||51709,32352
 bergen||51307,32727
 son en breugel||51527,33248
+s gravenhage||51194,32997
+almere||51448,32864
+den bosch||51473,33167
+goda||51308,33024
+hoorn nh||51405,32740
+horn||51405,32740
+etten leur||51288,33224
+ettenleur||51288,33224
+hoogvliet rotterdam||51212,33093
+ymuiden||51281,32823
+nieuw vennep||51286,32912
+rijssen||51811,32893
+assendelft||51318,32819
+nijverdal||51797,32868
+noordwijk||51235,32926
+bilthoven||51445,32973
+de meern||51399,32995
+oestgeest||51242,32950
+huissen||51648,33059
+nootdorp||51221,33011
+drunen||51426,33173
+didam||51703,33058
+zwaag||51410,32727
+glanerbrug||51936,32934
+krommenie||51323,32805
+velserbroek||51295,32835
+julianadorp||51317,32626
+wezep||51666,32822
+oudenbosch||51260,33216
+wormer||51335,32807
+dedemsvaart||51794,32759
+ijsselmuiden||51647,32775
+hoogkerk||51806,32478
+koog aan de zaan||51335,32823
+ulft||51772,33081
+oost souburg||51001,33272
+bovenkarspel||51456,32715
+groenlo||51836,33013
+nieuwerkerk aan den ijssel||51280,33046
+nieuwerkerk ad ijssel||51280,33046
+grootebroek||51449,32714
+hoevelaken||51516,32952
+oostzaan||51355,32832
+genemuiden||51678,32748
+loosdrecht||51409,32938
+hook of holland||51148,33042
+gravendeel||51282,33131
+s gravendeel||51282,33131
+anna paulowna||51343,32639
+hoogkarspel||51439,32715
+dinxperlo||51802,33093
+loenen aan de vecht||51395,32937
+echt||51632,33431
+enter||51827,32898
+soesterberg||51468,32978
+santpoort noord||51290,32835
+wehl||51725,33049
+beneden leeuwen||51532,33084
+t harde||51633,32843
+wijk en aalburg||51425,33142
+warmenhuizen||51316,32703
+swifterbant||51568,32773
+schoorl||51305,32712
+katwijk||51228,32944
+bathmen||51747,32918
+gaanderen||51763,33064
+nederhorst den berg||51401,32912
+bergen l||51682,33210
+westzaan||51326,32821
+grubbenvorst||51707,33292
+nieuw amsterdam||51904,32708
+hollandscheveld||51816,32711
+nuland||51510,33155
+hengelo gld||51753,33009
+hardinxveld||51356,33111
+westerhaar||51840,32825
+rijsenhout||51309,32915
+bunschoten spakenburg||51494,32917
+hank||51360,33151
+berlikum||51500,33176
+zoeterwoude||51249,32977
+marknesse||51631,32709
+veenwouden||51663,32466
+buren||51481,33071
+ameide||51378,33052
+dronrijp||51569,32483
+pey||51638,33436
+achterveld||51527,32970
+well l||51691,33234
+t veld||51349,32695
+noordbergum||51668,32473
+beets||51667,32543
+nij beets||51667,32543
+espel||51567,32702
+sumar||51667,32490
+beers nb||51619,33155
+surhuizum||51717,32480
+driehuis||51288,32829
+tzum||51545,32502
+reduzum||51608,32521
+langezwaag||51667,32583
+marssum||51591,32478
+deinum||51590,32486
+sauwerd||51815,32439
+zenderen||51868,32885
+wilp||51708,32933
+oude bildtzijl||51588,32436
+oostwold||51957,32481
+oosterend||51354,32536
+woldendorp||51953,32449
+den hoorn||51320,32564
+sterksel||51559,33322
+sommelsdijk||51152,33141
+eethen||51404,33152
+britsum||51607,32457
+oldekerk||51761,32474
+hooghalen||51816,32612
+gerkesklooster||51723,32465
+nieuw schoonebeek||51941,32737
+wilhelminaoord||51712,32642
+hulshorst||51592,32867
+spankeren||51698,33005
+zwartebroek||51529,32951
+hemrik||51705,32561
+hoenderloo||51633,32978
+halle||51786,33036
+weerselo||51905,32872
+heilig landstichting||51634,33113
+heeswijk||51380,33008
+wijckel||51562,32627
+hellendoorn||51792,32856
+de wilgen||51676,32529
+suwald||51646,32493
+eemnes||51461,32917
+langeweg||51296,33190
+poederoijen||51411,33128
+bierum||51905,32398
+zwaagdijk west||51404,32725
+acquoy||51427,33086
+wouwse plantage||51219,33263
+maasdam||51265,33126
+willemsoord||51683,32656
+de klomp||51548,33010
+belt schutsloot||51684,32726
+zwagerbosch||51680,32460
+lathum||51672,33038
+boijl||51722,32617
+kimswerd||51510,32510
+niebert||51758,32501
+munnekezijl||51742,32434
+wapse||51741,32640
+kekerdom||51669,33093
+wijnaldum||51517,32485
+drimmelen||51334,33163
+luxwoude||51662,32577
+breedenbroek||51798,33089
+cornjum||51606,32462
+enspijk||51448,33084
+landhorst||51609,33203
+witteveen||51850,32661
+vierhouten||51619,32881
+lekkum||51617,32471
+teuge||51681,32924
+zweeloo||51870,32670
+rijswijk gld||51488,33050
+tonden||51707,32969
+kats||51079,33226
+ysbrechtum||51564,32556
+triemen||51723,32435
+altena||51799,32514
+burgwerd||51541,32535
+heukelum||51432,33222
+visvliet||51736,32452
+langedijke||51747,32592
+langedijk||51747,32592
+ravenswoud||51773,32591
+de krim||51838,32736
+anderen||51857,32575
+tinte||51149,33083
+terkaple||51607,32566
+kropswolde||51868,32509
+spier||51796,32658
+pietersbierum||51521,32475
+bunne||51815,32521
+borgsweer||51948,32437
+kotten||51880,33057
+riel||51534,33290
+onna||51708,32679
+oosterleek||51444,32741
+ouwsternijega||51612,32607
+poortugaal||51221,33095
+abbenbroek||51179,33100
+almere buiten||51466,32852
+almere haven||51450,32879
+almere hout||51475,32872
+baexem||51633,33377
+balkbrug||51776,32759
+berg en terblijt||51607,33539
+berkel enschot||51429,33218
+burgh haamstede||51038,33169
+cadier en keer||51601,33553
+de wilp||51738,32521
+delfgauw||51221,33028
+deurne||51610,33274
+diepenveen||51709,32901
+driebergen||51469,33008
+ell||51609,33380
+gassel||51606,33148
+hansweert||51112,33279
+hardinxveld giessendam||51343,33108
+hazerswoude dorp||51274,32988
+hazerswoude||51274,32988
+heenvliet||51179,33092
+holten||51698,32772
+holthees||51668,33222
+hooglanderveen||51508,32946
+kaatsheuvel||51399,33185
+kerk avezaath||51495,33078
+kloosterzande||51115,33313
+kockengen||51375,32964
+koudekerk aan den rijn||51278,32971
+krimpen aan de lek||51286,33079
+kruiningen||51121,33279
+lage zwaluwe||51307,33163
+landgraaf||51674,33519
+leerbroek||51403,33073
+leidschendam||51220,32995
+lexmond||51399,33048
+loosduinen||51176,33009
+lutten||51826,32754
+malden||51626,33130
+maria hoop||51658,33439
+marienberg||51827,32799
+mierlo hout||51565,33271
+molenaarsgraaf||51340,33088
+moordrecht||51297,33038
+muntendam||51908,32513
+nieuweroord||51823,32701
+nieuwleusen||51745,32767
+nieuwstadt||51628,33462
+nijeveen||51713,32698
+nutter||51911,32839
+oeffelt||51648,33167
+oost west en middelbeers||51458,33269
+oude tonge||51171,33170
+overdinkel||51955,32925
+rilland||51162,33293
+rosmalen||51490,33159
+roswinkel||51955,32650
+s heer abtskerke||51078,33269
+s heer arendskerke||51062,33260
+s heerenhoek||51047,33277
+s heerhendrikskinderen||51073,33255
+simonshaven||51191,33111
+sint annaland||51140,33211
+sprang capelle||51402,33180
+stellendam||51118,33119
+susteren||51627,33449
+vlijmen||51449,33168
+vogelwaarde||51104,33334
+wateringen||51186,33021
+wehe den hoorn||51784,32409
+wormerveer||51331,32809
+zevenbergen||51549,33153
+zoeterwoude rijndijk||51257,32967

@@ -287,3 +287,32 @@ elkhovo||57065,36978
 drenovets||56382,36481
 bov||56494,36733
 asen||57000,36877
+софия||56479,36860
+пловдив||56875,37064
+rousse||57209,36420
+russe||57209,36420
+сливен||57313,36864
+veliko tarnovo||57119,36714
+velikotarnovo||57119,36714
+pazardjik||56759,37047
+vraca||56545,36665
+vratza||56545,36665
+димитровград||57111,37103
+dupnica||56421,37023
+berkovitza||56424,36655
+banya||56861,36934
+bankia||56429,36856
+bankya||56300,36797
+chomakovci||56685,36624
+dolna oriahovica||57148,36682
+dolni lozen||56527,36895
+gabarevo||56991,36890
+gradishte||57454,36618
+katunitsa||56907,37084
+polikraishte||57116,36675
+ribnovo||56602,37227
+sopot||56784,36735
+trud||56870,37034
+vedrare||56912,36903
+vinitsa||57772,36651
+zelendol||56398,37119

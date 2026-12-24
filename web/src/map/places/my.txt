@@ -174,3 +174,93 @@ long ampan aing or abanang||81871,49262
 ketereh||78402,48342
 pulai chondong||78398,48366
 kampung lemal||78373,48322
+johore||78822,49593
+johor||78822,49593
+melaka||78400,49390
+pasir gudang||78863,49594
+kinabalu||82242,48337
+kuala trengganu||78650,48517
+trengganu||78650,48517
+puchong||78227,49166
+setapak||78257,49109
+kapar||78162,49129
+batu caves||78245,49100
+kajang||78275,49168
+cheras||78269,49152
+sungai buloh||78211,49108
+wangsa maju||78261,49110
+bukit jalil||78245,49153
+kuala kubu bharu||78238,49009
+penang||77871,48495
+simpang ampat||77972,48828
+bandar tasik puteri||78187,49087
+bandar bukit raja||78176,49142
+pasir puteh||78444,48377
+tasek gelugor||77916,48475
+bayan lepas||77850,48526
+seri kembangan||78255,49157
+ampang jaya||78269,49125
+kuala krai||78389,48461
+seri manjung||77964,48833
+bentong||77911,48332
+kuala nerus||78617,48505
+kepong||78233,49107
+cyberjaya||78238,49188
+saujana utama||78188,49109
+perlis||77833,48207
+temerloh||78449,49041
+dungun||78144,49106
+selangor||78125,49069
+padang serai||77932,48466
+teluk panglima garang||78186,49192
+sri aman||80959,49654
+bangi||78273,49194
+perak||78496,48925
+pontian||78717,49582
+nilai||78277,49221
+kamunting||77981,48642
+kuala kurau||77897,48604
+chemor||78089,48687
+rembau||78359,49280
+bandar puncak alam||78174,49100
+jenjarom||78193,49202
+bukit beruntung||78210,49051
+arau||77856,48210
+port klang||78165,49166
+pokok sena||77922,48283
+merlimau||78451,49404
+lunas||77925,48489
+ayer itam||77855,48497
+tanjong karang||78107,49048
+padang besar||77861,48223
+pengkalan hulu||78056,48409
+kunak||82847,48697
+kota samarahan||80691,49594
+pahang||78739,49018
+kepala batas kedah||77891,48273
+batu kawan||77897,48537
+penaga||77884,48462
+karak||78343,49055
+tanjung piandang||77884,48589
+kuala nerang||77948,48258
+glenmarie||78218,49143
+sijangkang||78184,49183
+mantin||78304,49215
+baling||78033,48420
+bandar baru bangi||78270,49182
+bandar puchong jaya||78228,49152
+bandar saujana putra||78217,49180
+batu maung||77858,48530
+kemaman||78736,48823
+machang||78393,48396
+melaka tengah||78424,49398
+membakut||82168,48477
+paya pulai||78462,49038
+penampang||82361,48205
+pulau pinang||78491,49013
+seberang jaya||77892,48500
+sungai rambai||78472,49412
+taman senggarang||78619,49513
+taman sri nibong||77862,48517
+triang||78449,49098
+tuaran||82287,48281

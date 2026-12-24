@@ -2,3 +2,9 @@
 st croix||32015,44995
 charlotte amalie||31964,44816
 cruz bay||32002,44819
+st thomas||31964,44816
+christiansted||32026,44990
+frederiksted||31977,45000
+carolina||32022,44814
+kingshill||32005,44996
+st john||32015,44985

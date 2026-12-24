@@ -387,3 +387,5 @@ cololaca||25310,45986
 texiguat||25827,46172
 san antonio del norte||25638,46105
 la criba||25719,46228
+puerto cortes||25575,45547
+copan ruinas||25234,45831

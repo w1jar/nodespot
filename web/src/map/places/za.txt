@@ -339,3 +339,78 @@ lephalale||57707,56769
 musina||58345,56372
 mandeni||58726,58470
 riverlea||57770,57549
+pietersburg||58186,56842
+somerset west||55228,60081
+sandton||57793,57516
+pinetown||58580,58685
+mbombela||58603,57322
+durbanville||55180,59997
+despatch||57073,59987
+muizenberg||55133,60086
+jeffreys bay||56923,60068
+hartbeespoort||57742,57400
+gansbaai||55375,60249
+amanzimtoti||58579,58759
+st helena bay||55009,59643
+langebaan||55009,59752
+still bay||55947,60177
+port edward||58397,59081
+simonstown||55121,60118
+st francis bay||56896,60107
+riebeek west||55242,59836
+barrydale||55757,60021
+rayton||57926,57403
+luckhoff||56886,58662
+philippolis||57021,58828
+ngodwana||58522,57351
+hibberdene||58493,58926
+hilton||58417,58600
+agulhas||55560,60330
+bassonia||57794,57568
+bedfordview||57817,57538
+brackenfell||55194,60014
+chase valley||58433,58601
+discovery||57748,57534
+doornfontein||56741,59753
+douglasdale||57776,57496
+dunnottar||57897,57591
+fish hoek||55118,60098
+gillitts||58556,58677
+gordon s bay||55244,60105
+gordons bay||55244,60105
+hartenbos||56142,60097
+hekpoort||57671,57447
+helderkruin||57741,57522
+henley on klip||57795,57651
+hennopspark||57824,57443
+hillcrest||57449,59355
+kempton park||57844,57517
+kloof||58562,58674
+kommetjie||58633,57857
+lagulhas||55560,60330
+lakeside||57819,57514
+lanseria||57758,57465
+linden||57776,57526
+melville||58476,58954
+merrivale||58398,58587
+milnerton||55137,60014
+northcliff||57770,57529
+parow||55167,60019
+plumstead||55133,60060
+ramsgate||58429,59031
+reivilo||56717,57971
+roodekrans||57735,57517
+shongwe mission||58861,57319
+skukuza||58774,57173
+sonstraal heights||55186,60000
+strand||55230,60089
+strubenvale||57903,57562
+sun valley||55110,60094
+umtentweni||58461,58973
+uvongo||57385,59198
+vaalpark||57736,57722
+vermont||57264,58976
+waterfall||58151,58874
+weltevredenpark||57758,57523
+west beach||55132,59989
+westville||58594,58687

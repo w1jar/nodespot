@@ -18,3 +18,7 @@ les trois ilets||33046,45917
 le morne rouge||33018,45849
 st pierre||33007,45859
 basse pointe||33024,45822
+lamentin||33056,45896
+gros morne||33056,45871
+vauclin||33100,45915
+petite anse||33037,45938

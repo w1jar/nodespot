@@ -97,3 +97,6 @@ mapou||66000,55694
 ebene||65970,55744
 vingt cinq||65727,52902
 cargados carajos||66572,54678
+trou aux biches||65986,55682
+coromandel||65963,55729
+pointe aux sables||65959,55723

@@ -9,3 +9,4 @@ pangai||1568,55617
 ohonua||1403,56068
 kolonga||1370,56008
 hihifo||1723,54490
+nuku nuku||1306,56008

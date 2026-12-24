@@ -5,3 +5,4 @@ san nicolas||30581,46518
 santa cruz||30561,46497
 paradera||30554,46490
 savaneta||30573,46514
+cura cabai||30575,46516

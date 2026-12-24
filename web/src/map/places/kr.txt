@@ -275,3 +275,160 @@ gangjin||85323,39429
 donggye||85345,39460
 chilbo||85276,39404
 bakjagol||85569,39254
+seoul si||85272,38725
+서울||85272,38725
+서울특별시||85272,38725
+busan si||85842,39575
+pusan||85842,39575
+incheon si||85196,38764
+inchon||85196,38764
+dae gu si||85723,39313
+daegu si||85723,39313
+daegusi||85723,39313
+대구||85723,39313
+daejeon si||85385,39148
+daejon||85385,39148
+gwangju si||85254,39557
+kwang ju||85254,39557
+kwangju||85254,39557
+광주||85254,39557
+suwon si||85287,38826
+ulsan si||85920,39426
+goyang city||85232,38694
+goyang||85232,38694
+changwon si||85745,39532
+changwonsi||85745,39532
+seongnam||85316,38770
+cheongju||85414,39049
+bucheon||85218,38749
+cheonan si||85320,38990
+cheonansi||85320,38990
+jeonju si||85319,39329
+jeonjusi||85319,39329
+an san||85228,38810
+ansan||85228,38810
+anyang||85257,38786
+gim hae si||85800,39530
+gimhae si||85800,39530
+gimhae||85800,39530
+cheju||85145,40111
+jeju si||85145,40111
+uijeongbu||85291,38664
+gumi si||85649,39230
+kumi||85649,39230
+peongtaek||85302,38925
+pyeong taek si||85302,38925
+pyeongtaek si||85302,38925
+pyeongtaek||85302,38925
+yang san si||85843,39494
+yangsan si||85843,39494
+양산시||85843,39494
+gwang myeong||85241,38756
+gwangmyeong si||85241,38756
+gwangmyeong||85241,38756
+wonju si||85540,38801
+jinju si||85579,39544
+jinju||85579,39544
+gun po||85263,38795
+gunpo si||85263,38795
+gunpo||85263,38795
+kunpo||85263,38795
+chuncheon si||85480,38614
+춘천시||85480,38614
+sunchon||85413,39627
+yeosu si||85462,39691
+mogpo||85109,39673
+gyeongsan||85760,39329
+gunsan si||85198,39276
+hanam si||85335,38735
+gyeong ju si||85892,39323
+gyeongju si||85892,39323
+경주시||85892,39323
+osan si||85297,38870
+geoje||85752,39673
+chungju si||85536,38931
+chungju||85536,38931
+gimpo si||85198,38705
+gimpo||85198,38705
+i cheon||85401,38826
+icheon||85401,38826
+guri||85317,38714
+구리시||85317,38714
+yangju si||85295,38632
+jeongeup si||85255,39406
+yeoju si||85454,38820
+asan si||85279,38998
+namyangju si||85337,38701
+남양주시||85337,38701
+yeongju si||85731,38985
+wanjugun||85319,39322
+yangpyeong gun||85414,38752
+yangpyeong||85414,38752
+namweon||85385,39470
+namwon||85385,39470
+mungyeong si||85611,39064
+seo san si||85126,38999
+seosan si||85126,38999
+gongjusi||85312,39112
+koje||85719,39661
+anseong si||85353,38919
+uiwang||85263,38796
+gapyeong gun||85420,38632
+nonsan si||85301,39198
+naju si||85199,39600
+dangjin si||85175,38960
+dangjin||85175,38960
+당진||85175,38960
+cheongsong||85849,39119
+imsilgun||85355,39401
+yeongwol||85686,38859
+geumsan||85414,39233
+buan||85203,39362
+bongcheondong||85264,38754
+buchun||85203,39734
+cheongdo||85762,39390
+chungnam||85563,39175
+doksan dong||85654,39398
+dong gu||85194,39161
+dongducheon si||85294,38604
+dongducheon||85294,38604
+gangseo gu||85228,38726
+gangseo||85943,39220
+gim je||85663,39105
+goseung||85484,39113
+guro||85298,39170
+gwangjin||85884,38766
+gyeonggi do||85214,38717
+gyeryong||85162,39456
+haeundae||85876,39555
+haman||85673,39528
+ilsan||85954,39440
+jamsil||85383,38710
+jecheon si||85614,38876
+jecheon||85365,39484
+jin do||85671,39234
+jindo||85671,39234
+jung gu||85167,38681
+junggu||85167,38681
+kangnam||85142,39819
+kimchon||85588,39228
+nandong||85339,38884
+nangok||85912,39421
+pocheon si||85333,38610
+pusanjingu||85849,39558
+sacheon||85164,39188
+seo gu||85316,39012
+seocho||85283,38752
+seogu||85316,39012
+sihung||85224,38795
+songdong||85396,38501
+songdo||85449,39650
+songpa||85196,39648
+taean||85931,39468
+ulan||85561,39262
+uljin||85133,39477
+yangcheon gu||85243,38741
+yeong deung po gu||85246,38743
+yongin si||85300,38820
+yongin||85079,39768
+yucheon dong||85793,38653

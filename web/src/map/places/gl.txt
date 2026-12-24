@@ -12,3 +12,4 @@ nanortalik||37433,28961
 qasigiannguit||35780,23313
 uummannaq||35521,21823
 upernavik||34404,19949
+kangerlussuaq||35920,24651
