@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.27] - 2026-12-24
+
+### Fixed
+
+- Pinned favorites: the blue outline is only on the one the radio is on; one linked in the background keeps its green dot
+
 ## [1.7.26] - 2026-12-23
 
 ### Added

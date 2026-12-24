@@ -18,7 +18,7 @@
     import { hangText, rowIsTarget, staticsHead, tileState } from '../lib/tglist';
   import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
-  import { favStatusDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
+  import { favStatusDot, backgroundPinTiles, cardTimer, pinOn, pinTx, pinDotLinked, pinDotTx, favDot, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
   import { utcClock } from '../lib/qso';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { followNow } from '../lib/callsheet.svelte';
@@ -434,7 +434,7 @@
     {:else}
     <div class="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Pinned favorites">
       {#each rowPins as f (f.id)}
-        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, pinSources), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin', false, pinTx(f, pinSources), pinDotLinked(f, pinSources), pinDotTx(f, pinSources))}
+        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinOn(f, pinSources), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin', false, pinTx(f, pinSources), pinDotLinked(f, pinSources), pinDotTx(f, pinSources))}
       {/each}
     </div>
     {/if}
