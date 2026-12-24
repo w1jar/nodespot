@@ -414,7 +414,7 @@
   .pin { position: absolute; left: 0; top: 0; width: 0; height: 0; }
   .pin i { position: absolute; border-radius: 50%; }
   .hit { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; }
-  .dot { --r: clamp(11px, 1.3vmin, 17px); --c: color-mix(in srgb, var(--land) 40%, color-mix(in srgb, var(--pin) 40%, var(--place))); --rim: color-mix(in srgb, var(--land) 60%, #fff); width: calc(var(--r) * 2); height: calc(var(--r) * 2); left: calc(var(--r) * -1); top: calc(var(--r) * -1);
+  .dot { --r: clamp(11px, 1.3vmin, 17px); --c: color-mix(in srgb, var(--land) 18%, color-mix(in srgb, var(--pin) 60%, var(--place))); --rim: color-mix(in srgb, var(--land) 25%, #fff); width: calc(var(--r) * 2); height: calc(var(--r) * 2); left: calc(var(--r) * -1); top: calc(var(--r) * -1);
     background: var(--c); border: 3px solid var(--rim); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); }
   .last .dot { --c: color-mix(in srgb, var(--pin) 88%, var(--place)); }
   .last .dot, .live .dot { --rim: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 0 calc(var(--r) * 1.2) calc(var(--r) * 0.3) color-mix(in srgb, var(--c) 55%, transparent); }
