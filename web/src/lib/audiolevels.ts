@@ -1,4 +1,4 @@
-// The Audio tab (Settings, Station): one level control per direction. Pure functions, tested in audiolevels.test.ts.
+// The Levels page (Settings, Sound): one level control per direction. Pure functions, tested in audiolevels.test.ts.
 // The limits match Validate in internal/native/node/config.go: -6 to 6 dB, 0 or unset is none.
 import { baseMode } from './modes.ts';
 import type { AudioLevels, ModeInfo, ModeState, RxSummary, StationAdvanced } from './types';
@@ -204,7 +204,7 @@ export function restoreLevels(adv: StationAdvanced, snap: LevelSnapshot): Statio
 
 // ---- Which groups of modes a row covers ----
 
-/** The modes a row of the Audio tab stands for: the ones passed through as the radio sends them (DMR networks, YSF, NXDN) and the ones the node transcodes (AllStar, EchoLink, P25, M17). */
+/** The modes a row of the Levels page stands for: the ones passed through as the radio sends them (DMR networks, YSF, NXDN) and the ones the node transcodes (AllStar, EchoLink, P25, M17). */
 export const PASS_GROUPS: { label: string; names: string[] }[] = [
   { label: 'DMR', names: ['bm', 'tgif', 'beacon', 'dmr'] },
   { label: 'YSF', names: ['ysf'] },

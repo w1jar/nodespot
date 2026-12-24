@@ -72,7 +72,7 @@ type Standalone struct {
 
 // standaloneNote says what to do with a result instead of saving it.
 func standaloneNote(mode string, off int) string {
-	return fmt.Sprintf("standalone: set the %s receive offset to %d Hz in Settings > Station > Radio", mode, off)
+	return fmt.Sprintf("standalone: set the %s receive offset to %d Hz in Settings > Radio > Channel", mode, off)
 }
 
 // errStandalone is what saving returns in standalone mode: its text is the
@@ -114,14 +114,14 @@ func (o Options) settings() (node.MMDVMSettings, string) {
 	}
 	if radio.Preset(cfg.Station.Radio.Preset) != radio.PresetMMDVM {
 		return node.MMDVMSettings{}, fmt.Sprintf("the radio preset in %s is not mmdvm, so there is no modem to calibrate.\n"+
-			"Pick the MMDVM preset in Settings > Station > Radio first.", o.ConfigPath)
+			"Pick the MMDVM preset in Settings > Radio > Interface first.", o.ConfigPath)
 	}
 	ms := cfg.Station.Radio.MMDVM.Resolved()
 	if o.Device != "" {
 		ms.Device = o.Device
 	}
 	if ms.RXFreqHz == 0 {
-		return ms, "no receive frequency is set: enter one under Settings > Station > Radio, then run this again."
+		return ms, "no receive frequency is set: enter one under Settings > Radio > Channel, then run this again."
 	}
 	return ms, ""
 }

@@ -1,4 +1,4 @@
-// The guided audio test on the Audio tab. Pure functions, tested in audiotune.test.ts.
+// The guided audio test on the Levels page. Pure functions, tested in audiotune.test.ts.
 // The node runs the test (internal/native/node/audiotune.go); this file turns its status into plain words and decides what to show.
 import { outResultLine } from './hatlevel.ts';
 import type { HatTuneSettings, TunePath, TuneRow, TuneSettings, TuneStatus, TuneTake } from './types';

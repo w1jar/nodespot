@@ -1,61 +1,149 @@
 <script lang="ts">
-  import { router } from '../../lib/router.svelte';
+  import { onMount, untrack } from 'svelte';
+  import type { Component } from 'svelte';
+  import Radio from '@lucide/svelte/icons/radio';
+  import RadioTower from '@lucide/svelte/icons/radio-tower';
+  import Volume2 from '@lucide/svelte/icons/volume-2';
+  import Network from '@lucide/svelte/icons/network';
+  import Server from '@lucide/svelte/icons/server';
+  import Search from '@lucide/svelte/icons/search';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import { api } from '../../lib/api';
+  import { router, navigate } from '../../lib/router.svelte';
   import { app } from '../../lib/store.svelte';
   import { settingsRoute } from '../../lib/sysnav';
-  import { groups, defaultGroup, visibleTabs } from './sections';
+  import { listRows } from '../../lib/hostlists';
+  import { dirtyCount, pageDirty, unitDirty } from '../../lib/settingsdirty.svelte';
+  import { searchSettings } from '../../lib/settingsearch';
+  import { findSetting } from '../../lib/settingsfind';
+  import { channelValue, displayValue, interfaceValue } from '../../lib/settingsvalues';
+  import type { Station } from '../../lib/types';
+  import { groups, units, defaultGroup } from './sections';
+  import SettingsUnit from './SettingsUnit.svelte';
 
-  const route = $derived(
-    settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultGroup)
-      ?? { group: defaultGroup, tab: null },
-  );
+  const icons: Record<string, Component<any>> = { station: RadioTower, radio: Radio, sound: Volume2, network: Network, system: Server };
+
+  const route = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: g.tabs.map((t) => t.id) })), defaultGroup) ?? { group: defaultGroup, tab: null });
   const grp = $derived(groups.find((g) => g.id === route.group) ?? groups[0]);
-  const tabs = $derived(visibleTabs(grp));
-  const tab = $derived(grp.tabs?.find((t) => t.id === route.tab));
-  // Updates carries the same badge as the header, on the System group and on its Updates tab.
-  const updCount = $derived((app.updates.nodespot || (app.system?.updateAvailable ?? false) ? 1 : 0) + app.updates.os);
-  const hasBadge = $derived(updCount > 0 || app.updates.reboot);
-  // Keep the active button and tab visible in the one-line rows on phones.
+  const page = $derived(grp.tabs.find((t) => t.id === route.tab) ?? grp.tabs[0]);
+  // On a phone "#/settings" is the list of pages, and a page is on its own; from md up both are side by side.
+  const listOnly = $derived(/^\/settings\/?$/.test(router.path));
+  // A page left with unsaved changes stays loaded, hidden, so they are still there on the way back.
+  const shown = $derived(units.filter((u) => page.units.includes(u) || unitDirty(u.key)));
+
+  let station = $state<Station | null>(null), lists = $state(''), lookup = $state('');
   $effect(() => {
-    void route.group; void route.tab;
-    queueMicrotask(() => document.querySelectorAll('nav[aria-label^="Settings groups"] [aria-current], nav[aria-label$=" sections"] [aria-current]')
-      .forEach((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' })));
+    void page.id; void dirtyCount();
+    untrack(() => { api.station().then((s) => { station = s; }, () => {}); });
   });
-  const badgeClass = $derived(app.updates.security > 0 || app.updates.reboot ? 'bg-warn' : 'bg-accent');
+  onMount(() => {
+    api.hostListsStatus().then((s) => { const n = listRows(s).filter((r) => r.count > 0).length; lists = n ? n + ' ready' : ''; }, () => {});
+  });
+  $effect(() => {
+    void page.id;
+    api.userList().then((s) => { lookup = s.enabled ? 'On' : 'Off'; }, () => {});
+  });
+  const updCount = $derived((app.updates.nodespot || (app.system?.updateAvailable ?? false) ? 1 : 0) + app.updates.os);
+  const updWarn = $derived(app.updates.security > 0 || app.updates.reboot);
+  const updText = $derived(app.updates.reboot && !updCount ? 'Reboot needed' : updCount ? `${updCount} new` : '');
+  const values = $derived<Record<string, string>>({
+    'station/callsign': app.node?.callsign ?? '',
+    'station/lookup': lookup,
+    'station/hostlists': lists,
+    'radio/interface': interfaceValue(station, app.node),
+    'radio/channel': channelValue(station, app.node),
+    'radio/display': displayValue(station),
+    'sound/mic': app.pttOn ? 'PTT on' : 'Off',
+    'system/overview': app.system?.hostname ?? '',
+    'system/updates': updText,
+  });
+
+  let q = $state(''), missing = $state(''), root = $state<HTMLElement>();
+  const hits = $derived(searchSettings(q));
+  const name = (path: string) => { const [g, t] = path.split('/'), gr = groups.find((x) => x.id === g); return `${gr?.label} › ${gr?.tabs.find((x) => x.id === t)?.label}`; };
+  const href = (h: { page: string; label: string }) => '/settings/' + h.page + '?find=' + encodeURIComponent(h.label);
+  function openFirst(e: Event) { e.preventDefault(); if (hits.length) { location.hash = href(hits[0]); q = ''; } }
+
+  $effect(() => {
+    const want = new URLSearchParams(router.query).get('find');
+    void page.id;
+    if (!want || !root) return;
+    missing = '';
+    const at = root;
+    return untrack(() => findSetting(at, want, (found) => {
+      if (!found) missing = want;
+      // Without the query the same search can be opened again, and a reload does not jump.
+      history.replaceState(history.state, '', '#' + router.path);
+      router.query = '';
+    }));
+  });
+  // On a low screen the sidebar scrolls by itself: the open page's name is kept in view.
+  let side = $state<HTMLElement | null>(null);
+  $effect(() => {
+    void page.id;
+    const a = side?.querySelector<HTMLElement>('[aria-current=page]');
+    if (!side || !a) return;
+    const s = side.getBoundingClientRect(), r = a.getBoundingClientRect();
+    if (r.bottom > s.bottom) side.scrollTop += r.bottom - s.bottom + 8; else if (r.top < s.top) side.scrollTop -= s.top - r.top + 8;
+  });
+  // Another page starts at its top, unless the link names a place on it.
+  let last = '';
+  $effect(() => {
+    const p = listOnly ? '' : grp.id + '/' + page.id;
+    untrack(() => {
+      if (last !== p && !router.query) { missing = ''; window.scrollTo(0, 0); }
+      last = p;
+    });
+  });
 </script>
 
-<div class="space-y-4">
-  <!-- Two bars: groups as buttons, then (tabbed groups only) a tinted strip of underlined tabs. Each row is one line and scrolls sideways on phones. -->
-  <div class="border-b border-line pb-4">
-    <nav class="no-scrollbar flex gap-1.5 overflow-x-auto" aria-label="Settings groups">
-      {#each groups as g (g.id)}
-        <a href={'#/settings/' + g.id} aria-current={g.id === grp.id ? 'page' : undefined}
-          class="btn shrink-0 whitespace-nowrap {g.id === grp.id ? 'btn-accent-outline' : ''}">
-          {g.label}{#if g.id === 'system' && hasBadge}<span class="size-2 rounded-full {badgeClass}" aria-label="updates available"></span>{/if}
-        </a>
-      {/each}
-    </nav>
-    {#if grp.tabs}
-      <nav class="no-scrollbar mt-2 flex gap-1 overflow-x-auto rounded border border-line bg-surface-2 px-1.5" aria-label="{grp.label} sections">
-        {#each tabs as t (t.id)}
-          <a href={'#/settings/' + grp.id + '/' + t.id} aria-current={t.id === route.tab ? 'page' : undefined}
-            class="-mb-px inline-flex min-h-[1.9rem] shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 text-[13px] font-medium pointer-coarse:min-h-11 transition-colors {t.id === route.tab ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-fg'}">
-            {t.label}{#if t.id === 'updates' && hasBadge}<span class="size-2 rounded-full {badgeClass}" aria-label="updates available"></span>{/if}
-          </a>
+<div class="settings md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:items-start md:gap-6">
+  <div bind:this={side} class="md:sticky md:top-16 md:max-h-[calc(100dvh-5rem)] md:overflow-y-auto md:pb-2 {listOnly ? '' : 'max-md:hidden'}">
+    <form class="relative p-0.5" role="search" onsubmit={openFirst}>
+      <Search size={15} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+      <input class="input !pl-8" type="search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" bind:value={q} onkeydown={(e) => { if (e.key === 'Escape') q = ''; }} data-testid="settings-search" />
+    </form>
+    {#if q.trim()}
+      <ul class="mt-2 space-y-0.5" aria-label="Settings found" data-testid="settings-hits">
+        {#each hits as h (h.page + h.label)}
+          <li><a class="block rounded px-2.5 py-1.5 hover:bg-surface-2 pointer-coarse:py-2.5" href={'#' + href(h)} onclick={() => { q = ''; }}>
+            <span class="block text-sm font-medium">{h.label}</span><span class="block text-xs text-muted">{name(h.page)}</span>
+          </a></li>
+        {:else}<li class="px-2.5 py-1.5 text-sm text-muted" role="status">No setting found.</li>{/each}
+      </ul>
+    {:else}
+      <nav aria-label="Settings pages">
+        {#each groups as g (g.id)}
+          {@const Icon = icons[g.id]}
+          <h2 class="mt-3 flex items-center gap-2 px-2.5 pb-0.5 text-[13px] font-semibold"><Icon size={15} />{g.label}</h2>
+          <ul class="max-md:divide-y max-md:divide-line max-md:rounded-md max-md:border max-md:border-line max-md:bg-surface">
+            {#each g.tabs as t (t.id)}
+              {@const on = g.id === grp.id && t.id === page.id}
+              {@const dirty = pageDirty(t.id, t.units.map((u) => u.key))}
+              {@const value = values[g.id + '/' + t.id]}
+              <li><a href={'#/settings/' + g.id + '/' + t.id} aria-current={on && !listOnly ? 'page' : undefined}
+                class="flex min-h-[1.8rem] items-center gap-2 rounded px-2.5 py-0.5 text-sm pointer-coarse:min-h-11 {on ? 'md:bg-surface-2 md:font-semibold md:shadow-[inset_3px_0_0_var(--accent)]' : 'hover:bg-surface-2'}">
+                <span class="shrink-0">{t.label}</span>
+                {#if dirty}<span class="ml-auto text-xs font-medium text-warn">Not saved</span>
+                {:else if value}<span class="ml-auto truncate text-xs {t.id === 'updates' && updWarn ? 'font-medium text-warn' : 'font-normal text-muted'}" title={value}>{value}</span>{/if}
+                <ChevronRight size={15} class="shrink-0 text-muted md:hidden {dirty || value ? '' : 'ml-auto'}" />
+              </a></li>
+            {/each}
+          </ul>
         {/each}
       </nav>
     {/if}
   </div>
-  <section class="min-w-0 space-y-3" aria-label={grp.label}>
-    {#if grp.tabs}
-      {#if tab}
-        {#key tab.id}
-          {#await tab.load() then m}<m.default {...(tab.props ?? {})} />{:catch}<p class="text-sm text-danger">Could not load this page. Reload the page.</p>{/await}
-        {/key}
-      {/if}
-    {:else}
-      {#each grp.pages ?? [] as load, i (i)}
-        {#await load() then m}<m.default />{:catch}<p class="text-sm text-danger">Could not load this page. Reload the page.</p>{/await}
-      {/each}
-    {/if}
+
+  <section class="min-w-0 space-y-4 {listOnly ? 'max-md:hidden' : ''}" aria-label="{grp.label}, {page.label}" bind:this={root}>
+    <div>
+      <button type="button" class="-ml-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent md:hidden" onclick={() => navigate('/settings')}><ChevronLeft size={16} />Settings</button>
+      <h2 class="text-xl font-semibold" data-testid="settings-title">{page.label}</h2>
+      {#if missing}<p class="mt-1 text-sm text-warn" role="status">“{missing}” is not shown with the present radio and settings.</p>{/if}
+    </div>
+    {#each shown as u (u.key)}
+      <SettingsUnit unit={u} part={page.units.includes(u) ? page.id : ''} />
+    {/each}
   </section>
 </div>

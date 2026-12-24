@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The guided test at the top of the Audio tab. On a sound chip the node runs set volume, listen, talk, results and summary (it measures
+  // The guided test at the top of the Levels page. On a sound chip the node runs set volume, listen, talk, results and summary (it measures
   // every path); on a DMR hat (hat) it runs the same steps: the sample plays on the radio as a DMR call and the answers set
   // the leveler's target loudness and the Radio volume, and the takes of Talk are measured by the hat and set the outgoing level. This card shows the node's status and sends the user's choices. Polled only while a test runs and the tab is visible. Leaving the page cancels
   // the test, because the node does not pass on transmissions while it runs.
@@ -59,9 +59,9 @@
   const answer = (verdict: 'comfortable' | 'quiet' | 'loud') => send({ action: 'answer', verdict });
 </script>
 
-<section class="space-y-3 rounded border border-line p-3" aria-label="Guided test" data-testid="gt">
+<section class="space-y-3" aria-label="Guided test" data-testid="gt">
   <div class="space-y-1">
-    <h3 class="text-sm font-semibold">Guided test</h3>
+    <h2 class="text-base font-semibold">Guided test</h2>
     <StepList steps={TUNE_STEPS} {step} testid="gt-steps" />
   </div>
 

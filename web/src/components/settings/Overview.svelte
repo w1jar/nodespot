@@ -87,7 +87,7 @@
         </div>
         <div class="flex items-center gap-3">
           <Toggle label="Network time (NTP)" checked={host.ntp} disabled={busy || !host.canNtp} onchange={(v) => patch({ ntp: v }, v ? 'NTP on' : 'NTP off')} />
-          <span class="text-sm">Network time (NTP)</span>
+          <span class="text-sm" data-find="Network time (NTP)">Network time (NTP)</span>
           <span class="badge {host.ntp && host.ntpSynchronized ? 'text-ok' : 'text-warn'}">{!host.canNtp ? 'no NTP service' : host.ntp ? (host.ntpSynchronized ? 'synchronized' : 'not synchronized') : 'off'}</span>
         </div>
         {#if host.localRtc}<p class="text-xs text-muted">The hardware clock is kept in local time.</p>{/if}

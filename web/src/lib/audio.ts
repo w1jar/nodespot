@@ -1,4 +1,4 @@
-// The Radio and Audio tabs of Settings, Station: limits, defaults and checks for station.advanced and station.id. Pure functions, tested in
+// The Timing and Levels pages of Settings: limits, defaults and checks for station.advanced and station.id. Pure functions, tested in
 // audio.test.ts. The limits match Validate in internal/native/node/config.go; 0 or unset means the node's default.
 import type { Sa818Filter, Sa818Last, Sa818Programmed, Station, StationAdvanced, StationId } from './types';
 
@@ -169,7 +169,7 @@ export function sa818EmphasisOn(info?: { sa818Programmed?: Sa818Last; sa818Filte
 }
 function sortKeys(o: Record<string, unknown>): Record<string, unknown> { return Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])); }
 
-/** The station.advanced keys each Settings, Station tab edits. A tab saves only its own keys over the station as saved now,
+/** The station.advanced keys each settings page edits. A page saves only its own keys over the station as saved now,
  * so a change made on the other tab (or a tuning slider) is kept. */
 export const RADIO_ADV_KEYS: readonly string[] = [...TIMER_FIELDS, ...DELAY_FIELDS].map((f) => f.key);
 export const VOCODER_ADV_KEYS: readonly string[] = ['vocoder', 'ambeDevice', 'ambeBaud', 'ambeServer', 'noVocoder'];

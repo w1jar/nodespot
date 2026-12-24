@@ -20,9 +20,9 @@ test('it is hidden once tuned, without a flag, without a radio, or while the nod
   assert.equal(showTuneBanner(undefined), false);
 });
 
-test('Tune now opens the Audio tab with the focus flag, which the tab reads', () => {
+test('Tune now opens the Levels page with the focus flag, which the tab reads', () => {
   const [path, query] = TUNE_HREF.replace(/^#/, '').split('?');
-  assert.equal(path, '/settings/station/audio');
+  assert.equal(path, '/settings/sound/levels');
   assert.equal(wantsAutosetFocus(query!), true);
   assert.equal(wantsAutosetFocus(''), false);
   assert.equal(wantsAutosetFocus('x=1&tune'), true);
@@ -50,9 +50,9 @@ test('leaving the page cancels the test with a keepalive DELETE that carries the
   assert.equal((init.headers as Record<string, string>)['X-nodespot'], '1');
 });
 
-test('The Browser mic link opens the Audio tab with the mic flag, which the card reads', () => {
+test('The Browser mic link opens the Browser mic page with the mic flag, which the card reads', () => {
   const [path, query] = MIC_HREF.replace(/^#/, '').split('?');
-  assert.equal(path, '/settings/station/audio');
+  assert.equal(path, '/settings/sound/mic');
   assert.equal(wantsMicFocus(query!), true);
   assert.equal(wantsAutosetFocus(query!), false);
   assert.equal(wantsMicFocus('tune=1'), false);

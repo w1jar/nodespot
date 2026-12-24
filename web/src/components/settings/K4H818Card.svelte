@@ -15,7 +15,6 @@
     /** Changes after the page programmed the module, so the card reloads what the node recorded. */
     refresh?: number;
   } = $props();
-  const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
   // The page makes sure st.radio.k4h818 exists (k4h818Body drops it again when it is empty).
   const k = $derived(st.radio.k4h818 as K4H818Config);
   function setFilter(f: K4H818FilterKey, on: boolean) { k.filters = { ...k.filters, [f]: on }; }
@@ -42,40 +41,40 @@
   </div>
   <p class="text-xs text-muted">This support follows the vendor's programming tool but has not been tried on a module yet. Check the frequency and power with a meter or a second radio before you use the node on the air.</p>
 
-  <div class="grid gap-3 sm:grid-cols-2">
-    <div>
+  <div class="set-rows">
+    <div class="set-row">
       <label class="label" for="k4-rx">Receive frequency (MHz)</label>
       <input id="k4-rx" class="input tabular-nums" type="number" inputmode="decimal" step="0.001" min="144" max="450" bind:value={k.rxMHz} placeholder="446.1000" />
       <p class="mt-1 text-xs text-muted">144-148, 222-225 or 420-450 MHz. Empty leaves the module as it is.</p>
     </div>
-    <div>
+    <div class="set-row">
       <label class="label" for="k4-tx">Transmit frequency (MHz)</label>
       <input id="k4-tx" class="input tabular-nums" type="number" inputmode="decimal" step="0.001" min="144" max="450" bind:value={k.txMHz} placeholder="Same as receive" />
     </div>
-    <div>
+    <div class="set-row">
       <label class="label" for="k4-rxtone">Receive tone (CTCSS / DCS)</label>
       <input id="k4-rxtone" class="input font-mono" list="k4-tones" bind:value={k.rxTone} placeholder="none" autocomplete="off" />
-      <label class="mt-2 flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={k.rxSte} /><span>Squelch tail elimination (STE)</span></label>
     </div>
-    <div>
+    <label class="set-switch"><input type="checkbox" checked={!!k.rxSte} onchange={(e) => (k.rxSte = e.currentTarget.checked || undefined)} /><span>Receive squelch tail elimination (STE)</span></label>
+    <div class="set-row">
       <label class="label" for="k4-txtone">Transmit tone (CTCSS / DCS)</label>
       <input id="k4-txtone" class="input font-mono" list="k4-tones" bind:value={k.txTone} placeholder="none" autocomplete="off" />
-      <label class="mt-2 flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={k.txSte} /><span>Squelch tail elimination (STE)</span></label>
     </div>
+    <label class="set-switch"><input type="checkbox" checked={!!k.txSte} onchange={(e) => (k.txSte = e.currentTarget.checked || undefined)} /><span>Transmit squelch tail elimination (STE)</span></label>
   </div>
   <datalist id="k4-tones">{#each tones as t (t)}<option value={t}></option>{/each}</datalist>
   <p class="text-xs text-muted">A tone such as 100.0 or a DCS code such as D023N (I for inverted). Empty for none. STE needs a tone.</p>
 
-  <div class="grid gap-3 sm:grid-cols-3">
-    <div>
+  <div class="set-rows">
+    <div class="set-row">
       <label class="label" for="k4-sq">Squelch (0 to {K4H818_MAX_SQUELCH})</label>
       <input id="k4-sq" class="input tabular-nums" type="number" inputmode="numeric" min="0" max={K4H818_MAX_SQUELCH} step="1" bind:value={k.squelch} placeholder={String(K4H818_DEFAULTS.squelch)} />
     </div>
-    <div>
+    <div class="set-row">
       <label class="label" for="k4-vol">Volume (0 to {K4H818_MAX_VOLUME})</label>
       <input id="k4-vol" class="input tabular-nums" type="number" inputmode="numeric" min="0" max={K4H818_MAX_VOLUME} step="1" bind:value={k.volume} placeholder={String(K4H818_DEFAULTS.volume)} />
     </div>
-    <div>
+    <div class="set-row">
       <label class="label" for="k4-gain">TX gain (0 to {K4H818_MAX_GAIN})</label>
       <input id="k4-gain" class="input tabular-nums" type="number" inputmode="numeric" min="0" max={K4H818_MAX_GAIN} step="1" bind:value={k.txGain} placeholder={String(K4H818_DEFAULTS.txGain)} />
     </div>
@@ -84,15 +83,15 @@
 
   <fieldset class="space-y-2">
     <legend class="text-sm font-medium">Filters</legend>
-    <div class="grid gap-2 sm:grid-cols-3">
+    <div class="set-rows">
       {#each K4H818_FILTER_KEYS as f (f)}
-        <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={k4h818FilterOn(k.filters, f)} onchange={(e) => setFilter(f, e.currentTarget.checked)} /><span>{K4H818_FILTER_LABELS[f]}</span></label>
+        <label class="set-switch"><input type="checkbox" checked={k4h818FilterOn(k.filters, f)} onchange={(e) => setFilter(f, e.currentTarget.checked)} /><span>{K4H818_FILTER_LABELS[f]}</span></label>
       {/each}
     </div>
     <p class="text-xs text-muted">All on by default, as the vendor ships them.</p>
   </fieldset>
 
-  <div class="rounded-md border border-border p-3 text-sm" data-testid="k4h818-status">
+  <div class="rounded-md border border-line p-3 text-sm" data-testid="k4h818-status">
     <p class="text-xs text-muted">
       {#if info?.device}Serial port in use: <span class="font-mono">{portName(info.device)}</span>{info.reset ? `, reset by ${info.reset === 'gpio19' ? 'GPIO 19' : info.reset === 'dtr' ? 'DTR' : 'automatic choice'}` : ''}.
       {:else if info?.deviceError}<span class="text-warn">K4H818 serial port: {info.deviceError}.</span>

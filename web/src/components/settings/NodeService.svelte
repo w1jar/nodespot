@@ -15,7 +15,7 @@
   }
 </script>
 
-<section class="space-y-3" aria-label="Node service">
+<section class="card space-y-3 p-4" aria-label="Node service">
   {#if ns?.service}
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
       <dt class="text-muted">Unit</dt><dd class="font-mono">{ns.service.unit}</dd>

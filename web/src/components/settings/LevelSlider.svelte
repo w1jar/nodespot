@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One level slider on the Audio tab, the same for a sound chip and a hat: the label with its value on the right, the range, the words
+  // One level slider on the Levels page, the same for a sound chip and a hat: the label with its value on the right, the range, the words
   // at its ends, then one line under it: the reason it is disabled or fixed (warn), else the help (muted). It saves when let go (onchange).
   import type { Snippet } from 'svelte';
 
@@ -19,7 +19,7 @@
 
 <div class="space-y-1.5" data-testid={testid}>
   <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-    <label class="label !mb-0" for={id}>{label}</label>
+    <label class="label !mb-0 !text-sm !text-fg" for={id}>{label}</label>
     <span class="text-xs text-muted tabular-nums" data-testid={testid ? `${testid}-value` : undefined}>{valueText}</span>
   </div>
   <input {id} class="w-full accent-[var(--accent)]" type="range" {min} {max} {step} bind:value {disabled} aria-valuetext={valuetext ?? valueText}

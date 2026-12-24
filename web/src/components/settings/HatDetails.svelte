@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The auto-leveler's details on the Audio tab, folded under the box for the calls passed through: whether it remembers each station's level
+  // The auto-leveler's details on the Levels page, folded under the box for the calls passed through: whether it remembers each station's level
   // (and forgetting them) and where your own calls stand (own; a P25 hat does not measure them). The switch is saved on its
   // own, over the station as stored now, and applies from the next call.
   import { HAT_MEMORY_HELP, HAT_MEMORY_LABEL, memoryText, ownText } from '../../lib/hatlevel';

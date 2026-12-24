@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The radio level check on the Audio tab, under the live meter, for a DMR radio on a hat (there is no guided test then: it records from a
+  // The radio level check on the Levels page, under the live meter, for a DMR radio on a hat (there is no guided test then: it records from a
   // sound card, and a hat has none). The node decodes the radio's frames only to measure them (nothing is changed or forwarded), so the
-  // advice is about the radio's own mic gain. The leveler, the outgoing level and the details are on the Audio tab itself.
+  // advice is about the radio's own mic gain. The leveler, the outgoing level and the details are on the Levels page itself.
   import { HAT_NOTE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, levelerErrorText, levelsText, resultText, shortText, targetText, otherText, tooShort, verdictLabel } from '../../lib/hatlevel';
   import { agoText } from '../../lib/nowcalling';
   import type { HatLevel, RxSummary } from '../../lib/types';

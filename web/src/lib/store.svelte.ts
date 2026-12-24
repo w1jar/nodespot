@@ -23,7 +23,7 @@ export const app = $state<{
   restarting: { kind: 'nodespot' | 'reboot'; since: number } | null;
   /** This page was opened over the setup hotspot (GET /api/setup): a login typed here is not encrypted. */
   hotspot: boolean;
-  /** Settings > Station: push-to-talk from the browser is on (GET /api/audio/ptt); off until read. */
+  /** Settings > Sound: push-to-talk from the browser is on (GET /api/audio/ptt); off until read. */
   pttOn: boolean;
 }>({
   ready: false, setupNeeded: false, user: null, instance: '', node: null, modes: [], heard: [], events: [], favorites: [], schedules: null, nowcalling: null, system: null,

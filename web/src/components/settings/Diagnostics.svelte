@@ -23,7 +23,7 @@
   </p>
   <label class="flex items-start gap-2 text-sm">
     <input type="checkbox" class="mt-1" bind:checked={mask} />
-    <span>Hide my callsign and public IP address<br /><span class="text-muted">They are replaced by <code>&lt;callsign&gt;</code> and <code>&lt;own-ip&gt;</code>. Turn this off only if the people helping you need them.</span></span>
+    <span data-find="Hide my callsign and public IP address">Hide my callsign and public IP address<br /><span class="text-muted">They are replaced by <code>&lt;callsign&gt;</code> and <code>&lt;own-ip&gt;</code>. Turn this off only if the people helping you need them.</span></span>
   </label>
   <div class="flex items-center gap-3">
     <button class="btn btn-primary" disabled={busy || !plan?.available} onclick={download}>

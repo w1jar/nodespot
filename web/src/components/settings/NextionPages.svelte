@@ -11,6 +11,8 @@
   } from '../../lib/display';
   import type { NextionField, NextionPagesForm } from '../../lib/display';
   import type { NextionPage } from '../../lib/types';
+  import { changedNames, changedPaths } from '../../lib/draft';
+  import SaveBar from './SaveBar.svelte';
 
   let saved = $state<Record<string, NextionPage> | undefined>(undefined), loaded = $state(false), nextionOn = $state(false);
   let { onlayout }: { onlayout?: (layout: string) => void } = $props(); // told the saved layout after each load
@@ -21,6 +23,14 @@
 
   const err = $derived(nextionPagesError(f));
   const dirty = $derived(loaded && (layout !== savedLayout || nextionPagesDirty(saved, f, layout)));
+  // Compared as they would be saved, as nextionPagesDirty does.
+  const changed = $derived.by(() => {
+    if (!dirty) return [];
+    const base = { layout: savedLayout, pages: nextionPagesConfig(nextionPagesForm(saved, layout), layout) };
+    const labels: [string, string][] = [['layout', 'Layout'], ...NEXTION_MAP_MODES.map((m): [string, string] => [`pages.${m.key}`, `${m.label} page`])];
+    const names = changedNames(changedPaths(base, { layout, pages: nextionPagesConfig(f, layout) }), labels);
+    return names.length ? names : ['Other settings'];
+  });
   const layoutHelp = $derived(NEXTION_LAYOUTS.find((c) => c.value === layout)?.help ?? '');
   const defaults = $derived(nextionPagesForm(undefined, layout));
   const rowDefault = (k: string) => JSON.stringify(f[k]) === JSON.stringify(defaults[k]);
@@ -71,17 +81,18 @@
 <section class="card mt-4 space-y-4 p-4" aria-label="Nextion pages" data-testid="nextion-pages-card">
   <div class="flex flex-wrap items-center gap-2">
     <h2 class="text-base font-semibold">Nextion pages</h2>
-    {#if dirty}<span class="badge" role="status">Unsaved changes</span>{/if}
   </div>
   <p class="text-xs text-muted">The calls of each mode go to a page of the screen's layout, and each field of the call to a text box on it (t0, t1, ...). Leave a box empty when the page has none for that field. The M17, ASL and ECL pages are in layouts that have them; with a layout that does not, point those modes at another page, such as YSF. The defaults shown are those of the layout chosen here.</p>
   {#if loaded && !nextionOn}<p class="text-xs text-muted" data-testid="nx-pages-note">These are used when a Nextion screen is turned on in the display settings above.</p>{/if}
 
   {#if loaded}
     <form class="space-y-4" onsubmit={save}>
-      <div>
+      <div class="set-rows">
+      <div class="set-row">
         <label class="label" for="nx-layout">Layout</label>
         <select id="nx-layout" class="input" value={layout} onchange={(e) => chooseLayout(e.currentTarget.value)} data-testid="nx-layout">{#each NEXTION_LAYOUTS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select>
         <p class="mt-1 text-xs text-muted">The layout must be the one flashed on the screen. {layoutHelp}</p>
+      </div>
       </div>
       <div class="flex flex-wrap gap-2" role="group" aria-label="Mode" data-testid="nx-modes">
         {#each NEXTION_MAP_MODES as m (m.key)}
@@ -121,14 +132,10 @@
           {#if m.key === 'dmr'}<p class="text-xs text-muted">The boxes above are TS2. With no TS1 caller line box, a TS1 call uses the TS2 boxes.</p>{/if}
         </div>
       {/key}
-      <p class="min-h-5 text-sm text-danger" role="alert" data-testid="nx-pages-error">{err}</p>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <button class="btn btn-primary btn-sm" type="submit" disabled={busy || !dirty || !!err} data-testid="nx-pages-save">{busy ? 'Saving…' : 'Save'}</button>
-        <button class="btn btn-sm btn-bad-outline" type="button" disabled={busy || !dirty} onclick={() => { layout = savedLayout; f = nextionPagesForm(saved, savedLayout); }}>Revert</button>
-        <button class="btn btn-sm btn-accent-outline" type="button" disabled={busy} onclick={resetAll} data-testid="nx-pages-reset">Reset to defaults</button>
-      </div>
       <p class="text-xs text-muted">Reset to defaults fills every mode with the defaults (a dot marks a mode that differs); it is saved only when you press Save. Applies at once, no restart.</p>
+      <SaveBar {changed} {busy} error={err} testid="nx-pages-save" ondiscard={() => { layout = savedLayout; f = nextionPagesForm(saved, savedLayout); }}>
+        <button class="btn btn-accent-outline" type="button" disabled={busy} onclick={resetAll} data-testid="nx-pages-reset">Reset to defaults</button>
+      </SaveBar>
     </form>
   {:else}<p class="text-sm text-muted">Loading…</p>{/if}
 </section>
