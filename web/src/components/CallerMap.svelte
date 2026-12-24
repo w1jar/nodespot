@@ -6,7 +6,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, sinceSec, sourceLabel, callerAria, who } from '../lib/nowcalling';
-  import { KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
+  import { KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, slotBusy, spotOf, worldSpan } from '../lib/callermap';
   import type { Places, Point, Spot, View } from '../lib/callermap';
   import { favStatusDot, pinDotLinked, pinDotTx, pinOn, pinOnTx, slotView } from '../lib/dashboard';
   import { hasSlots, modeTitle } from '../lib/modes';
@@ -52,6 +52,8 @@
   onDestroy(() => { auto.only = 0; });
   // Both slots are kept up to date, so the switch shows at once who was on the other one. Slot 0: a radio without timeslots.
   let lists = $state.raw<NowCall[][]>([[], [], []]);
+  // The timeslots with a call going on, for the TS1 | TS2 switch: that button pulses, so a call on the slot not shown is seen too.
+  let busy = $state.raw<boolean[]>([false, false, false]);
   // A running call goes on the map once it has lasted longer than a kerchunk, timed here from when the page got it (the node's clock may differ).
   // One that was running for a while when the page opened is shown at once.
   let since = new Map<string, number>(), loaded = false, due = $state(0);
@@ -63,6 +65,7 @@
     loaded ||= !!n;
     const wait = live.map(left).filter((ms) => ms > 0);
     const timer = wait.length ? setTimeout(() => { due++; }, Math.min(...wait) + 5) : 0;
+    busy = [0, 1, 2].map((s) => s > 0 && slotBusy(n, s, (c) => left(c) <= 0));
     untrack(() => { lists = lists.map((l, s) => mergeCallers(l.filter((c) => (on.length ? on.includes(c.kind) : c.kind === 'rf')), onSlot(n, s), (c) => left(c) <= 0)); });
     return () => clearTimeout(timer);
   });
@@ -368,7 +371,7 @@
   <header>
     <div class="left"><a class="plate" href="#/" data-over-map aria-label="nodespot: back to the Dashboard" title="Dashboard"><Logo size={24} /></a>
       <div class="plate hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
-      {#if two}<div class="plate slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button aria-pressed={slot === s} onclick={() => pick(s)}>TS{s}</button>{/each}</div>{/if}</div>
+      {#if two}<div class="plate slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button class:busy={busy[s]} aria-pressed={slot === s} aria-label={busy[s] ? `TS${s}, call in progress` : `TS${s}`} onclick={() => pick(s)}>TS{s}</button>{/each}</div>{/if}</div>
     {#if app.conn !== 'live'}<div class="plate conn" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
     <div class="plate clock" data-over-map><div>{time} <span>{utc} UTC</span></div>
       {#if canFull}<button onclick={full} data-over-map aria-label="Full screen" title="Full screen"><Maximize size={20} /></button>{/if}</div>
@@ -441,9 +444,12 @@
   .plate { background: color-mix(in srgb, var(--surface) 90%, transparent); border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; min-height: 44px; }
   .clock span { color: var(--muted); font-weight: 500; }
   .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; white-space: nowrap; }
-  .slots { padding: 4px; gap: 2px; }
+  .slots { padding: 4px; gap: 6px; }
   .slots button { min-width: 48px; height: 36px; border-radius: 7px; font-weight: 600; color: var(--muted); position: relative; }
   .slots button[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); }
+  .slots button.busy { z-index: 1; color: var(--fg); box-shadow: 0 0 0 2px var(--ring); animation: slot-pulse 1.2s ease-out infinite; }
+  .slots button.busy[aria-pressed='true'] { color: var(--accent-fg); }
+  @keyframes slot-pulse { from { box-shadow: 0 0 0 2px var(--ring), 0 0 0 2px color-mix(in srgb, var(--ring) 70%, transparent); } to { box-shadow: 0 0 0 2px var(--ring), 0 0 0 11px transparent; } }
   .slots button::after { content: ''; position: absolute; inset: -4px 0; }
   .clock button { width: 44px; height: 44px; margin: -8px -14px -8px 0; display: grid; place-items: center; }
   .follow { position: absolute; right: clamp(16px, 2vw, 32px); top: 72px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
@@ -520,5 +526,5 @@
     .favs { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; }
     .favs button { flex: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .live .ring { animation: none; transform: scale(0.55); opacity: 0.55; } .live .ring + .ring { transform: scale(0.9); opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .slots button.busy { animation: none; } .live .ring { animation: none; transform: scale(0.55); opacity: 0.55; } .live .ring + .ring { transform: scale(0.9); opacity: 0.35; } }
 </style>

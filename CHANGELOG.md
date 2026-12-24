@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.8] - 2026-12-24
+
+### Added
+
+- Now Calling map: the TS1 or TS2 button pulses red during a call on that timeslot, also the one not shown
+
 ## [1.8.7] - 2026-12-24
 
 ### Fixed

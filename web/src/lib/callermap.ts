@@ -178,6 +178,9 @@ export function isKerchunk(c: NowCall): boolean {
 /** The calls running now, by slot. */
 export const liveCalls = (n: NowCalling | null): NowCall[] => (n?.calls && n.calls.length > 1 ? n.calls : n?.current ? [n.current] : []).filter((c) => c.active !== false);
 
+/** Whether a call is going on on the timeslot, whoever it is from (a call without a slot counts for both). `ready` as for mergeCallers: kerchunks do not count. */
+export const slotBusy = (n: NowCalling | null, slot: number, ready: (c: NowCall) => boolean = () => true): boolean => liveCalls(n).some((c) => (!c.slot || c.slot === slot) && ready(c));
+
 /** Now Calling reduced to one timeslot; slot 0 leaves it as it is, and a call without a slot stays on both. */
 export function onSlot(n: NowCalling | null, slot: number): NowCalling | null {
   if (!n || !slot) return n;

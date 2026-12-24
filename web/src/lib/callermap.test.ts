@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KEEP_MAX, bubblePlace, cardPlace, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, onSlot, parsePlaces, spotOf, worldSpan } from './callermap.ts';
+import { KEEP_MAX, bubblePlace, cardPlace, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, onSlot, parsePlaces, slotBusy, spotOf, worldSpan } from './callermap.ts';
 import type { NowCall } from './types';
 
 const places = (cc: string) => parsePlaces(readFileSync(new URL(`../map/places/${cc}.txt`, import.meta.url), 'utf8'));
@@ -145,6 +145,17 @@ test('onSlot keeps the calls of the timeslot picked', () => {
   assert.equal(onSlot(n, 0), n);
   assert.equal(onSlot({ current: b, recent: [] }, 1)!.current, null);
   assert.equal(onSlot(null, 1), null);
+});
+
+test('slotBusy: a running call past the kerchunk time, on its own timeslot', () => {
+  const c = (id: string, slot?: number, active = true) => ({ id, slot, active, kind: 'dmr', start: '2026-01-01T00:00:00Z' }) as unknown as NowCall;
+  const a = c('A', 1), b = c('B', 2), on = (n: Parameters<typeof slotBusy>[0], ready?: (x: NowCall) => boolean) => [1, 2].map((s) => slotBusy(n, s, ready));
+  assert.deepEqual(on({ current: b, recent: [c('C', 1, false)] }), [false, true]);
+  assert.deepEqual(on({ current: b, calls: [a, b], recent: [] }), [true, true]);
+  assert.deepEqual(on({ current: b, calls: [a, b], recent: [] }, (x) => x.id !== 'B'), [true, false]);
+  assert.deepEqual(on({ current: c('E'), recent: [] }), [true, true]);
+  assert.deepEqual(on({ current: null, recent: [a] }), [false, false]);
+  assert.deepEqual(on(null), [false, false]);
 });
 
 test('fitView holds every caller, near or far apart', () => {
