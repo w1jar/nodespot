@@ -464,7 +464,7 @@
   .favs button { min-height: 52px; max-width: 13rem; padding: 7px 17px; border-radius: 10px; text-align: left; line-height: 1.25; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
   .favs button:hover { background: color-mix(in srgb, var(--surface) 80%, transparent); }
   .favs button.on { border-color: var(--accent); }
-  .favs button.tx { border-color: var(--ring); }
+  .favs button.tx { border-color: color-mix(in srgb, var(--ring) 50%, transparent); } /* as the card (.call.on) */
   .favs button:disabled { opacity: 0.6; }
   .favs b, .favs em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .favs b { font-size: 16px; font-weight: 600; }
