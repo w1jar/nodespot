@@ -86,6 +86,19 @@ type S = { w: number; h: number; v: number; south?: boolean };
 const onScreen = (v: { x: number; y: number; k: number }, p: { x: number; y: number }, s: S) => { const x = (mapX(p.x) - v.x) * v.k + s.w / 2, y = (p.y - v.y) * v.k + s.v / 2; return x >= 0 && x <= s.w && y >= 0 && y <= s.v; };
 const SCREENS: S[] = [scr, { w: 1920, h: 1080, v: 860 }, { w: 820, h: 1180, v: 940 }, { w: 390, h: 844, v: 560 }];
 
+test('mergeCallers leaves kerchunks out', () => {
+  const long = call('a', 'N0CALL', 1), kerchunk = { ...call('b', 'N0CALL', 5), durationMs: 1900 }, silent = { ...call('c', 'N1CALL', 6), noAudio: true };
+  const old = mergeCallers([], { current: null, recent: [silent, kerchunk, long] });
+  assert.deepEqual(old.map((c) => c.id), ['a'], 'the caller keeps the older, real call');
+  assert.deepEqual(mergeCallers([], { current: null, recent: [{ ...kerchunk, durationMs: 2000 }] }).map((c) => c.id), ['b']);
+  // A running call waits until it is ready; once shown it stays, however short it turned out.
+  const d = call('d', 'N2CALL', 7, true), n = { current: d, recent: [] };
+  assert.deepEqual(mergeCallers(old, n, () => false).map((c) => c.id), ['a']);
+  const shown = mergeCallers(old, n);
+  assert.deepEqual(shown.map((c) => c.id), ['d', 'a']);
+  assert.deepEqual(mergeCallers(shown, { current: null, recent: [{ ...d, active: false, end: d.start, durationMs: 1900 }] }).map((c) => [c.id, c.active]), [['d', false], ['a', false]]);
+});
+
 test('onSlot keeps the calls of the timeslot picked', () => {
   const c = (id: string, slot?: number, active = false) => ({ id, slot, active, kind: 'dmr', call: id, start: '2026-01-01T00:00:00Z' }) as unknown as NowCall;
   const a = c('A', 1, true), b = c('B', 2, true), n = { current: b, calls: [a, b], recent: [c('C', 1), c('D', 2), c('E')] };

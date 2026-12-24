@@ -131,12 +131,20 @@ export function mapsUrl(c: Pick<NowCall, 'city' | 'state' | 'country' | 'locatio
 
 /** How long a caller stays on the map after the newest call, and how many are kept. */
 export const KEEP_MS = 30 * 60e3;
-export const KEEP_MAX = 25;
+export const KEEP_MAX = 10;
+/** A call shorter than this is a kerchunk: it does not go on the map. */
+export const KERCHUNK_MS = 2000;
 
 /** Who a call is from, for telling callers apart; '' when nothing is known. */
 export const callerKey = (c: Pick<NowCall, 'call' | 'dmrId' | 'node'>): string => (c.call ?? '').trim().toUpperCase() || (c.dmrId ?? '').trim() || (c.node ? `node ${c.node}` : '');
 
 const startMs = (c: NowCall): number => Date.parse(c.start) || 0;
+
+/** A finished call too short to count, or one with no speech in it. */
+export function isKerchunk(c: NowCall): boolean {
+  if (c.active) return false;
+  return !!c.noAudio || (c.durationMs ?? (Date.parse(c.end ?? '') || Infinity) - startMs(c)) < KERCHUNK_MS;
+}
 
 /** The calls running now, by slot. */
 export const liveCalls = (n: NowCalling | null): NowCall[] => (n?.calls && n.calls.length > 1 ? n.calls : n?.current ? [n.current] : []).filter((c) => c.active !== false);
@@ -148,12 +156,13 @@ export function onSlot(n: NowCalling | null, slot: number): NowCalling | null {
   return { current: n.current && keep(n.current) ? n.current : (n.calls?.find((c) => keep(c) && c.active !== false) ?? null), recent: n.recent.filter(keep) };
 }
 
-/** The callers to show, newest first, one call each: those already shown (`prev`; the server keeps only its last ten calls) and those in `n`, back to half an hour before the newest call. */
-export function mergeCallers(prev: readonly NowCall[], n: NowCalling | null): NowCall[] {
-  const live = liveCalls(n), ids = new Set(live.map((c) => c.id)), by = new Map<string, NowCall>();
+/** The callers to show, newest first, one call each: those already shown (`prev`; the server keeps only its last ten calls) and those in `n`, back to half an hour before the newest call.
+ * Kerchunks are left out; `ready` says whether a running call has lasted long enough not to be one. A call once shown stays. */
+export function mergeCallers(prev: readonly NowCall[], n: NowCalling | null, ready: (c: NowCall) => boolean = () => true): NowCall[] {
+  const live = liveCalls(n), ids = new Set(live.map((c) => c.id)), shown = new Set(prev.map((c) => c.id)), by = new Map<string, NowCall>();
   // A call that ended without coming back in `recent` is over all the same.
   const over = (c: NowCall): NowCall => (c.active && !ids.has(c.id) ? { ...c, active: false, end: c.end || c.start } : c);
-  for (const c of [...prev.map(over), ...(n?.recent ?? []), ...live]) {
+  for (const c of [...prev.map(over), ...(n?.recent ?? []).filter((c) => shown.has(c.id) || !isKerchunk(c)), ...live.filter((c) => shown.has(c.id) || ready(c))]) {
     const k = callerKey(c), had = by.get(k);
     if (k && (!had || startMs(c) >= startMs(had))) by.set(k, c);
   }

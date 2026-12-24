@@ -6,7 +6,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, placeText, sinceSec, sourceLabel, stateName, who } from '../lib/nowcalling';
-  import { KEEP_MS, SOUTH, UNITS, callerKey, clampView, fitView, flight, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
+  import { KEEP_MS, KERCHUNK_MS, SOUTH, UNITS, callerKey, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
   import type { Places, Point, Spot, View } from '../lib/callermap';
   import { hasSlots } from '../lib/modes';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
@@ -42,9 +42,19 @@
   onDestroy(() => { auto.only = 0; });
   // Both slots are kept up to date, so the switch shows at once who was on the other one. Slot 0: a radio without timeslots.
   let lists = $state.raw<NowCall[][]>([[], [], []]);
+  // A running call goes on the map once it has lasted longer than a kerchunk, timed here from when the page got it (the node's clock may differ).
+  // One that was running for a while when the page opened is shown at once.
+  let since = new Map<string, number>(), loaded = false, due = $state(0);
+  const left = (c: NowCall) => (since.get(c.id) ?? 0) + KERCHUNK_MS - performance.now();
   $effect(() => {
-    const n = nc, on = active;
-    untrack(() => { lists = lists.map((l, s) => mergeCallers(l.filter((c) => (on.length ? on.includes(c.kind) : c.kind === 'rf')), onSlot(n, s))); });
+    void due;
+    const n = nc, on = active, live = liveCalls(n);
+    since = new Map(live.map((c) => [c.id, since.get(c.id) ?? (!loaded && Date.now() - Date.parse(c.start) > KERCHUNK_MS + 1000 ? -KERCHUNK_MS : performance.now())]));
+    loaded ||= !!n;
+    const wait = live.map(left).filter((ms) => ms > 0);
+    const timer = wait.length ? setTimeout(() => { due++; }, Math.min(...wait) + 5) : 0;
+    untrack(() => { lists = lists.map((l, s) => mergeCallers(l.filter((c) => (on.length ? on.includes(c.kind) : c.kind === 'rf')), onSlot(n, s), (c) => left(c) <= 0)); });
+    return () => clearTimeout(timer);
   });
   const callers = $derived(lists[slot]);
   const top = $derived(callers.find((c) => c.active) ?? callers[0]);

@@ -65,9 +65,12 @@ type Call struct {
 	// NoAudio: a network call with no speech, never sent to the radio.
 	NoAudio bool `json:"noAudio,omitempty"`
 	// Start is RFC 3339 UTC. End is empty while talking.
-	Start  string `json:"start"`
-	End    string `json:"end,omitempty"`
-	Active bool   `json:"active"`
+	Start string `json:"start"`
+	End   string `json:"end,omitempty"`
+	// DurationMs is how long a finished call lasted (Start and End are whole
+	// seconds, too coarse to tell a kerchunk).
+	DurationMs int64 `json:"durationMs,omitempty"`
+	Active     bool  `json:"active"`
 
 	start time.Time
 }
@@ -120,6 +123,12 @@ func fromTalker(m string, t mode.Talker, start time.Time) Call {
 	c.ID = id(m, start, t.Callsign)
 	c.Start = start.UTC().Format(time.RFC3339)
 	return c
+}
+
+// setEnd sets when the call ended and how long it lasted.
+func (c *Call) setEnd(end time.Time) {
+	c.End = end.UTC().Format(time.RFC3339)
+	c.DurationMs = max(0, end.Sub(c.start).Milliseconds())
 }
 
 func isDigits(s string) bool {
@@ -197,7 +206,7 @@ func (t *Tracker) TalkEndSlot(m string, slot int) {
 // recent list.
 func (t *Tracker) Heard(h mode.Heard) {
 	c := fromTalker(h.Mode, mode.Talker{Callsign: h.Callsign, Name: h.Name, Place: h.Place, ID: h.ID, Target: h.Target, Via: h.Via, Slot: h.Slot}, h.Start)
-	c.End = h.End.UTC().Format(time.RFC3339)
+	c.setEnd(h.End)
 	c.NoAudio = h.NoAudio
 	if t.Resolve != nil {
 		t.Resolve(&c)
@@ -225,7 +234,7 @@ func (t *Tracker) Seed(heard []mode.Heard) {
 			continue
 		}
 		c := fromTalker(h.Mode, mode.Talker{Callsign: h.Callsign, Name: h.Name, Place: h.Place, ID: h.ID, Target: h.Target, Via: h.Via, Slot: h.Slot}, h.Start)
-		c.End = h.End.UTC().Format(time.RFC3339)
+		c.setEnd(h.End)
 		c.NoAudio = h.NoAudio
 		if t.Resolve != nil {
 			t.Resolve(&c)
@@ -261,7 +270,7 @@ func (t *Tracker) finishLocked(now time.Time, match func(*Call) bool) {
 			continue
 		}
 		c.Active = false
-		c.End = now.UTC().Format(time.RFC3339)
+		c.setEnd(now)
 		t.recent = append([]Call{*c}, t.recent...)
 	}
 	t.cur = keep

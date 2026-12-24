@@ -633,7 +633,7 @@ The SSE event `dv` is no longer sent: the digital modes are in the `node` event.
 
 | Method | Path | Reply |
 |---|---|---|
-| GET | `/api/nowcalling` | `200` `{current: Call \| null, recent: [Call], calls?: [Call]}`. `calls` is present only while two calls run at once (one per slot of a DMR mode on a duplex hat), ordered by slot; `current` is the one that started last |
+| GET | `/api/nowcalling` | `200` `{current: Call \| null, recent: [Call], calls?: [Call]}`. `calls` is present only while two calls run at once (one per slot of a DMR mode on a duplex hat), ordered by slot; `current` is the one that started last. A finished call has `durationMs`, its length in milliseconds (`start` and `end` are whole seconds) |
 | GET | `/api/dv/userlist` | `200` `{enabled, entries, nxdnEntries, updated?, checked?, error?, busy?, size?}`: `entries` and `updated`/`checked`/`size` are the DMR list, `nxdnEntries` the NXDN list; `busy` while either downloads; `error` is the DMR list's, else the NXDN list's prefixed "NXDN list: " |
 | PUT | `/api/dv/userlist` | `{"enabled": bool}`; `200` the status. Turning it on while either list is not loaded downloads both. Audited as `dv.userlist` |
 | POST | `/api/dv/userlist/download` | `202` the status (both lists download in the background; poll the GET while `busy`). `409` `userlist_off` or `userlist_busy`. Audited as `dv.userlist.download` |

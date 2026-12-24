@@ -56,6 +56,24 @@ func TestTalkStartEnd(t *testing.T) {
 	}
 }
 
+func TestDurationMs(t *testing.T) {
+	tr, c, _ := newT()
+	c.add(900 * time.Millisecond)
+	st := c.t
+	tr.TalkStart(mode.BM, mode.Talker{Callsign: "N0CALL"})
+	if got := tr.Snapshot().Current.DurationMs; got != 0 {
+		t.Fatalf("talking: %d ms", got)
+	}
+	c.add(1200 * time.Millisecond)
+	tr.TalkEnd(mode.BM)
+	tr.Heard(mode.Heard{Mode: mode.BM, Callsign: "N1CALL", Start: st.Add(-time.Minute), End: st.Add(-time.Minute + 1500*time.Millisecond)})
+	tr.Seed([]mode.Heard{{Mode: mode.BM, Callsign: "N2CALL", Start: st.Add(-time.Hour), End: st.Add(-time.Hour + 2500*time.Millisecond)}})
+	r := tr.Snapshot().Recent
+	if len(r) != 3 || r[0].DurationMs != 1200 || r[1].DurationMs != 1500 || r[2].DurationMs != 2500 {
+		t.Fatalf("recent %+v", r)
+	}
+}
+
 func TestOtherModeEndIgnored(t *testing.T) {
 	tr, c, _ := newT()
 	tr.TalkStart(mode.YSF, mode.Talker{Callsign: "N0CALL"})
