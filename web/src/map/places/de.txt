@@ -1,0 +1,6898 @@
+52725,33467
+berlin||53725,32794
+hamburg||52776,32319
+munich||53215,34704
+munchen||53215,34704
+muenchen||53215,34704
+koln||51931,33507
+cologne||51931,33507
+frankfurt am main||52412,33864
+essen||51948,33275
+stuttgart||52549,34434
+dortmund||52074,33249
+dusseldorf||51882,33380
+bremen||52446,32540
+hannover||52704,32864
+hanover||52704,32864
+leipzig||53436,33327
+duisburg||51879,33286
+nurnberg||53077,34149
+nuremberg||53077,34149
+dresden||53816,33455
+wandsbek||52801,32304
+bochum||52005,33264
+bochum hordel||51993,33255
+wuppertal||51986,33364
+bielefeld||52370,33016
+bonn||51971,33595
+mannheim||52352,34134
+marienthal||52801,32312
+karlsruhe||52335,34338
+hamburg nord||52773,32301
+wiesbaden||52291,33879
+munster||52118,33048
+gelsenkirchen||51971,33254
+aachen||51690,33576
+monchengladbach||51789,33396
+augsburg||53027,34607
+eimsbuttel||52766,32308
+altona||52759,32320
+chemnitz||53591,33550
+braunschweig||52924,32911
+brunswick||52924,32911
+krefeld||51821,33329
+halle saale||53328,33264
+hamburg mitte||52782,32320
+kiel||52815,31956
+magdeburg||53230,32974
+neue neustadt||53231,32964
+oberhausen||51906,33266
+freiburg||52181,34763
+lubeck||52969,32170
+erfurt||53065,33487
+harburg||52773,32361
+hagen||52075,33318
+rostock||53372,32066
+kassel||52639,33337
+hamm||52172,33175
+mainz||52300,33921
+saarbrucken||51947,34243
+herne||52007,33239
+mulheim||51911,33286
+neukolln||53731,32815
+osnabruck||52236,32908
+solingen||51968,33401
+ludwigshafen am rhein||52346,34137
+leverkusen||51940,33464
+oldenburg||52282,32510
+neuss||51857,33390
+prenzlauer berg||53729,32787
+kreuzberg||53723,32805
+potsdam||53629,32851
+heidelberg||52414,34169
+paderborn||52432,33158
+darmstadt||52403,33970
+wurzburg||52764,34003
+regensburg||53362,34336
+wolfsburg||52995,32839
+recklinghausen||51999,33205
+gottingen||52759,33240
+heilbronn||52561,34283
+ingolstadt||53173,34441
+ulm||52775,34595
+bottrop||51925,33245
+charlottenburg||53690,32797
+bergedorf||52841,32350
+pforzheim||52416,34391
+offenbach||52435,33871
+friedrichshain||53737,32798
+bremerhaven||52387,32326
+remscheid||51998,33398
+schoneberg||53708,32820
+nippes||51931,33493
+reutlingen||52557,34556
+furth||53052,34140
+moers||51842,33277
+koblenz||52105,33761
+siegen||52229,33533
+bergisch gladbach||51981,33484
+jena||53219,33509
+gera||53356,33531
+marzahn||53769,32784
+hildesheim||52764,32963
+erlangen||53058,34090
+witten||52042,33281
+salzgitter||52893,32961
+trier||51844,34020
+zwickau||53469,33598
+kaiserslautern||52159,34154
+iserlohn||52140,33311
+schwerin||53170,32283
+gutersloh||52327,33073
+wilmersdorf||53699,32812
+duren||51804,33564
+esslingen||52585,34452
+ratingen||51903,33346
+marl||51970,33186
+lunen||52091,33204
+hanau am main||52476,33856
+velbert||51957,33329
+ludwigsburg||52553,34386
+flensburg||52622,31734
+gesundbrunnen||53720,32782
+cottbus||53980,33141
+wilhelmshaven||52253,32329
+tubingen||52515,34543
+minden||52476,32900
+villingen schwenningen||52359,34736
+konstanz||52549,34902
+mitte||53724,32796
+worms||52322,34073
+lichterfelde||53697,32835
+dorsten||51935,33184
+ludenscheid||52119,33381
+marburg an der lahn||52436,33562
+neumunster||52773,32073
+wedding||53710,32783
+castrop rauxel||52031,33231
+bogenhausen||53227,34698
+dessau||53402,33104
+gladbeck||51941,33224
+arnsberg||52245,33308
+rheine||52067,32902
+viersen||51776,33365
+delmenhorst||52397,32552
+reinickendorf||53704,32774
+bayreuth||53216,33937
+hellersdorf||53780,32789
+troisdorf||51986,33562
+giessen||52410,33659
+bocholt||51838,33104
+detmold||52465,33059
+steglitz||53703,32825
+norderstedt||52772,32256
+luneburg||52893,32459
+celle||52800,32749
+moabit||53705,32793
+dinslaken||51873,33228
+bamberg||53028,33958
+aschaffenburg||52542,33924
+neubrandenburg||53688,32313
+lippstadt||52318,33178
+aalen||52804,34411
+neuwied||52075,33726
+unna||52136,33239
+plauen||53372,33698
+herten||51984,33213
+herford||52409,32980
+grevenbroich||51829,33438
+weimar||53147,33486
+kerpen||51860,33535
+fulda||52688,33675
+dormagen||51898,33435
+bergheim||51844,33497
+garbsen||52664,32844
+wesel||51839,33181
+kempten allgau||52865,34875
+schwabisch gmund||52722,34427
+sindelfingen||52505,34469
+landshut||53378,34540
+rosenheim||53367,34821
+kopenick||53771,32829
+brandenburg an der havel||53486,32843
+russelsheim||52340,33919
+berlin kopenick||53773,32831
+langenfeld||51930,33430
+offenburg||52207,34564
+stralsund||53634,31962
+stolberg||51729,33577
+hameln||52599,32985
+zehlendorf||53681,32835
+menden||52161,33281
+friedrichshafen||52632,34903
+goppingen||52681,34467
+gorlitz||54163,33409
+pankow||53723,32773
+hattingen||51996,33301
+tempelhof||53722,32820
+hilden||51925,33403
+sankt augustin||51999,33577
+eschweiler||51742,33558
+ahlen||52191,33138
+bad salzuflen||52429,32993
+euskirchen||51885,33627
+meerbusch||51858,33366
+wolfenbuttel||52928,32957
+hurth||51908,33535
+baden baden||52289,34443
+schweinfurt||52839,33893
+neustadt||52261,34193
+pulheim||51891,33478
+neu hohenschonhausen||53753,32774
+gummersbach||52101,33466
+waiblingen||52588,34413
+nordhorn||51963,32836
+greifswald||53719,32064
+cuxhaven||52416,32170
+wetzlar||52362,33671
+bergkamen||52123,33204
+bad homburg vor der hohe||52394,33816
+willich||51819,33361
+frankfurt oder||54042,32874
+emden||52002,32405
+neu ulm||52781,34598
+lingen||52033,32795
+winterhude||52778,32296
+erftstadt||51887,33559
+neubruck||51844,33418
+ibbenburen||52143,32905
+passau||53731,34525
+langenhagen||52705,32829
+schwerte||52102,33281
+speyer||52342,34206
+heidenheim an der brenz||52820,34478
+berlin treptow||53735,32807
+peine||52843,32887
+mariendorf||53717,32833
+neunkirchen||51995,34196
+bad oeynhausen||52445,32938
+lichtenrade||53724,32851
+hof||53309,33779
+friedrichsfelde||53752,32802
+kleve||51705,33127
+ravensburg||52670,34852
+frechen||51892,33515
+elmshorn||52681,32224
+bornheim||51942,33582
+soest||52252,33222
+rastatt||52280,34402
+erkrath||51919,33379
+weissensee||53741,32779
+stuttgart ost||52558,34434
+dulmen||52022,33107
+frankenthal||52320,34115
+herzogenrath||51693,33536
+lorrach||52129,34921
+albstadt||52507,34671
+gotha||52973,33501
+melle||52316,32940
+alsdorf||51712,33532
+boblingen||52503,34476
+gronau||51951,32936
+rheda wiedenbruck||52306,33099
+neustadt am rubenberge||52627,32803
+kamen||52129,33215
+leonberg||52505,34427
+singen||52456,34861
+stade||52632,32299
+langenhorn||52782,32265
+hennef||52023,33577
+bunde||52385,32942
+meiderich||51880,33271
+wismar||53181,32159
+amberg||53295,34154
+erkelenz||51754,33443
+homburg||52039,34204
+straubing||53493,34392
+halle neustadt||53310,33265
+bruhl||51918,33553
+fellbach||52577,34423
+lehrte||52772,32863
+nordhausen||52999,33255
+lahr||52186,34620
+eisenach||52865,33486
+hoyerswerda||53954,33284
+freiberg||53705,33517
+pirmasens||52113,34257
+goslar||52897,33075
+filderstadt||52561,34487
+suhl||52971,33650
+weinheim||52407,34109
+rodgau||52468,33903
+bad kreuznach||52185,33983
+monheim am rhein||51914,33437
+gifhorn||52931,32815
+bruchsal||52388,34290
+rottenburg||52482,34563
+alt hohenschonhausen||53750,32784
+freising||53264,34593
+staaken||53653,32788
+weiden||53377,34054
+kaufbeuren||52951,34810
+oberursel||52383,33825
+nettetal||51745,33337
+kaarst||51839,33376
+wunstorf||52621,32839
+eberswalde||53839,32651
+bautzen||54010,33398
+lemgo||52472,33019
+coburg||53046,33802
+bietigheim bissingen||52533,34366
+landau in der pfalz||52255,34258
+heinsberg||51694,33450
+seevetal||52769,32390
+lankwitz||53707,32834
+konigswinter||51996,33617
+memmingen||52829,34768
+volklingen||51905,34235
+borken||51905,33102
+rudow||53746,32839
+oranienburg||53678,32688
+pinneberg||52719,32265
+dreieich||52416,33906
+pirna||53871,33496
+aurich||52078,32357
+barmbek nord||52789,32294
+nurtingen||52595,34500
+kirchheim unter teck||52626,34491
+laatzen||52721,32889
+huckelhoven||51730,33453
+dachau||53176,34653
+halberstadt||53071,33079
+schorndorf||52646,34424
+neumarkt in der oberpfalz||53184,34223
+mettmann||51938,33367
+lohne||52415,32946
+kamp lintfort||51818,33254
+britz||53732,32831
+bensheim||52394,34051
+siegburg||52002,33566
+gallus||52397,33871
+freital||53791,33477
+ettlingen||52335,34367
+voerde||51857,33213
+warendorf||52219,33054
+sankt ingbert||51977,34225
+altenburg||53455,33483
+schwabach||53062,34202
+westend||53688,32797
+buckow||53739,32836
+saarlouis||51875,34209
+maintal||52454,33850
+buxtehude||52691,32358
+ahaus||51948,32996
+muhlhausen||52904,33385
+schwedt oder||53967,32548
+neustadt sud||51930,33511
+beckum||52234,33141
+haltern am see||51995,33147
+hofheim am taunus||52347,33875
+stendal||53294,32756
+wilhelmstadt||53660,32793
+hemer||52158,33306
+falkensee||53637,32777
+buchholz in der nordheide||52741,32424
+riesa||53692,33341
+wurselen||51704,33558
+germering||53160,34706
+wermelskirchen||52004,33416
+leinfelden echterdingen||52547,34471
+coesfeld||51991,33057
+schwabisch hall||52705,34295
+niederkassel||51955,33559
+porta westfalica||52477,32928
+datteln||52040,33186
+kempen||51783,33316
+lage||52443,33035
+lurup||52744,32300
+gropiusstadt||53741,32839
+backnang||52621,34364
+falkenhagener feld||53658,32781
+pasing||53182,34703
+wesseling||51937,33554
+emsdetten||52091,32953
+langen||52408,33919
+neu isenburg||52415,33894
+markisches viertel||53710,32760
+zweibrucken||52047,34237
+sinsheim||52466,34235
+greven||52109,32989
+uelzen||52934,32591
+bernau bei berlin||53774,32722
+tuttlingen||52449,34768
+merseburg||53330,33321
+steinfurt||52038,32964
+spandau||53666,32781
+wernigerode||52995,33105
+balingen||52460,34647
+schonebeck||53259,33024
+tegel||53693,32770
+meppen||52025,32717
+papenburg||52057,32539
+geldern||51757,33247
+kehl||52171,34522
+vegesack||52394,32498
+julich||51767,33512
+leer||52073,32468
+limburg an der lahn||52236,33748
+goch||51711,33176
+ostfildern||52569,34457
+furstenwalde||53906,32868
+furstenfeldbruck||53126,34687
+erding||53307,34634
+korschenbroich||51809,33393
+farmsen berne||52811,32293
+dietzenbach||52438,33910
+itzehoe||52643,32145
+burglesum||52414,32499
+seelze||52666,32852
+lichtenberg||53750,32798
+ottensen||52755,32320
+morfelden walldorf||52384,33917
+hoxter||52606,33133
+gevelsberg||52039,33336
+winsen||52837,32409
+radebeul||53795,33431
+nienburg||52561,32738
+viernheim||52383,34112
+ennepetal||52045,33346
+georgsmarienhutte||52235,32940
+rheinfelden||52163,34943
+konigs wusterhausen||53787,32895
+stuhr||52431,32560
+biberach an der riss||52720,34723
+crailsheim||52798,34285
+meschede||52301,33323
+rheinberg||51832,33235
+werl||52198,33231
+bernburg||53261,33124
+eisenhuttenstadt||54069,32964
+wedel||52694,32304
+neuruppin||53556,32608
+ansbach||52943,34213
+kreuztal||52219,33492
+lampertheim||52353,34088
+idar oberstein||52030,34038
+fennpfuhl||53742,32791
+osterholz scharmbeck||52443,32470
+bramsche||52215,32846
+lohmar||52004,33549
+herrenberg||52463,34513
+gustrow||53381,32204
+cloppenburg||52235,32645
+ganderkesee||52370,32560
+merzig||51844,34154
+deggendorf||53600,34409
+kornwestheim||52552,34401
+northeim||52778,33163
+werne||52121,33182
+bad vilbel||52427,33837
+bad hersfeld||52697,33534
+forchheim||53072,34036
+oer erkenschwick||52018,33192
+marienfelde||53713,32842
+tonisvorst||51804,33336
+bad nauheim||52427,33756
+schwelm||52026,33351
+waltrop||52056,33202
+burgdorf||52780,32829
+ahrensburg||52841,32261
+eidelstedt||52751,32293
+radolfzell||52492,34868
+achim||52507,32569
+wittenberg||53514,33092
+delbruck||52378,33137
+springe||52654,32937
+weissenfels||53325,33389
+vechta||52302,32701
+naumburg||53280,33411
+wegberg||51746,33415
+sundern||52223,33332
+andernach||52057,33727
+weil am rhein||52117,34930
+taunusstein||52264,33850
+gaggenau||52315,34427
+geesthacht||52883,32373
+zeitz||53371,33456
+haan||51948,33392
+oelde||52263,33109
+emmerich||51736,33104
+buhl||52260,34470
+friedberg||53051,34613
+wetter ruhr||52054,33306
+wittenau||53700,32762
+senftenberg||53889,33245
+dusseldorf pempelfort||51885,33372
+vaihingen an der enz||52489,34369
+kothen||53325,33143
+rietberg||52341,33117
+warstein||52319,33280
+meissen||53743,33406
+neuburg an der donau||53108,34455
+geilenkirchen||51699,33492
+rendsburg||52684,31963
+niederschonhausen||53723,32766
+schwandorf in bayern||53364,34204
+plettenberg||52187,33385
+baunatal||52613,33366
+neustadt nord||51930,33500
+bretten||52419,34327
+lennestadt||52241,33426
+kevelaer||51735,33219
+stuttgart feuerbach||52544,34423
+saalfeld||53157,33632
+geislingen an der steige||52730,34501
+einbeck||52742,33112
+rinteln||52522,32947
+baesweiler||51719,33518
+bad neuenahr ahrweiler||51975,33678
+winnenden||52611,34395
+nordenham||52356,32350
+heiligenhaus||51936,33333
+st pauli||52768,32316
+kulmbach||53181,33871
+bad zwischenahn||52222,32490
+selm||52074,33168
+mechernich||51848,33657
+altstadt sud||51933,33507
+leichlingen||51950,33431
+konigsbrunn||53025,34647
+hamminkeln||51831,33152
+neckarsulm||52563,34262
+emmendingen||52182,34711
+overath||52023,33507
+leimen||52413,34195
+rathenow||53427,32756
+petershagen||52490,32862
+limbach oberfrohna||53545,33540
+ilmenau||53033,33617
+wangen||52731,34890
+brilon||52381,33303
+landsberg am lech||53023,34741
+friedenau||53702,32818
+mahlsdorf||53782,32800
+hakenfelde||53669,32778
+verden||52565,32610
+sankt wendel||51991,34144
+rosrath||51995,33524
+kelkheim taunus||52347,33855
+strausberg||53858,32769
+muhlheim am main||52454,33864
+glauchau||53485,33557
+altglienicke||53760,32845
+lauf an der pegnitz||53134,34124
+sprockhovel||52012,33324
+espelkamp||52395,32858
+muhlacker||52455,34364
+lubbecke||52393,32893
+wiehl||52097,33500
+rheinbach||51930,33642
+weinstadt endersbach||52601,34421
+schmallenberg||52301,33409
+hennigsdorf||53668,32743
+stuttgart muhlhausen||52564,34409
+ehingen||52702,34644
+garmisch partenkirchen||53082,34971
+horb am neckar||52414,34576
+zittau||54113,33523
+zirndorf||53043,34154
+olpe||52181,33465
+arnstadt||53042,33548
+wiesloch||52416,34217
+herdecke||52066,33300
+unterschleissheim||53216,34645
+ubach palenberg||51701,33514
+meckenheim||51953,33643
+helmstedt||53058,32928
+rottweil||52396,34692
+rudolstadt||53150,33601
+heppenheim an der bergstrasse||52398,34069
+bad honnef||52008,33635
+griesheim||52381,33975
+ellwangen||52814,34358
+reinbek||52847,32335
+wolfen||53408,33184
+varel||52260,32391
+netphen||52250,33515
+butzbach||52409,33726
+mosbach||52542,34192
+norden||52002,32298
+pfungstadt||52390,33998
+roth||53081,34237
+hannoversch munden||52681,33294
+hattersheim||52357,33885
+ingelheim am rhein||52239,33927
+delitzsch||53429,33244
+biesdorf||53765,32801
+burg bei magdeburg||53293,32909
+bedburg||51825,33481
+aschersleben||53184,33141
+wertheim||52641,34018
+apolda||53199,33466
+attendorn||52195,33422
+waldkraiburg||53444,34675
+bingen am rhein||52194,33929
+nieder ingelheim||52242,33924
+salzkotten||52389,33179
+lindau||52690,34949
+korbach||52465,33356
+achern||52243,34498
+dillenburg||52302,33592
+obertshausen||52459,33884
+walsrode||52665,32639
+friedrichsdorf||52401,33806
+werdau||53438,33594
+eisleben lutherstadt||53208,33244
+bad oldesloe||52882,32197
+warburg||52541,33260
+syke||52451,32615
+weiterstadt||52386,33956
+harsewinkel||52285,33049
+wallenhorst||52227,32873
+ludwigsfelde||53682,32894
+ditzingen||52519,34415
+greiz||53389,33628
+schleswig||52655,31860
+radevormwald||52045,33388
+ludinghausen||52068,33136
+verl||52366,33084
+markkleeberg||53436,33356
+olching||53148,34678
+sonneberg||53104,33759
+freudenstadt||52337,34567
+weingarten||52677,34840
+calw||52428,34463
+wipperfurth||52055,33426
+gross gerau||52356,33948
+neuehrenfeld||51927,33496
+stellingen||52758,32300
+ronnenberg||52682,32887
+eckernforde||52733,31885
+geretsried||53189,34820
+sangerhausen||53138,33268
+herzogenaurach||53024,34100
+blieskastel||52016,34242
+pfaffenhofen an der ilm||53196,34540
+sasel||52809,32271
+annaberg buchholz||53613,33663
+starnberg||53151,34761
+stadthagen||52556,32885
+sehnde||52769,32889
+opladen||51946,33447
+frondenberg||52158,33267
+stassfurt||53218,33098
+bad harzburg||52934,33084
+nagold||52423,34532
+duderstadt||52850,33250
+forst||54067,33151
+quedlinburg||53097,33127
+idstein||52296,33820
+kalk||51946,33504
+ohringen||52641,34258
+lindlar||52049,33469
+lengerich||52183,32947
+isernhagen farster bauerschaft||52734,32818
+schwetzingen||52384,34180
+juchen||51806,33434
+haren||52012,32671
+rees||51777,33138
+reichenbach vogtland||53418,33644
+bad mergentheim||52715,34133
+crimmitschau||53442,33559
+vreden||51897,33014
+waldshut tiengen||52283,34917
+werder||53593,32860
+poppenbuttel||52801,32269
+niederrad||52397,33879
+leutkirch||52783,34833
+wulfrath||51955,33353
+coswig||53773,33419
+neustrelitz||53631,32408
+karlshorst||53759,32812
+senden||52790,34626
+buren||52378,33233
+rotenburg||52614,32524
+metzingen||52579,34537
+weisswasser||54067,33254
+meinerzhagen||52125,33430
+elsdorf||51825,33505
+soltau||52734,32581
+marsberg||52458,33273
+seesen||52827,33081
+westerstede||52202,32456
+hohen neuendorf||53688,32724
+gelnhausen||52552,33827
+alfter||51949,33595
+sondershausen||53019,33314
+gross umstadt||52481,33971
+stadtallendorf||52504,33556
+karben||52437,33815
+bad pyrmont||52570,33038
+luckenwalde||53658,32991
+guben||54087,33054
+donaueschingen||52360,34780
+xanten||51792,33185
+lebach||51919,34167
+meiningen||52893,33668
+budingen||52531,33789
+dillingen||51869,34191
+uberlingen||52548,34857
+wilnsdorf||52250,33559
+waren||53522,32334
+weilheim||53099,34827
+kitzingen||52820,34027
+riedstadt||52360,33986
+auerbach||53445,33692
+schortens||52208,32327
+bad soden am taunus||52362,33854
+wittmund||52161,32307
+dobeln||53642,33424
+lichtenfels||53072,33851
+bad kissingen||52799,33827
+sonthofen||52856,34961
+traunreut||53498,34777
+eschwege||52793,33396
+eppingen||52476,34284
+herborn||52307,33618
+halle||52322,33004
+salzwedel||53098,32642
+puttlingen||51913,34221
+aichach||53093,34571
+vaterstetten||53269,34718
+holzminden||52624,33109
+versmold||52265,33013
+germersheim||52323,34248
+prenzlau||53851,32429
+bruchkobel||52479,33837
+altena||52131,33347
+sommerda||53088,33407
+unterhaching||53227,34734
+husum||52515,31877
+engelskirchen||52059,33483
+sulzbach rosenberg||53263,34129
+hassloch||52294,34188
+hiddenhausen||52394,32956
+bad berleburg||52331,33455
+ennigerloh||52231,33104
+buckeburg||52514,32914
+edewecht||52218,32516
+hockenheim||52376,34205
+stadtlohn||51922,33034
+geseke||52364,33193
+heide||52527,32015
+eislingen||52696,34471
+bad rappenau||52528,34241
+bergneustadt||52127,33467
+nottuln||52042,33062
+rummelsburg||53748,32804
+quickborn||52753,32236
+eschborn||52381,33852
+rheinstetten||52308,34356
+oberkirch||52244,34539
+werdohl||52157,33363
+friesoythe||52183,32565
+haldensleben i||53169,32901
+schmargendorf||53692,32816
+gersthofen||53020,34585
+haiger||52280,33591
+vlotho||52461,32957
+zulpich||51848,33612
+giengen an der brenz||52845,34502
+waghausel||52365,34236
+wittenberge||53264,32573
+waldkirch||52212,34722
+neu wulmstorf||52722,32359
+hessisch oldendorf||52569,32953
+kurten||52019,33456
+nidderau||52463,33811
+rastede||52278,32459
+wachtberg||51972,33639
+florsheim||52341,33909
+schwanewede||52389,32467
+mossingen||52515,34592
+heusweiler||51925,34199
+wenden||52185,33492
+horstel||52107,32897
+wandlitz||53738,32694
+steinhagen||52333,33032
+enger||52377,32968
+bad waldsee||52710,34795
+eitorf||52069,33580
+kaltenkirchen||52766,32187
+gunzburg||52855,34571
+bad schwartau||52971,32146
+seligenstadt||52493,33896
+bad driburg||52505,33152
+waldbrol||52116,33533
+teltow||53683,32849
+nordlingen||52914,34405
+ochtrup||51997,32937
+schwalmtal||51741,33382
+franzosisch buchholz||53731,32758
+mayen||52006,33772
+hechingen||52490,34615
+bonen||52157,33211
+telgte||52162,33041
+schopfheim||52172,34906
+puchheim||53153,34699
+steilshoop||52794,32291
+weil der stadt||52464,34448
+schwalmstadt||52560,33507
+frankenberg||52445,33452
+bremervorde||52540,32350
+gauting||53160,34733
+burscheid||51976,33440
+schifferstadt||52327,34179
+ottobrunn||53240,34734
+schneverdingen||52721,32521
+parchim||53291,32377
+rhede||51860,33106
+alfeld||52728,33039
+bexbach||52015,34195
+grobenzell||53157,34678
+bad munstereifel||51879,33673
+gerlingen||52518,34427
+laupheim||52744,34667
+heusenstamm||52445,33890
+lauchhammer||53824,33261
+alzenau in unterfranken||52518,33876
+finsterwalde||53807,33196
+oberschoneweide||53756,32822
+buchen in odenwald||52590,34119
+karow||53745,32755
+borna||53471,33423
+dingolfing||53470,34493
+lahnstein||52116,33784
+radeberg||53864,33429
+torgau||53610,33229
+dillingen an der donau||52915,34519
+bad munder am deister||52629,32943
+sarstedt||52737,32925
+schwalbach||51894,34215
+bad durkheim||52270,34146
+kaulsdorf||53775,32797
+vellmar||52633,33319
+freudenberg||52187,33523
+sachsenheim||52518,34359
+schramberg||52329,34668
+aue||53530,33658
+schwarzenberg||53551,33681
+marktoberdorf||52949,34853
+illingen||51958,34183
+schkeuditz||53395,33302
+hemmingen||52701,32889
+molln||52969,32288
+wadgassen||51884,34229
+finnentrop||52215,33403
+traunstein||53512,34816
+kreuzau||51803,33589
+lobau||54074,33434
+sulzbach||51960,34215
+donauworth||52994,34461
+lilienthal||52473,32510
+kamenz||53915,33359
+pfullingen||52563,34568
+burghausen||53564,34691
+neufahrn bei freising||53240,34630
+johannisthal||53752,32829
+kronach||53148,33811
+nidda||52502,33735
+alzey||52254,34024
+marktredwitz||53357,33913
+kierspe||52109,33419
+bad langensalza||52957,33430
+tettnang||52664,34899
+wildeshausen||52343,32624
+mullheim||52120,34841
+korntal||52534,34413
+eppelborn||51935,34172
+bad wildungen||52535,33425
+grimma||53533,33374
+charlottenburg nord||53693,32791
+kolbermoor||53352,34824
+altstadt nord||51933,33505
+uetersen||52684,32255
+karlsfeld||53188,34667
+saulgau||52639,34754
+oschersleben||53119,33018
+kleinmachnow||53674,32847
+wittlich||51915,33921
+sinzig||52013,33678
+konz||51827,34044
+reinheim||52454,33988
+holzwickede||52120,33256
+brakel||52552,33159
+weissenburg in bayern||53048,34329
+taufkirchen||53227,34741
+alsfeld||52575,33587
+gartenstadt||52334,34147
+kronberg||52368,33835
+schmalkalden||52901,33600
+bad aibling||53336,34818
+halver||52083,33395
+templin||53751,32520
+muhldorf||53478,34659
+eilenburg||53509,33274
+schmelz||51903,34158
+heiligensee||53679,32752
+haar||53257,34716
+kronberg tal||52362,33837
+friedrichshagen||53785,32827
+bendorf||52105,33731
+lubbenau||53875,33094
+renningen||52483,34439
+bad tolz||53211,34860
+numbrecht||52095,33520
+oerlinghausen||52406,33052
+hummelsbuttel||52789,32274
+moosburg||53316,34565
+wittstock||53467,32501
+meerane||53462,33545
+cham||53515,34246
+oberasbach||53044,34162
+wadern||51913,34112
+michelstadt||52501,34054
+worth am rhein||52294,34322
+schluchtern||52646,33763
+heilbad heiligenstadt||52816,33310
+wolfratshausen||53173,34798
+baumschulenweg||53746,32820
+blomberg||52525,33057
+ribnitz damgarten||53460,31993
+zossen||53736,32934
+selb||53370,33841
+gescher||51946,33052
+hochheim am main||52320,33908
+eutin||52947,32042
+bad reichenhall||53577,34873
+gilching||53137,34717
+bad arolsen||52504,33309
+eltville||52255,33902
+stockach||52503,34823
+schneeberg||53511,33656
+diepholz||52325,32755
+heidenau||53852,33490
+neustadt bei coburg||53089,33771
+vilshofen||53665,34500
+bobingen||53009,34649
+losheim||51874,34125
+wassenberg||51710,33434
+mittweida||53604,33484
+nauen||53576,32756
+sigmaringen||52564,34725
+babenhausen||52486,33930
+grossenhain||53759,33350
+frohnau||53692,32744
+hille||52431,32881
+stockelsdorf||52958,32159
+bad sackingen||52207,34946
+hohenstein ernstthal||53531,33566
+illertissen||52807,34669
+gunzenhausen||52989,34293
+hilchenbach||52253,33479
+hofgeismar||52607,33258
+konigslutter am elm||53005,32918
+bad salzungen||52843,33560
+seeheim jugenheim||52403,34016
+loxstedt||52403,32359
+kirchhain||52480,33554
+huckeswagen||52040,33412
+grossostheim||52521,33949
+kirchlengern||52398,32941
+hunfeld||52713,33619
+weilerswist||51902,33587
+hochfeld||51876,33292
+remagen||52008,33663
+baiersbronn||52327,34552
+wendelstein||53097,34193
+vechelde||52879,32914
+leopoldshohe||52416,33026
+boppard||52108,33814
+halstenbek||52736,32281
+glinde||52833,32322
+nikolassee||53667,32835
+bassum||52424,32644
+neustadt in holstein||53004,32057
+neuenhagen||53803,32791
+brake unterweser||52356,32421
+schrobenhausen||53128,34527
+rahden||52392,32835
+lohr am main||52659,33919
+kunzell||52699,33678
+hermsdorf||53696,32752
+bruggen||51718,33371
+erwitte||52316,33206
+penzberg||53160,34864
+bad neustadt an der saale||52835,33775
+witzenhausen||52738,33327
+bad segeberg||52862,32135
+ginsheim gustavsburg||52318,33927
+damme||52277,32795
+wardenburg||52278,32544
+grefrath||51761,33329
+oschatz||53642,33345
+beckingen||51861,34172
+blankenburg||53043,33126
+hovelhof||52403,33114
+uslar||52676,33186
+hettstedt||53198,33189
+ratekau||52981,32132
+ebersbach an der fils||52645,34462
+freilassing||53606,34827
+unterkrozingen||52136,34795
+bruckmuhl||53309,34812
+olsberg||52358,33320
+schiffweiler||51981,34186
+preetz||52855,31997
+dahlem||53691,32824
+bad essen||52315,32888
+wendlingen am neckar||52605,34481
+kelheim||53302,34377
+weener||52042,32500
+zerbst||53357,33047
+konigstein im taunus||52353,33837
+riegelsberg||51926,34215
+simmerath||51750,33654
+klingenstein||52752,34587
+spenge||52357,32968
+eberbach||52497,34144
+odenthal||51977,33463
+bitterfeld wolfen||53423,33201
+marbach am neckar||52572,34368
+hude||52351,32525
+bad bentheim||51988,32895
+ottweiler||51990,34172
+niederkruchten||51727,33389
+angermunde||53889,32568
+bilderstoeckchen||51925,33491
+ober ramstadt||52430,33987
+burstadt||52350,34068
+clausthal zellerfeld||52872,33117
+straelen||51741,33282
+altdorf||53155,34178
+garching bei munchen||53236,34658
+adlershof||53763,32834
+oyten||52505,32552
+lauda konigshofen||52697,34102
+neu anspach||52361,33777
+karlstadt||52715,33932
+beverungen||52604,33181
+drensteinfurt||52149,33124
+deutz||51937,33507
+freiberg am neckar||52556,34371
+wurzen||53539,33313
+much||52056,33520
+holzkirchen||53251,34813
+eggenstein leopoldshafen||52333,34304
+bad laasphe||52340,33508
+ascheberg||52116,33129
+bad lippspringe||52449,33129
+dieburg||52457,33959
+humboldtkolonie||51943,33508
+brackenheim||52518,34309
+kunzelsau||52690,34223
+trossingen||52401,34730
+regenstauf||53370,34291
+gehrden||52667,32890
+herzberg am harz||52872,33186
+ohlsdorf||52787,32284
+burbach||52244,33587
+homberg||52612,33465
+walldorf||52401,34212
+bebra||52721,33489
+schwarzenbek||52911,32342
+fritzlar||52577,33419
+zehdenick||53703,32585
+wiefelstede||52255,32459
+bergen auf rugen||53732,31910
+langwedel||52552,32585
+oberndorf||52381,34641
+hain grundau||52540,33809
+lubben||53858,33059
+stadtbergen||53013,34609
+anklam||53803,32176
+gernsbach||52318,34439
+pocking||53698,34594
+winterberg||52371,33393
+ismaning||53245,34664
+spiesen elversberg||51981,34208
+taucha||53468,33308
+quierschied||51958,34208
+niedernhausen||52309,33844
+lauterbach||52610,33638
+munsingen||52638,34590
+plochingen||52617,34464
+immenstadt im allgau||52837,34943
+isny||52788,34889
+kraichtal||52426,34280
+markgroningen||52522,34382
+bissendorf||52269,32926
+marienberg||53656,33631
+schriesheim||52407,34141
+breisach am rhein||52106,34748
+niederzier||51796,33529
+bad salzdetfurth||52779,33005
+sandhausen||52405,34197
+neckargemund||52443,34177
+murrhardt||52658,34350
+bad wurzach||52749,34800
+klein reken||51957,33127
+pegnitz||53206,34021
+sassenberg||52234,33035
+rotenburg an der fulda||52702,33480
+malsch||52315,34392
+grunberg||52489,33656
+barsinghausen||52625,32896
+bad camberg||52297,33786
+schwalbach am taunus||52370,33850
+ritterhude||52427,32491
+eppelheim||52399,34171
+langenau||52811,34554
+schleiden||51799,33685
+schiffdorf||52403,32327
+wennigsen||52659,32907
+mindelheim||52915,34742
+altes lager||52649,34587
+genthin||53378,32847
+uhingen||52663,34467
+bad worishofen||52944,34759
+langerwehe||51764,33559
+kladow||53651,32826
+edingen neckarhausen||52391,34148
+melsungen||52653,33420
+neustadt in sachsen||53949,33465
+kalkar||51748,33149
+bovenden||52756,33216
+mainburg||53272,34493
+prinzenpark||52931,32911
+neuenkirchen||52048,32921
+bad soden salmunster||52602,33795
+brunsbuttel||52529,32157
+jever||52194,32309
+saarwellingen||51890,34192
+travemunde||53020,32126
+stein||53060,34165
+rosslau||53401,33082
+belm||52259,32896
+fussen||52973,34939
+pattensen||52712,32912
+gross zimmern||52452,33969
+kelsterbach||52369,33888
+linnich||51742,33487
+lohfelden||52648,33360
+weilburg||52295,33704
+steinheim||52525,33090
+biedenkopf||52369,33517
+porz am rhein||51961,33528
+hullhorst||52407,32903
+grenzach wyhlen||52134,34947
+wilsdruff||53760,33455
+asslar||52351,33657
+erbach||52498,34060
+zeulenroda||53329,33630
+marienheide||52092,33441
+leinefelde worbis||52868,33306
+hunxe||51860,33196
+rodental||53067,33787
+rellingen||52727,32273
+grossenkneten||52293,32601
+schermbeck||51907,33174
+bargteheide||52852,32236
+sankt georgen im schwarzwald||52315,34709
+possneck||53220,33613
+haselhorst||53677,32785
+ratzeburg||52992,32250
+raunheim||52348,33909
+lichtenstein||53508,33585
+bergen||52768,32663
+lotte||52199,32903
+hassfurt||52921,33899
+lich||52449,33688
+usingen||52371,33769
+denzlingen||52190,34734
+hatten||52329,32552
+dorfen||53378,34649
+pritzwalk||53382,32506
+feucht||53115,34182
+bad fallingbostel||52693,32637
+preussisch oldendorf||52359,32893
+grunstadt||52267,34102
+hochstadt an der aisch||53004,34041
+thale||53067,33145
+weissenhorn||52822,34634
+eppstein||52331,33853
+buttelborn||52368,33956
+sendenhorst||52175,33102
+tostedt||52699,32444
+mittegrossefehn||52102,32394
+tauberbischofsheim||52684,34076
+juterbog||53633,33033
+hessisch lichtenau||52700,33389
+alsterdorf||52781,32291
+wolfhagen||52547,33333
+schoningen||53047,32969
+pfullendorf||52572,34792
+solms||52335,33681
+schwabmunchen||52988,34687
+vohringen||52801,34646
+hosbach||52558,33912
+meckenbeuren||52657,34886
+bad bramstedt||52746,32147
+wadersloh||52292,33151
+langelsheim||52870,33060
+wiesmoor||52148,32382
+tholey||51955,34136
+bohmte||52310,32865
+nordstemmen||52718,32958
+treuchtlingen||53030,34361
+burladingen||52531,34640
+eichstatt||53110,34389
+ketsch||52370,34186
+herbrechtingen||52827,34502
+perleberg||53294,32540
+loningen||52155,32696
+bischofswerda||53939,33421
+tornesch||52699,32249
+bad freienwalde||53897,32673
+velen||51941,33079
+hilpoltstein||53108,34261
+plon||52895,32031
+markranstadt||53395,33344
+wehr||52196,34915
+landau an der isar||53526,34480
+welver||52213,33204
+lengede||52863,32939
+grafelfing||53175,34712
+kirchhundem||52247,33440
+stahnsdorf||53671,32858
+stollberg||53550,33605
+kleinblittersdorf||51955,34275
+monschau||51733,33673
+fehmarn||53109,31900
+bitburg||51813,33928
+alpen||51810,33219
+scheessel||52634,32498
+altotting||53521,34668
+neustadt an der donau||53269,34424
+trebur||52335,33946
+ostringen||52420,34249
+asperg||52538,34382
+eggenfelden||53544,34593
+buchheim||51950,33499
+sulingen||52447,32721
+bad urach||52611,34557
+bad durrheim||52370,34753
+mering||53051,34651
+cremlingen||52958,32918
+krumbach||52879,34661
+eching||53227,34637
+st georg||52781,32317
+sulz am neckar||52398,34610
+lorsch||52380,34065
+lappersdorf||53359,34322
+ubstadt weiher||52398,34273
+quakenbruck||52208,32725
+neubiberg||53238,34729
+peissenberg||53075,34842
+oelsnitz||53380,33734
+kaufungen||52672,33353
+buch||53749,32743
+wolgast||53826,32083
+erlensee||52494,33844
+langenselbold||52511,33838
+twistringen||52400,32668
+dinklage||52257,32730
+neutraubling||53389,34348
+zeven||52577,32438
+friedland||52755,33292
+bopfingen||52876,34402
+halensee||53693,32809
+schmolln||53431,33523
+neuenrade||52162,33353
+am hagenring||52928,32908
+gaildorf||52714,34342
+abensberg||53292,34420
+haselunne||52079,32725
+rommerskirchen||51856,33463
+mettingen||52162,32888
+hauzenberg||53785,34490
+wernau||52615,34472
+maisach||53130,34671
+wickede||52185,33257
+grafing bei munchen||53324,34742
+demmin||53620,32152
+mulsen||53491,33588
+markdorf||52608,34878
+gladenbach||52384,33580
+burgstadt||53557,33516
+beelitz||53603,32924
+barssel||52153,32497
+oberhaching||53222,34751
+spaichingen||52426,34730
+wachtersbach||52582,33804
+neustadt an der aisch||52948,34095
+schongau||53027,34839
+wunnenberg||52416,33247
+wittingen||52982,32701
+hersbruck||53175,34125
+plattling||53576,34436
+mutterstadt||52321,34154
+wasserburg am inn||53395,34740
+drochtersen||52607,32245
+barsbuttel||52824,32312
+zella mehlis||52961,33629
+philippsburg||52350,34244
+harsefeld||52640,32365
+montabaur||52173,33725
+niefern oschelbronn||52440,34377
+harsum||52768,32936
+tiergarten||53713,32797
+drolshagen||52159,33467
+regen||53647,34354
+mombris||52545,33885
+langgons||52407,33697
+balve||52185,33331
+garrel||52227,32598
+feuchtwangen||52872,34273
+altenstadt||52484,33790
+issum||51787,33241
+hemsbach||52402,34091
+ilsede||52833,32912
+rothenbach an der pegnitz||53123,34137
+ottersberg||52540,32524
+rossdorf||52434,33975
+sankt leon rot||52394,34229
+fuldatal||52657,33308
+hildburghausen||52981,33730
+bretzfeld||52622,34266
+weststadt||53165,32280
+kirchheim bei munchen||53265,34688
+olfen||52050,33163
+hohenberg||51956,33507
+hadamar||52234,33721
+tamm||52532,34376
+hagenow||53109,32375
+gluckstadt||52618,32208
+pasewalk||53886,32340
+walldurn||52602,34094
+ludwigslust||53194,32423
+peiting||53036,34846
+wentorf bei hamburg||52847,32343
+burglengenfeld||53346,34256
+scharbeutz||52986,32092
+gerstetten||52783,34501
+bischofsheim||52324,33917
+uberherrn||51861,34240
+havixbeck||52060,33039
+bad windsheim||52893,34128
+titisee neustadt||52275,34794
+schonefeld||53751,32855
+jork||52689,32328
+hammelburg||52748,33864
+bad belzig||53498,32967
+fuhlsbuttel||52782,32280
+ettenheim||52170,34655
+buchloe||52979,34746
+murnau am staffelsee||53111,34894
+rielasingen worblingen||52456,34871
+geisenheim||52213,33921
+schoneiche||53803,32817
+kall||51823,33679
+siemensstadt||53684,32786
+pfarrkirchen||53594,34581
+teningen||52170,34708
+besigheim||52540,34343
+osterhofen||53617,34469
+gardelegen||53165,32793
+kronshagen||52801,31950
+weinsberg||52580,34278
+wilkau hasslau||53476,33621
+rosdorf||52750,33256
+lauenburg||52932,32403
+recke||52145,32864
+blaubeuren||52718,34590
+bad lauterberg im harz||52908,33197
+lehre||52963,32881
+bestwig||52334,33318
+gartringen||52472,34493
+schalksmuhle||52091,33371
+rosbach vor der hohe||52414,33783
+erkner||53821,32841
+rudersberg||52647,34391
+dinkelsbuhl||52867,34313
+wald michelbach||52453,34099
+zschopau||53632,33589
+billerbeck||52026,33041
+graben neudorf||52359,34271
+ostheim||51957,33508
+zetel||52218,32382
+neuenburg am rhein||52100,34838
+trostberg an der alz||53488,34750
+durmersheim||52296,34370
+bad sassendorf||52269,33219
+eichenau||53144,34692
+grunewald||53685,32812
+morsbach||52147,33537
+holzgerlingen||52503,34494
+dossenheim||52410,34151
+linkenheim hochstetten||52337,34286
+harrislee||52606,31726
+poing||53283,34691
+werther||52338,32996
+burgthann||53142,34193
+schotten||52535,33696
+gundelfingen||52185,34744
+bad doberan||53306,32057
+mohnesee||52259,33256
+munchberg||53275,33832
+bad iburg||52234,32961
+zwonitz||53558,33640
+heddesheim||52390,34127
+grossraschen||53892,33217
+braunfels||52330,33691
+hirschaid||53053,33993
+velten||53660,32717
+ochsenfurt||52795,34059
+gangelt||51666,33481
+norvenich||51844,33563
+ladenburg||52391,34141
+bad durrenberg||53352,33347
+schuttorf||52006,32885
+neuhausen auf den fildern||52579,34476
+waltershausen||52933,33523
+friedrichsthal||51971,34203
+ergolding||53381,34521
+eisenberg||53306,33492
+neuhof||52672,33718
+lorch||52692,34427
+vienenburg||52934,33053
+vilsbiburg||53432,34573
+roding||53478,34260
+westerkappeln||52190,32888
+raubling||53364,34848
+schwarzenbach an der saale||53315,33818
+gemunden am main||52696,33893
+steinheim am der murr||52577,34356
+marpingen||51961,34150
+miesbach||53287,34849
+rodenbach||52509,33850
+calbe||53271,33074
+poll||51942,33516
+welzheim||52676,34394
+steinau an der strasse||52629,33778
+ruthen||52343,33260
+oberschleissheim||53213,34657
+lugde||52569,33050
+dassel||52691,33121
+brand erbisdorf||53701,33537
+geeste||52019,32759
+lichtenau||52471,33204
+altensteig||52390,34517
+emstek||52264,32652
+manching||53193,34462
+isselburg||51796,33107
+gengenbach||52226,34593
+felsberg||52617,33417
+raesfeld||51903,33137
+meitingen||53014,34534
+riehl||51938,33492
+bockenem||52814,33027
+salem||52581,34860
+olbernhau||53706,33628
+kissing||53047,34635
+morbach||51980,33997
+floha||53632,33541
+messstetten||52490,34685
+bad schwalbach||52242,33853
+niesky||54117,33348
+rothenburg ob der tauber||52830,34181
+bad gandersheim||52785,33089
+sinzheim||52269,34441
+stelle||52809,32397
+essenbach||53394,34505
+lauffen am neckar||52540,34311
+jessen||53599,33125
+donzdorf||52725,34475
+schwaigern||52515,34281
+eichenzell||52694,33699
+ebersberg||53325,34729
+herzberg||53672,33172
+hasbergen||52211,32924
+lauingen||52896,34524
+marktheidenfeld||52668,33981
+ueckermunde||53901,32232
+rath||51970,33511
+rheinau||52205,34483
+apen||52167,32475
+sassenburg||52954,32797
+grevesmuhlen||53109,32173
+wolnzach||53229,34509
+dippoldiswalde||53797,33524
+wietmarschen||51982,32796
+rehburg loccum||52555,32819
+bad liebenwerda||53721,33248
+bad abbach||53346,34369
+merchweiler||51958,34193
+wolmirstedt||53230,32919
+alt treptow||53739,32810
+markt schwaben||53297,34683
+laichingen||52691,34557
+bannewitz||53810,33481
+anrochte||52315,33226
+gaimersheim||53158,34424
+grunwald||53201,34745
+haigerloch||52445,34609
+diez||52224,33752
+malente||52933,32027
+nussloch||52415,34205
+visselhovede||52662,32582
+bohnsdorf||53770,32853
+bohl iggelheim||52307,34180
+boizenburg||52979,32398
+sassnitz||53790,31863
+waldkirchen||53778,34455
+lankow||53158,32273
+burgkirchen an der alz||53537,34692
+aerzen||52572,33009
+planterwald||53742,32813
+limburgerhof||52331,34162
+ruppichteroth||52079,33547
+michendorf||53619,32890
+schwieberdingen||52521,34394
+reiskirchen||52454,33654
+nideggen||51801,33613
+leutenbach||52609,34390
+eningen unter achalm||52572,34558
+ostrhauderfehn||52116,32514
+nohfelden||51984,34092
+maxhutte haidhof||53359,34258
+werneck||52805,33922
+grimmen||53622,32055
+kloster lehnin||53540,32886
+torgelow||53893,32280
+ostbevern||52178,33013
+kriftel||52353,33878
+langenzenn||52998,34132
+bad staffelstein||53056,33870
+birkenfeld||52398,34399
+friedeburg||52176,32366
+salzhemmendorf||52663,33001
+ossendorf||51918,33491
+leingarten||52532,34280
+morlenbach||52426,34087
+gemeinde friedland||52759,33293
+betzdorf||52187,33570
+penig||53529,33507
+dierkow neu||53380,32058
+oberderdingen||52445,34314
+planegg||53174,34717
+unterfohring||53234,34681
+blumberg||52370,34828
+kirchlinteln||52588,32602
+luckau||53808,33098
+korb||52601,34409
+weinbohla||53769,33404
+gottmadingen||52438,34871
+mulheim karlich||52083,33747
+niederschoneweide||53754,32825
+lossnitz||53537,33644
+herxheim am berg||52272,34126
+moglingen||52535,34390
+feldkirchen westerham||53290,34800
+riedlingen||52632,34697
+brieselang||53611,32767
+kummersbruck||53302,34164
+denkendorf||52588,34471
+mengenich||51908,33487
+kirkel||52009,34222
+zwiesel||53677,34335
+birkenau||52419,34103
+wunsiedel||53334,33898
+veitshochheim||52745,33987
+kyritz||53444,32602
+hambuhren||52773,32744
+bogen||53525,34380
+schlitz||52656,33621
+bad nenndorf||52605,32879
+nordkirchen||52089,33149
+kolkwitz||53958,33144
+rutesheim||52485,34423
+erlenbach am main||52545,33999
+mengen||52592,34741
+laubach||52497,33679
+schonaich||52517,34486
+engen||52437,34821
+wildberg||52429,34501
+bad orb||52597,33816
+hilter||52263,32970
+steinbach am taunus||52381,33842
+sussen||52710,34478
+heubach||52759,34430
+cadolzburg||53015,34148
+doberlug kirchhain||53767,33200
+wendeburg||52887,32882
+budelsdorf||52687,31957
+lollar||52418,33633
+weeze||51722,33199
+steinen||52150,34909
+obernkirchen||52536,32908
+bobenheim roxheim||52322,34092
+premnitz||53430,32790
+rodinghausen||52356,32918
+oftersheim||52384,34187
+ottendorf okrilla||53843,33397
+wellingsbuttel||52800,32277
+zeuthen||53784,32874
+aulendorf||52677,34782
+prien am chiemsee||53430,34821
+rehau||53343,33807
+rosstal||53025,34174
+diessen am ammersee||53084,34782
+goldbach||52551,33915
+weil im schonbuch||52518,34501
+ainring||53595,34839
+hochst im odenwald||52500,34001
+diedorf||52995,34614
+herrsching am ammersee||53105,34762
+simbach am inn||53618,34651
+altusried||52837,34843
+furstenau||52132,32797
+oldenburg in holstein||53028,31968
+rudesheim am rhein||52201,33924
+tangermunde||53327,32784
+giesen||52750,32942
+konigsbach stein||52390,34357
+augustdorf||52425,33072
+runkel||52265,33738
+adendorf||52899,32445
+vetschau||53911,33128
+bergstedt||52813,32263
+kaufering||53022,34724
+hohenhameln||52796,32915
+kranenburg||51671,33129
+altenberge||52074,33009
+hohr grenzhausen||52130,33726
+bleckede||52982,32441
+oberstdorf||52855,35006
+hohenmolsen||53361,33408
+geisenfeld||53226,34475
+altenholz||52815,31918
+bad ems||52143,33769
+wallerfangen||51864,34203
+kirchzarten||52208,34775
+brandis||53503,33329
+altenbeken||52484,33137
+nalbach||51884,34179
+waidmannslust||53700,32756
+borgentreich||52567,33225
+dorverden||52565,32644
+elsterwerda||53756,33274
+bad konig||52502,34025
+luchow||53098,32590
+kappeln||52759,31793
+rothenburg||52911,32921
+furtwangen||52280,34740
+egelsbach||52407,33928
+weilheim an der teck||52649,34504
+herbolzheim||52160,34670
+meuselwitz||53416,33459
+emsburen||52028,32850
+pliezhausen||52558,34528
+bad liebenzell||52425,34438
+miltenberg||52574,34042
+wolfersheim||52449,33741
+ostercappeln||52287,32873
+volkach||52841,33973
+elze||52704,32976
+everswinkel||52180,33065
+burgau||52892,34582
+bad wildbad||52375,34447
+pluderhausen||52666,34427
+petritor ost||52919,32910
+stephanskirchen||53385,34822
+wahlstedt||52835,32131
+tecklenburg||52170,32932
+storkow||53870,32915
+teterow||53493,32214
+falkenstein||53436,33707
+barmstedt||52713,32206
+tutzing||53133,34799
+barntrup||52532,33036
+hainichen||53645,33491
+ehringshausen||52329,33654
+gnarrenburg||52500,32397
+kongen||52602,34476
+helmbrechts||53254,33812
+liebenburg||52898,33022
+furth im wald||53567,34211
+hohenkirchen siegertsbrunn||53255,34753
+wetter||52423,33521
+nordwalde||52079,32994
+schieder schwalenberg||52554,33087
+wannsee||53654,32842
+lenggries||53213,34893
+oberhausen rheinhausen||52353,34226
+worpswede||52481,32475
+nonnweiler||51936,34083
+fehrbellin||53546,32661
+tirschenreuth||53425,33965
+weilmunster||52327,33727
+kirchberg||53479,33644
+toging am inn||53496,34653
+steinfeld||52282,32765
+wehrheim||52380,33784
+gernsheim||52358,34021
+heilsbronn||52997,34200
+hochberg||52745,34007
+sande||52226,32341
+kirchen||52191,33562
+karlsdorf neuthard||52370,34285
+bisingen||52477,34632
+neuenstadt am kocher||52592,34242
+elsfleth||52349,32465
+heiligenhafen||53050,31933
+waldfeucht||51663,33449
+eslohe||52269,33365
+alsbach hahnlein||52388,34027
+calau||53876,33147
+barth||53535,31936
+schwaikheim||52597,34394
+hirschberg an der bergstrasse||52405,34126
+aidlingen||52471,34478
+dettingen an der erms||52596,34540
+dissen||52278,32979
+markt indersdorf||53161,34611
+werlte||52134,32644
+aken||53346,33098
+nittendorf||53323,34332
+breckerfeld||52074,33363
+grossrosseln||51900,34256
+plankstadt||52388,34175
+reinhausen||53365,34329
+westhagen||52983,32848
+trebbin||53674,32933
+treuen||53418,33679
+nersingen||52812,34583
+kirchseeon||53302,34732
+visbek||52310,32652
+ortenberg||52516,33760
+bad laer||52245,32986
+glienicke||53702,32744
+schlangen||52457,33117
+rangsdorf||53728,32900
+klingenthal||53462,33758
+timmendorfer strand||52994,32110
+vettweiss||51833,33595
+neustadt hessen||52532,33544
+osternienburger land||53338,33122
+sebnitz||53965,33489
+rheinsberg||53583,32529
+goldenstedt||52342,32673
+kenzingen||52158,34680
+willstatt||52193,34536
+magstadt||52491,34450
+waltenhofen||52863,34897
+schmitten||52347,33799
+reichelsheim||52455,34039
+endingen||52139,34702
+gudensberg||52602,33399
+unterhausen||52571,34582
+bad lausick||53512,33414
+sudlohn||51907,33062
+teisendorf||53561,34824
+querfurt||53222,33309
+steinheim am albuch||52796,34473
+grosshansdorf||52856,32265
+waldheim||53617,33446
+memmelsdorf||53044,33945
+dielheim||52427,34222
+bad duben||53496,33215
+rosenthal||53716,32759
+landstuhl||52103,34167
+delligsen||52723,33058
+schleiz||53281,33663
+westerland||52306,31674
+vallendar||52118,33743
+bad breisig||52025,33695
+wertingen||52967,34526
+biblis||52350,34047
+ebersbach||54052,33474
+ochsenhausen||52764,34732
+rahnsdorf||53802,32831
+rothenburgsort||52789,32327
+bockhorn||52227,32390
+weinberg||52910,32915
+bad sooden allendorf||52771,33358
+reinsdorf||53488,33611
+zwenkau||53425,33381
+florstadt||52463,33777
+pfedelbach||52640,34267
+grafenau||53722,34402
+obernburg am main||52536,33985
+eil||51967,33525
+flieden||52657,33730
+frickenhausen||52600,34514
+bad frankenhausen||53083,33320
+willebadessen||52510,33200
+hemmoor||52543,32256
+mendig||52023,33755
+altlandsberg||53813,32775
+waldenbuch||52537,34495
+lienen||52218,32964
+huy neinstedt||53032,33047
+garching an der alz||53495,34706
+schaafheim||52503,33947
+freisen||52014,34108
+blankenheim||51847,33726
+grossenluder||52651,33657
+kirn||52072,34005
+osthofen||52312,34042
+borgholzhausen||52306,32985
+naunhof||53497,33355
+niebull||52452,31733
+neuotting||53525,34661
+messkirch||52532,34764
+bad endbach||52361,33588
+mittenwalde||53761,32914
+elsenfeld||52545,33982
+schomberg||52401,34432
+bayenthal||51936,33516
+dorentrup||52501,33013
+bad bevensen||52939,32539
+berching||53178,34297
+schellerten||52806,32948
+schwarzenbruck||53123,34190
+treuenbrietzen||53576,32987
+viechtach||53579,34308
+ahrensbok||52937,32104
+hermannsburg||52803,32652
+hemau||53273,34319
+sontra||52760,33446
+hardegsen||52731,33188
+uedem||51743,33182
+sonsbeck||51772,33208
+kisslegg||52746,34849
+liederbach||52359,33862
+haibach||52558,33930
+budenheim||52269,33907
+urbach||52660,34420
+hohenbrunn||53251,34742
+pullach im isartal||53200,34736
+hellenthal||51787,33705
+zorneding||53285,34726
+freystadt||53147,34257
+wissen||52149,33575
+rimbach||52434,34076
+weida||53350,33577
+daun||51897,33829
+laufenburg||52239,34941
+norten hardenberg||52760,33198
+nieder olm||52279,33953
+dornstadt||52762,34567
+ichenhausen||52863,34607
+bellheim||52300,34258
+borsdorf||53481,33323
+hallstadt||53021,33945
+nittenau||53408,34260
+beeskow||53957,32953
+titz||51785,33475
+gross kreutz||53550,32849
+warnemunde||53357,32024
+naila||53251,33771
+rain||53032,34473
+bad griesbach||53665,34573
+dannenberg||53081,32531
+kleinostheim||52519,33914
+arnstein||52769,33924
+gomaringen||52527,34572
+kandel||52277,34307
+mainaschaff||52525,33922
+oberkochen||52807,34434
+sohlde||52842,32946
+wilhelmitor sud||52920,32918
+staufenberg||52425,33626
+schwaig||53111,34142
+reinfeld||52914,32187
+spelle||52074,32865
+meinersen||52876,32816
+bad schussenried||52683,34759
+mockmuhl||52600,34204
+paulsstadt||53168,32281
+grossbottwar||52582,34342
+kusterdingen||52533,34543
+kueps oberfranken||53132,33831
+algermissen||52769,32917
+medebach||52418,33391
+heek||51972,32979
+neresheim||52870,34446
+wetzendorf||53067,34142
+hilzingen||52440,34858
+bad sachsa||52932,33213
+neunkirchen am brand||53092,34081
+frielendorf||52590,33491
+schnaittach||53151,34104
+selters||52303,33690
+efringen kirchen||52102,34906
+siegsdorf||53512,34835
+schonungen||52863,33893
+wietze||52731,32736
+dornstetten||52361,34565
+ilsfeld||52568,34319
+wriezen||53926,32704
+langenberg||52311,33134
+malchin||53546,32231
+althengstett||52443,34459
+roetgen||51722,33632
+hausham||53289,34866
+neunburg vorm wald||53441,34194
+schoppingen||52009,32986
+heiden||51926,33107
+butzow||53328,32180
+buhlertal||52275,34475
+lengenfeld||53434,33667
+aspach||52611,34356
+wenzenbach||53389,34310
+ottobeuren||52861,34786
+moritzburg||53800,33407
+ramstein miesenbach||52099,34153
+hallbergmoos||53264,34625
+kandern||52128,34880
+ballenstedt||53120,33158
+heikendorf||52833,31934
+allersberg||53121,34236
+reichenbach an der fils||52629,34465
+oberstenfeld||52589,34331
+dietmannsried||52858,34841
+zell||52240,34472
+uhldingen muhlhofen||52569,34872
+kirchheimbolanden||52226,34060
+mittenwald||53128,34992
+heringen||52780,33527
+munnerstadt||52834,33808
+frohburg||53488,33452
+simmern||52090,33922
+niederwerrn||52829,33888
+elz||52231,33734
+egestorf||52644,32902
+bersenbruck||52208,32781
+lenningen||52632,34532
+loffingen||52318,34810
+strullendorf||53048,33982
+kellinghusen||52700,32131
+rulzheim||52304,34277
+nettersheim||51841,33700
+coppenbrugge||52652,32978
+wettringen||52033,32937
+burkardroth||52775,33797
+pfronten||52930,34934
+gedern||52555,33730
+schipkau||53860,33248
+oststeinbek||52825,32323
+gromitz||53046,32037
+winterbach||52633,34427
+neuendettelsau||52995,34222
+kressbronn am bodensee||52666,34928
+grafenhainichen||53460,33153
+falkenberg||53679,33218
+wachtendonk||51761,33296
+radeburg||53813,33383
+hohberg||52194,34627
+altrip||52360,34157
+bruchmuhlbach miesau||52065,34179
+waldeck||52517,33387
+neunkirchen am main||53236,33948
+neuenburg||52388,34408
+staufen||52281,34862
+salach||52705,34472
+werneuchen||53815,32744
+calden||52612,33296
+herrieden||52918,34241
+hufingen||52358,34792
+bad berka||53134,33522
+wustermark||53597,32782
+nierstein||52316,33971
+meldorf||52519,32065
+furstenzell||53699,34544
+rimpar||52766,33976
+friedrichstadt||53519,33082
+weissach||52480,34407
+molbergen||52202,32641
+bordesholm||52787,32025
+wabern||52597,33434
+rottenburg an der laaber||53341,34468
+grasberg||52495,32490
+wahn heide||51974,33540
+trittau||52889,32288
+erndtebruck||52292,33482
+inden||51767,33547
+sohland||54005,33460
+lugau||53541,33593
+worrstadt||52257,33980
+ilvesheim||52380,34141
+gerolstein||51850,33818
+stockstadt am main||52520,33927
+heidberg||52925,32929
+herscheid||52151,33399
+berchtesgaden||53612,34914
+langweid||53015,34557
+ehningen||52484,34486
+namborn||51984,34120
+bad bergzabern||52222,34299
+detmerode||52985,32855
+weissenthurm||52070,33733
+rodalben||52122,34241
+bad blankenburg||53132,33618
+neukirchen||52596,33535
+dittelbrunn||52839,33883
+nordholz||52393,32210
+eiterfeld||52722,33580
+raisdorf||52847,31975
+reisbach||53508,34523
+groitzsch||53412,33409
+bous||51889,34224
+salzbergen||52042,32881
+grunheide||53837,32840
+leck||52495,31742
+aldingen||52417,34720
+nossen||53693,33452
+thalheim||53569,33609
+woltersdorf||53819,32825
+katlenburg lindau||52806,33174
+rodewisch||53448,33684
+weikersheim||52750,34139
+rosswein||53662,33449
+untergruppenbach||52576,34304
+kremmen||53618,32685
+hengersberg||53626,34438
+gundelsheim||52545,34222
+vohenstrauss||53427,34076
+heuchelheim||52398,33661
+bischofswiesen||53606,34914
+kuppenheim||52293,34415
+krailling||53167,34720
+bad herrenalb||52343,34428
+moringen||52742,33167
+langenargen||52650,34927
+hardheim||52631,34082
+bosel||52208,32575
+greifenstein||52306,33646
+waldsassen||53418,33914
+uetze||52835,32821
+garbsen mitte||52668,32838
+pleinfeld||53051,34298
+ergoldsbach||53390,34472
+bonnigheim||52526,34325
+siegfriedviertel||52926,32901
+stolzenau||52519,32797
+berg||53373,33995
+kotzting||53571,34267
+neuried||53185,34723
+bad endorf||53416,34799
+knittlingen||52432,34332
+ostseebad kuhlungsborn||53267,32037
+schulzendorf||53777,32869
+nordheim||52535,34296
+dallgow doberitz||53627,32785
+heroldsberg||53099,34116
+kahla||53218,33563
+konigsbronn||52809,34451
+lauchringen||52310,34916
+rauenberg||52418,34228
+teublitz||53358,34248
+grossalmerode||52718,33363
+waldmunchen||53530,34182
+malchow||53451,32355
+abtsgmund||52778,34387
+albbruck||52258,34931
+aldenhoven||51745,33522
+kreiensen||52768,33097
+postbauer heng||53155,34213
+holle||52822,32992
+immenhausen||52633,33288
+schierling||53372,34412
+baienfurt||52681,34832
+oebisfelde||53052,32835
+villmar||52276,33744
+ransbach baumbach||52147,33713
+neuhofen||52340,34160
+ober saulheim||52260,33973
+lemwerder||52394,32498
+lutzelbach||52435,34026
+ortenburg||53673,34534
+waldstetten||52728,34441
+annweiler am trifels||52215,34255
+grossrohrsdorf||53894,33414
+bad bruckenau||52719,33781
+fassberg||52824,32621
+bad rothenfelde||52269,32979
+reichertshofen||53185,34487
+erzhausen||52402,33934
+bomlitz||52681,32621
+neustadt an der orla||53263,33594
+flintbek||52796,31990
+altomunster||53127,34600
+kalefeld||52787,33122
+hinte||51995,32382
+gersheim||52000,34279
+mitterteich||53401,33935
+adelsdorf||52968,34142
+herdorf||52209,33576
+greding||53155,34322
+osterburg||53265,32673
+bindlach||53226,33922
+dannstadt schauernheim||52308,34155
+hartha||53604,33434
+muncheberg||53927,32801
+boxberg||52678,34138
+bad feilnbach||53336,34855
+kahl am main||52502,33884
+niedergorsdorf||53607,33041
+grosskrotzenburg||52495,33878
+schesslitz||53065,33925
+oberstaufen||52784,34945
+karstadt||53262,32500
+enkenbach alsenborn||52194,34137
+alfdorf||52700,34408
+ankum||52190,32782
+buchforst||51946,33499
+lichtentanne||53452,33613
+pfaffenhofen an der roth||52823,34614
+oederan||53659,33539
+wagenfeld||52384,32782
+schelklingen||52704,34605
+birkenwerder||53688,32717
+schutterwald||52190,34574
+vohburg an der donau||53227,34439
+borgfelde||52787,32317
+ruhstorf||53523,34536
+markneukirchen||53425,33779
+elzach||52242,34690
+colbe||52439,33543
+zwingenberg||52392,34033
+wilhelmsruh||53713,32765
+havelberg||53354,32653
+baiersdorf||53066,34062
+burkhardtsdorf||53588,33595
+bad konigshofen im grabfeld||52908,33784
+jesteburg||52765,32432
+asbach||52060,33624
+sulzbach am main||52543,33953
+allensbach||52520,34879
+auf der horst||52667,32841
+pfalzgrafenweiler||52379,34542
+obertraubling||53380,34356
+rednitzhembach||53078,34214
+seefeld||53115,34747
+saerbeck||52121,32953
+reilingen||52379,34216
+horn||52485,33089
+alpirsbach||52334,34618
+teutschenthal||53278,33278
+burgkunstadt||53126,33853
+freyung||53763,34423
+bohlen||53441,33389
+heidesheim||52276,34094
+jockgrim||52299,34303
+renchen||52226,34516
+leisnig||53591,33408
+bad wimpfen||52543,34245
+otterndorf||52472,32198
+nieheim||52531,33119
+volkmarsen||52533,33296
+bergkirchen||53157,34655
+neustadt glewe||53220,32400
+beerfelden||52493,34100
+diekholzen||52755,32988
+leuna||53338,33337
+blankenhain||53151,33539
+kiefersfelden||53386,34921
+bodenheim||52311,33942
+dettelbach||52824,33999
+maxdorf||52303,34135
+bernkastel kues||51966,33951
+bonndorf||52317,34837
+haslach||52238,34525
+geiselhoring||53443,34416
+laufen||53591,34788
+glandorf||52222,32993
+breidenbach||52349,33527
+grosskarolinenfeld||53356,34807
+jettingen scheppach||52899,34599
+ebermannstadt||53106,34009
+nachrodt wiblingwerde||52116,33337
+schwanau||52156,34609
+esens||52115,32274
+rochlitz||53555,33456
+nunchritz||53718,33345
+ostrach||52606,34782
+michelau||53087,33844
+mainleus||53160,33871
+grossbeeren||53697,32869
+sogel||52088,32644
+leipheim||52840,34574
+horstmar||52029,32995
+murg||52228,34945
+emlichheim||51903,32751
+maulbronn||52445,34342
+salzweg||53745,34504
+stegaurach||53012,33973
+hochstadt an der donau||52936,34506
+oberlungwitz||53530,33574
+grafenwohr||53307,34036
+gammertingen||52562,34656
+oppenheim||52322,33977
+zierenberg||52584,33314
+gerolzhofen||52875,33958
+bienenbuttel||52913,32510
+furstenberg||53651,32490
+parsberg||53255,34274
+wustenrot||52628,34308
+ruhla||52879,33525
+machern||53509,33315
+dinkelscherben||52941,34616
+mallersdorf pfaffenberg||53397,34441
+legden||51972,33016
+sinzing||53343,34342
+winterlingen||52532,34685
+burghaun||52701,33611
+eibenstock||53500,33700
+wallersdorf||53541,34453
+bad fussing||53698,34615
+reppenstedt||52875,32459
+stadtroda||53257,33541
+lastrup||52185,32670
+wutoschingen||52324,34902
+durach||52873,34888
+rheurdt||51796,33271
+edenkoben||52258,34222
+knetzgau||52931,33922
+schwarzheide||53849,33266
+bernau am chiemsee||53438,34839
+tuntenhausen||53338,34788
+trochtelfingen||52568,34633
+gangkofen||53490,34579
+sinn||52315,33632
+wusterhausen||53461,32625
+turkheim||52956,34735
+ensdorf||51884,34215
+dietenheim||52798,34674
+biebesheim||52352,34009
+eichendorf||53571,34497
+deizisau||52607,34464
+klein schwulper||52897,32877
+braunsbedra||53303,33351
+butjadingen||52315,32321
+polch||52031,33785
+georgensgmund||53060,34262
+oberthal||51968,34124
+birstein||52583,33763
+sandersdorf||53407,33198
+grossschonau||54079,33522
+spangenberg||52684,33426
+arnstorf||53560,34528
+willingen||52391,33347
+vilseck||53279,34080
+flein||52559,34299
+holdorf||52255,32767
+lemsahl mellingstedt||52805,32254
+gau algesheim||52227,33933
+gransee||53655,32572
+uffenheim||52842,34111
+leegebruch||53665,32702
+adelebsen||52710,33219
+schweich||51876,33991
+lossburg||52347,34595
+aschheim||53255,34690
+obernbeck||52418,32940
+mehrhoog||51809,33149
+eberdingen||52490,34393
+weiler simmerberg||52754,34934
+ketzin||53568,32815
+gochsheim||52856,33907
+bammental||52439,34191
+metelen||52004,32966
+neulussheim||52366,34216
+heinersdorf||53733,32772
+velden||53404,34609
+altentreptow||53685,32252
+neuhaus am rennweg||53094,33693
+nattheim||52845,34469
+muggelheim||53796,32845
+geithain||53527,33453
+bleicherode||52937,33282
+leinburg||53142,34150
+ottersweier||52254,34481
+wathlingen||52820,32788
+mutlangen||52721,34416
+obergunzburg||52894,34826
+ellrich||52962,33217
+ruhpolding||53514,34858
+schliersee||53294,34871
+untermeitingen||53002,34695
+ladbergen||52153,32971
+burgebrach||52984,33989
+rosenfeld||52423,34642
+schwarzenfeld||53371,34177
+nortorf||52737,32029
+stockheim||52923,32936
+wiernsheim||52458,34392
+mucheln||53280,33346
+altenkirchen||52123,33616
+zusmarshausen||52944,34595
+essingen||52785,34423
+fockbek||52667,31966
+ebersdorf||53098,33772
+schonkirchen||52843,31950
+hofbieber||52732,33660
+osterburken||52617,34159
+geisenhausen||53405,34563
+zellingen||52727,33959
+neuffen||52604,34530
+mudersbach||52207,33555
+lubz||53341,32361
+gersfeld||52754,33718
+beelen||52253,33063
+thannhausen||52908,34643
+drebkau||53951,33187
+ilsenburg||52966,33091
+laer||52044,33006
+grassau||53459,34852
+kropp||52644,31910
+weiskirchen||51894,34108
+schoffengrund||52353,33700
+pottmes||53080,34518
+eggolsheim||53071,34014
+schwendi||52771,34689
+neckartenzlingen||52565,34515
+wilthen||53998,33435
+gettorf||52773,31918
+vohl||52485,33387
+untergriesbach||53796,34522
+klingenberg am main||52550,34007
+waging am see||53537,34789
+strasburg||53818,32338
+stolpen||53911,33456
+speichersdorf||53273,33970
+bispingen||52777,32537
+isenbuttel||52940,32835
+cappeln||52254,32662
+artern||53137,33316
+grabow||53213,32446
+schlangenbad||52251,33874
+bestensee||53788,32923
+wittichenau||53957,33307
+neugersdorf||54058,33488
+rodenberg||52599,32890
+hirschau||53318,34111
+mellrichstadt||52862,33728
+wassertrudingen||52944,34324
+muggensturm||52301,34399
+neuenstein||52661,34255
+grebenstein||52615,33280
+windsbach||53007,34237
+neumarkt sankt veit||53474,34611
+hohenlockstedt||52671,32124
+saarburg||51818,34084
+haag in oberbayern||53383,34694
+pleidelsheim||52556,34359
+rossleben||53176,33345
+konigsfeld im schwarzwald||52339,34704
+zell im wiesental||52181,34883
+treffurt||52843,33417
+bruchhausen vilsen||52497,32654
+rohrmoos||53180,34624
+guglingen||52500,34314
+emskirchen||52976,34107
+veitsbronn||53024,34124
+pilsting||53514,34468
+ampfing||53449,34656
+bodenwerder||52644,33044
+grossschirma||53691,33493
+bad lobenstein||53233,33718
+klipphausen||53754,33448
+dietfurt||53218,34327
+dornhan||52364,34616
+mockern||53320,32968
+neustadt an der waldnaab||53383,34030
+kitzscher||53487,33405
+handewitt||52593,31742
+gerbrunn||52776,34011
+laudenbach||52404,34081
+braunlingen||52347,34791
+dohna||53850,33497
+sottrum||52565,32521
+deisslingen||52391,34715
+waldbrunn||52252,33689
+dotlingen||52329,32606
+weisendorf||53007,34077
+jahnsdorf||53571,33590
+mengerskirchen||52265,33669
+leun||52322,33675
+wolfschlugen||52579,34490
+lambsheim||52302,34124
+beilstein||52587,34325
+litzendorf||53058,33951
+offenbach an der queich||52277,34259
+steinenbronn||52532,34483
+gmund am tegernsee||53261,34864
+tittmoning||53547,34736
+stadtoldendorf||52674,33084
+schrozberg||52772,34196
+emmering||53134,34685
+arzberg||53385,33890
+wermsdorf||53597,33352
+murr||52572,34358
+zimmern ob rottweil||52387,34692
+ilshofen||52755,34270
+neuhaus||53037,33617
+barnstorf||52362,32709
+geisingen||52403,34793
+klausdorf||52837,31962
+tangerhutte||53280,32834
+hanigsen||52803,32812
+dunningen||52363,34673
+gadebusch||53088,32249
+bietigheim||52292,34381
+bardowick||52886,32439
+dierdorf||52126,33677
+duvenstedt||52807,32246
+traben trarbach||51977,33936
+zeil||52943,33910
+rohrbach||53213,34504
+linz am rhein||52023,33667
+ispringen||52407,34377
+niedereschach||52370,34706
+burg auf fehmarn||53111,31902
+lommatzsch||53697,33391
+wolfach||52282,34639
+nabburg||53383,34149
+gommern||53284,32998
+sauerlach||53237,34773
+seelow||53995,32789
+ober morlen||52414,33752
+petershausen||53186,34591
+schoppenstedt||52993,32967
+schonenberg kubelberg||52048,34169
+geislingen||52448,34642
+echzell||52468,33746
+hutthurm||53742,34480
+norderney||51988,32246
+olbersdorf||54103,33534
+immenstaad am bodensee||52602,34899
+glucksburg||52652,31709
+immendingen||52426,34789
+zschorlau||53514,33668
+konradshohe||53674,32766
+tangstedt||52801,32234
+einhausen||52375,34054
+bodelshausen||52494,34599
+dahme||53730,33090
+ludweiler warndt||51892,34249
+oedheim||52570,34240
+oberkotzau||53315,33801
+ingelfingen||52681,34215
+schwabhausen||53155,34594
+petritor nord||52917,32906
+billigheim||52571,34194
+satow oberhagen||53301,32110
+barleben||53227,32940
+thum||53597,33623
+alt sanitz||53774,32196
+westhausen||52829,34392
+plau am see||53406,32363
+helsa||52691,33363
+mittelschontal||52610,34365
+bernsdorf||53908,33312
+westerburg||52215,33671
+eisfeld||53030,33729
+kulsheim||52645,34057
+broitzem||52910,32925
+zeitlarn||53364,34309
+eichwalde||53782,32865
+schlusselfeld||52950,34020
+hage||52024,32295
+schleusingen||52988,33693
+schallstadt||52155,34779
+fraureuth||53431,33610
+zeithain||53705,33330
+eppertshausen||52459,33936
+bad marienberg||52208,33632
+appen||52707,32269
+pyrbaum||53135,34216
+ihringen||52124,34744
+wernberg koblitz||53378,34113
+kolleda||53124,33395
+wilhelmitor nord||52916,32914
+haiterbach||52401,34544
+bischberg||53009,33953
+wegscheid||53830,34510
+kleinwallstadt||52547,33969
+lutjenburg||52942,31970
+adorf||53406,33776
+sylt ost||52337,31697
+lachendorf||52847,32751
+plaidt||52053,33744
+altbach||52606,34459
+kuchen||52722,34496
+kappelrodeck||52255,34514
+waldems||52315,33806
+lohra||52398,33595
+bohmenkirch||52759,34476
+bad honningen||52031,33690
+callenberg||53509,33544
+waibstadt||52477,34217
+ovelgonne||52339,32417
+sickte||52956,32933
+lathen||52032,32637
+buttenwiesen||52977,34511
+trendelburg||52617,33223
+hausach||52271,34643
+putzbrunn||53254,34730
+rockenhausen||52173,34074
+stockstadt am rhein||52354,33997
+heitersheim||52127,34813
+grasbrunn||53262,34729
+kupferzell||52692,34246
+bondorf||52455,34544
+sinnersdorf||51894,33467
+ebensfeld||53044,33886
+allendorf||52409,33465
+mockrehna||53559,33252
+markt erlbach||52959,34132
+tarp||52611,31791
+hermeskeil||51929,34063
+dudenhofen||52330,34207
+dietenhofen||52969,34172
+tacherting||53492,34729
+battenberg||52402,33472
+niedenstein||52586,33374
+igersheim||52727,34132
+walluf||52265,33897
+mengkofen||53456,34461
+hachenburg||52173,33627
+riedenburg||53247,34358
+vogtsburg||52123,34721
+mainhardt||52655,34310
+huttlingen||52806,34388
+bakum||52277,32694
+wemding||52979,34395
+konigsee||53083,33627
+windischeschenbach||53377,34000
+sontheim an der brenz||52859,34531
+brannenburg||53359,34869
+erdweg||53140,34623
+hansaviertel||53706,32796
+saal||53314,34384
+blaichach||52850,34951
+tharandt||53772,33484
+deggingen||52700,34512
+muden||52878,32792
+munzenberg||52437,33718
+eltmann||52963,33927
+grossposna||53472,33360
+altenkunstadt||53125,33860
+kolitzheim||52843,33950
+cunewalde||54032,33434
+sasbach||52248,34494
+eggesin||53911,32259
+bernhardswald||53402,34304
+leutershausen||52892,34215
+kirchardt||52498,34255
+kronau||52398,34248
+baltmannsweiler||52625,34451
+tiefenbronn||52445,34417
+eutingen an der enz||52430,34379
+beratzhausen||53280,34302
+johanngeorgenstadt||53531,33727
+feldkirchen||53259,34700
+neukirch lausitz||53974,33435
+dettingen unter teck||52625,34504
+pfreimd||53384,34133
+rechberghausen||52679,34456
+horneburg||52660,32340
+bad schlema||53520,33652
+neubulach||52416,34485
+adelsheim||52609,34172
+bad birnbach||53636,34576
+heiningen||52680,34485
+ostseebad binz||53781,31918
+meersburg||52575,34888
+niederaula||52667,33566
+bad kosen||53256,33418
+robel||53501,32401
+ertingen||52630,34720
+biesenthal||53790,32683
+pottenstein||53169,34013
+ellerau||52755,32226
+niederstetten||52755,34172
+hagenbach||52292,34335
+friedrichroda||52935,33541
+geltendorf||53064,34713
+pentling||53350,34349
+abenberg||53046,34239
+ronneburg||53385,33538
+benningen am neckar||52567,34365
+forbach||52319,34476
+neuhausen||52438,34430
+hambergen||52451,32432
+stetten am kalten markt||52522,34710
+prum||51783,33824
+fischbachau||53320,34878
+ebstorf||52894,32562
+lachen speyerdorf||52278,34202
+sulzbach an der murr||52639,34341
+waakirchen||53243,34856
+sittensen||52640,32447
+rohrdorf||53381,34845
+lindenfels||52439,34051
+thalmassing||53117,34305
+buchen||52949,32352
+bodenkirchen||53440,34602
+brensbach||52468,34012
+oberboihingen||52602,34490
+lingenfeld||52316,34234
+guxhagen||52634,33389
+pommelsbrunn||53198,34128
+au in der hallertau||53261,34528
+waldmohr||52037,34179
+triftern||53613,34597
+oerlenbach||52815,33850
+aschau im chiemgau||53423,34854
+meckesheim||52450,34206
+grunau||53772,32843
+kirchentellinsfurt||52541,34539
+klotze||53101,32746
+wanzleben||53178,33004
+dettenhausen||52528,34508
+amoneburg||52479,33568
+willingshausen||52556,33544
+waldsee||52345,34174
+glashutten||52333,33821
+wiesenburg||53460,32980
+velburg||53242,34244
+worbis||52879,33292
+steyerberg||52507,32773
+kirchdorf am inn||53607,34658
+erbendorf||53346,33984
+ehrenfriedersdorf||53603,33632
+laufach||52583,33907
+lochgau||52530,34341
+blaufelden||52771,34216
+sonnefeld||53093,33821
+schwaan||53363,32136
+oberammergau||53074,34928
+konnern||53270,33179
+susel||52973,32070
+bickenbach||52394,34018
+oettingen in bayern||52946,34362
+johlingen||52382,34329
+kemnath||53303,33971
+hemhofen||53037,34051
+dasing||53069,34601
+schonau am konigssee||53608,34927
+riedering||53391,34828
+laboe||52838,31918
+schonheide||53478,33695
+hambrucken||52372,34262
+obrigheim||52525,34193
+stuhlingen||52347,34867
+boll||52670,34493
+alheim||52685,33463
+altlussheim||52361,34214
+dusslingen||52515,34572
+kastellaun||52067,33885
+schaftlarn||53182,34765
+breitungen||52869,33582
+seelbach||52206,34632
+triberg||52287,34707
+uhlingen birkendorf||52310,34879
+stadtilm||53079,33576
+piding||53588,34858
+hahnbach||53279,34115
+buchenbach||53072,34229
+dietramszell||53221,34824
+schladen||52928,33021
+nufringen||52469,34501
+gravenwiesbach||52349,33745
+botzingen||52146,34730
+rabenau||52462,33620
+rottendorf||52785,34004
+heimsheim||52463,34424
+westerronfeld||52681,31974
+isen||53349,34673
+niederwiesa||53616,33537
+spalt||53035,34268
+otterberg||52158,34128
+cochem||51990,33852
+osterronfeld||52694,31971
+driedorf||52273,33639
+dahlen||53611,33316
+bennewitz||53532,33318
+umkirch||52157,34748
+schliengen||52105,34862
+esterwegen||52120,32578
+ochtendung||52051,33763
+grebenhain||52594,33702
+hollfeld||53137,33941
+augustusburg||53639,33561
+wirges||52166,33710
+sersheim||52505,34356
+hofheim in unterfranken||52923,33855
+munstertal schwarzwald||52162,34822
+herbstein||52596,33671
+kirchheim am neckar||52540,34323
+rangendingen||52469,34602
+borkum||51859,32305
+weitramsdorf||53022,33804
+horst||52673,32197
+sankt johann||52596,34572
+bischofsheim an der rhon||52780,33740
+peitz||54003,33095
+satteldorf||52800,34270
+hitzacker||53068,32505
+colditz||53556,33421
+wessling||53125,34730
+uelsen||51912,32805
+jestetten||52380,34906
+affing||53051,34567
+altenberg||53820,33581
+rot am see||52782,34236
+moosinning||53290,34646
+schwarmstedt||52672,32723
+langquaid||53348,34417
+braunlage||52947,33155
+munderkingen||52679,34663
+elsterberg||53380,33650
+oberthulba||52766,33828
+freren||52095,32811
+belgern||53646,33264
+bredstedt||52490,31814
+reichenau||52518,34890
+weitnau||52813,34910
+lunzenau||53543,33494
+kusel||52057,34113
+grossheubach||52562,34032
+geringswalde||53585,33444
+hebertshausen||53185,34641
+schollnach||53661,34446
+petersaurach||52986,34215
+rotthalmunster||53667,34612
+trappenkamp||52837,32089
+waldfischbach burgalben||52130,34222
+lenzkirch||52278,34816
+rottach egern||53270,34890
+wilhermsdorf||52977,34137
+forchtenberg||52656,34220
+eibau||54073,33485
+neudenau||52575,34218
+oberding||53292,34630
+waldbuttelbrunn||52735,34006
+mudau||52557,34115
+wannweil||52542,34546
+hohenwestedt||52682,32066
+gschwend||52707,34370
+lensahn||53023,32006
+todtnau||52207,34832
+eckersdorf||53166,33902
+bruckberg||53332,34543
+momlingen||52523,33975
+ahlerstedt||52625,32390
+egling||53196,34793
+heroldsbach||53055,34047
+nackenheim||52316,33951
+steinbach hallenberg||52935,33611
+nandlstadt||53280,34538
+hartenstein||53519,33626
+ranstadt||52495,33759
+wittenburg||53078,32340
+kippenheim||52174,34638
+seubersdorf||53230,34273
+niederfischbach||52185,33544
+contwig||52065,34236
+lauter||53538,33670
+waldkappel||52744,33414
+oberviechtach||53449,34147
+mittenaar||52329,33610
+krauchenwies||52569,34755
+bad lauchstadt||53297,33306
+zapfendorf||53037,33907
+lamme||52900,32910
+nassau||52167,33778
+rennertshofen||53068,34444
+karlshuld||53135,34476
+heideck||53091,34286
+tonning||52484,31957
+breitscheid||52275,33616
+gemmingen||52495,34276
+leidersbach||52562,33957
+dahn||52161,34278
+freinsheim||52281,34127
+calberlah||52951,32841
+reichertshausen||53211,34803
+nienstadt||52546,32899
+worth am main||52543,34002
+aglasterhausen||52496,34191
+iffezheim||52262,34418
+oppenau||52267,34564
+letschin||53989,32739
+hilders||52779,33666
+bernried||53579,34377
+bergrheinfeld||52828,33910
+crivitz||53237,32309
+molfsee||52796,31982
+kutenholz||52589,32352
+monheim||53016,34408
+unkel||52005,33655
+lehndorf||52911,32906
+dorpen||52034,32591
+wesendorf||52926,32759
+niederstotzingen||52843,34536
+schonau||52447,34157
+winhoring||53514,34650
+allmersbach im tal||52630,34382
+estenfeld||52779,33988
+busum||52460,32045
+wilhelmsdorf||52618,34817
+wackersdorf||53384,34208
+ubersee||53468,34837
+uchte||52475,32805
+hassmersheim||52542,34215
+emmelshausen||52098,33847
+krautheim||52677,34177
+marlow||53492,32035
+stadtkern||52922,32913
+mugeln||53624,33373
+seifhennersdorf||54056,33506
+dingelstadt||52866,33338
+hochspeyer||52193,34154
+schweitenkirchen||53223,34551
+gefrees||53260,33873
+espenau||52631,33302
+kappel grafenhausen||52157,34643
+rothlein||52838,33922
+creussen||53230,33981
+gelenau||53602,33605
+sternberg||53285,32244
+eppendorf||53676,33566
+baar ebenhausen||53186,34481
+herbertingen||52620,34734
+erlenbach||52575,34269
+herrmannshohe||52917,32918
+winnweiler||52181,34101
+erdmannhausen||52582,34367
+weismain||53122,33878
+lengefeld||53665,33601
+altshausen||52648,34789
+hosenfeld||52633,33695
+durrrohrsdorf||53888,33463
+creglingen||52786,34143
+otisheim||52444,34356
+frensdorf||53019,33994
+himmelpforten||52585,32290
+massbach||52854,33835
+lubars||53709,32752
+konigsbruck||53863,33361
+pliening||53278,34680
+kumhausen||53377,34549
+obersontheim||52750,34318
+schmiedeberg||53799,33550
+schenklengsfeld||52736,33559
+putbus||53743,31940
+heeslingen||52593,32428
+dornum||52064,32275
+niedernberg||52538,33952
+grossdubrau||54016,33365
+rauschenberg||52477,33529
+burg stargard||53698,32345
+suderburg||52903,32623
+barbing||53389,34342
+hammersbach||52495,33821
+scheinfeld||52907,34057
+pfeffenhausen||53324,34484
+warthausen||52722,34708
+ludersdorf||53264,32170
+weinbach||52303,33724
+wiesentheid||52874,34003
+pegau||53403,33404
+lonsee||52756,34535
+talheim||52554,34307
+selbitz||53264,33777
+neunkirchen am sand||53144,34119
+muhlberg||53673,33285
+oberaudorf||53381,34907
+grossaitingen||52994,34667
+ebhausen||52412,34518
+frammersbach||52630,33887
+allershausen||53222,34581
+fischach||52960,34641
+hartmannsdorf||53555,33528
+steinach||53100,33727
+thedinghausen||52505,32591
+helbra||53194,33234
+bad berneck im fichtelgebirge||53242,33895
+schwarzer berg||52920,32900
+gablingen||53005,34574
+crottendorf||53597,33690
+moosthenning||53471,34479
+tann||52784,33635
+hallenberg||52394,33429
+laage||53430,32143
+hugelsheim||52255,34427
+unterschneidheim||52880,34370
+oberhaid||53279,33860
+haimhausen||53210,34630
+wachenheim||52272,34155
+sulzfeld||52460,34298
+bernsbach||53547,33664
+steinhofel||53935,32850
+tengen||52406,34836
+mintraching||53401,34362
+schacht audorf||52699,31960
+hochdorf||52629,34472
+merzhausen||52176,34775
+horgenzell||52638,34842
+karlskron||53171,34476
+gross pankow||53347,32520
+lindhorst||52579,32869
+heimbach||51797,33637
+wiggensbach||52842,34866
+bobingen an der rems||52756,34418
+pressath||53317,34014
+rottenbach||53035,34059
+liebenwalde||53721,32635
+barby||53301,33046
+igensdorf||53120,34077
+breitengussbach||53024,33927
+bad bocklet||52800,33799
+lohsa||54000,33308
+gersdorf||53532,33588
+bad meinberg||52495,33078
+waldershof||53351,33922
+boostedt||52787,32100
+brunnthal||53246,34759
+ahorn||53043,33812
+affalterbach||52590,34375
+rheinzabern||52299,34292
+burgheim||53060,34469
+doberschutz||53541,33256
+lauchheim||52845,34397
+bellenberg||52803,34654
+glashutte||53828,33543
+rehfelde||53864,32789
+rheinbreitbach||52009,33646
+waldenburg||53500,33532
+bad saarow||53907,32903
+gross bieberau||52451,34000
+worthsee||53112,34731
+hungen||52470,33709
+sulzberg||52875,34902
+gorwihl||52243,34909
+heiligengrabe||53434,32508
+emmingen liptingen||52468,34789
+rohrnbach||53756,34453
+hanstedt||52782,32452
+philippsthal||52780,33548
+hagenburg||52590,32835
+unterensingen||52599,34488
+burgsolms||52334,33679
+landsberg||53378,33244
+baindt||52685,34824
+worth||53306,34659
+harpstedt||52386,32617
+allmendingen||52701,34624
+dischingen||52880,34469
+wachau||53863,33406
+wiesau||53386,33954
+rattelsdorf||53025,33908
+heidstock||51912,34234
+rochling hohe||51898,34227
+burg||53930,33106
+wartenberg||53330,34592
+uttenreuth||53076,34088
+biederitz||53255,32964
+oy mittelberg||52898,34913
+mammendorf||53101,34675
+neuzelle||54069,32991
+hartheim||52120,34789
+kreischa||53821,33502
+vogt||52713,34858
+maselheim||52745,34706
+nienburg saale||53269,33105
+gerabronn||52756,34355
+lucka||53426,33435
+worth an der donau||53446,34342
+ruckersdorf||53124,34130
+wollstein||52213,33994
+bubenreuth||53060,34075
+seeon seebruck||53463,34775
+bruck in der oberpfalz||53419,34236
+badbergen||52218,32744
+velpke||53038,32847
+baruth||53751,33011
+chieming||53483,34806
+thurnau||53165,33903
+lohnberg||52298,33692
+daaden||52213,33595
+stadtlauringen||52878,33833
+stegen||52213,34768
+hankensbuttel||52944,32698
+hornberg||52287,34674
+neureichenau||53819,34448
+fronreute||52658,34815
+weilerbach||52120,34137
+pappenheim||53048,34370
+kirchberg an der jagst||52773,34257
+rietz neuendorf||53937,32929
+guntersleben||52751,33971
+fahrenzhausen||53210,34614
+mullrose||54005,32920
+steisslingen||52481,34844
+hattorf||52844,33189
+abstatt||52581,34313
+schenkendobern||54065,33051
+hohentengen||52605,34749
+ruhen||53024,32811
+freyburg||53269,33383
+aindling||53043,34547
+wohldorf ohlstedt||52814,32253
+scheyern||53185,34553
+netzschkau||53401,33647
+altes hochschulviertel||52924,32908
+wilster||52604,32145
+wittgensdorf||53575,33529
+pretzschendorf||53757,33533
+tegernheim||53381,34332
+stadecken elsheim||52257,33952
+windhagen||52043,33636
+schechen||53368,34791
+frontenhausen||53481,34533
+wyk auf fohr||52380,31779
+lahden||52103,32692
+gutach im breisgau||52218,34713
+jarplund weding||52616,31757
+harzgerode||53095,33192
+gessertshausen||52981,34624
+beverstedt||52450,32374
+reichenbach||54112,33415
+dransfeld||52712,33256
+surwold||52088,32585
+mahlberg||52171,34642
+seckach||52593,34154
+ihrlerstein||53296,34370
+iphofen||52850,34043
+markersdorf||54134,33419
+salzhausen||52825,32472
+kraftsdorf||53314,33533
+rot||52529,34793
+wanfried||52826,33397
+eurasburg||53168,34822
+marklohe||52539,32728
+riederich||52575,34528
+eisingen||52407,34363
+ostrau||53579,33386
+otigheim||52287,34388
+otterfing||53243,34799
+giebelstadt||52762,34064
+schnaittenbach||53334,34109
+gingen an der fils||52717,34486
+bevern||52637,33095
+engelsbrand||52403,34413
+wolkenstein||53631,33629
+seehausen||53265,32626
+tambach dietharz||52949,33569
+mohrendorf||53056,34072
+asbach baumenheim||53005,34476
+kaisheim||52999,34440
+metten||53588,34403
+niederau||53763,33399
+mittelherwigsdorf||54102,33515
+kurnach||52787,33979
+grossreuth bei schweinau||53062,34157
+ofterdingen||52509,34588
+ellerbek||52742,32269
+inzell||53542,34860
+eriskirch||52651,34917
+lemberg||52125,34269
+glonn||53296,34767
+neuburg||53735,34550
+nastatten||52183,33828
+schelfstadt||53171,32280
+niederndodeleben||53195,32971
+oberteuringen||52630,34876
+malsfeld||52650,33438
+oppenweiler||52627,34350
+feldafing||53137,34784
+bad wiessee||53255,34879
+aldersbach||53636,34515
+deining||53205,34246
+schlotheim||52961,33369
+assling||53335,34764
+albershausen||52657,34472
+leutersdorf||54069,33500
+pockau||53676,33610
+wienhausen||52830,32768
+pressig||53142,33762
+neubukow||53243,32093
+odelzhausen||53111,34633
+grosshabersdorf||52995,34172
+nudlingen||52812,33819
+elmenhorst||53336,32034
+bodman ludwigshafen||52515,34837
+tiefenort||52824,33548
+vellberg||52744,34306
+althutte||52658,34378
+schonach im schwarzwald||52279,34702
+ummendorf||52731,34734
+trebsen||53543,33350
+seeheilbad graal muritz||53403,31989
+bad schmiedeberg||53537,33173
+welzow||53936,33218
+loitz||53719,32370
+dohlau||53319,33792
+neubeuern||53372,34855
+strehla||53674,33322
+altenmarkt||53371,34853
+rheinbollen||52131,33910
+gusten||53226,33123
+vierkirchen||53185,34609
+tessin||53463,32095
+untersiemau||53048,33830
+trusetal||52894,33573
+owingen||52548,34840
+hesel||52111,32436
+rotha||53448,33390
+scheidegg||52736,34935
+lauenau||52603,32908
+tanna||53294,33700
+tabarz||52921,33533
+remptendorf||53236,33683
+regis breitingen||53455,33439
+aichhalden||52334,34650
+grossrinderfeld||52704,34059
+neukloster||53246,32172
+lanstrop||52102,33222
+kochel||53158,34902
+allendorf an der lahn||52394,33675
+vohrenbach||52306,34741
+groningen||53116,33060
+feldstadt||53169,32285
+nehren||52519,34582
+unterluss||52860,32651
+grabenstatt||53484,34826
+lautertal||53046,33770
+hauenstein||52182,34261
+werdervorstadt||53174,32278
+gossweinstein||53150,34014
+woldegk||53773,32361
+massing||53503,34598
+tauche||53935,32964
+ober olm||52275,33942
+fridolfing||53563,34762
+spiegelau||53712,34378
+niedernhall||52671,34217
+eschau||52572,33993
+wolpertswende||52670,34805
+kraiburg am inn||53453,34686
+wilhelmsthal||53159,33780
+empfingen||52420,34598
+unterjettingen||52440,34527
+gieboldehausen||52838,33207
+poppenhausen||52817,33871
+egeln||53176,33057
+sorup||52685,31767
+geyer||53589,33642
+fronhausen||52417,33610
+elbingerode||53002,33135
+sankt blasien||52258,34860
+inning am ammersee||53098,34730
+gechingen||52453,34471
+meeder||53030,33775
+grettstadt||52866,33922
+baumholder||52037,34079
+wietzendorf||52773,32614
+grafenberg||53125,34068
+lauscha||53100,33707
+gossnitz||53454,33527
+unterbreizbach||52773,33559
+sankt wolfgang||53370,34671
+gornau||53621,33584
+gemunden an der wohra||52492,33489
+offingen||52878,34560
+maulburg||52162,34908
+triptis||53297,33594
+bad karlshafen||52626,33192
+bad liebenstein||52875,33559
+gumtow||53403,32583
+sankt peter ording||52400,31964
+neckarbischofsheim||52490,34216
+sesslach||53012,33832
+otterbach||52148,34136
+raschau||53565,33684
+mogglingen||52767,34417
+ruhland||53852,33275
+triebes||53339,33616
+grosswallstadt||52543,33967
+volkmarode||52944,32900
+merzen||52176,32812
+tapfheim||52968,34480
+thyrnau||53759,34504
+rockenberg||52427,33728
+alten buseck||52431,33644
+traitsching||53514,34279
+uchtelhausen||52852,33875
+nerchau||53553,33358
+wildenfels||53502,33624
+neukirchen beim heiligen blut||53602,34232
+gliesmarode||52933,32905
+gemmrigheim||52543,34330
+beierfeld||53553,33669
+schmockwitz||53792,32862
+finsing||53284,34672
+maikammer||52259,34213
+waldaschaff||52584,33925
+sennfeld||52850,33898
+zorbig||53366,33198
+plattenburg||53342,32594
+munsing||53157,34803
+grossbettlingen||52586,34515
+bernstadt||54119,33457
+kropelin||53276,32075
+rettenberg||52859,34937
+bad buchau||52670,34736
+aying||53272,34774
+hutschenhausen||52079,34165
+billigheim ingenheim||52247,34284
+weiherhammer||53352,34072
+zell am main||52742,33996
+krostitz||53459,33273
+zolling||53269,34574
+herzlake||52111,32720
+bad muskau||54087,33233
+eberhardzell||52727,34761
+schiltach||52317,34641
+bodenwohr||53417,34227
+schwebheim||52847,33919
+bad elster||53398,33792
+bruck||53547,32942
+rheinbrohl||52037,33697
+sprendlingen||52218,33972
+liebenau||52527,32757
+marktrodach||53162,33806
+biessenhofen||52956,34832
+grossruckerswalde||53644,33639
+reichenberg||52754,34030
+piesteritz||53500,33090
+amstetten||52743,34520
+krauschwitz||54087,33246
+baunach||53014,33921
+kuhbach||53107,34557
+bad fredeburg||52308,33394
+hirschfelde||54135,33502
+lambrecht||52242,34185
+moorrege||52685,32265
+tespe||52892,32391
+falkenhain||53575,33301
+bad uberkingen||52721,34511
+mietingen||52750,34685
+buchlberg||53756,34481
+utting am ammersee||53079,34751
+leubsdorf||53657,33566
+achstetten||52749,34654
+hohndorf||53522,33592
+querum wabenkamp||52936,32898
+lauf||52259,34490
+winkelhaid||53139,34177
+hecklingen||53204,33100
+langenbernsdorf||53424,33585
+nordbahnhof||52924,32905
+winzer||53633,34459
+greussen||53040,33376
+hoya||52539,32664
+dietingen||52402,34676
+gernrode||53094,33155
+ebelsbach||52965,33921
+bad munster am stein ebernburg||52179,33996
+kirchenlamitz||53319,33849
+obing||53446,34761
+adlkofen||53407,34532
+hallerndorf||53050,34018
+hagen im bremischen||52401,32410
+rossau||53630,33478
+waschenbeuren||52691,34444
+pausa||53333,33662
+hohenpeissenberg||53056,34844
+bad kostritz||53336,33508
+neckarsteinach||52457,34169
+leiblfing||53477,34437
+lychen||53699,32477
+messel||52428,33941
+amelinghausen||52837,32518
+johannesberg||52540,33901
+kirchheim||52657,33551
+ichtershausen||53047,33532
+burgerpark||52925,32918
+alfhausen||52208,32805
+bonningstedt||52755,32265
+stutzengrun||53481,33683
+neufahrn||53456,34655
+buchenberg||52844,34887
+neudrossenfeld||53194,33907
+thallwitz||53523,33286
+eschede||52843,32697
+rennerod||52241,33650
+kreut||53190,34845
+suderbrarup||52718,31807
+mehlingen||52182,34133
+durbach||52227,34556
+schondorf am ammersee||53081,34739
+eging||53386,34568
+rickenbach||52216,34919
+mulfingen||52722,34198
+gosheim||52432,34706
+steinwiesen||53184,33787
+kiedrich||52246,33897
+berga||53379,33587
+schollkrippen||52569,33878
+breuna||52551,33293
+gerstungen||52796,33492
+wurzbach||53205,33713
+neckartailfingen||52573,34506
+kreuzwertheim||52644,34014
+untereisesheim||52556,34253
+nobitz||53468,33488
+mistelgau||53185,33952
+lubtheen||53079,32436
+vacha||52784,33554
+kruft||52037,33748
+mascherode||52935,32930
+altenmunster||52942,34568
+aukrug||52718,32069
+zaberfeld||52480,34318
+obernzell||53788,34530
+thierhaupten||53030,34525
+schildau||53592,33275
+osterwieck||52975,33045
+upgant schott||52023,32335
+wahrenholz||52944,32751
+badenweiler||52131,34843
+sigmaringendorf||52573,34734
+gross rohrheim||52356,34035
+mittelbiberach||52708,34727
+marklkofen||53491,34532
+buggingen||52122,34825
+wurmlingen||52440,34761
+wiesa||53615,33649
+sailauf||52572,33904
+bornsen||52856,32354
+hohnstein||53921,33487
+langerringen||52989,34701
+gars||53410,34697
+tittling||53717,34458
+malschwitz||54034,33373
+grunsfeld||52708,34083
+eschershausen||52679,33065
+langewiesen||53048,33622
+bitz||52525,34660
+ludwigsstadt||53163,33703
+maroldsweisach||52961,33830
+bad kleinen||53187,32216
+schlierbach||52644,34480
+pfaffing||53364,34739
+ehekirchen||53083,34497
+kanzlerfeld||52905,32902
+wossingen||52391,34337
+hettstadt||52726,34001
+wasungen||52880,33626
+kranichfeld||53111,33542
+happurg||53186,34132
+deidesheim||52273,34169
+langenwetzendorf||53359,33619
+lauterhofen||53223,34186
+gollheim||52236,34089
+berge||52152,32748
+uttenweiler||52671,34699
+tegernsee||53266,34881
+konigswartha||53980,33340
+goldberg||53358,32302
+oberschona||53682,33523
+zschadrass||53561,33417
+sankt michaelisdonn||52532,32116
+ohningen||52469,34901
+steinhoring||53342,34725
+bad bellingen||52099,34873
+hebertsfelden||53562,34592
+langenbach||53292,34581
+holzheim||52925,34547
+mildenau||53631,33659
+mertingen||53002,34487
+melverode||52924,32928
+donaustauf||53390,34328
+schonwald||53357,33828
+hohenthann||53359,34485
+breitenbrunn||53546,33708
+schonewalde||53778,33176
+gau odernheim||52276,34007
+ellingen||53047,34316
+ostseebad zinnowitz||53864,32072
+jemgum||52051,32452
+raguhn||53410,33161
+wehingen||52442,34701
+ostheim vor der rhon||52842,33715
+schoneck||53424,33745
+deutsch evern||52898,32483
+amendingen||52828,34760
+heimenkirch||52751,34915
+gatow||53662,32812
+farchant||53087,34956
+hondelage||52946,32889
+helmstadt bargen||52499,34209
+tennenbronn||52320,34682
+oberrot||52685,34336
+hofkirchen||53644,34478
+goldkronach||53247,33910
+bermatingen||52597,34872
+wurmannsquick||53552,34614
+sankt egidien||53507,33572
+bahlingen||52150,34711
+penzing||53035,34730
+bad ditzenbach||52696,34516
+gehren||53057,33632
+guntersblum||52318,34002
+marktbreit||52819,34059
+kirchroth||53486,34363
+mildstedt||52528,31886
+bad heilbrunn||53183,34866
+langenbrettach||52616,34246
+foritz||53120,33766
+sonnewalde||53791,33170
+hirschhorn||52471,34153
+ursensollen||53265,34171
+heiligenstadt||53103,33974
+diespeck||52954,34087
+markt rettenbach||52888,34783
+marktleugast||53232,33840
+bissingen an der teck||52637,34511
+plate||53197,32319
+viereth trunstadt||52994,33948
+kirchdorf||52813,34730
+waldalgesheim||52176,33936
+massenbachhausen||52512,34267
+grainau||53062,34978
+marktleuthen||53334,33858
+langenlonsheim||52194,33958
+simbach||53539,34525
+muhlhausen ehingen||52448,34840
+jessnitz||53417,33174
+schlier||52687,34857
+dauchingen||52375,34724
+weil||53034,34713
+lutzen||53373,33364
+haina||52493,33466
+dorum||52380,32255
+moorenweis||53077,34697
+radibor||54000,33369
+kirtorf||52529,33579
+wyhl||52125,34692
+bad steben||53235,33755
+michelfeld||52689,34301
+erlau||53596,33474
+meissenheim||52159,34590
+marschacht||52882,32383
+haldenwang||52875,34844
+wallhausen||52795,34253
+grafrath||53102,34713
+olbronn durrn||52431,34356
+hausen||53064,34048
+zahna||53552,33070
+hechthausen||52567,32277
+drage||52852,32382
+halsbrucke||53708,33500
+tarmstedt||52522,32471
+rott||53358,34795
+grafenroda||53003,33589
+welden||52961,34572
+weischlitz||53352,33719
+schnelldorf||52829,34257
+bosau||52899,32062
+wingst||52522,32233
+orscholz||51813,34127
+mirow||53195,32341
+bissingen||52949,34462
+owschlag||52665,31921
+niederaichbach||53421,34511
+neukieritzsch||53447,33411
+grossbothen||53542,33395
+warngau||53256,34831
+kralenriede||52925,32893
+edemissen||52850,32856
+priestewitz||53755,33367
+wiesenfelden||53483,34325
+munchhausen||52422,33495
+kirchberg an der murr||52595,34366
+werbach||52678,34056
+bodenfelde||52654,33193
+icking||53176,34782
+weissenberg||54072,33391
+nickenich||52035,33735
+satrup||52668,31778
+risum lindholm||52464,31747
+ursberg||52902,34651
+rust||52148,34650
+friolzheim||52454,34413
+eschlkam||53588,34215
+amerang||53419,34765
+burgrieden||52759,34664
+frankenau||52482,33437
+schnaitsee||53435,34734
+oberjettingen||52438,34522
+dargun||53569,32155
+owen||52625,34516
+neckarwestheim||52553,34322
+epfendorf||52389,34657
+stadtsteinach||53195,33843
+anrode||52870,33360
+geisa||52764,33603
+zornheim||52285,33962
+warmsen||52458,32824
+sohren||52032,33943
+monkeberg||52829,31942
+spraitbach||52712,34393
+rotz||53480,34196
+weissenstadt||53302,33870
+unterwossen||53463,34872
+riegel||52153,34699
+motzingen||52437,34539
+konradsreuth||53292,33799
+bornhoved||52843,32077
+carlsberg||52234,34128
+hohenau||53747,34406
+floss||53410,34033
+sankt katharinen||52051,33661
+plossberg||53297,33949
+himmelkron||53222,33886
+anzing||53293,34698
+spreenhagen||53855,32876
+amtzell||52708,34886
+wasserlosen||52786,33873
+steinbach||53236,33848
+halblech||53006,34914
+bad klosterlausnitz||53296,33515
+seebad heringsdorf||53936,32130
+thaleischweiler froschen||52106,34229
+burgstetten||52603,34373
+albersdorf||52579,32037
+annaburg||53624,33152
+vettelschoss||52042,33646
+petritor west||52915,32911
+loiching||53454,34504
+glattbach||52542,33911
+schwangau||52982,34936
+luhe wildenau||53375,34094
+claussnitz||53579,33507
+belgershain||53486,33375
+gross gronau||52986,32202
+tiefenbach||53361,34553
+schwindegg||53405,34648
+mansfeld||53181,33215
+bosingen||52375,34664
+nesselwang||52917,34917
+mauer||52445,34197
+merenberg||52276,33694
+biberbach||53003,34545
+beuren||52612,34524
+stammham||53297,34638
+langenenslingen||52605,34700
+klein winternheim||52281,33941
+oberaula||52630,33544
+urmitz||52088,33734
+bischoffen||52347,33610
+rimsting||53427,34811
+oranienbaum||53446,33122
+muhlheim am bach||52416,34604
+goda||53978,33399
+notzingen||52627,34481
+barnau||53454,33996
+hildrizhausen||52491,34501
+wallerstein||52910,34390
+forstinning||53309,34691
+gilserberg||52519,33500
+warin||53251,32202
+polling||53491,34671
+dahlenburg||52982,32488
+wackersberg||53208,34872
+stauchitz||53671,33370
+laberweinting||53421,34427
+neuhaus schierschnitz||53122,33779
+hoisdorf||52866,32273
+hasloh||52755,32252
+bergtheim||52796,33958
+randersacker||52773,34018
+joachimsthal||53818,32585
+furstenstein||53704,34462
+alterhofen||53506,34407
+niederorschel||52895,33313
+munchenbernsdorf||53315,33557
+krakow am see||53408,32272
+windach||53065,34734
+kirchenthumbach||53257,34023
+lebus||54037,32838
+kisdorf||52782,32195
+eigeltingen||52472,34820
+ahlbeck||53941,32264
+colbitz||53224,32888
+wolfegg||52721,34836
+benediktbeuern||53171,34883
+kleinheubach||52559,34035
+munstermaifeld||52045,33808
+rautheim||52941,32923
+wilhelmsfeld||52432,34142
+freden||52748,33064
+brome||53038,32759
+schernberg||52991,33333
+trierweiler||51822,34017
+steinigtwolmsdorf||53985,33450
+cadenberge||52517,32217
+neuental||52560,33478
+hessdorf||53031,34075
+palling||53510,34761
+freiensteinau||52612,33730
+bad holzhausen||52372,32900
+grossharthau||53916,33430
+hatzfeld||52374,33481
+jandelsbrunn||53806,34455
+grossweitzschen||53624,33408
+dipperz||52721,33678
+danischenhagen||52813,31905
+michelbach an der bilz||52712,34312
+neuhaus am inn||53728,34569
+turkenfeld||53079,34718
+barchfeld||53105,33553
+eystrup||52559,32677
+turnich||51876,33540
+redwitz an der rodach||53113,33839
+burgoberbach||52940,34243
+bempflingen||52575,34523
+lamstedt||52528,32281
+siegenburg||53291,34446
+viewegs garten||52927,32915
+zschepplin||53500,33256
+simmelsdorf||53150,34088
+rohr||53025,34197
+ettringen||52958,34720
+ohlstadt||53120,34913
+schalkau||53058,33743
+au am rhein||52287,34363
+offenberg||53573,34401
+frauenstein||53761,33565
+gnoien||53531,32123
+bodenmais||53639,34314
+melbeck||52889,32490
+behringen||53059,33578
+gensingen||52204,33958
+frankisch crumbach||52461,34024
+wildflecken||52753,33751
+hunderdorf||53521,34388
+burgel||53266,33503
+sulfeld||52843,32202
+sachsen||52961,34219
+strasskirchen||53534,34414
+rinchnach||53667,34364
+wesenberg||53603,32445
+schuttertal||52208,34650
+schrecksbach||52579,33551
+grafenrheinfeld||52833,33914
+lindow||53607,32590
+eberstadt||52589,34266
+jevenstedt||52685,31998
+burgbrohl||52021,33717
+weidhausen bei coburg||53094,33826
+hopfingen||52619,34086
+rickling||52824,32100
+kettig||52074,33741
+burtenbach||52904,34620
+ellhofen||52589,34280
+illerrieden||52792,34649
+poppenricht||53277,34140
+bismark||53210,32731
+ottenhofen||52258,34454
+vordorf||52922,32866
+selsingen||52559,32402
+johstadt||53637,33692
+birkenheide||52295,34137
+mettenheim||53463,34650
+kobern gondorf||52071,33783
+eussenheim||52725,33921
+niedersachswerfen||52991,33233
+lohmen||53890,33483
+buckenhof||53070,34090
+eicklingen||52829,32782
+lustadt||52298,34238
+seukendorf||53022,34134
+alling||53139,34703
+plessa||53782,33271
+konigheim||52666,34078
+geising||53831,33585
+otterstadt||52347,34184
+elterlein||53575,33664
+neumark||53432,33627
+mettlach||51829,34132
+baddeckenstedt||52843,32994
+fridingen an der donau||52479,34753
+scharnebeck||52917,32440
+lauben||52861,34851
+reinsberg||53713,33474
+westhofen||52291,34042
+pettendorf||53433,34191
+ulmen||51939,33824
+hauswalde||53913,33410
+kunzing||53634,34483
+waggum||52933,32884
+ulrichstein||52554,33664
+hilgertshausen tandern||53154,34582
+wunschendorf||53361,33567
+biberach||52299,34507
+margetshochheim||52740,33985
+dermbach||52811,33604
+hordel||51993,33257
+egenhofen||53102,34643
+marksuhl||52833,33515
+holzweissig||53419,33212
+graben||53006,34684
+gerolsbach||53156,34556
+zarrentin||53032,32319
+dassow||53049,32150
+buttenheim||53064,33999
+tussling||53500,34673
+bischofsmais||53634,34377
+herdwangen schonach||52556,34824
+wasserburg||52853,34578
+jarmen||53706,32144
+hohn||52218,33646
+fraunberg||53333,34609
+auma||53305,33610
+grossolbersdorf||53634,33610
+rositz||53434,33470
+neuweiler||52389,34483
+klutz||53101,32125
+villingendorf||52384,34678
+sankt kilian||52990,33685
+veilsdorf||53003,33737
+lamspringe||52781,33049
+stromberg||52111,33716
+weyarn||53278,34820
+prichsenstadt||52874,33992
+legau||52814,34821
+rieden an der kotz||52849,34601
+hillesheim||51853,33788
+vollersode||52477,32421
+staig||52775,34637
+bad salzschlirf||52641,33643
+altstadt||53171,32283
+saara||53450,33507
+zingst||53525,31901
+teuchern||53340,33424
+rieste||52227,32812
+moos||52482,34876
+lauterbach schwarzwald||52317,34666
+braubach||52124,33796
+mundelsheim||52558,34342
+herleshausen||52824,33475
+geroldsgrun||53222,33770
+pfaffroda||53476,33539
+alteglofsheim||53389,34377
+sexau||52197,34719
+purgen||53034,34751
+wusterwitz||53440,32865
+eichstetten||52151,34722
+gondelsheim||52405,34317
+sand||52941,33921
+andechs||53106,34772
+bolheim||52819,34498
+surberg||53528,34817
+ohlsbach||52221,34581
+elstra||53926,33380
+krolpa||53205,33620
+jesewitz||53490,33290
+monchweiler||52339,34720
+hodenhagen||52665,32683
+waischenfeld||53152,33981
+bischweier||52301,34411
+nentershausen||52759,33470
+ferdinandshof||53858,32268
+heiligkreuzsteinach||52443,34137
+dommitzsch||53578,33193
+essenheim||52265,33944
+hasselfelde||53015,33171
+wiesenbach||52445,34189
+euerbach||52816,33888
+gaienhofen||52495,34893
+hockendorf||53864,33379
+ebeleben||52981,33353
+sollstedt||52913,33341
+allstedt||53163,33299
+urbar||52120,33748
+brietlingen||52903,32421
+dassendorf||52878,32345
+glauburg||52500,33777
+wesselburen||52479,32008
+neuenmarkt||53217,33875
+wernshausen||52875,33599
+herbsleben||53009,33426
+erolzheim||52798,34724
+bruel||53254,32232
+bodnegg||52691,34881
+zoblitz||53675,33628
+ilfeld||52996,33222
+merching||53051,34659
+dieskau||53345,33285
+wegeleben||53104,33084
+kritzmow||53348,32083
+dietersburg||53590,34556
+stimpfach||52804,34316
+grub||53314,33870
+oberwesel||52146,33868
+demitz thumitz||53958,33415
+buchbach||53409,34631
+marquartstein||53462,34861
+burgberg||52858,34953
+weichs||53171,34602
+buhlertann||52752,34325
+probstzella||53162,33683
+rackwitz||53440,33286
+wellendingen||52418,34700
+kelbra||53067,33285
+eslarn||53478,34094
+grosspostwitz||54011,33424
+duingen||52693,33029
+rudelzhausen||53269,34511
+wischhafen||52588,32210
+weissenbrunn||53153,33828
+asendorf||52501,32680
+katharinenberg||52850,33398
+lehrberg||52920,34195
+wallenfels||53186,33798
+kefenrod||52559,33765
+putlitz||53345,32460
+schweina||52872,33555
+reinhardtsgrimma||53821,33525
+holm||52685,32288
+orsingen nenzingen||52489,34827
+bergatreute||52708,34824
+roblingen am see||53245,33274
+hollenstedt||52699,32405
+mecklenburg||53184,32182
+wustrow||53091,32610
+bodolz||52685,34941
+trippstadt||52160,34190
+themar||52949,33695
+sankt goar||52141,33850
+stephansposching||53556,34420
+dirmstein||52290,34102
+irschenberg||53310,34831
+grunkraut||52682,34867
+bad schandau||53932,33514
+ellefeld||53441,33704
+mitwitz||53113,33806
+ruderting||53727,34490
+hanerau hademarschen||52616,32045
+romrod||52561,33604
+rietschen||54106,33300
+lowenstein||52606,34302
+altdobern||53898,33189
+karlshagen||53842,32056
+gimbsheim||52326,34010
+garding||52439,31951
+hohburg||53557,33295
+harthausen||52318,34217
+schkopau||53320,33304
+oppach||54028,33448
+buxheim||52815,34761
+pfatter||53440,34358
+neudietendorf||53032,33516
+walheim||52542,34336
+burgbernheim||52868,34150
+mommenheim||52296,33966
+bad teinach zavelstein||52415,34473
+brotterode||52901,33555
+buddenstedt||53061,32955
+ziemetshausen||52926,34640
+mohlsdorf||53407,33623
+hettenleidelheim||52243,34114
+altenglan||52074,34108
+zabeltitz||53751,33322
+lutjensee||52880,32273
+erkheim||52871,34746
+vogtareuth||53384,34783
+dorndorf||52803,33551
+hessheim||52308,34110
+mylau||53407,33645
+hochdorf assenheim||52300,34164
+munchweiler an der rodalbe||52140,34250
+aidenbach||53636,34523
+pampow||53502,32224
+kalchreuth||53093,34105
+oberriexingen||52508,34373
+gaissach||53218,34865
+klein nordende||52682,32239
+bad sulza||53229,33438
+hirzenhain||52537,33741
+aystetten||52994,34592
+untermunkheim||52704,34278
+bingen||52576,34715
+rhens||52116,33793
+neuler||52797,34373
+lambrechtshagen||53338,32060
+bippen||52148,32767
+brehna||53392,33230
+konigstein||53909,33515
+schirgiswalde||54008,33444
+gailingen||52432,34887
+bad peterstal griesbach||52282,34581
+frasdorf||53413,34843
+elfershausen||52767,33851
+unterwellenborn||53176,33632
+kaisersesch||51983,33814
+hornsheim||52397,33689
+durlangen||52721,34403
+burkau||53937,33400
+tinnum||52315,31678
+gleichamberg||52944,33754
+wrestedt||52937,32619
+schwegenheim||52314,34228
+landesbergen||52535,32779
+adenau||51926,33749
+uffing||53097,34880
+schlieben||53718,33156
+parkstetten||53500,34377
+korle||52644,33404
+hargesheim||52175,33974
+ostritz||54147,33471
+escheburg||52866,32359
+unterneukirchen||53505,34692
+ried||53128,34563
+apensen||52671,32374
+lorup||52123,32610
+hemmingstedt||52519,32037
+zell unter aichelberg||52659,34490
+rieden||53317,34205
+bebelhof||52928,32922
+kirchanschoring||53565,34781
+wintersdorf||53432,33454
+fintel||52686,32496
+neuhaus an der pegnitz||53209,34075
+nortrup||52184,32752
+mengersgereuth hammern||53088,33742
+perlesreut||53733,34434
+speicher||51843,33943
+obermichelbach||53030,34116
+oberelsbach||52810,33723
+valley||53272,34806
+frauenau||53695,34347
+grossbreitenbach||53058,33661
+hattenhofen||52660,34483
+hirrlingen||52469,34590
+teisnach||53608,34325
+arpke||52806,32857
+luftkurort arendsee||53191,32630
+inzigkofen||52550,34732
+camburg||53253,33453
+neuhardenberg||53955,32761
+eiselfing||53401,34744
+blender||52537,32614
+munster sarmsheim||52193,33939
+mantel||53345,34063
+kamsdorf||53182,33635
+schleife||54037,33241
+mamming||53502,34489
+broderstorf||53407,32070
+rossbach||53597,34518
+tribsees||53544,32063
+boffzen||52611,33144
+bad wilsnack||53319,32595
+bayerisch gmain||53583,34879
+munchsmunster||53245,34441
+zschornewitz||53444,33159
+mulda||53726,33562
+lemforde||52327,32820
+kollnburg||53573,34322
+kubschutz||54028,33404
+gremberghoven||51961,33521
+feilitzsch||53315,33755
+wittenforden||53147,32283
+waigolshausen||52811,33930
+runingen||52918,32931
+niederdorfelden||52444,33830
+konigsdorf||53189,34838
+beindersheim||52311,34104
+oberreichenbach||52407,34455
+mauerstetten||52964,34806
+tussenhausen||52934,34719
+grosshartmannsdorf||53704,33566
+waldburg||52698,34862
+locknitz||53273,32442
+jetzendorf||53171,34581
+bargfeld stegen||52830,32218
+steinmauern||52277,34384
+wankendorf||52835,32055
+morsum||52522,32597
+wolframs eschenbach||52980,34246
+heiligenberg||52587,34836
+schkolen||53284,33459
+haag an der amper||53286,34570
+uehlfeld||52978,34056
+malterdingen||52163,34696
+eibelstadt||52778,34033
+aschau am inn||53431,34679
+oberried||52208,34789
+rodersheim gronau||52295,34159
+zemmer||51861,33958
+hahnstatten||52241,33784
+marzling||53276,34591
+strasslach dingharting||53198,34759
+wurmberg||52449,34399
+schwarzach||53559,34378
+merkendorf||52973,34256
+fahrenbach||52542,34159
+rehna||53069,32212
+dobernitz||53430,33250
+bamenohl||52218,33405
+unterkirnach||52324,34728
+kallmunz||53322,34274
+fichtenberg||52698,34348
+rastenberg||53172,33400
+babensham||53407,34727
+sandberg||52780,33763
+westerheim||52673,34547
+eime||52700,32998
+meisenheim||52130,34041
+gerbstedt||53230,33197
+schopfloch||52863,34292
+lam||53625,34259
+wattenbek||52792,32029
+schmidgaden||53359,34162
+siershahn||52161,33703
+wehringen||53000,34657
+ziesar||53414,32911
+pommersfelden||53005,34015
+fichtenwalde||53579,32905
+deckenpfronn||52451,34489
+tuningen||52389,34748
+flintsbach||53368,34875
+martfeld||52517,32632
+seeshaupt||53139,34834
+sagard||53765,31858
+hammah||52602,32288
+admannshagen bargeshagen||53333,32046
+hulben||52613,34545
+pohl||53425,33744
+newel||51829,33995
+grossenaspe||52769,32116
+betzigau||52884,34872
+schillingsfurst||52851,34220
+partenstein||52644,33896
+espenhain||53466,33394
+greppin||53417,33190
+langensendelbach||53075,34069
+queidersbach||52120,34186
+oldendorf||52569,32304
+herrnhut||54096,33471
+weihenzell||52949,34193
+seeg||52944,34906
+grossenwiehe||52569,31775
+steingaden||53019,34886
+masserberg||53047,33689
+klostermansfeld||53194,33219
+schwepnitz||53877,33332
+kalbe||53162,32733
+borger||52093,32616
+kieselbronn||52431,34370
+friesack||53494,32696
+golssen||53778,33044
+sibbesse||52750,33009
+eggstatt||53439,34792
+monsheim||52463,34399
+barenstein||53619,33697
+engelsberg||53484,34713
+haste||52609,32859
+sternenfels||52459,34320
+bockelwitz||53599,33390
+hoogstede||51931,32767
+niederzissen||52005,33715
+gerwisch||53261,32952
+lagerdorf||52662,32163
+wald||53431,34279
+bassenheim||52072,33759
+elmstein||52204,34186
+alsleben||53243,33166
+vorstetten||52181,34734
+faulbach||52623,34007
+schwallungen||52877,33613
+sudstadt||52933,32926
+kottenheim||52014,33763
+volkertshausen||52463,34837
+effeltrich||53081,34061
+hohenlinden||53332,34697
+arrach||53609,34261
+siersdorf||51730,33523
+nordhastedt||52551,32029
+cleebronn||52510,34323
+oberwolfach||52282,34630
+mochau||53662,33419
+aichstetten||52800,34806
+eichenbuhl||52591,34041
+strassberg||52525,34687
+baierbrunn||53191,34753
+halfing||53410,34781
+mauern||53306,34546
+haundorf||52992,34268
+herrischried||52222,34899
+struppen||53894,33507
+hoppstadten weiersbach||52000,34079
+offenau||52545,34238
+weissenborn||53464,33592
+unterthingau||52918,34856
+grobzig||53298,33174
+ebringen||52160,34779
+oberschneiding||53512,34429
+aresing||53501,34646
+veltenhof||52914,32892
+benshausen||52944,33632
+schlettau||53598,33672
+simmozheim||52448,34447
+pleystein||53446,34066
+judenbach||53117,33743
+gross twulpstedt||53033,32862
+lindenberg||52934,32920
+kodersdorf||54137,33370
+grebenau||52631,33591
+thungersheim||52736,33967
+koditz||53292,33770
+weisenbach||52320,34457
+schonsee||53485,34125
+unterpleichfeld||52790,33971
+sulzburg||52141,34827
+riede||52486,32591
+derenburg||53031,33090
+weiler||52185,33933
+soyen||53392,34717
+lieskau||53295,33254
+kriebstein||53616,33456
+kammerstein||53048,34218
+burgsinn||52681,33850
+wimsheim||52454,34406
+kastl||53245,34185
+dreierwalde||52084,32881
+stadtlengsfeld||52814,33573
+erligheim||52527,34333
+naundorf||53641,33364
+loffenau||52329,34438
+oberbiel||52341,33674
+hatzenbuhl||52290,34295
+hillscheid||52139,33738
+alsheim||52317,34014
+nebra||53216,33350
+hornburg||52946,33018
+bastheim||52834,33741
+prackenbach||53563,34302
+detern||52132,32478
+klein offenseth sparrieshoop||52691,32204
+teichwolframsdorf||53402,33601
+hoym||53142,33129
+bokel||52436,32393
+obernzenn||52907,34150
+birken honigsessen||52148,33559
+gagelow||53305,32256
+lobstadt||53458,33419
+heist||52681,32273
+durrwangen||52885,34297
+apelern||52593,32900
+rengsdorf||52083,33697
+grasleben||53060,32893
+chamerau||53542,34257
+wieren||52961,32628
+dummerstorf||53397,32101
+beilrode||53630,33226
+lenzen||53187,32533
+hillerse||52764,33173
+suhlendorf||52991,32606
+binzen||52116,34913
+frickingen||52576,34838
+pilsach||53195,34206
+creuzburg||52847,33454
+berkheim||52801,34744
+rosenberg||52786,34334
+weissensberg||52702,34935
+jesberg||52542,33478
+pappelberg||52937,32903
+weyhausen||52977,32822
+marktl||53568,34655
+brohl lutzing||52036,33705
+neschwitz||53980,33358
+wackernheim||52255,33926
+roitzsch||53406,33222
+georgenthal||52962,33552
+fohren||51879,33975
+rietheim weilheim||52435,34755
+regnitzlosau||53347,33784
+merdingen||52134,34755
+lengdorf||53347,34654
+armsheim||52238,33997
+roggenburg||52842,34647
+list||52342,31621
+sigmarszell||52713,34934
+grossheirath||53042,33838
+kemmern||53022,33934
+kaisersbach||52677,34372
+gartz||53998,32479
+elster||53562,33108
+moser||53276,32935
+grosserlach||52643,34319
+erpel||52009,33661
+sengenthal||53185,34243
+ingoldingen||52706,34751
+hinterzarten||52252,34802
+kremperheide||52633,32161
+leimersheim||52318,34290
+stammbach||53248,33852
+scheer||52582,34731
+ossling||53935,33318
+eggebek||52602,31815
+buttstadt||53171,33424
+flonheim||52233,34007
+sochtenau||53397,34790
+kemberg||53509,33134
+bertsdorf hornitz||54094,33528
+neukirch||52695,34903
+inzlingen||52136,34932
+freihung||53308,34077
+taura||53569,33515
+durmentingen||52648,34713
+chorin||53853,32620
+menslage||52171,32721
+kirschau||54008,33437
+welschbillig||51824,33979
+haarbach||53653,34553
+kasendorf||53153,33899
+grunhain||53557,33662
+seiffen||53736,33632
+bockau||53524,33679
+moosbach||53447,34091
+hardt||52338,34685
+geldersheim||52821,33896
+wriedel||52861,32561
+kurort oberwiesenthal||53602,33732
+geraberg||53010,33603
+nussdorf am inn||53377,34868
+heidenheim||52984,34335
+gatersleben||53135,33112
+schluchsee||52273,34837
+attenkirchen||53267,34551
+reit im winkl||53464,34895
+cavertitz||53648,33308
+trostau||53319,33907
+gutzkow||53641,32238
+tellingstedt||52579,32006
+reischach||53535,34640
+jubek||52610,31843
+aitrach||52801,34789
+memmingerberg||52840,34766
+helmstadt||52697,34017
+hinterschmiding||53779,34417
+ostseebad boltenhagen||53112,32114
+marxheim||53040,34451
+drebach||53616,33620
+eschelbronn||52463,34207
+samerberg||53386,34854
+langendorf||53323,33398
+teistungen||52852,33271
+mauth||53773,34389
+hohenleipisch||53764,33256
+wiesent||53440,34335
+rieseby||52727,31851
+flachslanden||52920,34173
+berumbur||52032,32296
+oberharmersbach||52257,34606
+mottingen||52942,34423
+eitelborn||52145,33750
+lunestedt||52431,32373
+schwabenheim||52249,33945
+kenn||51866,34001
+bentwisch||53390,32054
+sellin||53224,32162
+kist||52734,34025
+oderberg||53901,32637
+watenbuttel||52907,32893
+iggingen||52744,34413
+schwarme||52505,32621
+walsdorf||52995,33972
+sasbachwalden||52259,34504
+ostelsheim||52458,34458
+kolln reisiek||52694,32222
+klein wanzleben||53157,33000
+dernbach||52164,33717
+salzmunde||53285,33244
+steinwenden||52091,34148
+niederfrohna||53532,33522
+salching||53492,34422
+penzlin||53634,32341
+beckdorf||52671,32382
+schuby||52634,31862
+monchberg||52575,34004
+denkingen||52427,34715
+pfaffenweiler||52153,34789
+iffeldorf||53144,34858
+schonwalde am bungsberg||52986,32021
+undenheim||52283,33984
+schonau im schwarzwald||52193,34850
+hochkirch||54047,33412
+schenefeld||52634,32085
+ebermannsdorf||53316,34175
+domitz||53125,32510
+leutenberg||53182,33670
+kindsbach||52116,34165
+dentlein am forst||52895,34280
+brieskow finkenheerd||54048,32917
+laucha||53244,33379
+tettau||53127,33710
+haiming||53583,34671
+rothenberg||52478,34130
+papendorf||53370,32092
+kossa||53523,33204
+burghaslach||52945,34029
+unlingen||52645,34692
+meyenburg||53955,32554
+gerhardshofen||52970,34073
+uder||52798,33317
+sankt peter||52231,34755
+sankt sebastian||52100,33736
+handeloh||52733,32461
+beimerstetten||52773,34560
+wrist||52713,32140
+sulzemoos||53129,34640
+ortrand||53822,33312
+rechenberg bienenmuhle||53760,33593
+lalendorf||53442,32222
+steimbke||52609,32734
+grossmaischeid||52120,33697
+epfenbach||52474,34198
+wildpoldsried||52889,34858
+sauldorf||52530,34785
+ohorn||53902,33402
+pretzfeld||53104,34020
+ottrau||52607,33563
+langenpreising||53326,34584
+goggingen||52746,34401
+embsen||52874,32494
+menteroda||52934,33342
+benndorf||53192,33224
+sontheim||52876,34759
+neusalza spremberg||54038,33460
+irxleben||53189,32956
+adelheidsdorf||52795,32775
+neumuhle||53159,32281
+grosslehna||53381,33342
+walkenried||52949,33219
+griesstatt||53383,34764
+schechingen||52755,34396
+rovershagen||53401,32024
+kutzenhausen||52971,34619
+grossenehrich||53010,33368
+schmidmuhlen||53312,34228
+dieblich||52076,33778
+bad tennstedt||53011,33409
+weihmichl||53347,34511
+rethem||52605,32674
+hochenschwand||52269,34872
+konigswalde||53625,33675
+oldisleben||53103,33341
+huglfing||53102,34858
+nussdorf||53499,34801
+weiding||53545,34231
+johanniskirchen||53597,34539
+jagstzell||52805,34329
+kirchzell||52549,34079
+waidhaus||53471,34069
+loburg||53355,32980
+brusewitz||53123,32261
+seebad bansin||53928,32122
+dorzbach||52696,34179
+denklingen||53014,34796
+hochstadt||52280,34237
+grobers||53366,33287
+seebach||52921,33405
+schworstadt||52188,34930
+ottenbach||52708,34453
+horgau||52967,34597
+bachhagel||52867,34497
+thurmansbang||53699,34441
+brachbach||52204,33559
+winningen||52088,33777
+ittlingen||52481,34261
+gottenheim||52148,34741
+bretzenheim||52193,33967
+bothel||52639,32544
+gyhum||52588,32475
+fahrdorf||52667,31870
+kulmain||53306,33958
+weitefeld||52202,33599
+langenaltheim||53036,34387
+alveslohe||52755,32210
+clenze||53044,32604
+vilgertshofen||53032,34782
+hotensleben||53062,32977
+weferlingen||53072,32890
+schapen||52102,32850
+niederviehbach||53440,34504
+lechbruck||52999,34885
+biere||53237,33043
+krempe||52636,32185
+kurnbach||52457,34309
+egglham||53626,34541
+heyerode||52867,33405
+gaiberg||52430,34187
+friedrichskoog||52477,32100
+fussgonheim||52303,34146
+schwanebeck||53090,33046
+kirchham||53685,34617
+friedewald||52741,33529
+nahe||52815,32202
+jengen||52979,34762
+neuschonau||53743,34391
+klingenmunster||52227,34283
+pfaffenhausen||52904,34712
+wangels||52991,31982
+bilshausen||52822,33198
+grainet||53792,34427
+obertaufkirchen||53411,34653
+wertach||52892,34926
+berglern||53314,34601
+lutter am barenberge||52853,33036
+brucken||52044,34159
+wanna||52447,32230
+neckargerach||52519,34172
+lindwedel||52691,32755
+heigenbrucken||52603,33902
+seehausen am staffelsee||53107,34890
+hattstedt||52509,31854
+bad kohlgrub||53069,34899
+unter abtsteinach||52441,34118
+hordt||52313,34272
+zschortau||53433,33265
+geiselwind||52909,34012
+bolanden||52226,34070
+ronshausen||52736,33500
+rudesheim||52171,33981
+pleiskirchen||53500,34634
+osdorf||52782,31902
+postmunster||53583,34588
+mitterfels||53522,34352
+elxleben||53042,33456
+vilsheim||53363,34574
+auggen||52111,34851
+mutzschen||53581,33362
+roslau||53329,33878
+worth an der isar||53428,34501
+neuensalz||53394,33697
+irsch||51861,34032
+harsleben||53083,33092
+bad grund||52844,33117
+gehrde||52223,32770
+venusberg||53616,33610
+inchenhofen||53087,34547
+bann||52116,34179
+sugenheim||52899,34085
+casekow||53947,32477
+schashagen||53023,32045
+osteel||52015,32322
+braunsbach||52720,34258
+rehling||53037,34560
+sodel||52446,33744
+warmensteinach||53272,33917
+rossla||53077,33272
+niederkirchen bei deidesheim||52281,34166
+grossenseebach||53021,34073
+pahl||53106,34803
+roxheim||52169,33973
+briesen||53966,32876
+hollenbach||53074,34560
+buch am ahorn||52654,34113
+berghaupten||52219,34592
+muhlingen||52505,34796
+breklum||52495,31823
+obergurig||54001,33419
+wittislingen||52894,34503
+miltach||53547,34274
+markt wald||52939,34705
+scheibenberg||53587,33680
+ostseebad sellin||53804,31928
+drachselsried||53614,34297
+rechlin||53535,32420
+lindberg||53682,34327
+neumagen dhron||51916,33977
+westerholt||52069,32296
+mihla||52870,33444
+klosterlechfeld||53008,34697
+roggentin||53390,32075
+tannheim||52801,34761
+petting||53560,34798
+tawern||51810,34058
+prittriching||53036,34678
+grossengottern||52934,33412
+lobbach||52469,34183
+bawinkel||52056,32759
+weilbach||52560,34057
+pfaffenhofen||52493,34315
+fell||51884,34015
+reinsfeld||51912,34051
+muhlau||53546,33522
+brussow||53924,32390
+berngau||53167,34236
+theilheim||52786,34021
+fladungen||52818,33688
+dogern||52269,34923
+runding||53545,34251
+lupburg||53266,34276
+mieste||53113,32813
+lobejun||53306,33195
+gaukonigshofen||52778,34072
+waldbockelheim||52144,33994
+freudental||52516,34338
+veringenstadt||52559,34684
+treis karden||52028,33840
+niemegk||53525,32998
+lentfohrden||52745,32171
+altendiez||52218,33755
+glatten||52364,34577
+dollbergen||52828,32847
+kofering||53389,34370
+wolfersdorf||53253,34562
+osburg||51884,34037
+bad rippoldsau schapbach||52313,34583
+prutting||53390,34806
+schafflund||52551,31746
+darlingerode||52981,33100
+zeltingen rachtig||51949,33936
+gachenbach||53120,34553
+krov||51968,33922
+eldingen||52870,32721
+julbach||53599,34656
+eschenbach||52686,34489
+salmtal||51903,33943
+neundorf||53215,33112
+wartmannsroth||52718,33842
+opfingen||52723,34642
+salz||52837,33781
+neubrunn||52687,34030
+leibertingen||52504,34744
+dehrn||52250,33732
+mespelbrunn||52581,33951
+bechhofen||52056,34193
+kohlberg||52593,34528
+kirchehrenbach||53097,34029
+hanhofen||52317,34208
+ellerstadt||52294,34146
+langlingen||52856,32779
+uebigau||53694,33214
+vogelsen||52876,32448
+nauort||52120,33712
+thiendorf||53817,33348
+seitingen oberflacht||52421,34755
+seedorf||52894,32085
+heldrungen||53116,33344
+oberdorla||52895,33404
+grafenhausen||52157,34643
+breitenworbis||52897,33295
+reichenschwand||53159,34124
+ockenheim||52214,33939
+mainbernheim||52839,34040
+edesheim||52260,34230
+lauterecken||52109,34065
+zeilarn||53567,34637
+borssum||52940,33000
+parkstein||53352,34031
+jerichow||53340,32804
+bad eilsen||52527,32922
+rhaunen||52039,33973
+gebesee||53037,33427
+hohenthurm||53360,33248
+wang||53316,34555
+bad brambach||53421,33821
+zeiskam||52291,34243
+rogatz||53269,32888
+prisdorf||52708,32257
+unterreichenbach||52419,34416
+timmerlah||52903,32923
+eilsleben||53114,32965
+sauensiek||52667,32397
+pastetten||53318,34679
+hermaringen||52850,34513
+painten||53283,34343
+weidenbach||52957,34258
+stamsried||53481,34229
+zell im fichtelgebirge||53284,33856
+wiedemar||53389,33271
+puschendorf||53009,34119
+nordendorf||53009,34513
+kirchweidach||53513,34726
+grosskugel||53374,33293
+kerzenheim||52239,34097
+wanderup||52593,31783
+pemfling||53505,34229
+gruibingen||52679,34513
+gornsdorf||53579,33610
+wasserliesch||51817,34041
+hohnhorst||52603,32864
+selmsdorf||53017,32164
+opfenbach||52731,34913
+puderbach||52116,33654
+wiehe||53170,33360
+deinste||52623,32329
+kiebitzreihe||52671,32210
+hohenkammer||53201,34585
+benneckenstein||52977,33181
+geschwenda||53007,33596
+windischleuba||53464,33471
+eisenbach||52297,34778
+niederwinkling||53556,34392
+dobel||52361,34427
+querumer forst||52934,32894
+bockenheim||52274,34084
+beuern||52450,33642
+bendestorf||52767,32420
+wohltorf||52856,32335
+obercunnersdorf||53767,33514
+banzkow||53201,32331
+holtland||52106,32444
+aach||52459,34827
+wees||52644,31723
+teuschnitz||53162,33742
+friedenweiler||52293,34796
+bollschweil||52164,34794
+arberg||52949,34281
+niederbiel||52333,33673
+ducherow||53828,32219
+weichering||53145,34462
+suderlugum||52475,31691
+panschwitz kuckau||53944,33374
+mehring||53551,34685
+leinzell||52744,34406
+heidgraben||52689,32246
+dettingen||52700,34652
+bernbeuren||52994,34870
+adelsried||52977,34584
+danndorf||53031,32839
+kirchensittenbach||53173,34105
+eitting||53303,34612
+bucken||52537,32677
+geiersthal||53606,34323
+weddingstedt||52525,31997
+sayda||53728,33605
+kurort gohrisch||53919,33516
+aholming||53586,34454
+nachterstedt||53149,33121
+zeitlofs||52687,33801
+katzenelnbogen||52215,33799
+mohlau||53431,33152
+hayingen||52633,34647
+brokstedt||52727,32116
+wechselburg||53549,33477
+sosa||53514,33698
+leezen||53194,32267
+heede||52027,32579
+sillenstede||52218,32308
+heimbuchenthal||52582,33962
+rotgesbuttel||52926,32843
+lobnitz||53462,33215
+todtmoos||52223,34869
+heltersberg||52144,34208
+silberstedt||52606,31862
+langfurth||52904,34299
+viernau||52933,33626
+halbe||53806,32979
+hilgermissen||52546,32644
+simmersfeld||52366,34504
+katzhutte||53070,33675
+wietzen||52523,32706
+wachenroth||52976,34021
+kordel||51843,33986
+gross koris||53794,32957
+ilmmunster||53194,34560
+insheim||52263,34275
+gutach||52281,34658
+rieschweiler muhlbach||52083,34243
+furstenhausen||51908,34240
+wiesensteig||52674,34527
+neukalen||53553,32192
+muldenstein||53429,33179
+gomadingen||52609,34595
+eimeldingen||52111,34913
+willmering||53519,34236
+laar||52293,32870
+hessigheim||52552,34345
+hehlen||52631,33037
+wasbek||52749,32073
+rottenacker||52692,34664
+fremdingen||52905,34354
+bad bibra||53218,33386
+ruhmannsfelden||53607,34349
+grossenbrode||53079,31926
+dohma||53870,33515
+waldthurn||53425,34056
+rosshaupten||52908,34582
+bartholoma||52774,34446
+wefensleben||53100,32949
+oberpframmern||53281,34752
+hespe||52530,32882
+obertrubach||53153,34044
+saffig||52060,33748
+wilburgstetten||52888,34332
+sperenberg||53713,32968
+osternienburg||53341,33124
+lottstetten||52380,34913
+spiegelberg||52623,34325
+kirchdorf im wald||53685,34380
+deutzen||53452,33428
+unterdietfurt||53519,34602
+zachenberg||53611,34356
+raisting||53083,34796
+barendorf||52923,32469
+krombach||52557,33878
+holzmaden||52644,34497
+dittelsheim hessloch||52288,34025
+schafstadt||53270,33309
+westerhausen||53071,33119
+westerstetten||52765,34545
+scheuerfeld||52178,33571
+breitenberg||53831,34467
+ipsheim||52912,34118
+gottfrieding||53482,34495
+presseck||53210,33816
+felde||52759,31966
+grosselfingen||52469,34623
+rosche||52987,32581
+ribbesbuttel||52919,32835
+hohenfels||53291,34256
+muhr am see||52977,34277
+zielitz||53243,32900
+sachsenhagen||52574,32851
+weitersburg||52111,33734
+waidhofen||53149,34521
+waal||52994,34763
+lauenbruck||52657,32483
+ringelai||53742,34421
+lohberg||53640,34268
+itzstedt||52822,32199
+busdorf||52801,32059
+zwiefalten||52628,34664
+dirlewang||52918,34761
+rieneck||52680,33874
+weibersbrunn||52602,33944
+schauenstein||53262,33794
+reichersbeuern||53231,34858
+colmberg||52892,34191
+melsbach||52079,33705
+erkenbrechtsweiler||52620,34529
+dietersheim||52928,34105
+albertstadt||53824,33441
+geiselbach||52555,33861
+filsum||52119,32463
+sipplingen||52527,34846
+iggensbach||53651,34456
+hohenwarth||53593,34257
+altmittweida||53597,33492
+scheden||52704,33278
+lawalde||54056,33441
+pforzen||52948,34790
+meerbeck||52542,32877
+prettin||53590,33184
+neu kaliss||53137,32494
+wulften||52826,33184
+blaibach||53560,34272
+deuerling||53308,34326
+toppenstedt||52810,32453
+kirchgellersen||52861,32467
+gau bickelheim||52228,33986
+rechtsupweg||52037,32327
+schirmitz||53380,34065
+mackenbach||52106,34144
+falkenau||53644,33541
+erfde||52588,31966
+benningen||52838,34775
+thiersheim||53368,33882
+bargstedt||52625,32359
+weisweil||52133,34679
+seelitz||53560,33463
+lindewitt||52556,31775
+kirchheim am ries||52889,34393
+gramzow||53891,32477
+ringsheim||52161,34658
+fichtelberg||53293,33913
+niederschona||53728,33492
+frittlingen||52419,34709
+lewenberg||53169,32275
+egloffstein||53127,34043
+bacharach||52158,33890
+lehesten||53218,33485
+hundsangen||52218,33719
+laussnitz||53856,33367
+durnau||52677,34494
+schonhausen||53344,32768
+nennhausen||53472,32759
+westeregeln||53165,33048
+ammerndorf||53014,34162
+assamstadt||52691,34160
+ebendorf||53215,32948
+kleinrinderfeld||52735,34044
+albertshofen||52824,34015
+grossorner||53192,33204
+neuhof an der zenn||52957,34148
+illschwang||53245,34151
+raddestorf||52491,32827
+hohenaspe||52647,32113
+grossrudestedt||53083,33437
+walderbach||53440,34264
+gittelde||52830,33122
+bahrdorf||53056,32857
+sandersleben||53213,33177
+samtens||53693,31940
+lorzweiler||52304,33958
+bischofferode||52901,33257
+zuzenhausen||52451,34216
+grosskorbetha||53342,33363
+weissbach||52665,34216
+penkun||53954,32438
+laussig||53508,33235
+jatznick||53872,32306
+neuhausel||52142,33748
+huffenhardt||52523,34218
+mitterskirchen||53537,34616
+oberleichtersbach||52722,33792
+nordhalben||53197,33752
+wessobrunn||53062,34814
+beltheim||52073,33869
+elsendorf||53281,34466
+bischofsgrun||53278,33892
+miehlen||52176,33817
+deiningen||52935,34399
+niepars||53590,31959
+niederkirchen||52139,34094
+munsterhausen||52904,34632
+landscheid||51880,33922
+remlingen||52965,32980
+adelberg||52667,34443
+borstel hohenraden||52727,32257
+karsdorf||53238,33358
+handorf||52874,32417
+niedernwohren||52541,32872
+neusorg||53324,33943
+grunendeich||52670,32311
+wolfstein||52112,34093
+lampertswalde||53799,33340
+hettingen||52564,34672
+arnschwang||53560,34225
+kotzschau||53370,33339
+altfraunhofen||53380,34574
+spay||52125,33802
+horka||53960,33361
+bordelum||52481,31807
+ottensoos||53150,34125
+diesdorf||53212,32972
+rhumspringe||52861,33219
+obergriesbach||53075,34585
+bonebuttel||52796,32069
+arnbruck||53611,34287
+wettin||53280,33217
+forderstedt||53232,33078
+altenau||52900,33121
+buhlerzell||52756,34341
+polsingen||52975,34376
+saldenburg||53710,34438
+wolpertshausen||52735,34271
+schonthal||53500,34193
+sankt andreasberg||52922,33162
+hackenheim||52194,33990
+kitzen||53395,33380
+teunz||53440,34137
+eichenried||53273,34646
+kirrweiler||52267,34214
+berkenthin||52958,32234
+schwanfeld||52816,33948
+marienhafe||52020,32332
+krun||53133,34966
+pobershau||53672,33636
+kelberg||51922,33788
+janschwalde||54027,33094
+berghulen||52711,34568
+osten||52556,32249
+illmensee||52603,34819
+friedersdorf||53435,33190
+nordrach||52245,34595
+seth||52826,32180
+rieder||53102,33151
+magdala||53180,33519
+harxheim||52296,33955
+egenhausen||52394,34525
+greifenberg||53079,34732
+wremen||52366,32273
+buchholz||52656,32571
+ausleben||53087,32991
+schonfeld||53806,33345
+ofterschwang||52843,34968
+weidenthal||52222,34165
+esselbach||52646,33977
+neinstedt||53080,33144
+gross oesingen||52907,32737
+altendorf||53102,33878
+ammerthal||53267,34155
+velgast||53559,31979
+waldrach||51874,34024
+sulzheim||52870,33936
+lostau||53261,32937
+kummerfeld||52720,32253
+edelsfeld||53249,34097
+aitrang||52926,34837
+simmertal||52090,33997
+egmating||53276,34760
+bichl||53170,34877
+ranis||53214,33627
+oberdischingen||52731,34637
+hetzerath||51894,33965
+helpsen||52532,32891
+katzwinkel||52173,33559
+wirsberg||53224,33869
+igel||51821,34039
+delingsdorf||52847,32249
+piesport||51921,33964
+sickenhausen||52550,34539
+schillig||52228,32248
+fedderwarden||52234,32314
+birgte||52125,32919
+waffenbrunn||53519,34229
+ralingen||51806,33994
+oeversee||52620,31775
+langenstein||53052,33097
+badenhausen||52835,33135
+plaue||53028,33575
+fambach||52880,33595
+bernau||52233,34844
+albshausen||52344,33678
+osloss||52967,32819
+neusitz||52840,34184
+langeoog||52079,32226
+untersteinach||53199,33857
+schmiedefeld am rennsteig||53004,33650
+lubmin||53782,32044
+lehrensteinsfeld||52591,34287
+kindelbruck||53081,33362
+weilersbach||53088,34022
+lohe rickelshof||52520,32019
+mollenhagen||53591,32332
+greffern||52224,34447
+dienheim||52319,33985
+markt bibart||52896,34066
+theissen||53363,33439
+gau bischofsheim||52298,33951
+garz||53709,31957
+rothenbuch||52609,33929
+thal||52887,33514
+parsau||53025,32789
+teising||53503,34667
+prohn||53618,31933
+hangard||52003,34180
+pornbach||53185,34504
+wulsbuttel||52407,32428
+widdern||52617,34207
+dormitz||53088,34088
+straussfurt||53051,33404
+thuine||52079,32805
+glaubitz||53716,33334
+walpertskirchen||53326,34654
+pirk||53380,34072
+neufra||52632,34708
+jacobsdorf||53986,32881
+siek||52861,32281
+gross kummerfeld||52801,32085
+stodtlen||52861,34342
+aham||53378,34616
+waldbreitbach||52060,33675
+viol||52551,31839
+remse||53491,33544
+otzing||53558,34443
+wonfurt||52907,33907
+obhausen||53237,33304
+breitenbach||52717,33497
+hoingen||52478,33601
+spardorf||53071,34083
+kell||51896,34072
+hadmersleben||53140,33035
+windesheim||52171,33958
+leezdorf||52028,32320
+gablenz||54074,33241
+altleiningen||52243,34126
+muhltroff||53313,33680
+mahring||53479,33953
+wasbuttel||52943,32844
+boos||52832,34730
+lautenbach||52230,34560
+eydelstedt||52374,32717
+raubach||52118,33665
+horgertshausen||53296,34532
+neidlingen||52657,34520
+beetzendorf||53080,32712
+nagel||53310,33922
+chostlarn||53645,34607
+birenbach||52684,34449
+samswegen||53212,32914
+motten||52715,33743
+pinzberg||53084,34048
+donnersdorf||52894,33929
+bad sulze||53517,32056
+taching am see||53536,34778
+hettenshausen||53194,34553
+harbke||53068,32946
+sunching||53431,34394
+aidhausen||52898,33850
+midlum||52394,32235
+hassel||52453,32715
+unnau||52197,33632
+kaltenengers||52097,33734
+rimschweiler||52049,34249
+appel||52707,32394
+usedom||53868,32167
+albersweiler||52231,34249
+kuhardt||52310,34280
+grunbach||53434,33719
+reichartshausen||52485,34191
+henfenfeld||53164,34130
+heuchlingen||52762,34405
+munsterdorf||52650,32154
+rhinow||53428,32690
+korner||52941,33375
+gutenzell hurbel||52773,34713
+nittel||51792,34065
+lonnerstadt||52991,34044
+langenbogen||53272,33263
+narsdorf||53532,33470
+bromskirchen||52396,33436
+markersbach||53573,33682
+ahlsdorf||53185,33236
+leiferde||52919,32939
+dorfprozelten||52606,34009
+gusterath||51866,34044
+balge||52546,32706
+horhausen||52092,33659
+droyssig||53341,33459
+dernau||51958,33683
+lichte||53106,33690
+kurort jonsdorf||54086,33541
+welsleben||53233,33030
+walschleben||53037,33448
+sachsenhausen||52503,33370
+kempenich||51977,33732
+breitnau||52245,34789
+pullenreuth||53333,33943
+rauen||53897,32881
+kirchberg an der iller||52801,34706
+immenreuth||53296,33958
+elkenroth||52190,33595
+radbruch||52856,32428
+probsteierhagen||52858,31937
+kaltennordheim||52822,33642
+singhofen||52176,33796
+niederalteich||53618,34441
+erlbach||53435,33777
+leutesdorf||52051,33719
+weinsheim||52157,33986
+werben||53940,33114
+tremsbuttel||52864,32229
+offstein||52288,34084
+bernitt||53302,32153
+rittersgrun||53554,33706
+kissenbruck||52942,32982
+romhild||52927,33742
+uettingen||52703,34003
+pettstadt||53036,33988
+jembke||52991,32805
+ebergotzen||52807,33224
+schmalfeld||52769,32163
+ering||53653,34637
+blankenfelde||53720,32750
+teupitz||53783,32973
+schonborn||53747,33211
+leimbach||52833,33559
+bischbrunn||52636,33970
+altewiek||52925,32913
+wulknitz||53722,33315
+bechtheim||52303,34032
+zandt||53537,34279
+rudnitz||53785,32703
+alt duvenstedt||52681,31934
+eschach||52742,34389
+arzbach||52153,33750
+nellingen||52720,34535
+kroslin||53820,32053
+sankt martin||52251,34215
+lamerdingen||52983,34723
+merklingen||52710,34548
+adelmannsfelden||52779,34361
+grosssolt||52644,31775
+gebhardshain||52171,33588
+tannhausen||52878,34351
+ruppertshofen||52726,34392
+maitenbeth||53359,34699
+gelting||52750,31750
+feldberg||52123,34855
+eckartsberga||53211,33423
+gerzen||53452,34550
+ramsen||52226,34114
+wansleben||53264,33274
+pratau||53512,33103
+immelborn||52855,33569
+blekendorf||52961,31974
+supplingen||53029,32928
+bramstedt||52414,32406
+stotten am auerberg||52969,34870
+himbergen||52980,32532
+schondra||52740,33798
+marktschellenberg||53623,34887
+schleching||53443,34877
+oerel||52514,32351
+gerswalde||53819,32497
+elbe||52856,32994
+zscherndorf||53408,33206
+wolfertschwenden||52852,34806
+hennstedt||52546,31974
+hagelstadt||53394,34385
+sankt margen||52248,34758
+kleinkahl||52574,33864
+stottwang||52977,34810
+hafenlohr||52667,33971
+ditfurt||53111,33107
+wacken||52604,32098
+karsbach||52718,33897
+steinweiler||52261,34291
+althegnenberg||53074,34664
+steina||53903,33389
+rettenbach||53458,34314
+rattenberg||53541,34306
+gross lindow||54037,32926
+hohetor||52920,32913
+lunne||52063,32837
+mainstockheim||52819,34013
+hohendodeleben||53196,32984
+brennberg||53444,34314
+rasdorf||52750,33602
+nauendorf||53301,33210
+obernheim kirchenarnbach||52106,34193
+obernbreit||52823,34061
+sallgast||53847,33216
+wallertheim||52236,33985
+hainewalde||54084,33517
+gebsattel||52833,34193
+westendorf||52977,34789
+schiltberg||53125,34568
+eisdorf am harz||52827,33139
+monzingen||52109,34002
+bei der hohne||52531,32337
+schenkenzell||52326,34632
+patersdorf||53606,34335
+eppishausen||52921,34692
+voltlage||52153,32835
+munningen||52944,34377
+itterbeck||51890,32802
+borkheide||53569,32934
+altenriet||52562,34515
+rullstorf||52925,32443
+fuchsstadt||52759,33868
+solnhofen||53054,34386
+langenburg||52738,34234
+bortlingen||52676,34446
+alsenz||52171,34037
+ebersbach musbach||52662,34775
+milmersdorf||53789,32523
+berthelsdorf||53951,33457
+woringen||52833,34796
+blankenrath||52028,33898
+gross rosenburg||53303,33069
+vorra||53193,34105
+trunkelsberg||52838,34761
+konzell||53531,34312
+nienhagen||53382,32038
+sandstedt||52367,32408
+ponitz||53451,33541
+hartenholm||52794,32156
+bienrode||52924,32886
+schongeising||53112,34703
+ramsau||53397,34690
+michelsneukirchen||53487,34290
+neidenstein||52468,34208
+jersbek||52838,32234
+marktzeuln||53102,33842
+dorfchemnitz||53566,33626
+sparneck||53290,33844
+moisburg||52694,32387
+niederlauer||52827,33787
+laufdorf||52350,33690
+junkerath||51828,33765
+quarnbek||52773,31950
+ottersheim||52287,34261
+himmelstadt||52723,33947
+schonau berzdorf||54134,33449
+scheuring||53027,34692
+reut||53645,34514
+kollmar||52633,32236
+vagen||53301,34814
+breitenfelde||52954,32294
+eggermuhlen||52171,32774
+bad suderode||53088,33151
+rehden||52356,32754
+grossbardau||53527,33387
+dittenheim||52998,34319
+crostau||54016,33440
+wetschen||52347,32753
+dotternhausen||52442,34666
+rothenbach||52771,34917
+rammelsbach||52068,34112
+meudt||52193,33698
+barum||52889,32413
+marktsteft||52816,34045
+ihlienworth||52477,32234
+thalfang||51944,34022
+reessum||52560,32514
+horrenberg||52439,34223
+hohenleuben||53348,33605
+train||53287,34455
+hergisdorf||53190,33241
+zaisenhausen||52448,34297
+odernheim||52140,34016
+melsdorf||52787,31958
+werda||53418,33724
+gelbensande||53417,32012
+fuchsmuhl||53374,33948
+eggingen||52333,34886
+rechtmehring||53380,34713
+rottenbuch||53046,34872
+vachendorf||53502,34827
+konigsfeld||53542,33448
+ahausen||52588,32544
+bruchweiler barenbach||52167,34293
+aufhausen||53412,34396
+hattert||52157,33624
+flechtingen||53123,32882
+elsdorf westermuhlen||52644,31982
+wildenhain||53744,33342
+hofstetten||53048,34758
+koserow||53889,32084
+gross bornecke||53186,33083
+adenbuttel||52903,32859
+kettenkamp||52176,32767
+untermerzbach||53016,33859
+norddeich||51989,32290
+bach||53440,34172
+heimertingen||52819,34748
+martinshohe||52079,34186
+hedersleben||53125,33095
+wolpinghausen||52565,32843
+syrau||53355,33678
+franzburg||53578,32021
+arneburg||53335,32724
+niedercunnersdorf||54072,33454
+kettershausen||52852,34685
+langenneufnach||52944,34650
+juist||51943,32260
+fleckeby||52694,31878
+nieder grundau||52530,33823
+leese||52532,32805
+kramerhof||53626,31940
+flossenburg||53431,34029
+borgerende rethwisch||53313,32041
+haseldorf||52664,32279
+damp||52783,31830
+witzmannsberg||53748,34502
+calvorde||53137,32852
+volkenrode||52900,32894
+vockerode||53431,33100
+holleben||53305,33282
+haverlah||52824,33001
+berstadt||52463,33730
+stossdorf||52014,33574
+feilbingert||52167,34015
+stiefenhofen||52779,34930
+hermersberg||52120,34208
+bidingen||52980,34832
+saarholzbach||51835,34123
+kronburg||52821,34801
+guttau||54045,33363
+oelixdorf||52657,32142
+aholfing||53463,34366
+spechbach||52468,34195
+kirchheim an der weinstrasse||52272,34114
+stadt wehlen||53897,33496
+ohmden||52646,34492
+bayerbach||53416,34467
+wistedt||52690,32452
+ornbau||52961,34267
+ostseebad prerow||53494,31897
+marienwerder||53778,32648
+dollern||52653,32327
+katzweiler||52139,34129
+hinterweidenthal||52153,34257
+hofen an der enz||52384,34427
+hohenburg||53278,34217
+heiligenstedten||52632,32140
+vinningen||52098,34276
+hergensweiler||52718,34920
+innernzell||53688,34405
+westheim||52312,34238
+oberdachstetten||52898,34165
+blankensee||53686,32388
+schlat||52696,34489
+rollbach||52568,34012
+petersdorf||53065,34546
+konitz||53191,33632
+wilstedt||52527,32485
+berlstedt||53123,33451
+hornbach||52047,34263
+albisheim||52248,34065
+zweiflingen||52644,34233
+wandersleben||53014,33522
+hornhausen||53103,33011
+atting||53469,34387
+stedesdorf||52130,32281
+schellhorn||52859,31999
+neupotz||52311,34292
+drakenburg||52559,32719
+wiesenthau||53093,34038
+durrlauingen||52897,34567
+westergellersen||52847,32467
+ruderatshofen||52940,34837
+estorf||52539,32764
+eresing||53062,34725
+alerheim||52949,34406
+beesten||52083,32835
+altenahr||51942,33690
+pinnow||53207,32296
+triebel||53367,33753
+trebgast||53208,33886
+breese||53278,32575
+tettenweis||53686,34577
+stadtprozelten||52614,34007
+quitzdorf||54102,33352
+hochstadt am main||53103,33850
+oberroblingen||53141,33284
+schaalby||52676,31847
+hemdingen||52731,32218
+stutzerbach||53019,33639
+muhlenbach||52255,34657
+fahrenkrug||52847,32132
+bobbau||53409,33172
+zinna||53598,33226
+attenweiler||52694,34706
+zernien||53023,32544
+kodnitz||53204,33871
+durbheim||52443,34738
+bobing||53052,34863
+ellenberg||52838,34335
+blindheim||52950,34498
+friesenhagen||52169,33520
+ostseebad dierhagen||53433,31969
+kleinlangheim||52857,34013
+schuntersdlg west||52928,32898
+pronstorf||52907,32132
+oberstreu||52858,33739
+bliedersdorf||52657,32351
+pretzsch||53557,33160
+hollstadt||52861,33763
+marktbergel||52879,34154
+elsnig||53591,33207
+heemsen||52574,32713
+ehrenburg||52417,32690
+burggen||53005,34854
+nortmoor||52103,32461
+sennewitz||53320,33237
+grossensee||52872,32290
+gerolsheim||52296,34109
+emtinghausen||52491,32606
+zerf||51856,34087
+stulln||53370,34165
+haselbach||53719,34492
+blankenbach||52565,33886
+obersussbach||53319,34504
+framersheim||52271,34019
+worlitz||53450,33103
+kroppenstedt||53141,33058
+finningen||52916,34488
+rottingen||52770,34125
+bergwitz||53497,33124
+siegelsbach||52525,34228
+aiglsbach||53252,34472
+deilingen||52440,34689
+ronsberg||52893,34805
+pouch||53445,33201
+krummennaab||53361,33986
+banteln||52708,33001
+unterreit||53426,34713
+rodleben||53389,33078
+jugenheim||52246,33960
+niederfullbach||53053,33819
+fischbach||52142,34305
+etzenricht||53361,34072
+albig||52256,34012
+gundersheim||52278,34045
+gudow||52992,32317
+puchersreuth||53398,34022
+krauthausen||52852,33470
+ahnsbeck||52857,32754
+sommerhausen||52785,34042
+saulgrub||53062,34899
+alpenrod||52185,33639
+schlaitdorf||52562,34509
+huisheim||52973,34416
+wolfis||52994,33562
+reichling||53036,34793
+reichertsheim||53412,34678
+enkirch||51981,33921
+hamburg altstadt||52778,32320
+marktschorgast||53237,33873
+dombuhl||52857,34235
+schobull||52502,31866
+mertesdorf||51870,34013
+burglauer||52828,33795
+nubbel||52671,31982
+osann monzel||51931,33950
+sieverstedt||52630,31803
+oberweissbach||53096,33661
+brackel||52791,32436
+monchenholzhausen||53097,33492
+lunden||52507,31951
+steinkirchen||52670,32312
+niederklein||52499,33568
+frankleben||53314,33340
+erlenmoos||52771,34734
+seeburg||52819,33226
+hammerbrook||52786,32322
+oberottmarshausen||53016,34663
+hochstetten dhaun||52083,34001
+eschenlohe||53342,34754
+buchenbeuren||52022,33949
+hormersdorf||53578,33621
+hohnstedt||53261,33255
+argenthal||52111,33929
+postau||53426,34490
+niederelbert||52169,33738
+marnheim||52233,34073
+crawinkel||52995,33573
+artlenburg||52913,32403
+ziltendorf||54062,32938
+fischerbach||52253,34642
+lieberose||53972,33038
+rentweinsdorf||53000,33887
+minfeld||52263,34312
+aub||52796,34107
+trogen||53319,33755
+groden||53769,33300
+luisenthal||51917,34236
+niederwangen||52722,34897
+volkenschwand||53301,34511
+langsur||51805,34033
+wattenheim||52239,34120
+kamp bornhofen||52118,33818
+euerdorf||52784,33850
+tschernitz||54060,33219
+mittelstetten||53083,34657
+oberbergkirchen||53440,34637
+neckarzimmern||52537,34207
+bosdorf||52914,32042
+greussenheim||52713,33994
+lutzow||53104,32271
+clausen||52133,34232
+ummern||52898,32763
+schonecken||51797,33846
+volpke||53083,32969
+retzstadt||52745,33952
+letzlingen||53190,32829
+grafenwiesen||53579,34257
+bobrach||53579,34370
+wippra||53132,33223
+cornberg||52739,33459
+sandesneben||52917,32257
+hahnheim||52288,33975
+buchdorf||53009,34434
+rastow||53175,32363
+klietz||53352,32728
+kurort oybin||54095,33548
+offenhausen||53170,34151
+pittenhart||53442,34771
+gerdau||52894,32591
+zscherben||53325,33329
+bevenrode||52938,32877
+marloffstein||53073,34079
+seggebruch||52526,32895
+brunnen||53048,34666
+wilsum||51903,32789
+pfarrweisach||52981,33850
+neutrebbin||53952,32729
+altenthann||53417,34300
+wipperdorf||52957,33276
+brande hornerkirchen||52699,32179
+duggendorf||53310,34293
+weitenhagen||53725,32083
+oberhof||52980,33608
+neues hochschulviertel||52929,32904
+staudernheim||52136,34011
+panker||52935,31950
+hiltpoltstein||53145,34061
+bayrischzell||53337,34896
+stadtkyll||51815,33763
+obermeitingen||53002,34700
+merkenbach||52304,33629
+ennetach||52589,34740
+oberrotweil||52121,34724
+rottleberode||53041,33249
+haunsheim||52882,34511
+wendisch evern||52907,32475
+freckenfeld||52254,34315
+brey||52118,33796
+vestenbergsgreuth||52959,34049
+sudergellersen||52861,32475
+saal an der saale||52877,33777
+dachwig||53015,33443
+zappendorf||53276,33251
+willanzheim||52842,34052
+schornsheim||52271,33981
+lalling||53650,34408
+mehltheuer||53344,33677
+birlenbach||52223,33759
+neukamperfehn||52101,32419
+wain||52784,34683
+stapelfeld||52838,32296
+beesenlaublingen||53249,33161
+atzendorf||53222,33068
+weibern||51985,33737
+gross kiesow||53744,32102
+altenmedingen||52945,32515
+erlabrunn||52734,33975
+laugna||52972,34539
+wulfsen||52819,32436
+westensee||52749,31978
+maierhofen||52792,34906
+hurlach||53003,34712
+pfronstetten||52600,34646
+partenheim||52245,33965
+kasseedorf||52977,32029
+serrig||51826,34097
+wulkenzin||53658,32322
+dattenberg||52026,33674
+altrich||51920,33933
+kullstedt||52856,33356
+hemslingen||52667,32537
+zarpen||52921,32171
+vrees||52157,32629
+urbach uberdorf||52107,33672
+oberstadion||52692,34684
+kromsdorf||53157,33478
+heessen||52527,32927
+siersleben||53206,33209
+schermen||53282,32927
+limbach||53403,33661
+mitteleschenbach||52999,34252
+ahlden||52653,32686
+neualbenreuth||53457,33923
+nonnenhorn||52670,34938
+lubstorf||53171,32237
+deensen||52665,33094
+spornitz||53255,32386
+neuborger||52069,32594
+heinbockel||52591,32308
+sankt englmar||53563,34341
+adelshofen||53088,34685
+hohenberg an der eger||53394,33873
+esthal||52218,34179
+oberreute||52762,34942
+monchsroth||52877,34334
+barkelsby||52731,31870
+schwenningen||52500,34720
+oppin||53342,33233
+juchsen||52917,33706
+hassbergen||52565,32698
+rantrum||52536,31899
+pracht||52125,33583
+grabenstetten||52628,34543
+etzelwang||53218,34118
+tauscha||53833,33360
+winterhausen||52782,34041
+bergen an der dumme||53043,32625
+albaching||53364,34716
+selzen||52293,33975
+drubeck||52977,33095
+achtrup||52508,31731
+obernheim||52461,34694
+gingst||53683,31891
+furfeld||52192,34010
+beckedorf||52588,32873
+strande||52824,31902
+otterwisch||53505,33389
+bollendorf||51766,33978
+hohenwarsleben||53194,32951
+frose||53161,33123
+elstertrebnitz||53398,33411
+tirpersdorf||53403,33726
+emkendorf||52736,31982
+dexheim||52310,33980
+neuerburg||51930,33914
+wolmirsleben||53190,33054
+priesendorf||52976,33954
+kleinsendelbach||53099,34089
+zwota||53451,33762
+leissling||53308,33397
+hiltenfingen||52977,34695
+gremsdorf||53009,34046
+werftpfuhl||53832,32731
+grosshennersdorf||54108,33484
+basdahl||52500,32369
+wewelsfleth||52611,32179
+schneizlreuth||53556,34893
+oberlichtenau||53886,33381
+thune||52920,32881
+tannesberg||53424,34116
+tannenbergsthal||53460,33725
+stralendorf||53140,32308
+soderstorf||52819,32509
+rodelsee||52845,34032
+grosslangheim||52845,34020
+neu darchau||53024,32469
+breiholz||52645,32011
+mertloch||52030,33798
+bell||52009,33748
+sustedt||52478,32639
+paunzhausen||53212,34563
+deisenhausen||52869,34655
+krummesse||52958,32210
+kayna||53399,33480
+pfakofen||53397,34402
+bullay||51983,33891
+eppenbrunn||52102,34293
+sonnen||53810,34476
+poxdorf||53089,33942
+hahnichen||54128,33316
+dranske||53675,31808
+steeden||52258,33734
+riestedt||53156,33258
+gorzke||53438,32954
+bottingen||52444,34720
+lauenhagen||52557,32870
+niedermohr||52075,34147
+friesenried||52926,34813
+rammenau||53926,33411
+gunzach||52899,34834
+wiemersdorf||52751,32128
+schopp||52134,34193
+langeneichstadt||53262,33325
+trossin||53560,33204
+lof||52065,33813
+geusa||53318,33328
+queis||53371,33266
+maring noviand||51944,33943
+ascha||53509,34342
+ruhme lincolnsdlg||52922,32892
+untrasried||52884,34831
+dedelstorf||52917,32713
+treia||52588,31870
+kleinschmalkalden||52910,33567
+merxheim||52100,34004
+grossbodungen||52911,33267
+daisendorf||52574,34880
+bennstedt||53285,33264
+seelingstadt||53401,33578
+ostenfeld||52565,31888
+hohenfurch||53028,34824
+freudenburg||51815,34111
+sankt goarshausen||52143,33846
+klitten||54057,33322
+wasserleben||52988,33067
+leubnitz||53432,33600
+teugn||53337,34387
+georgenberg||53450,34042
+wolfsegg||53327,34297
+gielow||53540,32251
+sukow||53212,32322
+crinitz||53824,33151
+apfelstadt||53025,33521
+stubenberg||53634,34630
+langballig||52676,31726
+gundremmingen||52889,34553
+gremersdorf||53037,31950
+eisenburg||52836,34756
+wieda||52941,33196
+martinhagen||52579,33351
+ladelund||52506,31707
+jagsthausen||52630,34210
+hilbersdorf||53597,33542
+wincheringen||51785,34083
+friedelsheim||52284,34152
+adelzhausen||53094,34613
+monchsdeggingen||52939,34437
+schwarzhofen||53429,34182
+langenmosen||53115,34508
+weissenborn luderode||52894,33242
+tulau||53022,32770
+schaufling||53630,34406
+rummingen||52123,34910
+kadenbach||52148,33748
+schwaforden||52453,32696
+pechbrunn||53380,33929
+gillenfeld||51918,33859
+niemberg||53359,33233
+klein ronnau||52866,32124
+kirchworbis||52888,33295
+langenorla||53217,33592
+dersum||52021,32593
+sierksdorf||52991,32077
+rohrenfels||53099,34475
+kessin||53697,32236
+bechtolsheim||52276,33999
+schnega||53026,32625
+haidmuhle||53827,34416
+kottgeisering||53093,34713
+uchtspringe||53222,32786
+plotzkau||53245,33144
+olper||52916,32902
+hainsfarth||52951,34360
+freienwill||52637,31761
+destedt||52975,32924
+weisskeissel||54088,33259
+oberschweinbach||53099,34662
+jesenwang||53093,34692
+burgpreppach||52958,33853
+teicha||53321,33230
+baalberge||53277,33137
+ayl||51819,34072
+schonstedt||52938,33425
+gonnheim||52289,34152
+hohenwarthe||53254,32928
+reichenbach steegen||52097,34129
+winklarn||53467,34161
+busingen||52413,34887
+seulingen||52823,33237
+lehmkuhlen||52880,31998
+grafenhain||52972,33559
+dellfeld||52076,34243
+schweigen rechtenbach||52210,34320
+schirnding||53397,33879
+gammelsdorf||53319,34532
+lehmen||52069,33792
+wulfershausen||52872,33771
+jungingen||52511,34625
+ermlitz||53378,33304
+drangstedt||52432,32290
+muhlanger||53542,33099
+wendisch rietz||53891,32934
+kluse||52039,32605
+nennslingen||53092,34322
+burgwindheim||52943,33989
+niederdorla||52902,33407
+munchsteinach||52943,34070
+lutzerath||51946,33860
+waabs||52773,31854
+roigheim||52594,34187
+niederneisen||52236,33770
+lassan||53848,32132
+leiwen||51912,33994
+dennheritz||53463,33560
+bosenbrunn||53361,33742
+schlossvippach||53096,33431
+salgen||52911,34707
+niederbreitbach||52061,33684
+grafendorf||52706,33861
+garstedt||52823,32443
+seibersbach||52144,33929
+finsterbergen||52941,33551
+abtsdorf||53535,33081
+weyerbusch||52097,33602
+uichteritz||53312,33386
+eddelak||52542,32132
+aislingen||52905,34550
+obersochering||53116,34872
+mehrstetten||52657,34605
+langenhahn||52199,33661
+wendelsheim||52222,34015
+thur||52021,33760
+sterup||52704,31762
+ruppertsweiler||52136,34259
+kusten||53073,32585
+hilgert||52135,33716
+motzing||53437,34387
+witzhave||52870,32312
+wallgau||53134,34961
+sielenbach||53102,34595
+borgstedt||52697,31950
+wiesthal||52620,33900
+wackerow||53606,32260
+stornstein||53390,34030
+steinbergkirche||52711,31748
+kirchlauter||52977,33895
+ernsgaden||53218,34455
+bollingstedt||52616,31826
+gossersweiler stein||52204,34279
+wort||52853,34329
+todtenweis||53036,34546
+otter||52706,32464
+sankt leonhard am wonneberg||53533,34797
+pfofeld||53010,34297
+grossenstein||53389,33522
+missen wilhams||52810,34927
+norheim||52171,33996
+buttlar||52765,33584
+hirschfeld||53782,33308
+unterammergau||53063,34920
+rummelsheim||52183,33943
+kottweiler schwanden||52093,34137
+heiligenroth||52185,33719
+emersacker||52965,34557
+weissandt golzau||53354,33180
+weiltingen||52903,34326
+veckenstedt||52981,33076
+sohland am rotstein||54107,33426
+sommerach||52836,33988
+rothenstein||53222,33544
+eldena||53172,32468
+borkwalde||53565,32918
+tucheim||53385,32901
+nohra||53128,33495
+waake||52794,33231
+richtenberg||53582,32013
+inning am holz||53354,34617
+kleinaitingen||53019,34671
+malliss||53146,32477
+borstel||52491,32727
+gammelshausen||52681,34494
+oberschwarzach||52892,33975
+dibbesdorf||52945,32895
+grattersdorf||53654,34425
+geslau||52865,34186
+dahlenwarsleben||53205,32943
+wittnau||52171,34782
+nottensdorf||52667,32351
+ebertsheim||52252,34100
+breitbrunn||53376,34744
+aussernzell||53667,34459
+evessen||52975,32946
+zurow||53226,32172
+niederschonenfeld||53037,34462
+dummer||53112,32307
+dabel||53306,32268
+trinwillershagen||53506,31989
+lubow||53201,32178
+busenberg||52175,34287
+nahrendorf||53004,32495
+wechingen||52948,34388
+ruppertsberg||52277,34172
+fraueneuharting||53347,34745
+borne||53211,33055
+mielkendorf||52792,31974
+hasloch||52637,34004
+bubesheim||52847,34581
+rattiszell||53516,34331
+perkam||53455,34403
+kunreuth||53203,33813
+buttelstedt||53151,33444
+wimmelburg||53196,33247
+hohenpolding||53370,34602
+aufsess||53119,33965
+mehlmeisel||53295,33926
+grossweil||53139,34896
+golzow||53500,32907
+malborn||51940,34037
+trabitz||53306,34001
+kasbach ohlenberg||52019,33661
+kirchenpingarten||53273,33943
+karbach||52677,33972
+weselberg||52113,34199
+klotten||52000,33842
+stockse||52595,32740
+huttisheim||52762,34645
+gross ammensleben||53201,32926
+britten||51855,34121
+uxheim||51875,33763
+wesseln||52521,32009
+schwarza||53146,33542
+kongernheim||52291,33981
+steinhorst||52889,32721
+mariaposching||53556,34413
+polzig||53389,33500
+hammerbrucke||53449,33726
+brockel||52644,32529
+gutenstetten||52954,34079
+appenheim||52231,33945
+grossniedesheim||52309,34097
+wittmar||52956,32973
+niederwerth||52116,33741
+kellmunz||52813,34711
+lachen||52844,34784
+weng||53436,34486
+gartow||53184,32564
+wallerfing||53578,34476
+stapelburg||52962,33076
+apollensdorf||53486,33087
+mehren||51912,33835
+lintig||52466,32295
+erbes budesheim||52231,34020
+wittorf||52884,32421
+landsberied||53102,34692
+ahsen oetzen||52522,32594
+grunhainichen||53654,33580
+dollnitz||53341,33297
+wiesenau||54053,32927
+weissdorf||53292,33835
+stallwang||53398,34528
+marktoffingen||52909,34374
+leupoldsgrun||53278,33784
+horstedt||52565,32490
+kakenstorf||52712,32435
+angern||53259,32873
+gosswitz||53188,33638
+wiedergeltingen||52965,34745
+niederdorf||53552,33598
+grossschweidnitz||54067,33447
+viereck||53900,32320
+lengenwang||52944,34886
+stadensen||52932,32632
+ebnath||53315,33936
+seybothenreuth||53251,33960
+meuselbach||53081,33666
+funfstetten||52990,34413
+wusterhusen||53782,32055
+unteregg||52907,34775
+markt berolzheim||53012,34338
+thungen||52739,33940
+greiling||53227,34858
+beiersdorf||54038,33445
+varrel||52426,32749
+trebitz||53311,33217
+schonbach||54046,33448
+meddersheim||52116,34011
+herschweiler pettersheim||52042,34137
+schwabstedt||52552,31920
+mickhausen||52956,34661
+liebstadt||53849,33538
+stetten||52901,34752
+osterfeld||53314,33442
+pennigsehl||52507,32740
+kropstadt||53540,33048
+grunenbach||52780,34915
+otzingen||52176,33697
+borstendorf||53661,33578
+dungenheim||51990,33802
+effelder||52847,33372
+dettum||52963,32954
+wittenhagen||53631,32021
+sankelmark||52618,31766
+schraplau||53241,33284
+hamberge||52940,32187
+niedermurach||53438,34151
+gstadt am chiemsee||53449,34809
+gross nemerow||53674,32355
+dreis||51894,33940
+buch am buchrain||53332,34672
+eichigt||53380,33763
+wildenberg||53305,34456
+modingen||52898,34493
+dausenau||52157,33770
+friedenfels||53361,33965
+baisweil||52928,34785
+attenhofen||53291,34490
+wurmsham||53426,34616
+osterspai||52115,33809
+ziesendorf||53344,32111
+urspringen||52686,33957
+didderse||52890,32859
+wiltingen||51831,34061
+steimel||52120,33646
+siedenburg||52483,32716
+trautskirchen||52943,34147
+glindenberg||53245,32924
+ramerberg||53374,34754
+reimlingen||52921,34420
+kosel||52710,31868
+irsee||52937,34800
+schwabsoien||53009,34831
+quern||52699,31750
+kuddeworde||52889,32304
+radis||53476,33143
+hagnau||52588,34895
+wallmerod||52208,33705
+niederrieden||52829,34738
+hausern||52269,34865
+dobien||53503,33074
+bausendorf||51944,33907
+trulben||52095,34283
+reinstorf||52937,32467
+absberg||53023,34281
+wohrden||52500,32029
+kretzschau||53352,33456
+klausen||51912,33958
+seebergen||53000,33513
+schillingen||51884,34072
+ossmanstedt||53174,33470
+klettbach||53097,33515
+kirchwalsede||52611,32567
+bensdorf||53426,32843
+niedertaufkirchen||53486,34623
+moosach||53299,34748
+helgoland||52191,32022
+kolbingen||52469,34740
+fachbach||52134,33770
+gondershausen||52083,33850
+marktgraitz||53110,33835
+holtsee||52736,31918
+erxleben||53123,32933
+wellen||53178,32966
+kalkhorst||53068,32122
+udenheim||52270,33973
+paulinenaue||53531,32724
+neustadt am main||52658,33945
+padenstedt||52755,32085
+orenhofen||51847,33958
+binswangen||52956,34529
+oppurg||53237,33605
+hauptstuhl||52079,34172
+irrel||51794,33981
+holzdorf||53647,33131
+hennweiler||52065,33994
+anhausen||52097,33697
+unterdiessen||53009,34768
+manderscheid||51892,33873
+gemunden||52077,33960
+stolpe||52838,32045
+schnurpflingen||52776,34648
+sankt gangloff||53304,33542
+gutenbach||52264,34741
+auhagen||52581,32851
+altenburen||52363,33307
+kienberg||53462,34747
+bachingen an der brenz||52865,34533
+gossenheim||52718,33907
+bredenbek||52742,31955
+vaale||52606,32108
+goldbeck||53295,32705
+bayerisch eisenstein||53667,34293
+porschdorf||53924,33503
+niederstriegis||53653,33441
+hundeshagen||52856,33286
+grossgoltern||52639,32881
+untermassfeld||52894,33683
+hamdorf||52644,32001
+pielenhofen||53321,34312
+oberscheinfeld||52898,34040
+hellenhahn schellenberg||52230,33648
+brandshagen||53658,31995
+waldsieversdorf||53908,32785
+schofweg||53675,34410
+sprakensehl||52914,32683
+gommersheim||52296,34219
+georgsdorf||51968,32774
+au||52176,34782
+steinheid||53079,33712
+horselgau||52940,33513
+gronwohld||52891,32277
+cochstedt||53170,33084
+brunn||53387,34242
+binau||52516,34186
+altenbuch||52611,33988
+pretzier||53128,32652
+pfaffen schwabenheim||52208,33979
+gross duben||54046,33226
+offenbach hundheim||52098,34079
+seck||52236,33664
+ifta||52829,33448
+steinsfeld||52838,34165
+radegast||53360,33186
+volkstedt||53210,33228
+rittersdorf||51806,33914
+huffelsheim||52167,33994
+schonberg||52896,32257
+ellerhoop||52714,32237
+selent||52896,31971
+rammingen||52826,34545
+stettfeld||52978,33927
+monzelfeld||51965,33961
+halsenbach||52099,33840
+demen||53268,32282
+altefahr||53646,31952
+butthard||52744,34087
+buhren||52283,32664
+alt lehndorf||52911,32910
+walchum||52023,32609
+tutow||53680,32148
+leuchtenberg||53405,34088
+hirschbach||53204,34108
+eggenthal||52921,34796
+birresborn||51843,33835
+reichardtswerben||53320,33368
+grosskmehlen||53813,33310
+biburg||53294,34431
+ottenstein||52613,33055
+hipstedt||52491,32351
+schochwitz||53265,33242
+kleinmaischeid||52113,33691
+hochheim||52903,33755
+gorzig||53333,33183
+drelsdorf||52512,31820
+unseburg||53198,33062
+klein gusborn||53109,32537
+westerhorn||52689,32176
+sulzfeld am main||52815,34041
+luder||52963,32663
+breitenthal||52861,34662
+wolferode||53198,33253
+weigendorf||53214,34130
+stelzenberg||52149,34182
+holzhausen an der haide||52197,33820
+zusamaltheim||52954,34540
+rumpel||52875,32210
+gulzow||52917,32366
+etzbach||52136,33575
+sulzdorf||52751,34065
+siefersheim||52208,34001
+heustreu||52850,33761
+frankenheim||52797,33678
+beesenstedt||53259,33225
+hetzles||53093,34072
+enzklosterle||52353,34483
+gross miltzow||53776,32326
+malching||53663,34631
+geismar||52824,33375
+tarnow||53338,32212
+villenbach||52949,34549
+tiddische||53000,32797
+tannenberg||53594,33650
+sonneborn||52942,33481
+orlamunde||53200,33577
+konigshain||54130,33397
+kirchhaslach||52864,34699
+grossthiemig||53796,33308
+roskow||53533,32817
+pohla||53561,33692
+obermassfeld grimmenthal||52900,33685
+neuhaus an der oste||52509,32202
+ostseebad gohren||53816,31946
+jerxheim||53027,32995
+egglkofen||53458,34595
+bartenshagen parkentin||53327,32070
+thierstein||53362,33868
+oldenswort||52483,31931
+reuth||53249,33919
+barenburg||52444,32750
+nanzdietschweiler||52069,34151
+hetlingen||52677,32293
+furthen||52130,33573
+arzfeld||51742,33876
+oberotterbach||52214,34312
+mucka||54083,33337
+zussow||53763,32119
+wittelshofen||52911,34316
+tappenbeck||52984,32818
+neustadt vogtland||53426,33714
+bobitz||53155,32200
+tautenhain||53311,33511
+merzalben||52147,34238
+peissen||53266,33147
+wiek||53691,31813
+thomasburg||52963,32467
+palzem||51769,34101
+hottingen||53057,34316
+gorisried||52919,34883
+oberostendorf||52984,34785
+obermarchtal||52659,34665
+klein rogahn||53152,32294
+hornstorf||53203,32151
+carlow||53038,32222
+gotteszell||53602,34356
+ebernhahn||52158,33709
+eppelsheim||52268,34041
+stadelhofen||53110,33913
+munchweiler an der alsenz||52190,34108
+dobbertin||53354,32285
+neuwittenbek||52782,31934
+lobichau||53407,33525
+wenzendorf||52715,32413
+girod||52199,33719
+burgsalach||53083,34328
+balzhausen||52915,34661
+wallmenroth||52176,33566
+theisseil||53397,34048
+sankt julian||52088,34079
+ruhme vorwerksdlg||52923,32898
+dobersdorf||52856,31957
+unterleinleiter||53108,33991
+sustrum||52023,32614
+rugland||52940,34172
+burow||53687,32215
+neu zauche||53913,33064
+kirchseelte||52412,32598
+rheden||52719,33005
+dingolshausen||52886,33955
+gadheim||52752,33981
+dorfhain||53769,33507
+niederrossla||53190,33463
+kemnitz||53760,32072
+hoheinod||52113,34219
+hemsbunde||52631,32534
+bahrenborstel||52447,32773
+tollwitz||53360,33351
+neuhutten||52616,33914
+heudeber||53012,33075
+welle||52723,32464
+schwarzenborn||52624,33518
+sachsenkam||53234,34842
+oederquart||52566,32201
+marxen||52779,32431
+hagenbuchach||52991,34115
+dreetz||53461,32666
+braschwitz||53350,33246
+stabelow||53340,32089
+melbach||52447,33750
+keitum||52325,31681
+erfweiler||52170,34276
+edderitz||53316,33167
+dunsen||52401,32609
+kleiner grasbrook||52776,32329
+weidenstetten||52777,34531
+gestratz||52773,34906
+berlingerode||52844,33275
+oberrieden||52896,34725
+gutenberg||53326,33235
+geroldshausen||52751,34051
+dollstadt||53005,33441
+wildsteig||53038,34885
+aichelberg||52657,34496
+maihingen||52916,34373
+gesees||53241,33901
+wingerode||52844,33305
+kleinfurra||52990,33293
+wollbach||52843,33755
+pollhagen||52552,32857
+nebelschutz||53933,33362
+burk||52911,34286
+guderhandviertel||52669,32320
+eyendorf||52819,32483
+hunding||53660,34409
+pluwig||51865,34048
+hawangen||52852,34775
+ehlscheid||52074,33691
+angersdorf||53308,33274
+deuben||53353,33429
+flothe||52912,32994
+breddorf||52522,32440
+mellingen||53166,33504
+ilbesheim||52237,34265
+elgersburg||53015,33607
+longuich||51880,33997
+hochdonn||52577,32096
+farnstadt||53213,33286
+blowatz||53204,32113
+ahnsen||52528,32916
+zorge||52954,33196
+linden||52125,34193
+barnstadt||53233,33325
+granschutz||53348,33396
+hoslwang||53425,34781
+ahrbruck||51941,33705
+oberwiera||53484,33527
+niederbergkirchen||53472,34630
+frankenstein||53669,33522
+perach||53546,34650
+hochstadt bei thiersheim||53358,33871
+hitzhusen||52737,32144
+bonstetten||52974,34578
+eggersdorf||53253,33042
+sommerkahl||52571,33884
+heere||52847,33001
+neu pattern||51744,33527
+jurgenshagen||53305,32130
+wonsees||53139,33925
+uthleben||53011,33279
+kasel||51870,34017
+spabrucken||52144,33958
+schmiedefeld||53116,33683
+sippersfeld||52204,34108
+gangloffsommern||53040,33394
+gattendorf||53333,33775
+rackelwitz||53951,33364
+guster||52966,32325
+wulfen||53314,33113
+rosenow||53622,32282
+ustersbach||52958,34630
+schonstett||53403,34768
+prosselsheim||52813,33974
+jordenstorf||53504,32166
+friemar||52997,33488
+durrhennersdorf||54057,33456
+bliesdorf||53933,32716
+ramsthal||52797,33854
+gersten||52088,32767
+bucha||53199,33529
+weiten||51817,34117
+rannungen||52835,33843
+dolbau||53349,33271
+bockenau||52134,33986
+erpolzheim||52285,34134
+eickendorf||53243,33055
+bruttig fankel||52009,33857
+ilberstedt||53241,33122
+volkershausen||52792,33566
+pahlen||52583,31982
+brand||53309,33932
+protzel||53886,32742
+mogendorf||52155,33700
+huttenrode||53029,33136
+schlehdorf||53143,34903
+thundorf in unterfranken||52866,33827
+schulp||52675,31985
+mastershausen||52042,33886
+goel||53039,31974
+rubeland||53013,33141
+reinhardshausen||52521,33428
+crostwitz||53956,33372
+niederlangen||52023,32641
+manschnow||54043,32782
+glan munchweiler||52067,34141
+ersingen||52738,34640
+sembach||52185,34124
+kriebitzsch||53426,33467
+grosseibstadt||52892,33784
+malgersdorf||53542,34539
+lautrach||52811,34804
+heuchelheim bei frankenthal||52303,34102
+tuttendorf||52778,31918
+sorgenloch||52278,33965
+fellheim||52820,34731
+polle||52612,33077
+berg im gau||53125,34497
+baudenbach||52927,34076
+mehringen||53198,33154
+luderitz||53262,32800
+javenitz||53194,32794
+domsuhl||53270,32349
+mehlbach||52144,34122
+kayhude||52815,32223
+hohenbocka||53892,33287
+domersleben||53177,32990
+dierkow west||53375,32058
+stossen||53312,33427
+solden||52171,34789
+holler||52176,33734
+markt einersheim||52859,34049
+abbesbuttel||52932,32872
+flacht||52236,33765
+landolfshausen||52806,33241
+krickenbach||52130,34186
+bokholt hanredder||52704,32208
+bad alexandersbad||53338,33907
+retgendorf||53195,32236
+olsbrucken||52127,34113
+ober florsheim||52265,34051
+gusenburg||51917,34072
+giersleben||53213,33137
+doberschau||53999,33411
+tuchenbach||53017,34117
+lieser||51949,33950
+nordleda||52454,32218
+obermoschel||52159,34032
+nauroth||52188,33610
+biebelried||52801,34015
+markt nordheim||52877,34091
+longkamp||51977,33962
+linau||52908,32275
+axstedt||52437,32411
+strobeck||53040,33070
+speinshart||53283,34005
+wolkramshausen||52983,33291
+hurup||52648,31750
+zenting||53683,34430
+rofingen||52901,34585
+neverin||53705,32287
+kavelstorf||53386,32105
+gunthersdorf||53381,33325
+bleialf||51745,33813
+alt meteln||53150,32227
+wiednitz||53896,33307
+trassem||51813,34096
+klein berssen||52073,32682
+udersdorf||51889,33850
+raitenbuch||53090,34336
+muschwitz||53367,33392
+kirchbrak||52660,33047
+topen||53298,33745
+gorsbach||53038,33273
+wassenach||52023,33726
+helferskirchen||52170,33693
+brehme||52878,33258
+edersleben||53134,33293
+brauneberg||51939,33955
+staudach egerndach||53468,34851
+diebach||52831,34211
+aichen||52928,34666
+lonnig||52057,33780
+holzgunz||52850,34751
+engeln||52477,32670
+uhyst||54029,33316
+schneidlingen||53179,33079
+kirschweiler||52014,34022
+ergersheim||52870,34122
+muhl rosin||53393,32219
+altkirchen||53431,33507
+zwochau||53408,33272
+nutzen||52755,32171
+geisleden||52833,33323
+ellzee||52866,34620
+egg an der gunz||52857,34725
+politz||52884,32215
+frauenpriessnitz||53259,33470
+oberfell||52068,33802
+irlbach||53542,34409
+gnutz||52727,32045
+wilgartswiesen||52187,34254
+riegsee||53121,34886
+gross wokern||53470,32225
+eichenbarleben||53167,32956
+uelversheim||52302,33996
+neukirchen balbini||53455,34219
+molschleben||52995,33478
+lasbek||52880,32234
+gross munzel||52633,32866
+eimen||52718,33084
+weisel||52167,33864
+sievershutten||52809,32183
+schneckenlohe||53109,33823
+klink||53506,32354
+wiederstedt||53202,33182
+sudwalde||52454,32670
+mellenbach glasbach||53083,33646
+maxsain||52163,33678
+massweiler||52093,34229
+grosskarlbach||52285,34113
+poseritz||53687,31967
+hassendorf||52574,32525
+rathmannsdorf||53928,33509
+lehe||52507,31946
+dommershausen||52056,33850
+ruppach goldhausen||52190,33712
+mechterstadt||52923,33503
+witterda||53025,33462
+pellworm||52401,31863
+wagenhoff||52923,32781
+udenhausen||52629,33272
+kuhrstedt||52445,32307
+goseck||53296,33389
+altengottern||52939,33405
+prebitz||53245,33986
+neunkhausen||52195,33607
+kallstadt||52271,34133
+genderkingen||53023,34469
+dankmarshausen||52782,33511
+trittenheim||51916,33990
+emtmannsberg||53235,33961
+ederheim||52907,34423
+wetterzeube||53338,33478
+nortershausen||52079,33821
+nindorf||52532,32069
+kastorf||52935,32228
+heistenbach||52218,33750
+altenkrempe||53009,32045
+schmiechen||53046,34671
+insingen||52824,34215
+felm||52792,31910
+oberporing||53562,34468
+gross ippener||52394,32591
+faid||51978,33852
+buchel||51968,33840
+born||53481,31925
+neuberend||52648,31847
+burgschwalbach||52245,33792
+schlagsdorf||53007,32234
+betzendorf||52865,32512
+meerdorf||52866,32875
+aletshausen||52886,34679
+wiesen||52602,33864
+wendtorf||52858,31912
+krumpa||53290,33346
+kehrig||52005,33792
+mariental||53051,32907
+luhden||52526,32930
+schleid||52769,33610
+rethen||52911,32861
+bundenthal||52169,34302
+dippach||52790,33513
+wildemann||52856,33109
+langula||52894,33411
+krebeck||52810,33219
+horden||52857,33181
+glott||52912,34553
+badem||51838,33914
+todenbuttel||52653,32045
+schonburg||53296,33404
+theuma||53395,33710
+messingen||52074,32820
+gilten||52662,32713
+dersekow||53692,32086
+raben steinfeld||53196,32296
+frauenwald||53016,33660
+mittelhof||52168,33577
+lissendorf||51833,33777
+leitzkau||53320,33005
+schwarzenbach||53439,33984
+riol||51887,34004
+kupferberg||53216,33854
+gramkow||53144,32146
+giekau||52921,31958
+waxweiler||51767,33874
+kroppelshagen fahrendorf||52866,32348
+hellingen||52968,33806
+bastorf||53249,32049
+zarrendorf||53639,31996
+dohren||52106,32736
+wipfeld||52824,33950
+reil||51977,33907
+gross santersleben||53182,32945
+ippesheim||52840,34086
+haselau||52672,32267
+wester ohrstedt||52552,31867
+wallwitz||53314,33220
+timmaspe||52748,32042
+lochau||53348,33302
+reinberg||53651,32261
+reichenwalde||53889,32911
+kusey||53081,32768
+stadtrandsiedlung malchow||53744,32767
+uftrungen||53050,33256
+geitelde||52908,32937
+hammoor||52867,32243
+wernersberg||52202,34261
+walkertshofen||52941,34667
+agathenburg||52648,32315
+schwedelbach||52109,34131
+nauwalde||53725,33292
+mettendorf||51758,33937
+kinderbeuern||51951,33910
+irchenrieth||53396,34077
+erdeborn||53232,33267
+wardow||53447,32141
+timmenrode||53057,33135
+langeln||52998,33071
+kuhndorf||52914,33650
+habach||53134,34872
+ebenweiler||52644,34803
+bornichen||53650,33588
+altenfeld||53045,33669
+stedten||53248,33281
+schlegel||54132,33488
+hasel||52194,34905
+deuna||52910,33321
+wolferstadt||52995,34383
+windhausen||52837,33128
+meitzendorf||53212,32935
+riethnordhausen||53056,33441
+neustadt am rennsteig||53037,33661
+kriegsfeld||52199,34039
+klieken||53436,33082
+dunum||52125,32296
+binsfeld||51866,33929
+brockum||52338,32820
+balje||52537,32187
+wolsdorf||53039,32945
+sommersdorf||53079,32956
+auhausen||52951,34339
+trebendorf||54046,33241
+holzappel||52194,33763
+antdorf||53141,34864
+mainzweiler||51977,34165
+werpeloh||52086,32634
+hohenfelde||52917,31934
+windeby||52718,31890
+weisen||53274,32564
+herrngiersdorf||53353,34432
+heringsdorf||53057,31965
+grossnaundorf||53870,33389
+clingen||53037,33375
+seinsheim||52839,34069
+rhade||52532,32423
+ockenfels||52021,33664
+lurschau||52639,31847
+dormettingen||52437,34663
+klusserath||51903,33981
+barwedel||52993,32795
+straupitz||53923,33070
+tolk||52677,31832
+rassnitz||53359,33305
+monchhagen||53394,32036
+wirdum||52002,32354
+neuharlingersiel||52140,32249
+loberitz||53374,33187
+gross laasch||53208,32415
+bechtsrieth||53392,34067
+spergau||53340,33348
+jameln||53079,32552
+essel||52678,32717
+alt wallmoden||52862,33023
+rickert||52685,31950
+hiddensee||53640,31838
+wolken||52074,33770
+sandau||53346,32672
+engelthal||53167,34141
+bornich||52157,33860
+betheln||52721,32980
+suddendorf||52007,32895
+niederfell||52074,33792
+milz||52927,33751
+grosskayna||53315,33349
+mellinghausen||52471,32710
+riedenberg||52739,33776
+roden||52674,33960
+neufraunhofen||53394,34595
+korperich||51739,33947
+heyersum||52726,32961
+gross rodensleben||53162,32977
+borrentin||53602,32198
+auleben||53036,33289
+achslach||53593,34354
+rothenfels||52665,33961
+rhodt unter rietburg||52252,34228
+polleben||53222,33220
+beutelsbach||53644,34532
+wendorf||53632,31987
+osterhausen||53196,33276
+hulsede||52600,32919
+weddersleben||53079,33137
+juhnde||52722,33271
+derschen||52218,33602
+scharfenstein||53627,33608
+vorwerk||52542,32490
+tagmersheim||53046,34420
+muhlen eichsen||53125,32222
+hellwege||52565,32541
+friedrichsbrunn||53066,33171
+glothe||53243,33072
+dieterskirchen||53449,34165
+brokdorf||52590,32172
+wangerooge||52194,32207
+rambin||53668,31939
+nostorf||52959,32387
+bufleben||52981,33478
+weissenohe||53126,34073
+rohrsen||52564,32708
+grolsheim||52199,33954
+barver||52387,32750
+neulewin||53966,32702
+ediger eller||51986,33864
+ludersfeld||52571,32868
+soltendieck||52989,32633
+harsdorf||53213,33900
+markt taschendorf||52932,34043
+dannewerk||52639,31878
+asselfingen||52831,34540
+zoschen||53366,33319
+kellenhusen||53073,32017
+warnow||53300,32209
+munkbrarup||52657,31726
+garlstorf||52806,32465
+erkerode||52975,32939
+sankt margarethen||52570,32159
+oberelbert||52171,33745
+rugendorf||53185,33828
+niederzimmern||53108,33476
+huede||52322,32807
+brahmenau||53377,33511
+ruhwinkel||52838,32061
+oberzissen||52000,33719
+melchow||53807,32678
+martensrade||52889,31974
+grabsleben||53010,33506
+flammersfeld||52091,33633
+brekendorf||52676,31908
+hassleben||53055,33430
+gerolfingen||52920,34320
+suplingen||53146,32901
+ingersleben||53038,33512
+horben||52185,34789
+dudeldorf||51844,33925
+trollenhagen||53692,32293
+gross quenstedt||53088,33062
+regesbostel||52681,32397
+heuerssen||52577,32882
+aura im sinngrund||52660,33837
+weste||52973,32548
+wattmannshagen||53446,32214
+todendorf||52874,32252
+struvenhutten||52792,32171
+martinsheim||52819,34077
+burgwerben||53329,33379
+wiedensahl||52533,32858
+oberseifersdorf||54112,33503
+buchbrunn||52816,34018
+windberg||53541,34366
+herzhorn||52634,32210
+dachsenhausen||52146,33804
+voigtstedt||53141,33304
+stadum||52514,31759
+mittelneufnach||52944,34688
+fursteneck||53741,34462
+briedel||51986,33907
+muschenbach||52162,33617
+volxheim||52204,33994
+ungerhausen||52852,34759
+siggelkow||53316,32396
+siebeldingen||52236,34254
+niederdurenbach||51995,33719
+mammelzen||52130,33610
+gross rheide||52621,31898
+apfeldorf||53037,34803
+botersen||52588,32514
+winden||52255,34301
+riepsdorf||53048,32001
+kyllburg||51832,33898
+grebin||52917,32013
+uenglingen||53280,32751
+trechtingshausen||52180,33910
+suderstapel||52561,31942
+vorbach||53260,33992
+langenbach bei marienberg||52208,33637
+bonefeld||52080,33687
+sitzendorf||53103,33640
+oberpleichfeld||52802,33968
+binnen||52537,32751
+biendorf||53250,32073
+wohnbach||52453,33728
+hopferau||52954,34920
+freienbessingen||52991,33375
+drentwede||52379,32693
+reussen||53370,33255
+puschwitz||53973,33365
+obermehler||52944,33358
+nudersdorf||53499,33063
+imsbach||52190,34094
+breitenburg||52658,32153
+seehof||53176,32253
+obersinn||52671,33824
+flessau||53242,32686
+dageling||52648,32163
+bolsterlang||52843,34982
+pelm||51859,33814
+heretsried||52982,34570
+rechtenbach||52641,33922
+hepstedt||52523,32455
+grafhorst||53040,32830
+grabowhofe||53499,32311
+brumby||53255,33078
+breddin||53395,32628
+thanstein||53463,34179
+taferrot||52733,34406
+flomborn||52264,34048
+veltheim||52968,32933
+gries||52056,34165
+ernstroda||52950,33537
+dettighofen||52357,34917
+dreikirchen||52208,33726
+seyda||53586,33085
+sehlde||52852,33014
+ringleben||53116,33315
+retschow||53299,32087
+mesekenhagen||53700,32038
+kleinwenden||52961,33293
+kaltenwestheim||52810,33649
+kirchwald||51986,33755
+neudorf bornstein||52764,31902
+golmbach||52653,33077
+uehrde||52990,32987
+halbemond||52025,32312
+guckingen||52224,33745
+breitscheidt||52125,33588
+todesfelde||52829,32155
+prittitz||53314,33411
+plotzky||53278,33008
+jerrishoe||52603,31795
+freisbach||52298,34227
+frei laubersheim||52194,34001
+emmelsbull horsbull||52417,31718
+windelsbach||52861,34172
+trappstadt||52936,33776
+masburg||51977,33810
+loddin||53891,32098
+langstedt||52606,31815
+grossmonra||53138,33384
+bockhorst||52104,32560
+mohrkirch||52699,31791
+thomm||51890,34026
+sindelsdorf||53148,34875
+hauptbahnhof||52931,32918
+mixdorf||54000,32941
+dollerup||52689,31737
+treffelstein||53504,34163
+quellendorf||53369,33144
+pottum||52222,33654
+grosslittgen||51889,33902
+negernbotel||52847,32116
+beuna||53319,33337
+tyrlaching||53519,34734
+steinberg||52718,31742
+bentzin||53687,32134
+bubsheim||52454,34713
+roggendorf||53060,32253
+lauchroden||52821,33481
+kindenheim||52268,34082
+wahlitz||53272,32985
+pellingen||51853,34054
+dreisen||52225,34085
+niedererbach||52215,33730
+knittelsheim||52292,34261
+grafengehaig||53220,33827
+weddelbrook||52731,32155
+sondheim vor der rhon||52821,33713
+nobdenitz||53412,33537
+frankenwinheim||52865,33963
+carpin||53679,32410
+bovenau||52731,31950
+marienrachdorf||52144,33675
+kaub||52156,33876
+heinade||52676,33107
+berkenbruck||53931,32873
+sehlem||52771,33026
+eimke||52865,32591
+tating||52419,31953
+obernfeld||52843,33234
+herschdorf||53205,33605
+altenpleen||53599,31940
+zangberg||53451,34647
+trausnitz||53406,34120
+kapsweyer||52228,34324
+kannawurf||53093,33360
+hollingstedt||52594,31890
+grossbartloff||52838,33367
+echem||52926,32421
+uthlede||52383,32431
+gerach||53000,33900
+adenstedt||52760,33032
+greimerath||51857,34103
+brugge||52797,32025
+alt tucheband||54031,32788
+ramberg||52225,34232
+nister||52177,33620
+hoheischweiler||52097,34243
+nusse||52940,32270
+bark||52828,32150
+nessa||53336,33413
+podelzig||54037,32818
+hendungen||52876,33743
+glowe||53740,31837
+arenshausen||52769,33311
+weissig||53734,33348
+rehe||52255,33639
+bettingen||51778,33939
+spiesheim||52258,33996
+niedermerz||51741,33530
+gormin||53686,32112
+buttstedt||52863,33363
+bundenbach||52050,33982
+balzfeld||52441,34228
+ziertheim||52889,34489
+sulstorf||53160,32339
+teuchel||53513,33082
+herforst||51861,33936
+scherstetten||52956,34686
+grossholbach||52190,33719
+schlaitz||53452,33185
+kirchtimke||52542,32459
+grube||53065,31998
+gross wittensee||52713,31918
+dalheim||52304,33989
+medlingen||52866,34523
+ramsin||53399,33206
+grossbardorf||52880,33799
+wallendorf||53354,33318
+beedenbostel||52850,32739
+hanstedt eins||52882,32554
+ellgau||53019,34511
+bennungen||53088,33273
+belleben||53232,33178
+niederdreisbach||52201,33588
+grosswoltersdorf||53639,32544
+alesheim||53018,34323
+sehlen||53719,31928
+heinsen||52684,33003
+essing||53275,34370
+dorrenbach||52212,34304
+pfeffelbach||52035,34113
+falkenfels||53499,34340
+osterode am harz||52847,33154
+haselbachtal||53896,33373
+burg unter falkenstein||53362,34884

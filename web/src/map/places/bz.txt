@@ -1,0 +1,13 @@
+25428,45075
+belize city||25501,45062
+san ignacio||25258,45161
+orange walk||25399,44892
+belmopan||25343,45134
+dangriga||25491,45216
+corozal||25448,44801
+san pedro||25565,44940
+benque viejo el carmen||25239,45185
+punta gorda||25331,45468
+placencia||25454,45348
+shipyard||25374,44947
+valley of peace||25324,45110

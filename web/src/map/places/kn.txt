@@ -1,0 +1,15 @@
+32578,45126
+basseterre||32576,45121
+fig tree||32610,45170
+market shop||32619,45169
+st pauls||32546,45089
+middle island||32553,45112
+nicola town||32569,45097
+trinity||32562,45120
+charlestown||32606,45168
+cayon||32574,45105
+sandy point town||32542,45103
+monkey hill||32575,45113
+dieppe bay town||32552,45086
+newcastle||32616,45149
+cotton ground||32606,45158

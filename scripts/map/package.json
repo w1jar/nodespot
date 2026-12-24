@@ -1,0 +1,7 @@
+{
+  "name": "nodespot-map-data",
+  "description": "Makes the data files of the Now Calling map (web/src/map); run by hand, not part of the build",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node --experimental-strip-types --no-warnings build.mjs" }
+}

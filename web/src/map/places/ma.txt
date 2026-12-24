@@ -1,0 +1,259 @@
+48168,40097
+casablanca||47886,40084
+rabat||48102,39942
+fes||48611,39936
+sale||48112,39929
+marrakesh||47778,40729
+agadir||47334,41122
+tangier||48389,39348
+meknes||48459,39983
+oujda angad||49470,39718
+al hoceima||48906,39524
+kenitra||48172,39859
+tetouan||48509,39413
+temara||48082,39971
+safi||47434,40511
+sale al jadida||48128,39948
+mohammedia||47949,40052
+khouribga||48082,40319
+beni mellal||48236,40499
+fes al bali||48624,39923
+el jadid||47636,40195
+taza||48886,39876
+nador||49185,39553
+settat||47884,40280
+larache||48290,39544
+ksar el kebir||48360,39610
+khemisset||48315,40006
+guelmim||47206,41581
+berrechid||47892,40192
+errachidia||48770,40632
+oued zem||48174,40325
+al fqih ben calah||48142,40444
+taourirt||49195,39810
+berkane||49356,39637
+sidi slimane||48354,39858
+sidi qacem||48415,39873
+khenifra||48427,40302
+ifrane||48581,40105
+taroudant||47534,41106
+essaouira||47286,40769
+tiflet||48248,39982
+oulad teima||47442,41131
+sefrou||48659,40003
+youssoufia||47631,40529
+tan tan||46916,41755
+ouezzane||48450,39679
+guercif||49068,39871
+ouarzazat||48085,40961
+tirhanimine||48902,39530
+dakhla||47346,41126
+tiznit||47297,41354
+fnidek||48512,39320
+azrou||48550,40136
+midelt||48682,40384
+skhirate||48047,39996
+souq larba al gharb||48333,39716
+jerada||49400,39843
+smara||46758,42287
+kasba tadla||48259,40413
+sidi bennour||47659,40395
+imzouren||48930,39560
+martil||48535,39400
+azemmour||47683,40184
+tinghir||48463,40768
+chefchaouene||48538,39552
+al aaroui||49164,39606
+el aioun||49304,39751
+zagora||48378,41151
+taounate||48711,39766
+sidi yahia el gharb||48249,39844
+zaio||49241,39629
+asilah||48324,39452
+bouarfa||49455,40434
+el hajeb||48508,40051
+mechraa bel ksiri||48346,39754
+bouznika||48011,40017
+tahla||48772,39930
+arfoud||48824,40794
+setti fatma||47867,40862
+recani||48815,40843
+sidi ifni||47174,41456
+ahfir||49417,39625
+oulmes||48333,40139
+bni bouayach||48933,39574
+ain beni mathar||49435,39944
+boujniba||48118,40313
+kelaat mgouna||48297,40855
+zawyat an nwacer||47884,40154
+figuig centre||49659,40574
+targuist||48800,39631
+midar||49019,39630
+mhamid||48411,41315
+cap negro ii||48532,39385
+zag||47418,41886
+gueltat zemmour||46563,42780
+oualidia||47492,40368
+tarfaya||46409,41912
+ain leuh||48517,40184
+taghazout||47302,41083
+tafraout||47507,41346
+oukaimedene||47816,40868
+sidi smaiil||47636,40338
+saidia||49381,39582
+mosquee||49330,39675
+imlili||45665,43536
+zawyat ech cheikh||48356,40397
+akhfennir||46652,41863
+tmourghout||48881,39978
+jebel tiskaouine||48579,40926
+oulad tayeb||48612,39965
+zoumi||48515,39676
+zinat||48500,39464
+saddina||48486,39401
+touama||47919,40761
+tiztoutine||49124,39619
+tizguine||47690,40861
+tit mellil||47920,40095
+tissa||48705,39850
+tiout||47585,41133
+tiouli||49490,39824
+timoulilt||48204,40543
+timezgana||48686,39752
+timezgadiouine||47487,40973
+tilmi||48398,40669
+tifni||48072,40731
+telouet||47989,40841
+tazouta||48713,40057
+taznakht||47999,41071
+tazemmourt||47548,41126
+tazarine||48837,39986
+tata||47785,41339
+tarsouat||47493,41391
+teroual||48535,39720
+taounza||48165,40579
+taouloukoult||47478,40863
+taouima||49187,39566
+tanalt||47453,41329
+tamorot||48672,39631
+tamanar||47312,40935
+talzemt||48836,40084
+talmest||47408,40672
+taliouine||47802,41087
+tadrart||47372,41008
+tabouda||48572,39705
+tabia||48111,40599
+tabant||48219,40723
+senada||48829,39585
+skoura||48180,40915
+sidi yahya ou saad||48451,40386
+sidi redouane||48487,39716
+sidi rahhal||47924,40724
+sidi moussa||48000,40520
+sidi lamine||48319,40310
+sidi jaber||48216,40481
+sidi harazem||48643,39938
+sidi bousber||48511,39758
+sidi bou othmane||47794,40641
+sidi amar||48380,40297
+sidi abdallah||47824,40433
+selouane||49183,39585
+rouadi||48851,39562
+rislane||49317,39688
+ghouazi||48527,39786
+reggada||47305,41392
+ratba||48628,39685
+ourtzagh||48620,39767
+oulad daoud||48696,39811
+oulad ayad||48111,40544
+ouijjane||47350,41377
+oued laou||48584,39457
+oued amlil||48811,39880
+moulay yacoub||48561,39917
+moulay brahim||47787,40842
+moulay bouchta||48575,39782
+moulay abdallah||47614,40215
+missour||48892,40264
+mediouna||47911,40130
+mdiq||48520,39377
+matmata||48736,39914
+madagh||49351,39606
+lalla mimouna||48315,39662
+kerrouchen||48523,40347
+kariat arkmane||49237,39573
+karia ba mohamed||48552,39822
+jorf||48776,40774
+itzer||48597,40320
+isseksi||48256,40534
+inezgane||47351,41143
+imider||48391,40814
+imilchil||48438,40559
+iguidi||47805,40987
+hassi berkane||49204,39664
+zerkten||47947,40791
+had kourt||48405,39740
+oulad frej||47715,40293
+guisser||47917,40357
+guenfouda||49432,39784
+goulmima||48624,40710
+galaz||48666,39764
+fifi||48542,39627
+fezna||48762,40763
+ezzhiliga||48186,40180
+el ksiba||48328,40421
+ouaoula||48125,40652
+derdara||48531,39572
+demnate||48054,40696
+debdou||49155,39953
+riah||47951,40230
+dar ould zidouh||48082,40507
+dar bouazza||47829,40109
+dar chaoui||48412,39427
+chichaoua||47566,40758
+bzou||48042,40579
+brikcha||48452,39621
+bouskoura||47874,40131
+boumia||48583,40371
+boulemane||48686,40159
+boulaouane||47762,40326
+boudinar||48993,39557
+bouabout||47450,40849
+bigoudine||47441,41025
+bhalil||48647,39996
+bab taza||48556,39589
+azilal||48175,40622
+azgour||47690,40891
+assoul||48553,40625
+assads||47539,41184
+argana||47467,41006
+arbaoua||48348,39643
+arazane||47609,41096
+aourir||47323,41099
+aoulouz||47728,41041
+aoufous||48842,40714
+amouguer||48629,40519
+amizmiz||47713,40865
+amerzgane||47997,40921
+amersid||48758,40363
+amalou||47570,41196
+alnif||48563,40898
+almis marmoucha||48839,40174
+aknoul||48926,39727
+ajdir||48896,39697
+anergui||48350,40587
+aguelmous||48376,40226
+agdz||48209,41034
+agadir melloul||47834,41185
+adassil||47641,40900
+adar||47674,41212
+abadou||47969,40747
+mellila||48017,40154
+tidili mesfioua||47886,40784
+tamri||47270,41033
+smimou||47303,40867
+tizgane||48592,39470
+bouarouss||48664,39826
+azla||48543,39422
+boukhalef||48361,39360
+sidi abdallah ghiat||47824,40765
+zawit al bour||47729,41040

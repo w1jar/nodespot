@@ -20,7 +20,7 @@ export const listen = $state({
 });
 
 /** Auto Listen keeps the audio path open and follows the tiles (ListenKeeper picks the tile); Arm PTT keeps PTT armed while it hops. Per page load only: a reload starts with both off. */
-export const auto = $state({ on: false, ptt: false });
+export const auto = $state({ on: false, ptt: false, /** The Now Calling map's timeslot: Auto Listen binds only this one; 0 any. */ only: 0 });
 
 /** The tile's PTT is armed: Listen plays on it and, under Auto Listen, Arm PTT is on (without Auto Listen, Listen on the tile arms it). */
 export const pttArmed = (slot: number): boolean => listen.slot === slot && (auto.on ? auto.ptt : true);

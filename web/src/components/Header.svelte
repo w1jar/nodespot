@@ -21,7 +21,9 @@
   import { fade, fly } from 'svelte/transition';
   import NowCalling from './NowCalling.svelte';
 
-  const nav = $derived([['/', 'Dashboard'], ['/schedules', 'Schedules'], ['/qso', 'QSO log'], ['/settings', 'Settings']] as [string, string][]);
+  // The map is a display of its own: it opens in a new tab, and this one stays as it is.
+  const tab = (path: string) => (path === '/map' ? { target: '_blank', rel: 'noopener' } : {});
+  const nav = $derived([['/', 'Dashboard'], ['/map', 'Map'], ['/schedules', 'Schedules'], ['/qso', 'QSO log'], ['/settings', 'Settings']] as [string, string][]);
   // Counts only (SSE "updates"); security updates or a reboot use the warn color.
   const updCount = $derived((app.updates.nodespot || (app.system?.updateAvailable ?? false) ? 1 : 0) + app.updates.os);
   const updWarn = $derived(app.updates.security > 0 || app.updates.reboot);
@@ -80,7 +82,7 @@
     <nav class="-my-1 hidden items-stretch gap-0.5 self-stretch xl:flex" aria-label="Main">
       {#each nav as [path, label]}
         {@const here = isHere(path)}
-        <a href={'#' + path} aria-current={here ? 'page' : undefined}
+        <a href={'#' + path} {...tab(path)} aria-current={here ? 'page' : undefined}
           class="relative flex items-center px-2.5 text-sm font-semibold {here ? 'text-accent' : 'text-muted hover:text-fg'}">{label}{#if here}<span class="absolute inset-x-1 bottom-1 h-0.5 rounded-full bg-accent" aria-hidden="true"></span>{/if}</a>
       {/each}
     </nav>
@@ -131,7 +133,7 @@
             <a href="#/settings/system/updates" onclick={() => (open = false)} class="badge mb-1 min-h-11 w-full justify-center rounded-md text-sm {updWarn ? 'text-warn' : 'text-accent'}" title={updTitle}>{app.updates.reboot && updCount === 0 ? 'Reboot needed' : `${updCount} update${updCount === 1 ? '' : 's'}`}</a>
           {/if}
           {#each nav as [path, label]}
-            <a href={'#' + path} onclick={() => (open = false)} aria-current={isHere(path) ? 'page' : undefined} class={item(isHere(path))}>{label}</a>
+            <a href={'#' + path} {...tab(path)} onclick={() => (open = false)} aria-current={isHere(path) ? 'page' : undefined} class={item(isHere(path))}>{label}</a>
           {/each}
           <div class="mt-2 border-t border-line pt-2">
             <a href="#/settings/system/account" onclick={() => (open = false)} aria-current={router.path === '/settings/system/account' ? 'page' : undefined} class={item(router.path === '/settings/system/account')}>Account</a>

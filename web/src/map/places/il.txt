@@ -1,0 +1,164 @@
+59714,40582
+jerusalem||59782,40685
+tel aviv||59661,40583
+west jerusalem||59783,40681
+haifa||59719,40340
+ashdod||59625,40677
+rishon leziyyon||59664,40619
+petah tiqwa||59691,40581
+beersheba||59664,40853
+netanya||59683,40500
+holon||59661,40606
+bnei brak||59676,40583
+rehovot||59670,40644
+bat yam||59653,40602
+ramat gan||59670,40582
+ashkelon||59603,40717
+jaffa||59653,40593
+modi in makkabbim re ut||59726,40644
+herzliya||59674,40555
+kfar saba||59696,40552
+raanana||59687,40549
+hadera||59696,40464
+bet shemesh||59720,40697
+lod||59692,40627
+nazareth||59805,40379
+modiin ilit||59734,40632
+ramla||59685,40633
+nahariyya||59749,40277
+qiryat ata||59754,40342
+givatayim||59670,40586
+kiryat gat||59657,40737
+acre||59743,40304
+eilat||59708,41399
+afula||59803,40409
+karmiel||59807,40307
+hod hasharon||59693,40557
+umm el fahm||59765,40439
+nof hagalil||59812,40376
+tiberias||59870,40349
+qiryat mozqin||59744,40334
+qiryat yam||59742,40330
+rosh ha ayin||59710,40578
+ness ziona||59666,40632
+qiryat bialik||59746,40337
+ramat hasharon||59678,40561
+dimona||59731,40912
+et taiyiba||59725,40522
+yavne||59650,40649
+or yehuda||59683,40600
+yehud monosson||59689,40600
+safed||59860,40292
+gedera||59661,40670
+tamra||59777,40329
+yehud||59692,40598
+daliyat al karmel||59735,40381
+migdal ha emeq||59789,40387
+sakhnin||59805,40325
+netivot||59608,40798
+mevasseret ziyyon||59764,40674
+ofaqim||59617,40833
+arad||59781,40851
+gan yavne||59641,40679
+qiryat shemona||59881,40211
+kefar yona||59704,40505
+maalot tarshiha||59796,40274
+nesher||59735,40357
+tirah||59708,40533
+shoham||59707,40610
+sederot||59610,40765
+rahat||59655,40807
+tirat karmel||59714,40359
+maghar||59835,40316
+givat shmuel||59680,40584
+ariel||59773,40574
+kafr kanna||59817,40364
+judeida makr||59766,40304
+kafr qasim||59716,40572
+qalansuwa||59717,40516
+bet shean||59860,40446
+azor||59668,40601
+ganei tikva||59687,40590
+er reina||59810,40371
+even yehuda||59691,40521
+kafr manda||59794,40343
+iksal||59812,40385
+rekhasim||59750,40363
+nahf||59810,40302
+beit jann||59828,40292
+herzliya pituah||59667,40552
+el fureidis||59709,40413
+kfar yasif||59767,40295
+kabul||59781,40323
+tel mond||59699,40527
+yeroham||59703,40939
+deir hanna||59823,40326
+dabburiya||59825,40382
+mazkeret batya||59680,40657
+bnei ayish||59653,40680
+bu eina||59824,40344
+jaljulya||59709,40559
+bir el maksur||59784,40354
+bet dagan||59675,40609
+basmat tab un||59766,40366
+pardesiyya||59697,40509
+lehavim||59671,40814
+abu ghaush||59753,40673
+shelomi||59762,40256
+kefar weradim||59799,40282
+ramat yishay||59770,40378
+hurfeish||59819,40274
+buqei a||59815,40287
+nof ayalon||59720,40652
+shibli||59831,40381
+kefar habad||59681,40613
+mitzpe ramon||59667,41061
+zur hadassa||59749,40701
+atlit||59706,40383
+caesarea||59696,40439
+eilabun||59833,40334
+el mazra a||59750,40285
+sajur||59817,40299
+savyon||59688,40593
+har adar||59759,40666
+kafr kamma||59845,40372
+pasuta||59808,40264
+yavneel||59862,40377
+kaukab abu el hija||59791,40336
+talmon||59760,40629
+elyakhin||59701,40475
+mi ilya||59793,40271
+jish||59846,40273
+hashmonaim||59728,40632
+uzeir||59814,40349
+kfar naoranim||59732,40636
+lapid||59731,40636
+rosh pinna||59873,40290
+sulam||59815,40410
+zur moshe||59698,40512
+kafr misr||59839,40397
+kefar tavor||59839,40384
+esh sheikh dannun||59763,40282
+nordiyya||59693,40506
+nehalim||59697,40590
+ibtin||59754,40359
+sallama||59825,40315
+timrat||59784,40378
+kefar shemaryahu||59672,40549
+mevo horon||59732,40659
+bet yizhaq||59691,40502
+nein||59819,40402
+rumat heib||59807,40353
+metulla||59883,40187
+en boqeq||59823,40870
+revava||59758,40570
+dolev||59759,40634
+kefar rosh haniqra||59754,40251
+nirit||59718,40561
+beit horon||59758,40650
+midreshet ben gurion||59662,40983
+givon hahadasha||59767,40659
+naale||59740,40622
+fiq||59917,40353
+al butayhah||59898,40310
+al khushniyah||59947,40280

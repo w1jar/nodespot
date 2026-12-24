@@ -790,7 +790,7 @@ export interface NowCall {
   /** "rf" when the call came in over the radio (the MMDVM hat); slot is the DMR time slot. */ via?: string; slot?: number;
   /** An RF call heard while no mode is selected (kind "rf"): shown, not passed on. */ noMode?: boolean;
   /** A network call with no speech: never sent to the radio. */ noAudio?: boolean;
-  start: string; end?: string; active: boolean;
+  start: string; end?: string; /** How long a finished call lasted (start and end are whole seconds). */ durationMs?: number; active: boolean;
 }
 export interface NowCalling { current: NowCall | null; recent: NowCall[];
   /** Present only while two calls run at once (one per DMR slot), ordered by slot; `current` is the one that started last. */

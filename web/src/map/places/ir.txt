@@ -1,0 +1,430 @@
+64303,39777
+tehran||64284,39373
+mashhad||66547,39160
+isfahan||64354,40395
+karaj||64164,39326
+tabriz||62859,38545
+shiraz||64592,41382
+qom||64132,39732
+ahvaz||63523,40832
+pasragad branch||63464,39685
+kahriz||63071,39818
+kermanshah||63074,39841
+rasht||63775,38827
+kerman||65855,41167
+orumiyeh||62521,38730
+zahedan||66906,41419
+hamadan||63476,39678
+azadshahr||63492,39681
+arak||63805,39915
+yazd||65102,40643
+ardabil||63415,38485
+abadan||63418,41149
+zanjan||63471,39035
+bandar abbas||65634,42148
+sanandaj||63055,39503
+qazvin||63890,39176
+khorramshahr||63385,41116
+khorramabad||63432,40118
+khomeyni shahr||64316,40384
+sari||64739,39074
+borujerd||63542,39981
+qarchak||64327,39464
+gorgan||65123,38978
+sabzevar||66023,39195
+najafabad||64268,40401
+neyshabur||66332,39195
+nazarabad||64057,39284
+bukan||62836,39089
+sirjan||65467,41433
+babol||64633,39079
+amol||64542,39107
+birjand||66450,40324
+bojnurd||65925,38757
+varamin||64346,39500
+malayer||63562,39846
+saveh||63988,39603
+khowy||62487,38378
+bushehr||64121,41587
+mahabad||62701,39005
+saqqez||62854,39183
+marvdasht||64667,41298
+rafsanjan||65554,41127
+ilam||62895,40068
+miandoab||62808,38935
+shahrud||65271,39125
+gonbad e kavus||65324,38836
+iranshahr||66857,42143
+shahr e kord||64127,40502
+torbat e heydariyeh||66450,39517
+semnan||64831,39413
+marand||62715,38420
+zabol||67082,40925
+quchan||66253,38886
+masjed soleyman||63696,40630
+bandar e anzali||63738,38758
+baneh||62746,39269
+parsabad||63310,37985
+kuhdasht||63225,40103
+bam||66210,41543
+akbarabad||64661,41498
+fasa||64902,41596
+yasuj||64330,41042
+kashmar||66240,39529
+dogonbadan||64111,41142
+kazerun||64348,41379
+ahar||63075,38404
+behshahr||64876,39030
+marivan||62829,39433
+aligudarz||63803,40146
+alvand||63907,39203
+qorveh||63279,39553
+borazjan||64227,41491
+shirvan||66092,38785
+salmas||62435,38503
+bonab||62793,38804
+shahre jadide andisheh||64172,39378
+behbahan||63956,41066
+shushtar||63569,40593
+khomeyn||63911,40068
+nahavand||63437,39883
+nurabad||63326,39922
+naqadeh||62608,38939
+takestan||63804,39244
+minab||65858,42165
+abhar||63672,39218
+dehdasht||64046,41002
+chalus||64283,39043
+khash||67004,41823
+langarud||63931,38855
+damghan||65095,39211
+firuzabad||64603,41626
+darab||65151,41655
+robat karim||64190,39445
+piranshahr||62539,39027
+kamyaran||63038,39679
+esfarayen||65975,38896
+asadabad||63367,39683
+zarand||65712,40996
+torbat e jam||66840,39527
+shahriar||64183,39385
+ardakan||65005,40508
+harsin||63218,39856
+abadeh||64625,40883
+malard||64160,39383
+abyek||64042,39246
+bijar||63224,39314
+pishva||64369,39505
+kangavar||63324,39777
+bandar e genaveh||64033,41392
+borujen||64246,40621
+shahr e babak||65311,41220
+shush||63401,40546
+meybod||65005,40527
+sarpol e zahab||62740,39792
+takab||63087,39131
+khalkhal||63480,38707
+oshnaviyeh||62527,38909
+khorramdarreh||63665,39197
+tabas||65812,40082
+falavarjan||64308,40427
+istgah e rah ahan e garmsar||64530,39530
+rehnan||64334,40385
+neka||64805,39044
+babolsar||64625,39027
+rudsar||63970,38875
+azna||63592,40077
+chabahar||66845,42735
+omidiyeh||63806,41012
+chenaran||66423,39046
+sarakhs||66988,39081
+dehloran||63130,40381
+neyriz||65091,41513
+hashtpar||63585,38644
+golpayegan||63969,40129
+gonabad||66301,39828
+sonqor||63222,39684
+astaneh ye ashrafiyeh||63873,38831
+susangerd||63386,40752
+shahin dezh||62935,39034
+ravar||65779,40849
+qaen||66440,40038
+nowshahr||64305,39045
+astara||63576,38421
+ramhormoz||63779,40844
+javanrud||62921,39679
+qasr e qand||66876,42440
+taybad||66882,39698
+tonekabon||64132,38987
+dorcheh piaz||64321,40407
+shadegan||63518,41049
+bardsir||65715,41282
+mahriz||65123,40745
+eqbaliyeh||64316,39507
+mohr||64690,42032
+fereydun kenar||64589,39032
+kalaleh||65415,38791
+kelishad va sudarjan||64313,40428
+dowlatabad||64360,40346
+delijan||64079,39950
+farrokh shahr||64161,40520
+qarah zia od din||62507,38257
+bafq||65390,40739
+pasargad||64772,41193
+ajab shir||62748,38756
+qahderijan||64293,40420
+damavand||64464,39365
+bahar||63456,39641
+juybar||64698,39048
+bardaskan||66103,39521
+fuman||63698,38845
+aleshtar||63406,39992
+semirom||64324,40800
+gerash||65038,41997
+farsan||64045,40525
+qeshm||65630,42222
+darreh shahr||63161,40232
+bandar e lengeh||65245,42343
+aghajari||63842,41032
+khvansar||63976,40207
+mahdishahr||64821,39368
+kish||65005,42344
+abrisham||64326,40427
+ramshir||63724,40970
+taft||65056,40693
+abdanan||63172,40282
+paveh||62877,39595
+padegan e manjil||63727,39013
+nikshahr||66726,42446
+hashtrud||63070,38756
+ardestan||64547,40155
+tafresh||63893,39714
+bileh savar||63432,38082
+fannuj||66567,42338
+mehran||62824,40239
+fereydunshahr||63922,40299
+sharifabad||64385,39464
+khark||63981,41494
+shahrak e pabedana||65666,40892
+kujuvar||62816,38552
+nashtarud||64173,39010
+shahrak e emam hasan||64263,39444
+aq qayeh||65322,38827
+taleb abad||64314,39439
+ziabar gaskar||63679,38774
+jongiyeh||63505,40852
+nosratabad||66662,41290
+kuh sefid||65778,41489
+qohurd e olya||63354,39460
+khavas kuh||64910,40509
+qarnabad||65165,38985
+shahrak e kuluri||63464,40494
+anuch||63493,39911
+vasian||63347,40117
+omidcheh||63373,38472
+soleh bon||64600,39348
+sedeyen e yek||63561,40818
+pamas||63462,39934
+famast||63462,39934
+shahrak||64103,39209
+nir||63333,38561
+qarah aghaj||63116,38847
+bostanabad||63010,38627
+bozghan||66274,39170
+kalat e naderi||66601,38925
+gomishan||65021,38898
+pain e bazar e rudbar||63730,38985
+kavar||64636,41512
+zarrinabad||63412,39122
+varazqan||62809,38334
+tuyserkan||63457,39762
+torqabeh||66493,39162
+tajrish||64285,39336
+shahr e herat||65104,41240
+surian||64903,41111
+surak||64780,39064
+nur||64449,39072
+sowme eh sara||63699,38818
+sorkheh||64782,39452
+soltanabad||66122,39130
+siahkal||63853,38870
+shalamzar||64116,40594
+shaft||63722,38864
+shabestar||62695,38509
+seyah cheshmeh||62329,38195
+sarvestan||64783,41490
+sarvabad||62880,39504
+sardasht||62633,39215
+sarbisheh||66611,40420
+sarayan||66256,39994
+sarableh||62935,40025
+sarab e dureh||63339,40093
+sarab||63205,38594
+ramsar||64069,38952
+sahneh||63247,39785
+sa adat shahr||64760,41232
+narmashir||66305,41592
+roshtkhvar||66562,39618
+rezvanshahr||63649,38731
+razan||63620,39478
+ravansar||62959,39706
+ramian||65317,38917
+rabor||65809,41484
+qir||64732,41741
+qasr e shirin||62661,39774
+shahr e qods||64197,39364
+qal eh ganj||66078,42042
+rudan||65887,42068
+qal eh ye khvajeh||63735,40542
+arakvaz e malekshahi||62944,40153
+pol e sefid||64738,39228
+poldokhtar||63253,40229
+poldasht||62520,38093
+osku||62812,38603
+neqab||65950,39024
+natanz||64422,40110
+namin||63468,38422
+nain||64747,40326
+maraveh tappeh||65543,38607
+mollasani||63579,40745
+mohammadabad||66409,41682
+minudasht||65381,38843
+mianeh||63254,38776
+meshgin shahr||63245,38432
+masiri||64312,41179
+maragheh||62844,38786
+manujan||65973,42079
+malekan||62807,38873
+maku||62350,38114
+mahneshan||63242,39012
+mahmudabad||64517,39051
+mahallat||64015,39977
+lordegan||64119,40768
+likak||63915,40969
+shahr e qadim e lar||65095,41992
+lamerd||64772,42102
+dasht e lati||63637,40501
+lahijan||63891,38852
+kuhbanan||65634,40802
+kord kuy||65031,38995
+komijan||63702,39704
+khowrmuj||64272,41686
+khur||65301,40022
+khonj||64843,41927
+khondab||63662,39815
+khomarlu||63065,38165
+kherameh||64809,41418
+bandar e khamir||65440,42221
+khalilabad||66190,39524
+kerend e gharb||62845,39851
+kangan||64462,41945
+kaleybar||63066,38266
+kabudarahang||63534,39539
+eyvan||62864,40005
+joghtay||65854,39049
+jask||66049,42626
+jam||64535,41947
+jajarm||65661,38940
+jahrom||64878,41735
+hoveyzeh||63354,40785
+heris||63088,38485
+hendijan||63809,41182
+hashtgerd||64078,39282
+hajjiabad||65118,41780
+haftkel||63758,40790
+gilan e gharb||62756,39899
+gavbandi||64732,42141
+garmsar||64539,39536
+germi||63356,38210
+garmeh||65636,38928
+galugah||64947,39018
+galikesh||65398,38828
+firuzkuh||64659,39352
+feyzabad||66329,39603
+ferdows||66159,39941
+faryab||65898,41862
+faruj||66172,38842
+farashband||64470,41618
+farmahin||63801,39778
+fariman||66625,39369
+famenin||63604,39570
+fahraj||66357,41592
+estahban||65012,41536
+eslamabad e gharb||62924,39910
+eshtehard||63991,39363
+eqlid||64638,40968
+dorud||63628,40116
+divandarreh||63062,39298
+dezful||63446,40484
+deyr||64427,41943
+dehgolan||63172,39515
+sisakht||64293,40979
+safashahr||64777,41060
+dehaqan||64347,40629
+dargaz||66419,38768
+daran||64003,40284
+chelgard||63923,40456
+chadegan||64064,40357
+buin zahra||63905,39348
+masal||63648,38796
+bastak||65102,42144
+basht||64210,41142
+bandar e torkaman||65020,38957
+bandar e mahshahr||63663,41079
+bandar e gaz||64986,39001
+bandar e deylam||63933,41240
+bajestan||66162,39773
+bagh e malek||63857,40765
+baft||65723,41503
+shazand||63724,39970
+ashtian||63891,39771
+ashkhaneh||65811,38727
+bandar e asaluyeh||64613,42057
+asadiyeh||66589,40299
+arzuiyeh||65659,41754
+arsanjan||64808,41286
+ardal||64073,40609
+aran bidgol||64301,39928
+aradan||64582,39525
+andimeshk||63432,40458
+anbarabad||66069,41743
+anar||65353,40977
+amlash||63941,38889
+aliabad e katul||65241,38954
+ahram||64243,41614
+abbasabad||64196,39018
+abbar||63600,38949
+abarkuh||64801,40893
+showt||62436,38139
+sepidan||64440,41174
+shahin shahr||64320,40327
+zarrin shahr||64271,40481
+tiran||64209,40378
+shahreza||64407,40606
+mobarakeh||64307,40496
+eslamshahr||64232,39422
+shahrak e bakharz||66755,39612
+zehak||67133,40969
+zaboli||67132,42165
+suran||67221,42117
+rasak||67055,42443
+nehbandan||66677,40759
+konarak||66778,42713
+khvaf||66706,39753
+dust mohammad khan||67165,40888
+mamuniyeh||64028,39506
+azarshahr||62772,38658
+tazehabad||62819,39698
+kashan||64289,39948
+jiroft||66039,41679
+eslamabad||66111,41885
+kahnuj||66028,41908
+dalgan||66513,42055
+aq qala||65126,38918
+bandar e emam khomeyni||63640,41117
+qaem shahr||64692,39103
+pakdasht||64357,39447
+boshruyeh||65952,39991
+givi||63428,38683
+rey||64289,39408
+bahabad||65562,40652

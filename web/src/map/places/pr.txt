@@ -1,0 +1,212 @@
+31587,44825
+san juan||31637,44779
+bayamon||31623,44799
+carolina||31679,44804
+ponce||31493,44913
+caguas||31653,44847
+guaynabo||31636,44811
+mayaguez||31350,44857
+trujillo alto||31665,44812
+arecibo||31468,44777
+fajardo||31763,44820
+levittown||31616,44784
+vega baja||31559,44786
+catano||31634,44787
+barceloneta||31517,44784
+guayama||31635,44920
+humacao||31715,44872
+yauco||31431,44905
+cayey||31621,44883
+candelaria||31609,44797
+manati||31530,44791
+aguadilla||31346,44791
+rio grande||31714,44804
+dorado||31592,44781
+isabela||31382,44769
+san german||31376,44892
+vega alta||31575,44795
+coamo||31567,44892
+hormigueros||31354,44875
+san sebastian||31392,44817
+corozal||31579,44816
+cabo rojo||31348,44890
+utuado||31472,44838
+pajaros||31606,44808
+juana diaz||31526,44900
+san lorenzo||31678,44860
+isabel segunda||31821,44872
+guanica||31414,44924
+gurabo||31674,44841
+sabana grande||31400,44893
+aibonito||31593,44875
+juncos||31689,44849
+canovanas||31695,44806
+luquillo||31745,44807
+san isidro||31698,44801
+campanilla||31601,44792
+arroyo||31650,44926
+santa isabel||31554,44926
+lares||31423,44830
+yabucoa||31700,44901
+penuelas||31466,44899
+las piedras||31704,44862
+ceiba||31569,44785
+san antonio||31583,44784
+salinas||31584,44922
+sabana seca||31615,44791
+puerto real||31337,44894
+anasco||31350,44833
+estancias de florida||31508,44808
+candelaria arenas||31606,44794
+coco||31595,44914
+punta santiago||31737,44867
+ingenio||31604,44786
+florida||31511,44810
+hatillo||31437,44773
+quebradillas||31406,44777
+lajas||31372,44901
+guayanilla||31447,44910
+santa barbara||31689,44801
+adjuntas||31466,44868
+cidra||31622,44864
+moca||31357,44800
+aguilita||31518,44909
+comerio||31604,44852
+naguabo||31740,44854
+aguas buenas||31638,44841
+villalba||31530,44879
+toa alta||31598,44802
+celada||31676,44836
+vieques||31713,44791
+loiza||31700,44790
+patillas||31662,44914
+camuy||31432,44774
+aguada||31337,44805
+caban||31351,44786
+bajadero||31477,44791
+potala pastillo||31529,44918
+santo domingo||31458,44897
+coto laurel||31514,44901
+coqui||31604,44923
+jayuya||31502,44852
+luyando||31345,44809
+la dolores||31707,44806
+aguas claras||31763,44842
+jobos||31621,44929
+luis llorens torres||31520,44899
+san jose||31596,44799
+ciales||31536,44817
+campo rico||31695,44817
+capitanejo||31518,44911
+la fermina||31707,44864
+emajagua||31699,44916
+barranquitas||31582,44861
+imbery||31513,44788
+corazon||31643,44918
+la luisa||31525,44784
+martorell||31695,44893
+palmas||31660,44919
+monserrate||31567,44788
+galateo||31595,44810
+luis m cintron||31767,44828
+barahona||31543,44813
+carrizales||31447,44775
+olimpo||31637,44915
+hato candal||31726,44806
+morovis||31554,44820
+mariano colon||31574,44909
+h rivera colon||31591,44814
+guayabal||31527,44892
+tierras nuevas poniente||31531,44781
+bairoa||31655,44840
+rio lajas||31592,44800
+rafael gonzalez||31448,44791
+palomas||31424,44912
+los llanos||31554,44900
+vazquez||31600,44896
+suarez||31707,44790
+tallaboa alta||31472,44901
+playita||31692,44903
+maunabo||31695,44914
+la alianza||31499,44799
+la playa||31337,44832
+brenas||31572,44779
+cacao||31406,44788
+miranda||31560,44803
+playa fortuna||31737,44805
+comunas||31710,44890
+buena vista||31652,44917
+franquez||31548,44816
+boqueron||31342,44908
+lluveras||31415,44904
+naranjito||31599,44828
+ramos||31746,44816
+el mango||31700,44847
+las ollas||31549,44906
+sabana||31567,44781
+piedra gorda||31420,44789
+toa baja||31595,44786
+rafael capo||31449,44797
+mora||31380,44780
+sabana eneas||31366,44891
+jauca||31565,44925
+pole ojea||31337,44923
+las marias||31348,44830
+sabana hoyos||31496,44789
+monte grande||31359,44890
+g l garcia||31638,44878
+anton ruiz||31720,44862
+indios||31439,44917
+el ojo||31558,44915
+mucarabones||31607,44801
+aceitunas||31371,44786
+playita cortada||31545,44920
+el negro||31708,44905
+parcelas nuevas||31619,44875
+central aguirre||31605,44929
+duque||31738,44846
+pastos||31595,44881
+corcovado||31451,44782
+rafael hernandez||31367,44778
+rincon||31319,44816
+daguao||31755,44850
+culebra||31861,44827
+pueblito del rio||31705,44849
+maria antonia||31420,44922
+yaurel||31651,44908
+animas||31490,44785
+espino||31356,44835
+bajandas||31727,44870
+rio blanco||31725,44852
+jagual||31668,44868
+coto norte||31544,44790
+candelero arriba||31712,44886
+parcelas la milagrosa||31614,44866
+benitez||31700,44836
+liborio negron torres||31405,44903
+stella||31320,44822
+cayuco||31461,44831
+bartolo||31712,44810
+rosa sanchez||31691,44898
+garrochales||31509,44783
+palmer||31729,44807
+fuig||31412,44919
+las ochenta||31578,44920
+rio canas abajo||31537,44904
+maricao||31394,44863
+palmarejo||31368,44904
+juncal||31411,44824
+palo seco||31684,44913
+tallaboa||31468,44917
+sumidero||31631,44852
+la parguera||31376,44923
+santa clara||31631,44852
+parcelas penuelas||31572,44916
+quebrada||31436,44811
+lamboglia||31671,44921
+bufalo||31507,44793
+esperanza||31814,44887
+magas arriba||31453,44911
+la plena||31610,44902
+pena pobre||31716,44853
+orocovis||31558,44849

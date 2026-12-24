@@ -1,0 +1,389 @@
+25698,45841
+tegucigalpa||25776,46048
+san pedro sula||25549,45640
+choloma||25569,45608
+la ceiba||25894,45566
+el progreso||25611,45670
+ciudad choluteca||25780,46272
+comayagua||25656,45942
+puerto cortez||25575,45547
+la lima||25579,45660
+danli||25949,46062
+siguatepeque||25602,45900
+juticalpa||26050,45881
+villanueva||25556,45694
+tocoa||26111,45588
+tela||25704,45562
+santa rosa de copan||25339,45852
+olanchito||25952,45646
+san lorenzo||25709,46236
+cofradia||25514,45670
+el paraiso||25958,46110
+la paz||25645,45980
+yoro||25798,45745
+potrerillos||25565,45718
+santa barbara||25490,45808
+la entrada||25352,45771
+nacaome||25698,46204
+intibuca||25509,45981
+talanga||25810,45957
+guaimaca||25884,45919
+santa rita||25755,45737
+morazan||25667,45694
+santa cruz de yojoa||25583,45790
+marcala||25546,46029
+saba||26042,45651
+trujillo||26124,45521
+el negrito||25639,45694
+baracoa||25597,45564
+san marcos de colon||25889,46234
+nueva ocotepeque||25227,45948
+pimienta vieja||25565,45718
+gracias||25394,45903
+agua blanca sur||25588,45713
+coxen hole||25962,45405
+las vegas santa barbara||25535,45820
+el triunfo||25833,46324
+jesus de otoro||25560,45933
+la alianza||25632,46211
+monjaras||25729,46300
+campamento||25931,45914
+san manuel||25579,45689
+copan||25236,45833
+mezapa||25653,45617
+las trojes||26116,46053
+azacualpa||25402,45686
+villa de san francisco||25843,46024
+san juan pueblo||25769,45617
+san luis||25449,45761
+san francisco de la paz||26056,45814
+villa de san antonio||25662,45981
+ajuterique||25639,45962
+san marcos||25292,45957
+florida||25324,45775
+la esperanza||25505,45983
+cuyamel||25500,45593
+san antonio de cortes||25546,45751
+puerto lempira||26730,45708
+omoa||25546,45564
+corquin||25315,45909
+la libertad||25662,45857
+taulabe||25565,45871
+valle de angeles||25824,46029
+santa maria del real||26125,45852
+arizona||25745,45602
+trinidad||25491,45747
+teupasenti||25917,46010
+la jutosa||25556,45602
+tras cerros||25370,45699
+brus laguna||26532,45569
+la masica||25801,45607
+san jose de colinas||25472,45775
+naco||25505,45675
+zambrano||25722,45995
+lejamani||25639,45967
+naranjito||25366,45799
+pinalejo||25444,45675
+bonito oriental||26185,45570
+langue||25652,46180
+san juan de flores||25824,45995
+gualaco||26091,45778
+dulce nombre||25324,45828
+jutiquile||26088,45866
+santa ana||25815,45598
+pueblo nuevo||25551,45703
+minas de oro||25736,45842
+pena blanca||25542,45631
+san nicolas||25468,45804
+quimistan||25444,45684
+rio lindo||25560,45775
+san esteban||26175,45724
+agua fria||25680,46224
+pespire||25733,46188
+el porvenir||25737,46140
+lepaera||25394,45847
+elixir||26028,45646
+yarumela||25657,45976
+la union||25444,45838
+casa quemada||25532,45751
+flores||25676,45991
+las lajas||25625,45847
+el pino||25852,45583
+zamora||26093,45602
+armenta||25542,45641
+moroceli||25870,46038
+el ciruelo||25417,45699
+cucuyagua||25315,45885
+arada||25472,45828
+victoria||25604,45640
+corocito||26171,45569
+salama||25949,45833
+jutiapa||25968,45564
+san francisco||25819,45598
+ojojona||25751,46091
+sulaco||25759,45809
+barra patuca||26588,45554
+quebrada de arena||26134,45564
+guinope||25852,46105
+santa rita copan||25250,45823
+french harbor||25991,45395
+la mina||25602,45694
+tamara||25741,46029
+jacaleapa||25926,46067
+el rosario||25620,45842
+sambo creek||25921,45550
+toyos||25653,45627
+la guacamaya||25611,45713
+el zapotal del norte||25542,45636
+sula||25398,45713
+la ermita||25815,45938
+el nispero||25463,45852
+rio blanquito||25583,45574
+santiago puringla||25583,45972
+san vicente centenario||25477,45818
+san francisco de becerra||26083,45890
+sinuapa||25227,45943
+san jeronimo||25795,46307
+yuscaran||25874,46088
+jerico||26120,45511
+belen gualcho||25333,45933
+orica||25847,45871
+san ignacio||25824,45885
+ojo de agua||26014,46067
+guaimitas||25634,45641
+villa nueva||25796,46062
+santa lucia||25801,46043
+corozal||25912,45554
+quebrada seca||25569,45593
+monterrey||25588,45617
+trinidad de copan||25347,45799
+el triunfo de la cruz||25713,45564
+cane||25648,45991
+la sarrosa||25602,45718
+el plan||25565,45703
+yorito||25755,45766
+canaveral||25551,45790
+la flecha||25421,45703
+amapala||25652,46274
+nueva esperanza||25667,45708
+proteccion||25375,45775
+nuevo chamelecon||25551,45675
+dulce nombre de culmi||26241,45756
+lepaterique||25704,46053
+sabanagrande||25761,46127
+rio abajo||25773,46024
+el suyatal||25773,45924
+chalmeca||25366,45756
+vallecillo||25722,45924
+la concepcion||26046,45871
+el mochito||25532,45823
+san francisco de yojoa||25565,45780
+guanaja||26140,45367
+marcovia||25747,46275
+el tular||25690,46224
+el llano||25588,45742
+el milagro||25565,45670
+el ocote||25954,45665
+punuare||26120,45862
+san jose||25787,45694
+erandique||25426,46005
+san francisco del valle||25292,45948
+san pedro de tutule||25597,46000
+antigua ocotepeque||25222,45957
+el maranon||25542,45670
+santa ana de yusguare||25802,46272
+el guapinol||25704,46139
+arimis||26111,45847
+ilama||25495,45766
+namasigue||25795,46299
+lamani||25662,46015
+san jose de copan||25356,45814
+atenas de san cristobal||25745,45588
+san agustin||25296,45838
+agualote||25402,45688
+el balsamo||25704,45766
+jocon||25843,45703
+arenal||25880,45684
+san antonio||25792,45689
+guayape||25880,45866
+el obraje||25991,46072
+atima||25421,45804
+ocote paulino||25667,45665
+los naranjos||25542,45814
+el chichicaste||26028,46053
+la estancia||25681,45703
+orocuina||25804,46220
+el pedernal||25801,45871
+tepusteca||26023,45665
+san juan de opoa||25361,45847
+san jose de tarros||25361,45699
+cuyali||25958,46105
+chotepe||25560,45665
+ayapa||25785,45753
+lomitas||25773,45756
+la rosa||25815,45684
+sensenti||25296,45933
+la sabana||25574,45679
+marale||25792,45818
+el rincon||25574,45905
+iralaya||26880,45785
+auas||26574,45646
+mojiman||25667,45708
+armenia||26009,45651
+la encarnacion||25255,45881
+el rancho||25694,45876
+wawina||26546,45665
+san sebastian||25657,46000
+concepcion de guasistagua||25653,45900
+balsamo oriental||26019,45646
+laguna verde||25509,45727
+tornabe||25681,45569
+san buenaventura||25556,45780
+lucerna||25296,45914
+yaguacire||25773,46067
+cusuna||26324,45540
+el lolo||25759,46038
+el tigre||25560,45804
+san jose del boqueron||25593,45646
+gualjoco||25491,45799
+santa cruz||25935,46110
+los tangos||25366,45742
+la labor||25278,45933
+oropoli||25884,46124
+rio chiquito||25486,45602
+quebradas||25736,45929
+el guayabito||26102,45833
+punta ocote||25755,45727
+nueva armenia||25973,45556
+el sauce||25648,45920
+puerto alto||25593,45583
+jicaro galan||25711,46206
+subirana||25708,45727
+santa elena||25519,45675
+goascoran||25662,46191
+ojos de agua||25329,45871
+esquias||25731,45862
+oropendolas||25574,45780
+francia||26227,45540
+san francisco de coray||25685,46169
+el puente||25801,46277
+los planes||25551,46058
+camalote||25463,45689
+la virtud||25361,46058
+la trinidad||25778,45756
+las vegas||25708,45780
+san lucas||25847,46148
+san diego||25981,46058
+santa rosa de aguan||26190,45511
+zopilotepe||26037,45900
+guarizama||26019,45809
+el juncal||25991,45655
+el cubolero||25648,46224
+la playona||25282,45751
+travesia||25583,45535
+el olivar||25588,45761
+bejuco||25574,45747
+concordia||25931,45895
+taujica||26134,45583
+mangulile||25889,45766
+auka||26713,45802
+san matias||25935,46077
+nombre de jesus||25921,45684
+guacamaya||25514,45780
+jiquinlaca||25458,46072
+paujiles||25736,45756
+la guama||25574,45818
+ceguaca||25500,45842
+paptalaya||26579,45641
+el guantillo||25750,45900
+puerto castilla||26120,45492
+quebrada larga||26009,46043
+la guata||26005,45761
+el achiotal||25347,46048
+rio esteban||26028,45545
+joconal||25379,45683
+corpus||25824,46275
+el corpus||25301,45871
+punta piedra||26310,45526
+yamaranguila||25486,45991
+el escanito||25806,45881
+cerro blanco||25616,45881
+duyure||25884,46177
+correderos||25431,45665
+arauli||25958,46086
+mata de platano||25755,45900
+camasca||25449,46072
+los caminos||25565,45799
+el chimbo||25801,46034
+coyoles central||25926,45670
+el perico||25528,45761
+las tejeras||25389,45842
+la huesa||25588,45617
+laguna seca||26083,45871
+buenos aires||25287,45775
+san joaquin||25306,45771
+el tablon||25787,46062
+teguajinal||25944,45679
+las animas||25954,46000
+quezailica||25352,45818
+silca||25963,45833
+san luis de planes||25519,45790
+jamalteca||25671,45871
+dolores||25324,45823
+yaruchel||25329,45919
+aguas del padre||25588,45909
+prieta||26073,45618
+carbajales||26014,45636
+el benque||25981,46062
+manto||26005,45809
+reitoca||25704,46122
+nueva jalapa||25463,45809
+cerro grande||25764,46124
+el socorro||25579,45890
+san jose del potrero||25755,45833
+el terrero||25815,46053
+la zumbadora||25306,45780
+san jose de las conchas||25723,46265
+el guante||25806,45914
+agua azul||25565,45809
+agua caliente||25329,45818
+sandy bay||25954,45401
+san jose de rio tinto||26194,45804
+aramecina||25636,46146
+trojas||25917,45684
+petoa||25477,45708
+loma alta||25400,45671
+san jose de comayagua||25546,45862
+san francisco de cones||25306,45924
+san pedro zacapa||25523,45857
+baja mar||25596,45529
+la brea||26120,45554
+rio bonito||25588,45852
+berlin||25417,45833
+concepcion del sur||25509,45842
+san juan de planes||25338,45804
+veracruz||25338,45809
+taragual||25421,45857
+agua azul rancho||25569,45814
+cedros||25801,45900
+tepanguare||25625,45976
+los llanitos||25740,46276
+el corozal||25384,45766
+el ocoton||25310,45775
+san antonio de la cuesta||25667,45890
+callejones||25375,45737
+savannah bight||26153,45366
+agalteca||25759,45943
+san fernando||25245,45876
+el escano de tepale||25815,45857
+el transito||25301,45962
+liure||25808,46205
+mateo||25745,46048
+chivana||25560,45569
+el agua dulcita||25625,45871
+el rusio||26009,45938
+concepcion de la barranca||25356,45737
+cololaca||25310,45986
+texiguat||25827,46172
+san antonio del norte||25638,46105
+la criba||25719,46228

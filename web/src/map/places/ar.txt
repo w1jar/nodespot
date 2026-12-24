@@ -1,0 +1,928 @@
+33107,59789
+buenos aires||33784,60259
+cordoba||32172,59199
+rosario||33156,59702
+mendoza||30881,59684
+san miguel de tucuman||31883,57739
+la plata||33902,60364
+mar del plata||34012,61427
+salta||31830,57110
+santa fe||33136,59276
+san juan||30962,59240
+resistencia||33616,57938
+santiago del estero||32150,58043
+corrientes||33657,57940
+posadas||34473,57909
+moron||33717,60272
+san salvador de jujuy||31862,56930
+bahia blanca||32702,61682
+parana||33186,59303
+merlo||33686,60277
+neuquen||31095,61765
+jose c paz||33676,60226
+quilmes||33816,60298
+pilar||33635,60207
+formosa||33841,57541
+san fernando del valle de catamarca||31726,58255
+san luis||31573,59818
+berazategui||33830,60311
+la rioja||31430,58554
+san miguel||33691,60236
+rio cuarto||32125,59763
+balvanera||33778,60258
+concordia||33883,59192
+comodoro rivadavia||31251,64370
+belgrano||33762,60242
+san nicolas de los arroyos||33275,59831
+villa lugano||33758,60282
+santa rosa||32144,60944
+san rafael||31019,60261
+tandil||33574,61189
+villa mercedes||31817,59945
+san carlos de bariloche||30192,62561
+trelew||31860,63350
+villa maria||32433,59524
+reconquista||33431,58471
+zarate||33603,60086
+rafaela||32920,59146
+pergamino||33174,60016
+olavarria||33244,61040
+rio gallegos||30773,66799
+junin||33071,60249
+san martin||30981,59747
+presidencia roque saenz pena||33211,57727
+lujan||33582,60245
+campana||33622,60108
+necochea||33683,61623
+gualeguaychu||33745,59723
+barracas||33782,60272
+cipolletti||31114,61758
+gobernador galvez||33155,59730
+san ramon de la nueva oran||32132,56609
+chimbas||30963,59222
+general roca||31227,61794
+venado tuerto||32786,59968
+goya||33538,58468
+villa carlos paz||32084,59203
+concepcion del uruguay||33824,59550
+don torcuato||33715,60219
+puerto madryn||31934,63168
+tartagal||32277,56422
+hurlingham||33714,60252
+santo tome||33121,59280
+san francisco||32755,59204
+san pedro de jujuy||31982,56941
+ushuaia||31023,68279
+punta alta||32757,61738
+general pico||32290,60614
+colegiales||33764,60246
+obera||34689,57946
+chivilcoy||33329,60355
+puerto eldorado||34807,57610
+azul||33373,61000
+rio tercero||32191,59447
+los polvorines||33693,60222
+mercedes||33491,60272
+rio grande||31192,67792
+barranqueras||33628,57944
+yerba buena||31856,57737
+libertador general san martin||32003,56812
+viedma||32501,62439
+tafi viejo||31872,57711
+boedo||33773,60266
+palpala||31886,56949
+san lorenzo||33676,58149
+san pedro||33426,59946
+cutral co||30769,61759
+tres arroyos||33256,61559
+san isidro||33742,60212
+villa constitucion||33242,59796
+paso de los libres||34142,58650
+santa lucia||30974,59240
+villa angela||33135,57973
+villa de mayo||33700,60225
+general pacheco||33710,60205
+chilecito||31251,58475
+lincoln||32908,60345
+tortuguitas||33680,60213
+pocito||30949,59287
+alta gracia||32103,59277
+balcarce||33818,61373
+retiro||33782,60249
+ingeniero pablo nogues||33693,60214
+alderetes||31907,57737
+san vicente||34963,57675
+castelli||33161,57467
+curuzu cuatia||33874,58676
+caleta olivia||31242,64600
+canada de gomez||32946,59659
+esperanza||33075,59211
+bell ville||32586,59596
+nueve de julio||33088,60541
+chacabuco||33202,60269
+villa santa rita||33755,60259
+caucete||31033,59277
+pontevedra||33694,60305
+gualeguay||33525,59767
+aguilares||31774,57930
+granadero baigorria||33134,59673
+quitilipi||33273,57753
+puerto iguazu||34841,57360
+villaguay||33604,59347
+casilda||33009,59735
+general jose de san martin||33516,57650
+zapala||30540,61746
+villa regina||31370,61818
+tigre||33728,60196
+famailla||31832,57811
+chajari||33895,58984
+centenario||31075,61721
+garupa||34492,57945
+gobernador virasora||34435,58123
+esquel||30189,63221
+adrogue||33782,60323
+cruz del eje||31999,58976
+machagai||33320,57771
+villa dolores||31892,59373
+termas de rio hondo||31983,57948
+charata||33003,57861
+capitan bermudez||33134,59661
+coronel suarez||32796,61236
+las brenas||33033,57822
+jesus maria||32196,59059
+fontana||33604,57925
+esquina||33464,58747
+rawson||31916,63369
+muniz||33692,60240
+allen||31159,61774
+dolores||33978,60839
+plottier||31046,61770
+victoria||33290,59594
+jardin america||34659,57808
+la calera||32129,59176
+tres isletas||33213,57589
+la paz||33432,58981
+monte caseros||33990,58824
+veinticinco de mayo||33285,60537
+perez||33120,59719
+marcos juarez||32748,59620
+embarcacion||32195,56631
+monteros||31806,57846
+san martin de los andes||30180,62199
+villa gesell||34174,61169
+avellaneda||33428,58461
+villa ortuzar||33759,60248
+montecarlo||34790,57659
+san justo||33169,58997
+villa allende||32140,59160
+san jose de jachal||30904,58820
+aristobulo del valle||34751,57824
+albardon||30965,59207
+anatuya||32546,58252
+dean funes||32125,58878
+arroyo seco||33192,59771
+laboulaye||32391,60096
+cinco saltos||31094,61719
+general enrique mosconi||32274,56446
+vera||33274,58570
+arroyito||32486,59201
+el soberbio||34945,57887
+diamante||33156,59412
+joaquin v gonzalez||32187,57211
+pirane||33581,57401
+villa ocampo||33512,58261
+villa paula de sarmiento||30962,59225
+cosquin||32093,59144
+sunchales||32900,59047
+santa elena||33392,59047
+galvez||32994,59400
+rufino||32580,60143
+saladas||33715,58187
+crespo||33248,59400
+firmat||32921,59873
+rio segundo||32247,59277
+puerto rico||34716,57731
+coronda||33078,59382
+san antonio oeste||31959,62409
+san jorge||32817,59357
+villa nueva||32431,59533
+rio ceballos||32133,59118
+federal||33671,59050
+general villegas||32497,60401
+embalse||32106,59450
+general pinedo||32977,57893
+carcarana||33013,59673
+san javier||33352,58928
+puerto esperanza||34830,57491
+el bolson||30130,62864
+wanda||34844,57474
+unquillo||32134,59140
+san luis del palmar||33735,57953
+catriel||31168,61385
+morteros||32778,58972
+bella vista||31861,57805
+la falda||32086,59094
+clorinda||33967,57263
+la punta||31580,59781
+pico truncado||31123,64744
+la quiaca||31780,56298
+funes||33108,59692
+las varillas||32578,59349
+dos de mayo||34809,57801
+tinogasta||31232,58127
+fray luis a beltran||33131,59651
+san cristobal||32990,58842
+recreo||31928,58513
+andalgala||31579,57976
+tostado||32842,58497
+rosario del tala||33571,59490
+federacion||33917,59067
+arauco||31447,58290
+fraile pintado||32000,56853
+chamical||31579,58858
+ceres||32793,58704
+las rosas||32894,59547
+el colorado||33508,57579
+oncativo||32311,59362
+general acha||32054,61208
+roldan||33081,59686
+plaza huincul||30775,61756
+laguna paiva||33150,59164
+presidencia de la plaza||33377,57795
+campo grande||34728,57859
+villa berthet||33219,57885
+las toscas||33539,58218
+cafayate||31673,57506
+chos malal||30480,61209
+coronel dorrego||32976,61682
+oliva||32342,59404
+san salvador||33749,59268
+pampa del indio||33351,57499
+la carlota||32417,59859
+humahuaca||31847,56630
+las parejas||32912,59616
+san clemente del tuyu||34243,60854
+san jose de feliciano||33680,58866
+san bernardo||33135,57884
+candelaria||34515,57938
+quimili||32662,57996
+bernardo de irigoyen||35098,57563
+el trebol||32861,59457
+campo largo||33099,57732
+junin de los andes||30259,62124
+almafuerte||32151,59454
+hernando||32296,59531
+corzuela||33064,57780
+san carlos centro||33030,59302
+armstrong||32888,59648
+ingeniero guillermo n juarez||32819,56840
+las lomitas||33169,57087
+general cabrera||32258,59658
+el quebrachal||32204,57263
+puerto deseado||31696,65135
+calchaqui||33254,58706
+campo ramon||34716,57936
+la leonesa||33693,57806
+leones||32695,59608
+corral de bustos||32726,59814
+eduardo castex||32140,60702
+choele choel||31761,61886
+el carril||31808,57199
+puerto tirol||33588,57910
+justo daract||31894,60006
+totoras||33009,59583
+santa rosa de calamuchita||32073,59413
+abra pampa||31751,56483
+malagueno||32123,59216
+villa elisa||33778,59444
+villa canas||32887,60055
+las heras||30851,64642
+campo viera||34707,57898
+las lajitas||32169,57093
+coronel du graty||33079,58007
+capilla del monte||32076,59020
+clodomira||32186,57974
+santa sylvina||33017,58055
+mburucuya||33825,58121
+vicuna mackenna||32113,60026
+viale||33331,59347
+ibarreta||33373,57242
+huinca renanco||32118,60336
+malvinas argentinas||32207,59189
+general ramirez||33278,59448
+apolinario saravia||32224,57002
+la cruz||34266,58479
+puerto piray||34804,57629
+taco pozo||32426,57365
+chicoana||31796,57208
+puerto vilelas||33628,57955
+colonia aurora||34854,57942
+el galpon||32041,57293
+canals||32531,59908
+sarmiento||30814,64260
+garuhape||34734,57737
+brinkmann||32767,59021
+pampa del infierno||33007,57640
+calingasta||30716,59173
+coronel moldes||32056,59927
+fiambala||31217,58004
+el calafate||29923,66233
+urdinarrain||33641,59616
+bovril||33487,59176
+simoca||31845,57876
+alvear||34292,58454
+itati||33821,57878
+lamarque||31749,61934
+huillapima||31673,58336
+yuto||32091,56762
+nuestra senora del rosario de caa cati||33994,58029
+villa la angostura||30098,62420
+hermoso campo||32960,57984
+justiniano posse||32589,59682
+concepcion de la sierra||34578,58102
+villa de soto||31945,59018
+sampacho||32022,59847
+la cumbre||32086,59059
+realico||32154,60403
+laguna larga||32277,59318
+villa del totoral||32301,59006
+villa maria grande||33361,59281
+la cocha||31781,58035
+malabrigo||33342,58534
+intendente alvear||32336,60470
+sierra grande||31846,62731
+arias||32666,59934
+monte maiz||32611,59788
+monte cristo||32238,59176
+san agustin de valle fertil||31259,58946
+cruz alta||32831,59723
+icano||31853,58398
+mina clavero||31943,59299
+avia terai||33131,57696
+general fernandez oro||31132,61765
+santa rosa de rio primero||32388,59114
+san benito||33211,59320
+la toma||31771,59737
+trancas||31866,57555
+alba posse||34810,57972
+yacimiento rio turbio||29903,66777
+rio turbio||29906,66760
+los frentones||32941,57610
+victorica||31823,60805
+ingeniero luis a huergo||31323,61808
+san jose||34505,58035
+berrotaran||32114,59539
+adelia maria||32216,59930
+los altos||31806,58122
+salsipuedes||32140,59109
+fray luis beltran||31733,61894
+trevelin||30149,63288
+senillosa||30991,61787
+capayan||31653,58352
+gobernador roca||34593,57852
+rada tilly||31235,64394
+larroque||33611,59732
+puerto libertad||34838,57459
+san julian||31187,65788
+mocoreta||33899,58942
+suncho corral||32381,58086
+panambi||34746,58020
+villa general belgrano||32068,59384
+capiovi||34705,57772
+villa ojo de agua||32307,58583
+concepcion del bermejo||33071,57669
+paso de la patria||33730,57893
+macia||33500,59447
+ingeniero jacobacci||30681,62629
+gaiman||31808,63365
+perugorria||33719,58532
+comandante fontana||33422,57279
+despenaderos||32142,59331
+tilcara||31835,56743
+chanar ladeado||32767,59828
+huerta grande||32086,59089
+devoto||32693,59196
+general conesa||32096,62180
+balnearia||32592,59068
+margarita belen||33619,57876
+sastre||32825,59315
+monte buey||32651,59692
+laborde||32540,59771
+general levalle||32243,60058
+valle hermoso||32089,59103
+tilisarao||31864,59632
+campo gallo||32542,57664
+santo pipo||34609,57838
+pozo del molle||32522,59397
+caimancito||32057,56792
+villa hernandarias||33338,59140
+palo santo||33517,57349
+cerro azul||34584,57992
+beltran||32205,58054
+palma sola||32138,56864
+las higueras||32142,59751
+guatrache||32353,61310
+graneros||31823,57997
+tancacha||32228,59470
+calilegua||32008,56802
+cervantes||31279,61802
+villa huidobro||32059,60335
+el alcazar||34774,57705
+ingenio la esperanza||31989,56939
+campo quijano||31768,57148
+villa berna||32019,59363
+makalle||33531,57859
+presidencia roca||33446,57527
+camilo aldao||32752,59762
+santa clara||32038,56965
+sumampa||32370,58546
+concepcion||33920,58231
+macachin||32315,61124
+ucacha||32359,59731
+alejandro roca||32300,59837
+villa cura brochero||31939,59294
+28 de noviembre||29941,66782
+villa giardino||32088,59076
+las lajas||30453,61612
+ingeniero luiggi||32093,60521
+portena||32759,59069
+las perdices||32304,59620
+colonia elisa||33467,57772
+james craik||32370,59444
+quilino||32083,58811
+guarani||34678,57958
+concaran||31877,59575
+noetinger||32691,59511
+la tigra||33170,57828
+santa rosa del conlara||31888,59503
+puerto ibicuy||33562,59971
+lucas gonzalez||33464,59517
+san cosme||33747,57910
+hasenkamp||33379,59231
+pampa de los guanacos||32823,57555
+san francisco de laishi||33714,57559
+loncopue||30384,61453
+castro barros||31743,58929
+san antonio||31748,58110
+isla verde||32666,59800
+las garcitas||33389,57675
+mendiolaza||32139,59152
+comandante luis piedra buena||30857,66079
+general galarza||33501,59628
+ita ibate||34073,57927
+colonias unidas||33436,57700
+chichinales||31409,61823
+santa magdalena||32238,60227
+estanislao del campo||33308,57193
+lago puelo||30110,62903
+villa basilio nievas||30907,59244
+tafi del valle||31747,57748
+san antonio de los cobres||31578,56937
+villa general guemes||33475,57101
+villa paranacito||33706,59957
+pueblo libertador||33503,58813
+la escondida||33487,57828
+pozo del tigre||33243,57144
+chimpay||31627,61841
+tintina||32582,57802
+quemu quemu||32343,60750
+general enrique godoy||31345,61810
+la eduvigis||33594,57743
+la mendieta||31955,56966
+etruria||32432,59700
+el maiten||30231,62897
+inriville||32714,59702
+catrilo||32383,60871
+gancedo||32868,57947
+alumine||30300,61867
+rancul||32033,60413
+riachuelo||33682,57976
+el aguilar||31756,56633
+basail||33533,58071
+segui||33299,59376
+la clotilde||33148,57836
+los helechos||34700,57966
+villa general mitre||32597,58469
+valcheta||31621,62390
+perito moreno||30297,64661
+colonia benitez||33626,57897
+riacho eh eh||33812,57287
+gobernador juan e martinez||33629,58395
+general vedia||33705,57773
+la francia||32602,59197
+villa del rosario||33913,58999
+azara||34534,58127
+trenel||32186,60628
+los charruas||33837,59122
+puerto santa cruz||30966,66094
+poman||31605,58232
+ruiz de montoya||34708,57789
+piedra del aguila||30535,62160
+san carlos||34473,58027
+colonia baron||32263,60784
+alejo ledesma||32605,59922
+san francisco del monte de oro||31632,59587
+caraguatay||34783,57671
+san jose de la dormida||32236,58856
+morrison||32546,59586
+picun leufu||30753,61967
+los juries||32748,58254
+cuesta blanca||32063,59223
+naschel||31840,59692
+del campillo||32085,60180
+ancasti||31805,58364
+dos arroyos||34652,58013
+tacuarendi||33539,58237
+napenay||33162,57711
+toledo||32220,59245
+la para||32500,59031
+hersilia||32822,58744
+tolhuin||31335,68135
+la verde||33507,57833
+tres algarrobos||32563,60456
+general campos||33776,59235
+villa trinidad||32812,58811
+rio mayo||30484,64299
+dolavon||31748,63372
+winifreda||32157,60809
+sauce de luna||33550,59142
+san basilio||32135,59885
+san agustin||32118,59383
+vista alegre||31060,61693
+loreto||34090,58034
+general san martin||32332,61420
+vinchina||31054,58347
+villa del dique||32096,59449
+elena||32113,59579
+los surgentes||32772,59715
+sacanta||32487,59280
+villa mugueta||33040,59823
+contraalmirante cordero||31069,61684
+jacinto arauz||32380,61457
+laguna yema||32988,56948
+arroyo cabral||32389,59552
+los condores||32145,59496
+los menucos||31087,62450
+villa atamisqui||32273,58264
+serrano||32350,60211
+mainque||31306,61806
+londres||31352,58017
+andacollo||30370,61139
+pascanas||32489,59762
+oro verde||33190,59333
+charadai||33371,57999
+villa las rosas||31930,59374
+buena esperanza||31874,60308
+villa valeria||31967,60168
+guatimozin||32656,59873
+hoyo de epuyen||30137,62905
+santa isabel||31405,60810
+maimara||31831,56756
+la granja||32148,59068
+colonia dora||32514,58297
+caleufu||32067,60593
+miguel riglos||32309,61026
+tio pujio||32401,59485
+la playosa||32491,59423
+santiago temple||32384,59191
+union||31682,60442
+chavarria||33730,58409
+ubajay||33802,59323
+herradura||33802,57635
+puerto leoni||34676,57790
+ordonez||32537,59667
+saturnino m laspiur||32644,59293
+hualfin||31436,57866
+serrezuela||31837,58948
+gobernador mansilla||33513,59570
+picada gobernador lopez||34654,58004
+parera||32083,60440
+mojon grande||34679,58017
+mariano moreno||30549,61693
+samuhu||33225,57957
+buta ranquil||30590,61095
+maquinchao||30916,62599
+arrufo||32853,58817
+cachi||31621,57213
+gobernador costa||30389,63657
+santa eufemia||32421,59779
+bonpland||34590,57945
+achiras||31946,59778
+villa bustos||31383,58514
+el hoyo||32436,57803
+arroyo del medio||34610,58012
+alpachiri||32285,61208
+general baldissera||32693,59761
+yapeyu||34217,58573
+capitan solari||33455,57732
+las acequias||32229,59813
+laguna naick neck||33863,57252
+yataity calle||33637,58429
+caseros||33756,59543
+saldan||32137,59163
+villa ascasubi||32252,59444
+san francisco del chanar||32238,58675
+santa ana||33908,59032
+pedro r fernandez||33707,58344
+los antiguos||30103,64645
+sebastian elcano||32335,58794
+burruyacu||32016,57638
+los telares||32375,58418
+mariano i loza||33835,58543
+santa rosa de tastil||31674,57008
+la adela||32199,61776
+florentino ameghino||34685,57971
+miramar||32589,59039
+anguil||32219,60913
+felipe yofre||33795,58456
+dominguez||33622,59386
+villa rumipal||32089,59452
+obispo trejo||32385,58994
+los varela||31702,58085
+ticino||32379,59619
+corralito||32169,59399
+doblas||32219,61129
+la criolla||33860,59152
+coronel belisle||31679,61849
+puerto bermejo||33747,57771
+hernandez||33327,59501
+bernasconi||32294,61394
+cruz de los milagros||33610,58371
+marull||32548,59063
+buchardo||32359,60296
+pampa almiron||33577,57701
+anelo||30892,61552
+piedras blancas||33347,59125
+mattaldi||32174,60215
+alto rio senguer||30328,64044
+santa maria||34609,58087
+palmar grande||33917,58089
+lonquimay||32327,60892
+cote lai||33444,57950
+puerta de corral quemado||31407,57866
+colonia elia||33799,59611
+bernardo larroude||32338,60399
+santa catalina dique lujan||33693,60182
+viamonte||32473,59968
+laguna limpia||33422,57637
+herrera||33713,59533
+villa concepcion del tio||32552,59170
+aranguren||33289,59470
+carnerillo||32216,59691
+idiazabal||32491,59659
+villa urquiza||33229,59275
+agua de oro||32139,59086
+carilo||34197,61135
+wenceslao escalante||32564,59777
+telen||31803,60822
+puerto yerua||33885,59239
+las junturas||32375,59335
+villa mantero||33682,59521
+carrilobo||32467,59349
+los laureles||33407,58541
+altos de chipion||32684,59051
+el tio||32547,59189
+juan pujol||33929,58877
+alta italia||32190,60504
+villa reduccion||32260,59787
+pilcaniyeu||30355,62553
+conscripto bernardi||33588,59081
+jose de san martin||30425,63657
+lapachito||33504,57844
+chorotis||32944,58081
+libertad||33939,58756
+general alvear||34675,57927
+lomas de vallejos||33912,58024
+gato colorado||33004,58114
+ceibas||33681,59864
+el huecu||30394,61302
+el aranado||32530,59306
+la maruja||31961,60620
+rio pico||30175,63707
+sierra colorada||31179,62355
+dalmacio velez sarsfield||32339,59591
+coronel baigorria||32122,59670
+tabossi||33351,59326
+las ovejas||30347,61073
+san gustavo||33500,58964
+comallo||30481,62518
+pronunciamiento||33766,59504
+embajador martini||32144,60522
+costa sacate||32289,59275
+villa escolar||33702,57676
+santa anita||33670,59448
+san antonio de litin||32602,59461
+tres capones||34554,58109
+los conquistadores||33759,58933
+mutquin||31627,58208
+salsacate||31919,59168
+arata||32123,60608
+uriburu||32260,60906
+piquillin||32289,59163
+herlitzka||33818,57971
+villa tulumba||32188,58870
+cerro cora||34553,57954
+garruchos||34541,58161
+cavanagh||32684,59878
+la cesira||32508,60037
+italo||32283,60320
+colonia la tordilla||32483,59142
+martires||34618,57926
+aldea san antonio||33693,59595
+colonia san bartolome||32577,59236
+bella italia||32941,59156
+barrancas||30579,61016
+el rodeo||31702,58175
+camarones||31747,63948
+la puerta de san jose||31384,57966
+pasco||32405,59636
+ciervo petiso||33436,57663
+cintra||32597,59491
+canada de luque||32299,58979
+darwin||31739,61855
+los cocos||32083,59041
+huanchillas||32323,59942
+las varas||32607,59326
+general manuel j campos||32337,61238
+chazon||32423,59746
+charras||32209,59728
+antofagasta de la sierra||31276,57502
+villa general roca||31542,59609
+veronica||34073,60522
+suipacha||33420,60312
+sauce||33670,58770
+san roque||33692,58288
+san miguel del monte||33665,60540
+san ignacio||34574,57874
+san cayetano||33442,61550
+san antonio de areco||33480,60137
+san andres de giles||33488,60203
+saladillo||33395,60607
+roque perez||33519,60525
+rauch||33586,60999
+ranchos||33800,60566
+pinamar||34205,61115
+pila||33849,60732
+olivos||33754,60224
+nogoya||33392,59520
+navarro||33534,60392
+mar del tuyu||34253,60930
+marcos paz||33656,60317
+maipu||33922,61029
+magdalena||34024,60418
+lomas de zamora||33776,60309
+lobos||33584,60453
+loberia||33669,61482
+leandro n alem||34632,57983
+las flores||33583,60736
+lanus||33779,60290
+ituzaingo||33705,60274
+general rodriguez||33624,60258
+general lavalle||34182,60871
+general las heras||33626,60365
+general juan madariaga||34128,61076
+general guido||33947,60952
+general belgrano||33752,60652
+florencio varela||33779,60332
+jose maria ezeiza||33742,60339
+espinillo||33736,57170
+ensenada||33914,60343
+empedrado||33665,58092
+eldorado||34826,57609
+coronel vidal||33964,61233
+colon||33849,59464
+chascomus||33887,60585
+carmen de areco||33382,60180
+capitan sarmiento||33392,60111
+capilla del senor||33583,60151
+canuelas||33677,60408
+brandsen||33824,60447
+beron de astrada||34018,57966
+berisso||33921,60347
+benito juarez||33387,61312
+belen de escobar||33669,60170
+baradero||33470,59990
+ayacucho||33754,61130
+apostoles||34513,58080
+guernica||33783,60362
+villa union||32559,58555
+villa santa rosa||31024,59307
+villa media agua||30993,59385
+villa krause||30963,59249
+villa de maria||32299,58711
+villa del salvador||31001,59208
+villa castelli||31049,58428
+villa aberastain||30949,59276
+vedia||32905,60220
+valle grande||31959,56712
+ulapes||31601,59251
+tupungato||30792,59843
+tunuyan||30829,59912
+tumbaya||31815,56828
+tres lomas||32539,60889
+trenque lauquen||32574,60721
+tornquist||32716,61463
+toay||32117,60964
+telsen||31405,63042
+tecka||30331,63444
+tapalque||33326,60854
+tamberias||30716,59214
+tama||31520,58906
+susques||31565,56688
+selva||32765,58668
+saujil||31608,58162
+santa victoria||31954,56342
+santa catalina||31652,56250
+sanogasta||31357,58454
+san carlos de bolivar||33023,60811
+san blas de los sauces||31363,58237
+salto||33263,60151
+salliquelo||32511,60991
+rosario de lerma||31784,57170
+rosario de la frontera||31953,57421
+rojas||33129,60119
+rodeo||30795,58811
+rivadavia||30983,59783
+rio colorado||32196,61780
+rinconada||31620,56399
+ramallo||33332,59881
+puelches||31690,61479
+puan||32565,61268
+pozo hondo||32086,57846
+pigue||32666,61288
+pellegrini||32454,60823
+pehuajo||32806,60667
+patquia||31422,58757
+paso de indios||30821,63585
+olta||31594,58946
+nueva esperanza||32156,57545
+norquinco||30305,62823
+monte quemado||32547,57424
+monte hermoso||32974,61776
+molinos||31585,57311
+milagro||31669,59068
+metan||31952,57329
+melincue||32929,59939
+medanos||32585,61721
+malargue||30671,60552
+malanzan||31497,59001
+san isidro de lules||31850,57772
+lujan de cuyo||30867,59732
+limay mahuida||31479,61133
+leleque||30259,63033
+la vina||31787,57319
+las plumas||31310,63530
+las coloradas||30390,61981
+la puerta||31725,58161
+laprida||33111,61267
+la poma||31611,57091
+la merced||31761,58155
+la consulta||30799,59965
+la candelaria||31931,57523
+la canada||32285,58016
+la caldera||31838,57055
+la banda||32155,58023
+iruya||31884,56505
+henderson||32856,60835
+helvecia||33309,59097
+guamini||32662,61082
+guachipas||31803,57336
+godoy cruz||30879,59696
+gobernador gregores||30487,65552
+general viamonte||33046,60390
+general pinto||32808,60311
+general martin miguel de guemes||31931,57075
+general la madrid||32983,61163
+general arenales||32971,60155
+gastre||30772,62976
+garza||32350,58155
+frias||31908,58308
+fernandez||32252,58082
+famatina||31244,58399
+el simbolar||31973,58098
+el cuy||31016,62116
+el carmen||31872,56988
+el alto||31843,58205
+daireaux||32847,60938
+cuchillo co||32044,61545
+coronel pringles||32957,61421
+chumbicha||31601,58377
+chepes||31503,59176
+cerrillos||31809,57145
+carmen de patagones||32505,62433
+carlos tejedor||32661,60524
+carlos casares||32955,60602
+carhue||32567,61139
+brea pozo||32236,58184
+bragado||33197,60431
+belen||31381,57998
+bandera||32704,58388
+banda del rio sali||31898,57742
+banado de ovanta||31856,58140
+arrecifes||33305,60075
+arraga||32160,58123
+aminga||31408,58375
+algarrobo del aguila||31349,60869
+alberti||33257,60399
+aimogasta||31443,58284
+rincon de los sauces||30853,61216

@@ -1,0 +1,176 @@
+78919,48942
+kota bharu||78401,48296
+kuala lumpur||78246,49127
+klang||78179,49156
+kampung baru subang||78204,49125
+johor bahru||78822,49593
+subang jaya||78217,49154
+ipoh||78079,48725
+kuching||80648,49569
+petaling jaya||78224,49136
+shah alam||78204,49143
+kota kinabalu||82242,48337
+sandakan||82811,48375
+seremban||78316,49241
+kuantan||78702,48942
+tawau||82748,48820
+george town||77871,48495
+kuala terengganu||78650,48517
+sungai petani||77913,48429
+miri||81664,48777
+taiping||77981,48651
+alor setar||77878,48296
+bukit mertajam||77907,48508
+sepang||78264,49252
+sibu||81060,49361
+malacca||78400,49390
+kulim||77934,48508
+kluang||78699,49436
+skudai||78794,49573
+batu pahat||78592,49485
+bintulu||81398,49120
+kampung pasir gudang baru||78855,49591
+kampung sungai ara||77854,48518
+tasek glugor||77916,48475
+muar||78491,49432
+ampang||78269,49125
+rawang||78216,49077
+butterworth||77879,48498
+lahad datu||82869,48603
+semenyih||78290,49180
+marudi||81755,48837
+port dickson||78279,49295
+cukai||78727,48818
+putatan||82239,48351
+keningau||82267,48515
+ulu tiram||78838,49555
+labuan||82013,48531
+taman senai||78789,49555
+donggongon||82250,48356
+segamat||78560,49301
+kampong baharu balakong||78264,49157
+perai||77884,48502
+kangar||77833,48207
+kulai||78779,49540
+jitra||77895,48255
+teluk intan||78061,48882
+semporna||82948,48754
+putra heights||78215,49168
+temerluh||78449,49041
+kampong dungun||78144,49106
+simpang empat||77954,48623
+kuala selangor||78125,49069
+kampung bukit baharu||78413,49385
+bandar labuan||82019,48529
+kota tinggi||78861,49517
+pontian kechil||78719,49587
+putrajaya||78248,49184
+mukah||81137,49196
+bentong town||78308,49021
+banting||78195,49218
+bedong||77919,48406
+batu gajah||78067,48757
+mentekab||78430,49031
+nibong tebal||77911,48563
+raub||78294,48946
+kampong pangkal kalong||78394,48354
+lumut||77953,48823
+kuala kangsar||78037,48674
+klebang besar||78389,49384
+lawas||82058,48648
+kampung ayer keroh||78411,49371
+kampung baharu nilai||78277,49221
+tangkak||78485,49370
+jerantut||78434,48906
+kudat||82451,48082
+pekan||78722,49032
+bahau||78446,49220
+bakri||78515,49432
+kuah||77734,48239
+bidur||78134,48855
+sarikei||80977,49412
+kampong masjid tanah||78366,49347
+tanah merah||78375,48386
+serendah||78223,49065
+tampin||78397,49314
+tapah road||78111,48842
+parit buntar||77915,48574
+simanggang||80959,49654
+permatang kuching||77884,48480
+yong peng||78629,49441
+sungai besar||78052,48979
+limbang||81944,48679
+sungai udang||78373,49370
+batu berendam||78402,49375
+jenjarum||78193,49202
+kertih||78736,48745
+tanjung tokong||77863,48481
+ladang seri kundang||78200,49087
+pekan nenas||78754,49581
+peringat||78412,48321
+batu arang||78185,49078
+tanjung sepat||78212,49261
+mersing||78845,49324
+labis||78617,49337
+marang||78668,48552
+kuang||78209,49094
+paka||78732,48710
+bagan serai||77928,48606
+alor gajah||78391,49339
+batang berjuntai||78171,49060
+pelabuhan klang||78165,49166
+batu feringgi||77846,48478
+gua musang||78325,48642
+kuala pilah||78402,49239
+ranau||82407,48343
+papar||82204,48405
+kampong kadok||78403,48330
+kuala kedah||77861,48302
+kampar||78097,48804
+pasir mas||78372,48316
+kampung simpang renggam||78694,49492
+parit raja||78642,49481
+bukit rambai||78384,49372
+sabak bernam||78052,48952
+kepala batas||77896,48465
+kampung tanjung karang||78107,49048
+pantai remis||77952,48761
+gurun||77909,48381
+beaufort||82152,48512
+kapit||81370,49446
+kinarut||82235,48380
+kampung ayer molek||78424,49385
+kuala lipis||78346,48837
+pantai cenang||77702,48248
+bemban||78437,49370
+kuala perlis||77815,48219
+sungai pelek new village||78250,49264
+jertih||78469,48405
+kelapa sawit||78759,49536
+buloh kasap||78546,49290
+kota belud||82342,48232
+kampung bukit tinggi bentong||78285,49069
+tumpat||78381,48275
+kuala sungai baru||78343,49344
+juru||77901,48522
+pulau sebang||78398,49318
+chaah||78624,49375
+padang mat sirat||77704,48231
+ayer hangat||77728,48213
+telaga batu||77843,48479
+taman rajawali||82790,48360
+tanah rata||78160,48759
+kampung kilim||77736,48217
+kampung kok||77690,48228
+kampung batu feringgi||77846,48478
+data kakus||81562,49262
+kuala teriang||77699,48229
+kuala besut||78488,48377
+kampung kuala besut||78486,48377
+kampung tekek||78933,49218
+bagan pulau ketam||78130,49162
+lidung jelo||81885,49264
+long ampan aing or abanang||81871,49262
+ketereh||78402,48342
+pulai chondong||78398,48366
+kampung lemal||78373,48322

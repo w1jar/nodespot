@@ -1,0 +1,28 @@
+59685,56022
+maputo||59051,57473
+matola||59016,57472
+beira||59677,55626
+nampula||60907,54249
+chimoio||59301,55411
+nacala||61301,54089
+quelimane||60247,55049
+tete||59330,54549
+xai xai||59346,57192
+maxixe||59819,56828
+mandimba||59903,54029
+ressano garcia||58888,57312
+lichinga||59789,53732
+pemba||61255,53635
+dondo||59651,55557
+antonio enes||61086,54571
+inhambane||59829,56830
+cuamba||60149,54158
+montepuez||60833,53678
+chokwe||59162,57033
+chibuto||59314,57080
+ilha de mocambique||61316,54225
+mutuali||60279,54178
+mocimboa||61208,53164
+macia||59194,57184
+chinde||60127,55254
+manhica||59113,57299

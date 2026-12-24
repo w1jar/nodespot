@@ -1,0 +1,27 @@
+70386,48999
+male||70419,48839
+fuvahmulah||70396,50083
+hithadhoo||70301,50167
+kulhudhuffushi||70297,48156
+thinadhoo||70278,49853
+naifaru||70379,48485
+hulhumale||70428,48829
+dhidhdhoo||70309,48082
+maafushi||70414,48904
+viligili||70398,49789
+funadhoo||70358,48288
+eydhafushi||70297,48581
+mahibadhoo||70269,48956
+vilufushi||70363,49304
+guraidhoo||70366,49354
+fonadhoo||70417,49491
+meedhoo||70343,50162
+manadhoo||70393,48395
+ugoofaaru||70286,48423
+kudahuvadhoo||70248,49258
+open stage||70298,48580
+madifushi||70376,49345
+veymandoo||70304,49392
+muli||70435,49189
+felidhoo||70430,49035
+gadhdhoo||70405,49919

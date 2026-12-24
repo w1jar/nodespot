@@ -1,0 +1,10 @@
+65406,51294
+victoria||65404,51285
+anse boileau||65412,51312
+bel ombre||65394,51284
+beau vallon||65397,51285
+cascade||65417,51298
+anse royale||65421,51316
+takamaka||65417,51326
+port glaud||65394,51298
+la passe||65509,51209

@@ -1,0 +1,75 @@
+58860,45890
+khartoum||59037,45626
+omdurman||59022,45599
+nyala||56911,46628
+port sudan||60338,44441
+kassala||60111,45655
+el obeid||58394,46305
+al qadarif||59829,46062
+kosti||59073,46311
+wad medani||59311,45957
+el daein||57257,46795
+el fasher||57041,46178
+singa||59425,46315
+ad damazin||59544,46702
+geneina||56235,46228
+rabak||59094,46306
+sinnar||59324,46195
+al manaqil||59164,46001
+gereida||56983,46848
+an nuhud||57898,46443
+atbara||59441,45003
+ed damer||59437,45033
+kadugli||58255,46922
+ad douiem||58975,46071
+umm ruwaba||58671,46384
+shendi||59287,45296
+dilling||58236,46628
+as suki||59412,46267
+ar ruseris||59552,46680
+al hasaheisa||59250,45856
+maiurno||59352,46239
+zalingei||56520,46383
+sawakin||60370,44592
+tandalti||58852,46353
+ar rahad||58514,46438
+kinana||59214,46061
+al hawatah||59620,46239
+berber||59440,44909
+tokar||60480,44791
+abu jibeha||58675,46796
+al mijlad||57704,46916
+doka||59935,46210
+kuraymah||58847,44755
+el bauga||59419,44839
+al qitena||58991,45824
+al hilaliyya||59232,45802
+barah||58435,46158
+abu zabad||58125,46543
+ad dindar||59491,46300
+dongola||58466,44569
+talodi||58439,47029
+aroma||60037,45550
+marabba||58940,46543
+wagar||60056,45453
+ad dabbah||58597,44901
+el matama||59266,45291
+al fulah||57877,46718
+gebeit||60088,44012
+al lagowa||58093,46812
+umm kaddadah||57413,46186
+kurmuk||59523,47053
+wad rawah||59205,45739
+merowe||58836,44778
+al kawa||59028,46144
+kutum||56852,46015
+al kiremit al arakiyyin||59151,45972
+jalqani||59505,46515
+al masallamiyya||59260,45907
+wad az zaki||58946,45939
+um jar al gharbiyya||59002,46129
+argo||58449,44471
+karmah an nuzul||58449,44436
+najaru قرية نجرو||59236,45937
+nagaro||59236,45936
+el fula||57874,46724

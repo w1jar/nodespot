@@ -1,0 +1,52 @@
+92694,47995
+weno||92178,47926
+tofol||95280,48519
+colonia||88367,47344
+kolonia||93946,48061
+kolonia town||93946,48061
+nema||92382,48054
+ngatik||93655,48389
+murilo||92316,47576
+fais||89033,47274
+palikir national government center||93934,48072
+rumung||88376,47315
+kapingamarangi||93002,49700
+nukuoro||93048,48934
+pingelap||94640,48273
+namoluk||92539,48354
+houk||91472,48138
+polowat||91444,47951
+pulap||91508,47872
+tamatam||91504,47900
+onoun||91580,47609
+pisaras||91783,47611
+onou||91748,47546
+unanu||91761,47560
+makur||91702,47494
+mokil||94379,48137
+nomwin||92152,47650
+fananu||92197,47614
+ruo||92290,47600
+losap||92428,48080
+piis||92417,48097
+ettal||92657,48444
+lukunor||92728,48468
+oneop||92697,48468
+moch||92650,48472
+kuttu||92627,48483
+ta||92680,48530
+satowan||92705,48516
+satawal||90842,47944
+lamotrek||90640,47913
+elato||90602,47910
+faraulep||90141,47605
+ifalik||90123,47981
+eauripik||89733,48138
+sorol||88998,47730
+ngulu||88190,47644
+lelu||95284,48516
+tafunsak||95274,48507
+malem||95285,48530
+utwe||95271,48533
+madolenihm municipality government||93972,48097
+tonoas municipal building||92190,47945

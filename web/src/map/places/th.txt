@@ -1,0 +1,956 @@
+77998,46119
+bangkok||77917,46142
+samut prakan||77944,46186
+mueang nonthaburi||77921,46112
+udon thani||78552,45086
+chon buri||78051,46254
+nakhon ratchasima||78362,45793
+chiang mai||77496,44684
+hat yai||77910,48048
+pak kret||77916,46097
+si racha||78036,46308
+phra pradaeng||77926,46170
+lampang||77637,44830
+khon kaen||78565,45367
+surat thani||77593,47450
+ubon ratchathani||79125,45716
+nakhon si thammarat||77769,47649
+khlong luang||77957,46053
+nakhon pathom||77790,46123
+rayong||78127,46448
+phitsanulok||77850,45258
+chanthaburi||78362,46469
+pattaya||78023,46377
+yala||78134,48179
+ratchaburi||77727,46204
+nakhon sawan||77816,45582
+phuket||77333,47801
+ban mai||77929,47994
+songkhla||77943,47995
+phra nakhon si ayutthaya||77938,45971
+chiang rai||77731,44355
+bang kruai||77909,46128
+sakon nakhon||78930,45160
+krathum baen||77850,46171
+saraburi||78032,45919
+trang||77670,47895
+sattahip||78028,46453
+kanchanaburi||77652,46071
+nong khai||78539,44951
+samut sakhon||77854,46201
+ban lam luk ka||77994,46078
+kamphaeng phet||77645,45357
+chaiyaphum||78341,45551
+uttaradit||77804,45025
+lop buri||77959,45843
+ban pong||77744,46124
+phra phutthabat||77999,45864
+chumphon||77550,47068
+klaeng||78236,46420
+kalasin||78752,45371
+suphan buri||77812,45936
+tha maka||77713,46100
+ban talat yai||77333,47803
+maha sarakham||78695,45443
+phetchabun||78100,45375
+hua hin||77766,46480
+ko samui||77760,47339
+chachoengsao||78075,46161
+cha am||77769,46414
+pak chong||78171,45869
+narathiwat||78284,48211
+pran buri||77750,46533
+surin||78748,45819
+phetchaburi||77762,46326
+chum phae||78361,45339
+sadao||77895,48152
+si sa ket||78980,45752
+mae sot||77380,45289
+pattani||78125,48088
+phatthalung||77799,47878
+lamphun||77502,44746
+warin chamrap||79129,45729
+su ngai kolok||78324,48322
+tha yang||77752,46370
+ban phaeo||77808,46189
+bang bua thong||77896,46095
+nong khae||78019,45974
+mukdahan||79090,45339
+ban na||77704,45202
+bang lamung||78036,46344
+roi et||78793,45480
+wichian buri||78085,45595
+wichit||77329,47802
+phrae||77817,44873
+mae chan||77737,44285
+sam phran||77838,46150
+sukhothai||77729,45205
+kantharalak||79069,45888
+photharam||77736,46160
+phichit||77875,45369
+det udom||79188,45812
+ban phai||78536,45479
+tha bo||78495,44959
+loei||78258,45064
+samut songkhram||77779,46239
+kathu||77315,47794
+amnat charoen||79064,45538
+nakhon phanom||79105,45087
+satun||77796,48156
+nong bua lamphu||78456,45148
+ban ratsada||77334,47796
+prachuap khiri khan||77718,46693
+san kamphaeng||77533,44698
+prachin buri||78158,46058
+krabi||77475,47750
+ban khlong bang sao thong||78009,46174
+yaring||78158,48088
+na klang||78386,45118
+kaeng khoi||78055,45904
+betong||78076,48393
+bang phae||77758,46160
+ban phan don||78604,45165
+kaeng khro||78405,45465
+amphoe sikhiu||78252,45814
+sa kaeo||78353,46125
+bang bo district||78005,46191
+buri ram||78640,45787
+thung song||77689,47724
+ban chang||78071,46436
+ban bang kadi pathum thani||77930,46072
+nong phai||78073,45499
+mae sai||77743,44200
+tha muang||77678,46083
+ron phibun||77737,47720
+ban talat bueng||78056,46337
+si satchanalai||77711,45057
+tha kham||77564,47459
+bang pakong||78054,46203
+chai badan||78093,45727
+pak phanang||77834,47672
+kut chap||78491,45083
+nan||77994,44686
+ranong||77399,47218
+pathum thani||77925,46068
+tak||77536,45245
+dok kham tai||77776,44575
+ban bueng||78087,46269
+kamalasai||78771,45399
+ban talat nua||77329,47803
+chok chai||78379,45863
+damnoen saduak||77765,46210
+tha mai||78335,46465
+uthai thani||77785,45676
+nang rong||78553,45889
+phanat nikhom||78107,46230
+ban na san||77601,47546
+taphan hin||77894,45433
+khanu woralaksaburi||77739,45479
+ban nong wua so||78674,45129
+yasothon||78929,45556
+trat||78476,46573
+nakhon nayok||78115,46013
+phayao||77744,44566
+kuchinarai||78903,45340
+bang pa in||77938,46007
+aranyaprathet||78473,46160
+kabin buri||78255,46086
+sing buri||77890,45817
+phibun mangsahan||79230,45715
+sawankhalok||77731,45115
+ranot||77867,47833
+sam roi yot||77742,46565
+ban dung||78683,45004
+phak hai||77881,45941
+nam som||78386,44983
+wiset chaichan||77872,45901
+tha ruea||77979,45909
+kui buri||77737,46619
+bang krathum||77861,45329
+phan thong||78082,46224
+khon buri||78402,45921
+kaset wisai||78773,45596
+khao yoi||77729,46289
+thoen||77560,45029
+non sung||78405,45733
+ban tak||77523,45194
+ban chalong||77316,47814
+hang dong||77478,44715
+bang len||77826,46066
+san pa tong||77471,44732
+chon daen||78017,45442
+lat yao||77719,45569
+ban phe||78177,46463
+ban selaphum||78875,45492
+mae ramat||77366,45212
+lom sak||78123,45271
+tak bai||78349,48258
+phu khiao||78369,45388
+den chai||77792,44920
+nong kung si||78694,45308
+kaset sombun||78321,45416
+ra ngae||78258,48247
+bang rakam||77810,45277
+bua yai||78452,45616
+sawang daen din||78738,45069
+bo phloi||77643,45979
+thap than||77748,45652
+bang ban||77913,45965
+huai yot||77676,47830
+seka||78876,44937
+wang nam yen||78384,46214
+lang suan||77522,47223
+phu kradueng||78301,45241
+laem sing||78354,46505
+phanom sarakham||78152,46144
+ban mo||77980,45895
+wang noi||77977,46007
+wang saphung||78269,45119
+bang mun nak||77883,45489
+pa sang||77483,44762
+dan khun thot||78270,45725
+prakhon chai||78645,45898
+thap khlo||77943,45450
+chai nat||77812,45731
+ban huai thalaeng||78514,45790
+bang racham||77866,45816
+phon charoen||78657,44906
+khao wong||78914,45294
+chom bueng||77664,46181
+bang saphan||77642,46865
+nakhon luang||77947,45939
+bamnet narong||78247,45640
+patong||77305,47800
+doembang nangbuat||77806,45833
+phon||78500,45550
+chiang khong||77890,44251
+ban thai tan||77913,45894
+that phanom||79086,45225
+pong||77854,44579
+sung noen||78284,45814
+sai buri||78227,48134
+ban su ngai pa di||78298,48310
+nong bua||77941,45536
+kantang||77643,47937
+soeng sang||78461,45950
+chiang kham||77861,44469
+si chiang mai||78496,44928
+bang yai||77878,46117
+lan sak||77660,45655
+ang thong||77904,45903
+pho chai||78825,45402
+pa daet||77776,44474
+rawai||77313,47832
+bo rai||78483,46479
+nong ki||78483,45875
+bang khla||78113,46152
+kranuan||78633,45292
+ban sam chuk||77804,45859
+yang talat||78713,45381
+waeng||78883,45410
+khlung||78395,46513
+chaiyo||77908,45878
+chiang klang||78017,44536
+phai sali||77958,45612
+phimai||78471,45721
+na wa||78917,45064
+si bun rueang||78410,45216
+chom thong||77410,44794
+phanom thuan||77694,46035
+don sak||77692,47401
+huai mek||78677,45326
+nakhon thai||78010,45178
+ban nam yuen||77463,47243
+phayuha khiri||77815,45654
+chaiya||77555,47381
+suwannaphum||78834,45611
+nuea khlong||77500,47750
+pho thong||77891,45881
+rong kwang||77866,44817
+non thai||78353,45729
+wiang sa||77602,47592
+ko pha ngan||77786,47276
+non sang||78491,45245
+long||77731,44894
+phrai bueng||78990,45857
+satuek||78692,45699
+nong chik||78105,48094
+khiri mat||77722,45255
+kham sakae saeng||78381,45689
+chawang||77640,47651
+chiang saen||77802,44247
+kosum phisai||78630,45425
+phayakkhaphum phisai||78665,45636
+wapi pathum||78716,45541
+ban ko kaeo||77332,47788
+mae tha||77539,44780
+sangkhla buri||77348,45740
+bueng kan||78792,44810
+phang nga||77369,47644
+ao luek||77423,47664
+mae hong son||77213,44534
+wang sai phun||77927,45384
+pong nam ron||78406,46384
+bang nam priao||78070,46116
+ban ao nang||77447,47758
+saladan||77510,47879
+sawang wirawong||79192,45715
+fang||77560,44353
+lan krabue||77736,45323
+na mom||77932,48062
+nong wua so||78492,45160
+tha khanon||77487,47481
+tham phannara||77610,47653
+ban karon||77305,47813
+chai buri||77521,47641
+ko lanta||77524,47901
+huai khot||77671,45701
+ban dan lan hoi||77660,45205
+ban phru nai||77386,47783
+moeiwadi||78933,45384
+mae chai||77726,44521
+ban mai khao||77308,47735
+ban kata||77308,47821
+kao liao||77800,45540
+bueng na rang||77813,45447
+nai harn||77307,47833
+chat trakan||77945,45127
+pueai noi||78585,45534
+sangkhom||78409,44897
+khlong khuean||78101,46132
+ko chang tai||78437,46642
+pai||77344,44516
+ban ko lan||77997,46379
+ban khao lak||77289,47598
+koh tao||77733,47180
+thung sai||77731,45406
+nopphitam||77708,47568
+lam thap||77581,47750
+ban huai i huak||77232,44893
+phrao||77556,44515
+mae taeng||77484,44588
+mae ai||77583,44320
+yan ta khao||77685,47943
+wiang pa pao||77641,44520
+wiang haeng||77401,44459
+wiang chai||77759,44362
+wat phleng||77746,46228
+wang wiset||77611,47844
+wang nuea||77672,44580
+u thong||77748,45964
+umphang||77462,45492
+thung yai||77602,47686
+thung tako||77523,47177
+thung saliam||77656,45114
+thong pha phum||77398,45859
+tha song yang||77285,45141
+tha sala||77759,47583
+tha sae||77548,47020
+thap sakae||77673,46784
+thap put||77400,47626
+tha phae||77769,48109
+thalang||77315,47762
+thai mueang||77295,47659
+tha chang||77553,47415
+tha chana||77546,47329
+takua thung||77348,47663
+takua pa||77318,47526
+suan phueng||77594,46203
+sop prap||77594,44951
+soem ngam||77568,44897
+si sawat||77532,45900
+si samrong||77740,45159
+si nakhon||77774,45105
+sikao||77596,47891
+si banphot||77746,47849
+sawi||77530,47141
+sawang arom||77739,45617
+saraphi||77510,44707
+san sai||77513,44667
+samoeng||77426,44667
+sam ngao||77506,45136
+sai yok||77539,46038
+sai ngam||77747,45361
+plai phraya||77462,47621
+phrom khiri||77729,47624
+phrasaeng||77569,47611
+phran kratai||77664,45304
+phop phra||77414,45385
+phipun||77669,47613
+phato||77438,47267
+phanom||77448,47530
+phan||77706,44460
+pathio||77588,47008
+palian||77691,48002
+pak tho||77733,46251
+om koi||77322,44974
+nong ya plong||77694,46311
+nong kha yang||77758,45680
+nong chang||77734,45672
+ngao||77772,44694
+na bon||77665,47697
+mueang pan||77640,44691
+mae suai||77651,44430
+mae phrik||77532,45077
+mae mo||77681,44835
+mae la noi||77207,44804
+mae chaem||77324,44770
+li||77486,44973
+la un||77431,47175
+lao khwan||77715,45901
+lan saka||77724,47666
+la ngu||77719,48083
+lamae||77526,47273
+kra buri||77437,47094
+ko yao||77387,47740
+kong ra||77764,47938
+kong krailat||77772,45221
+ko kha||77610,44859
+khura buri||77338,47435
+khun yuam||77204,44673
+khlong thom||77540,47788
+khlong lan||77589,45438
+khlong khlung||77700,45434
+khian sa||77555,47534
+khao phanom||77514,47696
+kapong||77336,47575
+kapoe||77388,47325
+kanchanadit||77631,47443
+hot||77392,44859
+hang chat||77596,44820
+doi tao||77412,44929
+dan chang||77694,45830
+chiang dao||77490,44515
+chae hom||77655,44707
+wiang nuea||77346,44511
+wang chin||77670,44951
+wang chao||77575,45301
+thung wa||77710,48020
+thung hua chang||77508,44915
+ban rai||77645,45761
+banphot phisai||77773,45515
+nong prue||77627,45898
+nong mamong||77741,45705
+noen kham||77761,45799
+ban na doem||77586,47522
+ban lat||77755,46343
+ban laem||77772,46299
+ban kha||77614,46235
+kaeng krachan||77680,46384
+huai krachao||77685,45978
+ban hong||77450,44819
+bang saphan noi||77623,46904
+bang khon thi||77761,46224
+bang khan||77632,47763
+don tum||77800,46083
+doi lo||77438,44781
+dan makham tia||77614,46114
+amphawa||77766,46236
+sa bot||78009,45724
+phatthana nikhom||78051,45826
+na dun||78674,45578
+yang si surat||78640,45588
+mueang yang||78581,45664
+siao||79075,45844
+samran||78761,45247
+thepharak||78208,45696
+sak lek||77909,45350
+phayu||78998,45811
+pha khao||78342,45188
+non suwan||78499,45905
+nong na kham||78427,45264
+nong muang||77960,45714
+nong hin||78294,45171
+nong hi||78887,45609
+na yung||78375,44946
+na tan||79248,45526
+mueang chan||78899,45739
+lam sonthi||78157,45698
+huai rat||78664,45796
+ban haet||78544,45440
+fao rai||78696,44910
+ban dan||78660,45754
+charoen sin||78761,45038
+thepha||78046,48098
+tak fa||77915,45684
+bacho||78236,48186
+yi ngo||78252,48218
+yan nawa||77928,46159
+yang chum noi||78999,45709
+yarang||78137,48118
+yaha||78092,48196
+wihan daeng||78053,45973
+watthana nakhon||78422,46145
+wat sing||77789,45710
+wat bot||77870,45212
+warichaphum||78788,45121
+wan yai||79095,45288
+wanon niwat||78820,45022
+wang thong||77897,45258
+wang sam mo||78732,45221
+wang hin||78953,45800
+wang chan||78201,46376
+waeng yai||78485,45510
+waeng noi||78449,45553
+uthumphon phisai||78928,45753
+uthai||77964,45968
+khuean ubonrat||78509,45279
+tron||77809,45067
+trakan phut phon||79173,45609
+thung fon||78683,45070
+thon buri||77913,46151
+thoeng||77832,44421
+thep sathit||78181,45672
+tha wung||77918,45839
+thawat buri||78818,45486
+tha wang pha||78003,44587
+tha uthen||79055,45039
+tha tum||78799,45693
+tha tako||77911,45600
+tha pla||77882,44977
+thanyaburi||77982,46066
+than to||78106,48284
+tha luang||78083,45764
+tha li||78172,45025
+tha khantho||78679,45224
+ta phraya||78557,46071
+tao ngoi||78935,45208
+tan sum||79210,45694
+tamot||77809,47956
+taling chan||77905,46136
+takhli||77873,45709
+suwannakhuha||78411,45043
+sung men||77810,44901
+sukhirin||78270,48347
+so phisai||78734,44893
+song phi nong||77784,46008
+song||77829,44778
+somdet||78819,45293
+si thep||78074,45655
+si that||78671,45215
+si songkhram||78959,45024
+si sakhon||78195,48266
+si rattana||79019,45844
+si prachan||77818,45894
+si mueang mai||79243,45643
+si maha phot||78198,46082
+si khoraphum||78833,45801
+sikhio||78256,45816
+si chomphu||78385,45265
+senangkhanikhom||79075,45485
+sena||77890,45978
+selaphum||78872,45488
+sawaeng ha||77869,45858
+sathing phra||77900,47918
+sao hai||78012,45914
+sapphaya||77845,45743
+sanom||78822,45726
+sankhaburi||77823,45771
+sang khom||78637,44966
+sangkha||78848,45889
+sanam chai khet||78178,46169
+samrong thap||78871,45778
+samphanthawong||77921,46149
+sam ngam||77835,45350
+sam ko||77839,45898
+sam khok||77923,46053
+sam chuk||77803,45855
+sai noi||77864,46078
+sai mun||78947,45513
+sahatsakhan||78756,45290
+saba yoi||78042,48158
+rueso||78200,48220
+rong kham||78819,45419
+renu nakhon||79077,45192
+rattaphum||77849,48013
+rattanaburi||78847,45693
+rat burana||77918,46163
+rasi salai||78932,45686
+raman||78173,48197
+pua||78032,44571
+prathai||78534,45631
+prasat||78723,45888
+prang ku||78900,45826
+pakham||78535,45946
+prachantakham||78199,46053
+pom prap sattru phai||77920,46141
+pluak daeng||78115,46366
+pla pak||79035,45154
+plaeng yao||78134,46191
+phu wiang||78438,45308
+phutthaisong||78618,45627
+phu ruea||78156,45075
+phu pha man||78306,45309
+phu luang||78240,45166
+phrom phiram||77834,45197
+phrom buri||77904,45845
+phra yuen||78514,45401
+phra khanong||77945,46157
+pho thale||77850,45470
+pho sai||79239,45547
+phon sai||78888,45644
+phon phisai||78632,44910
+phichai||77802,45123
+phen||78585,45004
+phasi charoen||77899,46153
+phanom phrai||78920,45590
+phanna nikhom||78847,45104
+phang khon||78810,45093
+phana||79124,45588
+phachi||77980,45943
+pa bon||77825,47975
+phaya mengrai||77820,44373
+pa tio||78996,45545
+pathum rat||78706,45602
+panare||78192,48089
+pa mok||77902,45931
+pak thong chai||78340,45865
+pak phli||78130,46025
+pak phayun||77866,47955
+pak khat||78696,44826
+ongkharak||78057,46037
+non sa at||78582,45213
+non kho||79090,45809
+nong yai||78159,46313
+nong sung||78985,45357
+nong suea||78007,46033
+nong saeng||78550,45158
+nong ruea||78454,45354
+nong phok||78945,45407
+nong khaem||77875,46156
+nong hong||78523,45829
+nong han||78640,45102
+nong chok||78017,46113
+nong bun nak||78435,45860
+nong bua rawe||78268,45568
+nong bua daeng||78278,45474
+noen maprang||77954,45333
+nikhom nam un||78811,45154
+nikhom kham soi||79042,45389
+na thawi||77970,48123
+na pho||78599,45600
+na noi||77976,44820
+na muen||77961,44860
+nam phong||78571,45293
+nam pat||77968,44995
+na mon||78830,45330
+nam nao||78241,45274
+nam kliang||79031,45806
+nakhon chai si||77829,46129
+na kae||79028,45222
+na chueak||78620,45556
+na chaluai||79235,45923
+mueang suang||78814,45548
+muang sam sip||79090,45637
+min buri||77981,46125
+mayo||78169,48129
+manorom||77801,45696
+mancha khiri||78483,45459
+makham||78388,46451
+mai kaen||78241,48160
+maha rat||77924,45919
+maha chana chai||78955,45632
+mae charim||78057,44709
+lom kao||78119,45240
+loeng nok tha||79043,45437
+lat lum kaeo||77890,46061
+lat bua luang||77863,46024
+lap lae||77789,45017
+lam plai mat||78566,45778
+lam luk ka||77986,46091
+lamduan||78797,45865
+lahan sai||78572,45954
+laem ngop||78443,46593
+kut khaopun||79166,45557
+kut chum||78983,45487
+kut bak||78839,45181
+kusuman||78981,45110
+kumphawapi||78615,45175
+krok phra||77798,45625
+krasang||78695,45807
+krasae sin||77869,47878
+ko si chang||78002,46311
+khun han||79007,45895
+khu mueang||78612,45707
+khu khan||78944,45867
+khuan niang||77876,47997
+khuan khanun||77780,47845
+khuan kalong||77798,48094
+khueang nai||79042,45673
+khuan don||77799,48110
+kho wang||78987,45678
+khon sawan||78411,45516
+khon san||78311,45319
+khong chiam||79304,45693
+khong||78425,45657
+khok si suphan||78965,45194
+khok samrong||77978,45766
+khok pho||78082,48126
+khok charoen||78005,45676
+khlong yai||78579,46705
+khlong san||77919,46149
+khlong hat||78416,46229
+khemarat||79227,45484
+khao saming||78454,46542
+khao chaison||77815,47922
+kham thale so||78319,45796
+kham ta kla||78821,44959
+kham muang||78788,45228
+kham khuean kaeo||78975,45597
+khamcha i||79005,45329
+kantharawichai||78694,45402
+kanthararom||79048,45755
+krong pi nang||78132,48215
+su ngai padi||78300,48306
+ka bang||78071,48214
+cho airong||78281,48267
+kamphaeng saen||77775,46072
+kae dam||78718,45490
+in buri||77869,45783
+hua taphan||79025,45584
+hua sai||77863,47758
+huai thap than||78897,45770
+huai thalaeng||78513,45786
+huai phueng||78864,45308
+hankha||77782,45790
+fak tha||78022,44916
+dusit||77922,46135
+don tan||79144,45405
+dong luang||79038,45260
+don chedi||77784,45890
+dan sai||78096,45126
+chum phuang||78539,45685
+chumphon buri||78720,45685
+chonnabot||78506,45471
+chom phra||78780,45751
+chian yai||77818,47723
+chiang yuen||78638,45378
+chiang khan||78239,44947
+cha uat||77778,47780
+chaturaphak phiman||78766,45541
+chatturat||78290,45622
+chanuman||79167,45429
+chanae||78248,48303
+chana||77983,48074
+chaloem phra kiat||78408,45783
+chaiwan||78676,45121
+buntharik||79281,45855
+bueng sam phan||78033,45546
+bueng khong long||78902,44927
+bua chet||78874,45920
+bo thong||78178,46278
+borabue||78643,45485
+bo kluea||78099,44579
+wang pong||77998,45398
+wang muang||78090,45830
+ban thaen||78428,45379
+song khwae||77972,44517
+ban sang||78117,46073
+ratchasan||78134,46134
+ban phue||78466,45006
+ban phraek||77938,45886
+ban pho||78078,46187
+ban phaeng||78949,44926
+pak chom||78305,44910
+nong muang khai||77830,44838
+nong don||77975,45875
+na yia||79183,45767
+na yai am||78284,46420
+na thom||78914,44978
+ban nang sata||78129,48256
+na khu||78896,45275
+na haeo||78074,45066
+na di||78273,46039
+ban muang||78769,44959
+muak lek||78111,45885
+ban mi||77927,45772
+mae lan||78122,48146
+chiang muan||77863,44655
+ban luang||77899,44667
+ban lueam||78369,45609
+lao suea kok||79145,45664
+kut rang||78614,45469
+ban kruat||78639,45951
+ban khwao||78308,45561
+khok sung||78506,46118
+bang rachan||77863,45843
+ban khok||78074,44908
+khlong hoi khong||77886,48079
+khao chakan||78358,46171
+ban khai||78138,46419
+kap choeng||78776,45936
+kapho||78204,48174
+kaeng sanam nang||78404,45569
+kaeng hang maeo||78307,46355
+bang sai||77862,45976
+bang rak||77923,46149
+bang pla ma||77822,45958
+bang pahan||77929,45939
+bangkok yai||77910,46151
+bangkok noi||77911,46140
+bang khun thian||77898,46168
+bang kapi||77958,46139
+bang bo||78010,46194
+ban fang||78511,45365
+don phut||77952,45902
+chamni||78562,45846
+chakkarat||78448,45781
+bang na||77956,46167
+bang klam||77892,48026
+bang kaeo||77827,47930
+lue amnat||79069,45585
+at samat||78855,45542
+akat amnuai||78884,45033
+samrong||79107,45783
+bueng bun||78901,45690
+song dao||78743,45109
+thung yang daeng||78174,48158
+phanom dong rak||78696,45944
+bang sue||77927,46126
+don mueang||77942,46096
+salaya||77867,46128
+khlong toei||77937,46153
+chun||77815,44524
+thung chang||78021,44509
+lat krabang||77996,46151
+bang khae||77891,46160
+bang kho laem||77917,46160
+bueng kum||77964,46133
+chatuchak||77933,46121
+huai khwang||77939,46136
+khan na yao||77966,46122
+khlong sam wa||77982,46119
+lat phrao||77947,46128
+pathum wan||77923,46147
+phaya thai||77929,46135
+ratchathewi||77926,46141
+sai mai||77957,46095
+saphan sung||77968,46138
+sathon||77924,46155
+suan luang||77959,46149
+thawi watthana||77870,46132
+thung khru||77919,46178
+wang thonglang||77948,46133
+watthana||77940,46149
+sop pong||77295,44470
+mueang phuket||77323,47809
+bang sao thong||78008,46188
+mae fa luang||77722,44249
+wiang chiang rung||77793,44324
+wiang kaen||77920,44295
+khun tan||77850,44377
+mae lao||77694,44390
+suk samran||77341,47393
+ban takhun||77468,47517
+takuk nuea||77494,47422
+wiang nong long||77430,44793
+mae poen||77631,45595
+pang sila thong||77636,45469
+kosamphi nakhon||77597,45314
+ban thi||77532,44731
+manang||77756,48051
+ratsada||77676,47778
+phra phrom||77750,47675
+chulabhorn||77742,47749
+chang klang||77656,47666
+nong yasai||77753,45848
+chum ta bong||77653,45603
+mae wong||77644,45560
+bueng samakkhi||77771,45442
+phu kam yao||77769,44543
+sawaengha||77868,45856
+doem bang nang buat||77805,45827
+chumsaeng||77863,45528
+wachira barami||77818,45345
+thong saen khan||77870,45070
+laplae||77789,45017
+santi suk||78039,44648
+phu phiang||78000,44698
+nikhom phattana||78112,46407
+ko chan||78148,46239
+si mahosot||78168,46104
+phakdi chumphon||78173,45524
+khao chamao||78246,46364
+tha takiap||78225,46230
+wang nam khiao||78295,45952
+prachamtakham||78199,46053
+sap yai||78227,45601
+erawan||78321,45119
+khao khitchakut||78365,46413
+soi dao||78393,46321
+wang sombun||78386,46254
+noen sa nga||78334,45622
+khok pho chai||78444,45472
+na wang||78355,45113
+suwanna khuha||78411,45043
+non din daeng||78541,45982
+pa kham||78535,45946
+lam thamen chai||78588,45683
+non daeng||78483,45667
+ban mai chaiyaphot||78565,45620
+non sila||78519,45504
+ubonratana||78509,45279
+ban na muang||78614,45138
+sa khrai||78542,45010
+phlapphla chai||78658,45862
+si somdet||78747,45497
+khong chai||78738,45421
+chuen chom||78660,45336
+sam sung||78633,45339
+ku kaeo||78654,45157
+phibun rak||78627,45046
+pakkhat||78696,44829
+phonphisai||78632,44910
+si narong||78854,45852
+non narai||78865,45717
+khwao sinarin||78775,45784
+thung khao luang||78851,45498
+chiang khwan||78820,45449
+changhan||78779,45457
+don chan||78804,45364
+phu phan||78882,45207
+si wilai||78819,44863
+phu sing||78925,45915
+pho si suwan||78910,45719
+sila lat||78909,45649
+thai charoen||79011,45477
+phon na kaeo||78969,45143
+wang yang||79015,45190
+nathom||78914,44978
+thung si udom||79141,45862
+nam khun||79146,45904
+benchalak||79075,45844
+pathum ratchawongsa||79140,45528
+don mot daeng||79174,45676
+mae wang||77437,44735
+khao kho||78062,45306
+phra thong kham||78339,45708
+wiang kao||78413,45299
+khaen dong||78648,45691
+sirindhorn||79276,45727
+sida||78491,45627
+srinagarindra||77762,47891
+sam chai||78761,45247
+dong charoen||77962,45491
+chaem luang||77302,44613
+rattanawapi||78661,44853
+hat samran||77660,47983
+ban pa pae||77238,44833
+bung khla||78882,44827
+chai prakan||77539,44407
+doi luang||77805,44293
+mae on||77569,44688
+sop moei||77204,44927
+bua lai||78472,45593
+phra samut chedi||77937,46186
+singhanakhon||77931,47984
+phu sang||77868,44446
+mae hi||77347,44522
+pa phayom||77755,47815
+na yong||77693,47893
+pho tak||78446,44952
+ko kut||78484,46739
+bang bon||77888,46169
+din daeng||77931,46138
+phra nakhon||77916,46139
+na kluea||78027,46368

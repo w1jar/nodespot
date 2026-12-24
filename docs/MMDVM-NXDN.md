@@ -16,8 +16,8 @@ firmware sets new NXDN channels to 9600.
 
 ## How to turn it on
 
-In the web app: **Settings, Station, Radio**, MMDVM hat card, choose
-**NXDN** under **Hat mode** and press **Save**. The same in `node.json`:
+In the web app: **Settings, Radio, Channel**, Hat mode card, choose
+**NXDN** under **Mode of the hat** and press **Save**. The same in `node.json`:
 
 ```json
 "mmdvm": { "hatMode": "nxdn", "nxdnRan": 1, "rxFreqHz": 441000000 }
@@ -34,7 +34,7 @@ lights on the NXDN sync word, before the RAN matters.
 **NXDN receive offset (Hz)**, next to **NXDN RAN** (`nxdnRxOffsetHz`), is used
 while the hat runs NXDN; every hat mode has its own (see "Receive offset per
 mode" in [MMDVM.md](MMDVM.md)). With the hat mode saved as NXDN, the receive
-tuner (Settings > Station > Radio) finds it, from -1000 to +1000 Hz, and
+tuner (Settings > Radio > Channel) finds it, from -1000 to +1000 Hz, and
 `nodespot-node calibrate` can look further. First on-air result (2026-12-22, one DM-32UV on Open25-DM32): nothing
 at +150 Hz, received at +500 Hz.
 

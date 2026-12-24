@@ -1,0 +1,145 @@
+52823,39329
+tunis||52824,38986
+sfax||52989,39698
+sousse||52955,39328
+kairouan||52805,39379
+bizerte||52743,38827
+gabes||52805,39987
+ariana||52831,38972
+kasserine||52455,39553
+gafsa||52440,39804
+la goulette||52863,38986
+zarzis||53087,40113
+ben arous||52839,39008
+monastir||53007,39345
+la mohammedia||52821,39036
+al marsa||52868,38965
+msaken||52939,39361
+skanes||53000,39343
+houmt el souk||53016,39988
+tataouine||52903,40303
+el hamma||52721,39983
+medenine||52918,40162
+douane||52988,39114
+beja||52550,39018
+nabeul||52983,39112
+hammamet||52949,39131
+jendouba||52439,39096
+el kef||52418,39209
+hammam lif||52873,39017
+oued lill||52789,38981
+menzel bourguiba||52718,38870
+mahdia||53073,39438
+zouila||53072,39440
+rades||52854,39003
+kelibia||53082,38976
+sidi bouzid||52635,39597
+metlaoui||52334,39839
+djemmal||52988,39398
+ksar hellal||53025,39389
+tozeur||52259,39974
+dar chabanne||52987,39107
+hammam sousse||52945,39316
+gremda||52995,39694
+korba||53016,39069
+la sebala du mornag||52859,39034
+midoun||53053,40011
+mateur||52685,38909
+ar rudayyif||52265,39818
+douz||52506,40125
+ksour essaf||53054,39468
+siliana||52603,39239
+manouba||52804,38989
+nefta||52188,39989
+chebba||53088,39529
+menzel jemil||52754,38841
+takelsa||52954,38998
+medjez el bab||52670,39045
+el jem||52977,39508
+akouda||52935,39313
+kebili||52491,40046
+tajerouine||52376,39306
+douar tindja||52708,38865
+ouardenine||52965,39368
+el fahs||52752,39140
+beni khiar||52995,39107
+zaghouan||52817,39130
+mennzel bou zelfa||52940,39033
+el alia||52787,38864
+thala||52408,39415
+bekalta||53054,39400
+carthage||52870,38971
+menzel abderhaman||52740,38840
+galaat el andeless||52811,38901
+maktar||52556,39317
+erriadh||53015,40007
+sahline||52975,39354
+seiada||53026,39382
+tabarka||52433,38939
+testour||52623,39079
+ben gardane||53117,40234
+tabursuq||52569,39111
+banbalah||53000,39371
+bou arada||52673,39147
+ksibet el mediouni||53012,39376
+beni khalled||52942,39044
+as sars||52506,39242
+gafour||52590,39158
+bou arkoub||52931,39083
+el haouaria||53060,38906
+rafraf||52829,38857
+skhira||52797,39846
+sidi bou ali||52909,39283
+menzel kamel||52963,39397
+beni hassane||53002,39417
+degache||52280,39955
+as sanad||52573,39791
+haffouz||52688,39395
+le krib||52538,39156
+al matlin||52792,38838
+djebeniana||53030,39598
+el golaa||52502,40119
+sbikha||52784,39291
+sidi alouane||53039,39482
+el maamoura||53002,39108
+harqalah||52919,39258
+er regueb||52718,39657
+zaouiat djedidi||52937,39047
+sakiet sidi youssef||52321,39192
+mellouleche||53065,39553
+chorbane||52885,39513
+sbiba||52520,39425
+jemna||52504,40088
+touza||53008,39393
+el battan||52735,38991
+port el kantaoui||52943,39305
+jilma||52618,39517
+mezzouna||52734,39753
+lemta||53023,39383
+el ksour||52468,39304
+rhar el melah||52831,38864
+bir el hafey||52554,39633
+sejenane||52566,38903
+sidi bou said||52873,38969
+bir ali ben khalifa||52803,39699
+menzel heurr||53044,39017
+remada||52888,40505
+rohia||52515,39388
+sidi ben nour||53032,39428
+zahanah||52789,38909
+el mida||53015,39018
+beni kheddache||52833,40196
+korbous||52936,38987
+salakta||53068,39476
+nibbar||52435,39167
+mesdour||52980,39378
+goubellat||52684,39082
+menzel salem||52355,39318
+sidi el hani||52866,39381
+tamaghzah||52206,39816
+bou attouche||52718,39981
+kesra||52601,39332
+matmata||52770,40099
+wadi maliz||52375,39107
+fernana||52416,39043
+chebika||52204,39840

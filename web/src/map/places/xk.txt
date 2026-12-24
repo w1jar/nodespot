@@ -1,0 +1,59 @@
+55815,36911
+pristina||55880,36869
+prizren||55761,37042
+mitrovice||55796,36789
+gjakove||55675,36979
+suva reka||55785,36987
+ferizaj||55876,36983
+glogovac||55804,36886
+gjilan||55964,36949
+decan||55636,36919
+pec||55636,36874
+vitina||55933,37001
+istok||55691,36828
+shtime||55844,36959
+podujeva||55887,36779
+dragash||55737,37112
+vushtrri||55824,36812
+orahovac||55737,36972
+llazice||55768,36913
+leposaviq||55779,36705
+zvecan||55789,36780
+kosovo polje||55860,36872
+zubin potok||55747,36777
+obiliq||55853,36864
+kacanik||55905,37035
+hani i elezit||55916,37066
+kamenica||55995,36905
+lipljan||55868,36926
+klina||55716,36888
+strpce||55841,37032
+novo brdo||55954,36890
+strellc i eperm||55637,36905
+mamusa||55757,36998
+isniq||55640,36912
+srbica||55775,36841
+ranilug||56000,36937
+strellc i ulet||55643,36904
+klokot||55937,36982
+prilep||55644,36931
+malisevo||55763,36941
+irzniq||55652,36927
+gllogjan||55656,36931
+dranoc||55637,36928
+peqan||55784,36978
+partesh||55954,36971
+budakovo||55813,36989
+leshan||55773,36999
+gjinoc||55783,37002
+lumbardhi||55652,36916
+lluka e eperme||55641,36917
+pagarusa||55762,36964
+papraqan||55648,36914
+lebushe||55636,36910
+kosuriq||55685,36908
+nishor||55778,36963
+dubova driloni||55658,36854
+lloqan||55634,36925
+glanica||55851,36915
+junik||55633,36943

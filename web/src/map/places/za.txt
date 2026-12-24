@@ -1,0 +1,341 @@
+57461,58360
+cape town||55118,60028
+durban||58619,58697
+johannesburg||57790,57546
+soweto||57738,57567
+pretoria||57830,57405
+port elizabeth||57115,60040
+pietermaritzburg||58442,58620
+benoni||57867,57542
+tembisa||57841,57483
+east london||57753,59725
+vereeniging||57757,57692
+bloemfontein||57282,58462
+boksburg||57850,57549
+welkom||57426,58100
+newcastle||58314,58031
+krugersdorp||57715,57510
+diepsloot||57781,57463
+randburg||57778,57513
+botshabelo||57424,58508
+brakpan||57880,57557
+witbank||58120,57444
+richards bay||58899,58354
+vanderbijlpark||57733,57704
+centurion||57829,57440
+uitenhage||57055,59972
+roodepoort||57742,57534
+paarl||55271,59964
+springs||57889,57561
+carletonville||57610,57595
+klerksdorp||57407,57748
+midrand||57813,57480
+westonaria||57680,57582
+middelburg||58185,57414
+vryheid||58553,58035
+orkney||57409,57788
+kimberley||56878,58338
+embalenhle||58074,57649
+nigel||57910,57617
+mpumalanga||58510,58683
+bhisho||57623,59669
+randfontein||57695,57541
+worcester||55402,59935
+rustenburg||57567,57381
+polokwane||58186,56842
+potchefstroom||57528,57706
+virginia||57463,58140
+brits||57717,57371
+alberton||57812,57567
+nelspruit||58603,57322
+phalaborwa||58650,56853
+queenstown||57465,59357
+kroonstad||57565,57997
+bethal||58185,57625
+mokopane||58058,56930
+mabopane||57806,57329
+kutloanong||57431,58055
+stellenbosch||55241,60031
+stilfontein||57436,57746
+delmas||57968,57529
+grahamstown||57370,59821
+warmbaths||57856,57140
+louis trichardt||58306,56581
+dundee||58398,58160
+piet retief||58559,57796
+phuthaditjhaba||58004,58273
+bethlehem||57863,58180
+mthatha||57996,59256
+sasolburg||57727,57736
+mmabatho||57120,57437
+standerton||58123,57773
+bothaville||57394,57915
+upington||55904,58248
+parys||57627,57764
+schweizer reneke||57036,57853
+ga rankuwa||57776,57365
+knysna||56402,60065
+saldanha||54985,59724
+barberton||58626,57418
+lichtenburg||57267,57531
+heidelberg||57878,57640
+graaff reinet||56814,59473
+fochville||57637,57635
+oudtshoorn||56167,59920
+atlantis||55134,59908
+kwadukuza||58692,58528
+mossel bay||56152,60115
+ft beaufort||57398,59646
+kraaifontein||55199,60002
+wellington||55281,59933
+heilbron||57770,57882
+viljoenskroon||57486,57859
+port shepstone||58460,58981
+vryburg||56869,57781
+wolmaransstad||57218,57856
+edenvale||57820,57527
+esikhaleni||58861,58382
+balfour||57942,57689
+mondlo||58533,58102
+beaufort west||56273,59508
+aliwal north||57420,58966
+thohoyandou||58468,56551
+volksrust||58300,57908
+wesselsbron||57324,58062
+ceres||55364,59842
+ermelo||58329,57649
+senekal||57672,58208
+thaba nchu||57455,58490
+vredenburg||54997,59689
+ekangala||57986,57390
+giyani||58533,56659
+stutterheim||57618,59578
+harrismith||58092,58193
+malmesbury||55202,59873
+theunissen||57417,58237
+margate||58436,59021
+butterworth||57819,59499
+lebowakgomo||58194,56931
+cradock||57116,59445
+richmond||58409,58701
+de aar||56670,58952
+retreat||55132,60072
+allanridge||57401,58030
+nkowakowa||58413,56837
+postmasburg||56407,58212
+grabouw||55282,60104
+howick||58397,58575
+driefontein||58458,57800
+empangeni||58859,58348
+robertson||55524,59987
+bronkhorstspruit||57984,57425
+siyabuswa||58068,57211
+mpophomeni||58385,58604
+cullinan||57923,57382
+kokstad||58173,58918
+hermanus||55343,60194
+lady frere||57565,59294
+midstream||57833,57458
+duiwelskloof||58372,56778
+scottburgh||58543,58835
+hennenman||57507,58100
+pampierstad||56858,58039
+lydenburg||58457,57205
+ulundi||58727,58213
+modimolle||57889,57084
+komatipoort||58876,57309
+secunda||58102,57654
+emkhomazi||58555,58809
+queensdale||57494,59348
+plettenberg bay||56492,60071
+kruisfontein||56870,60054
+port alfred||57468,59915
+warrenton||56902,58143
+zeerust||57243,57341
+christiana||56989,58080
+lansdowne||55138,60049
+ladybrand||57627,58485
+ballito||58671,58595
+bloemhof||57113,57996
+tzaneen||58379,56820
+reitz||57896,58045
+riversdale||55905,60084
+somerset east||57108,59628
+white river||58614,57278
+hendrina||58254,57533
+montagu||55589,59982
+rondebosch||55132,60041
+kriel||58118,57568
+berea||58609,58695
+bredasdorp||55567,60232
+vredendal||55139,59282
+eshowe||58742,58387
+vrede||58102,57927
+claremont||55129,60047
+ekuvukeni||58376,58255
+mahikeng||57123,57442
+greytown||58498,58444
+swellendam||55678,60061
+glencoe||58374,58163
+jan kempdorp||56897,58083
+prince albert||56119,59795
+ga kgapane||58395,56762
+hoopstad||57197,58055
+breyten||58330,57577
+burgersdorp||57314,59064
+mankoeng||58282,56840
+sundumbili||58722,58466
+zastron||57523,58840
+colesberg||56971,58974
+deneysville||57805,57760
+george||56239,60041
+clocolan||57657,58396
+adelaide||57304,59623
+koster||57472,57441
+brandfort||57350,58328
+whittlesea||57451,59448
+lindley||57754,58069
+bochum||58094,56654
+belfast||58343,57388
+elliot||57736,59173
+thulamahashi||58666,57092
+barkly west||56812,58276
+koppies||57660,57870
+villiers||57945,57803
+prieska||56317,58636
+winburg||57503,58271
+ilinge||57512,59383
+marquard||57620,58317
+ventersburg||57538,58134
+vredefort||57601,57797
+springbok||54968,58635
+thabazimbi||57614,57051
+kirkwood||57067,59852
+mooirivier||58332,58490
+danielskuil||56539,58167
+molteno||57323,59194
+orange farm||57741,57633
+maile||57578,57311
+rosebank||55132,60038
+ritchie||56834,58435
+alice||57454,59650
+kathu||56403,58012
+dordrecht||57514,59186
+kuruman||56509,57935
+calvinia||55493,59218
+hardys memories of africa||55755,60021
+eden glen||57825,57525
+ladismith||55908,59884
+willowmore||56525,59817
+eastleigh||57821,57524
+constantia||55116,60064
+albertina||55994,60122
+port st johns||58207,59267
+carnarvon||56148,59055
+eden glen ext 60||57824,57523
+newlands||55124,60046
+thornhill||56983,60018
+kenhardt||55877,58533
+caledon||55396,60130
+zoar||55957,59885
+calitzdorp||56021,59895
+noupoort||56931,59126
+bergvliet||55126,60069
+utrecht||58423,58000
+de rust||56260,59883
+pofadder||55387,58464
+fraserburg||55976,59363
+modderfontein||57824,57511
+carolina||58365,57505
+brandvlei||55691,58892
+sunset beach||55137,60004
+frankfort||57916,57881
+van wyksvlei||56062,58855
+muldersdriseloop||57733,57495
+hluhluwe||58963,58113
+arniston||55620,60278
+orania||56781,58683
+st lucia estuary||59003,58226
+williston||55810,59175
+wartburg||58493,58561
+victoria west||56421,59196
+ventersdorp||57451,57581
+tugela ferry||58459,58343
+trompsburg||57161,58753
+taung||56885,57960
+tarkastad||57294,59394
+qumbu||58020,59118
+pongola||58783,57912
+petrusville||56850,58769
+peddie||57532,59787
+paulpietersburg||58560,57927
+nongoma||58791,58079
+nkandla||58636,58303
+ndwedwe||58591,58588
+mutale||58576,56408
+mtubatuba||58940,58239
+mt frere||58053,59033
+mt ayliff||58157,59003
+mogwase||57560,57261
+mkuze||58900,57987
+meyerton||57783,57657
+melmoth||58722,58292
+matatiele||58003,58853
+marble hall||58136,57166
+makapanstad||57813,57251
+maclear||57876,59088
+libode||58060,59241
+laingsburg||55794,59785
+ladysmith||58272,58283
+lady grey||57560,58971
+kwambonambi||58914,58296
+komga||57748,59580
+koffiefontein||56945,58553
+kareedouw||56747,60037
+kakamas||55726,58351
+jozini||58907,57928
+jansenville||56853,59701
+jane furse||58297,57102
+izingolweni||58367,58995
+ixopo||58356,58791
+impendle||58296,58615
+hopetown||56690,58622
+hoedspruit||58598,56978
+hlabisa||58855,58153
+himeville||58198,58661
+hartswater||56888,58029
+harding||58301,58928
+groblershoop||56107,58390
+groblersdal||58165,57228
+germiston||57827,57556
+ganyesa||56716,57668
+flagstaff||58193,59091
+ficksburg||57743,58383
+estcourt||58296,58427
+douglas||56604,58441
+dewetsdorp||57407,58609
+dendron||58145,56679
+delareyville||57072,57696
+dannhauser||58349,58112
+creighton||58289,58751
+cofimvaba||57661,59391
+camperdown||58484,58656
+cala||57693,59235
+burgersfort||58425,57077
+bultfontein||57264,58198
+boshof||57011,58277
+bizana||58293,59019
+bergville||58153,58338
+barkly east||57665,59055
+ashton||55571,59997
+apel||58264,56997
+port nolloth||54686,58503
+piketberg||55210,59688
+moorreesburg||55183,59771
+garies||54997,58923
+clanwilliam||55248,59450
+bela bela||57859,57141
+lephalale||57707,56769
+musina||58345,56372
+mandeni||58726,58470
+riverlea||57770,57549

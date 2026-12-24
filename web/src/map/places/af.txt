@@ -1,0 +1,307 @@
+68877,39729
+kabul||69215,39769
+kandahar||68253,40736
+mazar e sharif||68642,39024
+herat||67278,39830
+jalalabad||69570,39804
+kunduz||69127,39017
+ghazni||69006,40096
+balkh||68583,39008
+baghlan||69086,39224
+gardez||69229,40081
+khost||69422,40167
+maymana||67995,39296
+khanabad||69199,39033
+bazar e yakawlang||68604,39699
+bazarak||69310,39503
+khulm||68805,39028
+taloqan||69315,39015
+bamyan||68841,39670
+pul e khumri||69088,39288
+shibirghan||68265,39038
+charikar||69214,39605
+sar e pul||68315,39194
+zaranj||67183,40948
+paghman||69153,39749
+asadabad||69763,39653
+aibak||68893,39178
+fayzabad||69606,38882
+lashkar gah||67881,40742
+gereshk||67936,40668
+farah||67255,40486
+ghormach||67717,39361
+shindand||67263,40179
+andkhoy||68090,38939
+rustaq||69397,38879
+qarawul||69106,38847
+nahrin||69204,39246
+baraki barak||69153,39958
+art khwajah||69300,38893
+kafir qala||66963,39723
+karukh||67385,39785
+mehtar lam||69503,39721
+kushk||67209,40182
+shahrak||67863,39911
+asmar||69822,39598
+sang e charak||68455,39320
+khash||67442,40763
+markaz e woluswali ye achin||69641,39905
+jabal os saraj||69233,39570
+qarqin||68345,38777
+fayroz koh||68125,39772
+mirabad||67177,41117
+zarghun shahr||69013,40330
+sangin||68010,40585
+panjab||68618,39817
+uruzgan||68509,40304
+pul e alam||69173,39948
+chiras||68328,39468
+hukumati azrah||69346,39889
+qarah bagh||67160,39630
+qalat||68586,40575
+ashkasham||69870,39033
+jurm||69676,38970
+kuhsan||66999,39727
+tukzar||68450,39286
+chahar burj||67275,39865
+larkird||68518,39443
+rudbar||67389,41209
+farkhar||69405,39071
+zindah jan||67152,39832
+anar darah||67126,40360
+tarinkot||68299,40402
+imam sahib||69149,38857
+darzab||68161,39276
+alaqahdari dishu||67583,41119
+tagaw bay||68350,39372
+markaz e hukumat e darweshan||67832,40892
+qala i naw||67536,39614
+qarchi gak||68552,38909
+dasht e archi||69213,38877
+qal ah ye shahr||68213,39424
+sidqabad||69264,39602
+zarah sharan||69109,40231
+tir pul||67019,39747
+basawul||69687,39864
+yangi qal ah||69336,38761
+tagab||69347,39659
+khandud||70088,38940
+mir bachah kot||69200,39694
+hukumati dahanah ye ghori||69025,39301
+sharan||69092,40222
+maydanshakhr||69129,39814
+lab sar||68566,39260
+parun||69701,39467
+zorkot||69371,40100
+wuleswali bihsud||68863,39831
+lash||67993,39481
+miray||69011,40172
+aq kupruk||68567,39240
+zurmat||69174,40135
+zaybak||69818,39086
+ziarat e shah maqsud||68187,40614
+zamto kelay||68383,40487
+yahya khel||69068,40301
+washer||67738,40527
+tormay||69001,40051
+tulak||67702,39955
+titan||67740,40050
+taywarah||67895,40107
+bazar e tashkan||69521,38964
+markaz e hukumat e sultan e bakwah||67486,40530
+spin boldak||68444,40933
+sperah||69310,40213
+sozmah qal ah||68391,39235
+siyahgird||69127,39608
+sheywah||69608,39755
+shaykh amir kelay||69420,40185
+qashqal||69169,39596
+shwak||69271,40139
+shahr e safa||68423,40674
+shahran||69650,38930
+alaqahdari shah joy||68726,40438
+wuleswali sayyid karam||69269,40050
+markaz e sayyidabad||69087,39947
+sayad||68286,39222
+sayagaz||68620,40424
+sar e tayghan||68243,40111
+sarobi||69378,39749
+sar kani||69753,39681
+sarfiraz kala||68879,40285
+sar chakan||68120,39371
+sang e mashah||68733,40234
+sang atesh||67501,39526
+sangar saray||69622,39810
+ru ye sang||68787,39501
+rabat e sangi ye pain||67261,39678
+ramak||69063,40106
+qurghan||68074,38951
+quchanghi||68411,39926
+sangalak i kaisar||67859,39376
+qarghahi||69512,39761
+qal ah ye kuf||69576,38558
+qal ah ye kuhnah||67685,40407
+qal ah ye shahi||69609,39728
+qadis||67619,39675
+pasnay||68268,39349
+pashmul||68176,40754
+pasaband||68015,40051
+omnah||69110,40313
+qaryeh ye owbeh||67549,39823
+urgun||69217,40296
+nusay||69668,38416
+nurgal||69657,39741
+now zad||67908,40477
+nili||68370,40040
+nayak||68598,39700
+now dahanak||69446,39397
+okak||68877,39981
+naray||69867,39535
+narang||69735,39691
+nikeh||69242,40217
+hukumat e nad ali||67844,40726
+musa qal ah||67985,40463
+bala murghab||67591,39411
+muqer||68825,40339
+muhammad aghah wuluswali||69195,39875
+mizan alaqahdari||68476,40552
+miran||68976,39873
+maidan khulah||69384,40064
+mingajik||68369,38913
+maymay||69733,38428
+muta khan||69130,40200
+mashhad||69473,38987
+mardian||68416,38926
+mandol||69492,39513
+mama khel||69444,39865
+lash e juwayn||67117,40703
+la l||68411,39778
+kotowal||69572,39912
+kushk e kuhnah||67374,39653
+kuran wa munjan||69659,39259
+khoshi||69227,39947
+khoshamand||68955,40384
+khwajah ghar||69284,38900
+khwajah du koh||68229,38982
+deh khwahan||69505,38612
+khulbisat||69446,40116
+khugyani||68495,40752
+khudaydad khel||68802,39549
+khinjan||69139,39409
+khinj||69371,39464
+khan neshin||67719,41081
+khanaqah||69316,39053
+chahar bagh||68118,38923
+khamyab||68266,38739
+khakiran||68632,40333
+kazhah||69495,39866
+kishk e nakhud||68071,40732
+kanday||69661,39626
+kalan deh||69001,40001
+kalakan||69208,39683
+kalafgan||69429,39002
+kajran||68187,40212
+kai||69644,39904
+jawand||67819,39588
+jani khel||68999,40358
+jalrez||69071,39789
+hukumat e shinkai||68704,40615
+haji khel||69287,39573
+hafiz moghul||69556,38903
+khafizan||69548,39851
+guzarah||67281,39876
+goshtah||69656,39827
+gomal kelay||69127,40442
+alaqahdari gelan||68788,40370
+ghoriyan||67081,39831
+ghurayd gharame||69664,39089
+faizabad||68461,38985
+qal ah ye farsi||67569,40019
+istalif||69188,39666
+injil||67291,39846
+doshi||69079,39402
+dowlatyar||68276,39762
+dowlat shah||69464,39627
+dowlatabad||68561,38927
+du qal ah||67069,40563
+duab||68839,39418
+de narkhel kelay||68232,40467
+dehi||68689,39283
+deh e salah||69254,39375
+deh e now||69180,39695
+dehdadi||68609,39040
+dwah manday||69329,40187
+dasht e qal ah||69290,38869
+darqad||69292,38789
+darayim||69551,38969
+dangam||69839,39612
+dandar||69299,39681
+tsowkey||69702,39714
+chisht e sharif||67705,39830
+chinar||68085,40604
+chimtal||68556,39035
+charkh||69149,40015
+dowr e rabat||69109,39030
+tsaperai||69422,40004
+tsamkani||69394,40013
+chakaray||69288,39832
+chakaran||69741,38954
+chahar qal ah||68972,40096
+chah ab||69393,38784
+bulolah||68913,39651
+bal chiragh||68120,39323
+bazar e talah||68951,39477
+burkah||69208,39192
+barg e matal||69818,39381
+banu||69239,39394
+baharak||69696,38922
+bagrami||69243,39781
+alaqahdari atghar||68710,40696
+aqchah||68384,38956
+unabah||69271,39531
+amanzi||68347,41190
+alaqahdari ye almar||67925,39321
+ali sher alaqahdari||69463,40135
+wuluswali alingar||69544,39666
+ali khel||69366,39966
+alaqahdari yosuf khel||69069,40263
+alah say||69367,39645
+pachir wa agam||69522,39880
+afaki||69264,39040
+adraskan||67297,40065
+ab e kamari||67519,39580
+khadir||68315,39973
+ghulam ali||69230,39626
+qarah bagh bazar||69214,39660
+zargaran||69183,39682
+surkh bilandi||69175,39716
+pul e sangi||69239,39745
+langar||68903,39270
+bagh e maidan||69226,39535
+ibrahim khan||69238,39592
+qaranghu toghai||68789,38848
+sherwani ye bala||69333,39605
+kiraman||69356,39509
+alaqahdari sarobi||69191,40348
+zerok alakadari||69254,40228
+kushkak||67089,40514
+khayr kot||69014,40328
+chowney||68409,40153
+wutahpur||69750,39637
+karbori||69799,39621
+sultanpur e ulya||69527,39808
+babasakhib||68239,40720
+chandal bai||69154,39750
+dahan e jarf||69017,39634
+du lainah||67996,39895
+qaram qol||68067,38982
+pul e hisar||69298,39399
+taqchah khanah||69341,39055
+march||69569,38739
+ziraki||69599,38716
+aliabad||69139,39089
+pas pul||69616,38758
+qal ah ye na im||69213,39813
+manogay||69698,39613
+ster giyan||69270,40288
+salam khel||69258,40057

@@ -1,0 +1,26 @@
+74992,42113
+thimphu||74901,42060
+punakha||74966,42021
+tsirang||75034,42199
+phuntsholing||74830,42252
+pemagatshel||75390,42194
+sarpang||75074,42248
+wangdue phodrang||74972,42054
+samdrup jongkhar||75418,42268
+samtse||74750,42237
+jakar||75209,42034
+pajo||74968,42039
+trashi yangtse||75416,42015
+mongar||75344,42120
+tsimasham||74871,42175
+trongsa||75141,42049
+daga||74966,42182
+paro||74837,42071
+daphu||74829,42216
+ha||74800,42085
+panbang||75273,42247
+trashigang||75432,42102
+shemgang||75183,42138
+gasa||74924,41923
+lhuentse||75329,41997
+lungtenzampa||74901,42060

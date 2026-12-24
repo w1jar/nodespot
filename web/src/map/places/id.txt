@@ -1,0 +1,1882 @@
+80320,51384
+jakarta||79679,51730
+surabaya||81320,52019
+medan||77407,49004
+bandung||79891,51928
+bekasi||79719,51735
+palembang||79096,50811
+tangerang||79619,51719
+makassar||83176,51432
+south tangerang||79644,51750
+semarang||80672,51947
+depok||79672,51781
+batam||78896,49681
+padang||77876,50264
+denpasar||82005,52412
+bandar lampung||79239,51510
+bogor||79664,51836
+malang||81286,52224
+pekanbaru||78178,49856
+city of balikpapan||82471,50345
+yogyakarta||80657,52174
+situbondo||81669,52147
+banjarmasin||81831,50923
+surakarta||80787,52105
+cimahi||79873,51914
+pontianak||80368,50009
+manado||84680,49588
+balikpapan||82452,50352
+jambi city||78782,50445
+ambon||85606,51027
+samarinda||82541,50137
+mataram||82255,52393
+percut||77462,48992
+bengkulu||78407,51056
+jember||81583,52278
+palu||83297,50252
+kupang||84335,52840
+sukabumi||79702,51926
+tasikmalaya||80061,52041
+pekalongan||80465,51918
+cirebon||80155,51867
+banda aceh||76481,48458
+tegal||80317,51913
+kediri||81116,52178
+binjai||77357,48999
+purwokerto||80343,52067
+purwakarta||79845,51825
+loa janan||82526,50162
+pematangsiantar||77519,49178
+ciputat||79638,51736
+ciampea||79639,51825
+cileungsir||79711,51780
+rengasdengklok||79805,51714
+sumedang||79977,51910
+kendari||84032,51106
+parung||79648,51787
+tanjung pinang||79016,49745
+curug||79599,51744
+labuan bajo||83302,52369
+cibinong||79682,51804
+madiun||80979,52126
+pemalang||80384,51919
+lembang||79894,51897
+probolinggo||81449,52161
+pamulang||79650,51765
+cikupa||79586,51736
+salatiga||80692,52042
+plumbon||80131,51867
+banjaran||79885,51962
+serang||79487,51702
+lawang||81304,52183
+pasuruan||81363,52130
+sunggal||77393,49006
+perbaungan||77488,49008
+pasarkemis||79592,51717
+soreang||79866,51959
+purwodadi||80810,51974
+metro||79252,51422
+lubuklinggau||78573,50916
+palangkaraya||81644,50614
+astanajapura||80175,51894
+cikampek||79849,51787
+gorontalo||84184,49851
+dumai||78179,49537
+tanjungbalai||77722,49176
+parepare||83229,51116
+sidoarjo||81311,52075
+weru||80140,51868
+jayapura||89088,50704
+baturaja||78935,51148
+adiwerna||80315,51932
+singaraja||81969,52261
+blitar||81158,52257
+martapura||81907,50948
+kisaran||77671,49171
+palopo||83388,50832
+teluknaga||79622,51697
+ungaran||80668,51988
+rangkasbitung||79514,51770
+klaten||80724,52147
+jombang||81176,52102
+paseh||79934,51978
+pangkalpinang||79476,50592
+sorong||86461,50244
+padalarang||79854,51904
+ciamis||80098,52040
+lumajang||81451,52267
+indramayu||80089,51761
+pati||80844,51881
+payakumbuh||77954,50060
+bangil||81339,52117
+sepatan||79604,51703
+tebingtinggi||77545,49075
+kedungwuni||80458,51941
+batang||80752,51805
+pamanukan||79947,51749
+sawangan||79660,51782
+mojokerto||81232,52080
+cileunyi||79931,51932
+magelang||80616,52081
+kresek||79550,51706
+citeureup||79689,51805
+banyuwangi||81766,52295
+cikarang||79765,51743
+arjawinangun||80114,51850
+prabumulih||78953,50955
+rantauprapat||77731,49417
+belawan||77412,48950
+singkawang||80274,49747
+ternate||85385,49780
+bontang||82635,49963
+grogol||80783,52118
+padangsidempuan||77575,49617
+sumedang utara||79977,51907
+bukittinggi||77881,50086
+dukuhturi||80301,51921
+tarakan||82664,49079
+sungai penuh||78164,50571
+sumber||80134,51882
+wonosobo||80529,52050
+palimanan||80118,51867
+pamekasan||81521,51993
+pandeglang||79474,51756
+pariaman||77811,50172
+kudus||80789,51895
+caringin||79673,51867
+banjar||81935,52283
+lhokseumawe||76986,48559
+cicurug||79662,51888
+kartasura||80760,52104
+klangenan||80122,51868
+majalengka||80063,51903
+bojonegoro||81078,51991
+kasihan||80647,52181
+sumenep||81630,51954
+ambarawa||80666,52023
+margahayukencana||79880,51941
+galesong||83157,51479
+watampone||83424,51262
+kedungwaru||81088,52248
+serpong||79629,51758
+sibolga||77439,49517
+genteng||81708,52332
+gedangan||81313,52059
+ponorogo||80962,52193
+ciranjang hilir||79794,51899
+ende||83795,52466
+tuban||81129,51921
+kebomas||81287,51996
+karangsembung||80178,51907
+tarub||80324,51931
+batu||81258,52193
+sungailiat||79478,50515
+gresik||81293,51992
+sewon||80655,52195
+jatibarang||80088,51802
+kuningan||80134,51943
+sragen||80840,52069
+pagar alam||78680,51119
+mertoyudan||80618,52095
+bondowoso||81617,52205
+nganjuk||81084,52119
+melati||80657,52155
+bima||82980,52359
+sokaraja||80358,52078
+gamping lor||80646,52172
+sampit||81375,50703
+lahat||78762,51052
+tulungagung||81084,52248
+muncar||81759,52351
+tulangan utara||81292,52082
+godean||80637,52165
+tanjung pandan||79899,50760
+abepura||89065,50721
+bangkalan||81315,51962
+slawi||80317,51944
+pecangaan||80753,51865
+kertosono||81139,52113
+barabai||82051,50718
+boyolali||80721,52099
+sengkang||83342,51148
+lamongan||81227,51982
+baki||80773,52121
+bantul||80647,52198
+weleri||80574,51941
+polewali||83151,50954
+jatiwangi||80073,51875
+baekrajan||80793,51884
+singosari||81296,52199
+kabanjahe||77359,49138
+purbalingga||80379,52058
+pare||81166,52164
+balaipungut||78136,49706
+mendaha||78776,50282
+sleman||80654,52150
+pandak||80637,52205
+amuntai||82014,50672
+besuki||81583,52155
+wedi||80717,52157
+cepu||80997,51991
+langsa||77213,48758
+sampang||81455,52002
+manokwari||87240,50240
+tanjungagung||78835,51095
+sumbawa besar||82617,52368
+terbanggi besar||79227,51357
+kepanjen||81270,52266
+blora||80950,51941
+comal||80426,51923
+karanganom||80729,52131
+kawalu||80058,52056
+jatiroto||80866,52197
+labuhan deli||77409,48964
+gampengrejo||81116,52164
+dompu||82907,52380
+gatak||80751,52115
+singaparna||80031,52048
+waingapu||83407,52695
+banyumas||80359,52093
+solok||77960,50222
+pameungpeuk||79890,51954
+buduran||81312,52069
+luwuk||84108,50264
+sungai raya||80250,49806
+amahai||85811,50928
+balung||81644,52155
+maumere||83948,52404
+poso||83542,50388
+singkil||77163,49364
+curup||78478,50965
+candi prambanan||80693,52159
+muntilan||80637,52112
+berastagi||77364,49112
+bambanglipuro||80634,52215
+ketanggungan||80248,51932
+rembangan||80928,51866
+nabire||87639,50934
+gebog||80790,51875
+kencong||81491,52309
+pelabuhanratu||79598,51946
+panji||81694,52152
+katabu||84032,51372
+baturaden||80338,52033
+kotabumi||79134,51342
+diwek||81175,52111
+kijang||79065,49750
+sinjai||83404,51425
+rantepao||83305,50825
+reuleuet||76745,48549
+juwana||80875,51870
+pekan bahapal||77548,49135
+rajapolah||80053,52011
+tual||86876,51566
+wiradesa||80450,51919
+majenang||80212,52033
+buaran||80431,51963
+krian||81272,52064
+wonopringgo||80449,51945
+pangkalanbuun||81007,50746
+majene||83047,50984
+jekulo||80813,51895
+simpang||78916,50351
+srono||81741,52342
+sofifi||85433,49795
+atambua||84692,52540
+kualakapuas||81774,50836
+wangon||80293,52094
+sumberpucung||81245,52274
+praya||82297,52428
+meulaboh||76702,48848
+ruteng||83462,52401
+manggar||80074,50801
+pandaan||81302,52132
+pemangkat||80269,49676
+kuala tungkal||78739,50227
+tabanan||81979,52381
+lebaksiu||80318,51963
+labuan||79397,51775
+mlonggo||80750,51819
+tondano||84698,49637
+negara||81838,52330
+tanggulangin||81306,52089
+jaten||80805,52111
+boyolangu||81082,52263
+gombong||80421,52119
+amlapura||82116,52356
+amlapura city||82113,52355
+bandar||77708,49430
+kutoarjo||80531,52150
+karangampel||80126,51799
+panarukan||81644,52146
+sidareja||80220,52085
+pakisaji||81277,52248
+selogiri||80796,52169
+kuta||81992,52433
+maros||83215,51392
+srandakan||80625,52212
+kefamenanu||84577,52636
+singojuruh||81731,52318
+wongsorejo||81778,52227
+trenggalek||81030,52251
+lasem||80959,51863
+ceper||80744,52138
+randudongkal||80368,51977
+balapulang||80306,51963
+ubud||82018,52373
+kraksaan||81499,52162
+jogonalan||80704,52146
+mranggen||80699,51957
+deli tua||77412,49025
+klungkung||82056,52379
+margasari||80282,51977
+sijunjung||78049,50195
+soe||84523,52753
+tomohon||84668,49634
+bulakamba||80266,51914
+demak||80733,51919
+paciran||81216,51915
+babat||81157,51981
+stabat||77347,48962
+driyorejo||81284,52052
+muntok||79212,50574
+tayu||80848,51821
+ngunut||81116,52259
+colomadu||80764,52099
+wanaraja||79995,51998
+welahan||80755,51893
+bireun||76861,48553
+pangkalan brandan||77299,48881
+soko||81230,52085
+teluk nibung||77727,49166
+tanjungtiram||77325,48871
+seririt||81927,52284
+sabang||76477,48361
+delanggu||80745,52122
+prigen||81282,52141
+pundong||80652,52216
+kalianget||81651,51964
+ngemplak||80755,52103
+trucuk||80739,52150
+mojoagung||81208,52108
+kroya||80346,52127
+dampit||81319,52289
+ngoro||81183,52141
+gambiran satu||81707,52340
+kamal||81311,51996
+gongdanglegi kulon||81288,52279
+ngawi||80957,52062
+kebonarun||80712,52145
+bedugul||82109,52356
+manismata||80843,50685
+sigli||76656,48502
+tongging||77368,49195
+sinabang||76772,49311
+mamuju||83024,50745
+tomok bolon||77461,49263
+parapat||77482,49260
+tobelo||85558,49520
+labuan lombok||82407,52370
+lembar||82243,52433
+legian||81992,52427
+lovina||81956,52271
+laikit laikit ii dimembe||84715,49587
+bejubang dua||78699,50498
+munduk||81967,52305
+sape||83051,52389
+pototano||82634,52345
+senggigi||82234,52368
+tuktuk sonak||77460,49258
+biak||87801,50327
+insrom||87786,50318
+nusa dua||82009,52454
+banjar wangsian||82062,52368
+naisano dua||84381,52679
+kebon gunung||80568,52132
+ambarita||77453,49255
+komodo||83192,52395
+gili air||82245,52330
+jimbaran||81989,52452
+gili trawangan||82233,52327
+gunung kendil||80668,52042
+pemenang||82251,52343
+tanggul||81515,52276
+ujung gading||77655,49924
+ujungbatu||77760,49710
+tualangcut||77242,48776
+tiku||77756,50110
+teluk dalam||77168,49841
+tarutung||77490,49440
+tangse||76643,48606
+talu||77773,49936
+takengon||76902,48715
+susoh||76895,48965
+sei rampah||77538,49031
+sondi||77462,49174
+sipirok||77576,49555
+sipiongot||77684,49490
+sipagimbar||77603,49491
+simpang empat||77729,49973
+sidikalang||77309,49236
+sibuhuan||77703,49707
+siborong borong||77492,49385
+sibigo||76643,49211
+siabu||77637,49718
+seulimeum||76549,48508
+serawai||77274,48789
+saribudolok||77392,49183
+salak||77312,49290
+rikitgaib||76960,48848
+pintupadang||77596,49655
+peureulak||77192,48662
+penaron||77135,48710
+pematang raya||77458,49176
+parmonangan||77434,49415
+parlilitan||77349,49354
+panyambungan||77654,49760
+pangururan||77416,49275
+pakkat||77354,49402
+padangtiji||76623,48505
+natal||77531,49844
+nainggolan||77468,49323
+muara soma||77601,49809
+muara sipongi||77781,49842
+sikabaluan||77498,50311
+muara siberut||77559,50444
+muara||77474,49351
+montasik||76506,48469
+mogang||77446,49314
+meureubo||76712,48849
+lubuk pakam||77465,49011
+lintongnihuta||77463,49368
+limapuluh||77616,49119
+lhoong||76458,48535
+lhoknga||76457,48476
+lhokkruet||76500,48643
+laweueng||76624,48466
+langgapayung||77767,49520
+lampuyang||76426,48422
+lamno||76492,48584
+kuala bhee||76680,48781
+kruengraya||76532,48445
+krueng luak||77155,49206
+isak||76912,48760
+kotanopan||77697,49815
+gunung tua||77674,49580
+gunungsitoli||77115,49642
+gosong telaga||77202,49367
+dolok sanggul||77431,49372
+celala||76859,48722
+calang||76549,48712
+blangpidie||76899,48960
+blangkejeren||77038,48889
+binanga||77716,49608
+bayeuen||77197,48724
+batangtoru||77518,49588
+barus||77333,49441
+balige||77518,49352
+bakungan||77079,49187
+asan kumbang||76674,48524
+air bangis||77606,49944
+terangun||76963,48866
+kenyaran||76999,48845
+pining||77108,48858
+yosowilangun||81476,52297
+wuluhan||81542,52324
+wotu||83557,50720
+wori||84681,49556
+wonosari||80723,52220
+wonorejo||83559,50693
+wonogiri||80811,52177
+wolowaru||83857,52449
+wlingi||81203,52251
+witihama||84240,52314
+werinama||86142,50974
+windesi||87282,50674
+wedarijaksa||80853,51860
+weda||85521,49908
+wates||80599,52189
+watansoppeng||83301,51210
+waru||81542,51933
+waren||87871,50629
+wardo||87734,50295
+wanurian||86546,50346
+wanci||84316,51482
+wanareja||80191,52043
+wamena||88596,51139
+wajak||81314,52258
+waiwerang||84212,52338
+waisai||86252,50066
+waigete||84006,52401
+waipukang||84296,52319
+waimangura||83122,52654
+waikabubak||83164,52693
+waigama||86064,50510
+waibakul||83170,52689
+wahai||85983,50777
+utan||82537,52345
+uta||87787,51266
+ketapang||79111,51311
+kolaka||83779,51129
+ulu||84832,49249
+ujungpangkah||81265,51926
+ujoh bilang||82014,49847
+turen||81302,52278
+tunjungan||80936,51927
+tumpang||81323,52231
+terawas||78560,50848
+tongutisungi||85432,49584
+tangga||82970,52414
+tomu||86936,50616
+tombatu||84634,49711
+tolitoli||83560,49711
+toho||80339,49884
+tiom||88460,51091
+tinabogan||83480,49783
+tembuni||87021,50530
+tilamuta||83985,49854
+tigi||87852,51103
+tideng pale||82474,48997
+tepas||82477,52431
+tentena||83513,50488
+tenga||84566,49677
+teminabuan||86671,50400
+tembuku||82051,52356
+tembilahan||78656,50090
+temanggung||80609,52039
+telukpakedai||80311,50074
+telukdalam||78685,49852
+tekung||81467,52278
+tehoru||85984,50957
+tegalalang||82022,52352
+tebing tinggi||78633,50996
+tayan||80584,50009
+tanusan||87124,50871
+tatelu||84708,49575
+tarogong||79969,52003
+tarempa||79505,49106
+taraju||79995,52078
+tapalang||83019,50796
+tanjung selor||82601,49211
+tanjungsakti||78630,51159
+tanjungraja||79104,50928
+tanjungpati||77967,50045
+tanjung lubuk||79100,50980
+tanjunggadang||78111,50216
+tanjungbumi||81411,51919
+tanjungbatu||82284,50834
+tanjungampalu||78007,50173
+tanjung||82266,52329
+taniwel||85688,50793
+tongkiling||81632,50593
+tanggeung||79757,52024
+tanahwangko||84634,49613
+tana paser||82275,50529
+tamiang layang||81999,50590
+tamberu||81523,51921
+tambaksari||80149,52019
+tamako||84869,49042
+talun||81190,52255
+teluk kuantan||78217,50147
+taliwang||82459,52439
+talise||84742,49491
+talawi||77983,50166
+talang ubi||78840,50908
+talangbetutu||79082,50801
+takokak||79723,51964
+takalar||83177,51509
+tajinan||81301,52243
+tais||78494,51133
+tagolu||83548,50400
+taccipi||83385,51253
+tabing||77873,50242
+susupu||85398,49680
+lasusua||83579,50976
+surulangun rawas||78545,50729
+surian||78023,50349
+surade||79600,52045
+suban jeriji||78879,51041
+sungsang||79140,50657
+sungguminasa||83181,51446
+sungaikakap||80335,50014
+sungaisalak||78613,50122
+sungairotan||78966,50862
+sungairaya||82013,50794
+sungai pinyuh||80300,49921
+sungailimau||77795,50143
+sungaikupang||82220,50846
+sungaigerong||79125,50829
+sungaiduri||80258,49843
+sungaibali||82335,50946
+semurup||78158,50553
+sumpur kudus||78030,50123
+sumbermanjing wetan||81303,52308
+sumberjati||81633,52282
+sumberjambe||81639,52249
+sumberbaru||81497,52262
+sumberanyar||81750,52168
+sulitair||77958,50170
+sulang tengah||80939,51895
+sukowono||81621,52246
+sukoharjo||80788,52138
+sukawening||80002,51993
+sukasari||79971,51970
+sukasada||81973,52269
+sukaraja||80054,52076
+sukanagara||79759,51977
+sukadana||79319,51409
+subang||80147,51985
+subaim||85593,49689
+stagen||82272,50919
+sorendiweri||87704,50204
+sonder||84661,49651
+somba||83013,50939
+sokobanah||81510,51919
+sodong hilir||80014,52086
+sluke||80972,51846
+siwa||83449,51028
+sintang||80972,49981
+singkarak||77945,50192
+sindangbarang||79760,52076
+simpur||82019,50786
+simpangempat||81953,50911
+sila||82950,52371
+sidemen||82068,52365
+siak sri indrapura||78348,49780
+seteluk||82463,52405
+sesayap||82502,49003
+serui||87845,50522
+serasan||80286,49302
+senori||81035,51954
+sengeti||78752,50410
+sangatta||82647,49860
+senduro||81414,52256
+semuda||81381,50795
+semongkat||82589,52390
+semilat||81170,50641
+semboro lor||81512,52283
+semamung||82619,52412
+selorejo||81229,52269
+selong||82370,52412
+selat panjang||78530,49724
+selajambe||80128,51982
+sekupang||78869,49687
+sekongkang bawah||82430,52501
+sekayu||78843,50801
+sekernan||78769,50423
+sekampung||79288,51428
+sekadau||80806,49995
+seget||86382,50392
+sedinginan||78060,49568
+sidayu||81268,51949
+sedanau||80008,48945
+sedan||80993,51884
+sebulu||82500,50076
+sebuku||82510,48887
+sawang||78710,49795
+saukorem||86987,50157
+satui||82072,51051
+saruaso||77955,50134
+sarolangun||78535,50642
+sarmi||88542,50515
+sarilamak||77962,50042
+sarebe||87174,50708
+sepulu||81378,51921
+sapeken||82141,51951
+sapat||78697,50090
+saparua||85737,50993
+saonek||86321,50122
+sausapor||86691,50139
+sangkulirang||82772,49729
+sanggau||80722,49963
+kore||82861,52335
+sangasangadalam||82566,50184
+sanana||84994,50572
+sampalan||82100,52419
+samboja||82509,50287
+sumberbaba||87988,50505
+sambas||80347,49630
+tanjungsamalantakan||82336,50717
+salopa||80076,52094
+salinbatu||82595,49183
+salem||80224,52000
+sale||81001,51911
+salawu||80009,52054
+salakan||84247,50364
+sakra||82351,52421
+saketi||79442,51782
+sagaranten||79690,52010
+sadananya||80087,52026
+sabang barat||79932,49164
+rumbia||83890,51287
+rubaru||81598,51938
+rokan||77891,49842
+robatal||81467,51950
+riung||83618,52348
+rengat||78486,50104
+rawalo||80328,52100
+ratahan||84667,49707
+rasiei||87369,50783
+rappang||83283,51069
+rantaupulut||81165,50558
+rantau panjang||78403,50694
+rantau||81989,50815
+ransiki||87270,50419
+randuagung||81473,52250
+rancah||80140,52004
+ranai||80107,48905
+rambipuji||81558,52288
+rajadesa||80121,52001
+rainis||85239,48823
+raha||84089,51345
+raduria||86760,50817
+raba||82985,52359
+putussibau||81370,49769
+purworejo||80558,52149
+purwoharjo||81728,52370
+puruk cahu||81829,50162
+pule||80989,52264
+pulaupinang||78756,51082
+pulaukijang||78662,50191
+pulauberingin||78788,51251
+pulang pisau||81733,50769
+puger||81521,52333
+pringsewu||79160,51491
+pota||83545,52325
+poigar||84530,49716
+plampang||82716,52453
+piru||85610,50851
+pinrang||83237,51052
+pineleng||84677,49604
+pimpi||84320,49755
+patimuan||80210,52117
+petakbehandang||81510,50577
+peranap||78329,50151
+peninjawan||78995,51076
+pangaron||81999,50920
+pengandonan||78855,51127
+pendolo||83524,50576
+pembuanghulu||81153,50697
+pelau||85686,50979
+pelaihari||81883,51056
+pelabuhan dagang||78635,50318
+pedamaran||79122,50970
+payunga||84153,49844
+pauh||78561,50594
+pasongsongan||81571,51918
+passo||85626,51009
+pasir pengaraian||77860,49760
+pasirian||81421,52289
+pasean||81550,51919
+passi||84527,49787
+pasar wajo||84124,51529
+pasarkuok||77951,50400
+pasarbaru||77919,50363
+parit malintang||77855,50172
+paringin||82076,50649
+parigi||80138,52146
+panti||77793,49899
+pantaihambawang||82036,50735
+pantai||82260,50870
+panjang||79256,51523
+panjalu||80074,51986
+pangkalan kasai||78442,50164
+pangkalanbunut||78374,49917
+pangkalan balai||78998,50801
+pangkajene||83208,51345
+panggungrejo||81189,52300
+panggul||80960,52299
+pancur||80963,51871
+panawangan||80106,51982
+panaragan||79189,51245
+penajam||82436,50347
+pompanua||83375,51175
+pamotan||80969,51882
+pamarican||80146,52077
+palembaian||77843,50051
+palattae||83365,51383
+palakka||83414,51260
+pakuan agung||79156,51297
+kuaro||82244,50506
+pakong||81542,51958
+pakenjeng||79914,52065
+pakel||81063,52273
+painan||77937,50376
+pagerageung||80046,51981
+pagelaran||79405,51791
+pagatan||82205,51003
+pagat||82065,50729
+pagak||81258,52293
+paga||83902,52448
+pademawu||81535,52001
+padarincang||79431,51730
+padangulaktanding||78555,50938
+padangtikar||80351,50192
+padangguci||78651,51276
+padangcermin||79205,51558
+padangbatung||82025,50789
+padaherang||80193,52103
+pacitan||80862,52284
+pabuaran||79464,51727
+oransbari||87294,50373
+ondong siau||84823,49237
+obano||87841,51091
+nyalindung||79707,51961
+noemuti||84582,52670
+nipah panjang||78943,50299
+nikiniki||84577,52739
+ngrayun||80958,52250
+ngawen||80920,51950
+ngantru||81090,52232
+ngabang||80542,49894
+negararatu||79093,51295
+natar||79220,51477
+narmada||82278,52395
+naringgul||79813,52043
+nangaroro||83720,52451
+nangah pinoh||81037,50093
+nanga bulik||80969,50601
+namrole||85202,51069
+namlea||85304,50907
+muraloka||82466,52446
+munjungan||80994,52315
+muncang||79525,51822
+mulia||88329,51033
+mukomuko||78087,50714
+mujur||82321,52443
+muarauya||82110,50524
+muara teweh||81916,50263
+muara tembesi||78644,50475
+muara tebo||78457,50410
+muara siau||78361,50632
+muara sabak||78847,50316
+muararupit||78586,50757
+muarapinang||78626,51070
+muara limun||78511,50666
+muaralembu||78150,50106
+muaralakitan||78696,50795
+muaralabuh||78062,50406
+muarakuang||79046,51019
+muarakomam||82170,50466
+muara enim||78825,51014
+muara dua||78909,51260
+muara bungo||78365,50414
+muara bulian||78683,50476
+muara beliti||78620,50903
+muarabadak||82621,50097
+muaro||78044,50184
+moro||78808,49791
+munse||84237,51139
+molobulahe||84049,49824
+molibagu||84440,49893
+mojosari||81267,52095
+mersam||78610,50472
+merakurak||81107,51915
+mensalong||82429,48955
+menjalin||80372,49870
+mengkalip||81912,50597
+menggala||79237,51243
+menes||79422,51775
+mempawah||80269,49897
+meliau||80636,50035
+mega||86640,50184
+borong||83503,52458
+mayang||81610,52279
+mauponggo||83670,52479
+matur||77858,50077
+masmambang||78528,51158
+masbagik||82355,52404
+masat||78598,51218
+masamba||83424,50710
+buakayu||83256,50889
+marisa||83872,49871
+maria||83012,52377
+marabahan||81880,50837
+manonjaya||80086,52048
+manna||78584,51242
+maninjau||77841,50083
+mangkutana||83559,50692
+mangarang||85209,48940
+mangaran||81678,52136
+manganitu||84866,49006
+mandor||80372,49910
+manding||81631,51936
+mandalawangi||79441,51756
+khairiahmandah||78749,49994
+manalu||84895,49024
+mambi||83104,50820
+mamasa||83160,50818
+malinau||82396,49003
+malili||83637,50732
+malangbong||80024,51966
+makbon||86539,50208
+makale||83293,50862
+magetan||80925,52133
+mafa||85525,49987
+maesan||81605,52236
+maba||85637,49805
+luragung||80177,51954
+lubuk sikaping||77824,49960
+lubukjambi||78186,50181
+lubukgadang||78132,50424
+lubuk basung||77796,50090
+lubukbergalung||77889,50267
+lubukalung||77866,50190
+long pujungan||82165,49281
+longnawang||81917,49503
+longkali||82311,50423
+longikis||82279,50440
+lolak||84447,49757
+lodoyo||81171,52275
+loakulu||82504,50143
+liwa||78910,51401
+lirung||85187,48903
+limboto||84161,49826
+likupang||84739,49535
+lewoleba||84283,52334
+lewolaga||84114,52347
+leuwidamar||79498,51813
+letung||79363,49169
+lengkong||79637,51986
+lenangguar||82601,52436
+lemito||83770,49849
+lemahputih||80047,51952
+lelogama||84432,52711
+leles||79972,51980
+lela||83937,52434
+leksula||85149,51049
+lekebai||83910,52429
+ledokombo||81632,52267
+lebakwangi||80167,51954
+lasehao||84026,51393
+larompong||83436,50977
+larantuka||84160,52327
+lampihung||82091,50662
+langgur||86872,51577
+langnga||83201,51069
+langara||84164,51119
+laiwui||85464,50376
+lais||78347,50981
+labuhanmaringgai||79392,51488
+labuha||85411,50174
+kwantisore||87474,50907
+pangkalan kerinci||78294,49890
+kumurkek||86805,50349
+kumai||81035,50761
+kuma||84883,49006
+kubu||82102,52300
+kwandang||84143,49768
+krui||78870,51444
+kragan||81003,51862
+kotawaringin||80965,50687
+kotatengah||77932,49698
+kota pinang||77803,49475
+daik lingga||79061,50060
+kotabunan||84627,49774
+kotabesi||81390,50659
+kotabaru hilir||82285,50901
+kotabaru||78267,50306
+kotaagung||79062,51528
+korem||87789,50250
+korido||87676,50243
+kopang satu||82320,52407
+kolonodale||83705,50551
+kokas kota||86788,50751
+kokar||84569,52275
+koba||79558,50693
+kelua||82055,50613
+klampis||81362,51920
+kiruru||87492,51095
+kimaam||88569,52225
+ketahun||78288,50942
+kesugihan||80311,52122
+kesamben||81213,52270
+kerek||81080,51920
+kerang||82242,50621
+kepoh||79599,50818
+kepi||88701,51816
+kendal||80612,51927
+kenali||78942,51388
+kema||84743,49621
+kelapa||79355,50522
+kedaton||79239,51498
+kebumen||80459,52137
+padangtepung||78554,51043
+kayu agung||79120,50943
+kawangu||83428,52700
+kawangkoan||84662,49665
+kawali||80103,52001
+kasui||79014,51311
+kasonawejo||88343,50634
+kasiguncu||83515,50395
+kasarangan||82027,50730
+karawang||79811,51755
+karangrejo||81086,52230
+karangpawitan||79985,52007
+karangnunggal||80037,52125
+karangintan||81948,50948
+karanggeneng||81215,51946
+karangarjo||81680,52317
+karanganyar||80818,52117
+karangan||81016,52254
+kapongan||81684,52143
+kapan||84521,52717
+kepahiang||78492,51013
+kandangan||82021,50774
+malaju||82887,52317
+kelarik||80000,48886
+hampang||82177,50811
+kampak||81017,52279
+kameri||87446,50273
+kambang||77978,50470
+cibaregbeg||79945,52140
+kalipucang||80209,52129
+kalipang||81015,51872
+kaliori||80902,51866
+kalidawir||81103,52280
+kalibunder||79645,52023
+kalianda||79331,51597
+kalangbret||81074,52244
+kalabahi||84596,52290
+kajen||80438,51958
+kairatu||85658,50932
+kaimana||87157,51018
+kadupandak||79735,52022
+kadugedong||79472,51771
+kadugede||80126,51951
+kabir||84504,52301
+kabare||86342,50004
+dungkek||81693,51943
+jorong||81931,51108
+jojogan||81052,51941
+jepon||80967,51942
+jepara||80742,51835
+jenggawah||81569,52304
+jeneponto||83263,51579
+jelbuk||81600,52253
+jebus||79293,50484
+jatirogo||81016,51917
+jatinagara||80112,51998
+japah||80914,51933
+jangkat||78348,50697
+jampang tengah||79667,51965
+jampang kulon||79618,52021
+jambula||85366,49790
+jalang||83423,51123
+jakenan||80879,51883
+jailolo||85408,49704
+jabung||79352,51520
+isimu||84128,49821
+ipuh||78190,50836
+indralaya||79077,50904
+serkos||86713,50591
+alung||82063,50699
+hila||85580,50997
+gajrug||79550,51817
+haruyan||82042,50748
+haruai||82085,50560
+hadakewa||84319,52333
+gunungwungkal||80830,51828
+gunung sugih||79226,51384
+gunungmenang||78898,50884
+gunungmegang dalam||78853,50959
+gunungkencana||79465,51830
+gunungbatubesar||82304,50728
+gunem||80963,51895
+gulukguluk||81577,51965
+gondang||81069,52250
+godo||82963,52387
+gianyar||82035,52382
+geser||86368,51077
+gerung||82257,52421
+glumbang||79010,50900
+gedong tataan||79193,51497
+gayam||81759,51995
+garut||79969,52006
+garawangi||80150,51949
+gapura||81654,51948
+gandusari||81029,52266
+gandrungmangu||80237,52095
+ganding||81580,51960
+gampang||81194,51937
+galunggalung||83027,50970
+kalumpang||83191,50689
+galis||81543,51993
+fakfak||86749,50813
+essang||85205,48761
+enrekang||83270,50991
+enok||78666,50143
+enemawira||84878,48984
+enarotali||87882,51093
+elopada||83144,52670
+duri||78110,49646
+durenan||81055,52263
+dumoga||84467,49831
+dulanpokpok||86742,50813
+dukuhseti||80843,51801
+kempo||82847,52382
+donomulyo||81230,52310
+dongko||80993,52282
+donggala||83261,50187
+dofa||84824,50499
+dobo||87287,51603
+dayeuhluhur||80170,52022
+dasuk||81615,51922
+daruba||85637,49430
+darma||80112,51951
+dalududalu||77846,49700
+dabra||88497,50902
+ciwaru||80174,51971
+cisompet||79947,52104
+cisolok||79569,51935
+cisewu||79860,52055
+cisayong||80042,52021
+cisaga||80143,52046
+ciruas||79509,51705
+ciracap||79589,52042
+cipatujah||80006,52155
+cipari||80212,52072
+ciomas||79457,51730
+cimerak||80122,52160
+cimaragas||80129,52053
+cimanggu||80233,52048
+cilegong||79444,51823
+cilawu||79978,52027
+cilacap||80280,52153
+cikoneng||80075,52037
+cikijing||80102,51954
+cikeusik||79409,51873
+cikelet||79910,52121
+cikatomas||80072,52123
+cikalong||80048,52163
+cikajang||79947,52049
+cijulang||80131,52153
+cijeungjing||80115,52042
+cihaurbeuti||80056,52012
+ciemas||79589,52015
+cibingbin||80212,51966
+cibeureum||80075,52049
+cibalong||80050,52093
+cibaliung||79366,51867
+cianjur||79761,51900
+cermee||81680,52167
+cerenti||78297,50141
+cempaka||79074,51037
+caruban||81016,52102
+campurdarat||81070,52276
+campor||81357,51942
+camming||83355,51338
+cakke||83277,50948
+buol||83732,49678
+buntok||81900,50478
+buniseuri||80105,52017
+bungku||83881,50708
+bungkal||80959,52232
+bungbulang||79889,52077
+bunga mas||78714,51029
+bulukumba||83384,51544
+bulu||80946,51910
+bula||86249,50865
+bukitkemuning||79048,51352
+brondong||81192,51915
+brebes||80288,51913
+brakas||81837,51992
+bosnik||87841,50321
+boroko||84241,49748
+bunobogu||83781,49711
+bonjol||77841,50005
+bonebone||83478,50723
+bondokodi||83054,52678
+bolaang||84488,49739
+bolangitang||84252,49748
+bola||83971,52438
+bikondini||88493,51017
+bokat||83751,49698
+bojongmanik girang||79491,51833
+bojonegara||79471,51661
+bogorejo||80977,51933
+bobong||84551,50541
+boawae||83658,52444
+baluburlimbangan||79995,51959
+baranusa||84469,52331
+bitung||84758,49600
+birayang||82071,50704
+binuang||81990,50853
+bintuni||87090,50586
+bintuhan||78708,51333
+bingintelok||78644,50729
+binangun||81204,52295
+bilungala||84226,49894
+biha||78897,51483
+betaf||88681,50587
+besuki satu||81049,52288
+beo||85222,48824
+benteng||83461,51703
+bengkayang||80399,49769
+bengkalis||78370,49593
+belopa||83435,50941
+belimbing||82042,50829
+blambangan umpu||79033,51252
+mentarang||82269,48998
+belakangpadang||78859,49681
+bebandem||82100,52353
+bayunglincir||78801,50571
+bayongbong||79950,52025
+batusangkar||77947,50128
+baturiti||81996,52321
+batuputih||81644,51926
+batu panjang||78198,49524
+batumandi||82067,50673
+batulicin||82224,50951
+batubantar||79457,51768
+batibati||81866,51006
+batangan||80897,51868
+batauga||84055,51555
+baso||77904,50078
+baserah||78262,50124
+barru||83227,51227
+barapas||88056,50611
+banyuresmi||79987,51994
+banyuates||81432,51920
+bantur||81272,52318
+bantaeng||83320,51543
+banjarwangi||79973,52072
+banjarsari||80167,52084
+banjarejo||80929,51959
+banjarnegara||80471,52060
+bangli||82043,52357
+bangko||78405,50578
+bangkinang||78062,49906
+bangilan||81032,51941
+banggai||84305,50441
+banding agung||78868,51338
+elat||86936,51574
+bancar||81050,51888
+balong||80881,51904
+balauring||84363,52295
+balaiberkuak||80657,50146
+bajo||83420,50939
+bajawa||83604,52450
+bagansiapiapi||78002,49401
+bade||88773,51996
+irarututiga||87067,50705
+babirik||81989,50706
+babana||83111,50577
+ayamaru||86720,50354
+aitinyo||86762,50364
+atap||82513,48928
+asera||83907,50966
+asembagus||81725,52160
+arosbaya||81344,51934
+armopa||88787,50650
+arjasa||82024,51910
+argamakmur||78386,50951
+ansus||87725,50479
+ankola||79758,52035
+anggana||82579,50158
+andoolo||83959,51203
+ampana||83773,50241
+ambuten||81594,51918
+aluhaluh||81818,50973
+alahanpanjang||77998,50299
+alabio||82012,50682
+airmolek||78415,50103
+airmadidi||84716,49603
+aimere||83572,52466
+agats||88371,51543
+airbuaya||85117,50862
+aenganyar||81638,52003
+adipala||80319,52134
+lupak||81741,50940
+tabunganen||81801,50948
+belawang||81850,50854
+tulehu||85646,50997
+meral||78720,49724
+gununganyar||81328,52045
+betun||84697,52670
+sasi||84581,52651
+bangunrejo||79177,51430
+punggur||79244,51402
+batanghari||79271,51430
+sokarame||81746,51973
+ngamprah||79799,51894
+kali||83730,49677
+lamadong||83726,49690
+kauditan||84732,49613
+ogotua||83407,49733
+sidomulyo||84060,49820
+tompasobaru||84575,49744
+tobadak||83152,50581
+rantepang||83317,50813
+rindingallo||83282,50805
+sukamaju||83463,50725
+lamasi||83382,50783
+walenrang||83367,50790
+malunda||83016,50837
+lampa||83204,51018
+majennang||83225,51104
+uluale||83262,51086
+amparita||83281,51110
+sidenreng||83278,51092
+baranti||83273,51067
+teppo||83242,51030
+baraka||83293,50947
+getengan||83301,50884
+beringinjaya||83390,50836
+beuma||83348,50893
+padangsappa||83417,50899
+lempokasi||83435,50960
+unaaha||83901,51071
+tancung||83341,51127
+maroanging||83361,51167
+matango||83337,51296
+apala||83420,51283
+kadai||83428,51337
+bulubulu||83412,51366
+bilalang||84528,49785
+modayag||84551,49803
+gubengairlangga||81321,52026
+olafulihaa||84232,52970
+seba||83844,52931
+oelamasi||84411,52810
+oekabiti||84396,52853
+kelapalima||84339,52834
+kananggar||83434,52804
+eahun||84274,52966
+camplong||84423,52803
+babau||84385,52822
+baa||84180,52997
+waris||89134,50866
+ubrub||89133,51032
+tanah merah||88974,51697
+sentani||89031,50714
+sengge||89104,50958
+genyem||88930,50717
+depapre||88992,50691
+demta||88930,50655
+arso||89102,50807
+mungkid||80616,52115
+gambarsari||80334,52098
+klapagada||80319,52124
+rejanegara||80288,52141
+karangbadar kidul||80286,52147
+lueng putu||76682,48538
+kuala tuha||76735,48871
+kebayakan||76904,48709
+simpang tiga redelong||76910,48687
+pandan||77451,49532
+tangantangancut||76914,48975
+jambi baru||77191,49228
+drien rampak||76655,48802
+angkup||76867,48715
+aek kanopan||77682,49286
+onolimbu||77083,49724
+kaburon||79480,51750
+bahoi||84826,49344
+tutuyan||84615,49787
+lolayan||84530,49821
+tanggunggunung||81077,52291
+kromengan||81248,52266
+menden||80960,52018
+ngraho||80971,51997
+pengkok||81003,51996
+sambopinggir||81244,51956
+darungan lor||81454,52242
+pohgending kawan||81984,52352
+basa||81991,52363
+amahusu||85596,51036
+watulumbung||80976,51951
+duda||82080,52354
+wonotirto||81154,52292
+sukorambi||81574,52274
+patrang||81589,52270
+kloncing||81591,52281
+pacarkeling||81322,52022
+semarapura||82056,52380
+songgon||81723,52295
+tirtopuro||81766,52280
+olehsari||81755,52290
+krajan satu||81766,52288
+sukamulia||82365,52406
+aikmel||82370,52389
+ulakan||82087,52369
+abang||82111,52338
+subagan||82113,52356
+pauhambar||77837,50182
+sungaisarik||77840,50159
+kampungladang||77825,50151
+kotatua||77878,50096
+guguk||77931,50039
+salimpaung||77930,50098
+sungayang||77944,50113
+simabur||77924,50129
+rambatan||77929,50137
+gunung talang||77952,50252
+kumanis||78009,50153
+kototujuh||78025,50177
+sirukam||77989,50246
+tanjung mas||77993,50138
+banjar mandung||81970,52375
+tambolaka||83122,52631
+ndona||83802,52464
+wolowona||83799,52463
+maurole||83834,52373
+mantang||82309,52402
+sumberrejo||81409,52282
+rowokangkung||81480,52284
+sebaren||81486,52296
+kebonsari||81436,52289
+kebonan||81452,52290
+sulahan||82041,52348
+karang daye||82289,52439
+naru||83054,52390
+donggo||82943,52349
+tawali||83032,52325
+tangratte||83268,50848
+totumbang||83311,50855
+nggongi||83398,52847
+malahar||83353,52778
+tempurejo||81578,52313
+kalianyar selatan||81619,52234
+busungbiu||81935,52301
+sikur||82346,52407
+terara||82336,52409
+janapria||82334,52425
+kabukarudi||83155,52714
+allu||83053,50952
+petoosang||83053,50953
+iteng||83451,52457
+detung||83949,52416
+onan ganjang satu||77397,49400
+anyar||82340,52294
+kotawaikabubak||83173,52690
+welamosa||83810,52400
+aelande||83813,52397
+ritapiret||83937,52418
+talibura||84035,52377
+boru||84086,52377
+dajan tangluk||82011,52411
+karyadharma||82005,52427
+jabajero||81993,52434
+cempa pasar||83218,51042
+pringgabaya||82398,52386
+pekutatan||81895,52348
+lokokrangan||82294,52301
+manola||83112,52669
+werang||83336,52412
+waelengga||83558,52461
+mataloko||83629,52460
+toroloji||83380,52330
+sambelia||82413,52336
+bentengjawa||83492,52358
+waipare||83966,52408
+tamanan||81084,52250
+harapankarya||83234,51109
+belajen||83284,50924
+kamalaputi||83407,52693
+soa||83621,52425
+mbay||83687,52387
+senggapi||83462,52313
+detusoko||83822,52431
+bandaragung||79359,51472
+gadingrejo||79184,51495
+palas||79356,51573
+sidorejo||79312,51554
+penengahan||79360,51606
+kedondong||79167,51520
+mulyosari||80218,52091
+harian||77406,49290
+tigarunggu||77423,49195
+sipintuangin||77442,49218
+sarimatondang||77477,49204
+pane tongah||77492,49192
+cigeulis||79359,51834
+warungbanten||79536,51902
+polos||79347,51865
+pasanggrahan||79418,51839
+panimbang||79388,51808
+sukacai||79407,51767
+gardutanjak||79473,51757
+kopibera||79409,51713
+sajir||79468,51811
+pasirgeleng||79448,51894
+sumandang||79536,51811
+buniasih||79645,52068
+cisiih||79498,51923
+sinarjaya||79676,52035
+sukarama||79717,52054
+kertajadi||79818,52086
+puncaktugu||79676,52007
+sindangratu||79909,52080
+cibungur||79870,52031
+sukoharjo satu||79162,51475
+kuripan||78823,51401
+kalirejo||79156,51454
+pulaupanggung||79095,51479
+kota ternate||85380,49782
+gudang||79944,52035
+kebonkai||79991,52090
+parabon||79978,52099
+cibitung||79979,52085
+pakuwon||79973,52010
+bunisari||79989,51970
+pasirluhur||79987,51978
+gununglimbangan||79996,51978
+tanjungjaya||80034,52058
+arjasari||80028,52044
+sukamaju kidul||80052,52029
+argasari||80057,52040
+nagarasari||80061,52033
+kahuripan||80063,52046
+sindangtamu||80041,51989
+jamanis||80051,52002
+cibongas||80076,52134
+ciriri||80100,52064
+cigugur||80117,52127
+limusnunggal||80112,52090
+hegarsari||80150,52057
+ngulakan||80896,51887
+bantengan||80851,51854
+cipadung timur||80150,52050
+rembang||80931,51867
+sidowayah kidul||80930,51871
+pananjung||80181,52140
+bangkle||80953,51941
+sinargalih||80177,52049
+jetis||81007,51925
+jamong||81071,51894
+latsari||81124,51919
+gedongombo||81129,51924
+bejagung kidul||81129,51927
+bakung||81131,52302
+banjaranyar||81154,51922
+solokuro||81210,51931
+prupuh||81238,51925
+gupakan||81252,51949
+sukorejo||80939,52299
+tempursari||81383,52310
+dawang||80948,52239
+krajan a wonorejo||81495,52310
+sumberan||81557,52326
+bangsalsari||81537,52286
+pasirpanjang||78708,49687
+tebing||78728,49713
+sekotong tengah||82236,52448
+tlogowungu||80837,51867
+lakbok||80183,52062
+dibee||81219,51949
+glagahwero||81561,52279
+siliragung||81698,52386
+prigi||81032,52306
+sumbergedong||81030,52244
+bendo||81040,52256
+larangan||81541,51985
+woja||82876,52408
+pucanglaban||81115,52303
+muaradua||78781,51145
+bara datu||79027,51319
+oganlima||79084,51354
+umbulan kapiak||79036,51344
+ledeunu||83781,52963
+loboae||83841,52934
+bolou||83881,52933
+pragaan||81572,51980
+batutua||84162,53035
+busalangga||84168,53019
+likioen||84179,53003
+momanalu||84206,52979
+talango||81653,51967
+batakte||84321,52864
+uitao||84280,52846
+oebobo||84333,52839
+tarus||84358,52829
+takari||84457,52784
+neonmat||84537,52757
+siso||84506,52756
+oekamusa||84530,52757
+polen||84578,52704
+oeekam||84608,52710
+eban||84535,52666
+panite||84508,52812
+kuanfatu||84569,52799
+kie||84597,52748
+oinlasi||84604,52750
+ayotupas||84641,52707
+biudukfoho||84650,52681
+maritaing||84757,52311
+kemang||84654,52276
+mainang||84618,52309
+apui||84645,52306
+moru||84588,52302
+kampungraja||84588,52290
+wairiang||84394,52283
+watugolok||84298,52352
+waiwadan||84192,52307
+senadan||84238,52338
+loang||84246,52362
+klubagolit||84230,52313
+baniona||84190,52342
+menanga||84191,52352
+ritaebang||84134,52378
+data dian||82016,49440
+samalantan||80332,49780
+rundeng||77176,49254
+rantau prapat||77792,49352
+waiklibang||84138,52278
+uwa||83813,52313
+rambangaru||83348,52637
+ngalu||83530,52833
+mandarahan||78008,50499
+rantau ambacang||78311,50388
+siulak deras mudik||78139,50527
+senayan||82458,52401
+negeriagung||78792,51047
+waghete||87854,51123
+eci||88654,51704
+getentiri||88985,51834
+muting||89044,52035
+mindiptana||89081,51632
+warmare||87204,50310
+kebar||86985,50235
+bomomani||87727,51130
+merdey||87026,50442
+bofuer||87156,50837
+topo||87649,50984
+homeyo||87908,51018
+kumopa||87919,51062
+moanemani||87809,51103
+bilogai||87963,51034
+beoga||88102,51067
+trimuris||88288,50544
+arbais||88446,50483
+samanente||88578,50611
+guay||88836,50696
+banda||89151,50884
+wurigelebur||88558,51046
+karubaga||88461,51028
+sawoi||88982,50729
+kota agung||79068,51531
+pulosari||80005,51952
+kokop||81397,51933
+bontang baru||82635,49967
+wasior||87358,50734
+pulau punjung||78195,50266
+teluk pinang||78711,50051
+suak bakung||77046,49165
+paya dapur||77060,49108
+labuhan bajau||76793,49333
+luan balu||76759,49298
+lauke||76678,49282
+kuala baru||77163,49376
+rimo||77211,49344
+danauparis||77246,49330
+pulo batal||77009,49382
+pulopaya||77125,49201
+pulo ie||77043,49088
+terbangan||77020,49106
+samadua||76981,49073
+meukek||76962,49034
+peuleumat||76953,49020
+kota trieng||76934,49000
+mersak||77051,49023
+seupakat||77073,48987
+bambol||77189,49041
+lawesigalagala timur||77206,49074
+ngkan||77130,49055
+idi rayeuk||77164,48629
+idi cut||77148,48615
+bagok||77129,48624
+beusa seberang||77183,48645
+buket teukuh||77127,48663
+seuneubok bayu||77104,48643
+simpang ulim||77101,48575
+kota binjai||77114,48596
+luthu||76501,48522
+indrapuri||76505,48476
+angan||76498,48440
+lampuuk||76497,48450
+sibreh||76493,48465
+mata ie||76482,48462
+keumala||76646,48540
+geuleumpangminyeuk||76675,48540
+rusip||76836,48702
+kute panang||76871,48707
+kemil||76877,48715
+pegasing||76882,48727
+kuala bintang||76934,48728
+jagongjeget||76887,48780
+banda layung||76694,48821
+keudee aron||76716,48828
+pantai ceuremen||76721,48785
+uleeglee||76764,48556
+jumpangdua||76885,48554
+cot baroh||76900,48549
+adil makmur||76908,48554
+juli||76864,48579
+alue glumpang||76879,48587
+blang ara||76770,48810
+beutong ateuh||76788,48818
+alue bilie||76822,48887
+suka makmue||76838,48887
+blang mane||76881,48604
+kalde panga||76588,48733
+lageun||76536,48695
+blang dalam||76561,48638
+kajeung||76703,48745
+peukanbada||76452,48460
+geumpang||76711,48657
+mane||76668,48627
+tiro||76649,48556
+lampoih||76663,48521
+caloue||76659,48522
+matangkuli||77023,48600
+matangpayang||77014,48574
+seunudon||77069,48551
+bulahblangaro||76904,48585
+babah rot||76858,48908
+suek||76894,48951
+kutapanjang||77010,48878
+sangir||77091,48920
+sungai iyu||77259,48775
+karangbaru||77230,48803
+sungi liput||77226,48830
+tenggulun||77224,48890
+pulau tiga||77188,48853
+simpang teritit||76905,48694
+ulee gle||76757,48553
+trienggadeng||76723,48542
+pante raja||76707,48541
+lambaro||76484,48454
+pasir panjang||77222,49257
+lawepakam||77213,49082
+kuala baru sungai||77150,49331
+kotabahagia||76879,48938
+blangpulo||76966,48552
+sarulla||77532,49504
+long peso||82440,49252
+long beluah||82525,49233
+long bang||82473,49209
+sungai nyamuk||82753,48848
+binalawan||82715,48862
+long layu||82139,48996
+sungaiboh||82009,49545
+long loreh||82353,49120
+sekatak bengara||82559,49142
+tanjung palas||82595,49214
+kerangagung||82560,49166
+kayan hulu||82185,48937
+pasarujungbatu||77763,49712
+panyabungan||77692,49463
+sipoholon||77485,49426
+sampuran||77491,49442
+sumbul||77333,49238
+pulau temiang||78401,50340
+handilenam||82569,50229
+palaran||82554,50159
+batusopang||82198,50507
+awayan||82126,50684
+matangai||81770,50718
+jenamas||81919,50680
+danaupanggang||81956,50669
+telagaselaba||82032,50662
+sungaiturak||82052,50654
+pasararba||82032,50628
+tanta||82070,50619
+tambarangan||81981,50835
+tapintengah||81955,50822
+margasarihilir||81946,50785
+angkimang||82031,50760
+pasingkan||82003,50746
+pendawanbaru||82012,50703
+sungaitatas||81802,50788
+barimba||81790,50818
+anjirserapat||81773,50845
+basarang||81750,50824
+anjirmuara||81824,50889
+sungaigampa||81861,50857
+sungaipuntik||81856,50881
+sungaitabuk||81881,50903
+gambut||81854,50944
+astambul||81921,50937
+kurau||81828,50991
+bakau||82289,50670
+pudi||82318,50803
+putatbasiun||82092,50673
+mungkuruyam||82104,50630
+halong||82125,50627
+manunggulama||82268,50699
+binawara||82165,50969
+lontar||82242,51105
+allealle||82307,51087
+telagalangsat||82101,50776
+juai||82101,50640
+mapurujaya||88008,51300
+woha||82958,52403
+kuala pembuang||81264,50943
+doom||86455,50246
+aifat||86806,50324
+masohi||85825,50917
+waipia||85806,50886
+petani||85737,49909
+buli||85636,49810
+basiong||85382,49785
+malifud||85395,49899
+guruafin||85398,49972
+dufa dufa||85319,50128
+tungoo||84517,49793
+teritip||79269,50509
+terentang||80450,50106
+batuampar||80423,50205
+kenyau||80696,50249
+pontianak barat||80366,50005
+barikin||82035,50745
+loklaga||82048,50754
+senayang||79071,49990
+matak||79525,49069
+sabang mawang barat||80031,48990
+cemaga||80101,48948
+harapan jaya||80084,48923
+mangupura||81992,52382
+tigaraksa||79587,51733
+tubei||78389,50867
+karang tinggi||78451,51042
+pulau pramuka||79615,51599
+suwawa||84207,49852
+siulak||78148,50541
+ngasem||81122,52175
+sendawar||82137,50066
+bandar seri bentan||79022,49707
+wiralaga mulya||79304,51068
+tiakur||85499,52272
+kigamani||87762,51101
+sugapa||88069,51040
+burmeso||88345,50646
+kobakma||88629,51019
+kenyam||88440,51279
+oksibil||89064,51364
+ilaga||88167,51098
+botawa||87902,50614
+sumohai||88710,51304
+elelim||88808,51045
+ullong||87198,50381
+aimas||86482,50266
+fef||86787,50225
+sigi biromaru||83311,50264
+buranga||84162,51335
+laworo||84035,51330
+tuapejat||77664,50564
+arosuka||77950,50265
+padang aro||78129,50424
+lotu||77043,49603
+labungkari||84042,51464
+jembrana subdistrict||81827,52318
+patipi pasir||86702,50754
+kramongmongga||86772,50767
+onimsari||86942,50797
+weriagar||86914,50631
+moskona barat||86932,50453
+meyado||86987,50530
+jagiro||86958,50506
+kucir||87057,50550
+masyeta||87011,50431
+biscoop||87027,50442

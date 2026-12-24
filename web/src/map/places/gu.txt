@@ -1,0 +1,23 @@
+90221,46223
+dededo village||90233,46210
+yigo village||90247,46205
+tamuning tumon harmon village||90217,46218
+tamuning||90217,46218
+mangilao village||90223,46230
+barrigada village||90222,46224
+santa rita village||90187,46247
+mongmong toto maite village||90217,46224
+chalan pago ordot village||90211,46230
+yona village||90216,46241
+agat village||90183,46247
+agana heights village||90208,46225
+talofofo village||90211,46256
+inarajan village||90208,46279
+sinajana village||90209,46225
+merizo village||90186,46282
+asan maina village||90199,46223
+piti village||90193,46226
+hagatna||90208,46222
+hagatna village||90211,46223
+umatac village||90184,46272
+guam government house||90208,46223

@@ -1,0 +1,10 @@
+32994,46310
+kingstown||32992,46313
+kingstown park||32991,46312
+georgetown||33023,46277
+byera village||33022,46284
+biabou||33017,46302
+barrouallie||32980,46290
+port elizabeth||32990,46354
+chateaubelair||32989,46275
+layou||32981,46300

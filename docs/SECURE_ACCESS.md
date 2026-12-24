@@ -104,7 +104,7 @@ Self-signed only (`internal/tlscert`). There is no upload of your own certificat
 | Names | DNS: the host name, `<host>.local`, `localhost`. Addresses: the host's IPv4 addresses (link-local left out), `127.0.0.1`, `::1`. |
 | Renewal | Made again when the names or addresses no longer cover the host, or fewer than 30 days are left. |
 
-The certificate is loaded through `tls.Config.GetCertificate`, so a new one takes effect without restarting the server. The key never goes through `nodespot-helper`; the `nodespot` user owns the files. Settings, System, Secure page shows the address, the certificate's names, expiry and SHA-256 fingerprint (to check the browser's one-time warning) and the on/off switch; API: `GET` and `PUT /api/system/https` ([API.md](API.md)).
+The certificate is loaded through `tls.Config.GetCertificate`, so a new one takes effect without restarting the server. The key never goes through `nodespot-helper`; the `nodespot` user owns the files. Settings, Network, Web page shows the address, the certificate's names, expiry and SHA-256 fingerprint (to check the browser's one-time warning) and the on/off switch; API: `GET` and `PUT /api/system/https` ([API.md](API.md)).
 
 ### 4.2 Listeners
 
@@ -236,7 +236,7 @@ Entries with no check-in for 30 days are deleted (scheduled Worker). The Worker 
 
 ## 9. Node client and settings (tabled)
 
-Settings, Secure access (a section that does not exist; the shipped Settings, System, Secure page has only the HTTPS switch and certificate details):
+Settings, Secure access (a section that does not exist; the shipped Settings, Network, Web page has only the HTTPS switch and certificate details):
 
 | Setting | Behaviour |
 |---|---|
@@ -274,7 +274,7 @@ Owner decisions (2026-12-10), as built: PTT from the browser goes to the **netwo
 
 | Rule | Detail |
 |---|---|
-| Off by default | The switch "Push-to-talk from the browser" (Settings, Station; server setting `ptt.web`; `GET`/`PUT /api/audio/ptt`) is enforced by the server: while off, a KEY is answered `denied`/`disabled` and nothing reaches the node; turning it off unkeys a talker at once. |
+| Off by default | The switch "Push-to-talk from the browser" (Settings, Sound, Browser mic and PTT; server setting `ptt.web`; `GET`/`PUT /api/audio/ptt`) is enforced by the server: while off, a KEY is answered `denied`/`disabled` and nothing reaches the node; turning it off unkeys a talker at once. |
 | Busy | A key request is refused while the slot is busy: a network caller talks on it, the radio receives (carrier, or an RF call on a hat), or a test tone, guided test, auto-set or hat sample runs. State `busy` with `why` `net`, `rf`, `tone` or `other` (another browser; talker `Web`). |
 | Denied | `denied` with `why` `mode` (no linked mode), `vocoder` (DMR, YSF or NXDN without the software AMBE vocoder), `disabled` or `other`. |
 | TX timeout | Same as the radio (`advanced.txTimeoutS`, default 180 s). At the limit the node reports `timeout`; the user must release (UNKEY) and press again. |
@@ -287,8 +287,8 @@ Protocol: on the Listen WebSocket the browser sends binary KEY `0x03`, TX `0x02`
 ### 10.3 UI
 
 - **Dashboard tile, talker row:** the Hear in browser control and, next to it, a microphone button. It is hold-to-talk on a computer, and Space does the same on the tile whose Listen plays; on a touch screen it is tap to start and tap to stop, with the TX timeout as the safety net.
-- **Availability:** the button is greyed with a note until everything fits: the switch is on (Settings, Station), the page is secure ("PTT needs HTTPS"), the browser has a microphone, **Listen is on for that tile**, and the microphone is not blocked. While transmitting it shows a level and the countdown to the timeout; when busy it shows the talker.
-- **Browser mic card** (Settings, Station, Audio): per browser, kept in that browser's `localStorage` (each device has its own microphone), so there is **no API** for it. A **Browser auto-gain** switch (on by default; the browser's `autoGainControl`; echo cancellation and noise suppression stay on), a **Mic gain** slider (-12 to +12 dB, applied before sending) and a **Mic check** that records 5 seconds on the page without transmitting and says Good, Too quiet, Too loud or "Peaks are clipping: lower by 6 dB" against the node's leveling target (`levels.rxTargetDb` of `GET /api/radio/input`, -22 dBFS by default; with the radio AGC on, 12 dB under it or more is Good and never too loud), with Apply.
+- **Availability:** the button is greyed with a note until everything fits: the switch is on (Settings, Sound, Browser mic and PTT), the page is secure ("PTT needs HTTPS"), the browser has a microphone, **Listen is on for that tile**, and the microphone is not blocked. While transmitting it shows a level and the countdown to the timeout; when busy it shows the talker.
+- **Browser mic card** (Settings, Sound, Browser mic and PTT): per browser, kept in that browser's `localStorage` (each device has its own microphone), so there is **no API** for it. A **Browser auto-gain** switch (on by default; the browser's `autoGainControl`; echo cancellation and noise suppression stay on), a **Mic gain** slider (-12 to +12 dB, applied before sending) and a **Mic check** that records 5 seconds on the page without transmitting and says Good, Too quiet, Too loud or "Peaks are clipping: lower by 6 dB" against the node's leveling target (`levels.rxTargetDb` of `GET /api/radio/input`, -22 dBFS by default; with the radio AGC on, 12 dB under it or more is Good and never too loud), with Apply.
 - **Known limits:** see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## 11. Hosting the DNS servers (tabled)
@@ -337,7 +337,7 @@ Total running cost: the domain renewal.
 Done (1.4.10 to 1.4.12):
 
 1. Audio channel: node-side tap and `audio.sock`, server WebSocket and ticket, browser `ScriptProcessorNode` player, Hear in browser per tile (phase 1).
-2. HTTPS in the server: self-signed generation, `GetCertificate`, second listener (8443, or 443 with web on 80), Settings, System, Secure page (phase 2). Upload of your own certificate was dropped.
+2. HTTPS in the server: self-signed generation, `GetCertificate`, second listener (8443, or 443 with web on 80), Settings, Network, Web page (phase 2). Upload of your own certificate was dropped.
 3. PTT: engine source (`webtx.go`), rules, UI states, "Web" in Last heard, Browser mic card (phase 4).
 
 Tabled (nodespot.link, owner decision 2026-12-10), in this order if it is ever revived:

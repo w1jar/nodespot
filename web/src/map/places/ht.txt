@@ -1,0 +1,103 @@
+29857,44700
+port au prince||29906,44757
+carrefour||29889,44757
+delmas 73||29916,44756
+petionville||29921,44766
+port de paix||29769,44346
+croix des bouquets||29937,44747
+jacmel||29851,44847
+okap||29945,44399
+leogane||29824,44766
+les cayes||29515,44859
+tigwav||29760,44790
+jeremie||29412,44725
+miragoane||29697,44785
+gonaives||29809,44491
+st marc||29807,44591
+thomazeau||29974,44725
+grangwav||29786,44791
+verrettes||29871,44608
+kenscoff||29921,44785
+st raphael||29945,44494
+ti port de paix||29769,44348
+lenbe||29888,44415
+gressier||29854,44757
+hinche||29995,44579
+fond parisien||30005,44768
+desarmes||29892,44625
+dessalines||29857,44546
+st louis du nord||29800,44348
+ft liberte||30045,44428
+trou du nord||29993,44441
+ouanaminthe||30076,44461
+mirebalais||29971,44671
+grande riviere du nord||29953,44453
+les anglais||29383,44826
+lascahobas||30018,44673
+cornillon||30013,44718
+gros morne||29812,44425
+anse a galets||29759,44671
+pignon||29968,44524
+dame marie||29327,44752
+milot||29941,44444
+jean rabel||29669,44371
+aquin||29613,44834
+mayisad||29961,44571
+dondon||29932,44468
+thomassique||30045,44599
+anse rouge||29707,44436
+borgne||29855,44374
+pilate||29847,44426
+plaisance||29869,44447
+arcahaie||29745,44382
+cabaret||29884,44700
+chardonniere||29398,44835
+port a piment||29417,44843
+limonade||29965,44425
+ferrier||30062,44442
+thomonde||30010,44618
+acul du nord||29911,44422
+mole st nicolas||29618,44385
+port margot||29881,44401
+tiburon||29334,44820
+cerca la source||30058,44574
+fonds verrettes||30040,44800
+corail||29475,44750
+fond des blancs||29687,44834
+belle anse||29982,44846
+plaine du nord||29925,44423
+thiotte||30044,44844
+kotdefe||29721,44861
+phaeton||30029,44424
+les irois||29319,44797
+marmelade||29900,44471
+petit trou de nippes||29581,44762
+montorganize||30061,44503
+carice||30047,44512
+koto||29433,44855
+bombardopolis||29628,44419
+torbeck||29497,44868
+perches||30021,44469
+derac||30052,44430
+chantal||29475,44857
+moron||29373,44752
+petite riviere de nippes||29657,44776
+grande saline||29786,44545
+anse a pitre||30069,44901
+anse a veau||29626,44769
+marigot||29910,44848
+baraderes||29545,44775
+roche a bateau||29443,44863
+baie de henne||29664,44428
+bahon||29968,44485
+cayes jacmel||29890,44848
+caracol||29995,44419
+petite anse||29679,44437
+st louis du sud||29571,44839
+ennery||29865,44481
+chambellan||29357,44755
+ranquitte||29978,44501
+quartier morin||29956,44418
+les abricots||29359,44726
+fond bassin bleu||29778,44389
+cavaillon||29540,44828

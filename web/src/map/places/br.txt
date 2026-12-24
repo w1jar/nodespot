@@ -1,0 +1,1976 @@
+37327,55148
+sao paulo||37046,56733
+rio de janeiro||38005,56539
+salvador||39303,53634
+fortaleza||39294,51033
+belo horizonte||37795,55649
+brasilia||36686,54440
+curitiba||36313,57307
+manaus||33326,50862
+recife||40311,52245
+belem||36527,50404
+porto alegre||35769,58753
+goiania||36318,54700
+guarulhos||37074,56708
+campinas||36928,56539
+nova iguacu||37930,56495
+maceio||40074,52698
+sao luis||37694,50703
+duque de caxias||37969,56503
+natal||40220,51612
+teresina||38111,51416
+sao bernardo do campo||37065,56778
+campo grande||34820,55803
+jaboatao||40277,52280
+osasco||37002,56729
+santo andre||37073,56769
+joao pessoa||40316,51981
+jaboatao dos guararapes||40274,52261
+contagem||37763,55652
+ribeirao preto||36719,56021
+sao jose dos campos||37254,56622
+uberlandia||36590,55353
+sorocaba||36817,56719
+cuiaba||34418,54387
+aparecida de goiania||36321,54742
+aracaju||39702,53049
+feira de santana||39176,53434
+londrina||35788,56661
+juiz de fora||37958,56196
+belford roxo||37945,56497
+joinville||36432,57578
+niteroi||38027,56533
+sao joao de meriti||37952,56509
+ananindeua||36563,50379
+florianopolis||36514,57981
+santos||37130,56859
+ribeirao das neves||37754,55603
+vila velha||38808,55770
+serra||38803,55710
+diadema||37049,56775
+campos dos goytacazes||38519,56193
+maua||37094,56770
+betim||37723,55662
+caxias do sul||35783,58477
+sao jose do rio preto||36283,55915
+olinda||40318,52232
+carapicuiba||36990,56726
+campina grande||40033,52014
+piracicaba||36764,56485
+macapa||35815,49989
+itaquaquecetuba||37125,56715
+bauru||36372,56361
+montes claros||37816,54716
+canoas||35782,58716
+mogi das cruzes||37170,56726
+sao vicente||37113,56859
+jundiai||36977,56624
+pelotas||35461,59315
+anapolis||36402,54598
+vitoria||38795,55766
+maringa||35573,56696
+guaruja||37151,56869
+porto velho||32249,52443
+franca||36833,55831
+blumenau||36371,57769
+foz do iguacu||34837,57344
+ponta grossa||36066,57205
+paulista||40313,52213
+limeira||36833,56437
+viamao||35827,58769
+suzano||37136,56732
+caucaia||39263,51039
+petropolis||38006,56419
+uberaba||36686,55598
+rio branco||31164,52785
+cascavel||35151,57162
+novo hamburgo||35797,58639
+vitoria da conquista||38656,54177
+barueri||36979,56722
+taubate||37346,56576
+governador valadares||38347,55334
+praia grande||37110,56872
+varzea grande||34408,54401
+volta redonda||37749,56424
+santa maria||35054,58641
+santa luzia||37819,55604
+gravatai||35835,58724
+caruaru||40007,52309
+boa vista||33146,49216
+rio verde||35853,55025
+ipatinga||38184,55515
+sumare||36870,56514
+juazeiro do norte||39079,52009
+embu||36985,56764
+imperatriz||36808,51537
+colombo||36327,57265
+taboao da serra||37002,56757
+jacarei||37232,56660
+marilia||36126,56331
+presidente prudente||35725,56305
+sao leopoldo||35792,58666
+itabuna||39089,54153
+sao carlos||36697,56272
+hortolandia||36883,56525
+mossoro||39627,51443
+itapevi||36963,56734
+sete lagoas||37709,55514
+sao jose||36344,58174
+palmas||36576,52839
+parauapebas||36138,51689
+americana||36852,56489
+petrolina||38750,52623
+divinopolis||37530,55714
+maracanau||39271,51078
+planaltina||36764,54393
+santarem||34803,50679
+camacari||39354,53556
+santa barbara doeste||36830,56493
+rio grande||35528,59402
+cachoeiro de itapemirim||38580,55924
+itaborai||38095,56491
+rio claro||36789,56390
+indaiatuba||36886,56594
+passo fundo||35443,58190
+cotia||36967,56750
+francisco morato||37015,56653
+aracatuba||35991,56031
+araraquara||36618,56206
+ferraz de vasconcelos||37120,56731
+arapiraca||39816,52722
+lages||36021,58049
+barra mansa||37730,56430
+nossa senhora do socorro||39687,53033
+dourados||34776,56333
+criciuma||36286,58321
+chapeco||35384,57824
+barreiras||37503,53401
+sobral||38792,51025
+itajai||36483,57765
+ilheus||39156,54156
+angra dos reis||37689,56570
+nova friburgo||38186,56352
+rondonopolis||34823,54640
+itapecerica da serra||36986,56785
+guarapuava||35704,57296
+parnamirim||40205,51646
+caxias||37957,51351
+nilopolis||37941,56510
+pocos de caldas||37066,56204
+maraba||36352,51497
+luziania||36680,54576
+cabo||40269,52309
+macae||38394,56383
+ibirite||37761,55678
+lauro de freitas||39354,53612
+paranagua||36521,57334
+parnaiba||38395,50807
+itu||36861,56648
+castanhal||36687,50359
+sao caetano do sul||37069,56756
+queimados||37901,56482
+pindamonhangaba||37372,56545
+sapucaia||35792,58689
+jaragua do sul||36370,57634
+mogi guacu||36960,56377
+jequie||38865,53888
+itapetininga||36652,56747
+patos de minas||37078,55254
+braganca paulista||37071,56553
+timon||38101,51417
+sao jose dos pinhais||36331,57339
+teresopolis||38062,56392
+uruguaiana||34142,58664
+porto seguro||39149,54633
+alagoinhas||39328,53396
+palhoca||36481,57996
+barbacena||37841,56036
+cachoeirinha||35807,58727
+santa rita||40284,51981
+toledo||35071,57088
+jau||36512,56356
+cubatao||37104,56839
+pinhais||36335,57312
+simoes filho||39332,53581
+varginha||37380,56133
+sinop||34583,53319
+pouso alegre||37240,56336
+eunapolis||39005,54613
+botucatu||36543,56533
+jandira||36972,56727
+ribeirao pires||37107,56783
+conselheiro lafaiete||37837,55868
+resende||37654,56408
+araucaria||36275,57358
+atibaia||37069,56603
+varzea paulista||36992,56632
+garanhuns||39861,52477
+araruama||38238,56529
+catanduva||36396,56010
+franco da rocha||37020,56665
+cabo frio||38326,56534
+ji parana||32791,53042
+araras||36838,56374
+poa||37126,56727
+vitoria de santo antao||40197,52263
+umuarama||35188,56800
+apucarana||35705,56734
+santa cruz do sul||35437,58652
+guaratingueta||37447,56512
+linhares||38869,55492
+araguaina||36609,52003
+esmeraldas||37691,55602
+birigui||36017,56054
+assis||35997,56466
+barretos||36509,55837
+colatina||38714,55536
+teofilo otoni||38471,55043
+guaiba||35743,58779
+guarapari||38749,55871
+coronel fabriciano||38159,55530
+itaguai||37840,56523
+rio das ostras||38349,56425
+itabira||37993,55559
+votorantim||36823,56733
+sertaozinho||36669,56010
+santana de parnaiba||36967,56702
+bage||34970,59172
+passos||37053,55885
+salto||36865,56628
+uba||38071,56004
+ourinhos||36147,56561
+trindade||36253,54691
+arapongas||35715,56695
+araguari||36615,55274
+corumba||33985,55380
+erechim||35479,57992
+japeri||37874,56460
+vespasiano||37799,55581
+campo largo||36242,57317
+tatui||36706,56675
+patos||39644,51956
+timoteo||38153,55548
+muriae||38232,56007
+cambe||35756,56651
+bayeux||40297,51984
+bento goncalves||35689,58478
+caraguatatuba||37385,56755
+itanhaem||37003,56926
+santana do livramento||34574,59030
+almirante tamandare||36303,57276
+crato||39053,52015
+valinhos||36946,56559
+sao lourenco da mata||40273,52230
+nova lima||37820,55668
+brusque||36413,57825
+barra do pirai||37826,56408
+alegrete||34502,58673
+caieiras||37017,56678
+barra do corda||37432,51532
+igarassu||40304,52183
+paulo afonso||39385,52625
+ituiutaba||36261,55370
+esteio||35784,58698
+sarandi||35591,56702
+itaperuna||38365,56030
+santana||35783,50016
+jardim paulista||37038,56739
+codo||37810,51239
+araxa||36961,55552
+redencao||36102,52238
+abreu e lima||40305,52205
+itajuba||37374,56395
+lavras||37500,56042
+avare||36409,56597
+formosa||36852,54370
+leme||36836,56323
+cruzeiro do sul||29812,52125
+itumbiara||36329,55207
+marica||38106,56543
+ubatuba||37480,56699
+tres lagoas||35638,55905
+sao joao del rei||37705,56009
+mogi mirim||36956,56397
+abaetetuba||36422,50477
+sao bento do sul||36284,57561
+itauna||37618,55694
+sao mateus||38928,55295
+jatai||35633,55049
+sao joao da boa vista||37001,56258
+lorena||37465,56487
+santa cruz do capibaribe||39943,52218
+sao sebastiao||37386,56798
+tucurui||36200,51047
+embu guacu||36997,56820
+sapiranga||35831,58627
+para de minas||37609,55631
+campo mourao||35450,56884
+cachoeira do sul||35307,58755
+santo antonio de jesus||39094,53634
+paranavai||35426,56590
+joao monlevade||38007,55616
+matao||36565,56148
+bacabal||37558,51193
+cacapava||37304,56598
+aruja||37133,56687
+cruzeiro||37508,56439
+patrocinio||36947,55361
+tres rios||37997,56302
+bebedouro||36534,55953
+sao cristovao||39665,53079
+alfenas||37237,56096
+ijui||35024,58229
+altamira||35498,50890
+paracatu||36979,54858
+carpina||40207,52188
+iguatu||39084,51770
+votuporanga||36119,55797
+paragominas||36810,50824
+lins||36183,56171
+jaboticabal||36577,56044
+vicosa||38088,55895
+sao sebastiao do paraiso||36947,55944
+balsas||37212,52098
+itatiba||36989,56569
+santa ines||37394,51019
+tubarao||36387,58254
+pato branco||35369,57554
+paulinia||36902,56496
+lajeado||35566,58572
+cruz alta||35109,58310
+aquiraz||39336,51085
+itacoatiara||33766,50874
+gurupi||36370,53281
+itaituba||34449,51189
+santo angelo||34927,58201
+parintins||34240,50730
+curvelo||37658,55306
+itabaiana||39604,52985
+cacador||35829,57724
+ouro preto||37915,55789
+caldas novas||36492,55010
+irece||38373,53161
+catalao||36682,55133
+tres coracoes||37430,56176
+rio largo||40041,52645
+valenca||39146,53748
+vilhena||33293,53569
+peruibe||36945,56968
+itapeva||36423,56865
+cataguases||38140,56084
+saquarema||38192,56544
+tupa||35968,56248
+fernandopolis||36043,55756
+senador canedo||36363,54708
+itapira||36994,56398
+gravata||40121,52286
+pirassununga||36826,56266
+unai||36971,54607
+caratinga||38295,55610
+itapetinga||38820,54287
+mococa||36943,56108
+sao borja||34443,58316
+carazinho||35337,58197
+santa rosa||34866,58067
+telemaco borba||35940,56969
+guanambi||38116,53992
+aracruz||38813,55619
+ariquemes||32489,52768
+farroupilha||35737,58495
+francisco beltrao||35263,57509
+picos||38481,51971
+lencois paulista||36444,56447
+braganca||37010,50293
+arcoverde||39707,52347
+vacaria||35852,58269
+cajamar||36979,56675
+janauba||37970,54446
+vinhedo||36951,56577
+formiga||37382,55809
+cianorte||35388,56768
+itapipoca||39006,50971
+ponta pora||34521,56428
+estancia||39600,53150
+cacoal||32931,53199
+sao gabriel||34911,58851
+concordia||35548,57867
+pacatuba||39272,51108
+viana||38751,55787
+sao pedro da aldeia||38305,56519
+caico||39695,51798
+seropedica||37859,56491
+cabedelo||40324,51944
+manhuacu||38324,55748
+penapolis||36090,56094
+mairipora||37059,56664
+montenegro||35705,58643
+ipojuca||40260,52341
+campos do jordao||37336,56489
+camaqua||35608,59017
+crateus||38701,51440
+manacapuru||33161,50917
+andradina||35728,55938
+barra do garcas||35484,54472
+biguacu||36485,57948
+batatais||36782,55936
+rio do sul||36210,57861
+pirapora||37516,54893
+icara||36306,58332
+bezerros||40056,52295
+serra talhada||39362,52227
+horizonte||39310,51140
+rolandia||35731,56661
+marechal deodoro||40029,52710
+sao roque||36907,56728
+coari||32461,51136
+taquaritinga||36526,56090
+belo jardim||39882,52324
+benevides||36599,50378
+nova odessa||36862,56501
+quixada||39162,51383
+pedro leopoldo||37766,55559
+porto ferreira||36811,56223
+balneario camboriu||36490,57791
+serrinha||39165,53263
+ibitinga||36436,56195
+congonhas||37817,55822
+boituva||36758,56653
+uniao da vitoria||35809,57555
+floriano||38049,51884
+parobe||35879,58624
+cornelio procopio||35931,56622
+senhor do bonfim||38836,52922
+ponte nova||38081,55795
+escada||40216,52330
+taquara||35894,58631
+sousa||39381,51882
+guaxupe||37024,56059
+goianesia||36356,54306
+cruz das almas||39138,53548
+navegantes||36485,57763
+cosmopolis||36890,56461
+capanema||36894,50332
+jacobina||38746,53126
+itamaraju||39019,54804
+campo belo||37423,55938
+itaberaba||38804,53508
+sao jose do rio pardo||36975,56146
+santo amaro||39247,53513
+leopoldina||38155,56127
+santiago||34759,58484
+breves||35978,50467
+cachoeiras de macacu||38152,56406
+mongagua||37050,56899
+irati||35930,57319
+registro||36710,57019
+tiangua||38613,51037
+lagarto||39542,53051
+moreno||40252,52263
+mariana||37940,55784
+cameta||36251,50624
+olimpia||36413,55890
+timbauba||40189,52091
+tefe||32022,50936
+piripiri||38395,51188
+itarare||36297,56905
+ibipora||35820,56649
+orlandia||36698,55885
+camocim||38655,50807
+mairinque||36894,56733
+indaial||36325,57762
+aracati||39508,51268
+inhumas||36251,54607
+monte carmelo||36806,55296
+goiana||40277,52106
+cajazeiras||39290,51919
+jales||35959,55751
+guarabira||40142,51909
+tres pontas||37358,56078
+xinguara||36127,51977
+imbituba||36480,58183
+ararangua||36251,58403
+lagoa da prata||37349,55679
+marechal candido rondon||34984,57040
+caninde||39080,51212
+sao joaquim da barra||36707,55844
+videira||35791,57797
+limoeiro||40153,52194
+salgueiro||39134,52250
+penedo||39837,52874
+castro||36108,57111
+brumado||38426,53986
+rio negrinho||36245,57562
+pesqueira||39807,52330
+monte alto||36529,56046
+palmares||40113,52421
+santos dumont||37902,56105
+pacajus||39317,51160
+jaguaquara||38897,53794
+amparo||37010,56478
+garca||36207,56330
+uniao dos palmares||39991,52556
+piraquara||36370,57312
+sao lourenco||37485,56302
+porto feliz||36799,56633
+salinopolis||36846,50170
+frutal||36405,55679
+sao miguel dos campos||39974,52730
+sirinhaem||40246,52395
+chapadinha||37955,51040
+bom jesus da lapa||37939,53715
+venancio aires||35502,58616
+artur nogueira||36897,56439
+estancia velha||35785,58630
+bom despacho||37430,55594
+monte mor||36857,56552
+mafra||36165,57518
+macaiba||40179,51630
+catu||39339,53458
+serrana||36779,56031
+laguna||36450,58259
+russas||39451,51374
+itabirito||37833,55747
+pedreira||36972,56490
+paraguacu paulista||35951,56391
+mineiros||35402,54959
+pinheiro||37477,50701
+canoinhas||36003,57538
+ipiau||38961,53967
+presidente epitacio||35523,56196
+cabreuva||36908,56661
+araripina||38750,52111
+tucuma||35789,51879
+lagoa santa||37805,55563
+mandaguari||35647,56733
+rio grande da serra||37112,56793
+pederneiras||36451,56373
+posto fiscal rolim de moura||32701,53666
+nanuque||38791,55037
+espirito santo do pinhal||37033,56302
+morada nova||39341,51420
+diamantina||37888,55157
+santa cruz do rio pardo||36213,56537
+eusebio||39319,51081
+barra bonita||36512,56416
+capao bonito||36570,56872
+beberibe||39408,51162
+ituverava||36728,55772
+dom pedrito||34813,59059
+itapema||36497,57822
+rosario do sul||34746,58825
+cristalina||36774,54726
+navirai||34947,56587
+sao francisco do sul||36489,57559
+vargem grande do sul||36974,56217
+coelho neto||38052,51183
+acu||39748,51552
+paracambi||37859,56450
+rio bonito||38164,56480
+capao da canoa||36108,58661
+bertioga||37184,56826
+oriximina||34482,50491
+barreiros||40226,52459
+currais novos||39856,51743
+capivari||36803,56566
+paraiba do sul||37974,56315
+xique xique||38131,53024
+cerquilho||36738,56618
+aquidauana||34504,55811
+santo antonio da platina||36090,56657
+delmiro gouveia||39445,52620
+pocoes||38787,54080
+conceicao do coite||39088,53234
+jacarezinho||36120,56616
+itapecuru mirim||37678,50943
+januaria||37678,54356
+tramandai||36074,58738
+jardinopolis||36732,55974
+oliveira||37548,55878
+itaqui||34291,58463
+osorio||36036,58706
+surubim||40068,52183
+itapolis||36441,56146
+paicandu||35542,56706
+americo brasiliense||36638,56185
+quixeramobim||39085,51446
+santa helena de goias||35945,55030
+aparecida||37436,56522
+sao gotardo||37209,55469
+morrinhos||36361,55006
+coroata||37743,51148
+guajara mirim||31851,53013
+guaira||36580,55766
+medianeira||34974,57267
+tome acu||36624,50672
+presidente venceslau||35599,56230
+barbalha||39082,52036
+alem paraiba||38138,56233
+boa esperanca||37343,55995
+timbo||36313,57739
+santa isabel||37161,56663
+gaspar||36400,57773
+sao manuel||36508,56487
+canela||35885,58537
+arcos||37350,55755
+caete||37870,55636
+santo antonio de padua||38283,56129
+sao francisco||37538,54489
+machado||37245,56170
+xanxere||35443,57756
+ilhabela||37401,56803
+torres||36187,58530
+porangatu||36348,53768
+capitao poco||36928,50485
+cravinhos||36742,56070
+ceara mirim||40160,51568
+pontal||36656,55975
+coaraci||39014,54112
+salto de pirapora||36785,56764
+paranaiba||35780,55577
+curitibanos||35949,57882
+bocaiuva||37829,54824
+quirinopolis||35986,55215
+charqueadas||35660,58728
+tiete||36746,56599
+itapage||39004,51025
+ourilandia do norte||35810,51881
+sao luiz gonzaga||34733,58236
+campo maior||38286,51343
+tremembe||37347,56555
+jaguariuna||36948,56479
+coruripe||39951,52827
+barra do bugres||34116,54236
+humaita||32491,52094
+tucano||39225,53063
+guapimirim||38061,56428
+campina grande do sul||36374,57270
+louveira||36958,56594
+adamantina||35813,56173
+sao sebastiao do passe||39307,53504
+minacu||36606,53795
+palmeira das missoes||35191,58076
+itaitinga||39298,51104
+matozinhos||37755,55541
+bom jesus do itabapoana||38422,56008
+agudos||36392,56408
+jaguariaiva||36192,56945
+pilar||40012,52678
+vera cruz||38602,53538
+guariba||36603,56076
+jaragua||36296,54433
+panambi||35138,58199
+garibaldi||35685,58505
+presidente dutra||37642,51472
+grajau||37184,51619
+coxim||34789,55233
+candelaria||35336,58637
+novo horizonte||36328,56108
+uruacu||36350,54079
+barcarena||36493,50418
+ribeirao||40173,52374
+iturama||36057,55592
+tobias barreto||39445,53127
+euclides da cunha||39162,52935
+jaguarao||35173,59577
+ibate||36668,56253
+bandeirantes||36009,56601
+limoeiro do norte||39417,51431
+pontes e lacerda||33518,54280
+almenara||38696,54556
+ouricuri||38866,52197
+vigia||36627,50238
+sao joao dos inhamuns||38810,51670
+igarapava||36737,55683
+visconde do rio branco||38100,55972
+porto uniao||35812,57557
+bariri||36461,56289
+altos||38206,51401
+santa rita do sapucai||37305,56343
+varzea da palma||37574,54967
+igrejinha||35892,58606
+barra dos coqueiros||39711,53049
+pitangueiras||36605,55971
+acarau||38856,50802
+ubaitaba||39077,54018
+nova venecia||38778,55292
+ico||39205,51782
+sao miguel do guama||36810,50452
+ipora||35801,54631
+ribeira do pombal||39296,53028
+sao mateus do maranhao||37646,51124
+tabatinga||30573,51176
+candido mota||36004,56491
+joao pinheiro||37174,55009
+jaru||32648,52916
+piedade||36826,56783
+jose bonifacio||36198,55984
+bom conselho||39811,52558
+sao fidelis||38404,56161
+sao jose de ribamar||37763,50712
+santa cruz||39994,51734
+santa vitoria do palmar||35176,59892
+lucas||34463,54600
+mamanguape||40243,51904
+cajati||36633,57095
+brumadinho||37722,55714
+guararapes||35933,56046
+niquelandia||36539,54064
+aguai||36950,56285
+entre rios||39421,53341
+brejo santo||39170,52087
+brejo da madre de deus||39897,52270
+piui||37234,55810
+santo estevao||39097,53480
+ipira||38962,53403
+caetite||38201,53948
+conceicao do araguaia||36314,52304
+taquari||35593,58678
+sao pedro||36691,56432
+promissao||36151,56128
+mangaratiba||37767,56556
+rio pardo||35451,58739
+aripuana||33157,52557
+barrinha||36621,56026
+marau||35500,58249
+igarape miri||36400,50549
+mucuri||39014,55110
+andradas||37064,56287
+ouro branco||37863,55827
+miracema||38279,56091
+ouro preto do oeste||32718,53003
+mata de sao joao||39361,53509
+ipu||38691,51202
+itaperucu||36292,57243
+carmo do paranaiba||37134,55377
+nazare da mata||40215,52157
+biritiba mirim||37211,56741
+rio branco do sul||36302,57234
+canavieiras||39181,54410
+alenquer||34795,50539
+arraial do cabo||38326,56558
+santana do ipanema||39654,52617
+descalvado||36772,56238
+piracaia||37123,56584
+marialva||35613,56714
+lago da pedra||37434,51192
+goiatuba||36290,55088
+granja||38659,50867
+santa fe do sul||35854,55734
+santa cruz das palmeiras||36875,56215
+ibaiti||36059,56825
+pimenta bueno||33002,53265
+salinas||38253,54553
+osvaldo cruz||35867,56206
+cordeiropolis||36818,56412
+lapa||36190,57413
+nazare||39163,53652
+rancharia||35863,56336
+santana do paraiso||38175,55484
+marataizes||38660,55981
+sao lourenco do sul||35562,59183
+carangola||38325,55889
+pompeu||37518,55443
+piraju||36282,56626
+morro agudo||36651,55889
+lajedo||39911,52416
+colinas||37709,51677
+buritizeiro||37510,54895
+afogados da ingazeira||39545,52160
+ilha solteira||35738,55800
+obidos||34578,50533
+sao mateus do sul||36005,57445
+mateus leme||37659,55668
+pires do rio||36589,54880
+soledade||35414,58366
+sao bento||39514,51749
+santaluz||39063,53147
+boa viagem||38963,51426
+sao francisco do conde||39256,53536
+santa rita do passa quatro||36812,56180
+acopiara||39041,51696
+juatuba||37683,55658
+lagoa vermelha||35687,58173
+urucuca||39088,54098
+tupaciguara||36471,55258
+santa quiteria||38845,51204
+taiobeiras||38269,54448
+rio preto da eva||33416,50750
+socorro||37075,56445
+estrela||35850,58126
+igarape acu||36772,50314
+rio real||39463,53212
+toritama||39984,52231
+campo formoso||38800,52935
+miguel pereira||37925,56403
+capinzal||35663,57901
+propria||39767,52852
+iguape||36790,57087
+jardim||34406,56112
+tangua||38135,56486
+guanhaes||38074,55311
+rio das pedras||36776,56520
+sao luis de montes belos||36008,54655
+sao goncalo do amarante||39175,51003
+guararema||37213,56693
+itambe||38715,54286
+joacaba||35693,57850
+santa maria da vitoria||37723,53753
+armacao de buzios||38366,56491
+mirandopolis||35805,56008
+catende||40079,52417
+laranjeiras||39675,53020
+quarai||34319,58867
+nova cruz||40157,51803
+sao joao nepomuceno||38053,56129
+trairi||39092,50911
+jaguaribe||39272,51639
+palotina||35044,56957
+rio negro||36167,57516
+forquilhinha||36258,58343
+pindare mirim||37405,51003
+ibiuna||36883,56766
+monte alegre||34977,50556
+goianira||36270,54647
+campo verde||34981,55795
+dois vizinhos||35262,57401
+igaracu do tiete||36512,56420
+jaciara||34731,54493
+caxambu||37519,56260
+maracaju||34675,56152
+iacu||38830,53576
+coromandel||36889,55223
+serra negra||37028,56451
+una||39146,54300
+jaguarari||38834,52866
+santo antonio do monte||37418,55698
+aguas belas||39688,52542
+campos novos||35771,57920
+pereira barreto||35803,55861
+amargosa||38999,53651
+casa branca||36920,56199
+tijucas||36491,57869
+maues||33967,50940
+baturite||39199,51204
+muritiba||39097,53619
+barao de cocais||37920,55656
+braco do norte||36343,58194
+itai||36364,56694
+campos gerais||37289,56038
+posto da mata||38929,55052
+itaberai||36164,54509
+corinto||37651,55196
+maracas||38769,53768
+pedro ii||38484,51230
+cururupu||37537,50508
+aracuai||38314,54749
+nova russas||38732,51309
+pomerode||36340,57713
+neropolis||36328,54621
+varzea alegre||38782,51488
+teutonia||35609,58566
+claudio||37565,55803
+guaiuba||39267,51123
+jaguaruana||39505,51344
+pombal||39500,51885
+pirapozinho||35694,56350
+morro do chapeu||38567,53230
+alvares machado||35702,56291
+barras||38252,51180
+conceicao do jacuipe||39231,53448
+gandu||39031,53855
+moju||36453,50523
+taquarituba||36321,56729
+pocone||34271,54578
+santa rosa de viterbo||36844,56109
+jose de freitas||38173,51323
+igarape||37694,55693
+guaramirim||36388,57630
+vargem grande||37801,50985
+cambara||36091,56582
+conchal||36897,56366
+portel||35883,50538
+itupiranga||36298,51428
+laranjal paulista||36712,56583
+cambui||37206,56451
+paracuru||39158,50948
+vassouras||37872,56388
+ruy barbosa||38752,53439
+oeiras||38297,51956
+tres coroas||35895,58588
+portao||35766,58647
+esperantina||38268,51085
+ribeirao da ilha||36519,58013
+freguesia do ribeirao da ilha||36510,58019
+dois corregos||36561,56377
+maragogipe||39189,53579
+pedra azul||38529,54505
+frederico westphalen||35168,57906
+barra||38016,53100
+sarzedo||37738,55682
+barra de sao francisco||38641,55305
+paty do alferes||37939,56396
+nova xavantina||35457,54119
+sao joao da barra||38597,56159
+itupeva||36928,56614
+jatoba||39370,52562
+sao luis do quitunde||40122,52600
+flores da cunha||35783,58432
+sena madureira||30924,52528
+almeirim||35394,50423
+colorado||35563,56519
+murici||40016,52597
+julio de castilhos||35088,58495
+abaete||37376,55424
+buique||39679,52404
+castelo||38560,55851
+cangucu||35368,59193
+astorga||35648,56638
+itaparica||39256,53611
+nova vicosa||39063,55053
+penha||36487,57722
+capelinha||38190,54994
+pedra branca||38967,51517
+guapore||35586,58374
+posse||37120,53955
+tambau||36868,56179
+ibirataia||38989,53947
+livramento do brumado||38376,53828
+prata||36410,55468
+itubera||39126,53852
+joao camara||40050,51541
+veranopolis||35681,58403
+catole do rocha||39515,51766
+guacui||38422,55902
+alegre||38463,55898
+itapuranga||36125,54377
+pentecoste||39092,51054
+imbituva||35943,57246
+miracema do tocantins||36558,52670
+prudentopolis||35840,57241
+condado||40248,52113
+ibicarai||39003,54176
+sao raimundo nonato||38139,52515
+santa cruz cabralia||39160,54584
+cajuru||36860,56050
+sao joao dos patos||37860,51808
+butia||35566,58781
+sao goncalo do sapucai||37335,56235
+pinheiral||37778,56421
+gameleira||40170,52394
+eloi mendes||37343,56150
+conceicao da barra||38963,55258
+sobradinho||39139,53595
+baixo guandu||38607,55530
+nova olimpia||34087,54157
+sao sepe||35121,58794
+aimores||38593,55523
+pilar do sul||36745,56814
+pirai||37806,56456
+carlos barbosa||35693,58518
+goias||36072,54484
+cupira||40014,52403
+casimiro de abreu||38277,56411
+sao sebastiao do cai||35729,58610
+viseu||37183,50332
+nepomuceno||37435,56038
+atalaia||39994,52652
+guaratuba||36507,57447
+canguaretama||40242,51776
+mascote||39083,54377
+esplanada||39460,53300
+pitangui||37530,55578
+piracuruca||38414,51092
+bambui||37229,55674
+rio brilhante||34848,56208
+esperanca||40040,51959
+anastacio||34498,55815
+sao miguel do araguaia||36066,53721
+aguas de lindoia||37046,56410
+ceres||36223,54304
+matriz de camaragibe||40130,52553
+brotas||36631,56352
+pitanga||35622,57102
+palmeira||36109,57308
+nossa senhora da gloria||39605,52854
+ipameri||36622,55003
+sao marcos||35814,58414
+tapes||35723,58959
+palmital||36051,56504
+cassilandia||35629,55411
+santa gertrudes||36797,56404
+martinopolis||35786,56311
+belo oriente||38199,55442
+jacutinga||37052,56353
+ibia||37073,55518
+laranjeiras do sul||35440,57301
+paraipaba||39125,50956
+santo amaro da imperatriz||36450,58009
+simao dias||39497,53000
+areia branca||39684,51378
+brodosqui||36761,55966
+ibirama||36245,57812
+cicero dantas||39338,52961
+tres de maio||34933,58036
+sao domingos do maranhao||37671,51551
+guara||36716,55799
+miguelopolis||36658,55725
+apiai||36433,57026
+loanda||35240,56545
+tanabi||36209,55857
+sao jose do egito||39646,52083
+soure||36521,50199
+sertania||39649,52250
+guaraciaba do norte||38681,51159
+ivoti||35789,58612
+barreiro do jaiba||37891,54392
+santo antonio de posse||36967,56449
+bela vista||34300,56300
+monte azul paulista||36489,55941
+custodia||39544,52254
+floresta||39286,52398
+macau||39824,51423
+itamarandiba||38095,55043
+herval||35168,59398
+carauari||31418,51358
+pompeia||36063,56300
+extremoz||40192,51588
+tamandare||40250,52442
+nova prata||35664,58355
+jarinu||37020,56598
+timbiras||37794,51183
+camanducaia||37182,56494
+perdoes||37475,55996
+monteiro||39689,52198
+lagoa do itaenga||40197,52212
+buriti bravo||37824,51624
+bastos||35907,56244
+barra velha||36476,57680
+campos sales||38784,51970
+estreito||37986,51609
+piuma||38688,55920
+espinosa||38106,54194
+itapemirim||38657,55972
+mari||40189,51966
+quatro barras||36368,57288
+cacapava do sul||35143,58908
+jandaia do sul||35655,56750
+pirajui||36262,56267
+tupancireta||35046,58449
+barreirinhas||38104,50766
+guaranesia||36999,56058
+gloria do goita||40196,52230
+ibotirama||37994,53411
+porto calvo||40167,52523
+aparecida do taboado||35807,55698
+itororo||38869,54249
+capim grosso||38885,53182
+mendes||37852,56425
+tres passos||35019,57936
+santo anastacio||35664,56219
+pindobacu||38789,53001
+lavras da mangabeira||39177,51880
+regente feijo||35749,56333
+encruzilhada do sul||35411,58917
+penalva||37452,50916
+eirunepe||30591,51854
+santa quiteria do maranhao||38181,50977
+viradouro||36584,55931
+ipero||36753,56674
+itabaianinha||39503,53152
+cha grande||40150,52296
+ipueiras||38764,51959
+mombaca||38992,51598
+sao jeronimo||35633,58729
+solanea||40128,51881
+sacramento||36822,55632
+barroso||37784,56024
+tabira||39572,52115
+riachao do jacuipe||39060,53303
+silva jardim||38225,56462
+sidrolandia||34733,55948
+iracemapolis||36800,56441
+campo alegre||39903,52731
+aragarcas||35486,54474
+arari||37561,50960
+seabra||38397,53477
+itaocara||38312,56168
+apodi||39500,51576
+piracanjuba||36384,54881
+santo antonio do amparo||37523,55953
+itapecerica||37465,55812
+itapissuma||40308,52167
+amaraji||40152,52337
+carandai||37832,55955
+jeremoabo||39311,52813
+encantado||35592,58498
+vicosa do ceara||38585,50990
+monte santo de minas||36950,56025
+rio verde de mato grosso||34766,55353
+mocajuba||36248,50718
+tapiramuta||38669,53315
+tarauaca||30343,52275
+senador pompeu||39063,51555
+sao felix do xingu||35557,51850
+varjota||38756,51166
+agua preta||40130,52428
+ipubi||38848,52132
+orleans||36308,58220
+pirai do sul||36125,57031
+aguas vermelhas||38483,54430
+alagoa grande||40103,51994
+tuntum||37598,51463
+parelhas||39817,51862
+carmo do cajuru||37564,55726
+arroio do meio||35571,58551
+oros||39191,51738
+monte aprazivel||36191,55901
+augusto correa||37046,50284
+muzambinho||37076,56080
+sao joaquim||36130,58200
+buritis||37105,54393
+piritiba||38735,53281
+carolina||36816,52043
+paranapanema||36465,56684
+macatuba||36469,56418
+conceicao das alagoas||36559,55647
+antonina||36469,57308
+cachoeira||39176,53529
+rubiataba||36166,54262
+padre bernardo||36588,54263
+itapaci||36236,54201
+arroio grande||35254,59469
+cabrobo||39081,52374
+maragogi||40216,52514
+fonte boa||31641,50699
+nova petropolis||35802,58543
+santa helena||37417,50620
+capela||39708,52934
+buerarema||39083,54203
+ipaba||38217,55499
+buri||36502,56809
+valparaiso||35870,56036
+pombos||40168,52269
+itaporanga||39403,52035
+satuba||40049,52669
+valenca do piaui||38404,51784
+conde||40303,52022
+coronel vivida||35398,57477
+conceicao da feira||39167,53502
+ladario||34000,55379
+vitoria do mearim||37536,50962
+paraguacu||37295,56132
+lajinha||38438,55717
+wenceslau braz||36166,56832
+nova granada||36302,55830
+diamantino||34321,54045
+itatinga||36496,56598
+anicuns||36122,54637
+uniao||38093,51275
+saubara||39231,53568
+ubata||39020,53988
+cordeiro||38233,56276
+nova era||38045,55598
+rolante||35951,58631
+campos belos||37008,53653
+dom pedro||37656,51401
+manhumirim||38345,55778
+rio formoso||40233,52417
+itajuipe||39063,54123
+schroeder||36369,57611
+prado||39105,54892
+jequitinhonha||38610,54629
+vazante||36970,55081
+sao miguel do iguacu||34934,57283
+aracoiaba da serra||36774,56720
+sao jose de mipibu||40212,51691
+demerval lobao||38145,51491
+medeiros neto||38828,54902
+sao gabriel da cachoeira||31365,50033
+teodoro sampaio||35509,56427
+celso ramos||35740,57992
+pinhao||35650,57390
+resplendor||38540,55473
+paraty||37580,56634
+santa cecilia||35993,57782
+araci||39176,53169
+cajueiro||39875,52712
+cruzeiro do oeste||35257,56805
+itamaraca||40326,52159
+pontal do parana||36525,57383
+engenheiro beltrao||35481,56809
+itau de minas||37013,55891
+madre de deus||39272,53569
+porto franco||36834,51764
+sao lourenco do oeste||35319,57595
+senges||36260,56905
+mandaguacu||35529,56673
+sombrio||36218,58460
+tres barras||36022,57517
+boquim||39550,53116
+sao goncalo dos campos||39176,53481
+jucas||39020,51817
+lucelia||35828,56183
+pio xii||37458,51065
+triunfo||35634,58724
+inhambupe||39346,53297
+brasilia de minas||37657,54563
+porto belo||36513,57843
+santana do acarau||38830,50962
+clevelandia||35425,57606
+santa maria da boa vista||38937,52456
+pirapora do bom jesus||36944,56688
+medina||38479,54568
+parambu||38696,51729
+itambacuri||38421,55093
+cedro||39149,51839
+sao joaquim de bicas||37702,55686
+altinopolis||36841,55976
+macaubas||38139,53648
+otacilio costa||36077,57945
+nossa senhora das dores||39669,52931
+sao joao batista||36431,57880
+novo oriente||38674,51540
+porto barra do ivinheima||35093,56558
+lambari||37403,56260
+acucena||38182,55399
+bonito||34311,56005
+marco||38848,50868
+angatuba||36552,56716
+agrestina||40015,52358
+carmo do rio claro||37189,55960
+ibipeba||38330,53256
+boca do acre||31278,52441
+horizontina||34915,57990
+luz||37310,55613
+cassia||36966,55845
+macaparana||40152,52105
+formosa do rio preto||37446,53088
+acajutiba||39440,53262
+bela vista do paraiso||35780,56567
+sao francisco de assis||34686,58599
+conchas||36664,56572
+tamboril||38800,51344
+iuna||38462,55774
+bela vista de goias||36402,54785
+ampere||35146,57457
+cerqueira cesar||36343,56578
+panorama||35595,56075
+iguai||38864,54145
+bady bassitt||36265,55944
+sao jose do belmonte||39233,52191
+maraial||40053,52449
+ibiruba||35253,58305
+barro alto||38358,53290
+maracacume||37234,50568
+porteirinha||38048,54429
+chopinzinho||35410,57439
+barauna||39551,51413
+guapiacu||36328,55908
+tapejara||35552,58129
+manicore||32972,51616
+mimoso do sul||38509,55988
+cantagalo||38231,56261
+america dourada||38490,53203
+saco dos limoes||36518,57984
+benjamin constant||30547,51217
+francisco sa||37920,54641
+junqueiropolis||35713,56122
+juquitiba||36925,56850
+morro da fumaca||36331,58313
+camamu||39138,53912
+agua branca||38157,51640
+sertanopolis||35823,56585
+pedras de fogo||40245,52062
+castro alves||39048,53576
+siqueira campos||36157,56776
+itaiba||39605,52496
+caarapo||34772,56457
+piquete||37451,56451
+areia||40086,51939
+ubajara||38633,51071
+bom sucesso||37567,55978
+cananeia||36687,57180
+cafelandia||36219,56208
+ecoporanga||38658,55193
+caapora||40303,52094
+correia pinto||36011,57977
+miguel calmon||38724,53196
+taguatinga||37101,53473
+rio pomba||38006,56050
+extrema||37134,56524
+chapada dos guimaraes||34514,54348
+pontalina||36265,54946
+pirenopolis||36400,54460
+regeneracao||38143,51734
+inhapim||38300,55539
+presidente olegario||37106,55207
+palmeiras de goias||36132,54736
+paraisopolis||37283,56433
+afonso claudio||38577,55694
+bom jardim||40115,52172
+sao joaquim do monte||40054,52351
+amontada||38936,50934
+itanhem||38797,54841
+terra santa||34309,50585
+juquia||36768,56968
+lima duarte||37835,56220
+mairi||38848,53276
+carambei||36079,57161
+faxinal||35745,56871
+pariquera acu||36700,57089
+goianinha||40219,51744
+aracoiaba||39218,51215
+lagoa da canoa||39795,52744
+forquilha||38817,51056
+arroio dos ratos||35631,58767
+taquaritinga do norte||39988,52202
+juruti||34419,50598
+sao lourenco da serra||36960,56826
+cocal||36298,58298
+sao francisco de paula||35949,58566
+alpinopolis||37114,55928
+iraucuba||38949,51041
+vitorino freire||37434,51124
+raposos||37832,55662
+florestopolis||35726,56527
+itirapina||36716,56343
+severinia||36444,55912
+carlos chagas||38676,54998
+pradopolis||36648,56076
+miranda||34339,55743
+correntina||37601,53740
+esperantinopolis||37581,51353
+campina verde||36253,55536
+missao velha||39127,52019
+santa maria de jetiba||38682,55680
+itacarambi||37752,54244
+espera feliz||38359,55865
+luzilandia||38230,50961
+matipo||38239,55756
+feira nova||40170,52216
+caririacu||39088,51961
+terra boa||35432,56800
+presidente bernardes||35680,56269
+feijo||30457,52276
+cafarnaum||38481,53271
+costa rica||34819,56694
+sao geraldo do araguaia||36513,51782
+santa maria do para||36785,50375
+umbauba||39540,53183
+tocantins||38051,56021
+cacequi||34771,58705
+dores do indaia||37333,55514
+baependi||37531,56255
+sao miguel||40176,51521
+carutapera||37217,50332
+cruzilia||37553,56219
+borda da mata||37176,56349
+sao jose da laje||39984,52513
+acara||36612,50545
+passa quatro||37509,56384
+conselheiro pena||38480,55428
+corbelia||35193,57114
+bela cruz||38842,50848
+fundao||38776,55652
+buritama||36070,55988
+elias fausto||36841,56581
+sao joao do piaui||38265,52330
+bicas||38039,56185
+maracana||36818,50213
+porto murtinho||33922,56177
+bom jesus||37678,52531
+passira||40117,52228
+riacho de santana||38073,53816
+campos altos||37175,55582
+tibagi||35996,57026
+princesa isabel||39446,52156
+serro||37950,55261
+barra da estiva||38520,53821
+corupa||36321,57615
+milagres||39182,52037
+valente||39038,53191
+santa adelia||36443,56041
+mutum||38489,55613
+itatiaia||37621,56416
+nao me toque||35328,58252
+assai||35877,56681
+santo antonio||40145,51756
+porciuncula||38322,55957
+campanha||37389,56218
+capinopolis||36231,55284
+itacare||39168,54008
+poxoreo||34892,54456
+bom jesus do galho||38246,55621
+caraubas||39568,51612
+monte alegre de minas||36422,55339
+caconde||37043,56126
+riachao||37051,52051
+bom jesus dos perdoes||37093,56608
+neopolis||39839,52882
+barroquinha||38573,50839
+coracao de jesus||37676,54702
+fartura||36247,56685
+conceicao do rio verde||37476,56231
+sao jose da tapera||39616,52667
+charqueada||36728,56420
+coreau||38706,50982
+messias||40044,52618
+ipua||36663,55802
+itarantim||38871,54405
+paraibano||37782,51791
+sao simao||36791,56111
+peabiru||35460,56844
+nova olinda do norte||33585,51082
+pocao de pedras||37542,51298
+baiao||36202,50775
+olindina||39352,53178
+ibimirim||39530,52381
+urbano santos||37943,50892
+ibatiba||38469,55741
+pindorama||36415,56024
+urucui||37623,52014
+itajobi||36374,56063
+umirim||39069,51022
+tutoia||38257,50768
+parnarama||38030,51581
+girua||34903,58116
+poco verde||39394,52992
+maruim||39700,53000
+cacule||38272,54072
+sao pedro do sul||34950,58621
+sao benedito do rio preto||37909,50927
+reriutaba||38727,51151
+uruburetama||39025,51008
+canhotinho||39947,52477
+matias barbosa||37967,56228
+alvinopolis||38042,55703
+porto real||37697,56393
+natividade||38341,55981
+nobres||34353,54135
+itacorubi||36529,57976
+capela do alto||36740,56710
+auriflama||35957,55875
+maracai||35926,56450
+placido de castro||31337,52887
+ribas do rio pardo||35067,55803
+montanha||38788,55121
+presidente medici||32805,53124
+borba||33448,51221
+colonia leopoldina||40076,52485
+altinho||39983,52367
+mundo novo||38758,53318
+duartina||36277,56391
+coremas||39459,51953
+cunha||37511,56590
+raposa||37727,51814
+araripe||38851,52009
+curaca||38914,52508
+papagaios||37570,55509
+lagoa formosa||37109,55312
+batalha||39688,52701
+rio tinto||40255,51894
+campestre||37154,56181
+joanopolis||37146,56547
+rio casca||38153,55739
+sao paulo de olivenca||30869,50939
+borborema||36368,56153
+manga||37797,54145
+senador guiomard||31184,52834
+santo antonio do sudoeste||35076,57506
+canto do buriti||38071,52260
+flores||39451,52192
+miracatu||36817,56956
+santa vitoria||36077,55330
+jaguaruna||36382,58303
+brejo||38125,51024
+jitauna||38917,53932
+boqueirao||39963,52084
+crixas||36120,54086
+carmo||38164,56247
+ortigueira||35847,56934
+jucurutu||39717,51679
+quipapa||39997,52462
+barro||39204,51870
+sao jose da coroa grande||40237,52482
+aguas formosas||38629,54817
+amarante do maranhao||37016,51549
+itirucu||38847,53794
+pao de acucar||39601,52721
+luis correia||38426,50800
+uaua||39033,52747
+castilho||35698,55930
+carinhanha||37843,54015
+cuite||39957,51805
+porecatu||35728,56494
+silvania||36498,54694
+assare||38924,51914
+nova soure||39310,53141
+joao alfredo||40114,52189
+farias brito||39010,51930
+itanhandu||37518,56356
+quixere||39448,51411
+barreirinha||34147,50776
+lapao||38380,53183
+mozarlandia||35953,54142
+altania||35027,56832
+riachao das neves||37525,53286
+monte azul||38090,54260
+pedregulho||36812,55748
+ribeiropolis||39606,52944
+brasileia||30903,53079
+pedra||39739,52369
+codajas||32762,51067
+iranduba||33282,50913
+pinheiro machado||35172,59253
+sao bernardo||38217,50934
+terra nova||38704,53462
+jacupiranga||36666,57082
+itaquitinga||40250,52136
+belem de sao francisco||39176,52441
+camapua||34988,55534
+independencia||38803,51501
+iguaba grande||38270,56519
+itabera||36351,56829
+reserva||35875,57069
+monte siao||37063,56397
+botelhos||37113,56157
+caninde de sao francisco||39503,52696
+moncao||37430,50971
+novo aripuana||33228,51424
+nova londrina||35282,56497
+areal||38026,56336
+astolfo dutra||38094,56062
+caiaponia||35608,54780
+jardim de piranhas||39624,51776
+guiratinga||35066,54603
+terra roxa||36102,56827
+alto parana||35467,56607
+tupi paulista||35675,56082
+ribeirao bonito||36618,56287
+exu||38966,52093
+curuca||36709,50202
+ipaucu||36215,56585
+cipo||39302,53103
+matelandia||35001,57250
+alhandra||40302,52072
+boa esperanca do sul||36558,56265
+canarana||38398,53268
+picui||39904,51812
+arraias||36962,53623
+aurora||39176,51933
+urupes||36308,56029
+conceicao do mato dentro||37937,55388
+areado||37182,56075
+urussanga||36300,58271
+ibicui||38893,54170
+padre paraiso||38477,54815
+aquidaba||39717,52871
+riolandia||36199,55666
+cardoso||36135,55696
+itagi||38887,53975
+pianco||39464,52005
+maribondo||39915,52673
+turiacu||37397,50462
+pastos bons||37756,51838
+rosario oeste||34326,54168
+itapui||36467,56337
+sume||39756,52137
+rio piracicaba||38007,55651
+queimadas||38993,53068
+miguel alves||38085,51158
+elesbao veloso||38294,51726
+realeza||35130,57412
+novo cruzeiro||38368,54929
+joao neiva||38782,55600
+vicencia||40187,52133
+quata||35917,56341
+terra rica||35384,56480
+espumoso||35320,58336
+taruma||35951,56491
+chavantes||36192,56579
+santo augusto||35062,58060
+hidrolandia||38767,51226
+quatis||37706,56389
+carira||39527,52894
+camocim de sao felix||40066,52330
+paratinga||38004,53554
+uruana||36199,54360
+sao jose do campestre||40079,51758
+anguera||39098,53401
+marapanim||36750,50199
+alvorada||36354,53494
+sao raimundo das mangabeiras||37366,51955
+urucurituba||33845,50869
+oeiras do para||36152,50557
+cambuquira||37418,56223
+nisia floresta||40220,51695
+goianapolis||36382,54651
+pacaembu||35761,56136
+cacu||35797,55247
+andrelandia||37692,56189
+arinos||37193,54479
+guapo||36241,54744
+sao joao de pirabas||36895,50215
+barra de santo antonio||40137,52624
+sao joao evangelista||38121,55245
+alto piquiri||35155,56879
+lauro muller||36279,58231
+mutuipe||39026,53708
+jataizinho||35839,56645
+nhandeara||36100,55876
+residencia moacir pu5bhv||36287,57766
+manaquiri||33236,50922
+joaquim nabuco||40130,52405
+envira||30495,52033
+teixeira||39652,52012
+santa maria do suacui||38218,55140
+porto de moz||35489,50486
+piranhas||35605,54627
+piacabucu||39879,52906
+itagiba||38933,54009
+edeia||36130,54891
+belmonte||39200,54463
+guajara||33981,50824
+alexandria||39440,51785
+fortuna||37734,51595
+chorozinho||39306,51196
+parauna||35986,54778
+ribeirao branco||36454,56938
+sabinopolis||38032,55279
+conceicao do almeida||39119,53580
+guia lopes da laguna||34413,56105
+mar de espanha||38053,56227
+remigio||40061,51934
+nortelandia||34221,54058
+iguatemi||34844,56774
+autazes||33575,50995
+girau do ponciano||39770,52759
+sananduva||35609,58091
+anadia||39916,52703
+sao felipe||38502,54169
+cerro largo||34795,58154
+rio pardo de minas||38183,54391
+mucurici||38746,55112
+jardim do serido||39785,51833
+guaratinga||38949,54673
+centralina||36333,55255
+buriti dos lopes||38370,50882
+sao domingos do prata||38064,55632
+buriti alegre||36378,55125
+porto da folha||39645,52769
+cambuci||38358,56140
+mirante do paranapanema||35582,56355
+pendencias||39799,51463
+bernardino de campos||36257,56572
+sao paulo do potengi||40066,51640
+santo amaro das brotas||39707,53015
+santo antonio do ica||31128,50862
+costeira do pirajubae||36522,57993
+guabiraba||40093,52346
+alterosa||37182,56043
+rialma||36227,54306
+iaciara||37047,53956
+ibiapina||38642,51091
+martinho campos||37434,55475
+alagoa nova||40067,51969
+santa teresa||38722,55653
+irara||39231,53372
+firminopolis||36026,54672
+eldorado||34921,56806
+arenapolis||34209,54057
+divino das laranjeiras||38478,55312
+joaima||38603,54693
+nova aurora||35398,56528
+cidreira||36054,58801
+mirabela||37732,54579
+santo antonio do taua||36631,50320
+ibiracu||38786,55622
+paulo ramos||37449,51172
+recreio||38203,56125
+taperoa||39770,52007
+paulista florida||35778,56147
+sao caetano de odivelas||36661,50208
+sao joao do paraiso||38329,54305
+juazeirinho||39431,51898
+patu||39545,51700
+amarante||38098,51738
+malacacheta||38312,55038
+turmalina||38131,54876
+umarizal||39496,51667
+alto araguaia||35218,54885
+belem do brejo do cruz||39573,51722
+serra branca||39370,51819
+ibateguara||40017,52503
+inga||40110,52028
+cruz||38840,50812
+moreira sales||35276,56890
+araioses||38360,50803
+santa branca||37254,56688
+nova floresta||39944,51797
+candido mendes||37301,50402
+urucara||33956,50705
+castelo do piaui||38458,51481
+mantenopolis||38577,55337
+sideropolis||36271,58296
+major isidoro||39726,52660
+mirai||38163,56027
+montanhas||40198,51805
+traipu||39721,52784
+palmares do sul||35970,58825
+sao joao da ponte||37776,54483
+centenario do sul||35668,56514
+pirpirituba||40139,51888
+cantanhede||37673,51010
+juripiranga||40212,52054
+muniz freire||38496,55809
+itaguacu||38651,55613
+pancas||38652,55443
+ourem||36913,50431
+pau brasil||38986,54349
+lagoa seca||40041,51997
+japaratuba||39739,52960
+general salgado||36011,55864
+ubaira||38983,53719
+tangara||40055,51725
+anori||32877,51049
+santana do matos||39818,51658
+campo do brito||39585,52999
+sao miguel do tapuio||38521,51531
+itapirapua||35941,54452
+pitimbu||40331,52081
+uirauna||39330,51815
+vianopolis||36523,54718
+pocinhos||39983,51971
+mato verde||38093,54329
+flexeiras||40061,52566
+guaraniacu||35312,57207
+nhamunda||34246,50607
+junqueiro||39868,52771
+angicos||39833,51576
+petrolina de goias||36295,54531
+araruna||40072,51826
+touros||40150,51446
+arara||40067,51901
+pauini||31395,52149
+sao jose de piranhas||39305,51983
+brejinho||40179,51723
+orizona||36584,54802
+santa terezinha||35968,52925
+inhapi||39514,52573
+baixa grande||38842,53347
+alagoinha||40126,51935
+muana||36329,50425
+cacimba de dentro||40058,51849
+sao jose do calcado||38429,55976
+paramirim||38267,53769
+sao pedro do piaui||38134,51650
+monte santo||39074,52916
+passagem franca||37838,51720
+bananeiras||40102,51879
+minas novas||38169,54857
+barcelos||32520,50270
+bataipora||35202,56356
+ibirapitanga||39063,53975
+sao desiderio||37507,53461
+ares||40233,51724
+ponto novo||38852,53036
+poco branco||40094,51564
+jaicos||38573,52050
+palmas de monte alto||38011,54005
+mancio lima||29751,52121
+simplicio mendes||38358,52189
+abadiania||36470,54562
+inhuma||38415,51857
+frei paulo||39574,52947
+jacarau||40196,51841
+afua||36004,50044
+aroeiras||40081,52102
+paripiranga||39483,52986
+mirador||37677,51773
+afonso bezerra||39860,51530
+sao joao||39898,52475
+pecanha||38179,55245
+jeronimo monteiro||38501,55906
+nuporanga||36736,55889
+cumaru||40084,52231
+matinha||37491,50862
+monte alegre de sergipe||39566,52800
+ocara||39279,51249
+carai||38418,54848
+rio novo do sul||38629,55928
+upanema||39651,51570
+careiro da varzea||33381,50889
+governador dix sept rosado||39578,51519
+tanhacu||38542,53934
+chui||35151,59950
+quebrangulo||39869,52600
+coracao de maria||39236,53424
+porto||38136,51082
+paranhos||34602,56838
+mazagao||35753,50032
+prainha||35144,50500
+igaci||39824,52661
+gurupa||35656,50390
+santana do mundau||39938,52558
+pirapemas||37716,51036
+cristinapolis||39512,53209
+alfredo chaves||38681,55860
+varzelandia||37770,54417
+santo antonio do leverger||34423,54465
+pedro velho||40216,51792
+canutama||32116,51819
+boquira||38130,53592
+paraiso||37041,56742
+rio novo||38021,56111
+jua dos vieiras||38528,50982
+bujaru||36654,50421
+sao tome||39979,51662
+terenos||34761,55803
+domingos martins||38706,55779
+carmo do rio verde||36192,54317
+carnaiba||39537,52426
+porto real do colegio||39767,52844
+lagoa nova||39866,51698
+orobo||40110,52158
+jetiba||38700,55678
+marechal floriano||38699,55794
+jutai||30861,51442
+cruz do espirito santo||40254,51988
+bueno brandao||37125,56399
+tupanatinga||39628,52441
+xapuri||30971,52976
+senador jose porfirio||35568,50720
+bequimao||37560,50680
+alcantara||37662,50668
+anajatuba||37606,50907
+gurinhem||40160,51984
+irituia||36823,50492
+oliveira dos brejinhos||38084,53448
+malhador||39638,52978
+novo lino||40098,52486
+alvaraes||31999,50895
+carire||38757,51098
+salgado||39590,53084
+caetes||39827,52447
+desterro||39696,52031
+taquarana||39862,52692
+humberto de campos||37927,50722
+lagoa||36537,57983
+itaueira||38048,52118
+fagundes||40063,52049
+iraquara||38439,53429
+candido de abreu||35741,57043
+santa monica||36526,57979
+iconha||38664,55907
+beneditinos||38231,51516
+corrego grande||36526,57982
+morro da cruz||36518,57977
+itapicuru||39380,53164
+indiaroba||39580,53222
+pio ix||38728,51904
+itatuba||40103,52054
+tavares||39478,52127
+cerro cora||39904,51682
+gilbues||37404,52745
+itinga||38399,54681
+manaira||39402,52147
+ituacu||38529,53875
+capoeiras||39826,52436
+morros||37139,52636
+rio bananal||38796,55455
+sao domingos||37134,53756
+mogeiro||40145,52033
+monsenhor gil||38165,51548
+araua||39550,53149
+encruzilhada||38636,54368
+laje||38619,52845
+pantanal||36523,57985
+vargem alta||38609,55871
+mata grande||39519,52543
+ipanguacu||39763,51530
+cacimbinhas||39725,52623
+riachao do dantas||39521,53094
+taipu||40112,51564
+igreja nova||39816,52827
+umbuzeiro||40093,52144
+dois riachos||39694,52621
+tonantins||31166,50798
+conceicao do castelo||38543,55781
+tiradentes||37728,56001
+alto longa||38275,51461
+tomar do geru||39489,53180
+maraa||31845,50507
+barao de melgaco||34453,54560
+simoes||38662,52117
+quijingue||39109,53004
+paraiso das aguas||35274,55382
+salgado de sao felix||40155,52049
+palmeirais||38038,51664
+japoata||39777,52890
+mulungu||40149,51956
+santa isabel do rio negro||31939,50115
+monte verde||37213,56527
+portelandia||35367,54896
+limoeiro do ajuru||36283,50527
+manoel urbano||30761,52465
+itarana||38646,55635
+imaculada||39581,52058
+matias olimpio||38179,51033
+marilandia||38738,55499
+pimenteiras||38495,51738
+juru||39495,52100
+anage||38573,54104
+cavalcante||36817,53870
+dona ines||40104,51841
+carianos||36516,58001
+icatu||37759,50771
+moita bonita||39627,52955
+montes altos||36926,51623
+araguaiana||35602,54427
+irupi||38433,55774
+beira rio||38124,53430
+natuba||40125,52129
+anitapolis||36353,58076
+tremedal||38497,54208
+puxinana||40011,51994
+massaranduba||40059,52005
+laranja da terra||38595,55642
+fernando de noronha distrito estadual||40997,51068
+ilha grande||37713,56614
+carvoeira||36521,57981
+gararu||39699,52783
+itainopolis||38478,52074
+olivenca||39669,52656
+uarini||31914,50831
+limoeiro de anadia||39860,52719
+rio tavares||36535,57996
+aguia branca||38683,55372
+coite do noia||39839,52688
+severiano melo||39456,51608
+armacao||36526,58029
+santa leopoldina||38742,55702
+pantano do sul||36525,58038
+jundia||40118,52492
+atins||38127,50714
+minador do negrao||39760,52596
+porto walter||29793,52305
+marechal thaumaturgo||29780,52494
+poco das trincheiras||39643,52598
+pinheiros||35352,58673
+tapera||36514,58008
+jacareacanga||33958,51732
+sao goncalo||38041,56516
+rodeio||36287,57770
+porangaba||36632,56621
+capitolio||37208,55854
+boraceia||36450,56325
+alta floresta||34421,52757
+araguana||37316,50819
+campo limpo paulista||37004,56630
+lago dos rodrigues||37506,51283
+lucas do rio verde||34466,53663
+teixeira de freitas||38961,54949
+vargem grande paulista||36937,56750
+cambebba||39214,51006
+butia inferior||34754,58130
+nova olina do marnhao||37306,50790

@@ -1,0 +1,121 @@
+26624,47217
+san jose||26644,47227
+limon||26934,47211
+san francisco||26631,47210
+alajuela||26608,47203
+liberia||26267,47029
+paraiso||26704,47254
+puntarenas||26434,47215
+san isidro||26751,47386
+curridabat||26657,47233
+san vicente||26653,47219
+san vicente de moravia||26653,47219
+purral||26658,47220
+turrialba||26755,47235
+san miguel||26650,47244
+san pedro||26653,47228
+san rafael abajo||26586,47256
+quesada||26548,47117
+ipis||26663,47217
+cartago||26689,47246
+chacarita||26450,47212
+san juan||26644,47219
+mercedes||26629,47206
+guadalupe||26651,47223
+aserri||26641,47248
+san rafael||26629,47228
+san felipe||26637,47235
+patarra||26657,47242
+tejar||26602,47280
+heredia||26634,47207
+san pablo||26640,47209
+calle blancos||26648,47222
+canas||26362,47086
+guapiles||26726,47147
+siquirres||26804,47181
+san diego||26666,47237
+colima||26643,47222
+esparza||26482,47210
+san juan de dios||26643,47243
+nicoya||26264,47166
+san rafael arriba||26645,47243
+desamparados||26526,47223
+concepcion||26667,47227
+alajuelita||26639,47236
+sabanilla||26656,47223
+granadilla||26662,47226
+santa cruz||26226,47134
+san josecito||26639,47203
+escazu||26628,47231
+naranjo||26562,47180
+buenos aires||26852,47441
+san antonio||26616,47213
+san ramon||26536,47183
+tres rios||26670,47234
+daniel flores||26759,47395
+rio segundo||26589,47140
+colon||26600,47232
+santiago||26579,47251
+santa ana||26616,47227
+quepos||26622,47368
+tilaran||26398,47076
+corredor||26959,47591
+guacimo||26753,47148
+atenas||26561,47215
+cot||26702,47238
+golfito||26913,47601
+llorente||26624,47208
+miramar||26464,47182
+orotina||26521,47233
+santo domingo||26624,47190
+salitrillos||26641,47250
+pocora||26777,47160
+juntas||26400,47129
+batan||26852,47184
+canoas||26989,47621
+la asuncion||26619,47214
+orosi||26707,47265
+la cruz||26213,46905
+carrillos||26591,47200
+san marcos||26661,47304
+upala||26385,46954
+bagaces||26318,47060
+jaco||26492,47317
+tobosi||26671,47254
+san vito||26953,47540
+ciudad cortes||26799,47501
+parrita||26577,47343
+zarcero||26558,47156
+los chiles||26468,46916
+sardinal||26209,47062
+san ignacio||26622,47265
+la fortuna||26487,47075
+pocosol||26495,47105
+salitral||26617,47233
+belen||26225,47093
+tucurrique||26744,47249
+la suiza||26773,47250
+roxana||26736,47133
+matina||26865,47184
+pital||26591,47081
+sixaola||27049,47341
+hojancha||26273,47192
+fortuna||26333,47018
+nandayure||26333,47199
+pejibaye||26749,47261
+pacayas||26653,47262
+palmichal||26610,47254
+esquipulas||26549,47192
+paquera||26407,47259
+angeles||26652,47209
+bijagua||26373,47001
+samara||26242,47241
+zapotal||26306,47208
+sarchi||26570,47183
+sabalito||26970,47541
+monterrey||26636,47276
+la virgen||26630,47095
+bejuco||26297,47250
+barrio jesus||26550,47215
+cariari||26740,47107
+dulce nombre de jesus||26673,47165

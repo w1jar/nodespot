@@ -1,0 +1,10 @@
+53461,36383
+serravalle||53467,36374
+borgo maggiore||53458,36384
+san marino||53457,36386
+domagnano||53463,36381
+fiorentino||53460,36397
+acquaviva||53450,36383
+faetano||53472,36390
+poggio di chiesanuova||53450,36399
+monte giardino||53467,36397

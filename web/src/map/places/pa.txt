@@ -1,0 +1,564 @@
+27757,47529
+panama||27911,47491
+san miguelito||27925,47476
+juan diaz||27931,47476
+david||27103,47651
+arraijan||27872,47503
+colon||27806,47390
+las cumbres||27909,47465
+la chorrera||27838,47523
+pedregal||27935,47471
+tocumen||27949,47465
+santiago de veraguas||27505,47742
+parque lefevre||27921,47485
+chilibre||27883,47447
+cativa||27824,47388
+rio abajo||27917,47485
+nuevo belen||27946,47467
+ancon||27902,47501
+alcalde diaz||27901,47456
+el chorrillo||27904,47504
+changuinola||27078,47369
+la cabima||27907,47456
+la concepcion||27050,47627
+veracruz||27882,47521
+curundu||27904,47498
+penonome||27679,47625
+sabanitas||27831,47393
+nuevo arraijan||27856,47511
+villa unida||27882,47436
+san vicente||27890,47457
+chepo||28028,47442
+puerto escondido||27753,47435
+pocri||27625,47698
+el coco||27832,47526
+san juan bautista||27663,47781
+puerto armuelles||26983,47693
+las lomas||27115,47650
+el empalme||27079,47372
+monagrillo||27656,47776
+volcan||27045,47554
+llano bonito||27662,47777
+union choco||28462,47747
+nueva esperanza||27963,47461
+chitre||27658,47782
+las tablas||27701,47837
+puerto pilon||27835,47387
+almirante||27111,47405
+vista alegre||27860,47510
+aguadulce||27626,47703
+altos de san francisco||27836,47529
+canto del llano||27510,47736
+gonzalillo||27911,47464
+la pesa||27827,47532
+sona||27411,47767
+la arena||27649,47780
+pacora||27975,47467
+anton||27705,47659
+guadalupe||27829,47531
+la herradura||27832,47532
+boquete||27100,47551
+san pablo viejo abajo||27083,47643
+los santos||27662,47789
+la mitra||27837,47534
+rio hato||27732,47664
+nata||27633,47677
+bocas del toro||27155,47394
+alto boquete||27102,47564
+vista hermosa||27955,47458
+gatuncillo||27875,47421
+el palmar||26985,47686
+el progreso||28023,47415
+lidice||27803,47560
+puerto caimito||27857,47526
+las margaritas||28031,47438
+los algarrobos||27104,47631
+buena vista||27862,47413
+potrero grande||27826,47523
+san jose||27852,47508
+ocu||27561,47787
+bejuco||27808,47602
+villa rosario||27812,47553
+algarrobos arriba||27105,47626
+alto del espino||27821,47534
+nueva gorgona||27812,47616
+gualaca||27139,47622
+capira||27811,47558
+las lajas||27796,47616
+bugaba||27050,47635
+san felipe||27906,47503
+guarare||27699,47822
+canazas||27441,47681
+rio alejandro||27837,47385
+quebrada canoa||27282,47649
+chigore||27680,47622
+parita||27633,47772
+tole||27313,47703
+atalaya||27521,47759
+siogui abajo||27037,47634
+pese||27607,47796
+ustupo||28354,47453
+divala||27024,47655
+chiriqui||27133,47660
+el espino||27820,47535
+cristobal||27804,47391
+chame||27809,47608
+meteti||28339,47630
+bajo boquete||27102,47554
+capellania||27624,47687
+quebrada bonita adentro||27859,47406
+macaracas||27624,47846
+la pena||27493,47735
+progreso||26989,47645
+nuevo vigia||27887,47421
+la mesa||27450,47729
+playon chico||28269,47402
+el silencio||27075,47385
+nuevo emperador||27852,47489
+guabito||27052,47352
+farallon||27740,47670
+santa rita arriba||27835,47397
+santa marta||27028,47626
+montijo||27484,47774
+pedasi||27770,47902
+la pintada||27655,47604
+san francisco||27398,47752
+la esperanza||27002,47657
+aserrio de gariche||27003,47635
+escobal||27788,47449
+san vicente de bique||27868,47515
+santo domingo||27711,47842
+llano marin||27688,47637
+achutupo||28337,47434
+la palma||28295,47657
+nuevo san carlitos||27101,47642
+sortova||27041,47617
+yaviza||28419,47726
+santa maria||27593,47739
+boqueron||27064,47629
+calzada larga||27899,47441
+dolega district||27107,47611
+ailigandi||28326,47425
+el roble||27595,47723
+san isidro||26992,47622
+torti||28221,47512
+guarumal||27074,47674
+cerro punta||27063,47532
+gatun||27841,47408
+la loma||27601,47724
+chiriqui grande||27190,47505
+el giral||27863,47421
+churuquita grande||27702,47604
+isla bastimentos||27185,47405
+santa fe||28289,47587
+nuevo san juan||27871,47427
+tonosi||27655,47937
+jaque||28288,47906
+las colinas||27755,47616
+san antonio||27903,47441
+san ignacio de tupile||28291,47408
+los pollos||27734,47659
+cabra numero uno||27962,47459
+santa clara||27846,47482
+kusapin||27254,47440
+barranco||27027,47343
+portobelo||27873,47334
+bisira||27263,47519
+boca de parita||27652,47768
+rio duque||27867,47417
+alanje||27067,47659
+rio sereno||26984,47541
+plaza de caisan||26995,47564
+punta de burica||26981,47761
+barranco adentro||27018,47341
+caimitillo||27906,47446
+el rincon||27606,47737
+palmas bellas||27754,47425
+quinteno||27113,47638
+los lotes||27975,47455
+mulatupo||28403,47505
+cocle||27659,47643
+llano largo||27831,47536
+manaca norte||26997,47677
+las palmas||27373,47732
+cerro azul||27939,47445
+cerro cama||27803,47482
+gomez||27016,47613
+hato montana||27850,47512
+el espave||27812,47585
+rio rita||27835,47404
+howard||27891,47507
+manaca civil||26996,47679
+kankintu||27274,47534
+la colorada||27504,47767
+garachine||28232,47752
+punta pena||27171,47513
+potrerillos abajo||27087,47591
+el cope||27615,47596
+la espigadilla||27669,47803
+valle del risco||27103,47425
+el cortezo||27615,47674
+san andres||27021,47601
+la tiza||27697,47840
+tijeras||27067,47637
+maria chiquita||27846,47366
+palmira||27095,47564
+churuquita chiquita||27702,47609
+el cano||27634,47658
+el ejido||27670,47794
+el espino de santa rosa||27549,47744
+siogui arriba||27032,47619
+los anastacios||27105,47622
+pueblo nuevo||27160,47523
+la enea||27702,47817
+bella vista||27713,47841
+nargana||28170,47365
+paso canoas arriba||26994,47612
+celmira||27000,47619
+el valle de la union||27872,47423
+alto de la estancia||27727,47605
+bugabita arriba||27045,47624
+potrerillos arriba||27086,47578
+rio grande||27643,47651
+caimito||27106,47618
+finca blanco||26979,47664
+tubuala||28046,47344
+rio de jesus||27455,47776
+llano de piedra||27621,47866
+aguas blancas||27691,47629
+san felix||27259,47689
+mata del nance||27111,47644
+carti sugdup||28067,47359
+entradero||27720,47611
+villa carmen||27814,47546
+pueblo viejo||27316,47700
+el uvito||27504,47738
+chichica||27315,47670
+santa ana arriba||27677,47789
+san lorenzo||27194,47685
+barrio guadalupe||27065,47528
+agua buena||27668,47817
+union de azuero||28008,47447
+el cristo||27605,47700
+santa rita||27811,47530
+san miguel||28073,47642
+los canelos||27581,47738
+cermeno||27819,47563
+el cocal||27700,47844
+palmira centro||27097,47563
+bagala||27076,47640
+tinajas||27095,47615
+rio congo||27844,47499
+paris||27624,47756
+las minas||27571,47828
+veladero||27318,47706
+la estrella||27036,47626
+querevalo||27076,47666
+horconcitos||27180,47683
+boca de cupe||28447,47762
+nombre de dios||27925,47327
+san carlos||27789,47638
+guaca arriba||27085,47620
+remedios||27270,47708
+canaveral||27659,47625
+las cruces||27658,47820
+las palmitas||27696,47836
+pena blanca||27699,47849
+potuga||27605,47753
+calobre||27544,47681
+chiman||28157,47576
+sesteadero||27709,47844
+la raya de santa maria||27550,47724
+bastimentos||27164,47392
+mendoza||27819,47486
+tres quebradas||27665,47815
+monte lirio||26992,47549
+cabuya||27798,47609
+rincon||27145,47640
+el porvenir||27269,47706
+santo tomas||27042,47661
+hato chami||27286,47646
+chupampa||27562,47749
+el cacao||27774,47557
+canita||28085,47427
+los olivos||27642,47794
+lajero arriba||27286,47689
+paritilla||27730,47875
+tobobe||27271,47456
+toabre||27689,47588
+sora||27775,47593
+sabana grande||27601,47804
+morti||28340,47534
+el higo||27768,47645
+la pasera||27693,47827
+playa leona||27840,47550
+san pedro del espino||27476,47731
+el potrero||27634,47624
+cucunati||28262,47609
+oma||27277,47672
+puerto obaldia||28495,47583
+los cerritos||27608,47827
+el chiru||27726,47659
+la esmeralda||28077,47695
+camaron arriba||27224,47663
+piedras gordas||27636,47591
+los castillos||27467,47764
+ponuga||27506,47803
+chiguiri arriba||27725,47582
+los pozos||27599,47831
+puerto vidal||27332,47757
+portobelillo||27612,47766
+buenos aires||27792,47593
+plan de chorcha||27178,47641
+cerro banco||27214,47642
+las uvas||27778,47642
+bayamon||28273,47779
+quebrada de piedra||27311,47744
+los naranjos||27098,47548
+el pedregoso||27601,47788
+las huacas del quije||27569,47639
+el retiro||27735,47636
+cordillera||27055,47572
+flores||27665,47916
+llano grande||27656,47591
+san pablo nuevo abajo||27083,47651
+cochea abajo||27123,47629
+chumical||27576,47814
+los asientos||27740,47906
+la ermita||27759,47642
+guayabito||27366,47619
+las guias abajo||27568,47716
+union santena||28152,47536
+nuevo chagres||27755,47422
+villa lourdes||27647,47823
+rovira arriba||27083,47591
+san juan de dios||27715,47616
+cocle del norte||27619,47468
+viento frio||27943,47326
+santa cruz||27246,47705
+ola||27597,47653
+la laja||27708,47846
+bahia azul||27252,47450
+zapotillo||27359,47769
+canas gordas||26969,47562
+cambutal||27641,47976
+lola||27369,47744
+el manantial||27709,47832
+alto de jesus||27366,47697
+rincon hondo||27610,47814
+el guabo||27755,47468
+penas chatas||27555,47766
+pucuro||28476,47776
+palenque||27955,47329
+caldera||27117,47588
+boca del monte||27191,47671
+guarare arriba||27678,47827
+miramar||27155,47491
+el carate||27695,47846
+los angeles||27678,47803
+lajas adentro||27256,47700
+lajamina||27741,47887
+boro||27416,47723
+cerro cana||27330,47672
+arenosa||27791,47478
+canas||27704,47926
+limones||26981,47742
+utira||27440,47778
+la laguna||27822,47477
+corozal||28445,47714
+llano abajo||27664,47831
+boca de balsa||27214,47622
+hato corotu||27230,47676
+llano nopo||27328,47653
+el nancito||27297,47704
+nueva arenosa||27779,47526
+quebrada tula||27223,47535
+el tejar||27063,47650
+bijagual||27130,47626
+santa isabel||28001,47338
+chepillo||28020,47503
+el penon||27507,47672
+toza||27600,47674
+cerro viejo||27340,47699
+contadora||28045,47595
+la montanuela||27538,47764
+ciri de los sotos||27752,47498
+sitio prado||27338,47666
+paraiso||27059,47586
+brujas||28186,47606
+nuestro amo||27614,47646
+lajas de tole||27307,47723
+la raya de calobre||27548,47710
+perales||27688,47834
+brenon||26996,47595
+guzman||27616,47625
+calidonia||27393,47782
+bayano||27672,47874
+guayabal||27061,47596
+boca chica||27162,47709
+el barrito||27514,47782
+santa rosa||27032,47602
+paredon arriba||27446,47641
+el maranon||27440,47760
+el hato||27671,47829
+vallerriquito||27689,47877
+san juan||27496,47685
+las guabas||27638,47822
+bajo corral||27706,47881
+tebario||27506,47851
+llano de la cruz||27599,47784
+pitaloza arriba||27592,47871
+el libano||27824,47597
+las huacas||27461,47798
+el guasimo||27631,47825
+camoganti||28365,47759
+valle rico||27680,47877
+el toro||27536,47840
+yape||28445,47743
+el cedro||27595,47859
+cerro largo||27547,47817
+el picador||27429,47664
+cerro plata||27348,47637
+el munoz||27689,47861
+san bartolo||27423,47711
+paja de sombrero||27134,47579
+las trancas||27674,47845
+punta robalo||27153,47479
+guabal||27073,47609
+monjaras||27537,47667
+los llanitos||27751,47603
+el canafistulo||27713,47878
+bisvalles||27439,47719
+rodeo viejo||27412,47739
+el calabacito||27612,47849
+bahia honda||27652,47853
+los higos||27539,47713
+arosemena||27787,47498
+el capuri||27599,47847
+la trinidad||27582,47794
+quebrada del rosario||27572,47851
+la yeguada||27540,47650
+ave maria||27652,47960
+oria arriba||27721,47909
+calovebora||27442,47550
+caballero||27723,47618
+el pajaro||27466,47784
+vigui||27362,47675
+playa chiquita||27974,47330
+la miel||27687,47894
+calabacito||27477,47701
+arenas||27538,47947
+la ensenada||28098,47668
+cedro arriba||27630,47832
+nuario||27687,47902
+el pantano||27481,47620
+las sabanas||27589,47607
+el maria||27377,47762
+la garceana||27495,47788
+el alto||27490,47627
+la guinea||28074,47674
+mogollon||27650,47871
+la tronosa||27615,47929
+pasiga||28081,47508
+rio hondo||27678,47851
+barnizal||27562,47657
+quebrada de oro||27393,47761
+leones arriba||27543,47836
+las marias||27717,47521
+punta laurel||27187,47450
+san marcelo||27456,47694
+los cerros de paja||27591,47850
+limon de tijeras||27524,47822
+barranco colorado||27601,47661
+cauchero||27149,47447
+el macano||27666,47859
+el cocla||27522,47680
+loma yuca||27388,47569
+zanguengas||27814,47502
+tucuti||28348,47791
+sardinilla||27878,47406
+santa rosa numero uno||27750,47528
+santa catalina||27409,47551
+salud||27741,47434
+panama city||27808,47396
+quebrada de loro||27242,47670
+potrero de cana||27306,47688
+pinogana||28420,47739
+piedra roja||27293,47610
+paya||28503,47798
+palo grande||27054,47673
+nueva providencia||27829,47416
+miguel de la borda||27694,47449
+mariabe||27759,47888
+maraca||27298,47666
+los valles||27445,47645
+los corotues||27471,47653
+buabidi||27306,47637
+las ollas arriba||27802,47544
+la soledad||27423,47804
+las cabras||27625,47805
+la punta||27447,47895
+lagarterita||27802,47467
+la encantada||27725,47465
+la carrillo||27532,47779
+boca del guasimo||27686,47475
+juay||27237,47691
+jaramillo arriba||27104,47547
+hato pilon||27260,47659
+hato juli||27265,47672
+hato jobo||27254,47661
+hato culantro||27262,47639
+gonzalo vasquez||28207,47654
+gobea||27708,47445
+gatu||27514,47620
+el prado||27360,47704
+el piro||27354,47712
+el pilon||27479,47783
+salto dupi||27254,47672
+el limon||27563,47754
+el espino amarillo||27656,47861
+el espinal||27689,47808
+bongo arriba||27049,47605
+el bebedero||27651,47936
+el barrero||27635,47789
+el bale||27400,47670
+dos rios abajo||27115,47622
+cuipo||27764,47470
+cuango||27968,47330
+coclecito||27623,47544
+chupa||27618,47827
+chepigana||28319,47690
+chacarero||27056,47633
+cerro venado||27340,47706
+cerro de plata||27398,47690
+cerro iglesias||27278,47690
+cascabel||27257,47623
+cacique||27884,47318
+soloy||27202,47633
+boca de rio indio||27725,47438
+boca del rio chiriqui||27341,47533
+bajos de guera||27604,47898
+altos de guera||27605,47902
+alto caballero||27313,47689
+agua de salud||27371,47629
+achiote||27774,47430
+jingurudo||28312,47804
+lajas blancas||28386,47654
+barriales||28225,47607
+platanilla||28227,47538
+seteganti||28305,47688
+agua fria numero uno||28278,47529
+norteno||27135,47489
+sieyic||27041,47382
+rambala||27172,47512
+valle de la mina||27158,47584
+cuoronte||27282,47581
+cabecera de cerro puerco||27289,47681
+santa lucia||27271,47706
+el puerto||27276,47711
+mirones||27298,47614
+bajo solis||27353,47673
+cerro pelado||27350,47725
+rio luis||27440,47579
+guibale||27399,47627
+ciricito abajo||27756,47546

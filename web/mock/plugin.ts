@@ -591,9 +591,25 @@ const callFor = (h: HeardRow): Call => enrich({ callsign: h.callsign, name: h.na
 // Split with MOCK_SPLIT_TS1=ysf: a YSF talker on TS1 all the time (every call in Split carries its hat slot).
 const ts1Call = () => (split && process.env.MOCK_SPLIT_TS1 === 'ysf' && sp[1].mode === 'ysf' ? { ...callOf({ callsign: 'N1CALL', name: 'Sam Example', place: `Shelbyville, XX, ${COUNTRY['Shelbyville, XX'].country}`, ...COUNTRY['Shelbyville, XX'], mode: 'ysf', target: sp[1].target }, true, now() - 12e3), slot: 1 } : null);
 const nowCalling = () => {
+  if (process.env.MOCK_MAP === '1') return mapCalling();
   const n = nowCalling0(), t1 = ts1Call();
   if (!t1) return n;
   return n.current ? { ...n, calls: [t1, n.current] } : { ...n, current: t1 };
+};
+// MOCK_MAP=1: made-up callers at real places for the Now Calling map (#/map), a new one every 11 s, two at once now and then, one with no known place.
+const mapPeople: [string, string, string, string, string, string][] = [
+  ['N0CALL', 'Pat', 'Springfield', 'Illinois', 'United States', 'US'], ['N4CALL', 'Sam', 'Nashville', 'Tennessee', 'United States', 'US'], ['N5CALL', 'Alex', 'Denver', 'Colorado', 'United States', 'US'],
+  ['VE1CALL', 'Robin', 'Halifax', 'Nova Scotia', 'Canada', 'CA'], ['', '', '', '', '', ''], ['N8CALL', 'Chris', 'Tampa', 'Florida', 'United States', 'US'], ['G4CALL', 'Jo', 'Leeds', 'England', 'United Kingdom', 'GB'], ['JA3CALL', 'Ken', 'Osaka', '', 'Japan', 'JP'],
+];
+const mapT0 = now() - 1000;
+const mapCalling = () => {
+  const n = Math.floor((now() - mapT0) / 11000), all = [];
+  for (let i = Math.max(0, n - 10); i <= n; i++) {
+    const [call, first, city, state, country, cc] = mapPeople[i % mapPeople.length], pair = i % mapPeople.length === 6, at = mapT0 + i * 11000 - (pair ? 4000 : 0), end = at + (i % mapPeople.length === 5 ? 13000 : 8000), on = now() < end;
+    if (at <= now()) all.push({ id: `map-${i}`, kind: active, call, first, city, state, country, cc, dmrId: String(1234560 + (i % mapPeople.length)), target: pair ? '235' : '91', slot: pair ? 2 : 1, start: iso(at), ...(on ? {} : { end: iso(end) }), active: on });
+  }
+  const live = all.filter((c) => c.active);
+  return { current: live[live.length - 1] ?? null, ...(live.length > 1 ? { calls: live } : {}), recent: all.filter((c) => !c.active).reverse().slice(0, 10) };
 };
 const nowCalling0 = () => ({
   // With no mode selected an RF call (the MMDVM hat) shows as "via RF" and is not passed on.

@@ -1,0 +1,18 @@
+81714,43645
+hong kong||81715,43649
+kowloon||81718,43638
+tsuen wan||81698,43622
+yuen long kau hui||81676,43598
+tung chung||81651,43647
+sha tin||81718,43618
+tuen mun||81659,43615
+tai po||81714,43598
+sai kung||81741,43618
+yung shue wan||81698,43665
+ngong ping||81640,43656
+sok kwu wan||81703,43672
+tai o||81629,43656
+wong tai sin||81718,43628
+wan chai||81715,43649
+sham shui po||81711,43634
+central||81711,43648

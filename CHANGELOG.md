@@ -3,10 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.8.1] - 2026-12-23
+## [1.8.1] - 2026-12-24
 
 ### Added
 
+- Now Calling map: a full-screen display of the callers for a tablet or a monitor, with a Listen button
 - Settings: a "Find a setting" box that opens the page and marks the setting
 - Search in Last heard
 

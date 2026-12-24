@@ -1,0 +1,1019 @@
+56496,38340
+athens||56591,38579
+athina||56591,38579
+thessaloniki||56370,37623
+patra||56037,38487
+piraeus||56568,38593
+larisa||56227,37989
+peristeri||56581,38567
+irakleion||56984,39498
+kallithea||56583,38590
+acharnes||56593,38543
+kalamaria||56375,37646
+nikaia||56569,38585
+glyfada||56599,38621
+volos||56373,38089
+ilion||56583,38561
+ilioupoli||56602,38597
+keratsini||56561,38586
+khalandrion||56611,38565
+nea smyrni||56587,38592
+marousi||56611,38555
+agios dimitrios||56593,38596
+zografos||56603,38581
+aigaleo||56579,38579
+nea ionia||56599,38560
+ioannina||55792,37979
+palaio faliro||56584,38598
+korydallos||56569,38578
+trikala||56047,38019
+vyronas||56598,38587
+agia paraskevi||56620,38567
+galatsi||56597,38567
+chalkida||56556,38409
+petroupolis||56579,38558
+serres||56541,37461
+rodos||57839,39119
+kalamata||56142,38909
+kavala||56780,37515
+chania||56675,39436
+katerini||56252,37760
+alexandroupoli||57188,37548
+lamia||56231,38254
+irakleio||56601,38554
+xanthi||56913,37443
+kifisia||56614,38547
+agrinio||55947,38353
+chaidari||56574,38569
+komotini||57057,37449
+sykies||56375,37621
+drama||56708,37436
+veroia||56167,37667
+alimos||56590,38604
+polichni||56375,37615
+kozani||56052,37749
+agioi anargyroi||56590,38562
+argyroupoli||56597,38606
+ano liosia||56583,38543
+karditsa||56089,38087
+rethymno||56801,39486
+cholargos||56611,38573
+vrilissia||56619,38561
+aspropyrgos||56553,38551
+korinthos||56375,38594
+ptolemaida||56022,37671
+gerakas||56627,38565
+metamorfosi||56601,38550
+voula||56605,38628
+kamateron||56585,38553
+mytilene||57376,38179
+giannitsa||56224,37569
+neapoli||56373,37620
+corfu||55533,37994
+tripoli||56217,38745
+agia varvara||56572,38577
+kaisariani||56601,38586
+nea filadelfeia||56594,38561
+moskhaton||56577,38591
+perama||56548,38584
+salamina||56527,38585
+elefsina||56540,38558
+chios||57260,38443
+pylaia||56385,37640
+megara||56484,38575
+kilkis||56354,37495
+dhafni||56593,38590
+melissia||56620,38555
+pyrgos||55956,38687
+argos||56315,38702
+thivai||56477,38458
+arta||55829,38161
+livadeia||56355,38419
+artemida||56666,38584
+pefki||56609,38552
+aigio||56134,38485
+naousa||56130,37629
+kos||57580,38960
+koropi||56631,38608
+edessa||56124,37565
+florina||55947,37573
+nea erythraia||56617,38540
+preveza||55764,38234
+elliniko||56596,38612
+amaliada||55931,38644
+panorama||56398,37644
+sparti||56231,38897
+orestiada||57369,37307
+peraia||56368,37676
+agios ioannis rentis||56574,38585
+vari||56612,38632
+menemeni||56360,37618
+nea makri||56660,38542
+oraiokastro||56366,37591
+tavros||56581,38583
+pallini||56634,38571
+paiania||56626,38589
+nafplio||56335,38724
+kalyvia thorikou||56646,38630
+thermi||56394,37659
+drapetsona||56562,38591
+papagou||56609,38578
+alexandreia||56234,37630
+nafpaktos||56063,38434
+kastoria||55907,37668
+mesolongi||55953,38442
+gazi||56963,39499
+ierapetra||57151,39606
+kalymnos||57496,38940
+rafina||56668,38566
+nea alikarnassos||56989,39494
+loutraki||56383,38581
+zakynthos||55804,38650
+ialysos||57821,39126
+agios nikolaos||57143,39545
+ermoupolis||56929,38768
+mandra||56528,38549
+triandria||56382,37634
+ymittos||56597,38589
+tyrnavos||56191,37953
+grevena||55952,37827
+farsala||56218,38112
+diavata||56349,37607
+neo psychiko||56607,38571
+polygyros||56511,37721
+agios stefanos||56627,38521
+nea chalkidona||56592,38563
+argostolion||55691,38509
+kiato||56319,38568
+anatoli||55796,37990
+limin mesoyaias||56668,38611
+lykovrysi||56606,38548
+psychiko||56603,38568
+markopoulo||56648,38614
+igoumenitsa||55630,38037
+nea artaki||56565,38389
+zefyri||56588,38549
+nea moudhania||56468,37769
+spata||56643,38586
+chrysoupolis||56859,37498
+sitia||57251,39539
+lefkada||55751,38278
+didymoteicho||57360,37364
+nea peramos||56507,38571
+koufalia||56270,37574
+sindos||56335,37614
+kalampaka||56007,37965
+epanomi||56369,37703
+gastouni||55903,38626
+almyros||56322,38153
+nea michaniona||56350,37689
+giannouli||56221,37978
+keratea||56660,38641
+argos orestiko||55905,37693
+chalastra||56315,37630
+filothei||56606,38564
+nea kallikrateia||56407,37744
+trilofos||56381,37687
+agios pavlos||56378,37624
+lagkadas||56407,37584
+nea penteli||56628,38551
+drosia||56629,38531
+marathonas||56656,38519
+lavrio||56682,38673
+naxos||57049,38886
+polykastro||56269,37495
+elassona||56164,37896
+filiatra||55996,38869
+karpenisi||56055,38249
+aegina||56508,38662
+amfissa||56216,38386
+krya vrysi||56196,37607
+messini||56113,38905
+souda||56687,39444
+litochoro||56249,37821
+neon karlovasion||57418,38646
+vasilikon||56576,38422
+aridaia||56127,37503
+ayios konstandinos||55944,38349
+anoixi||56627,38526
+asvestochori||56396,37624
+moires||56909,39592
+paralia||56029,38503
+gargalianoi||56011,38900
+anavyssos||56651,38666
+thrakomakedones||56599,38527
+faliraki||57833,39152
+ampelona||56213,37950
+leondarion||56626,38577
+orchomenos||56383,38399
+nea anchialos||56338,38118
+zacharo||56014,38754
+ekali||56621,38534
+ovria||56036,38506
+psachna||56568,38368
+kato achaia||55986,38520
+avlonas||56582,38484
+palamas||56134,38051
+dionysos||56633,38536
+siatista||55984,37763
+afantou||57823,39168
+agria||56392,38096
+xylokastro||56287,38545
+myrina||56962,37903
+feres||57270,37532
+archangelos||57810,39195
+plagiari||56377,37686
+vrontados||57258,38428
+mournies||56670,39446
+paros||56986,38894
+tympaki||56880,39585
+megalopoli||56151,38783
+skiathos||56525,38160
+aliveri||56676,38426
+sidirokastro||56497,37406
+karystos||56782,38568
+neoi epivates||56364,37676
+kryoneri||56620,38524
+kyparissia||56020,38836
+dhrosia||56541,38402
+atalanti||56389,38342
+makrochori||56180,37657
+agios georgis||55472,37958
+nigrita||56528,37527
+stylida||56282,38248
+aianteio||56516,38601
+penteli||56630,38555
+kitsi||56622,38625
+itea||56229,38420
+magoula||56534,38545
+daratsos||56660,39440
+ampelakia||56536,38590
+vonitsa||55802,38248
+kremasti||57811,39127
+rio||56051,38468
+agios athanasios||56313,37597
+agioi theodoroi||56428,38598
+filippiada||55801,38145
+tinos||56990,38735
+skydra||56153,37578
+vagia||56438,38461
+vasilika||56427,37683
+sapes||57137,37482
+nerokouros||56678,39448
+zevgolateio||56333,38596
+filiro||56390,37606
+eleftheroupolis||56736,37524
+malia||57073,39513
+istiaia||56431,38234
+aitoliko||55932,38418
+gytheio||56268,39008
+aliartos||56417,38443
+aiginio||56261,37675
+kissamos||56570,39442
+korinos||56274,37743
+vouliagmeni||56605,38638
+eretria||56612,38431
+kalochori||56349,37624
+soufli||57305,37422
+nea magnisia||56346,37607
+kanali||55526,38001
+schimatari||56551,38449
+amfilochia||55880,38268
+prosotsani||56657,37425
+kranidi||56433,38791
+spetses||56433,38832
+falanna||56221,37959
+ano arhanes||56991,39531
+katsikas||55802,37994
+deskati||56058,37885
+nemea||56295,38636
+potamos||55522,37994
+malesina||56454,38353
+irakleia||56467,37425
+mykonos||57036,38768
+kymina||56304,37634
+agia marina||56623,38636
+lixouri||55677,38502
+lechaina||55907,38596
+amyntaio||56022,37607
+poros||56515,38749
+amarynthos||56635,38434
+andravida||55908,38606
+goumenissa||56236,37512
+kolindros||56245,37684
+agia triada||56354,37676
+arkalochori||57018,39560
+kalampaki||56718,37474
+rodhitsa||56240,38258
+eleousa||55776,37964
+efkarpia||56376,37607
+chortiatis||56417,37636
+chora||56032,38905
+gefyra||56304,37591
+ayios nikolaos||56569,38424
+kimmeria||56927,37438
+kardia||56387,37687
+servia||56110,37793
+velventos||56132,37765
+oia||57049,39109
+leptokarya||56267,37836
+krinides||56749,37487
+kapandriti||56633,38497
+vrakhati||56335,38587
+perivolia||56665,39445
+varda||55935,38562
+oichalia||56106,38000
+ierissos||56632,37713
+thasos||56864,37574
+liti||56383,37586
+kardamitsia||55783,37974
+galatas||56657,39440
+neos marmaras||56606,37823
+alepou||55527,37997
+chalkidona||56278,37591
+paralia avlidhos||56563,38439
+velo||56322,38581
+chloi||55905,37662
+nea triglia||56446,37747
+vartholomio||55890,38621
+dhrafi||56641,38564
+maniakoi||55901,37676
+velestino||56318,38081
+meliki||56221,37670
+galaxidhion||56217,38438
+leonidio||56349,38865
+molaoi||56348,38990
+amfikleia||56275,38347
+neo rysi||56386,37677
+krokos||56060,37762
+plomari||57325,38227
+kymi||56695,38348
+ormylia||56540,37751
+eksochi||55784,37971
+limin khersonisou||57054,39500
+konitsa||55766,37840
+fyli||56575,38537
+krania elassonas||56103,37876
+panaitolion||55958,38366
+lefkimmi||55575,38066
+saronida||56642,38662
+oinofyta||56567,38463
+stamata||56633,38529
+axioupoli||56262,37498
+skopelos||56591,38174
+pedini||55790,38003
+erythres||56478,38496
+asprovalta||56587,37592
+neos mylotopos||56210,37559
+katochi||55903,38427
+neochorion||55910,38428
+agia||56322,37960
+skala||56296,38975
+krouson||56940,39531
+kainouryion||55969,38359
+violi charaki||56788,39488
+nea kios||56318,38717
+kassandreia||56504,37840
+kamena vourla||56329,38297
+kato tithorea||56309,38358
+sochos||56488,37560
+amygdaleonas||56767,37506
+nea palatia||56610,38460
+choristi||56725,37445
+palaia fokaia||56652,38671
+nikiti||56575,37777
+zipari||57557,38966
+plaka dilesi||56570,38449
+spercheiada||56147,38251
+nea vyssa||57373,37277
+xiropotamos||56696,37422
+polichnitos||57273,38190
+arachova||56273,38403
+livadi||56155,37812
+lagyna||56390,37594
+lekhaio||56347,38597
+eirinoupoli||56165,37611
+megali panagia||56578,37696
+palairos||55801,38295
+iasmos||56996,37446
+anatoliko||56309,37617
+vrachnaiika||56019,38516
+astakos||55856,38383
+paramythia||55698,38049
+rododafni||56125,38478
+loutra aidhipsou||56402,38269
+livanates||56403,38321
+nea vrasna||56583,37601
+markopoulo oropou||56618,38471
+anogeia||56912,39511
+galatista||56467,37688
+nea zichni||56619,37481
+kefalos||57489,39012
+tsaritsani||56174,37901
+selinia||56537,38596
+ermioni||56457,38789
+metsovo||55884,37941
+stavros||56214,38255
+georgioupolis||56739,39487
+ligourion||56399,38709
+pella||56257,37580
+nea malgara||56301,37636
+limenaria||56827,37629
+galatades||56189,37582
+peristasi||56262,37758
+kanalaki||55722,38134
+pyli||57544,38977
+simantra||56475,37732
+traganon||55920,38609
+assiros||56397,37558
+vlachiotis||56308,38971
+neo souli||56568,37458
+lefkonas||56527,37456
+zagora||56417,38057
+vathi||56556,38430
+parga||55667,38116
+fira||57064,39124
+delphi||56248,38403
+palaiochora||56578,39531
+elateia||56324,38351
+symi||57732,39056
+nea mesimvria||56325,37584
+pylos||56027,38953
+agiasos||57326,38188
+sykourio||56272,37945
+adendro||56279,37613
+arnaia||56554,37681
+pefka||56387,37618
+evxinoupolis||56316,38152
+antimacheia||57527,38989
+makrakomi||56143,38239
+karpathos||57559,39437
+nikisiani||56706,37512
+katouna||55865,38294
+platy||56260,37624
+kyriaki||56330,38448
+karitsa||56245,37790
+astros||56311,38782
+nea manolada||55939,38554
+vathylakkos||56308,37577
+zaros||56918,39566
+kopanos||56147,37627
+karditsomagoula||56090,38078
+nea lampsakos||56563,38418
+vrontou||56231,37788
+palaio tsifliki||56764,37528
+elounda||57145,39520
+terpni||56523,37523
+echinos||56937,37391
+nea karvali||56809,37507
+skoutari||56533,37486
+kato gouves||57032,39498
+kompoti||55857,38181
+kato soulion||56671,38514
+anthousa||56632,38564
+filiates||55642,38002
+mouzaki||56018,38064
+alistrati||56655,37469
+kypseli||56515,38657
+mindiloglion||56028,38508
+aiani||56061,37798
+gonnoi||56243,37908
+dioni||56648,38565
+pentalofos||56348,37587
+neochori||55839,38193
+mesopotamia||55878,37675
+kipseli||56594,38572
+khalkoutsion||56592,38455
+lepenou||55914,38322
+kontariotissa||56239,37775
+galatini||55987,37742
+aria||56343,38723
+kostakioi||55822,38169
+rodopoli||56632,38532
+limni||56477,38301
+rodolivos||56660,37522
+panormos||57483,38933
+svoronos||56240,37761
+drymos||56377,37573
+selero||56943,37443
+agios georgios||56370,38434
+louros||55766,38159
+tychero||57304,37482
+kavallari||56402,37597
+ios||57023,39016
+kolchikon||56426,37582
+pikermi||56650,38572
+makrygialos||56279,37707
+yimnon||56634,38417
+nea efesos||56249,37775
+melissochori||56369,37578
+terpsithea||56209,37996
+episkopi||56149,37607
+petroussa||56671,37421
+mytilinioi||57474,38669
+dilesi||56575,38454
+molos||56290,38286
+stefanovikeio||56317,38052
+paralia vergas||56155,38921
+karyotissa||56198,37577
+thermo||56018,38370
+lakki||57459,38877
+kato scholari||56397,37702
+epitalio||55971,38704
+nea apollonia||56511,37630
+peta||55843,38158
+emporeio||57068,39145
+nea fokaia||56499,37810
+arkhaia korinthos||56357,38605
+genissea||56934,37470
+neos skopos||56558,37484
+neo petritsi||56471,37391
+pefkochori||56559,37862
+kardamaina||57540,38998
+martinon||56448,38372
+assos||56340,38594
+agios kirykos||57304,38708
+afidnes||56622,38501
+ayioi apostoloi||56642,38470
+sykia||56650,37844
+makrisia||56001,38710
+ydra||56518,38801
+gaitanion||55798,38646
+platykampos||56259,37997
+vathy||57495,38662
+samos||57494,38659
+krestena||56006,38716
+agnantero||56069,38044
+koutsopodi||56309,38684
+megala kalyvia||56052,38040
+fotolivos||56680,37470
+ithaki||55755,38444
+chalki||56261,38014
+makrychori||56245,37930
+athikia||56369,38637
+kastelli||57038,39539
+kalamos||56629,38472
+chrysochori||56864,37517
+porto cheli||56429,38809
+examilia||56369,38609
+mytikas||56570,38416
+mantoudi||56522,38290
+argyropouli||56196,37921
+kalloni||57280,38134
+kali||56160,37559
+lofos||56217,37769
+filotas||56030,37630
+proastio||56084,38043
+platanos||56003,38690
+kokkini chani||57016,39498
+kato glykovrysi||56327,38983
+kato lekhonia||56400,38099
+promachoi||56112,37483
+evropos||56265,37530
+skyros||56823,38252
+schisma eloundas||57147,39522
+athyra||56276,37557
+thesprotiko||55774,38128
+lianovergi||56252,37626
+ritini||56190,37753
+zoniana||56897,39510
+khiliomodhi||56353,38640
+tsotili||55924,37763
+anthili||56244,38271
+nea santa||56367,37551
+pyrgetos||56276,37887
+sofikon||56403,38645
+pontismeno||56468,37416
+agios loukas||56193,37596
+dhokimion||55939,38356
+livadero||56095,37845
+kontokali||55514,37987
+manolada||55930,38556
+rizia||57341,37262
+kalavryta||56142,38562
+patitirion||56629,38165
+gournes||57022,39499
+kavasila||55907,38617
+koroni||56099,38994
+strymoniko||56476,37477
+palaia epidavros||56432,38700
+periyiali||56344,38594
+kyria||56747,37456
+ambelokipoi||55798,38658
+nea flogita||56450,37763
+verdikoussa||56105,37937
+sylivainiotika||56203,38516
+nea pella||56248,37579
+aghios panteleimon||56662,38532
+karellas||56629,38596
+mitropoli||56066,38096
+mavrothalassa||56597,37531
+chryso||56570,37471
+tsiflikopoulo||55789,37982
+thymiana||57259,38462
+megalochori||56067,38017
+stavraki||55783,37982
+sevastiana||56145,37578
+nea iraklitsa||56755,37542
+nea poteidaia||56480,37787
+nea potidhaia||56480,37787
+mithymna||57271,38086
+andros||56926,38632
+arnissa||56065,37568
+koryfi||56252,37638
+ano komi||56063,37776
+tsikalaria||56684,39448
+lagos||57350,37326
+pappados||57349,38204
+domokos||56195,38172
+kavyli||57365,37285
+grizano||56126,37991
+gra liyia||57136,39605
+angelochori||56166,37611
+mikro monastiri||56261,37601
+fyteies||55885,38327
+aravissos||56195,37550
+agios petros||56273,37541
+kopanaki||56061,38822
+thrapsanon||57022,39546
+politika||56540,38362
+pelasgia||56344,38236
+aktaio||56054,38465
+koila||56053,37738
+mesimeri||56391,37708
+palaiochori||56569,37679
+draviskos||56631,37521
+zygos||56773,37488
+triandaiika||55940,38341
+rizomylos||56319,38065
+profitis ilias||56972,39540
+mitrousi||56517,37467
+kaparellion||56448,38489
+filotion||57083,38905
+perdika||55640,38085
+palaifyto||56187,37572
+nisi||56219,37626
+kokkinochoma||56752,37519
+synoikismos chavariou||55941,38624
+mouzouras||56710,39426
+aiyira||56210,38520
+vlychada||56510,38563
+tolon||56350,38741
+filla||56579,38417
+ano mera||57053,38766
+agkathia||56242,37656
+sourpi||56361,38181
+antikyra||56287,38437
+lavara||57329,37393
+vlachopoulo||56053,38912
+kineta||56448,38584
+xylagani||57061,37502
+gergeri||56930,39565
+neapolis||55934,38335
+xilopolis||56439,37519
+keramoti||56863,37546
+thespies||56431,38466
+grammatiko||56657,38501
+meliti||55996,37553
+meligalas||56102,38848
+skala oropou||56608,38460
+neochorouda||56354,37589
+portaria||56389,38078
+kalyves||56715,39457
+mavrommati||56026,38066
+kouvaras||56658,38634
+nea karya||56863,37527
+prochoma||56296,37567
+skotoussa||56495,37445
+koimisi||56472,37414
+dion||56246,37796
+artesiano||56082,38074
+kleidi||56275,37652
+kitros||56272,37722
+rizoma||56038,37979
+megali khora||55937,38344
+zarkos||56145,37999
+askos||56496,37584
+afration||56580,38413
+iliokentima||56886,37511
+vounoplagia||55774,37969
+akrolimni||56185,37610
+akrata||56200,38518
+atsipopoulo||56787,39490
+arsenio||56155,37598
+vasiliki||56029,37988
+polydendri||56630,38497
+potamia||56869,37597
+eratyra||55976,37733
+chaironeia||56346,38398
+kleitos||56072,37701
+perivoli||55560,38068
+katastarion||55766,38633
+lapas||55950,38538
+varybobi||56608,38528
+asopia||56528,38467
+neos oropos||55760,38164
+krithia||56384,37551
+kastella||56564,38371
+agia galini||56858,39577
+langadhia||56119,38685
+avato||56890,37506
+agio pnevma||56578,37455
+kirra||56235,38421
+lardos||57782,39236
+sami||55735,38484
+adamas||56791,39018
+mataranga||55965,38388
+savalia||55915,38636
+agios spyridon||56234,37782
+axos||56212,37565
+kalyves polygyrou||56497,37754
+patrida||56163,37654
+krokees||56263,38964
+agios vasileios||56420,37616
+varnavas||56645,38494
+neochoropoulo||55788,37993
+geraki||56307,38926
+moulki||56313,38575
+gazoros||56604,37483
+pappadates||55776,38105
+krikellos||55883,38237
+lithakia||55786,38672
+arkoudi||55864,38627
+eleftheres||56737,37549
+thouria||56125,38894
+pithari||56691,39434
+petra||57271,38101
+monastiraki||55818,38271
+pasion||56313,38568
+kritsa||57123,39556
+loutros||56222,37644
+diavatos||56185,37659
+oreoi||56414,38236
+gerakarou||56449,37630
+ayios thomas||56553,38475
+exaplatanos||56147,37501
+royitika||56023,38508
+mavrochori||55922,37671
+kato milia||56207,37766
+argalasti||56450,38137
+arfara||56124,38869
+chalkiades||55815,38161
+varvasaina||55972,38689
+asopos||56348,39017
+kalos agros||56690,37454
+palaiokomi||56639,37540
+afytos||56510,37822
+pythagoreio||57484,38682
+drepanon||56359,38735
+vilia||56482,38514
+kato asitai||56944,39541
+ayios vasilios||56333,38644
+graikochori||55632,38039
+asimion||56970,39595
+grammenitsa||55828,38152
+skarmagkas||56556,38569
+pamfila||57367,38162
+ammochori||55968,37573
+aidipsos||56402,38261
+kandila||55819,38323
+vergina||56199,37681
+mesaria||57069,39131
+chavari||55940,38626
+volakas||56667,37376
+angelokastro||55916,38373
+ano lekhonia||56404,38101
+kastanies||57355,37254
+nea selefkeia||55626,38030
+myrsini||55899,38601
+limnokhorion||55967,38523
+prinos||56827,37588
+omvriaki||56186,38182
+sfendami||56263,37708
+kallifoni||56100,38119
+archaia olympia||56008,38697
+rovies||56453,38286
+mandalo||56170,37545
+kato dhiminio||56315,38564
+viros||55523,38009
+kamarai||56111,38467
+akraifnia||56450,38411
+elaiochori||56734,37559
+archontochori||55844,38325
+alli meria||56384,38085
+nea tirins||56339,38711
+sikyon||56312,38579
+palaiokipos||57347,38198
+trikeri||56410,38182
+stalis||57065,39510
+palaiomonastiro||56016,38052
+sosandra||56120,37493
+moria||57366,38171
+proti||56667,37513
+neo agioneri||56308,37563
+kastraki||56005,37960
+faros||56562,38432
+lakkoma||56404,37716
+kampanis||56366,37533
+lalas||56034,38675
+methoni||56029,38986
+koilas||56424,38779
+kali vrysi||56641,37439
+loukisia||56513,38403
+neon monastirion||56187,38132
+pigi||56028,38035
+arriana||57137,37463
+taxiarches||56081,38011
+rizomata||56170,37730
+sarti||56661,37824
+kouloura||56199,37659
+nea roda||56645,37719
+aratos||57098,37463
+ayia trias||56335,38700
+anarachi||55992,37679
+paralia ofryniou||56639,37578
+anavra||56137,38150
+loutra oraias elenis||56388,38621
+perachora||56375,38562
+rodotopi||55757,37963
+pteleos||56376,38199
+domvraina||56384,38484
+kardamas||55928,38655
+ano syros||56927,38766
+pramanta||55861,38030
+peristera||56435,37658
+isthmia||56390,38603
+vareia||57383,38190
+stanos||55882,38288
+mokhos||57062,39520
+kala dendra||56507,37456
+myki||56922,37403
+kalyvia||56172,37583
+astypalaia||57319,39079
+kyras vrysi||56385,38604
+nea plagia||56445,37762
+kato kamila||56523,37485
+parapotamos||55646,38021
+komnina||56049,37643
+temeni||56146,38489
+apsalos||56127,37532
+mantamados||57316,38107
+paravola||55978,38355
+koutselio||55809,38007
+loutra||57374,38198
+neos voutzas||56660,38558
+lechovo||55970,37645
+akrini||56085,37700
+platanorevma||56118,37785
+oropos||56599,38466
+aneza||55812,38187
+olynthos||56484,37752
+menidi||55866,38203
+pachni||56915,37380
+prokopi||56525,38313
+rizo||56149,37591
+sitagroi||56674,37452
+vamvakou||56228,38097
+valtero||56478,37427
+provatas||56497,37467
+kallithiro||56085,38117
+fiki||56015,38033
+rizari||56136,37572
+kallifytos||56726,37429
+malakonta||56602,38431
+kyprinos||57286,37280
+palekastro||57293,39543
+mikropolis||56615,37421
+marina||56139,37606
+agios matthaios||55520,38040
+lianokladhion||56195,38248
+vrana||56653,38529
+xino nero||56006,37606
+lykeio||57135,37469
+ayios adhrianos||56346,38714
+kyllini||55874,38596
+arma||56524,38449
+pappadhatai||55958,38386
+kato lipochori||56161,37582
+pelopi||55998,38687
+goumero||56005,38657
+ampeleies||56219,37554
+marathokampos||57414,38669
+arisvi||57108,37467
+alfeiousa||55983,38699
+mavrovouni||56155,37573
+sardinia||55891,38257
+gomfoi||56026,38051
+oxilithos||56698,38368
+emponas||57738,39191
+vamvakofyto||56499,37427
+kokkari||57470,38651
+karpochori||56114,38098
+stratonion||56618,37671
+steiri||56309,38429
+kokkonion||56328,38583
+asini||56351,38733
+kynopiastes||55523,38014
+petrochori||56900,37460
+polykarpi||56116,37520
+karyes||56250,38822
+souroti||56414,37686
+didyma||56437,38762
+ouranoupolis||56662,37737
+vanaton||55792,38645
+plataria||55633,38056
+eresos||57204,38157
+charopo||56492,37397
+fillyra||57120,37450
+stathmos mourion||56344,37395
+peplos||57296,37508
+aris||56112,38888
+palaiopyrgos||56060,37999
+agios andreas||56324,38803
+emporio||55988,37680
+kolympari||56606,39426
+nea stira||56725,38510
+tilisos||56949,39509
+levidion||56193,38684
+ornos||57034,38775
+melissi||56209,37576
+argithea||56635,38582
+chrysochorafa||56454,37426
+kamariotissa||57076,37685
+kentri||57154,39599
+vokhaiko||56331,38591
+stypsi||57283,38106
+kalamia||55814,38159
+gavalou||55981,38386
+antirrio||56046,38456
+kanalia||56357,38039
+pentaplatano||56228,37559
+peteinos||56916,37456
+marmarion||56756,38556
+acharavi||55505,37933
+skalanion||56996,39514
+anakasia||56382,38081
+agios dimitrios kropias||56627,38641
+valsamata||55718,38511
+ftelia||56719,37462
+kato mazaraki||56014,38548
+sperchogeia||56128,38897
+karatoula||55982,38666
+sision||57089,39505
+ano kastritsi||56066,38477
+nea anatoli||57128,39607
+chalandritsa||56051,38535
+nestorio||55851,37708
+lidoriki||56167,38388
+kimolos||56827,38995
+milos||56785,39011
+oinousses||57284,38391
+vryses||56723,39482
+dimitsana||56122,38715
+samothraki||57090,37686
+mandraki||57537,39058
+folegandros||56922,39052
+kalpaki||55729,37899
+voulgareli||55884,38085
+patmos||57374,38815
+gaios||55607,38147
+morfovouni||56042,38092
+psara||57101,38381
+amorgos||57194,38981
+serifos||56807,38869
+fry||57479,39468
+kardamyli||56176,38962
+kythira||56386,39217
+kerasochori||56010,38216
+anthiro||55961,38094
+chora sfakion||56705,39541
+laimos||55872,37553
+ano kalentini||55885,38128
+megalo chorio||57492,38763
+asprangeloi||55758,37922
+agia kyriaki||55801,38030
+kastri||56690,39666
+gerani||56633,39434
+sofades||56139,38098
+sikinos||56977,39027
+megisti||58220,39217
+leipsoi||57435,38824
+kythnos||56786,38779
+kea||56764,38702
+farkadona||56130,38003
+distomo||56296,38421
+agios efstratios||56942,38025
+agioi deka||56935,39587
+antiparos||56967,38909
+anafi||57157,39148
+stavroupoli||56372,37614
+sminthi||56907,37407
+paranesti||56806,37394
+kato nevrokopi||56630,37363
+evosmos||56363,37614
+evlalo||56889,37499
+agia foteini||56843,39523
+ampelokipoi||56368,37620
+fournoi||57356,38721
+nea lava||56115,37789
+mosynopolis maximianopolis μαξιμιανουπολις||57035,37445

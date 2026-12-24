@@ -1,0 +1,594 @@
+79650,45926
+ho chi minh city||79619,46976
+hanoi||79400,44024
+da nang||80061,45477
+haiphong||79634,44072
+bien hoa||79673,46941
+hue||79888,45363
+nha trang||80332,46572
+can tho||79386,47198
+rach gia||79189,47204
+thi xa phu my||79758,47048
+qui nhon||80340,46136
+vung tau||79746,47110
+sa dec||79377,47126
+da lat||80123,46657
+nam dinh||79494,44200
+vinh||79359,44719
+duc trong||80104,46717
+phan thiet||80028,46946
+la gi||79937,47022
+long xuyen||79288,47099
+can giuoc||79631,47036
+bao loc||79947,46770
+ha long||79743,44046
+buon ma thuot||80010,46452
+cam ranh||80322,46664
+cam pha mines||79806,44027
+thai nguyen||79402,43854
+my tho||79544,47106
+soc trang||79437,47321
+pleiku||80000,46077
+thanh hoa||79380,44387
+ca mau||79209,47440
+bac lieu||79369,47407
+yen vinh||79352,44721
+hoa binh||79260,44086
+vinh long||79437,47136
+yen bai||79142,43816
+song cau||80340,46227
+viet tri||79278,43935
+phan rang thap cham||80275,46766
+thu dau mot||79626,46931
+cung kiem||79489,43976
+cu chi||79581,46933
+mong cai||79991,43875
+cho dok||79199,47010
+tuy hoa||80367,46330
+tan an||79559,47057
+thanh pho uong bi||79658,44021
+cao lanh||79342,47078
+ben tre||79549,47140
+tam ky||80132,45620
+hai duong||79537,44049
+tra vinh||79540,47223
+lang son||79656,43777
+can gio||79710,47092
+bim son||79406,44305
+bac giang||79499,43950
+thai binh||79539,44195
+ha dong||79383,44040
+phu khuong||79481,46845
+kon tum||80002,45970
+bac ninh||79466,43976
+cao bang||79516,43533
+son tay||79307,43990
+dien bien phu||78618,43916
+hung yen||79459,44137
+ha tien||79024,47100
+ninh binh||79439,44252
+lao cai||78881,43587
+tay ninh||79472,46838
+tuyen quang||79226,43786
+quang ngai||80220,45750
+hoi an||80093,45531
+ha giang||79162,43486
+phu ly||79420,44167
+kwang binh||79617,45071
+cat ba||79736,44112
+ha tinh||79418,44815
+vi thanh||79297,47269
+don luan||79690,46774
+thi tran tan thanh||79331,47136
+son la||78866,43935
+vinh yen||79335,43939
+bac kan||79399,43689
+dong ha||79750,45260
+dinh van||80067,46703
+duong dong||78878,47147
+binh long||79613,46742
+sa pa||78846,43631
+ap tan ngai||79523,47142
+phu ninh||79431,44007
+lao chai||78852,43639
+con son||79613,47578
+yen thanh||79298,44623
+yen ninh||79461,44274
+thi tran yen minh||79206,43397
+yen lac||79495,43662
+yen chau||78973,44018
+cai doi vam||79114,47530
+trang bom||79724,46939
+gia ray||79834,46946
+vung liem||79496,47181
+vu ban||79290,44191
+vo xu||79878,46873
+thi tran vinh tuy||79136,43651
+vinh thuan||79238,47347
+vinh thanh||80218,46041
+vinh loc||79338,44312
+vinh chau||79439,47398
+vinh binh||79606,47111
+van quan||79594,43773
+van gia||80339,46445
+van dinh||79381,44110
+van dien||79401,44047
+van canh||80277,46181
+tuy phuoc||80324,46121
+tu nghia||80229,45761
+thi tran trung khanh||79590,43482
+tri ton||79167,47089
+tra on||79423,47219
+trang bang||79544,46917
+thi tran tram tau||78994,43892
+tra my||80061,45687
+tram chim||79324,47019
+tra cu||79516,47293
+tra bong||80144,45711
+tinh gia||79383,44491
+tieu can||79497,47261
+tien phuoc||80085,45644
+thu thua||79556,47038
+thuong xuan||79263,44357
+thu duc||79659,46968
+tho xuan||79312,44348
+thot not||79315,47131
+thoi lai||79322,47190
+thoi binh||79194,47390
+ai tu||79768,45274
+thi tran that khe||79576,43656
+than uyen||78856,43745
+phu loc||79373,47369
+thanh son||79216,43972
+thanh phu||79588,47223
+thanh ne||79566,44213
+thanh chuong||79259,44688
+thanh binh||79301,47049
+kim tan||79354,44289
+thach ha||79406,44808
+tay ho||79392,44011
+tay dang||79284,43973
+dam doi||79221,47492
+tan ky||79241,44609
+tanh linh||79911,46902
+tan hiep||79540,47081
+tan chau||79233,46983
+trai ngau||79337,43914
+tam binh||79444,47194
+thi tran ta lung||79602,43584
+son tinh||80221,45739
+son ha||80130,45773
+son duong||79278,43824
+song ma||78819,44016
+thi tran sin ho||78676,43623
+si ma cai||78966,43524
+muong chien||78768,43780
+quynh coi||79535,44132
+quy hop||79217,44527
+oui dat||79436,44973
+quy chau||79193,44460
+que son||80061,45591
+kim son||79144,44445
+quan hoa||79195,44214
+quang yen||79667,44049
+thi tran quang uyen||79567,43524
+ba don||79562,44988
+quan hau||79622,45089
+plei kan||79913,45870
+phu yen||79068,43953
+phu vang||79921,45370
+phu tuc||80192,46301
+phu thong||79411,43651
+phu tho||79228,43912
+phu phong||80255,46098
+phuoc an||80084,46439
+phung hiep||79370,47270
+phu my||80291,46023
+phuc yen||79362,43961
+phu cat||80294,46071
+phong tho||78694,43570
+phong dien||79823,45328
+thi tran pho lu||78941,43637
+pho chau||79284,44766
+ben sung||79327,44437
+phat diem||79468,44301
+o mon||79340,47177
+thi tran nuoc hai||79487,43511
+nui deo||79632,44057
+ninh hoa||80312,46502
+ninh giang||79555,44112
+nhu quynh||79440,44037
+nho quan||79376,44233
+nhon trach||79690,47004
+nha be||79650,47011
+nha bang||79169,47032
+thi tran nguyen binh||79433,43538
+ngo dong||79568,44244
+ngoc lac||79269,44301
+tien hai||79584,44208
+nghi xuan||79377,44722
+quan hanh||79346,44688
+nghia hanh||80216,45772
+nga son||79436,44326
+van tung||79444,43604
+thi tran ngai giao||79790,47025
+thi tran na sam||79615,43716
+nam dan||79305,44711
+nam can||79165,47557
+my xuyen||79442,47332
+my loc||79473,44197
+thanh my||79955,45569
+muong nhe||78461,43675
+thi tran muong khuong||78923,43504
+muong lat||79056,44171
+mu cang chai||78914,43777
+mo duc||80246,45798
+moc chau||79062,44076
+mo cay||79538,47170
+minh luong||79211,47236
+minh long||80195,45804
+thi tran meo vac||79281,43383
+ma da gui||79871,46816
+long thanh||79708,46985
+long phu||79477,47318
+long my||79326,47298
+loc ninh||79609,46686
+loc binh||79701,43805
+lien de||79497,44263
+lien huong||80201,46861
+kien giang||79664,45142
+lap vo||79311,47106
+thi tran phuoc buu||79834,47057
+lung ho||79233,43437
+lang chanh||79234,44282
+lai vung||79350,47127
+lai thieu||79639,46952
+lai cach||79513,44052
+lak||80049,46525
+lac duong||80116,46641
+muong xen||78931,44506
+ky anh||79527,44897
+kinh mon||79599,44035
+kim bai||79380,44075
+kien luong||79068,47127
+khe sanh||79650,45315
+thi tran khanh yen||78959,43706
+ke sat||79485,44058
+ke sach||79440,47274
+huu lung||79540,43881
+huong tra||79854,45345
+huong khe||79361,44864
+huong canh||79346,43948
+ho xa||79724,45187
+ngoc hon doc||79147,47156
+hoc mon||79610,46957
+hoa vang||80039,45500
+hoa mac||79441,44138
+hoai an||80268,45968
+doug an||80032,45617
+thi tran thanh nhat||79631,43526
+ha lam||80097,45572
+hai lang||79792,45296
+ha hoa||79168,43864
+go quao||79243,47283
+giong rieng||79254,47233
+gio linh||79746,45229
+gia nghia||79914,46641
+duy xuyen||80072,45546
+duc tho||79329,44758
+duc phong||79790,46695
+pho duc||80266,45839
+tram de dak mil||79895,46514
+la hai||80308,46250
+thi tran dong van||79267,43348
+dong mo||79605,43836
+thi tran dong khe||79564,43604
+anh son||79182,44632
+doan hung||79218,43846
+dinh lap||79749,43869
+di linh||80021,46761
+dien khanh||80304,46570
+dien chau||79333,44630
+quang nam||80071,45529
+giemdiem||79602,44163
+di an||79658,46952
+dau tieng||79544,46848
+phuoc tho||79797,47069
+dak song||79891,46570
+dai loc||80034,45531
+dak to||79955,45882
+cung son||80272,46343
+co do||79286,47182
+con cuong||79134,44608
+chuc son||79362,44054
+chu||79602,43920
+chon thanh||79621,46804
+cho moi||79381,43768
+cho lach||79477,47135
+giong trom||79585,47166
+cho gao||79573,47109
+cho chu||79345,43761
+chi thanh||80338,46270
+chi ne||79383,44183
+huyen chiem hoa||79242,43690
+cau ke||79460,47244
+cau giat||79342,44580
+cao thuong||79480,43916
+can duoc||79612,47064
+cam xuyen||79445,44843
+cam thuy||79297,44266
+cam pha||79798,44029
+cam lo||79721,45263
+cai tau ha||79408,47135
+cai rang||79375,47208
+cai nuoc||79171,47506
+cai nhum||79475,47159
+buon trap||80008,46504
+hoan lao||79593,45037
+bong son||80282,45949
+bu dop||79667,46655
+binh thuy||79372,47187
+binh son||80211,45699
+binh gia||79546,43745
+binh dai||79637,47155
+tan tuc||79609,47012
+ben cau||79494,46894
+ba tri||79608,47196
+ba to||80203,45853
+thi tran pho rang||79021,43663
+thi tran bao lac||79356,43448
+ban yen nhan||79460,44050
+it ong||78896,43877
+thi tran thuan chau||78803,43901
+bac yen||79009,43958
+bac son||79534,43763
+bac ha||78970,43571
+tan tru||79585,47063
+an hoa||79373,47124
+an nhon||80308,46105
+an lao||80247,45896
+an duong||79615,44072
+an chau||79680,43932
+an bien||79184,47260
+a luoi||79787,45418
+quan bay||79649,47007
+tam diep||79421,44282
+chau thanh||79541,47245
+uyen hung||79663,46902
+yen lap||79183,43928
+thanh ba||79206,43883
+song thao||79204,43906
+hung hoa||79249,43956
+phong chau||79253,43910
+thi tran tan yen||79176,43713
+tan viet||79294,43473
+pac miau||79304,43484
+lap thach||79295,43908
+nui sap||79241,47133
+tam vu||79574,47083
+gia binh||79493,44014
+thua||79500,44026
+cho||79432,43973
+pho moi||79487,43986
+ho||79468,44013
+lim||79450,43989
+thi tran ganh hao||79284,47481
+thi tran ngan dua||79292,47330
+thi tran phuoc long||79295,47367
+thi tran gia rai||79293,47423
+thi tran hoa binh||79341,47410
+cai dau||79233,47046
+cau go||79480,43889
+doi ngo||79552,43940
+neo||79513,43972
+bich dong||79472,43950
+thang||79440,43926
+boc bo||79352,43549
+bang lung||79332,43686
+thi tran long dien||79781,47071
+muong cha||78638,43804
+thi tran tua chua||78706,43776
+dien bien dong||78672,43943
+thi tran dien bien||78621,43954
+tam duong||78785,43638
+lai chau||78738,43614
+thi tran muong te||78561,43619
+thi tran tam son||79164,43412
+thi tran vi xuyen||79162,43532
+thi tran viet lam||79156,43545
+thi tran viet quang||79113,43608
+yen phu||79270,43513
+thi tran vinh quang||79078,43510
+yen binh||79050,43610
+thi tran thong nong||79440,43497
+thi tran xuan hoa||79466,43462
+thi tran hung quoc||79534,43484
+thi tran cao loc||79658,43773
+thi tran vinh loc||79242,43690
+son thinh||79054,43864
+co phuc||79119,43806
+thi tran yen the||79102,43700
+thi tran na hang||79273,43628
+binh minh||79395,47189
+an phu||79192,46978
+thi tran phu my||79737,47038
+bat xat||78858,43570
+hat lot||78918,43973
+quang xuong||79384,44408
+nong cong||79347,44439
+quan son||79151,44251
+yen cat||79286,44427
+but son||79404,44370
+canh nang||79230,44225
+hau loc||79413,44353
+trieu son||79334,44381
+quan lao||79348,44336
+ha trung||79404,44324
+rung thong||79370,44382
+van ha||79355,44362
+da bac||79237,44068
+muong khen||79244,44146
+hang tram||79340,44211
+bo||79316,44129
+luong son||79313,44070
+ky son||79265,44065
+cao phong||79256,44119
+me||79399,44225
+thien ton||79431,44240
+yen thinh||79446,44280
+xuan truong||79537,44242
+yen dinh||79527,44268
+lam||79448,44231
+goi||79466,44229
+nam giang||79494,44229
+co le||79518,44232
+que||79409,44156
+vinh tru||79452,44162
+binh my||79447,44183
+thanh luu||79431,44188
+hung ha||79507,44153
+vu thu||79525,44199
+dong hung||79543,44163
+thanh pho ba ria||79769,47068
+thi tran tuan giao||78728,43856
+muong ang||78673,43877
+tien lang||79598,44113
+nui doi||79630,44106
+quang ha||79932,43897
+troi||79720,44022
+co to||79935,44040
+thanh mien||79513,44095
+nam sach||79538,44034
+gia loc||79528,44071
+tu ky||79557,44085
+thanh ha||79563,44062
+phu thai||79586,44043
+du||79362,43811
+huong son||79438,43894
+chua hang||79400,43845
+thanh thuy||79246,43979
+lam thao||79248,43936
+me linh||79367,43977
+vinh tuong||79309,43967
+hop hoa||79317,43920
+van giang||79425,44048
+yen my||79454,44066
+khoai chau||79438,44079
+luong bang||79461,44109
+an thi||79470,44086
+tran cao||79494,44112
+vuong||79477,44120
+lien quan||79328,44014
+phuc tho||79318,44001
+phung||79350,44005
+quoc oai||79345,44034
+thuong tin||79406,44071
+phu xuyen||79420,44107
+dai nghia||79374,44125
+soc son||79402,43955
+dong anh||79403,43990
+cau dien||79380,44020
+trau quy||79427,44026
+cau giay||79389,44022
+thanh xuan||79389,44033
+dong da||79397,44026
+hoan kiem||79403,44023
+hai batrung||79402,44028
+hung nguyen||79341,44719
+vu quang||79307,44803
+nghen||79383,44784
+dong le||79451,44950
+krong klang||79691,45297
+khe tre||79922,45448
+sia||79864,45330
+thanh khe||80053,45476
+cam le||80057,45492
+son tra||80065,45479
+lien chieu||80044,45476
+ngu hanh son||80070,45492
+prao||79902,45518
+kham duc||79943,45657
+nui thanh||80183,45661
+tay tra||80100,45736
+ly son||80311,45678
+dak glei||79927,45760
+sa thay||79943,45953
+dak ha||79978,45925
+dak rve||80069,45926
+mang den||80081,45900
+dak doa||80031,46073
+k bang||80166,46030
+kong chro||80146,46136
+ia pa||80126,46205
+a yun pa||80121,46243
+chu se||80022,46160
+chu prong||79968,46141
+chu ty||79916,46128
+ia kha||79957,46083
+phu hoa||79991,46043
+kon dong||80069,46061
+hai rieng||80249,46363
+ea sup||79968,46339
+ea drang||80058,46299
+krong nang||80096,46371
+quang phu||80021,46409
+ea kar||80125,46412
+krong kmar||80092,46499
+mdrak||80206,46430
+khanh vinh||80251,46561
+to hap||80264,46640
+cam lam||80322,46627
+ea tling||79971,46475
+dak mam||79962,46512
+loc thang||79954,46747
+dong nai||79824,46761
+da teh||79859,46781
+bac ai||80251,46687
+tan son||80218,46706
+phuoc dan||80258,46776
+khanh hai||80289,46758
+cho lau||80141,46863
+ma lam||80036,46905
+thuan nam||79966,46968
+phu quy||80259,47062
+tan phu||79843,46848
+vinh an||79732,46900
+thong nhat||79763,46939
+long khanh||79791,46946
+tan bien||79448,46771
+hoa thanh||79480,46844
+go dau||79518,46900
+duong minh chau||79509,46817
+tan hung||79350,46972
+vinh hung||79385,46956
+tan thanh||79458,47037
+dong thanh||79529,46956
+hau nghia||79555,46955
+my phuoc||79498,47073
+tan hoa||79642,47118
+thu muoi mot||79152,47318
+sa rai||79296,46962
+long ho||79448,47154
+duyen hai||79581,47311
+nang mau||79315,47278
+nga bay||79395,47261
+nga sau||79390,47230
+mot ngan||79342,47229
+cu lao dung||79486,47300
+huynh huu nghia||79392,47311
+u minh||79159,47373
+tran van thoi||79161,47468
+ngoc hien||79183,47586
+quan hai||79653,46984
+quan chin||79659,46971
+quan bon||79640,46991
+quan sau||79625,46997
+quan nam||79630,46995
+quan mot||79639,46988
+quan phu nhuan||79632,46984
+quan tan phu||79621,46987
+quan muoi mot||79623,46992
+quan muoi||79630,46991
+quan ba||79635,46989
+quan binh thanh||79638,46981
+hoang sa||81313,45304

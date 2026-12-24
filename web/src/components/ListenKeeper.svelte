@@ -17,7 +17,7 @@
   // Auto Listen: the bound tile stays through mode/target changes and calls elsewhere; when it is gone (or nothing is bound) bind the only listenable tile, else the first with a call, else wait.
   $effect(() => {
     if (!auto.on || listen.status === 'off') return;
-    const pick = autoPick(tiles.list, listen.slot);
+    const pick = autoPick(auto.only ? tiles.list.filter((m) => m.slot === auto.only) : tiles.list, listen.slot);
     if (pick !== listen.slot) bindTile(pick);
   });
   const key = $derived(heardKey(tiles.list, listen.slot));

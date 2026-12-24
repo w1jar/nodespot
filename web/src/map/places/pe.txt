@@ -1,0 +1,1198 @@
+28755,53107
+lima||28603,53370
+arequipa||30129,54619
+callao||28578,53374
+trujillo||28047,52262
+chiclayo||27822,51885
+iquitos||29652,51042
+huancayo||29110,53376
+piura||27602,51445
+chimbote||28173,52534
+cusco||30009,53792
+pucallpa||29291,52336
+tacna||30485,55089
+santiago de surco||28609,53397
+ica||28964,53948
+juliaca||30519,54359
+sullana||27587,51364
+chincha alta||28852,53759
+huanuco||28822,52772
+ayacucho||29382,53688
+cajamarca||28194,51995
+puno||30550,54458
+tumbes||27652,50991
+talara||27424,51273
+chosica||28692,53342
+huaraz||28465,52659
+cerro de pasco||28818,52980
+chulucanas||27733,51416
+san isidro||28597,53391
+huaral||28553,53215
+pisco||28832,53845
+catacaos||27588,51465
+paita||27468,51416
+abancay||29755,53823
+huacho||28443,53105
+moquegua||30296,54851
+ilo||30183,54977
+tingo maria||28890,52593
+jaen||28109,51588
+tarma||28975,53193
+barranca||28398,53004
+moyobamba||28619,51679
+lambayeque||27804,51866
+picsi||27842,51870
+chepen||27938,52012
+yurimaguas||28855,51642
+huancavelica||29174,53581
+sana||27894,51927
+tambopata||30735,53549
+juanjui||28687,51999
+puerto maldonado||30781,53527
+la union||27572,51503
+ferrenafe||27836,51848
+sicuani||30215,54005
+la oroya||28917,53221
+chocope||27994,52171
+nuevo imperial||28801,53664
+imperial||28791,53659
+tambo grande||27682,51370
+la rinconada||30709,54109
+pacasmayo||27897,52061
+tocache||28744,52282
+mollendo||29996,54800
+chaupimarca||28761,52907
+paramonga||28380,52980
+la peca||28213,51561
+chancay||28537,53236
+hualmay||28441,53102
+monsefu||27814,51914
+marcavelica||27582,51357
+san vicente de canete||28782,53664
+querecotillo||27598,51345
+guadalupe||27921,52019
+santa ana||29801,53604
+rioja||28565,51686
+laredo||28067,52255
+nazca||29184,54167
+yanacancha||28710,52860
+sechura||27549,51546
+moche||28053,52277
+santiago de cao||27989,52218
+huamachuco||28315,52173
+paijan||27972,52155
+jauja||29029,53294
+viru||28124,52346
+huaura||28445,53094
+bagua grande||28211,51602
+chachapoyas||28370,51734
+ayaviri||30392,54182
+huanta||29375,53623
+uchiza||28760,52358
+la breita||27532,51184
+andahuaylas||29615,53830
+mala||28714,53545
+zarumilla||27702,50974
+camana||29803,54684
+san pedro de lloc||27916,52069
+huarmey||28291,52811
+yunguyo||30810,54576
+chongoyape||27947,51849
+ilave||30648,54527
+san clemente||28847,53833
+pimentel||27796,51904
+satipo||29267,53146
+minas de marcona||29136,54276
+junin||28891,53119
+bellavista||28725,51965
+coishco||28162,52517
+chicama||28015,52186
+saposoa||28675,51931
+santa maria||28641,53360
+tabalosos||28699,51768
+san ramon||29067,53110
+celendin||28293,51912
+chota||28153,51823
+salinera colan||27481,51400
+puerto santa||28154,52507
+ascope||28026,52149
+contamana||29162,52043
+supe||28413,53017
+lamas||28741,51786
+eten||27816,51924
+motupe||27857,51712
+pativilca||28394,52990
+cajabamba||28319,52122
+bambamarca||28185,51861
+azangaro||30501,54189
+vice||27560,51507
+chilca||28684,53506
+atuncolla||30514,54412
+pueblo nuevo||27810,51591
+morropon||27786,51443
+zorritos||27589,51023
+oxapampa||29055,52955
+puerto supe||28405,53018
+concepcion||29079,53335
+villa tupac amaru||28847,53846
+caras||28386,52524
+soritor||28582,51709
+santa rosa||27826,51882
+puquio||29407,54129
+santiago||28969,53981
+otuzco||28171,52201
+salaverry||28062,52291
+chupaca||29088,53377
+reque||27828,51912
+olmos||27849,51665
+ilabaya||30413,54915
+sisa||28696,51840
+las lomas||27709,51294
+el alto||27440,51187
+quiruvilca||28278,52220
+lagunas||28979,51454
+calca||30014,53738
+carhuamayo||28880,53051
+aguas verdes||27710,50968
+mancora||27487,51142
+subtanjalla||28956,53934
+yauya||28528,52506
+campoverde||29220,52363
+san luis||28613,53380
+cocachacra||30067,54819
+san jeronimo||29088,53345
+pacanga||27917,51996
+huancabamba||27930,51457
+la huaca||27511,51366
+san miguel||29450,53646
+pilcomay||29097,53371
+putina||30713,54352
+chazuta||28851,51829
+san antonio del estrecho||29814,50681
+buenos aires||27788,51463
+san ignacio||28055,51431
+morococha||28850,53244
+los aquijes||28975,53956
+hacienda huancane||30310,54452
+pacocha||30182,54981
+urubamba||29968,53729
+mochumi||27816,51822
+villa rica||29092,53001
+san jose||27826,51876
+coracora||29505,54225
+talavera||29603,53829
+juli||30708,54566
+cajaruro||28215,51596
+jepelacio||28625,51702
+torata||30321,54815
+tucume||27817,51811
+san juan bautista||28962,53931
+ambo||28832,52829
+perene||29104,53059
+sicaya||29088,53367
+mazamari||29297,53167
+acolla||29015,53282
+santiago de chuco||28285,52269
+huicungo||28673,52038
+picota||28797,51927
+morrope||27775,51819
+pangoa||29722,53391
+quilmana||28783,53628
+punta de bombon||30058,54843
+oyotun||27972,51906
+oyon||28675,52981
+vegueta||28432,53081
+sayan||28557,53112
+jayanca||27827,51779
+macusani||30435,53952
+san agustin||29096,53350
+lluta||29996,54508
+yanahuanca||28750,52938
+bernal||27569,51516
+palpa||29115,54081
+anta||29959,53777
+huayucachi||29102,53396
+asentamiento humano nicolas de pierola||28693,53340
+san pedro de cajas||28927,53145
+san bartolo||28671,53467
+yura||30089,54576
+orcopampa||29905,54292
+pampas||29204,53470
+caleta de carquin||28437,53101
+ramon castilla||30567,51185
+papayal||27573,51134
+urcos||30105,53838
+salitral||27589,51351
+desaguadero||30822,54667
+san miguel de cauri||28716,52831
+ayabaca||27857,51290
+yungay||28405,52549
+huasahuasi||28987,53150
+tinyahuarco||28812,53009
+carhuaz||28432,52590
+tambo||29465,54157
+urb santo domingo||28602,53323
+ricardo palma||28707,53335
+lampa||30454,54316
+llongasora||30195,54399
+rio grande||29111,54076
+huarancante||30150,54436
+ayna||29468,53543
+llata||28671,52628
+chivay||30111,54399
+matucana||28778,53315
+pomabamba||28481,52463
+mosoc cancha||30253,54010
+acari||29274,54337
+huarichancara||30261,54399
+paucartambo||28941,53010
+vizcachane||30222,54448
+iberia||30671,53174
+saquena||29579,51298
+jatun orcochiri||30182,54431
+pucara||30150,54498
+santa lucia||30387,54416
+cascas||28106,52085
+huayna alcalde||30251,54005
+nunoa||30379,54065
+jayune||30194,54377
+chuquitira||30543,54877
+orcotuna||29081,53349
+santo tomas||29977,54056
+pujocucho||30458,54839
+ccaquiracunca||30153,54007
+callanca||30239,53980
+oropesa||30063,53812
+independencia||28598,53355
+layo||30235,54070
+conchopata||30223,54063
+langui||30202,54052
+cahuanuyo||30149,54026
+yanaoca||30158,53991
+chignayhua||30154,53999
+ccolo||30141,54361
+pampamarca||30150,53970
+checca||30168,54064
+mosoc llacta||30146,53963
+tungasuca||30145,53975
+marangani||30231,54030
+cullcuyre||30186,53955
+jayobamba||30184,53955
+lima pampa||30184,53954
+ccuntuma||30163,53964
+queromarca||30171,53981
+san pablo||30190,53986
+qquea||30171,53944
+combapata||30158,53957
+tinta||30165,53970
+checacupe||30152,53936
+candarave||30486,54871
+quilahuani||30484,54885
+tarata||30546,54931
+taquile||30644,54436
+pisac||30043,53763
+ollantaytambo||29927,53716
+totoral||30454,54911
+chipispaya||30495,54938
+paracas||28815,53890
+calana||30504,55067
+salvacion||30176,53596
+yuracyacu||28548,51651
+yungar||28446,52617
+yorongos||28571,51709
+yanas||28681,52711
+yanama||28477,52520
+yanac||28370,52403
+yambrasbamba||28361,51600
+yamango||27847,51440
+vista alegre||28528,51712
+uticyacu||28111,51847
+usquil||28218,52178
+ucuncha||28366,51987
+uco||28631,52563
+tunal||27868,51449
+trompeteros||29150,51060
+trinidad||28046,52047
+tres unidos||28825,51895
+tournavista||29248,52491
+totora||28480,51807
+tocmoche||27955,51785
+tingo||28358,51774
+tinco||28422,52586
+ticapampa||28486,52721
+tembladera||28014,52024
+tayabamba||28529,52307
+taurija||28494,52316
+tauca||28319,52365
+tarica||28451,52621
+tarapoto||28787,51810
+tantamayo||28688,52620
+tamarindo||27507,51356
+tamanco||29356,51628
+tacabamba||28162,51777
+tabaconas||27977,51478
+suyo||27777,51255
+sucre||28375,52496
+succha||28431,52745
+sorochuco||28263,51924
+sondorillo||27936,51485
+sondor||27943,51478
+soloco||28404,51743
+sojo||27551,51363
+socota||28130,51754
+sitabamba||28407,52239
+sinsicap||28120,52183
+singa||28663,52619
+sinchao||27593,51507
+simbal||28107,52223
+sillapata||28674,52724
+sihuas||28440,52389
+shupluy||28418,52572
+shunqui||28670,52717
+shucushuyacu||28931,51674
+shirac||28319,52047
+shilla||28438,52575
+shapaja||28816,51832
+shamboyacu||28852,51956
+sexi||28041,51827
+sayapullo||28204,52117
+sauce||28829,51863
+sartimbamba||28405,52145
+sapillica||27783,51329
+sapalache||27935,51433
+santo domingo||27813,51398
+santa isabel||29301,51605
+santa elena||29421,51679
+santa cruz||28944,51544
+santa||28163,52507
+san rafael||28757,51958
+san marcos||28568,52658
+san lorenzo||28722,51340
+san juan||28194,52033
+san jacinto||27534,51347
+san gregorio||28028,51963
+san felipe||27969,51605
+san carlos||28352,51660
+san bernardino||28102,52001
+san benito||28074,52071
+san antonio||28792,51772
+samanco||28196,52584
+salpo||28162,52229
+sallique||27969,51573
+guadalupito||28160,52496
+salas||27888,51746
+sacanche||28690,51969
+roque||28667,51781
+rondos||28698,52787
+requena||29486,51408
+recuay||28484,52714
+ranrahirca||28411,52559
+quivilla||28688,52679
+quinuabamba||28509,52435
+quinjalca||28423,51695
+quillo||28322,52603
+quiches||28475,52340
+querocoto||28046,51770
+querocotillo||28045,51746
+punos||28643,52650
+punchao||28661,52640
+puerto rico||28772,51947
+puerto inca||29176,52616
+puerto galilea||28400,51128
+puerto casma||28227,52641
+chao||28145,52382
+pucacaca||28794,51908
+posic||28566,51674
+poroto||28120,52233
+pomalca||27840,51884
+pomahuaca||27993,51650
+piscoyacu||28676,51944
+pira||28412,52670
+pilluana||28808,51887
+pelejo||28940,51730
+pebas||30040,50925
+paucas||28639,52553
+paltashaco||27810,51418
+parinari||29324,51270
+pantoja||29120,50269
+panao||28891,52763
+pamparomas||28339,52531
+pampa hermosa||29083,52005
+pallasca||28329,52300
+paimas||27793,51287
+pacora||27823,51790
+paclas||28340,51687
+pachas||28675,52709
+paccha||28217,51809
+pacaipampa||27870,51389
+oxamarca||28315,51959
+orellana||29120,51921
+omia||28502,51801
+olto||28345,51698
+olleros||28477,52689
+obas||28704,52734
+nueva arica||27960,51914
+niepos||28020,51929
+nepena||28234,52559
+negritos||27415,51294
+navarro||28958,51763
+nauta||29569,51261
+nanchoc||27988,51938
+namora||28241,52005
+namballe||28031,51392
+moro||28283,52549
+montevideo||28388,51842
+montero||27825,51288
+mollepata||28347,52286
+mocupe||27884,51946
+miraflores||28661,52649
+miracosta||27977,51783
+milpuc||28490,51808
+mendoza||28477,51780
+matapalo||27723,51024
+masisea||29360,52399
+marcara district||28443,52601
+marcabal||28324,52145
+mancos||28413,52564
+malvas||28421,52768
+maino||28367,51764
+magdalena||28148,52019
+mache||28185,52239
+macate||28310,52445
+luya||28349,51716
+lucmapampa||28306,51935
+lucma||28495,52487
+los organos||27465,51162
+lonya grande||28216,51696
+lonya chico||28345,51734
+longuita||28342,51785
+longotea||28356,51968
+lobitos||27421,51239
+lluchubamba||28341,52095
+llapa||28106,51945
+llama||28528,52478
+llacanora||28213,52005
+licupis||27988,51788
+levanto||28361,51756
+las palmas||28887,52618
+la pampa||28361,52412
+lamud||28346,51708
+la merced||28440,52717
+lajas||28130,51828
+la jalca||28385,51806
+la grama||28296,52080
+la esperanza||28043,52251
+la cuesta||28134,52206
+lacabamba||28361,52304
+la arena||27574,51484
+juan guerra||28797,51833
+jilili||27834,51274
+jeberos||28810,51470
+jangas||28451,52624
+jamalca||28261,51633
+iparia||29296,52595
+inguilpata||28345,51737
+incahuasi||27968,51736
+inahuaya||29088,51991
+huaylillas||28516,52282
+huata||28372,52515
+huarmaca||27911,51549
+huaripampa||28380,52496
+huari||28546,52604
+huaranchal||28208,52141
+huandoval||28338,52323
+huanchay||28380,52717
+huanchaco||28023,52253
+huancas||28371,51718
+huambos||28065,51800
+huallanca||28628,52763
+hualgayoc||28162,51884
+huacrachuco||28588,52412
+huachis||28579,52628
+huacchis||28670,52567
+huacaybamba||28624,52521
+huacaschuque||28333,52314
+huacapampa||28296,51931
+huacachi||28628,52599
+honoria||29247,52445
+habana||28586,51693
+guzmango||28083,52057
+granada||28437,51697
+frias||27792,51371
+la florida||28022,51913
+encanada||28236,51973
+el prado||28056,51959
+el porvenir||28056,52253
+el parco district||28201,51565
+dos pueblos||27565,51516
+cutervo||28097,51772
+curgos||28349,52190
+cumba||28149,51651
+la caleta culebras||28271,52778
+cujillo||28185,51702
+cuispes||28352,51646
+corongo||28356,52393
+coris||28403,52745
+concordia||29227,51270
+conchucos||28375,52304
+colcamar||28341,51754
+colcabamba||28384,52675
+colasay||28037,51663
+cochabamba||28372,52649
+cocabamba||28329,51837
+churuja||28346,51674
+churubamba||28852,52743
+chuquis||28693,52701
+chuquibamba||28374,51931
+chumuch||28273,51837
+chugur||28125,51856
+chugay||28370,52168
+choros||28141,51642
+chisquilla||28407,51637
+chirinos||28084,51476
+chiriaco||28253,51435
+chingas||28614,52544
+chillia||28477,52258
+chilete||28097,52015
+chiguirip||28130,51786
+chetilla||28148,51991
+chavinillo||28720,52752
+charat||28208,52183
+chalaco||27835,51401
+chaglla||28916,52748
+chacas||28505,52576
+cauday||28310,52113
+catache||28046,51858
+catac||28491,52736
+caspisapa||28773,51937
+casma||28250,52644
+cascapara||28412,52574
+casa grande||28004,52158
+carabamba||28162,52262
+canchaque||27889,51495
+cancas||27516,51097
+canaveral||27597,51096
+canaris||27982,51683
+calzada||28593,51679
+caleta cruz||27613,51011
+cajamarquilla||28403,52689
+cahuac||28714,52750
+cachachi||28255,52075
+cabana||28324,52342
+caballococha||30412,51086
+breu||29801,52646
+bretana||29366,51465
+bolognesi||28315,52328
+barranquita||28884,51744
+bambas||28333,52398
+balsas||28329,51903
+bagua||28185,51567
+aucayacu||28857,52491
+aricapampa||28412,52175
+arenal||27492,51358
+arancay||28681,52559
+aramango||28212,51507
+angasmarca||28315,52267
+amotape||27496,51358
+amashca||28432,52578
+aija||28442,52730
+agua blanca||28695,51872
+agallpampa||28181,52225
+aczo||28614,52553
+acopampa||28440,52594
+acomayo||28869,52736
+aco||28366,52379
+puerto callao||29285,52330
+nueva requena||29205,52317
+la coipa||28093,51512
+la sacilia||28131,51656
+alianza cristiana||28768,50966
+utco||28319,51926
+las pirias||28096,51566
+zapatero||28752,51818
+cunumbuqui||28756,51813
+utcurarca||28809,51855
+manuel antonio mesones muro||27851,51850
+zurite||29929,53772
+zepita||30806,54648
+yunga||30366,54561
+yucay||29977,53734
+yauyos||28912,53489
+yaurisque||30022,53833
+yauli||29035,53277
+yauca||29298,54406
+yarabamba||30145,54662
+yanque||30095,54402
+yangas||28654,53271
+yanaquihua||29756,54438
+yanahuaya||30778,54005
+yanaca||29683,53991
+vitis||28943,53422
+vitarte||28630,53367
+vischongo||29446,53811
+viraco||29854,54404
+vinchos||29346,53711
+vinac||28950,53623
+vilque chico||30644,54277
+vilque||30486,54436
+vilcanchos||29297,53817
+vilcabamba||29826,53950
+vilca||29116,53495
+vilavila||30372,54269
+ventanilla||28578,53323
+velinga||29716,54294
+velille||30032,54074
+usicayos||30565,53964
+uripa||29534,53794
+urasqui||29675,54512
+upahuacho||29611,54187
+unon||29881,54425
+umachiri||30346,54174
+uchumayo||30091,54626
+ubinas||30315,54619
+tuti||30125,54369
+turpo||29591,53867
+turpay||29827,53991
+tupe||28942,53569
+totos||29299,53804
+toro||29742,54291
+toraya||29640,53943
+tomepampa||29769,54265
+tomay kichwa||28830,52814
+tomas||28960,53426
+tocota||29419,54405
+tibillo||29119,53955
+tisco||30153,54315
+tirapata||30444,54201
+tiquillaca||30500,54450
+tintay||29671,53916
+ticrapo||29051,53742
+ticllos||28558,52864
+ticllas||29352,53680
+ticaco||30543,54923
+tiabaya||30114,54634
+taurisma||29764,54265
+tauripampa||28856,53524
+tauria||29658,54318
+tarucani||30259,54556
+tarucachi||30548,54946
+taraco||30565,54301
+tapo||29010,53185
+tapay||30017,54382
+tapairihua||29683,53968
+tapacocha||28449,52797
+tanta||28884,53391
+tamburco||29758,53819
+tambo quemado||29255,54138
+tambobamba||29952,53913
+tambillo||29414,53697
+susapaya||30519,54896
+surcubamba||29255,53396
+surco||28767,53325
+sunampe||28843,53764
+sumbilca||28661,53190
+suitucancha||28907,53298
+soraya||29635,53975
+soras||29554,53961
+socos||29364,53704
+socabaya||30131,54639
+sitajara||30519,54902
+sincos||29059,53327
+sina||30755,54071
+sibayo||30150,54355
+sepahua||29710,53116
+saylla||30042,53803
+saurama||29511,53841
+sarhua||29356,53835
+sapallanga||29116,53401
+santa teresa||29836,53680
+santa eulalia||28705,53330
+san salvador||30063,53783
+san pedro||29417,54148
+san mateo||28805,53290
+san juan de marcona||29122,54320
+sangallaya||28815,53405
+san francisco||29495,53529
+sandia||30713,53995
+san buenaventura||28705,53213
+sanayca||29629,53987
+samegua||30306,54845
+sama grande||30418,55024
+salcabamba||29227,53415
+sacsamarca||29358,53913
+sabandia||30139,54638
+rosaspata||30685,54277
+ranracancha||29554,53795
+quito arma||29074,53795
+quiquijana||30128,53877
+quinua||29406,53657
+quinota||29962,54016
+quinocay||28824,53462
+quinistaquillas||30310,54721
+quince mil||30346,53708
+quillabamba||29807,53604
+quilcata||29596,54286
+quilca||29879,54710
+quicacha||29500,54395
+quiaca||30736,54052
+queropalca||28666,52843
+querobamba||29489,53932
+quequena||30152,54665
+quellouno||29845,53539
+quehue||30151,54037
+quebrada honda||29935,53576
+pusi||30574,54340
+puquina||30227,54684
+punta hermosa||28662,53453
+pullo||29495,54277
+puyca||29808,54232
+puerto ocopa||29359,53116
+pucyura||29969,53779
+pucusana||28667,53495
+pozuzo||29019,52811
+potoni||30532,54038
+poroy||29988,53784
+pomata||30750,54580
+pomacocha||29559,53952
+pomacanchi||30120,53936
+pomacancha||28993,53284
+pocsi||30170,54653
+pocollay||30496,55082
+pocohuanca||29699,53990
+pitumarca||30164,53920
+pirca||28707,53141
+pilpichaca||29167,53736
+pillpinto||30067,53915
+pillcopata||30231,53662
+pilcuyo||30676,54532
+pilchaca||29139,53472
+pichirhua||29702,53888
+pichigua||30162,54124
+pichari||29495,53500
+phara||30649,53972
+pazos||29139,53434
+pausa||29626,54296
+paucarcolla||30542,54426
+paucarbamba||29292,53514
+paucar||28766,52897
+pataypampa||29813,53978
+patambuco||30661,54031
+paruro||30042,53860
+parco||29015,53301
+paratia||30389,54345
+pancan||29032,53287
+pampas chico||28501,52825
+pampacolca||29841,54421
+pampachiri||29571,53982
+pampa cangallo||29390,53802
+palpacachi||29860,53891
+pallanchacra||28823,52909
+palcamayo||28952,53158
+palca||30567,55019
+paico||29543,53939
+pacucha||29627,53816
+pacobamba||29698,53818
+pachaconas||29715,53992
+paccho||28630,53062
+paccaritambo||30013,53859
+pacaycasa||29385,53659
+pacaraos||28709,53127
+pacapausa||29620,54201
+paca||29023,53277
+oyolo||29671,54267
+otoca||29250,54067
+orurillo||30413,54137
+ongoy||29536,53758
+ondores||28848,53099
+omate||30282,54701
+omas||28810,53505
+omacha||30072,53949
+ollachea||30421,53876
+ocuviri||30303,54247
+ocucaje||28981,54028
+ocros||29468,53754
+ocoyo||29161,53930
+ocoruro||30242,54230
+ocongate||30171,53821
+ocona||29692,54629
+ocobamba||29566,53780
+ocana||29218,54038
+ninacaca||28856,53032
+nicasio||30486,54282
+muquiyauyo||29040,53305
+muqui||29046,53311
+mungui||29748,54268
+munani||30569,54148
+mosca||28808,52889
+morcolla||29480,53960
+mollepampa||29056,53728
+mollebamba||29747,54049
+molinos||29043,53283
+moho||30694,54316
+mazo cruz||30630,54721
+mayocc||29333,53581
+matalaque||30329,54643
+mariposa||29236,53188
+mariatana||28796,53429
+margos||28744,52794
+marco||29010,53285
+marcas||29338,53609
+marcapomacocha||28795,53190
+marcapata||30285,53811
+marcabamba||29627,54258
+marca||28479,52817
+maray||28657,53056
+maras||29956,53738
+maranura||29815,53632
+mara||29970,53953
+mangas||28583,52898
+manazo||30463,54446
+mamara||29837,53994
+madrigal||30053,54390
+madean||28951,53627
+macari||30305,54149
+macachacra||29389,53638
+maca||30064,54400
+luricocha||29370,53600
+lucre||29659,53914
+lucanas||29375,54100
+locumba||30344,54972
+locroja||29324,53552
+llusco||29968,54023
+lloque||30352,54600
+llocllapampa||28993,53306
+llipata||29109,54090
+llipa||28554,52900
+llauta||29190,54005
+llalli||30310,54196
+llacllin||28440,52811
+llaclla||28571,52876
+livitaca||30087,54015
+lircay||29245,53642
+lincha||28982,53585
+limbani||30642,53970
+limatambo||29877,53779
+leticia||28957,53182
+la tinguina||28972,53938
+las yaras||30399,55045
+lari||30064,54394
+lares||29988,53672
+laraqueri||30542,54542
+laraos||28948,53456
+laramate||29204,54000
+lanlacuni bajo||30440,53780
+lampian||28656,53142
+la molina||28625,53382
+lambrama||29787,53890
+lamay||30021,53746
+lahuaytambo||28778,53386
+la esmeralda||29278,53538
+la curva||30050,54836
+lachaqui||28716,53231
+la capilla||30228,54723
+kishuara||29690,53841
+julcan||29046,53290
+julcamarca||29322,53646
+jivia||28700,52799
+jarpa||29037,53391
+jucul||28682,53060
+izcuchaca||29162,53495
+iray||29826,54462
+iquipi||29686,54486
+ingenio||29093,53327
+incuyo||29560,54287
+inchupalla||30644,54215
+inapari||30671,53060
+ihuari||28625,53128
+ichupampa||30087,54402
+ichuna||30398,54547
+humay||28917,53847
+umamarca||29565,53943
+huayrapata||30741,54301
+huayllay||28788,53076
+huayllapampa||28463,52806
+huayllahuara||29120,53472
+huayllabamba||29982,53739
+huayana||29553,53942
+huayacundo arma||29082,53796
+huasta||28567,52827
+huaros||28729,53189
+huarocondo||29943,53760
+huaro||30101,53839
+huaribamba||29181,53434
+huariaca||28836,52917
+huaquirca||29753,54023
+huanza||28749,53261
+huanuara||30466,54884
+huanoquite||29995,53837
+huanipaca||29741,53785
+huangascar||28936,53614
+huancaya||28945,53416
+huancarqui||29869,54531
+huancaray||29576,53859
+huancarama||29698,53827
+huancapi||29426,53859
+huancano||28995,53814
+huampara||28838,53457
+huambo||29970,54426
+huambalpa||29464,53857
+huamatambo||28977,53676
+huamantanga||28681,53216
+huamanquiquia||29369,53851
+huamanguilla||29395,53646
+huamali||29049,53303
+huacrapuquio||29106,53410
+huachos||29023,53700
+huachocolpa||29182,53650
+huacar||28823,52837
+huacana||29476,53978
+hongos||28954,53589
+haquira||29947,53989
+goyllarisquizga||28775,52926
+gorgor||28602,52957
+estique||30550,54951
+el tambo||29106,53377
+progreso||29869,53949
+el ingenio||29150,54113
+el descanso||30193,54081
+el carmen||28873,53784
+el cardo||29798,54678
+cuyocuyo||30684,54063
+cusipata||30139,53902
+curibaya||30463,54904
+curahuasi||29806,53799
+cupi||30313,54188
+cullhuas||29120,53424
+cuenca||29157,53481
+cuchumbaya||30366,54721
+cruz blanca||28447,53102
+crucero||30556,54028
+coyllurqui||29880,53881
+coya||30028,53753
+cotaruse||29665,54047
+cotaparaco||28444,52792
+cotahuasi||29753,54276
+cotabambas||29901,53856
+corpanqui||28556,52872
+corire||29869,54568
+corculla||29667,54291
+corani||30387,53891
+coporaque||30098,54396
+copa||28589,52902
+conima||30713,54340
+congas||28488,52887
+condoroma||30255,54284
+concho||29008,53280
+conchamarca||28829,52803
+comas||29144,53278
+colta||29640,54262
+colquepata||30092,53744
+colquemarca||29988,54009
+colpas||28774,52868
+colonia||28919,53538
+colcha||30055,53886
+colca||29435,53847
+cojata||30731,54220
+cochas||29139,53261
+cocharcas||29517,53817
+cocas||29065,53719
+coayllo||28759,53567
+coata||30569,54378
+coasa||30565,53928
+coalaque||30272,54692
+circa||29758,53892
+cieneguilla||28662,53396
+chuschi||29347,53810
+churcampa||29333,53557
+chuquibambilla||29804,53957
+chupamarca||29000,53652
+chupa||30560,54244
+chungui||29550,53705
+chumpi||29509,54244
+chucatamani||30522,54933
+chontabamba||29032,52957
+chojata||30352,54619
+chocos||28927,53618
+choco||29964,54381
+chipao||29479,54033
+chincho||29343,53633
+chincheros||29522,53790
+chinchero||29987,53754
+chinchaypujio||29935,53822
+chincha baja||28844,53773
+chilcas||29470,53691
+chiguata||30167,54619
+chicla||28814,53275
+chichas||29745,54373
+chicche||29088,53443
+chiara||29537,53890
+chavina||29491,54210
+chasquitambo||28444,52877
+charcana||29702,54284
+characato||30144,54638
+chapimarca||29704,53921
+changuillo||29105,54119
+chambara||29060,53363
+chamaca||30044,54017
+challhuahuacho||29931,53962
+challabamba||30096,53701
+chalhuanca||29658,54014
+chalcos||29513,53885
+chala||29376,54465
+chaclacayo||28676,53353
+chaccrampa||29553,53917
+chacapampa||29097,53457
+chacapalpa||28957,53282
+ccorca||29983,53809
+ccapi||29978,53886
+cayna||28781,52869
+cayarani||29994,54121
+cayara||29448,53869
+cauri||28715,52832
+ccatca||30122,53815
+catahuasi||28919,53585
+castrovirreyna||29079,53719
+carumas||30356,54740
+carmen alto||29382,53694
+carhuanca||29503,53854
+carapo||29358,53882
+carania||28925,53456
+carampoma||28746,53262
+caracoto||30528,54378
+carac||28672,53129
+carabayllo||28601,53316
+capaya||29634,53962
+capacmarca||30001,53930
+capachica||30606,54398
+canta||28716,53207
+canis||28564,52888
+cangallo||29404,53822
+canchayllo||28968,53303
+canaria||29471,53906
+caminaca||30537,54306
+camilaca||30451,54871
+callanmarca||29269,53604
+callalli||30154,54361
+callahuanca||28718,53309
+calapuja||30495,54306
+calango||28738,53508
+calacoa||30361,54721
+cajacay||28489,52836
+caja||29315,53609
+cairani||30455,54876
+caicay||30083,53812
+cahuacho||29589,54361
+cacra||28949,53589
+cachora||29775,53789
+cachimayo||29980,53778
+cabanilla||30458,54393
+cabanaconde||30006,54394
+banos||28685,52814
+ayrampuni||30588,54229
+ayo||29924,54411
+aucallama||28561,53232
+atiquipa||29343,54444
+atico||29549,54564
+ataura||29045,53302
+asquipata||29469,53944
+asillo||30458,54153
+asia||28731,53581
+arma||29019,53676
+arapa||30523,54253
+arahuay||28703,53251
+aquia||28571,52813
+apongo||29463,53932
+aplao||29863,54525
+apata||29068,53317
+antauta||30454,54043
+antaparco||29330,53663
+antabamba||29757,54031
+aniso||29641,54160
+andaray||29761,54445
+andarapa||29621,53793
+andamarca||29455,54039
+andajes||28636,53016
+andahuaylillas||30089,53834
+anchonga||29250,53609
+ancahuasi||29914,53769
+ananea||30681,54129
+ambar||28537,52999
+alis||28948,53437
+el algarrobal||30203,54974
+alca||29788,54254
+ajoyani||30500,53957
+ayrihuanca||29830,53958
+ahuac||29069,53377
+acos||30073,53914
+acoria||29199,53533
+acocro||29432,53705
+acobambilla||29060,53543
+acobamba||29287,53604
+accocunca||30207,54149
+achoma||30083,54405
+achaya||30514,54292
+achanizo||29454,54447
+accomarca||29471,53871
+accha||30048,53921
+acas||28520,52921
+taray||30037,53764
+huayllati||29866,53908
+sabaino||29737,54017
+ayahuay||29704,53988
+huayllo||29648,53966
+caraybamba||29677,54036
+curpahuasi||29814,53946
+aucara||29451,54009
+caujul||28617,53019
+bajo pichanaqui||29202,53054
+huaccana||29531,53753
+echarate||29829,53567
+genaro herrera||29537,51365
+coviriali||29270,53157
+kelluyo||30762,54713
+providencia||28267,51753
+chalamarca||28203,51807
+choropampa||28236,51792
+collonce||28274,51748
+santa catalina||28316,51701
+duraznopampa||28387,51835
+matacoto||28403,52561
+carhuac||28419,52584
+cheto||28417,51741
+daguas||28405,51733
+longar||28460,51777
+cochamal||28449,51783
+parcoy||28478,52239
+urpay||28503,52327
+ullulluco||28493,52357
+challas||28522,52353
+huancaspata||28528,52358
+naranjos||28473,51598
+bajo naranjillo||28505,51618
+nueva cajamarca||28526,51653
+saramiriza||28496,51270
+nuevo progreso||28799,52356
+huabal||28077,51563
+yuyapichis||29173,52687
+jacas grande||28684,52662
+cayhuayna||28820,52780
+huancapallac||28774,52762
+el rosario||28979,53297
+masma chicche||29062,53297
+sausa||29032,53299
+huertas||29035,53292
+mucllo||29141,53249
+masma||29048,53297
+matahuasi||29071,53327
+hualhuas||29097,53350
+sano||29095,53346
+quilcas||29095,53340
+quichuay||29087,53327
+rapayan||28678,52567
+anra||28632,52576
+san pedro de cachora||29755,53823
+ledoy||28708,51985
+pajarillo||28696,52001
+shatoja||28689,51817
+indiana||29708,50973
+bolivar||28416,51992

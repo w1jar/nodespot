@@ -1,0 +1,139 @@
+58659,41287
+cairo||58680,41237
+alexandria||58310,40870
+giza||58669,41254
+port said||58973,40849
+suez||59035,41266
+al mahallah al kubra||58657,40945
+luxor||59067,42609
+asyut||58662,42149
+al mansurah||58717,40923
+tanda||58612,41004
+al fayyum||58567,41478
+zagazig||58751,41068
+ismailia||58965,41063
+kafr ad dawwar||58369,40892
+aswan||59139,43102
+qina||59091,42466
+halwan||58695,41308
+damanhur||58463,40924
+al minya||58544,41864
+idku||58416,40835
+sohag||58804,42344
+new cairo||58742,41248
+bani suwayf||58638,41553
+shibin al kawm||58614,41080
+banha||58662,41110
+talkha||58716,40918
+kafr ash shaykh||58594,40899
+mallawi||58567,41977
+dikirnis||58776,40906
+idfu||59133,42830
+bilbays||58767,41122
+arish||59388,40892
+jirja||58859,42412
+al hawamidiyah||58681,41290
+bilqas||58711,40866
+disuq||58513,40892
+abu kabir||58798,41024
+qalyub||58668,41200
+akhmim||58818,42342
+al matariyah||58898,40876
+hurghada||59392,42126
+zefta||58679,41028
+tahta||58751,42278
+samalut||58531,41794
+bush||58646,41530
+hawsh isa||58414,40963
+munuf||58592,41108
+ashmun||58605,41162
+manfalut||58603,42108
+damietta||58837,40800
+kafr az zayyat||58561,40992
+abu tij||58700,42192
+isna||59043,42734
+abnub||58653,42122
+al qusiyah||58560,42068
+al jammaliyah||58851,40877
+dayrut||58558,42032
+al kharijah||58485,42685
+toukh||58667,41143
+al manzalah||58871,40884
+rosetta||58449,40805
+awsim||58649,41218
+al fashn||58583,41632
+fuwwah||58486,40869
+faqus||58832,41023
+al khankah||58713,41190
+mersa matruh||57566,40821
+al qurayn||58815,41059
+abu qurqas||58566,41915
+al manshah||58834,42369
+kousa||59101,42542
+kawm umbu||59152,42984
+faraskur||58810,40828
+bani mazar||58556,41734
+minyat an nasr||58790,40894
+shibin al qanatir||58700,41157
+al qanatir al khayriyah||58649,41195
+basyun||58559,40955
+samannud||58678,40948
+shirbin||58757,40871
+dishna||59021,42478
+farshut||58934,42499
+diyarb najm||58733,41015
+at tall al kabir||58829,41083
+tala||58595,41039
+ibshaway||58522,41462
+al balyana||58890,42443
+ash shuhada||58583,41066
+sidi salim||58552,40847
+juhaynah||58749,42308
+tamiyah||58600,41425
+mashtul as suq||58716,41142
+al hamul||58652,40834
+ain sukhna||58977,41386
+itsa||58553,41501
+matay||58550,41761
+al badari||58727,42208
+hihya||58774,41041
+al qanayat||58739,41058
+quwaysina||58655,41076
+madinat sittah uktubar||58625,41316
+abu al matamir||58382,40964
+naja hammadi||58956,42501
+dayr mawas||58569,42005
+ad dilinjat||58482,40991
+az zarqa||58788,40867
+as saff||58689,41397
+izbat al burj||58845,40770
+al wasitah||58668,41469
+sumusta as sultani||58569,41603
+kawm hamadah||58528,41012
+al bajur||58621,41119
+kafr saqr||58785,41002
+al ayyat||58683,41379
+aja||58692,40954
+al ibrahimiyah||58767,41026
+safaga||59427,42284
+ras gharib||59188,41780
+al qusayr||59521,42484
+qutur||58599,40944
+al bawiti||58018,41783
+el gouna||59355,42083
+el tor||59340,41817
+sharm el sheikh||59536,41919
+marsa alam||59692,42805
+dahab||59582,41741
+al alamayn||58043,40990
+siwa oasis||57089,41512
+qasr al farafirah||57769,42188
+nuwaybi a||59629,41562
+abu simbel||58782,43629
+st catherine||59430,41716
+makadi bay||59417,42209
+munshat ali agha||58528,40884
+rafah||59511,40844
+ash shaykh zuwayd||59475,40865
+bir al abd||59169,40929
+beheira||58429,41092

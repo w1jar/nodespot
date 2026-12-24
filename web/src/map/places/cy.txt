@@ -1,0 +1,92 @@
+59256,39611
+nicosia||59268,39550
+limassol||59177,39717
+larnaca||59340,39636
+strovolos||59259,39559
+famagusta||59428,39567
+paphos||59007,39685
+kyrenia||59255,39495
+protaras||59461,39606
+pergamos||59363,39596
+morfou||59165,39542
+aradippou||59330,39627
+paralimni||59439,39596
+geroskipou||59013,39691
+lefka||59125,39572
+geri||59283,39574
+ypsonas||59156,39715
+dali||59284,39602
+xylofagou||59402,39617
+tseri||59257,39585
+livadia||59341,39625
+dhromolaxia||59330,39652
+rizokarpaso||59550,39407
+lapithos||59215,39495
+deryneia||59434,39588
+emba||59007,39675
+trikomo||59414,39513
+sotira||59129,39707
+athienou||59317,39589
+avgorou||59400,39598
+liopetri||59415,39607
+kolossi||59148,39722
+pano polemidia||59165,39709
+chlorakas||59002,39678
+xylotymbou||59373,39604
+frenaros||59423,39596
+voroklini||59349,39616
+kiti||59326,39661
+kokkinotrimithia||59222,39558
+lefkonoiko||59370,39522
+mouttagiaka||59195,39704
+ayia napa||59445,39616
+akaki||59202,39565
+lythrodontas||59249,39626
+astromeritis||59177,39562
+pegeia||58995,39649
+lympia||59295,39610
+konia||59016,39683
+agios tychon||59205,39703
+peristerona||59188,39566
+achna||59384,39591
+kissonerga||59000,39670
+pano deftera||59241,39583
+polis||59007,39598
+kornos||59277,39636
+perivolia||59329,39668
+acheritou||59406,39576
+kato deftera||59243,39581
+mesogi||59016,39672
+psimolofou||59240,39589
+ergates||59234,39592
+tala||59009,39665
+klirou||59216,39603
+leonarisso||59483,39450
+kyperounta||59160,39631
+erimi||59144,39719
+pyla||59358,39608
+pyrgos||59218,39697
+parekklisha||59211,39696
+kofinou||59275,39669
+kakopetria||59140,39614
+meneou||59331,39657
+pelendri||59158,39645
+alampra||59277,39614
+kato pyrgos||59079,39549
+mosfiloti||59285,39626
+arediou||59221,39593
+mammari||59223,39550
+troulloi||59338,39599
+pissouri||59084,39722
+argaka||59026,39587
+psevdas||59295,39629
+pera||59237,39598
+tsada||59021,39664
+meniko||59207,39573
+tersefanou||59319,39659
+pachna||59109,39685
+polemi||59030,39648
+koloni||59018,39695
+meladeia||59030,39614
+geroskipou quarter||59014,39692
+tsada tremithousa tala borders||59015,39666

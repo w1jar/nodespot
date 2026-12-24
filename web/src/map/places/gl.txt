@@ -1,0 +1,14 @@
+35934,25630
+nuuk||35633,26553
+sisimiut||35091,24700
+ilulissat||35806,23002
+qaqortoq||37212,28636
+aasiaat||35314,23397
+maniitsoq||35306,25749
+paamiut||36203,27897
+tasiilaq||39545,25615
+narsaq||37208,28526
+nanortalik||37433,28961
+qasigiannguit||35780,23313
+uummannaq||35521,21823
+upernavik||34404,19949

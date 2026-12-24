@@ -44,7 +44,8 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 - **Live dashboard** for the node: the active mode, its target, who is talking right now and for how long, and the last heard list, updated about once a second.
 - **Connect and disconnect** the active mode's target (a node, reflector or talkgroup). One mode runs at a time, so two networks are never bridged by accident.
 - **Dashboard** (operating the radio), laid out like a radio's front panel: a compact status line (callsign, radio, PTT/COS/ID, schedules; tap it for levels, schedule controls and system status), then a tile for the active mode (one per timeslot on a duplex or split DMR hat) with the target, who is talking, the call timer and a glow for RX, TX and errors. Large buttons on the tile connect a favorite or a pin in one tap; **Connect** opens the tuner for the tile's mode (the connect row with search, then favorites, always-on talkgroups and recent targets, with a ⋯ menu per row). The tile's gear opens the mode's settings and its power button stops the mode. A badge with the number of QSOs you logged with a caller sits next to the callsign and opens them; **Log QSO** is beside it on a computer (on a phone, tap the callsign). Last heard follows.
-- **Listen and push-to-talk in the browser**: a speaker button on each tile plays the node's audio, and an optional microphone button (Settings, Station; it needs the secure HTTPS page, Settings, System, Secure page) talks to the connected network from your computer or phone. It never keys the local radio (**nodespot**'s own Parrot plays it back, for a test). Keys 1 and 2 toggle Listen on the TS1 and TS2 tiles. A Browser mic card in Settings, Station, Audio checks your microphone level.
+- **Listen and push-to-talk in the browser**: a speaker button on each tile plays the node's audio, and an optional microphone button (Settings, Sound, Browser mic and PTT; it needs the secure HTTPS page, Settings, Network, Web page) talks to the connected network from your computer or phone. It never keys the local radio (**nodespot**'s own Parrot plays it back, for a test). Keys 1 and 2 toggle Listen on the TS1 and TS2 tiles. The same page checks your microphone level.
+- **Now Calling map**: **Map** in the menu opens a full-screen map of the last 10 callers for a tablet or a monitor, with the live caller pulsing in a bubble, a Now calling card with the country flag, a Listen button and, on a two-slot hat, a TS1 | TS2 switch. Tap a caller to open the place in Google Maps. The map is built in; it loads nothing from a map service.
 - **Mode row** (Dashboard): a button for each mode you added (AllStar, EchoLink, BrandMeister, TGIF, Beacon, DMR+ connections, YSF, P25, NXDN, M17, D-Star and Parrot); a tap switches to it, the active one is highlighted and not-ready ones are marked. The blue **Edit modes** button at its end opens the Modes popup: drag to re-order, a gear for a mode's settings (with the AMBE vocoder install for the modes that need it), X to remove a mode (keeping or clearing its settings) and **Add mode** (also a new DMR+, FreeSTAR or IPSC3 connection; one per IPSC3 server). A new node starts with an empty row. `#/?mode=<mode>` opens a mode's settings; the old `#/connections` pages redirect to the Dashboard (`/connections?mode=<mode>`, `/modes` and `/settings/modes/<mode>` open that mode's settings).
 - **Favorites** with groups and ordering.
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
@@ -52,12 +53,12 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 - **Digital modes** (DMR, YSF, P25, NXDN, M17 and experimental D-Star) on the built-in engine, with **Parrot** to hear yourself back and a **Now calling** strip. See [Digital modes](#digital-modes).
 - **Schedules**: connect and disconnect nodes at set times (weekly or one-off), with a global on/off switch, an upcoming list, and a choice of what happens when you connect by hand.
 - **Radio tune**: receive and transmit levels and the SA818 channel, tones, squelch and filters.
-- **Backup and restore** (Settings, Maintenance): download one file with the node settings, the SA818 settings, the account, favorites and schedules. Network passwords are only included when you ask. Restore it on a freshly installed node during setup or later.
-- **Settings** (the Settings item in the top bar, with Station, System, Maintenance, About and Account; mode settings are no longer here, they are in the Dashboard's Modes popup): CPU temperature, load, uptime, node service status and restart, web port, WiFi, a browser terminal, updates and diagnostics.
+- **Backup and restore** (Settings, System): download one file with the node settings, the SA818 settings, the account, favorites and schedules. Network passwords are only included when you ask. Restore it on a freshly installed node during setup or later.
+- **Settings** (the Settings item in the top bar, with the groups Station, Radio, Sound, Network and System and a "Find a setting" box; the modes' own settings are in the Dashboard's Modes popup): CPU temperature, load, uptime, node service status and restart, web port, WiFi, a browser terminal, updates and diagnostics.
 - **Diagnostics**: download one `.tar.gz` with versions, recent logs, network summary, disk and memory, service states and your config files, to ask for help. Secrets are replaced by `<redacted>`; a checkbox (on by default) also hides your callsign and public IP. Password files, private keys and the **nodespot** database are never included. Read it before posting it publicly.
 - **One account**: the node has a single account with full access, with rate-limited login and CSRF protection.
 - **Updates from the web page**: Settings, System, Updates shows the installed and available version with release notes, lets you pick the release or beta channel, and installs updates on request.
-- **Built-in bug reporting**: Settings, About has a prefilled issue form, and Settings, Maintenance, Diagnostics has a diagnostics download that removes private data.
+- **Built-in bug reporting**: Settings, System, Account and about has a prefilled issue form, and Settings, System, Diagnostics has a diagnostics download that removes private data.
 - Light and dark themes, works on phones and tablets.
 - Small and safe: one static binary, runs as an unprivileged, hardened systemd service; a tiny root helper performs only package updates, firewall changes and similar system tasks.
 
@@ -161,7 +162,7 @@ The installer writes it to `listen` in `/etc/nodespot/nodespot.conf` (`listen = 
 
 #### Port 80
 
-You can move **nodespot** to port 80 in **Settings, System, Web port**, so the panel answers on `http://<your-node>/`. Port 80 must be free: if a web server such as Apache runs, stop it first. The move writes a systemd drop-in (`/etc/systemd/system/nodespot.service.d/port80.conf`) and changes `listen`, then restarts **nodespot**. The page shows the new address; open it within 60 seconds to confirm. If you do not, **nodespot** goes back to its old port by itself, so you cannot lock yourself out. The old port is closed after the move (old bookmarks stop working), and **Move back** undoes it.
+You can move **nodespot** to port 80 in **Settings, Network, Web page**, so the panel answers on `http://<your-node>/`. Port 80 must be free: if a web server such as Apache runs, stop it first. The move writes a systemd drop-in (`/etc/systemd/system/nodespot.service.d/port80.conf`) and changes `listen`, then restarts **nodespot**. The page shows the new address; open it within 60 seconds to confirm. If you do not, **nodespot** goes back to its old port by itself, so you cannot lock yourself out. The old port is closed after the move (old bookmarks stop working), and **Move back** undoes it.
 
 #### Port 80 and the other ASL web services at install (`NODESPOT_TAKEOVER`)
 
@@ -213,7 +214,7 @@ If firewalld is running, the package and the installer open the configured port 
 - **D-Star** (experimental): REF, XRF, XLX and DCS reflectors. Calls are heard on an analog radio and in the browser, with nothing to install; talking works from the browser only and needs an AMBE-3000 chip. There is no D-Star hat mode yet.
 - **Parrot**: a local test with no network and no account. You hear yourself back a second after you unkey, which proves the audio path.
 
-There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station**, then press **Edit modes** in the Dashboard's mode row, **Add mode**, pick the network you want and set it up (for BrandMeister, the master server and the hotspot security password). A mode that needs the software AMBE vocoder shows an **Install** button; the vocoder needs a 64-bit OS, and on a 32-bit board (armhf) the page says it is not supported.
+There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station, Callsign and ID**, then press **Edit modes** in the Dashboard's mode row, **Add mode**, pick the network you want and set it up (for BrandMeister, the master server and the hotspot security password). A mode that needs the software AMBE vocoder shows an **Install** button; the vocoder needs a 64-bit OS, and on a 32-bit board (armhf) the page says it is not supported.
 
 On the **Dashboard**, the tile for the active mode shows the target (a talkgroup, reflector or node), who is talking and a call timer, with one tile per timeslot on a duplex or split DMR hat. **Connect** opens the tuner: a tune entry, favorites, recent targets and all targets for the mode, and **Last heard** lists recent calls. The node resumes in the last mode after a restart. More in [docs/DV.md](docs/DV.md).
 
@@ -234,7 +235,7 @@ Either of:
 
 ## WiFi
 
-**Settings, System, WiFi**: scan, add a network (with or without a password), remove one, reorder the saved networks, connect now. If the node has no network for 3 minutes and no Ethernet cable, it opens an unprotected setup network called `nodespot-<hostname>`; join it and open `http://10.42.0.1:<port>`. It switches off when a saved network connects. Use it only to set up WiFi, because others nearby can see what you type. Administrators can turn it off there. It needs NetworkManager and a WiFi device.
+**Settings, Network, WiFi**: scan, add a network (with or without a password), remove one, reorder the saved networks, connect now. If the node has no network for 3 minutes and no Ethernet cable, it opens an unprotected setup network called `nodespot-<hostname>`; join it and open `http://10.42.0.1:<port>`. It switches off when a saved network connects. Use it only to set up WiFi, because others nearby can see what you type. Administrators can turn it off there. It needs NetworkManager and a WiFi device.
 
 ## Uninstall
 
@@ -247,16 +248,16 @@ sudo apt purge nodespot      # also deletes them
 
 ## Reporting bugs
 
-Please [open a bug report](https://github.com/w1jar/nodespot/issues/new?template=bug_report.yml). The quickest way is **Report a bug** in **nodespot** (Settings, About, or the station sheet on the Dashboard): it opens the form with your version, hardware, radio and OS already filled in.
+Please [open a bug report](https://github.com/w1jar/nodespot/issues/new?template=bug_report.yml). The quickest way is **Report a bug** in **nodespot** (Settings, System, Account and about, or the station sheet on the Dashboard): it opens the form with your version, hardware, radio and OS already filled in.
 
 Add logs if you can, either of:
 
-- the diagnostics file: **Settings, Maintenance, Diagnostics**. It lists versions, system and node state, configuration and the recent server log. IP addresses, passwords and secrets, email addresses and other stations' callsigns are removed automatically, but please read it before you attach it;
+- the diagnostics file: **Settings, System, Diagnostics**. It lists versions, system and node state, configuration and the recent server log. IP addresses, passwords and secrets, email addresses and other stations' callsigns are removed automatically, but please read it before you attach it;
 - `journalctl -u nodespot -n 100 --no-pager`
 
 Never paste passwords or other private data into an issue. Feature ideas are welcome too: [request a feature](https://github.com/w1jar/nodespot/issues/new?template=feature_request.yml).
 
-![Settings, About section](docs/images/settings-about.png)
+![Settings, System, Account and about](docs/images/settings-about.png)
 
 ## Security
 

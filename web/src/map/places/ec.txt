@@ -1,0 +1,122 @@
+27952,50402
+guayaquil||27809,50610
+quito||28188,50064
+cuenca||28054,50806
+santo domingo de los colorados||28007,50070
+machala||27789,50906
+manta||27580,50267
+portoviejo||27652,50293
+eloy alfaro||27818,50605
+esmeraldas||27874,49734
+ambato||28162,50347
+tutamandahostel||28195,50055
+milagro||27891,50593
+ibarra||28299,49902
+riobamba||28154,50464
+quevedo||27927,50286
+loja||27999,51110
+tulcan||28412,49774
+babahoyo||27907,50501
+la libertad||27525,50620
+latacunga||28162,50260
+velasco ibarra||27878,50290
+puerto francisco de orellana||28615,50130
+ventanas||27928,50400
+pasaje||27831,50924
+chone||27752,50194
+salinas||27513,50615
+santa elena||27539,50619
+rosa zarate||27924,49909
+santa rosa||27789,50959
+balzar||27804,50379
+huaquillas||27714,50966
+bahia de caraquez||27660,50166
+la troncal||27961,50673
+jipijapa||27617,50375
+azogues||28098,50761
+naranjito||27926,50602
+vinces||27847,50432
+otavalo||28260,49935
+el triunfo||27787,50537
+naranjal||27884,50743
+playas||27670,50731
+yaguachi nuevo||27863,50583
+cayambe||28293,49989
+machachi||28176,50142
+puyo||28333,50412
+nueva loja||28640,49976
+samborondon||27854,50545
+macas||28302,50641
+pedro carbo||27713,50504
+guaranda||28055,50442
+boca suno||28572,50194
+san lorenzo de esmeraldas||28101,49643
+catamayo||27956,51108
+montecristi||27595,50291
+atuntaqui||28274,49908
+calceta||27732,50235
+tena||28385,50276
+gualaceo||28117,50804
+pinas||27866,51023
+cariamanga||27901,51203
+pelileo||28182,50369
+la mana||27993,50261
+pujili||28140,50266
+montalvo||27976,50497
+sucre||27661,50356
+zamora||28068,51131
+san gabriel||28380,49835
+tosagua||27713,50219
+alausi||28098,50612
+muisne||27773,49830
+macara||27793,51218
+santa ana||27675,50335
+guano||28158,50447
+alfredo baquerizo moreno||27912,50533
+san miguel||28044,50475
+santa lucia||27778,50607
+zaruma||27886,51026
+balao||27829,50809
+valdez||28060,49653
+catacocha||27875,51126
+san miguel de salcedo||28169,50290
+rocafuerte||27653,50257
+yantzaza||28122,51065
+canar||28072,50712
+catarama||27928,50438
+portovelo||27883,51034
+banos||28216,50388
+colimes||27775,50429
+palestina||27857,50538
+pajan||27658,50431
+junin||27721,50258
+palenque||27845,50399
+puerto ayora||24913,50206
+puerto bolivar||27778,50908
+cotacachi||28260,49916
+lomas de sargentillo||27755,50523
+pillaro||28181,50326
+sucua||28286,50683
+pimampiro||28350,49891
+archidona||28387,50253
+coronel marcelino mariduena||27935,50614
+palora||28343,50473
+pedernales||27763,49980
+celica||27790,51141
+sangolqui||28208,50093
+gualaquiza||28172,50946
+nulti||28097,50811
+llacao||28088,50797
+puerto baquerizo moreno||25108,50250
+el angel||28350,49827
+saquisili||28148,50233
+puerto villamil||24732,50265
+la union||28116,50792
+pampanal de bolivar||28085,49624
+taisha||28483,50650
+san vicente||27664,50164
+santa clara||28365,50351
+quero||28164,50384
+cube||27877,49841
+gonzalo pizarro||28506,49995
+wilfrido loor moreira||27872,50098

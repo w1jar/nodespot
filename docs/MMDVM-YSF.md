@@ -13,8 +13,8 @@ mode" in [MMDVM.md](MMDVM.md).
 
 ## How to turn it on
 
-In the web app: **Settings, Station, Radio**, MMDVM hat card, choose
-**YSF** under **Hat mode** and press **Save**. The same in `station.radio.mmdvm` of `node.json`:
+In the web app: **Settings, Radio, Channel**, Hat mode card, choose
+**YSF** under **Mode of the hat** and press **Save**. The same in `station.radio.mmdvm` of `node.json`:
 
 ```json
 "mmdvm": { "hatMode": "ysf", "rxFreqHz": 441000000 }

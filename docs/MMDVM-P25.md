@@ -12,8 +12,8 @@ mode" in [MMDVM.md](MMDVM.md).
 
 ## How to turn it on
 
-In the web app: **Settings, Station, Radio**, MMDVM hat card, choose
-**P25** under **Hat mode** and press **Save**. The same in
+In the web app: **Settings, Radio, Channel**, Hat mode card, choose
+**P25** under **Mode of the hat** and press **Save**. The same in
 `station.radio.mmdvm` of `node.json`:
 
 ```json
@@ -33,7 +33,7 @@ YSF was not. What worked: `P25 TX offset` at -500 Hz in the radio (Settings,
 Advanced in that firmware) and a receive offset of 150 Hz in nodespot. Without
 that radio setting, **P25 receive offset (Hz)** (`p25RxOffsetHz`) does the same
 alone, by the same amount the other way (650 there). It is used in P25 only.
-With the hat mode saved as P25, the receive tuner (Settings > Station > Radio)
+With the hat mode saved as P25, the receive tuner (Settings > Radio > Channel)
 finds it, from -1000 to +1000 Hz; the radio must use the hat's NAC.
 
 The `nodespot-node` log tells what happens to a transmission that shows no

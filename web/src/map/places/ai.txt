@@ -1,0 +1,15 @@
+32480,44856
+the valley||32484,44852
+blowing point village||32474,44864
+sandy ground village||32475,44857
+west end village||32458,44865
+the quarter||32488,44855
+farrington||32494,44853
+stoney ground||32487,44851
+south hill village||32476,44860
+north side||32488,44849
+north hill village||32478,44856
+island harbour||32497,44841
+george hill||32482,44857
+east end village||32500,44847
+sandy hill||32496,44851

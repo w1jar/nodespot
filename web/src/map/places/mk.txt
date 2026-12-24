@@ -1,0 +1,197 @@
+55973,37210
+skopje||55953,37123
+bitola||55926,37481
+kumanovo||56032,37072
+prilep||55988,37365
+tetovo||55825,37118
+cair||55956,37116
+kisela voda||55973,37141
+veles||56049,37228
+ohrid||55778,37449
+gostivar||55808,37198
+shtip||56166,37217
+strumica||56290,37331
+centar zupa||55711,37316
+gjorce petro||55931,37119
+kavadarci||56114,37333
+struga||55744,37427
+butel||55957,37110
+kochani||56226,37153
+kicevo||55822,37303
+lipkovo||55996,37063
+zelino||55851,37129
+saraj||55924,37122
+radovis||56240,37257
+tearce||55848,37093
+kriva palanka||56203,37046
+suto orizare||55951,37107
+gevgelija||56250,37440
+negotino||56136,37314
+studenicane||55982,37151
+vinica||56253,37165
+debar||55701,37299
+delcevo||56325,37134
+resen||55836,37460
+ilinden||55994,37124
+brvenica||55828,37134
+kamenjane||55814,37142
+bogovinje||55809,37150
+berovo||56349,37232
+sveti nikole||56098,37170
+арачиново||55989,37112
+probishtip||56161,37121
+cegrane||55827,37182
+bosilovo||56313,37330
+vasilevo||56290,37317
+zajas||55816,37268
+novo selo||56356,37339
+kondovo||55921,37117
+dolneni||55959,37335
+dracevo||55978,37145
+kratovo||56161,37092
+dolna banjica||55807,37202
+сопиште||55952,37139
+rostusa||55722,37267
+radishani||55958,37099
+labunista||55721,37394
+vrapciste||55802,37184
+velesta||55734,37404
+чучер сандево||55940,37083
+bogdanci||56271,37418
+delogozda||55756,37398
+петровец||56004,37145
+sipkovica||55810,37109
+dzepciste||55833,37109
+makedonska kamenica||56274,37114
+jegunovce||55868,37095
+vrutok||55789,37208
+krivogashtani||55926,37369
+makedonski brod||55893,37303
+krusevo||55902,37356
+oblesevo||56204,37165
+bistrica||55935,37500
+celopek||55837,37147
+plasnica||55868,37320
+demir kapija||56180,37343
+mogila||55939,37453
+kuklis||56296,37343
+orizari||56235,37151
+dobri dol||55803,37172
+старо нагоричане||56064,37048
+rosoman||56096,37302
+ранковце||56143,37058
+zelenikovo||55997,37165
+karbinci||56176,37190
+pirok||55808,37155
+valandovo||56267,37375
+oraovica||56254,37261
+podares||56262,37266
+gradec||55807,37161
+gradsko||56095,37279
+vratnica||55866,37068
+forino||55823,37188
+srbinovo||55822,37231
+konce||56218,37310
+slatino||55844,37096
+star dojran||56311,37424
+zletovo||56177,37126
+dobroste||55855,37083
+batinci||55967,37152
+zrnovci||56235,37176
+markov grad||55981,37361
+drugovo||55813,37313
+golema recica||55818,37126
+neraste||55863,37082
+caska||56017,37252
+lozovo||56085,37202
+radolista||55729,37432
+belcista||55786,37381
+vatasa||56116,37339
+matejce||55999,37075
+topolcani||55953,37409
+oktisi||55724,37407
+слупчане||56008,37057
+miravci||56232,37379
+marino||55998,37126
+romanovci||56026,37086
+meseista||55771,37405
+pehcevo||56358,37210
+vevcani||55720,37404
+dolno palciste||55814,37133
+kukurecani||55923,37457
+cesinovo||56192,37170
+poroj||55831,37111
+novaci||55961,37477
+otlja||55996,37068
+идризово||55993,37136
+demir hisar||55890,37411
+bedinje||56027,37069
+lojane||56018,37035
+murtino||56313,37339
+rusinovo||56336,37238
+zitose||55914,37338
+stojakovo||56272,37435
+sopotnica||55876,37383
+dobrusevo||55967,37430
+vaksince||56018,37045
+gorno orizari||55929,37473
+јурумлери||55988,37134
+ilovica||56335,37318
+blatec||56272,37183
+prsovce||55850,37091
+selce||55817,37109
+mislesevo||55752,37424
+lazani||55921,37329
+susica||56344,37330
+strimnica||55843,37134
+miletino||55838,37156
+veljusa||56269,37317
+pirava||56258,37374
+bojane||55887,37122
+strelci||55835,37293
+srbica||55842,37276
+клечовце||56071,37078
+larce||55868,37147
+cresevo||55975,37103
+kadino||56000,37133
+dolno srpci||55935,37428
+samokov||55874,37240
+lukovo||55724,37362
+tuin||55846,37264
+desovo||55970,37322
+miladinovci||56014,37129
+grcec||55925,37126
+capari||55883,37472
+dobarce||55858,37138
+crniliste||55948,37297
+jankovec||55836,37452
+vladimirovo||56331,37230
+kosel||55788,37428
+krusopek||55929,37123
+dolno kolicani||55968,37164
+logovardi||55947,37481
+sedlarevo||55869,37165
+vranestica||55841,37328
+beranci||55933,37434
+bukovik||55899,37134
+bucin||55921,37392
+dolno orizari||55939,37474
+ljubin||55919,37121
+bogomila||55964,37273
+sekirnik||56332,37330
+grncari||55848,37486
+lisicani||55848,37322
+orashac||56055,37098
+gurgurnica||55863,37180
+ognjaci||55995,37151
+obrsani||55934,37389
+morani||55986,37155
+sredno konjare||56032,37138
+krani||55864,37515
+gorobinci||56077,37168
+usje||55961,37137
+kanatlarci||55973,37415
+булачани||55973,37095
+slepce||55882,37407
+izvor||55994,37046
+ivankovci||56061,37178

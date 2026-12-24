@@ -1,0 +1,124 @@
+31855,54970
+santa cruz de la sierra||32450,55022
+cochabamba||31623,54906
+la paz||31069,54648
+sucre||31871,55387
+oruro||31347,55079
+tarija||32020,56128
+potosi||31735,55549
+sacaba||31656,54909
+montero||32430,54892
+quillacollo||31589,54907
+trinidad||31972,54167
+yacuiba||32312,56272
+riberalta||31649,53076
+tiquipaya||31607,54891
+guayaramerin||31845,53025
+bermejo||32129,56487
+mizque||31850,55067
+villazon||31779,56293
+llallagua||31504,55208
+camiri||32356,55683
+cobija||30897,53082
+san borja||31458,54173
+san ignacio de velasco||33069,54609
+tupiza||31745,56101
+warnes||32453,54943
+ascencion de guarayos||32448,54472
+villamontes||32370,56047
+cotoca||32486,55031
+villa yapacani||32269,54909
+santiago del torno||32394,55080
+huanuni||31434,55169
+punata||31713,54951
+ascension||32477,54417
+mineros||32436,54828
+santa ana de yacuma||31826,53855
+patacamaya||31133,54862
+colchani||31407,55761
+rurrenabaque||31242,54055
+portachuelo||32391,54895
+puerto quijarro||33954,55021
+uyuni||31437,55808
+robore||33400,55182
+pailon||32569,54982
+cliza||31685,54964
+achacachi||30921,54518
+vallegrande||32193,55227
+monteagudo||32235,55613
+aiquile||31894,55144
+tarata||31661,54970
+challapata||31453,55348
+san julian||32537,55021
+reyes||31295,54013
+concepcion||33083,54629
+san matias||33778,54609
+la belgica||32440,54953
+santa rosa del sara||32335,54825
+capinota||31594,55000
+chimore||31902,54791
+san pedro||30875,54572
+okinawa numero uno||32551,54861
+betanzos||31818,55540
+camargo||31886,55862
+santa rosa||31421,53976
+comarapa||32075,55060
+san ramon||32023,53723
+mairana||32233,55119
+buena vista||32314,54926
+san carlos||32292,54909
+jorochito||32381,55100
+colquiri||31354,54906
+colomi||31704,54895
+arani||31731,54958
+sipe sipe||31560,54924
+san juan del surutu||32306,54934
+huatajata||30921,54561
+limoncito||32387,55093
+samaipata||32257,55137
+urubicha||32515,54328
+san pablo||30880,54566
+lahuachaca||31201,54901
+boyuibe||32422,55800
+los negros||32380,55007
+tiahuanaco||30922,54663
+charagua||32445,55610
+irpa irpa||31593,55002
+chulumani||31242,54622
+padilla||32138,55468
+entre rios||32174,56125
+puesto de pailas||32556,54982
+mapiri||31065,54287
+batallas||30963,54590
+yumani||30792,54514
+santa rita||32403,55075
+santa barbara||31653,55944
+tarabuco||31968,55431
+abapo||32394,55343
+quime||31329,54788
+eucaliptus||31245,54963
+coroico||31186,54559
+amarete||30838,54283
+paurito||32509,55050
+sorata||30931,54438
+coripata||31222,54590
+machacamarca||31383,55135
+viloco||31236,54779
+atocha||31605,55949
+poopo||31398,55196
+colquechaca||31666,55289
+totoral||31424,55229
+huarina||30935,54561
+curahuara de carangas||30991,55045
+totora||31891,55005
+nueva manoa||31835,52713
+yamparaez||31910,55433
+villa serrano||32132,55414
+villa charcas||31976,55886
+independencia||31439,54817
+huachacalla||31038,55316
+guanay||31144,54358
+andamarca||31248,55312
+cruz de machacamarca||30994,55343
+santa fe||32489,55058
+puearto pailas||32552,54986

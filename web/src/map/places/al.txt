@@ -1,0 +1,346 @@
+55516,37461
+tirana||55505,37372
+durres||55404,37373
+elbasan||55578,37451
+vlore||55412,37687
+shkoder||55420,37096
+pogradec||55737,37528
+fier cifci||55435,37597
+patos||55450,37609
+korce||55772,37633
+fier||55432,37594
+berat||55542,37601
+lushnje||55474,37514
+kavaje||55432,37424
+lac||55476,37258
+gjirokaster||55594,37830
+patos fshat||55459,37624
+kruje||55498,37304
+lezhe||55457,37202
+kucove||55532,37566
+kukes||55673,37093
+burrel||55558,37267
+sarande||55557,37903
+peshkopi||55675,37239
+cerrik||55549,37481
+shijak||55435,37365
+corovode||55619,37674
+librazhd qender||55649,37420
+tepelene||55561,37750
+gramsh||55607,37541
+bulqize||55617,37311
+kamez||55489,37352
+permet||55653,37773
+polican||55583,37635
+fushe kruje||55477,37316
+ballsh||55482,37640
+rreshen||55521,37208
+mamurras||55470,37279
+erseke||55744,37735
+peqin||55486,37476
+bilisht||55831,37629
+selenice||55454,37665
+roskovec||55473,37589
+puke||55528,37105
+rrogozhine||55463,37464
+vore||55460,37348
+memaliaj||55550,37730
+kelcyre||55608,37744
+ura vajgurore||55522,37578
+himare||55485,37821
+koplik||55399,37042
+perrenjas fshat||55704,37468
+delvine||55583,37876
+mborje||55779,37638
+maliq||55750,37601
+libohove||55629,37847
+gjinkar||55668,37785
+ksamil||55555,37942
+shengjin||55443,37191
+leskovik||55721,37803
+orikum||55409,37740
+banaj||55511,37557
+fushe arrez||55560,37098
+rubik||55496,37206
+milot||55477,37240
+kurbnesh||55579,37204
+konispol||55606,37981
+krrabe||55548,37413
+vukatane||55430,37111
+klos||55580,37305
+ulez||55526,37240
+xarre||55571,37956
+mesopotam||55581,37890
+markat||55610,37955
+livadhja||55589,37934
+kakavije||55655,37891
+finiq||55572,37892
+dhiver||55602,37917
+aliko||55578,37909
+bucimas||55745,37533
+zhepe||55635,37611
+zerqan||55656,37307
+zavaline||55634,37500
+zapod||55709,37103
+zall rec||55644,37168
+zall dardhe||55649,37194
+xiber murrize||55563,37325
+vreshtas||55771,37567
+voskopoje||55719,37627
+voskop||55747,37635
+vithkuq||55717,37667
+vertop||55571,37629
+vergo||55558,37855
+vendresha e vogel||55593,37673
+velcan||55684,37509
+ujmisht||55652,37156
+udenisht||55733,37506
+tunje||55587,37554
+tregan||55577,37484
+trebisht mucine||55704,37341
+trebinje||55709,37524
+topojan||55615,37721
+tomin||55673,37237
+surroj||55651,37125
+sult||55583,37535
+suke||55599,37721
+suc||55570,37279
+stravaj||55673,37491
+stebleve||55686,37368
+sllove||55669,37196
+skore||55657,37819
+skenderbegas||55622,37575
+shushice||55597,37457
+shupenze||55673,37297
+shtiqen||55676,37107
+shishtavec||55724,37129
+shirgjan||55570,37473
+shenmeri||55622,37083
+selishte||55633,37261
+saraqinishte||55619,37820
+rukaj||55561,37240
+rajce||55716,37459
+roshnik||55567,37591
+qukes skenderbe||55677,37462
+qestorat||55611,37815
+qafemal||55581,37087
+perrenjas||55708,37466
+proptisht||55695,37498
+proger||55817,37605
+potom||55659,37680
+porocan||55639,37514
+polis gostime||55627,37443
+pojan||55788,37593
+pishaj||55606,37536
+pirg||55752,37572
+petran||55672,37782
+ostreni i math||55682,37334
+orosh||55579,37184
+orenje||55614,37388
+odrie||55602,37810
+novosele||55750,37580
+picar||55569,37797
+mollas||55557,37519
+mollaj||55761,37654
+miras||55813,37673
+melan||55685,37251
+martanesh||55611,37345
+maqellare||55690,37275
+macukull||55586,37238
+lunik||55645,37386
+llugaj||55586,36994
+lis||55579,37261
+liqenas||55806,37571
+librazhd||55643,37426
+libonik||55752,37601
+leshnje||55643,37662
+lenias||55664,37578
+lekas||55698,37639
+lazarat||55597,37841
+labinot mal||55598,37419
+labinot fushe||55596,37441
+kushove||55608,37570
+kukur||55657,37541
+kthella e eperme||55572,37192
+krume||55670,37048
+kolsh||55651,37093
+kodovjat||55625,37564
+kastriot||55660,37223
+kardhiq||55563,37814
+kalis||55657,37182
+iballe||55556,37052
+hotolisht||55666,37435
+hocisht||55809,37636
+gostime||55622,37439
+golaj||55661,37029
+gjorica e siperme||55681,37295
+gjinar||55608,37484
+gjinaj||55677,37078
+gjergjan||55564,37477
+gjegjan||55559,37145
+fushe muhurr||55648,37241
+fushe lure||55620,37194
+fushe cidhne||55650,37211
+fushe bulqize||55634,37300
+frasher||55673,37724
+fierze||55560,37024
+fajze||55653,37059
+drenove||55776,37645
+dishnice||55782,37621
+derjan||55572,37243
+gjerbes||55625,37629
+clirim||55708,37706
+cerava||55757,37547
+cepan||55628,37705
+carshove||55706,37815
+kokaj||55696,37167
+buz||55557,37696
+bushtrice||55673,37167
+bujan||55577,36999
+bradashesh||55562,37454
+blinisht||55556,37173
+blerim||55609,37062
+bicaj||55670,37124
+dardhas||55738,37549
+barmash||55727,37757
+ballaban||55593,37706
+arren||55636,37154
+arras||55646,37220
+bytyc||55612,37006
+funare||55572,37420
+moglice||55677,37596
+bogove||55597,37650
+piskove||55631,37756
+lukove||55532,37861
+zharrez||55458,37599
+zejmen||55469,37231
+zall herr||55508,37349
+zall bastar||55536,37334
+xhafzotaj||55430,37365
+vranisht||55470,37782
+velipoje||55390,37167
+velabisht||55537,37602
+vaqarr||55484,37382
+ungrej||55499,37168
+topoje||55398,37580
+thumane||55466,37290
+terbuf||55448,37478
+synej||55428,37426
+sukth||55427,37352
+strum||55483,37584
+sinje||55519,37622
+sinaballaj||55472,37467
+sheze||55504,37484
+shenkoll||55459,37237
+shengjergj||55426,37425
+shales||55541,37493
+nicaj shale||55501,37010
+sevaster||55480,37714
+selite||55488,37258
+valbone||55525,36952
+ruzhdie||55472,37613
+rrashbull||55420,37374
+rrasa e siperme||55506,37504
+rrape||55547,37105
+remas||55420,37534
+qerret||55510,37102
+qelez||55526,37088
+progonat||55540,37780
+preze||55465,37335
+poshnje||55512,37573
+portez||55437,37603
+peza e madhe||55471,37412
+petrele||55515,37399
+perparim||55500,37474
+perondi||55534,37574
+paskuqan||55502,37362
+paper||55545,37474
+pajove||55510,37472
+otllak||55538,37587
+nikel||55486,37329
+nicaj shosh||55488,37030
+ngracan||55498,37623
+ndroq||55460,37395
+mbrostar ure||55439,37583
+manze||55443,37334
+maminas||55447,37353
+luzi i vogel||55437,37446
+luftinje||55543,37697
+libofshe||55431,37553
+levan||55414,37612
+lekbibaj||55537,37011
+lekaj||55447,37450
+kute||55491,37686
+kutalli||55496,37572
+kurjan||55485,37596
+kuman||55469,37593
+kuc||55424,37107
+kryevidh||55424,37456
+krutja e poshtme||55467,37540
+krahes||55512,37698
+kozare||55528,37555
+kote||55445,37716
+kombesi||55552,37278
+kolonje||55446,37557
+kolc||55466,37201
+katundi i ri||55422,37344
+kastrat||55414,36990
+kashar||55475,37364
+karine||55477,37469
+karbunara e vogel||55477,37521
+kallmeti i madh||55469,37178
+kallmet||55506,37338
+kalenje||55494,37643
+kajan||55525,37524
+kacinar||55527,37162
+ishem||55444,37291
+hysgjokaj||55497,37503
+hot||55401,36986
+helmas||55446,37426
+hekal||55482,37653
+hasan||55472,37314
+hajmel||55455,37139
+gurra e vogel||55553,37294
+guri i zi||55437,37105
+gruemire||55422,37062
+greshice||55494,37657
+grekan||55541,37519
+gradishte||55441,37534
+gracen||55545,37437
+grabjan||55439,37510
+gose e madhe||55451,37459
+golem||55468,37504
+gjocaj||55479,37483
+gjepalaj||55438,37370
+fushekuqe||55450,37252
+fratar||55505,37676
+frakulla e madhe||55417,37619
+fier shegan||55496,37541
+farka e madhe||55519,37380
+divjake||55425,37494
+dermenas||55415,37586
+vau i dejes||55451,37118
+dajt||55532,37347
+dajc||55392,37125
+cukalat||55497,37592
+cudhi zall||55513,37304
+cakran||55452,37638
+bushat||55528,37077
+bubullime||55456,37559
+bubq||55459,37317
+brataj||55464,37761
+berzhite||55528,37402
+berxull||55469,37352
+berdica e madhe||55412,37116
+belsh||55523,37502
+baz||55536,37259
+ballagat||55490,37494
+baldushk||55499,37414
+armen||55443,37663
+aranitas||55502,37641
+allkaj||55488,37545
+balldreni i ri||55456,37189
+grude fushe||55416,37061
+dushk||55488,37593
+vllahine||55457,37692
+bajram curri||55577,36988

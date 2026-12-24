@@ -1,0 +1,787 @@
+47404,38033
+lisbon||47463,38319
+lisboa||47463,38319
+porto||47608,37437
+amadora||47436,38306
+braga||47661,37289
+setubal||47531,38387
+coimbra||47661,37783
+queluz||47429,38305
+funchal||45298,40390
+cacem||47417,38301
+vila nova de gaia||47608,37447
+algueirao||47405,38290
+loures||47453,38278
+felgueiras||47724,37357
+evora||47806,38372
+rio de mouro||47409,38301
+odivelas||47449,38292
+aveiro||47598,37623
+amora||47468,38350
+corroios||47458,38346
+barreiro||47480,38338
+monsanto||47580,38052
+rio tinto||47622,37427
+sao domingos de rana||47405,38324
+figueira da foz||47538,37803
+leiria||47554,37951
+ponte de lima||47616,37209
+faro||47798,38917
+sesimbra||47472,38416
+guimaraes||47696,37328
+ermesinde||47624,37413
+santo antonio dos olivais||47665,37779
+portimao||47628,38875
+benfica||47444,38307
+cascais||47383,38326
+maia||47606,37406
+viana do castelo||47546,37236
+oeiras||47414,38328
+beja||47816,38568
+esposende||47561,37294
+braganca||48123,37194
+almada||47456,38332
+olivais||47470,38300
+castelo branco||47919,37922
+alcabideche||47386,38313
+espinho||47600,37490
+camara de lobos||45284,40396
+guarda||47982,37662
+alvalade||47460,38306
+arrentela||47472,38352
+montijo||47507,38323
+charneca de caparica||47446,38353
+santarem||47588,38134
+olhao||47822,38913
+povoa de varzim||47566,37351
+senhora da hora||47597,37424
+marinha grande||47519,37949
+povoa de santa iria||47482,38268
+sequeira||47993,37656
+massama||47422,38306
+matosinhos||47586,37425
+gondomar||47630,37439
+aguas santas||47618,37415
+vila do conde||47571,37362
+caldas da rainha||47462,38073
+sao martinho||45295,40397
+canidelo||47598,37447
+viseu||47803,37617
+sintra||47395,38289
+paco de arcos||47419,38326
+sao mamede de infesta||47608,37422
+quinta do conde||47488,38373
+torres vedras||47428,38185
+oliveira do douro||47615,37447
+fanzeres||47631,37431
+estoril||47390,38323
+carnaxide||47431,38315
+pinhal novo||47524,38349
+monte estoril||47387,38323
+canico||45323,40395
+pontinha||47445,38301
+loule||47772,38875
+arcos de valdevez||47661,37179
+moscavide e portela||47472,38297
+sao joao da madeira||47642,37529
+lavradio||47486,38336
+bougado||47625,37367
+valongo||47639,37423
+caparica||47444,38339
+belas||47427,38298
+laranjeira||47457,38341
+linda a velha||47433,38320
+trofa||47622,37368
+baiao||47768,37433
+laranjeiro||47831,38899
+carcavelos||47411,38328
+camarate||47464,38288
+ponta delgada||42870,38665
+entroncamento||47648,38051
+paredes||47686,37417
+moncao||47644,37092
+piedade||47456,38336
+custoias||47966,37454
+alges||47436,38324
+tomar||47664,38002
+barcelos||47606,37296
+pedroso||47570,37341
+vilar de andorinho||47615,37454
+sao joao da talha||47473,38281
+azeitao||47496,38389
+lagos||47590,38887
+quarteira||47750,38899
+santa iria da azoia||47472,38275
+ovar||47604,37545
+vila franca de xira||47503,38234
+leca da palmeira||47583,37422
+moita||47503,38342
+sacavem||47470,38292
+covilha||47915,37756
+ramada||47448,38288
+chaves||47925,37219
+pombal||47603,37888
+ilhavo||47592,37639
+parede||47402,38327
+condeixa a nova||47639,37817
+alfragide||47439,38314
+sao pedro da cova||47639,37440
+vila real||47849,37382
+palmela||47527,38371
+fafe||47730,37326
+cabeceiras de basto||47781,37303
+feira||47627,37520
+leca do bailio||47602,37414
+vialonga||47478,38264
+albufeira||47708,38892
+baguim do monte||47627,37422
+alcobaca||47506,38020
+peniche||47394,38090
+portalegre||47936,38113
+alfena||47632,37405
+tavira||47875,38879
+torres novas||47627,38047
+povoa de santo adriao||47454,38289
+gafanha da nazare||47580,37626
+vilar do paraiso||47605,37460
+valbom||47622,37445
+lagoa||42897,38663
+arcozelo||47602,37470
+canelas||47611,37462
+costa de caparica||47435,38345
+valenza||47601,37113
+samora correia||47536,38240
+santo tirso||47645,37366
+porto salvo||47415,38317
+abrantes||47722,38051
+esgueira||47603,37621
+alhos vedros||47493,38341
+moreira||47598,37401
+montemor o novo||47718,38343
+sines||47536,38588
+beato antonio||47471,38313
+ourem||47613,37988
+machico||45342,40374
+pedroucos||47615,37423
+perafita||47707,37425
+mirandela||48004,37313
+azenha||47604,37464
+mafra||47409,38240
+aldeia de paio pires||47477,38355
+tabua||47770,37726
+rio maior||47517,38097
+angra do heroismo||42440,38341
+barcarena||47422,38313
+alijo||47924,37391
+agueda||47654,37648
+fatima||47597,37995
+oliveira de azemeis||47646,37551
+semelhe||47649,37288
+real||47655,37286
+sao felix da marinha||47605,37480
+santa comba dao||47741,37713
+avintes||47625,37453
+vila real de santo antonio||47940,38855
+almeirim||47604,38143
+rebordosa||47665,37410
+lousa||47709,37816
+esmoriz||47603,37508
+calendario||47631,37344
+vendas novas||47651,38333
+santo andre||47710,38198
+obidos||47456,38089
+sao bras de alportel||47809,38870
+sobreda||47447,38343
+santo antonio da charneca||47492,38351
+cucujaes||47637,37539
+ponte de sor||47775,38129
+foz do douro||47591,37437
+canecas||47437,38285
+anta||47603,37394
+lamego||47831,37457
+silves||47656,38857
+grijo||47617,37482
+vale da amoreira||47862,38193
+grandola||47620,38510
+unhos||47467,38282
+gulpilhares||47604,37462
+margaride||47722,37358
+charneca||47460,38295
+cartaxo||47559,38161
+aver o mar||47561,37343
+sao joao das lampas||47389,38263
+carregado||47506,38209
+melres||47666,37467
+caldas de vizela||47692,37352
+selho||47682,37338
+moimenta da beira||47884,37499
+lordelo||47666,37406
+meadela||47557,37231
+elvas||48010,38260
+almancil||47769,38893
+maceira||47529,37971
+fundao||47916,37807
+alcochete||47511,38305
+santa clara||47656,37785
+lavra||47578,37397
+alenquer||47497,38199
+lourosa||47625,37498
+madalena||47685,37413
+sao joao de ver||47625,37509
+rio de loba||47812,37615
+vila nova de famalicao||47633,37342
+famoes||47442,38294
+sao roque||45301,40390
+moura||47931,38523
+estremoz||47893,38274
+abraveses||47800,37610
+valadares||47783,37438
+guifoes||47592,37420
+alcacer do sal||47635,38441
+lourinha||47413,38131
+gondizalves||47651,37292
+quinta do anjo||47516,38372
+vinhais||48054,37183
+marco de canavezes||47736,37425
+caxias||47423,38324
+mem martins||47405,38291
+nazare||47481,38001
+benavente||47553,38225
+campo||47649,37424
+mangualde||47844,37638
+queijas||47427,38318
+santana||45310,40346
+tondela||47755,37670
+coruche||47632,38232
+argoncilhe||47628,37483
+ribeirao||47620,37359
+fiaes||47632,37495
+sao romao do coronado||47621,37387
+estombar||47643,38872
+tavarede||47543,37797
+torre de moncorvo||48041,37428
+benedita||47508,38066
+moncarapacho||47837,38894
+aves||47664,37356
+alpendurada||47709,37460
+soure||47604,37836
+bobadela||47472,38287
+sao bartolomeu de messines||47698,38834
+casteloes de cepeda||47685,37418
+vila vicosa||47939,38297
+atouguia da baleia||47409,38097
+murtosa||47601,37589
+almargem||47424,38273
+campo maior||48038,38212
+beduido||47622,37579
+darque||47565,37240
+penafiel||47699,37416
+serzedo||47714,37343
+camacha||45321,40386
+freamunde||47685,37386
+albergaria a velha||47644,37605
+alpiarca||47616,38126
+batalha||47549,37981
+colares||47376,38290
+rosto de cao||42875,38661
+sao joao da pesqueira||47943,37438
+ferreiros||47625,37363
+joane||47664,37330
+buarcos||47534,37798
+miranda do corvo||47685,37824
+santiago do cacem||47585,38567
+sande||47669,37233
+pragal||47453,38334
+mira||47573,37702
+rabo de peixe||42894,38640
+castanheira do ribatejo||47507,38220
+vale de cambra||47668,37548
+ericeira||47385,38231
+mondim de basto||47790,37341
+miranda do douro||48257,37309
+nisa||47875,38033
+almodovar||47761,38744
+nossa senhora do monte||45306,40390
+cantanhede||47613,37732
+vila nova da barquinha||47657,38053
+vila nova de foz coa||48016,37462
+apulia e fao||47563,37303
+aradas||47599,37632
+mertola||47872,38698
+mozelos||47667,37171
+alhandra||47498,38244
+reguengos de monsaraz||47907,38423
+silvalde||47604,37496
+apelacao||47463,38284
+azambuja||47537,38193
+oia||47628,37660
+seia||47859,37707
+jovim||47634,37452
+ponte||47686,37319
+valega||47616,37553
+arrifes||42861,38655
+silveira||47399,38178
+arrifana||47640,37524
+arcos||47661,37300
+pacos de ferreira||47673,37391
+amarante||47755,37392
+sao joao||47609,37541
+sobrado||47651,37415
+aveleda||47648,37300
+negrelos||47666,37364
+fazendas de almeirim||47620,38155
+a dos cunhados||47417,38163
+serpa||47890,38592
+horta||42048,38383
+macedo de cavaleiros||48066,37294
+avanca||47619,37563
+sao romao||47857,37712
+prior velho||47466,38292
+cacilhas||47459,38330
+sandim||47637,37480
+carrazeda de anciaes||47970,37403
+sabrosa||47896,37394
+tabuaco||47898,37450
+foz do sousa||47638,37457
+perozinho||47615,37469
+oliveira do bairro||47641,37671
+santa cruz do bispo||47591,37413
+oliveira||47647,37316
+arruda dos vinhos||47478,38224
+aljubarrota||47520,38014
+sao vicente||45266,40347
+praia da vitoria||42481,38313
+marinhas||47560,37286
+lobao||47643,37498
+gandra||47657,37418
+porto de mos||47550,38002
+santa cruz||45335,40383
+fontanelas||47378,38272
+eixo||47620,37629
+olival do basto||47454,38293
+milharado||47445,38237
+vidigueira||47833,38499
+ribeira brava||45260,40387
+arazede||47597,37754
+aljezur||47555,38812
+bombarral||47456,38122
+vila nova da telha||47600,37466
+redondo||47904,38343
+odemira||47600,38714
+vieira de leiria||47519,37905
+marinhais||47583,38201
+monte real||47538,37911
+boticas||47870,37238
+caldelas||47672,37244
+caldas das taipas||47681,37314
+oleiros||47802,37887
+olival||47627,37474
+sernancelhe||47918,37530
+serta||47751,37930
+branca||47644,37578
+lamas||47620,37498
+moreira de conegos||47683,37350
+trafaria||47435,38335
+carregal do sal||47778,37700
+barrosas||47695,37361
+vilela||47888,37410
+poiares||47706,37782
+pataias||47501,37977
+aguiar da beira||47904,37560
+riachos||47635,38058
+urgeses||47695,37335
+monchique||47624,38812
+sao miguel do couto||47649,37370
+galegos||47619,37285
+merelim||47648,37276
+aljustrel||47732,38616
+nogueira da regedoura||47613,37491
+assafarge||47658,37800
+gemunde||47599,37394
+alvor||47613,38878
+caranguejeira||47581,37950
+ventosa||47477,38172
+ribeira grande||42028,38390
+arvore||47578,37367
+vila nova de paiva||47853,37547
+salvaterra de magos||47557,38208
+ferreiras||47712,38878
+castro marim||47932,38846
+lourical||47573,37857
+brito||47677,37323
+peso da regua||47836,37432
+refojos de basto||47779,37303
+vila franca do campo||42935,38673
+alcains||47929,37888
+alcanede||47549,38069
+povoa de lanhoso||47703,37280
+vila mea||47727,37400
+vila praia de ancora||47541,37192
+alcantarilha||47682,38878
+oliveirinha||47613,37637
+venda do pinheiro||47436,38245
+senhora do rosario||43014,38632
+sao teotonio||47581,38744
+baltar||47670,37422
+souto||47605,37498
+godim||47832,37430
+faja de baixo||42875,38661
+gafanha da encarnacao||47574,37633
+macieira de cambra||47674,37544
+ronfe||47671,37330
+sao miguel de rio torto||47718,38063
+cuba||47808,38514
+amor||47539,37929
+castro verde||47754,38679
+recarei||47663,37436
+nogueira||47615,37403
+aroes||47718,37324
+rio meao||47617,37508
+pero pinheiro||47410,38269
+sao joao dos montes||47495,38240
+malveira||47428,38242
+castro daire||47796,37530
+lajes||42152,38433
+oliveira do hospital||47817,37726
+teixoso||47928,37744
+terrugem||47420,38323
+ferreira do alentejo||47769,38555
+lustosa||47690,37367
+teloes||47747,37378
+pacos de brandao||47616,37502
+areosa||47540,37227
+aveiras de cima||47528,38169
+bucelas||47467,38253
+proenca a nova||47799,37948
+borba||47929,38287
+figueiro||47731,37382
+valpacos||47969,37268
+vagos||47588,37655
+agucadoura||47562,37333
+prado||47649,37270
+sangalhos||47647,37681
+pampilhosa do botao||47659,37736
+carvalhosa||47678,37382
+boliqueime||47734,38875
+monte redondo||47547,37894
+sobralinho||47493,38248
+sao pedro da cadeira||47397,38193
+mealhada||47653,37720
+pontevel||47545,38164
+turquel||47506,38051
+mesao frio||47808,37434
+meinedo||47706,37401
+alcanena||47592,38053
+santa catarina da serra||47587,37974
+apulia||47566,37313
+vila nova de milfontes||47560,38670
+vila verde||47656,37253
+aguada de cima||47659,37668
+ponte da barca||47662,37195
+milheiros||47614,37413
+milheiros de poiares||47648,37521
+arganil||47763,37779
+frazao||47667,37397
+vila cha||47648,37542
+monte gordo||47930,38860
+ponta do sol||45250,40386
+poceirao||47557,38278
+sobreira||47833,37299
+ferreira||47682,37394
+nelas||47819,37664
+vilarinho||47686,37360
+guia||47695,38878
+pardilho||47604,37566
+lavos||47548,37824
+lorvao||47690,37764
+santo antao do tojal||47461,38271
+salreu||47623,37588
+cortegaca||47605,37511
+gaviao||47796,38051
+souto da carpalhosa||47546,37913
+santa barbara de nexe||47787,38886
+sao pedro do sul||47758,37582
+vizela||47709,37351
+aldeia nova de sao bento||47942,38599
+seroa||47659,37395
+satao||47852,37587
+armacao de pera||47679,38887
+mexilhoeira grande||47607,38868
+serzedelo||47675,37344
+parchal||47634,38875
+vila frescainha||47600,37294
+santos o velho||47457,38322
+tocha||47569,37744
+campanario||45268,40390
+sardoal||47733,38026
+mogadouro||48136,37367
+alcoentre||47511,38143
+pedrogao grande||47737,37888
+lajes das flores||41339,38083
+vila nova de cacela||47908,38862
+manteigas||47906,37711
+canical||45350,40367
+candoso||47688,37335
+alfeizerao||47471,38039
+adaufe||47667,37275
+golega||47643,38073
+tramagal||47708,38057
+santo isidoro||47389,38219
+castelo de vide||47929,38069
+freixo de espada a cinta||48109,37459
+calheta||42217,38360
+cercal||47591,38643
+canhas||45250,40381
+alhadas||47558,37790
+sao mateus||42425,38340
+marvao||47951,38077
+frossos||47652,37283
+sao roque do pico||42137,38390
+campelos||47435,38147
+alferrarede||47731,38045
+luz||47860,38891
+ponta garca||42954,38673
+senhora da luz||47576,38892
+estoi||47807,38890
+vila velha de rodao||47868,37982
+canas de senhorim||47806,37676
+mindelo||47577,37376
+vila de rei||47737,37975
+riba de ave||47670,37346
+abrigada||47495,38166
+sobral de monte agraco||47458,38211
+tarouca||47840,37486
+cais do pico||42133,38387
+rebordoes||47660,37362
+castanheira de pera||47719,37855
+monforte||47934,38199
+paderne||47722,38861
+minde||47587,38033
+cela||47490,38024
+penacova||47699,37760
+arco da calheta||45236,40374
+beiriz de baixo||47577,37346
+olhos de agua||47725,38892
+resende||47787,37454
+arronches||47976,38174
+montemor o velho||47587,37795
+samouco||47499,38318
+valado de frades||47494,38008
+bemfica||47587,38167
+agua de pau||42913,38671
+relva||42856,38660
+alvorninha||47490,38081
+penedono||47946,37497
+ribeira seca||42907,38637
+algoz||47693,38866
+vale de santarem||47576,38150
+sao vicente do paul||47605,38093
+carapinheira||47598,37783
+sao martinho do porto||47464,38033
+amorim||47569,37343
+carvoeiro||47648,38889
+seixal||47472,38346
+vila cha de ourique||47565,38156
+porto moniz||45231,40324
+ribeirinha||42450,38338
+rio mau||47589,37343
+ferrel||47412,38087
+vairao||47593,37370
+anca||47633,37759
+alter do chao||47873,38147
+paialvo||47648,38016
+porto da cruz||45324,40357
+luso||47673,37718
+salir de matos||47474,38063
+gueral||47603,37323
+vila cova||47579,37289
+balazar||47604,37343
+arranho||47463,38234
+conceicao||47888,38872
+alvito||47780,38482
+porto judeu||42467,38343
+minas de sao domingos||47917,38688
+cadaval||47471,38131
+agua de pena||45339,40379
+pego||47736,38052
+angustias||42047,38387
+rosairinho||47498,38333
+negreiros||47607,37332
+chavao||47611,37326
+montargil||47730,38190
+estela||47569,37327
+agua longa||47641,37401
+altura||47916,38862
+argivai||47575,37353
+gois||47747,37801
+lousada||47700,37390
+povoacao||42986,38661
+fuzeta||47848,38904
+sao sebastiao||42475,38337
+macieira de rates||47602,37330
+vilar de figos||47596,37317
+faria||47591,37314
+sarilhos pequenos||47505,38331
+mosteiro||47630,37530
+zambujeira do mar||47560,38739
+porches||47666,38879
+fenais da luz||42877,38635
+bensafrim||47574,38869
+meda||47983,37505
+tunes||47706,38865
+vale de figueira||47603,38108
+sao bartolomeu||42418,38334
+velas||42164,38331
+ferragudo||47634,38880
+sanfins||47632,37518
+barqueiros||47574,37311
+pera||47683,38880
+sagres||47516,38920
+sao joao de areias||47759,37717
+cabouco||42898,38655
+lago||47663,37263
+nadadouro||47447,38068
+varzea||47616,37302
+vilamoura||47745,38893
+cristelo||47584,37315
+amiaes de baixo||47574,38059
+sao pedro de alva||47732,37749
+santa margarida da coutada||47690,38057
+santa cruz da graciosa||42221,38187
+perelhal||47586,37296
+neves||47830,38565
+atalaia||47813,38055
+famalicao||47477,38025
+moita dos ferreiros||47438,38129
+santa cruz das flores||41353,38054
+meca||47490,38189
+esporoes||47662,37304
+praia do ribatejo||47681,38051
+a dos francos||47487,38102
+cadafais||47499,38216
+vieira do minho||47738,37259
+curral das freiras||45286,40372
+boavista dos pinheiros||47593,38720
+estreito da calheta||45226,40367
+azinhaga||47631,38093
+furnas||42969,38652
+vilaca||47643,37301
+fradelos||47611,37357
+faial||45319,40352
+cabanas de viriato||47785,37684
+santo izidoro||47738,37415
+sendim||48215,37350
+campo de besteiros||47740,37655
+sao jorge||45306,40341
+vimeiro||47412,38154
+alcanhoes||47595,38112
+santa luzia||47872,38887
+alfarelos||47596,37803
+biscoitos||42431,38295
+serra de el rei||47425,38099
+porto covo||47558,38625
+pampilhosa da serra||47791,37841
+cabeca gorda||47835,38600
+sermonde||47615,37475
+almograve||47558,38694
+sao marcos da serra||47673,38797
+salvada||47840,38595
+foz do arelho||47441,38061
+aldeia de joanes||47912,37807
+espargo||47618,37520
+beringel||47782,38553
+ervedosa do douro||47924,37431
+ota||47502,38178
+fonte bastardo||42478,38328
+montalvo||47694,38045
+montalvinho||47694,38045
+santa barbara||42406,38326
+comporta||47559,38438
+vestiaria||47501,38020
+samil||48123,37205
+feteira||42458,38341
+boaventura||45285,40340
+mariz||47591,37297
+manta rota||47912,38864
+vila seca||47587,37308
+cabanas de tavira||47889,38876
+penedo gordo||47801,38578
+vidais||47486,38086
+fenais da ajuda||42966,38625
+tebosa||47643,37314
+rendufe||47664,37260
+mosteiros||42828,38612
+treixedo||47752,37701
+belver||47979,37402
+marmelete||47592,38815
+travanca||47726,37740
+oliveira do mondego||47716,37740
+favaios||47915,37393
+loriga||47864,37740
+guisande||47654,37314
+pinheiro grande||47657,38077
+cabanas de torres||47482,38162
+faja da ovelha||45213,40355
+sao luis||47593,38673
+porto martins||42484,38332
+vila do bispo||47525,38894
+constancia||47684,38046
+vila flor||48013,37379
+vila baleira||45463,40260
+viana do alentejo||47777,38455
+urra||47945,38136
+sao juliao||47969,38102
+reguengo||47947,38111
+povoa e meadas||47912,38035
+portel||47860,38464
+ourique||47715,38695
+mourao||47961,38437
+mora||47732,38238
+macao||47779,38018
+idanha a nova||47989,37886
+fronteira||47875,38198
+fortios||47917,38102
+figueiro dos vinhos||47701,37893
+ferreira do zezere||47697,37969
+barrancos||48062,38525
+avis||47808,38199
+arraiolos||47782,38317
+ansiao||47657,37890
+alvaiazere||47672,37922
+alegrete||47966,38132
+alcoutim||47924,38758
+alandroal||47944,38324
+alagoa||47906,38088
+vouzela||47746,37594
+vimioso||48187,37276
+vila pouca de aguiar||47877,37308
+vila nova de cerveira||47572,37144
+valenca||47598,37110
+trancoso||47958,37572
+terras de bouro||47692,37227
+cinfaes||47753,37466
+sever do vouga||47676,37590
+santa marta de penaguiao||47838,37415
+sabugal||48030,37730
+ribeira de pena||47833,37300
+pinhel||48037,37576
+penela||47671,37846
+penamacor||48008,37797
+paredes de coura||47622,37155
+oliveira de frades||47729,37590
+murca||47929,37343
+mortagua||47713,37714
+montalegre||47836,37188
+fornos de algodres||47905,37629
+figueira de castelo rodrigo||48066,37532
+estarreja||47619,37582
+celorico de basto||47777,37350
+celorico da beira||47947,37626
+castelo de paiva||47704,37469
+belmonte||47959,37727
+arouca||47710,37518
+armamar||47864,37453
+anadia||47657,37698
+amares||47680,37259
+alfandega da fe||48066,37366
+vila||47734,37110
