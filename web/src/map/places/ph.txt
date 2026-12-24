@@ -3567,3 +3567,36 @@ hanggan||83694,46018
 city of ligao||84309,46296
 paranas||84754,46685
 roseller lim||84019,47867
+city of manila||83606,45899
+paranaque city||83616,45934
+paranaque||83616,45934
+marikina city||83643,45886
+marikinacity||83643,45886
+marikina||83643,45886
+city of butuan||84873,47504
+tagum city||84946,47925
+legazpi city||84372,46317
+legazpi||84372,46317
+gingoog city||84750,47538
+baliwag||83582,45798
+montalban||83667,45854
+paco||83609,45903
+basilan||83881,48133
+malungon||84800,48252
+lumban||83739,45987
+asuncion||84932,47899
+dumanjug||84288,47192
+aklan||83744,45335
+aloran||84394,47653
+baquio||84495,46629
+benguet||84199,46381
+bohol||84588,46733
+bukidnon||84269,46968
+laguna||84361,46552
+london||84758,48328
+marikina heights||83645,45885
+mindanao||84257,47308
+pampanga||84902,48020
+pangasinan||84972,48015
+silay city||84160,46982
+trece martires||84456,46383

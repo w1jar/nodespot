@@ -2208,3 +2208,212 @@ illitsch||53852,35360
 wasserburg||54045,34647
 loitzenberg||54042,34648
 kreuzstetten||54576,34561
+gratz||54289,35145
+klagenfurt||53974,35325
+penzing||54519,34678
+margareten||54543,34684
+st poelten||54344,34675
+st polten||54344,34675
+stpoelten||54344,34675
+krems||54337,34591
+spittal||53750,35254
+tulln an der donau||54461,34625
+strasshof||54630,34630
+st veit an der glan||53989,35267
+gerasdorf||54574,34639
+saalfelden||53569,34998
+neuhofen||53952,34704
+kalsdorf||54300,35187
+oberndorf||53598,34787
+breitenfurt||54486,34706
+fischamend||54614,34712
+kirchberg||53421,34990
+henndorf||53662,34803
+neumarkt||53676,34782
+altenmarkt||53727,35016
+mils||53204,35057
+spielberg||54106,35084
+puch||53637,34879
+braunau||53623,34655
+obertrum||53633,34787
+waidhofen||54245,34420
+st veit||53653,35036
+zwettl||54213,34508
+seefeld||53108,35038
+neufeld||54550,34817
+seitenstetten||54069,34748
+purbach||54638,34798
+kapellerfeld||54583,34630
+feldkirchen||53915,35285
+waldhausen im strudengau||54152,34647
+rohrbach||54564,34883
+sankt lorenzen||54269,34975
+buch||53265,35020
+reith||53299,35002
+morbisch||54630,34865
+eggersdorf||54334,35122
+golling||53657,34927
+wallern||53874,34665
+oberhofen||53079,35051
+sankt peter in der au||54062,34743
+gars||54350,34512
+telfes||53157,35105
+luftenberg||54004,34647
+hofkirchen||53994,34702
+weissenbach||52956,34992
+st gilgen||53713,34858
+landersdorf||54343,34588
+polling||53097,35057
+unterrohrbach||54373,34742
+eggelsberg||53608,34729
+schrick||54616,34553
+aflenz||54233,34951
+rainbach||54021,34529
+sipbachzell||53920,34721
+steindorf||53770,34777
+riedersbach||53569,34751
+dobl||54271,35194
+mauthausen||54033,34661
+noetsch||53782,35342
+neufelden||53888,34560
+steinerkirchen||53877,34729
+unterradlberg||54355,34656
+weissenkirchen||54297,34596
+bad eisenkappel||54053,35380
+steinbach||53897,34806
+lassnitzthal||54346,35138
+reichenau||53986,34571
+rutzenmoos||53808,34772
+unterrohr||54458,35071
+hofkirchen an der trattnach||53817,34670
+kledering||54566,34706
+breitenwaida||54464,34546
+kreuth||53788,35322
+friedburg||53681,34755
+treffen||53850,35307
+probstdorf||54616,34690
+windorf||54278,35176
+lochen am see||53661,34758
+oed||54134,34685
+innermanzing||54420,34706
+arbing||54084,34666
+annenheim||53861,35311
+tresdorf||54542,34602
+geinberg||53693,34652
+gallbrunn||54620,34741
+mauthen||53611,35309
+ollersbach||54401,34684
+leibsdorf||54021,35313
+mining||53656,34646
+pertisau||53248,34992
+wildenau||53699,34676
+kollmitzberg||54129,34687
+mollram||54470,34861
+pellendorf||54570,34721
+dietmanns||54151,34449
+saxen||54108,34675
+burgkirchen||53639,34676
+esternberg||53770,34535
+rosenau||53998,34880
+st peter am kammersberg||53940,35096
+mettmach||53707,34689
+pirching||54333,35193
+fraham||53897,34643
+gruenbach||54038,34537
+engabrunn||54379,34574
+alt nagelberg||54167,34406
+altnagelberg||54167,34406
+kallham||53809,34643
+pischeldorf||54014,35301
+malta||53752,35191
+tainach||54037,35321
+neustadtl||54139,34681
+stoettera||54573,34858
+bad grosspertholz||54118,34499
+grosspertholz||54118,34499
+maria elend||53913,35362
+weidlingbach||54514,34650
+laaben||54412,34716
+buchschachen||54472,35043
+stollhof||54464,34832
+riegersdorf||53828,35355
+schiedlberg||53962,34724
+gleissenfeld||54481,34895
+hafning||54167,34995
+sitzenberg||54391,34628
+duernrohr||54416,34624
+koenigsbrunn am wagram||54428,34588
+grossrust||54337,34647
+iselsberg||53569,35238
+rotheau||54333,34733
+kaunerberg||52973,35139
+magersdorf||54472,34527
+kogl||53741,34785
+ueberfeld||53991,35254
+rottenegg||53926,34608
+kleinhadersdorf||54606,34483
+leithen||53685,34831
+walpersdorf||54355,34631
+keutschach||53941,35338
+magdalensberg||54157,35315
+aggsbach dorf||54282,34639
+obergurgl||53060,35227
+gilgenberg am weilhart||53594,34708
+sankt kanzian||54049,35329
+aggsbach markt||54279,34639
+lambichl||53967,35344
+tobelbad||54268,35180
+nappersdorf||54497,34499
+kottes||54250,34588
+breiteneich||54359,34480
+poysbrunn||54616,34462
+meiselding||53999,35238
+eggendorf am wagram||54456,34594
+vorderberg||53756,35336
+eibesbrunn||54581,34611
+feffernitz||53802,35298
+michelbach||54378,34720
+breitenstein||54395,34902
+holles||54500,34804
+frauendorf an der schmida||54427,34523
+seelach||54047,35330
+prebl||54111,35207
+perschling||54388,34653
+gendorf||53733,35251
+niederschleinz||54412,34511
+hallstatt||53791,34942
+rossbach||53737,34587
+streifing||54585,34560
+grund||54463,34504
+kirchheim||53711,34674
+wilhering||53941,34627
+olgersdorf||54575,34513
+sarstein||53792,34920
+knappenberg||54048,35199
+waidegg||53675,35321
+mayerhofen||53639,35071
+gassen||54137,34642
+lolling||54054,35205
+petzles||54296,35254
+waltersdorf bei staatz||54588,34490
+prein an der rax||54379,34896
+werberg||53588,34729
+karlstift||54097,34518
+eggendorf im thale||54491,34525
+ochsengarten||53042,35077
+lebenbrunn||54528,34983
+rottenbach||53800,34676
+haindorf||54299,34688
+hofstaetten||54409,35217
+schweinburg||54318,34424
+kollmitzdoerfl||54315,34413
+poertschach||54048,35312
+hintertux||53245,35125
+uggowitz||53820,35305
+enzesfeld||54496,34794
+grundlsee||53838,34920
+klein staasdorf||54464,34643
+lanersbach||53259,35111
+neu purkersdorf||54484,34681
+ober||52753,34964
+st ulrich||54542,34676

@@ -71,3 +71,5 @@ visniovca||57902,35443
 bugeac||57962,35430
 bucovat||57905,35095
 maiac||58162,35076
+rybnitsa||58058,34857
+boghiceni||57863,35187

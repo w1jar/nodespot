@@ -21,3 +21,8 @@ hagatna||90208,46222
 hagatna village||90211,46223
 umatac village||90184,46272
 guam government house||90208,46223
+mangilao||90223,46230
+barrigada||90222,46224
+santa rita||90187,46247
+yona||90216,46241
+agana||90208,46222

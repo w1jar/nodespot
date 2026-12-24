@@ -115,3 +115,15 @@ sayani||75047,43193
 purbadhala||75167,42842
 magura||74838,43285
 gaibandha||74873,42723
+chattogram||75509,43631
+gazipur||75117,43130
+mohammadpur||74591,42855
+bogura||74825,42870
+jashore||74782,43381
+barishal||75103,43521
+manikganj||75003,43173
+patuakhali||75096,43622
+moulvibazar||75492,42980
+gopalganj||75017,43365
+barguna||75033,43686
+noakhali||75303,43487

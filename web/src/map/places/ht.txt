@@ -101,3 +101,6 @@ quartier morin||29956,44418
 les abricots||29359,44726
 fond bassin bleu||29778,44389
 cavaillon||29540,44828
+cap haitien||29945,44399
+christ roi||29912,44756
+pacot||29847,44397

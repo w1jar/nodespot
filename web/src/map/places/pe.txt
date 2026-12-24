@@ -1196,3 +1196,15 @@ pajarillo||28696,52001
 shatoja||28689,51817
 indiana||29708,50973
 bolivar||28416,51992
+san borja||28602,53390
+san juan de miraflores||29644,51050
+barranco||28606,53399
+los olivos||30413,55145
+chorrillos||28345,52539
+surquillo||28536,51614
+ancon||28310,52449
+lince||28601,53382
+magdalena del mar||28594,53385
+pachacamac||28651,53422
+san juan de lurigancho||28610,53361
+villa maria del triunfo||28629,53403

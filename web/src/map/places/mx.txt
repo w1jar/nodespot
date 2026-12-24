@@ -7516,3 +7516,51 @@ balleza||20459,42221
 juamave||22394,43310
 el guayabito||21543,44343
 nezahualcoyotl||22502,44509
+cdmx||22465,44497
+ciudad de mexico||22465,44497
+mexico d f||22465,44497
+leon guanajuato||21755,43995
+leon||21755,43995
+ciudad juarez||20428,40701
+cd nezahualcoyotl||22496,44505
+naucalpan||22433,44482
+acapulco||22248,45251
+tuxtla gutierrez||24135,45278
+atizapan de zaragoza||22435,44463
+apodaca||22170,42584
+jal||23079,44466
+xalapa||23079,44466
+cd victoria||22460,43208
+coacalco de berriozabal||22471,44437
+pachuca||22574,44293
+oaxaca de juarez||23132,45189
+del valle||22455,44509
+cd del carmen||24492,44727
+delicias||20703,41833
+cd guzman||21260,44415
+texcoco||22533,44472
+hidalgo del parral||20648,42228
+tepatitlan||21455,44086
+el mante||22508,43510
+mante||22508,43510
+corregidora||22100,44168
+chimalhuacan||22514,44499
+montemorelos||22270,42766
+zihuatanejo||21791,45020
+sahuayo||21468,44311
+valladolid yucatan||25500,44124
+las guacamayas||21608,44910
+calera||21472,43448
+tultitlan||22453,44432
+el marques||22130,44148
+ayala||22505,44691
+polotitlan||22274,44262
+mendoza||21885,44124
+la rumorosa||17763,40436
+godino||21784,44259
+estado de mexico||24755,44910
+aguascalientes aguascalientes||21815,44655
+arvizu||19451,42123
+roma sur||22455,44503
+san pedro nopancalco||22558,44302
+valle de parras||21617,42684

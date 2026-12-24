@@ -133,3 +133,13 @@ baltinava||57679,30665
 aglona||57502,31073
 adazi||56760,30600
 marupe||56681,30684
+atputa||56578,30830
+inciems||56911,30504
+jaunolaine||56663,30736
+jaunpeternieki||56646,30773
+lapsas||56263,30841
+ramava||56714,30693
+saraiki||55854,30807
+sauriesi||56768,30677
+suntazi||56924,30684
+vijciems||57209,30335

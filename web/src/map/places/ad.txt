@@ -9,3 +9,5 @@ ordino||50426,36913
 pas de la casa||50482,36918
 arinsal||50412,36907
 el tarter||50459,36904
+escaldes engordany||50426,36931
+soldeu||50463,36905

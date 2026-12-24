@@ -25,3 +25,5 @@ al funaytis||63362,41505
 abu al hasaniya||63365,41516
 abu fatira||63362,41514
 mubarak al kabir||63358,41516
+rumaithiya||63354,41478
+kaifan||63323,41468

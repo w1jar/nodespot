@@ -186,3 +186,4 @@ pop shahri||69751,37538
 turagurghon shahri||69864,37491
 langar||69906,37668
 qoshrabod||68525,37766
+andijan||70097,37572

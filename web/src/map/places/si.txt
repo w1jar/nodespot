@@ -300,3 +300,129 @@ osilnica||54083,35764
 zavrc||54458,35419
 kostel||54142,35772
 loski potok||54050,35695
+lucia||53778,35773
+brezovica||54004,35567
+crna||54125,35387
+smarje||54311,35485
+preserje||54055,35508
+smartno||54124,35559
+lokovec||53855,35615
+visnja gora||54096,35595
+blejska dobrava||53917,35416
+branik||53829,35633
+skofije||53833,35749
+pesnica pri mariboru||54355,35332
+planina||53958,35644
+melinci||54510,35346
+kropa||53944,35456
+podljubelj||53965,35411
+zgornja besnica||53968,35469
+vuhred||54233,35337
+secovlje||53784,35784
+grgar||53798,35577
+kresnice||54107,35535
+dobova||54351,35617
+dutovlje||53842,35673
+prestranek||53941,35684
+zgornji brnik||54023,35480
+podbrdo||53879,35492
+loce||54306,35456
+hoce||54340,35379
+petanjci||54463,35313
+begunje pri cerknici||53995,35649
+grize||54208,35484
+gozd martuljek||53851,35385
+polhov gradec||53977,35549
+podgrad||53929,35767
+senozece||53900,35687
+hotedrsica||53928,35604
+smarjeske toplice||54228,35631
+gorica pri slivnici||54287,35501
+malecnik||54362,35353
+spodnja slivnica||54072,35606
+unec||53971,35650
+ponikva||54291,35475
+krizevci||54483,35348
+knezak||53957,35726
+skofja vas||54248,35469
+grahovo||54006,35668
+bukovica||53796,35616
+nova cerkev||54246,35451
+spodnja velka||54380,35315
+poljane||53941,35528
+zalosce||53819,35621
+orehova vas||54352,35387
+skrilje||54039,35610
+sesce pri preboldu||54202,35482
+tenetise||53986,35457
+hotavlje||53922,35531
+podnanos||53881,35657
+socka||54243,35439
+ptujska gora||54378,35434
+zgornja loznica||54310,35422
+stanjel||53845,35647
+cepovan||53832,35556
+kostanjevica na krasu||53789,35638
+stara nova vas||54479,35341
+zabnica||53981,35497
+rocinj||53797,35531
+zgornja bela||54000,35456
+veliki gaber||54141,35603
+artice||54330,35595
+bostanj||54245,35570
+raka||54273,35604
+frankolovo||54254,35444
+zdole||54318,35585
+zidani most||54215,35541
+hlebce||53938,35430
+smartno ob dreti||54136,35462
+lozice||53779,35554
+rogasevci||54454,35255
+ivanjkovci||54485,35391
+plave||53777,35559
+slap ob idrijci||53835,35527
+kapele||54356,35603
+trbonje||54197,35334
+kog||54514,35387
+zamostec||54069,35673
+podkum||54175,35548
+duplje||53875,35630
+sveti jurij ob scavnici||54451,35347
+vojsko||53863,35566
+rucmanci||54456,35378
+racica||54228,35555
+osevljek||53806,35626
+okonina||54130,35442
+breginj||53730,35470
+pregarje||53927,35744
+cusperk||54083,35621
+turjak||54060,35625
+mekinje nad sticno||54115,35591
+smartno na pohorju||54317,35398
+pretrez||54343,35436
+studenec||54264,35590
+spodnji ivanjci||54439,35337
+prerad||54448,35399
+skrbina||53815,35639
+prevorje||54299,35526
+grahovo ob baci||53851,35515
+kovk||53869,35611
+kovacevci||54479,35255
+malovse||53830,35615
+blagovica||54113,35505
+globel||54056,35672
+susje||54079,35673
+dobje||54276,35521
+spodnji leskovec||54428,35442
+poljsica||53958,35463
+volcji grad||53819,35656
+volaka||53919,35521
+jurkloster||54260,35539
+rob||54048,35637
+doblicka gora||54205,35750
+hinje||54134,35670
+liberga||54141,35565
+suhorje||53918,35720
+truske||53840,35779
+vrhulje||54282,35595
+robidnica||53907,35516

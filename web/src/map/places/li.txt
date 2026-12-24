@@ -10,3 +10,4 @@ ruggell||52646,35075
 gamprin||52641,35083
 schellenberg||52652,35078
 planken||52651,35097
+schaanwald||52656,35086

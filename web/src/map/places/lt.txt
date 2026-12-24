@@ -121,3 +121,12 @@ plateliai||56060,31116
 baltoji voke||56998,31823
 aukstadvaris||56813,31832
 dukstas||57311,31375
+rudamina||57042,31826
+dusetos||57179,31265
+didziasalis||57300,31356
+igliauka||56571,31837
+liudvinavas||56980,31804
+pikeliskes||57011,31689
+rauklaukis||56654,31088
+stalgenai||56079,31226
+sunskai||56481,31803

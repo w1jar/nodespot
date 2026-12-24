@@ -258,3 +258,6 @@ draa klalouche||51660,39340
 djebilet rosfa||50232,39656
 smala||50210,39366
 ait yahia||51204,39066
+alger||50858,39016
+djinet||51034,38965
+stidia||49999,39327

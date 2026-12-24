@@ -1,12 +1,18 @@
 // Makes the data files of the Now Calling map in web/src/map (committed; the build only copies them):
 //   world.json    outlines (Natural Earth, public domain) as SVG paths in Mercator units, grouped into tiles, in two levels of detail, and the names of US states and cities
-//   places/*.txt  one file per country with its cities (GeoNames, CC BY 4.0, 1000 people and up); the format is at parsePlaces in web/src/lib/callermap.ts
+//   places/*.txt  one file per country with its cities (GeoNames, CC BY 4.0, 1000 people and up, and the smaller places that DMR users give as their town); the format is at parsePlaces in web/src/lib/callermap.ts
+// The smaller places: the towns in the public DMR user list that the list of cities lacks are looked up in GeoNames' full country files. Only place names GeoNames has are kept, nothing else of the user list.
+// It downloads about 400 MB, needs unzip, and prints how many users' towns are found. Run it before a minor release, or when a caller's town is missing.
 // To run it:  cd scripts/map && npm i --no-save sane-topojson@4.0.0 world-atlas@2.0.2 us-atlas@3.0.1 all-the-cities@3.1.0 topojson-client@3.1.0 d3-geo@3.1.1 && npm run build
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import * as tj from 'topojson-client';
 import * as geo from 'd3-geo';
-import { UNITS, mercator, normPlace, regionKey } from '../../web/src/lib/callermap.ts';
+import { UNITS, cityNames, countryCode, locate, mercator, normPlace, parsePlaces, regionKey, spotOf } from '../../web/src/lib/callermap.ts';
 
 const require = createRequire(import.meta.url);
 const OUT = new URL('../../web/src/map/', import.meta.url);
@@ -94,8 +100,9 @@ const mean = (list) => { // where the people are
   const w = list.reduce((n, c) => n + c.population, 0), m = (i) => Math.round(list.reduce((n, c) => n + xy(c)[i] * c.population, 0) / w);
   return `${m(0)},${m(1)}`;
 };
+const regionOf = (cc, code) => regionKey(cc.toLowerCase(), ADMIN[cc] ? ADMIN[cc][code] : code);
 const placesOf = (cc, list) => {
-  const lower = cc.toLowerCase(), region = (c) => regionKey(lower, ADMIN[cc] ? ADMIN[cc][c.adminCode] : c.adminCode);
+  const region = (c) => regionOf(cc, c.adminCode);
   const out = [mean(list)], had = new Set();
   for (const [r, cs] of Map.groupBy(list, region)) if (r) out.push(`=${r},${mean(cs)}`);
   const also = Object.entries(ALSO[cc] ?? {});
@@ -111,7 +118,104 @@ const placesOf = (cc, list) => {
   return out.join('\n') + '\n';
 };
 
+// ---- The smaller places DMR users name
+
+async function get(url) {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`${url}: ${r.status}`);
+      return Buffer.from(await r.arrayBuffer());
+    } catch (e) { if (i === 4) throw e; await new Promise((f) => setTimeout(f, 2000 * 2 ** i)); }
+  }
+}
+
+/** The towns of the DMR user list, by country: each place once, with how many users give it. */
+async function userTowns() {
+  const out = new Map();
+  for (const line of (await get('https://radioid.net/static/user.csv')).toString('utf8').split('\n').slice(1)) {
+    const f = line.trim().split(',');
+    if (f.length !== 7) continue;
+    const spot = spotOf({ city: f[4], state: f[5], country: f[6] });
+    if (!spot?.city) continue;
+    const cc = spot.cc.toUpperCase(), k = `${spot.city}|${spot.region}`;
+    if (!out.has(cc)) out.set(cc, new Map());
+    const had = out.get(cc).get(k);
+    if (had) had.n++; else out.get(cc).set(k, { spot, n: 1 });
+  }
+  return out;
+}
+
+const NOT_A_TOWN = new Set(['none', 'null', 'na', 'n a', 'nil', 'unknown', 'test', 'home', 'city', 'town', 'village', 'other', 'private']);
+const GONE = new Set(['PPLH', 'PPLQ', 'PPLW', 'PPLCH']); // historical, abandoned, destroyed
+const squeeze = (s) => s.replace(/ /g, '');
+/** A town, not the country or the region itself written in the wrong field. */
+const isTown = ({ cc, region, city }) => !NOT_A_TOWN.has(city) && countryCode(city) !== cc && (!regionKey(cc, city) || (region !== '' && regionKey(cc, city) !== region));
+
+/** The lines of a file in a zip of GeoNames, each split at the tabs. */
+async function* geonames(url, name, tmp) {
+  const zip = join(tmp, url.replace(/\W+/g, '-'));
+  fs.writeFileSync(zip, await get(`https://download.geonames.org/export/${url}`));
+  const un = spawn('unzip', ['-p', zip, name], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const done = new Promise((ok, bad) => un.on('error', bad).on('close', (code) => (code ? bad(new Error(`${url}: unzip ${code}`)) : ok())));
+  for await (const line of createInterface({ input: un.stdout })) yield line.split('\t');
+  await done;
+  fs.rmSync(zip);
+}
+
+// Which of two places of one name: in a known region the one with a post office of that name (US), then the one whose own name it is ("Bass River" is also an old name of Beverly, Massachusetts), then the larger.
+// Anywhere in a country the larger goes first ("Muenchen" is Munich, not the hamlet).
+const inRegion = (a, b) => a.office - b.office || a.own - b.own || a.pop - b.pop;
+const anywhere = (a, b) => a.pop - b.pop || a.office - b.office || a.own - b.own;
+
+/** The lines to add to a country's file for the towns it lacks, the largest place first. */
+async function smallPlaces(cc, towns, tmp) {
+  const want = new Map(); // a name without spaces -> the best place of that name, by region ('*': anywhere)
+  for (const { spot } of towns) for (const n of cityNames(spot.city)) want.set(squeeze(n), new Map());
+  const offices = new Map();
+  if (cc === 'US') for await (const f of geonames('zip/US.zip', 'US.txt', tmp)) {
+    const k = `${squeeze(normPlace(f[2]))}|${regionOf(cc, f[4])}`, at = [X(+f[10]), Y(+f[9])];
+    if (offices.has(k)) offices.get(k).push(at); else offices.set(k, [at]);
+  }
+  for await (const f of geonames(`dump/${cc}.zip`, `${cc}.txt`, tmp)) {
+    if (f[6] !== 'P' || GONE.has(f[7])) continue;
+    // Second names of one or two letters are abbreviations.
+    const own = new Set([f[1], f[2]].map((n) => squeeze(normPlace(n)))), second = f[3].split(',').map((n) => squeeze(normPlace(n))).filter((n) => n.length > 2);
+    for (const n of new Set([...own, ...second])) {
+      const best = want.get(n);
+      if (!best) continue;
+      const region = regionOf(cc, f[10]), x = X(+f[5]), y = Y(+f[4]);
+      // 50 units are about 10 miles in the US.
+      const office = !!offices.get(`${n}|${region}`)?.some(([ox, oy]) => Math.hypot(ox - x, oy - y) < 50);
+      const item = { region, pop: +f[14], own: own.has(n), office, at: `${x},${y}` };
+      for (const [r, by] of [['*', anywhere], [region, inRegion]]) if (!best.has(r) || by(item, best.get(r)) > 0) best.set(r, item);
+    }
+  }
+  const out = new Map();
+  for (const { spot } of towns) for (const n of cityNames(spot.city)) {
+    const hit = want.get(squeeze(n)).get(spot.region || '*');
+    if (hit) { out.set(`${n}|${hit.region}`, hit); break; }
+  }
+  return [...out].sort((a, b) => b[1].pop - a[1].pop || (a[0] < b[0] ? -1 : 1)).map(([k, p]) => `${k}|${p.at}\n`).join('');
+}
+
+const files = new Map([...byCountry].filter(([cc]) => /^[A-Z]{2}$/.test(cc)).map(([cc, list]) => [cc, placesOf(cc, list)]));
+const users = await userTowns(), tmp = fs.mkdtempSync(join(os.tmpdir(), 'nodespot-map-'));
+const lacking = (cc) => { const p = parsePlaces(files.get(cc)); return [...users.get(cc).values()].filter(({ spot }) => locate(p, spot)?.near !== false); };
+const count = (list) => list.reduce((n, t) => n + t.n, 0);
+const jobs = [...users.keys()].filter((cc) => files.has(cc)), report = [];
+await Promise.all(Array.from({ length: 6 }, async () => {
+  for (let cc; (cc = jobs.shift()); ) {
+    const before = lacking(cc), towns = before.filter((t) => isTown(t.spot));
+    if (towns.length) files.set(cc, files.get(cc) + (await smallPlaces(cc, towns, tmp)));
+    report.push([cc, count([...users.get(cc).values()]), count(before), count(lacking(cc))]);
+  }
+}));
+fs.rmSync(tmp, { recursive: true });
+const pct = (all, miss) => `${((100 * (all - miss)) / all).toFixed(1)}%`;
+for (const [cc, all, a, b] of [['all', ...[1, 2, 3].map((i) => report.reduce((n, r) => n + r[i], 0))], ...report.sort((a, b) => b[1] - a[1]).slice(0, 30)]) console.log(`${cc}: ${all} users, town found ${pct(all, a)} -> ${pct(all, b)}`);
+
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(new URL('places/', OUT), { recursive: true });
 fs.writeFileSync(new URL('world.json', OUT), JSON.stringify({ hi: level('50m', 9), lo: level('110m', 30), states, cities }).replace(/\],\[/g, '],\n[') + '\n');
-for (const [cc, list] of byCountry) if (/^[A-Z]{2}$/.test(cc)) fs.writeFileSync(new URL(`places/${cc.toLowerCase()}.txt`, OUT), placesOf(cc, list));
+for (const [cc, text] of files) fs.writeFileSync(new URL(`places/${cc.toLowerCase()}.txt`, OUT), text);

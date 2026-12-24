@@ -1248,3 +1248,97 @@ bedihost||54768,34152
 zlutava||54858,34257
 klobuky||53885,33787
 borova lada||53794,34347
+plzen||53716,34023
+smichov||54001,33883
+zabreh na morave||54687,33965
+frenstat||55059,34109
+kunratice||54023,33909
+roztoky u prahy||53999,33846
+doubi||53829,33616
+stara ves||55052,34032
+prezletice||54049,33847
+nupaky||54056,33917
+olsany u prostejova||54768,34114
+lazne tousen||54088,33841
+stredokluky||53954,33857
+lhota||54715,34040
+brezina||54653,34223
+halze||53494,33987
+bravantice||55023,34019
+obristvi||54022,33786
+rudice||54646,34199
+jirice||54255,34107
+kotvrdovice||54662,34191
+choltice||54339,33920
+svratouch||54454,34033
+krabcice||53973,33739
+prstice||54575,34293
+kosor||53980,33920
+boleradice||54671,34356
+tyn nad becvou||54894,34122
+benesov u semil||54269,33652
+praskolesy||53870,33972
+babice u rosic||54544,34269
+pouzdrany||54618,34370
+zatcany||54648,34305
+bratronice||53893,33885
+loucka||54954,34156
+drevcice||54063,33842
+miskovice||54224,33938
+zahori||53948,34194
+snedovice||53997,33696
+otvovice||53965,33823
+drazice||54053,34160
+oldrichov||54012,33581
+okrouhla||54648,34126
+strilky||54782,34283
+cista u horek||54335,33684
+tasov||54471,34220
+dalesice||54467,34288
+blatec||54788,34117
+hnevkovice||54222,34051
+mrsklesy||54834,34086
+lidice||53942,33852
+semin||54311,33892
+bestvina||54332,33985
+nemojov||54376,33712
+zalhostice||53914,33687
+nove sedlice||55000,33957
+kostelany||54829,34256
+trebusin||53946,33654
+prysk||54019,33568
+hury||54039,34339
+hrimezdice||53965,34049
+ploskovice||53944,33671
+castkov||54894,34298
+lipoltice||54325,33920
+zverotice||54096,34227
+tisovec||54421,33990
+priseka||54285,34056
+nimerice||54113,33743
+pokrikov||54441,34002
+bransouze||54376,34214
+pazderna||55121,34042
+panosi ujezd||53810,33899
+hostovlice||54296,33975
+svetla||54644,34101
+hrensko||53956,33533
+chlistov||54071,34000
+drachov||54085,34246
+nevren||53687,33991
+ostrovanky||54745,34324
+cernolice||53972,33953
+dubany||54368,33917
+sudislav nad orlici||54531,33919
+petihosty||54085,33964
+tis u blatna||53708,33877
+cervena||53956,34172
+dolni vlkys||53691,34008
+krizanky||54555,33894
+kyselka||53552,33885
+lesov||53587,33799
+mohurice||54060,34422
+ostrava zabreh||55065,34002
+rovne||53971,33741
+skoky||53638,33873
+vidovice||54076,33946

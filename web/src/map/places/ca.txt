@@ -1063,3 +1063,597 @@ st pierre les becquets|QC|29945,35375
 st polycarpe|QC|29361,35854
 st remi de tingwick|QC|30051,35629
 st antonin|QC|30701,34861
+yyz|ON|27949,36495
+monreal|QC|29559,35772
+markam|ON|27982,36413
+sudbury|ON|27503,35379
+gloucester|ON|28991,35835
+whitby|ON|28074,36407
+orleans|ON|29027,35792
+thornhill|ON|27938,36433
+montreal nord|QC|29547,35735
+st hubert|QC|29607,35775
+new westminister|BC|15858,34254
+new west|BC|15858,34254
+caledon|ON|27780,36414
+stoney creek|ON|27843,36662
+verdun|QC|29564,35791
+chicoutimi|QC|30260,34587
+hull|QC|28969,35804
+halton hills|ON|27797,36500
+pierrefonds|QC|29474,35791
+georgetown|ON|27801,36497
+sorel|QC|29691,35559
+stittsville|ON|28912,35874
+bowmanville|ON|28144,36394
+bradford|ON|27898,36317
+stouffville|ON|27986,36375
+la salle|ON|26928,37030
+lasalle|ON|26928,37030
+niagara|ON|27942,36499
+grimsby|ON|27898,36669
+bolton|ON|27851,36408
+waterdown|ON|27810,36618
+outremont|QC|29553,35769
+strathroy|ON|27327,36762
+tecumseh|ON|26977,37003
+paradise|NL|35311,34956
+kingsville|ON|27019,37084
+bedford|NS|32315,36080
+fergus|ON|27673,36475
+riverview|NB|31996,35554
+quispamsis|NB|31680,35806
+tillsonburg|ON|27576,36798
+la baie|QC|30309,34620
+niagara on the lake|ON|28032,36647
+greenfield park|QC|29594,35781
+lake country|BC|16834,33911
+st charles borromee|QC|29593,35556
+comox|BC|15296,34051
+sidney|BC|15721,34490
+erin|ON|27760,36450
+rothesay|NB|31676,35823
+gander|NL|34829,34361
+eastern passage|NS|32366,36123
+st romuald|QC|30211,35271
+stratford|PE|32478,35489
+elmira|ON|27625,36516
+laurentian hills|ON|27640,36585
+wallaceburg|ON|27114,36899
+shuniah|ON|25220,34568
+penetanguishene|ON|27801,36057
+belle river|ON|27024,37012
+port perry|ON|28071,36321
+acton|ON|27766,36505
+qualicum beach|BC|15433,34194
+greely|ON|29011,35870
+embrun|ON|29091,35864
+drumheller|AB|18692,33273
+boischatel|QC|30238,35216
+chelsea|QC|28949,35775
+amherstview|ON|28710,36276
+port elgin|ON|27392,36193
+elora|ON|27658,36484
+st philippe|QC|29589,35824
+brentwood bay|BC|15708,34518
+st marys|ON|27463,36650
+shefford|QC|29841,35836
+mill bay|BC|15681,34490
+val des sources|QC|30019,35669
+new waterford|NS|33311,35476
+clarenville|NL|35010,34692
+nanoose bay|BC|15502,34227
+hammonds plains|NS|32285,36077
+beaver bank|NS|32311,36041
+mcmasterville|QC|29648,35755
+dunnville|ON|27884,36783
+minto|MB|23004,33962
+north sydney|NS|33263,35493
+timberlea|NS|32293,36105
+woodstock|NB|31227,35513
+cochrane|ON|27491,34314
+ayr|ON|27653,36637
+delhi|ON|27639,36802
+grand falls|NB|31183,35154
+hanwell|NB|31453,35623
+bible hill|NS|32434,35825
+oakbank|MB|23099,33939
+mt forest|ON|27577,36370
+almonte|ON|28834,35882
+memramcook|NB|32069,35574
+st henri de levis|QC|30259,35297
+orford|QC|29944,35821
+baden|ON|27597,36592
+exeter|ON|27367,36614
+new minas|NS|32092,35945
+caledon east|ON|27815,36412
+st etienne des gres|QC|29784,35399
+gabriola|BC|15597,34270
+st stephen|NB|31307,35902
+middle sackville|NS|32301,36044
+roxton pond|QC|29815,35782
+beeton|ON|27838,36331
+st ambroise de kildare|QC|29568,35546
+stellarton|NS|32594,35752
+callander|ON|27954,35489
+lantzville|BC|15535,34238
+westville|NS|32579,35749
+bobcaygeon|ON|28183,36150
+mt uniacke|NS|32269,36012
+kingston|NS|31961,35976
+lawrencetown|NS|32398,36106
+campbellford|ON|28389,36243
+dalhousie|NB|31563,34735
+trois pistoles|QC|30787,34713
+clinton|ON|27352,36509
+alexandria|ON|29268,35849
+ste anne|MB|23153,34057
+degelis|QC|30932,34949
+stanstead|QC|29975,35967
+dundalk|ON|27668,36297
+halfmoon bay|BC|15581,34124
+cocagne|NB|32051,35442
+ste anne de sorel|QC|29703,35555
+st gabriel de brandon|QC|29617,35463
+thamesford|ON|27500,36723
+st come|QC|29508,35469
+scott|QC|30259,35376
+liverpool|NS|32022,36348
+forest|ON|27222,36707
+reserve mines|NS|33328,35504
+wyoming|ON|27190,36764
+gore|QC|29375,35669
+ilderton|ON|27394,36715
+minto|NB|31649,35542
+st paul de lile aux noix|QC|29645,35922
+st quentin|NB|31280,34963
+st francois xavier de brompton|QC|29986,35762
+pouch cove|NL|35343,34858
+wiarton|ON|27461,36074
+kedgwick|NB|31293,34908
+ft qu appelle|SK|21166,33580
+st jacobs|ON|27623,36542
+st louis de gonzague|QC|29444,35888
+roberts creek|BC|15653,34162
+fenelon falls|ON|28125,36155
+keremeos|BC|16712,34257
+bowser|BC|15364,34153
+price|QC|31075,34509
+florence|NS|33259,35472
+shea heights|NL|35358,34949
+naramata|BC|16779,34089
+cleveland|QC|29977,35709
+st joseph de sorel|QC|29690,35563
+st ulric|QC|31194,34432
+saanichton|BC|15718,34511
+pond inlet|NU|28345,20031
+mcgregor|ON|26954,37066
+sussex corner|NB|31810,35692
+pritchard|BC|16717,33617
+carp|ON|28880,35835
+petitcodiac|NB|31894,35600
+coleman|AB|18194,34072
+godmanchester|QC|29397,35923
+clarkes beach|NL|35199,34951
+ste ursule|QC|29716,35464
+radium hot springs|BC|17759,33646
+taylor|BC|16477,31063
+ragueneau|QC|30963,34312
+baie verte|NL|34394,33943
+riviere bleue|QC|30821,34995
+st norbert d arthabaska|QC|30064,35539
+gold river|BC|14986,34009
+ardrossan|AB|18574,32320
+hebertville station|QC|30093,34575
+creighton|SK|21694,31750
+chipman|NB|31699,35508
+mont carmel|QC|30595,34992
+union bay|BC|15309,34094
+clarenceville|QC|29653,35946
+munster|ON|28906,35908
+st valere|QC|29972,35549
+dunmore|AB|19277,33929
+cobden|ON|28644,35722
+kaslo|BC|17523,33950
+schreiber|ON|25760,34421
+ste genevieve de batiscan|QC|29906,35363
+irishtown|NB|32002,35501
+teeswater|ON|27420,36364
+tappen|BC|16851,33573
+haute aboujagane|NB|32111,35517
+batiscan|QC|29930,35377
+wynndel|BC|17624,34266
+red rock|ON|25483,34365
+st celestin|QC|29880,35489
+east preston|NS|32384,36081
+brooklyn|NS|32219,35970
+hudsons hope|BC|16136,31124
+masset|BC|13292,32103
+shediac cape|NB|32065,35483
+caesarea|ON|28102,36304
+hemmingford|QC|29560,35953
+lavington|BC|16917,33813
+notre dame des monts|QC|30450,34900
+alix|AB|18560,32850
+havelock|QC|29512,35955
+maxville|ON|29207,35859
+ste cecile|NB|32038,34822
+cambridge|NS|32046,35950
+st charles de bourget|QC|30176,34525
+powerview|MB|23278,33668
+st mathieu de rioux|QC|30837,34685
+goodwood|ON|28000,36349
+oil springs|ON|27190,36827
+cache bay|ON|27783,35429
+portneuf sur mer|QC|30781,34482
+ste sophie d halifax|QC|30075,35522
+bragg creek|AB|18178,33499
+st moise|QC|31152,34532
+annapolis royal|NS|31801,36073
+quathiaski cove|BC|15217,33892
+saumarez|NB|31961,34968
+chelmsford|ON|27445,35342
+kemptville|ON|28989,35966
+port carling|ON|27896,35927
+villeroy|QC|30035,35420
+lockeport|NS|31913,36478
+st pie de guire|QC|29792,35575
+binscarth|MB|21866,33642
+marysvale|NL|35216,34973
+island view|NB|31442,35590
+harvey|NB|31387,35684
+st marcellin|QC|31030,34622
+tusket|NS|31676,36413
+st adrien dirlande|QC|30152,35532
+petersburg|ON|27610,36587
+notre dame du rosaire|QC|30446,35242
+nampa|AB|17462,31123
+stanley bridge|PE|32375,35389
+donnelly|AB|17471,31274
+granisle|BC|14939,31686
+sayward|BC|15011,33748
+waldeck|SK|20111,33755
+saints martyrs canadiens|QC|30129,35634
+st hilaire|NB|31002,35051
+morell|PE|32584,35409
+alexandra|PE|32492,35498
+cartier|ON|27347,35294
+lamaline|NL|34496,35227
+ashton|ON|28880,35913
+st lambert|QC|27928,34363
+radway|AB|18624,32077
+beaverdell|BC|16920,34157
+deroche|BC|16092,34265
+duffield|AB|18237,32331
+acme|AB|18472,33256
+ailsa craig|ON|27351,36687
+alberta beach|AB|18236,32265
+alfred|ON|29201,35752
+alma|ON|27638,36466
+alvinston|ON|27260,36811
+amherst head|NS|32224,35621
+andrew|AB|18791,32163
+anjou|QC|29570,35736
+appin|ON|27320,36822
+arichat|NS|33051,35769
+arrow creek|BC|17653,34286
+ascot corner|QC|30065,35795
+auburn|NS|31980,35966
+ayton|ON|27523,36343
+ballinafad|ON|27774,36479
+baltimore|ON|28292,36355
+barnesville|NB|31741,35798
+beachville|ON|27547,36710
+beaconia|MB|23178,33721
+beamsville|ON|27921,36681
+begin|QC|30185,34483
+belwood|ON|27688,36442
+berthier sur mer|QC|30352,35203
+blandford|NS|32192,36171
+blenheim|ON|27222,36997
+bloomfield|PE|32158,35267
+blumenort|MB|23142,34085
+boularderie east|NS|33200,35484
+brackendale|BC|15791,34015
+braeside|ON|28778,35788
+brechin|ON|28007,36150
+brighton|ON|28408,36349
+buckhorn|ON|28236,36149
+bucklaw|NS|33063,35567
+burgessville|ON|27596,36736
+burton|NB|31542,35631
+calabogie|ON|28690,35854
+cannington|ON|28046,36226
+cap st ignace|QC|30428,35158
+cardinal|ON|29060,36057
+carlisle|ON|27783,36595
+carlsbad springs|ON|29040,35827
+charlie lake|BC|16402,30998
+chesley|ON|27474,36247
+chesterville|ON|29102,35933
+cheverie|NS|32178,35908
+christopher lake|SK|20611,32327
+clarksburg|ON|27653,36149
+clearview|ON|27870,36553
+clifton royal|NB|31666,35795
+clive|AB|18486,32820
+cobble hill|BC|15666,34476
+coldwater|ON|27877,36086
+cooks creek|MB|23118,33907
+copper cliff|ON|27482,35389
+cottam|ON|27014,37072
+courtice|ON|28120,36394
+courtland|ON|27602,36805
+covey hill|QC|29512,35965
+crawford bay|BC|17549,34056
+creemore|ON|27748,36235
+crowes mills|NS|32399,35815
+currys corner|NS|32185,35981
+daysland|AB|18819,32637
+denfield|ON|27380,36701
+dewberry|AB|19296,32304
+dosquet|QC|30131,35388
+dresden|ON|27171,36903
+dundas|ON|27794,36641
+durham sud|QC|29908,35709
+durham|ON|27551,36297
+dutton|ON|27361,36871
+earlton|ON|27827,34881
+eden|ON|27571,36823
+elmsvale|NS|32481,35939
+embro|ON|27528,36686
+englefeld|SK|20930,32956
+enterprise|ON|28648,36181
+erickson|MB|22247,33698
+falcon lake|MB|23519,34050
+falmouth|NS|32176,35972
+ferintosh|AB|18620,32683
+flaxcombe|SK|19555,33263
+fletchers lake|NS|32331,36037
+folly mountain|NS|32353,35782
+fonthill|ON|27976,36728
+forest glade|NS|31935,35966
+frenchvale|NS|33226,35535
+garibaldi highlands|BC|15796,34029
+garlands crossing|NS|32192,35983
+garson|ON|27538,35353
+georgina|ON|27968,36265
+gold river|NS|32134,36150
+grafton|ON|28329,36362
+grand valley|ON|27690,36401
+grassie|ON|27885,36686
+hacketts cove|NS|32242,36144
+hague|SK|20439,32800
+haliburton|ON|28192,35954
+hampton|ON|28126,36373
+hastings|ON|28347,36246
+havelock|ON|28366,36194
+hawkestone|ON|27926,36168
+hendon|SK|21157,32994
+hillsburgh|ON|27738,36443
+howick|QC|29486,35900
+hunter river|PE|32403,35436
+ingleside|ON|29167,35972
+inwood|ON|27227,36814
+iroquois|ON|29079,36031
+johnstown|ON|28455,36303
+kagawong|ON|27153,35616
+kakabeka falls|ON|25107,34594
+kaministiquia|ON|25120,34539
+killaloe|ON|28495,35753
+kingsgate|BC|17726,34342
+kleinburg|ON|27881,36422
+komoka|ON|27379,36764
+kouchibouguac|NB|31929,35256
+l avenir|QC|29917,35669
+la salle|MB|22982,34047
+lac cayamant|QC|28820,35521
+lac drolet|QC|30320,35688
+lanark highlands|ON|28755,35945
+lanark|ON|28788,35966
+lancaster|ON|29305,35917
+langdon|AB|18423,33489
+lansdowne|ON|28866,36188
+lantier|QC|29375,35516
+laplaine|QC|29509,35660
+larrys river|NS|32950,35883
+lasalle|QC|29546,35803
+laterriere|QC|30248,34633
+lavillette|NB|31857,35065
+lefroy|ON|27898,36259
+letellier|MB|22971,34285
+lindbergh|AB|19259,32163
+lloydminster|SK|19447,32446
+lockport|MB|23071,33879
+long sault|ON|29199,35959
+lowbanks|ON|27930,36793
+lower east pubnico|NS|31730,36511
+lower south river|NS|32801,35736
+lower wedgeport|NS|31672,36470
+lower west pubnico|NS|31722,36503
+lynedoch|ON|27638,36820
+maberly|ON|28739,36037
+maccan|NS|32153,35689
+macphees corner|NS|32350,35926
+madawaska|ON|28338,35775
+maidstone|ON|26976,37043
+manseau|QC|30000,35429
+maple|ON|27830,36622
+marshall|SK|19504,32490
+marysville|BC|17791,34072
+mcdougall|ON|28660,35789
+mclean|SK|21092,33690
+mcnab braeside|ON|28750,35808
+meadowvale|NS|31953,35989
+melbourne|QC|29959,35713
+mille isles|QC|29384,35649
+millgrove|ON|27789,36616
+milton|NS|32014,36336
+milverton|ON|27523,36529
+mindemoya|ON|27176,35683
+minesing|ON|27822,36191
+mitchell|ON|27445,36567
+moisie|QC|31643,33831
+monetville|ON|27678,35511
+mono|ON|27759,36355
+moose creek|ON|29176,35874
+mossley|ON|27497,36765
+mt hope|ON|27436,36202
+musquash|NB|31574,35900
+nantes|QC|30269,35722
+nasonworth|NB|31478,35640
+new liskeard|ON|27868,34965
+newcastle|ON|28170,36394
+newton|ON|27534,36519
+nictaux west|NS|31924,36008
+nictaux|NS|31931,36001
+nine mile creek|PE|32436,35516
+nolans corners|ON|28894,35990
+north river|NS|32008,36121
+northern bruce peninsula|ON|27383,35940
+northport|NS|32260,35604
+notre dame de pontmain|QC|28991,35463
+notre dame du bon conseil|QC|29905,35577
+notre dame|NB|32019,35452
+nottawa|ON|27718,36187
+oak bay|NB|31336,35882
+oak point|NB|31644,35768
+ohaton|AB|18706,32589
+onoway|AB|18277,32249
+oro medonte|ON|27890,36137
+oyster bed bridge|PE|32436,35422
+palgrave|ON|27824,36381
+palmer rapids|ON|28468,35848
+palmerston|ON|27542,36426
+parkers cove|NS|31801,36043
+pefferlaw|ON|28000,36239
+pine ridge|MB|23100,33913
+plamondon|AB|18800,31702
+point edward|ON|27111,36745
+point la nim|NB|31540,34736
+pointe aux trembles|QC|29584,35716
+pointe des cascades|QC|29454,35841
+pontypool|ON|28158,36323
+port dover|ON|27722,36827
+port franks|ON|27252,36657
+portugal cove|NL|35320,34913
+puslinch|ON|27753,36581
+rabbit lake|SK|20064,32514
+ramara|ON|28007,36151
+redwater|AB|18583,32132
+richfield|NS|31687,36313
+richibucto road|NB|31507,35595
+ridgeway|ON|28042,36789
+ripley|ON|27338,36336
+river bourgeois|NS|33071,35723
+rocanville|SK|21750,33748
+rockland|ON|29086,35755
+rosseau|ON|27877,35871
+rosser|MB|22930,33919
+roxton falls|QC|29857,35749
+salt springs|NS|32533,35758
+sandy cove|NS|32024,36342
+selwyn|ON|28245,36182
+seven sisters falls|MB|23326,33869
+severn|ON|27915,36068
+shanty bay|ON|27671,35504
+shedden|ON|27403,36846
+shediac river|NB|32048,35468
+sheguiandah|ON|27243,35618
+sherkston|ON|28019,36788
+sioux narrows|ON|23869,34173
+smiths cove|NS|31748,36125
+smithville|ON|27903,36707
+south dundas|ON|29090,35997
+south glengarry|ON|29283,35894
+south mountain|ON|29042,35979
+south ohio|NS|31649,36392
+south porcupine|ON|27440,34567
+southgate|ON|27398,36698
+sparta|ON|27477,36859
+spencerville|ON|29014,36031
+springfield west|PE|32121,35301
+st alphonse rodriguez|QC|29528,35503
+st andrews|MB|23060,33884
+st armand|QC|29709,35959
+st barthelemy|QC|29689,35500
+st basile|QC|30049,35272
+st bonaventure|QC|29810,35589
+st calixte|QC|29486,35596
+st clet|QC|29384,35835
+st dominique|QC|29764,35749
+st eustache|MB|22839,33925
+st fabien|QC|30871,34639
+st felix d otis|QC|30384,34650
+st gabriel de rimouski|QC|31063,34586
+st jules|QC|30293,35487
+st juste du lac|QC|30910,34907
+st leonard de portneuf|QC|30023,35220
+st nicolas|QC|30167,35295
+st patrice de beaurivage|QC|30212,35411
+st paul|QC|29597,35583
+st philippe|NB|32030,35490
+st roch de richelieu|QC|29676,35623
+st sylvere|QC|29940,35483
+st tite des caps|QC|30341,35117
+stayner|ON|27751,36200
+ste anne de beaupre|QC|30298,35163
+ste brigitte de laval|QC|30223,35174
+ste catherine de hatley|QC|29986,35874
+ste genevieve|MB|23188,34025
+ste marcelline de kildare|QC|29556,35529
+ste marthe|QC|29361,35815
+ste melanie|QC|29579,35523
+stilesville|NB|31977,35509
+stirling|AB|18745,34129
+stoke|QC|30056,35762
+stornoway|QC|30232,35689
+strasbourg|SK|20847,33448
+streetsridge|NS|32324,35687
+sunderland|ON|28037,36260
+sutton west|ON|27954,36246
+ta ta creek|BC|17838,34008
+tatlayoko lake|BC|15434,33159
+thamesville|ON|27227,36915
+thornton|ON|27857,36259
+tidnish bridge|NS|32210,35585
+tidnish crossroads|NS|32223,35583
+tiny|ON|27796,36090
+topley landing|BC|14963,31726
+trent hills|ON|28371,36252
+trent lakes|ON|28218,36104
+trenton|ON|28451,36324
+turtle creek|NB|31976,35591
+ulverton|QC|29935,35689
+union corner|NS|32217,35965
+unionville|ON|27970,36413
+upper falmouth|NS|32163,35987
+utopia|ON|27823,36235
+valleyfield|NL|35107,34286
+vankleek hill|ON|29264,35769
+victoria harbour|ON|27842,36076
+victoria mines|NS|33285,35481
+victoria vale|NS|31924,35974
+waasis|NB|31506,35644
+wabasca|AB|18356,31146
+waseca|SK|19592,32529
+washago|ON|27963,36070
+waterville|QC|30028,35867
+wedgeport|NS|31672,36465
+weedon|QC|30153,35696
+wellington|NS|31638,36396
+west leicester|NS|32210,35665
+west pubnico|NS|31723,36488
+westcock|NB|32119,35629
+western shore|NS|32136,36158
+wheatley|ON|27097,37084
+williamsburg|ON|27640,36592
+wilmot|NS|31938,35990
+wilsons beach|NB|31406,35999
+woodbridge|ON|27889,36445
+woodlawn|ON|28866,35825
+woodville|ON|28586,36330
+wreck cove|NS|33219,35355
+wyebridge|ON|27810,36090
+yamaska|QC|29746,35576
+york|ON|27810,36739

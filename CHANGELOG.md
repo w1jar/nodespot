@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.7] - 2026-12-24
+
+### Fixed
+
+- Now Calling map: many more callers are shown at their own town instead of the middle of their state or country, small places included
+
 ## [1.8.6] - 2026-12-24
 
 ### Added

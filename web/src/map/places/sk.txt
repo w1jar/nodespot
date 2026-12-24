@@ -154,3 +154,66 @@ krasnany||55246,34251
 svaty anton||55261,34587
 turcianske teplice||55239,34400
 topolcany||55046,34526
+chorvatsky grob||54803,34667
+miloslavov||54806,34717
+velky saris||55889,34325
+rovinka||54788,34721
+slovensky grob||54798,34654
+cana||55924,34507
+rakova||55205,34153
+cifer||54858,34629
+sliac||55316,34504
+most pri bratislave||54797,34702
+nova dedinka||54821,34684
+trencianska turna||55005,34405
+slovenska lupca||55354,34441
+vlcany||54987,34749
+neslusa||55206,34207
+jarovce||54754,34734
+hamuliakovo||54792,34746
+vysoka nad kysucou||55151,34181
+spissky stiavnik||55655,34345
+lysa pod makytou||55055,34259
+koseca||55072,34338
+casta||54823,34595
+boleraz||54860,34566
+margecany||55837,34388
+ruzindol||54859,34607
+sekule||54723,34510
+solosnica||54786,34567
+malcov||55850,34213
+kolinany||55055,34611
+cierna voda||54903,34708
+hostie||55122,34573
+skalka nad vahom||55020,34373
+celadice||55066,34624
+kamenny most||55182,34823
+dulov||55071,34326
+motesice||55052,34415
+snakov||55848,34204
+katov||54769,34414
+jalovec||55206,34439
+myto pod dumbierom||55453,34405
+konus||56186,34437
+brodno||55211,34233
+brunovce||54959,34480
+dlha nad oravou||55403,34229
+dlhe pole||55175,34212
+drahovce||54945,34546
+drazkovce||55266,34321
+kalinovo||55474,34598
+kokava nad rimavicou||55512,34524
+kostany nad turcom||55251,34330
+kralov brod||54952,34736
+liptovska teplicka||55580,34356
+medzany||55875,34324
+moravany nad vahom||54961,34510
+parchovany||56032,34447
+prestavlky||55211,34516
+pribovce||55245,34342
+sol||56000,34373
+sunava||55579,34329
+trenc||55439,34668
+valca||55235,34341
+velka paka||54835,34745
+vricko||55196,34355

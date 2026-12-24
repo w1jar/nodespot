@@ -9,3 +9,5 @@ greenland||33451,46284
 welchman hall||33451,46304
 four cross roads||33466,46309
 checker hall||33433,46276
+eden lodge||33441,46318
+upper carlton||33438,46294

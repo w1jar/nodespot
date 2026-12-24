@@ -257,3 +257,12 @@ azla||48543,39422
 boukhalef||48361,39360
 sidi abdallah ghiat||47824,40765
 zawit al bour||47729,41040
+tanger||48389,39348
+marrakech||47778,40729
+oujda||49470,39718
+eljadida||47636,40195
+sidi kacem||48415,39873
+nouaceur||47884,40154
+sidi rahal||47795,40121
+boujad||48224,40356
+laayoune||48036,40058

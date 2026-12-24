@@ -20,3 +20,10 @@ adh dhayd||65523,42736
 ar ruways||64647,43096
 muzayri||64941,43389
 murbah||65656,42739
+shj||65392,42722
+rak city||65540,42581
+ras alkhaymah||65540,42581
+fujairah||65650,42788
+bur dubai||65361,42744
+albarsha||65340,42797
+nad al sheba||65372,42777

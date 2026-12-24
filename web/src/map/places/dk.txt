@@ -335,3 +335,192 @@ byrum||53055,30505
 buddinge||53471,31264
 brondbyvester||53447,31315
 christianso||54219,31474
+aarhus||52836,31061
+ranners||52788,30909
+valby||53476,31304
+elsinore||53504,31121
+viby j||52820,31078
+allerod||53433,31204
+brondby||53447,31315
+hellerup||53492,31272
+hedehusene||53388,31313
+tilst||52809,31043
+virum||53459,31241
+skovlunde||53444,31280
+losning||52693,31237
+brondby strand||53451,31328
+lyngby||53473,31253
+morkhoj||53464,31275
+skodstrup||52862,31008
+nykobing||52459,30741
+maalov||53423,31261
+nivaa||53474,31172
+aalsgaarde||53483,31102
+nykobing sj||53242,31177
+aarslev||52907,31482
+graasten||52665,31669
+fakse||53366,31506
+harlev j||52777,31069
+aarup||52789,31448
+aulum||52442,31007
+norre aaby||52744,31405
+haarlev||53398,31460
+ryomgaard||52917,30947
+aalestrup||52637,30791
+vraa||52762,30455
+ostbirk||52710,31157
+gedved||52735,31174
+karise||53388,31480
+haarby||52812,31521
+glumso||53246,31456
+karup j||52547,30986
+aakirkeby||54144,31595
+bording||52568,31055
+laasby||52724,31065
+ryslinge||52927,31512
+kaas||52687,30535
+morud||52830,31412
+skaarup||52970,31586
+bredsten||52607,31287
+morkov||53195,31312
+skals||52612,30861
+orbaek||52964,31504
+lille skensved||53371,31381
+ruds vedby||53161,31366
+gjern||52705,31025
+krusaa||52611,31702
+dronningmolle||53440,31092
+broby||52842,31508
+tistrup||52392,31276
+sollested||53131,31721
+tylstrup||52765,30536
+vemb||52316,30969
+norager||52675,30785
+baekke||52539,31352
+rorvig||53265,31167
+mern||53349,31606
+lundby||53299,31577
+boeslunde||53131,31484
+gudhjem||54159,31528
+birkelse||52691,30559
+isenvad||52557,31090
+toreby l||53274,31749
+toreby||53274,31749
+gedser||53314,31834
+klemensker||54114,31546
+dybvad||52878,30497
+vestervig||52311,30757
+baekmarksbro||52307,30932
+jerup||52894,30362
+bandholm||53190,31709
+stokkemarke||53156,31708
+frorup||52977,31512
+soborg||53422,31097
+aabyhoj||52824,31062
+aalborg ost||52779,30616
+aarhus c||52837,31057
+aarhus n||52826,31038
+aarhus v||52821,31053
+agedrup||52914,31419
+almind||52609,30952
+alslev||52338,31343
+amager||53497,31330
+arre||52408,31351
+askeby||52838,31379
+asmindrup||53108,31298
+bagsvaerd||53459,31258
+blaavand||52255,31360
+bolderslev||52579,31633
+brabrand||52807,31063
+bronshoj||53471,31285
+bylderup bov||52524,31658
+daugaard||52695,31270
+dokkedal||52848,30685
+durup||52486,30766
+egaa||52851,31033
+egernsund||52669,31676
+esbjerg n||52362,31367
+esbjerg o||52370,31389
+esbjerg v||52329,31366
+eskebjerg||53140,31281
+faarevejle||53185,31245
+faarvang||52702,31006
+farup||52686,30497
+ferritslev||52941,31479
+flemlose||52797,31508
+flemming||52685,31204
+gentofte||53485,31264
+gladsaxe||53467,31269
+grevinge||53209,31238
+grinsted||52791,30561
+herlufmagle||53265,31478
+hojbjerg||52836,31084
+hoje taastrup||53409,31314
+hovedgaard||52767,31166
+jels||52555,31456
+karrebaeksminde||53235,31542
+kastrup||52426,30622
+kirke hyllinge||53306,31284
+kirke saaby||53298,31320
+kirkesaaby||53298,31320
+klampenborg||53497,31250
+kobenhavn n||53486,31290
+kobenhavn o||53494,31283
+kobenhavn sv||53481,31313
+koldby||52368,30715
+kolind||52940,30959
+marslev||52921,31438
+mejlby||52295,31090
+melby||53324,31141
+mesinge||52957,31387
+moseby||52677,30540
+munke bjergby||53203,31384
+naerum||53483,31231
+nielstrup||52902,30380
+nim||52690,31176
+nordhavn||53502,31280
+odense c||52888,31431
+odense m||52890,31446
+odense n||52875,31411
+odense so||52911,31458
+odense sv||52863,31456
+odense s||52882,31469
+odense v||52861,31436
+orsted||52871,30888
+randers no||52817,30887
+randers nv||52752,30900
+randers sv||52786,30934
+refsvindinge||52968,31493
+regstrup||53227,31300
+risskov||52847,31041
+roslev||52496,30786
+rungsted kyst||53481,31196
+sengelose||53402,31297
+skovbyballe||52779,31688
+snedsted||52368,30691
+snekkersten||53496,31135
+sporup||52729,31027
+spottrup||52844,31174
+stenderup||52725,31242
+stenstrup||52749,30774
+stjaer||52765,31081
+tappernoje||53327,31550
+terndrup||52795,30731
+thorsager||52904,30967
+tisvildeleje||53354,31110
+tolstrup||52829,30543
+trustrup||52499,30828
+tvis||52419,30979
+ubby||53115,31328
+uglev||52373,30833
+ulbjerg||52596,30825
+uvelse||53399,31205
+vallensbaek strand||53442,31330
+vandlose||53244,31360
+veflinge||52822,31398
+vejby||52743,30441
+vemmelev||53124,31457
+vester aaby||52884,31589
+vidstrup||52763,30378
+vig||53218,31213
+viuf||52637,31344

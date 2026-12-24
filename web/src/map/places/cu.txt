@@ -178,3 +178,7 @@ antilla||28962,44082
 segundo frente||29029,44206
 cubitas||28400,43819
 la maquina||29381,44271
+habana||27116,43392
+la habana||27116,43392
+vedado||27113,43391
+rancho boyeros||27115,43433

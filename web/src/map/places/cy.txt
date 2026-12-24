@@ -90,3 +90,7 @@ koloni||59018,39695
 meladeia||59030,39614
 geroskipou quarter||59014,39692
 tsada tremithousa tala borders||59015,39666
+larnaka||59341,39636
+pafos||59007,39685
+chloraka||59002,39678
+peyia||58995,39649

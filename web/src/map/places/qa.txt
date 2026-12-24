@@ -16,3 +16,4 @@ al jumayliyah||64192,42636
 fuwayrit||64269,42508
 umm salal ali||64277,42680
 az za ayin||64301,42647
+al wukair||64316,42778

@@ -398,3 +398,43 @@ kosjeric||55530,36363
 koceljeva||55503,36178
 beocin||55478,35891
 bac||55344,35818
+belgrado||55685,36049
+belgrad||55685,36049
+indjija||55578,35954
+loznica||55345,36156
+sremska kamenica||55512,35885
+vinca||55727,36067
+bavaniste||55799,36043
+novi zednik||55464,35600
+rudnik||55693,36308
+kovilovo||55673,36009
+besenovacki prnjavor||55474,35928
+banja koviljaca||55320,36162
+medvedja||55854,36504
+aljudovo||55952,36165
+backi vinogradi||55516,35527
+banatsko novo selo||55773,35977
+bobovo||55910,36270
+bolec||55723,36079
+brvenik||55735,36610
+jabukovac||56217,36227
+karaburma||55695,36045
+kladurovo||55984,36193
+korbovo||56308,36159
+kosancic||56049,36711
+lacarak||55436,35974
+melnica||55982,36210
+milosevac||55864,36191
+mozgovo||56017,36493
+muzinac||56070,36474
+neresnica||56035,36191
+perucac||55399,36380
+pocekovina||55857,36519
+polatna||55902,36199
+rakovac||55779,36593
+riljac||55850,36468
+sibnica||55681,36182
+stopanja||55875,36524
+tornjos||55510,35625
+veliki izvor||56204,36393
+vocnjak||55348,36166

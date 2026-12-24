@@ -695,3 +695,45 @@ koprivnicki ivanec||54671,35495
 farkasevac||54622,35624
 vlaka||54868,36745
 konjscina||54492,35555
+zagabria||54438,35650
+djakovo||55114,35851
+djurdjevac||54742,35560
+strmec samoborski||54386,35649
+draganic||54333,35736
+moscenica||54545,35800
+ivanovac||55177,35781
+sveti petar||53852,35900
+mlini||55058,36888
+gornja gracenica||54638,35770
+sela||54529,35772
+ladanje gornje||54488,35450
+donja kupcina||54390,35759
+malinska||54036,35924
+vetovo||54943,35808
+zoljan||55016,35785
+gata||54639,36567
+gasinci||55088,35841
+poljane||53963,35848
+cirkvena||54628,35603
+letovanic||54500,35775
+podgorci||54666,35588
+cargovec||54519,35462
+bukevje||54504,35689
+splitska||54613,36602
+brist||54812,36700
+radovan||54513,35484
+gaj||54548,35617
+stomorska||54542,36604
+plat||55063,36893
+resnik||54958,35856
+skalnica||53982,35797
+hrusevec puscanski||54386,35601
+bocaki||54490,35556
+brusje||54581,36672
+presecno visocko||54542,35539
+risika||54068,35931
+bisag||54527,35562
+prnjarovac||54594,35660
+budrovac lukacki||54854,35619
+visnjica||54803,36673
+sesvetski kraljevec||54493,35649

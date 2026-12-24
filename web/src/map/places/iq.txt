@@ -142,3 +142,5 @@ nahiyat ali ash sharqi||62986,40569
 hayraw||62579,39225
 zaxu||61856,38873
 halabjah al jadidah||62692,39501
+an najaf||62318,40601
+tuz||62398,39648

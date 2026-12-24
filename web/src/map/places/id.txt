@@ -1880,3 +1880,79 @@ jagiro||86958,50506
 kucir||87057,50550
 masyeta||87011,50431
 biscoop||87027,50442
+dki jakarta||79679,51730
+kota surabaya||81320,52019
+kota bekasi||79719,51735
+kota bandung||79891,51928
+kota medan||77407,49004
+kota depok||79672,51781
+kota tangerang||79619,51719
+kota semarang||80672,51947
+tangerang selatan||79644,51750
+kota batam||78896,49681
+kota bogor||79664,51836
+kota padang||77876,50264
+kota malang||81286,52224
+denpasar bali||82005,52412
+kota cimahi||79873,51914
+solo||80787,52105
+cilegon||79460,51674
+kota jayapura||89088,50704
+kota bengkulu||78407,51056
+di yogyakarta||80657,52174
+jogjakarta||80657,52174
+special region of yogyakarta||80657,52174
+kota dumai||78179,49537
+kota cirebon||80155,51867
+kota pekalongan||80465,51918
+kota tegal||80317,51913
+banjarbaru||81899,50956
+kota banda aceh||76481,48458
+kota tarakan||82664,49079
+padang sidimpuan||77575,49617
+padangsidimpuan||77575,49617
+kota probolinggo||81449,52161
+kota sorong||86461,50244
+kota madiun||80979,52126
+kota bontang||82635,49963
+baubau||84056,51520
+kota magelang||80616,52081
+kotamobagu||84531,49794
+merauke||89002,52370
+kota sabang||76477,48361
+karangasem||82116,52356
+badung||81244,52102
+balangan||81317,50643
+bali||77274,50039
+bandung barat||81309,51972
+bangka||79675,51743
+banten||79490,51678
+banyuasin||80583,52135
+batu bara||77480,49449
+belitung||81012,51870
+bogor barat||80014,51800
+buleleng||83951,50838
+cipayung||79694,51851
+deli serdang||77404,48976
+deliserdang||77404,48976
+gowa||81224,51963
+grobogan||81454,52239
+gunungkidul||79541,51692
+jakarta pusat||79673,51721
+jembrana||81847,52332
+kampar||78091,49921
+kerinci||78296,49901
+kutabaro||76939,48540
+labuhanbatu||77833,49389
+mesuji||79033,51347
+mimika||87907,51307
+muaro jambi||78782,50444
+palingkau||81814,50790
+pelalawan||78358,49878
+pohuwato||83872,49875
+soppeng||83351,51424
+sungai||82015,51911
+tanah datar||78181,49856
+tebo||83439,52379
+timur||80687,52151
+utara||80145,51867

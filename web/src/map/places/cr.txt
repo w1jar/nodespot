@@ -119,3 +119,28 @@ bejuco||26297,47250
 barrio jesus||26550,47215
 cariari||26740,47107
 dulce nombre de jesus||26673,47165
+ciudad quesada||26547,47116
+goicoechea||26651,47223
+san francisco de heredia||26634,47208
+tamarindo||26155,47124
+barva||26632,47202
+coronado||26773,47477
+dulce nombre||26613,47178
+flores||26219,47199
+grecia||26580,47188
+hatillo||26191,47124
+jaboncillal||26669,47220
+la guacima||26596,47219
+moravia||26791,47188
+nuevo arenal||26418,47054
+paso canoas||26988,47619
+pavas||26372,46934
+portuguez||26630,47278
+potrero cerrado||26700,47231
+quebradilla||26669,47251
+rio frio||26341,47271
+san carlos||26780,47424
+san sebastian||26643,47234
+sarapiqui||26662,47072
+tibas||26654,47216
+zapote||26347,47133

@@ -89,3 +89,8 @@ rock spring||28458,44828
 mocho||28519,44904
 mt peto||28323,44809
 quickstep||28432,44839
+boscobel||28618,44798
+browns town||28509,44801
+harbour view||28690,44929
+morris meadows||28636,44921
+red hills||28655,44900

@@ -111,3 +111,6 @@ dedoplistsqaro||62807,37321
 chokhatauri||61734,37114
 chkhorotsqu||61703,36924
 kharagauli||61999,37114
+telawi||62631,37152
+sarpi||61542,37300
+bitsmendi||62443,37145

@@ -122,3 +122,4 @@ andamarca||31248,55312
 cruz de machacamarca||30994,55343
 santa fe||32489,55058
 puearto pailas||32552,54986
+santa cruz||32450,55022

@@ -257,3 +257,28 @@ horad pinsk||57242,32977
 horad orsha||58446,31863
 horad rechytsa||58443,32867
 horad krychaw||58809,32250
+минск||57657,32155
+gomel||58604,32835
+homel||58604,32835
+гомель||58604,32835
+grodno||56619,32261
+mogilev||58428,32151
+могилев||58428,32151
+bobruisk||58113,32507
+mozyr||58116,33013
+soligorsk||57649,32672
+novopolotsk||57943,31373
+polotsk||57996,31392
+rechitsa||58442,32868
+svetlogorsk||58261,32744
+kobrin||56766,32936
+kalinkovichi||58146,32972
+bereza||56938,32790
+biaroza||56938,32790
+klimovichi||58877,32294
+shklov||58413,32007
+kirovsk||58186,32450
+круглое||58277,31988
+parichi||58172,32665
+linovo||56810,32817
+zavetnoe||58414,31710

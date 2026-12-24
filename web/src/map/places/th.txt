@@ -954,3 +954,109 @@ bang bon||77888,46169
 din daeng||77931,46138
 phra nakhon||77916,46139
 na kluea||78027,46368
+bankok||77917,46142
+bkk||77917,46142
+krung thep||77917,46142
+nonthaburi||77921,46112
+cholburi||78051,46254
+บางแค||77891,46160
+pakkred||77916,46097
+sriracha||78037,46308
+ladkrabang||77996,46151
+muang lampang||77637,44830
+mueang surat thani||77593,47450
+surattani||77593,47450
+udon||78552,45086
+เช ยงใหม||77496,44684
+korat||78362,45793
+nakkhon ratchasima||78362,45793
+muangubonratchathani||79125,45716
+ubonrachatani||79125,45716
+ubon||79125,45716
+นครปฐม||77790,46123
+muang khonkaen||78565,45367
+mueang khon kaen||78565,45367
+mueang khonkaen||78565,45367
+lak si||77939,46104
+laksi||77939,46104
+nakonsitamarat||77769,47649
+mueang yala||78134,48179
+sathorn||77921,46143
+hkt||77333,47801
+muang chiang rai||77731,44355
+mueang sakon nakhon||78930,45160
+muang kanchanaburi||77652,46071
+mahachai||77854,46201
+muang samutsakhon||77854,46201
+mueang samut sakhon||77854,46201
+muang phitsanulok||77850,45258
+muangphitsanulok||77850,45258
+songkla||77943,47995
+muang kamphaeng phet||77645,45357
+muang lopburi||77959,45843
+chumporn||77550,47068
+mueang chumphon||77550,47068
+mueangchumphon||77550,47068
+ช มพร||77550,47068
+watthaphra||77910,46148
+mueangmahasarakham||78695,45443
+ayutthaya||77938,45971
+koh samui||77760,47339
+kohsamui||77760,47339
+amphoechaam||77769,46414
+muang surin||78748,45819
+muangsurin||78748,45819
+mueang phetchaburi||77762,46326
+srisaket||78980,45752
+mueang phatthalung||77799,47878
+mueanglamphun||77502,44746
+mueang phrae||77817,44873
+chankasem||77940,46123
+muang loei||78258,45064
+banbung||79064,45538
+satul||77796,48156
+prachin||78158,46058
+bangkhunsi||77908,46143
+mueangkrabi||77475,47750
+mueang sa kaeo||78353,46125
+mueang buri ram||78640,45787
+muang ranong||77399,47218
+mueang pathum thani||77925,46068
+บางคอแหลม||77917,46160
+muang uthai thani||77785,45676
+mueangyasothon||78929,45556
+payao||77744,44566
+tha rua||77979,45909
+muang chai nat||77812,45731
+muangangthong||77904,45903
+พย หะค ร||77815,45654
+koh lanta||77524,47901
+kao lieo||77800,45540
+ban ho||77519,47813
+bandu||77739,44337
+bang phli||77976,46184
+bangkhen||77952,46107
+bangphli||77976,46184
+bangsaen||78037,46281
+bansuan||77966,44990
+doisaket||77540,44661
+donmuang||77942,46097
+klang||78872,45488
+kudchum||78983,45487
+lampam||77820,47874
+laplea||77789,45017
+maemoh||77681,44835
+maerim||77485,44649
+maetang||77541,45084
+nong hoi||78413,45787
+panarea||78192,48089
+rangsit||77949,46077
+sichon||77750,47487
+sikhiu||78256,45816
+silom||77921,46143
+sukhumvit||77932,46148
+surat||77565,47462
+tha sai||78182,48088
+ดอนเม อง||77942,46097
+ร ตนบ ร||78847,45693
+เสลภ ม||78872,45488

@@ -17,3 +17,4 @@ buota village||98092,49614
 banana village||6287,49449
 rawannawi village||98129,49429
 napari village||5725,48914
+betio||98034,49623

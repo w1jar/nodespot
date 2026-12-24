@@ -254,3 +254,4 @@ sumber||82919,34903
 bayantal||80085,35350
 shiveegovi||80172,35534
 hoshigiyn ar||79712,34944
+ulaanbaatar||79690,34800

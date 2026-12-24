@@ -2637,3 +2637,647 @@ krzymow||55120,32946
 kozielice||54117,32526
 jemielno||54595,33245
 lipkowo||56267,32108
+warszaw||55837,32928
+wawa||55837,32928
+cracow||55538,33888
+krakw||55538,33888
+krk||55538,33888
+ruda||55238,33803
+boleslawice||54325,33361
+radzyn||56282,33129
+osowa||55130,31903
+neudamm||54083,32695
+brzezno||55175,31916
+mierzyn||54018,32376
+katy||54658,33464
+czerwinsk||54284,33026
+nowa wola||55826,32990
+niemcz||54677,33601
+rowne||54688,33721
+majdan||56041,33750
+letnica||55180,31922
+ludwikowo||54572,33643
+ludwikow||54572,33643
+trzebiez||54032,32268
+gorzow||55118,33465
+wegrzce||55586,33908
+dys||56274,33338
+wawrow||54249,32691
+grabowo||55041,32029
+drohobyczka||56210,33976
+stare bielice||54477,32025
+miedzyswiec||55212,34008
+wiazowna||55914,32954
+sieciechowice||55548,33809
+zawady||55255,33468
+przybyslawice||54920,33164
+weglew kolonia||55046,32926
+gorki slaskie||55108,33853
+tuszow narodowy||55961,33753
+galkow duzy||55479,33150
+jaktorow||55707,32996
+biertowice||55498,33970
+grodek nad dunajcem||55759,34024
+tarnogora||56199,33755
+biskupice||55589,33930
+bobrowiec||54192,33055
+nochowo||54716,32999
+raciechowice||55595,33982
+lusina||55536,33928
+paszkowka||55466,33941
+jasionowka||56399,32392
+brzezie||55506,33861
+dobromierz||54512,33517
+kobylany||55489,33850
+baranowka||55584,33852
+mecinka||54471,33445
+kodrab||55452,33434
+podlesie||55876,33198
+boza wola||55701,32947
+debe||55053,33122
+tomaszowice||55513,33856
+rozniatow||56254,33924
+jesionka||55654,33021
+rychwald||55816,33955
+chyliczki||55853,32993
+hucisko||56194,33794
+dychow||54184,33038
+russocice||55133,32981
+giby||56488,32088
+ciagowice||55379,33720
+czarnow||55860,33006
+jastrzebie||55688,34090
+zelkow||55499,33846
+malechowo||54588,31962
+pasiecznik||54326,33497
+wymyslow||55274,33736
+boguslawice||55350,33497
+borkowo||55165,31966
+podzamcze||54463,33122
+beczyn||55461,33942
+wolkowyja||56225,34200
+chrosna||55479,33880
+rebiechowo||55118,31925
+pyszaca||54740,33002
+cerekiew||55848,33297
+plochocin osiedle||55753,32941
+rybna||55871,32221
+galow||54671,33428
+brzezowka||56038,33820
+wapnica||54010,32164
+zawada||55779,33970
+jankowo gdanskie||55156,31969
+marcinkowice||55784,33851
+debowka||55707,32949
+bielkowo||54529,31959
+krzyzowki||55384,34093
+zurada||55430,33805
+konarzyce||54773,33000
+ojcow||55508,33824
+niska jablonica||55767,33340
+urbanice||55170,33371
+stary adamow||55343,33103
+drezewo||54164,32086
+marynin||55752,33002
+koty||56190,32534
+sobolewo||56248,32668
+gostyn lobeski||54260,32189
+aleksandrowek||55334,33227
+anastazewo||55009,32826
+annopole nowe||55245,33194
+augustowek||55848,32872
+babino||56363,32502
+bagienice male||55899,32174
+balczewo||55101,32673
+banska nizna||55558,34168
+barlogi||56167,33289
+bartag||55686,32242
+baszkowka||55813,33018
+bedon przykoscielny||55455,33149
+belchow||55568,33023
+biedrusko||54707,32785
+biele||56430,32583
+bieniewiec||55729,33020
+biernatki||56346,32169
+biery||55252,34004
+biesowice||54688,32016
+biezdziadka||55967,33999
+biskupice zabaryczne||54998,33230
+boduszewo||54737,32770
+boguszyn||55639,32827
+borki wielkie||55849,32189
+borowa gora||55842,32814
+borowiec||55601,32005
+borowina||56067,33210
+borucice||55301,32976
+borzecin duzy||55759,32917
+bozejowice||54320,33371
+bramki||55703,32943
+broczyno||54531,32332
+bronczany||56420,32552
+bronisin dworski||55427,33174
+bronislawow||55701,32954
+brzezce||55835,33179
+brzeznik||56033,33911
+brzoski falki||56261,32614
+brzusnik||55326,34076
+buczyny||54106,33208
+bucz||54551,33029
+budy grzybek||55709,32998
+budy michalowskie||55703,33007
+bukowa||56267,33662
+buszkowy||55124,31998
+bystrzyca gorna||54570,33574
+byszki||54657,32534
+celinow||55960,32961
+ceradz dolny||54603,32841
+cerekwica||54899,32653
+chabowka||55538,34088
+chalupy||55141,31746
+charsznica||55535,33737
+charzyno||54326,32066
+chechlo pierwsze||55357,33191
+chelmica mala||55317,32711
+chojniczki||54873,32231
+chojniki||55939,32521
+chorzelow||55957,33768
+chorzemin||54471,32970
+chotomow||55801,32845
+chotylow||56488,33033
+chrzan||54863,33000
+chrzastawa mala||54801,33441
+chrzczanka folwark||55980,32679
+chwaliszow||54507,33538
+cianowice||55522,33826
+ciazen||54949,32936
+cicibor duzy||56421,32997
+ciecierzyce||54268,32710
+cieciszew||55882,33004
+ciochowice||55145,33728
+cykarzew polnocny||55324,33494
+czaple male||55544,33785
+czarny las||56407,32266
+czaslaw||55597,33972
+czechowka||56542,33539
+czemlewo||55075,32484
+czersk swiecki||55125,32319
+czerwona woda||55377,32261
+czosnowka||56449,33027
+dabcze||54626,33112
+dabkowice dolne||55516,32996
+dabrowica||55956,32869
+dabrowka nagorna||55855,33272
+dankowice||55306,33950
+dawidy bankowe||55828,32977
+debionek||54845,32477
+debsko||54405,32456
+dlugokaty||55709,32490
+dobiezyn||54594,32883
+domatowo||55062,31770
+dopiewiec||54642,32867
+drazgow||56147,33222
+drobnice||55214,33377
+dybow||56162,32798
+dyszow||55674,33386
+dzbanice||55855,32756
+dzianisz||55515,34200
+dziechciniec||55932,32964
+dzierzenin||55857,32774
+dzikowo||54550,32487
+falbogi||56063,32921
+falenty||55812,32970
+filipy||55802,32614
+florentynow||55336,33075
+gabryelin||55855,33050
+gajewniki||55280,33201
+gajewo||54385,32312
+garbatka||56014,33266
+garby||56465,33789
+giedajty||55637,32203
+gierlachowo||54690,33114
+gliczarow gorny||55570,34194
+glina||56103,32715
+glinny stok||56343,33190
+gnojna||54804,33600
+godowa||56055,33978
+golebiewo wielkie||55153,32039
+gonczyce||56036,33129
+gorzedziej||55227,32094
+gostwica||55720,34088
+goszcz||54856,33302
+goszyce||55593,33837
+grabanow||56433,33002
+grabno||55919,32087
+grezawa||54128,33163
+grodkowice||55631,33925
+grotowo||55644,31974
+gruszczyn||56007,33420
+gruszka||55569,32483
+gruszow maly||55835,33832
+grzebienie||56513,32287
+grzedzice||54159,32403
+grzegorzowka||56167,33943
+grzybow||56352,32895
+grzymalin||54475,33357
+grzywna||55170,32503
+gzin||55087,32480
+harklowa||55929,34037
+helenow||55999,33299
+hermanowa||56117,33940
+hola||56442,33239
+hucisko jawornickie||56209,33962
+huta minska||55992,32962
+huta||56269,31997
+iskrzynia||56076,34053
+iwonicz||56056,34085
+izabelin b||55786,32903
+izbiszcze||56353,32536
+jakubowice koninskie||56261,33339
+jakubowice||55581,33442
+janczewo||56184,32448
+janinow||55559,33172
+janowek drugi||55775,32839
+jarczechowo||55306,32622
+jarnice||56107,32869
+jaromierz||54802,32278
+jaruzyn||55044,32487
+jarzabkowice||55199,33956
+jasin||54754,32844
+jastkowice||56140,33650
+jaszczerek||55145,32254
+jazwiny||56397,33037
+jeglowa||54766,33595
+jemiolowo||55639,32314
+jesionowo||55641,32020
+jozefowice||54745,32557
+juncewo||54868,32652
+jurgow||55594,34197
+jurkow||55734,33757
+kaczorow||55622,33083
+kalno||54591,33509
+kania gora||55381,33061
+kanie stacja||56416,33423
+karolino||55840,32799
+karsino||54601,31885
+karwica||55974,32314
+karwowo||56232,32385
+kaszczor||54490,33050
+katno||55577,32246
+kazun bielany||55746,32847
+kazun polski||55740,32850
+kepa||55674,32701
+kicin||55701,32692
+kielnarowa||56129,33930
+kielpino||55063,31971
+kisielew||56336,32886
+kleczany||56053,33883
+kleosin||56422,32531
+klesniska||55195,33459
+kobielice||55149,32703
+kobylarnia||54996,32567
+kobylnica woloska||56418,33913
+kocerany||55785,33060
+kocina||55742,33784
+kocudza||56282,33624
+koczargi stare||55777,32911
+kolonia lobudzice||55352,33279
+kolonia wierzchowisko||55311,33530
+komorowice||54465,32832
+konieczno||55565,33570
+koplany||56420,32550
+korzecko||55675,33566
+korzensko||54686,33237
+kosino||55537,32779
+kosmidry||56179,31966
+kosumce||55907,33039
+koszwice||55147,33628
+kotorydz||55798,33031
+kowanowko||54681,32726
+kozolupy||56104,32793
+krajeczyn||55717,32750
+kreczki||55773,32924
+krolikow||55004,33006
+kruszyn||56323,32456
+krzykow||54919,33425
+krzyszkowo||54648,32793
+ksiaz slaski||54321,33109
+ksieginice||54695,33584
+kuflew||56063,32989
+kunowa||55924,34029
+kuraszkow||55665,33334
+kurozweki||55863,33658
+kurpie||56043,32550
+kusieta||55347,33577
+kuznica katowska||54930,33530
+kuznica stara||55028,33286
+kwapinka||55607,33971
+kwaskow||55680,33682
+laka||56138,33878
+lany wielkie||55514,33691
+laskowice||56290,32872
+laskowo||54212,32543
+laszczyn||55735,33122
+latchorzew||55794,32921
+lbiska||55834,33020
+leczno||54431,32123
+lednogora||54824,32799
+lejdy||55763,31947
+lekawka||55842,33936
+leszczynek||55368,32941
+lezenica||54591,32504
+ligota zamecka||55067,33489
+lipiny||55669,32663
+lipki wielkie||54314,32702
+lipowa gora wschodnia||55831,32302
+lipowiec||55872,32360
+lipowki||55987,33051
+lisow||55789,33167
+lodyna||56278,34147
+lomianki dolne||55807,32871
+lowecin||54761,32847
+lowin||55046,32413
+lubatowa||56045,34111
+lubczyna||54087,32341
+lubinka||55804,33956
+lubostron||54968,32621
+luboszyce||54333,32021
+ludwinowo zegrzynskie||55837,32805
+lugi ujskie||54642,32539
+lugi||55572,32572
+lukawiec||56141,33868
+lukowo||55807,32643
+luszawa||56270,33220
+lysa gora||55810,32266
+lysiny||54505,33115
+machcino||55484,32748
+machowino||54723,31845
+maciejowa||55785,34115
+majdan grabina||56213,33507
+makoszyce||54941,33319
+malawa||56141,33902
+malczow||55884,33315
+male boze||55869,33175
+maleniska||56208,33798
+malgow||55125,33094
+malowice||54175,33115
+mankowo||55529,32681
+maruszyna||55544,34164
+masanow||55018,33209
+mecina||55710,34053
+mezowo||55067,31960
+miaczynek||55684,32844
+michalin||55897,32962
+michalow grabina||55838,32866
+mieczewo||54723,32923
+mierzeszyn||55117,32014
+mierzwin||56362,32663
+mikulowice||55573,33322
+milobadz||55200,32043
+milocin||56200,33359
+milosna||55918,32923
+milwino||55036,31861
+miodary||54927,33482
+mirostowice dolne||54208,33224
+mlochow||55772,33010
+mlock||55687,32671
+mloszowa||55414,33848
+modla krolewska||55058,32961
+modlna||55383,33042
+mokronos gorny||54699,33444
+mordarka||55685,34043
+mostki||55806,33453
+mostowka||55955,32796
+motkowice||55692,33652
+motycz||56220,33371
+murzynowko||54832,32961
+nadolice wielkie||54789,33440
+nakory||56202,32901
+nawojow slaski||54262,33403
+niedzwice||55976,33649
+niemczyn||56443,32411
+niemyslow||55228,33091
+nowa kamienica||54314,33509
+nowa kopernia||54323,33237
+nowa wies grodziska||54383,33413
+nowe opole||56162,32950
+nowe racibory||55811,33053
+nowe worowo||54468,32274
+nowice||54575,33517
+nowizna||54614,33583
+nowodworce||56455,32486
+nowy lubosz||54636,32996
+obory||55875,32995
+ochle||55146,32932
+okrajnik||55354,34028
+okuniew||55918,32908
+olesin||55851,32870
+oleszno||55569,33503
+olszewnica stara||55796,32832
+olszowiec||55572,33207
+osowiec||56292,32341
+owsiszcze||55061,33925
+pacoltowo||55595,32328
+parzniewice||55421,33346
+paszowa||56231,34114
+pezino||54219,32418
+piechcin||55011,32657
+pilka||54460,32672
+pinczyn||55096,32126
+piotrowice||55698,32418
+piotrowka||55787,33771
+plichtow||55454,33115
+pluzniczka||55135,33709
+podhale||55733,33546
+podklucze||55316,33331
+podleszany||55947,33796
+podlopien||55644,34028
+podolszyn nowy||55818,32978
+polesie||55641,32688
+polskowola||56296,33062
+poplawy||56348,32700
+porszewice||55359,33160
+posada||55783,33286
+potrzanowo||54752,32727
+powiercie kolonia||55187,32945
+pozna||54061,33102
+promnice||54712,32782
+przebedowo||55606,31956
+przeclawice||54710,33513
+przesocin||54045,32337
+przychow||54166,33069
+przywory||56167,33001
+pszenno||54595,33541
+ptaszkowa||55801,34079
+raciecin||55118,32822
+radkowice||55845,33486
+radnica||54229,32994
+radziadz||54713,33251
+rajbrot||55691,33991
+rakoszyce||54626,33436
+rakowiec||55827,32943
+rakowiska||56414,33004
+ramultowice||54646,33435
+raszewy||54889,32994
+regut||55940,33013
+robakowo||55040,31841
+rokiciny podhalanskie||55529,34096
+ropica polska||55873,34069
+roscislawice||54676,33345
+rosiejow||55644,33773
+rozental||55192,32150
+rozlogi||54303,32921
+roztoka wielka||55813,34145
+rozyca||55495,33152
+ruda lancucka||56210,33774
+ruda tarnowska||55958,33130
+rurzyca||54105,32352
+ruszkow drugi||55181,32956
+ruszow||56478,33632
+rzepczyno||54394,32249
+sadowa||55786,32869
+sadowka||55439,33050
+sadow||54245,32502
+sady||55985,32182
+samborz||55524,32787
+samsonow||55729,33481
+sanie||55345,33115
+sarnowek maly||55952,33469
+sarnowka||55239,32709
+sciborowice||54979,33730
+sedek||55838,33581
+sedranki||56245,32075
+siedlakowice||54665,33493
+siedlikow||54989,33265
+sierakowo||55810,32574
+sitaniec||56457,33588
+skalin||54237,32128
+skaratki||55499,33013
+skawce||55441,34000
+skierdy||55781,32848
+skokowa||54681,33306
+skorka||54687,32471
+skorocice||55742,33734
+skorzewo||54992,32028
+skotniki||56011,33646
+slabomierz||55696,33029
+slaskie||54321,33062
+slomka||55683,33908
+slupy||54937,32305
+smicz||54893,33737
+smolecin||54234,32168
+sokolica||55825,32012
+solarnia||55171,33633
+sowliny||55667,34033
+srebrna gora||54628,33664
+srednie duze||56394,33544
+srodlesie||54271,32595
+stadla||55725,34093
+stajenczynki||55235,32615
+staniatki||55610,33910
+stanica||54741,33515
+stanislawka||56508,33570
+stara jastrzabka||55900,33863
+stara kopernia||54279,33195
+stare budkowice||55016,33537
+stare faszczyce||55720,32950
+stare rochowice||54459,33511
+stare stracze||54478,33100
+stary wielislaw||54600,33740
+starzyno||55073,31748
+steblow||55186,33614
+stefanowo||55803,33008
+stobierna||56131,33853
+stobno||54947,32275
+stronsko||55238,33235
+sucha gora||56458,32327
+sulecinek||54809,32969
+suliszewo||54414,32332
+sulkowo||55676,32598
+surowa||55906,33749
+swaty||56078,33198
+swierczyna||55663,33284
+swierczyniec||55291,33886
+swietochowo||55529,31932
+szarlata||55061,31924
+szczecno||55773,33596
+szczepankowo||55827,32232
+szczytkowice||54745,33320
+szebnie||55999,34018
+szklary gorne||54470,33282
+szowsko||56309,33893
+szynkielow||55372,33173
+talki||56112,32154
+targowiska||56062,34070
+targowka||55998,32955
+tarlo kolonia||56310,33258
+tarnawa||56306,33551
+teodorowka||56319,33612
+terliczka||56132,33873
+tolejny||55630,32281
+tonin||54902,32416
+turka||56060,32690
+turow||55889,32889
+ulanowice||55938,33626
+ulesie||55736,32391
+urzut||55760,33000
+uszyce||55096,33427
+uzarzewo||54757,32826
+wancerzow||55360,33552
+wegajty||55632,32192
+wegrzynice||54262,32945
+wiejca||55695,32913
+wieniec||55638,33952
+wierchlesie||55114,33669
+wierzyce||54827,32823
+wiktorow||55897,32843
+wilkowyja||56124,33898
+wilkszyn||54684,33393
+wirwajdy||55513,32270
+wiry||54681,32886
+witeradow||55438,33806
+witoszow dolny||54566,33556
+wlasna||55302,33623
+wlodzimierzow||55076,33181
+wloki||56088,32606
+wlosciejewki||54780,33016
+wojciechy||55741,31984
+wojtowo||55608,32080
+wola rokszycka||55447,33311
+wola wierzbowska||55764,32591
+wolka gieraszowska||55963,33650
+wolka labunska||56495,33637
+wolowno||55609,32194
+wrocki||55325,32476
+wrzaca||54692,31939
+wydrzyn||55751,33322
+wygoda||55723,32256
+wyznica||56154,33502
+zabokliki||56079,32864
+zaczarnie||55853,33887
+zagosciniec||55907,32862
+zahoczewie||56186,34178
+zajeziorze||56019,33639
+zakret||55907,32932
+zakrzowiec||55600,33914
+zarnowa||56061,33969
+zascianki||56454,32515
+zawada uszewska||55726,33956
+zawierzbie||56030,33634
+zawodne||55816,33054
+zbludowice||55757,33721
+zbrachlin||55071,32432
+zbychowo||55089,31844
+zgorsko||55700,33555
+zielecice||54837,33536
+zielkowice||55548,32991
+zielkowo||55481,32304
+zlawies mala||55095,32526
+zlotoglowice||54826,33693
+zlotoklos||55807,33029
+zofianka gorna||56241,33610
+zofiowka||56383,32418
+zrecin||56026,34061
+zurawniki||56346,33377
+zyczyn||56038,33178
+zyrow||55825,33083
+zyznow||56468,33646

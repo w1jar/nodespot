@@ -785,3 +785,79 @@ anadia||47657,37698
 amares||47680,37259
 alfandega da fe||48066,37366
 vila||47734,37110
+gaia||47608,37447
+povoa santa iria||47482,38268
+entrocamento||47648,38051
+santa maria da feira||47627,37520
+ameal||47611,37431
+marco de canaveses||47736,37425
+cacia||47612,37609
+pereira||47596,37429
+olival basto||47454,38293
+lajes do pico||42152,38433
+azueira||47420,38215
+alvide||47382,38320
+juncal||47528,38002
+nariz||47614,37662
+boa vista||47569,37936
+salir do porto||47457,38040
+serra do bouro||47451,38055
+vila do porto||43017,38938
+topo||42287,38379
+podence||48076,37274
+gouveia||47380,38277
+abrunhosa do mato||47848,37660
+agualva||47418,38299
+alcaide||47933,37810
+alfeite||47463,38343
+almadena||47564,38889
+alverca do ribatejo||47489,38254
+alverca||47995,37602
+aveiras de baixo||47536,38178
+barcouco||47646,37748
+benavila||47814,38178
+bencatel||47930,38309
+brejao||47619,38822
+cafede||47914,37890
+camaroes||47434,38280
+cebolais de cima||47898,37949
+chamusca||47616,37483
+cheira||47641,37109
+coja||47898,37564
+cortes do meio||47895,37765
+deao||47583,37230
+espadanal||47594,38643
+febres||47602,37712
+junceira||47748,37936
+manique de baixo||47398,38312
+mar e guerra||47795,38905
+meirinhas||47583,37918
+montoito||47408,38131
+nogueira do cravo||47810,37735
+pedralva||47538,38874
+penteado||47865,37900
+pero viseu||47933,37783
+peroviseu||47933,37783
+praia de mira||47555,37692
+riba de ancora||47549,37192
+ribamar||47408,38146
+ribas de cima||47452,38252
+rinchoa||47411,38293
+salgados||47689,38891
+sao clemente||47499,38080
+sao francisco||47508,38313
+sarilhos grandes||47509,38332
+seixo de gatoes||47588,37771
+semide||47684,37799
+serpins||47721,37801
+silgueiros||47603,37314
+sousel||47868,38235
+talaide||47413,38312
+tentugal||47616,37777
+terra cha||42430,38335
+tires||47403,38320
+trajouce||47406,38312
+trute||47647,37117
+vila fria||47419,38318
+vila nova de tazem||47860,37674
+vilarinho do bairro||47633,37705

@@ -8,3 +8,14 @@ madinat isa||64041,42463
 sitrah||64061,42468
 jidd hafs||64041,42449
 al hadd||64071,42440
+muharraq||64059,42437
+riffa||64043,42476
+isa town||64041,42463
+hidd||64071,42440
+al qurayyah||64017,42455
+arad||64065,42437
+askar||64060,42499
+bu quwah||64033,42453
+galali||64070,42432
+maqabah||64024,42451
+sadad||64025,42491

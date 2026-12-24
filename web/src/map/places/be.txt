@@ -545,3 +545,322 @@ forville||51389,33665
 daverdisse||51422,33905
 st yvon||50808,33591
 chasse royale||51097,33729
+gand||51032,33456
+anderlecht||51198,33550
+schaerbeek||51216,33535
+bruges||50896,33385
+molenbeek st jean||51198,33544
+uccle||51205,33565
+oostende||50813,33382
+ostende||50813,33382
+sint lambrechts woluwe||51230,33547
+forest||51202,33558
+jette||51204,33534
+etterbeek||51219,33551
+borgerhout||51232,33385
+beveren waas||51182,33384
+merksem||51236,33369
+berchem||51231,33394
+evere||51222,33533
+wilrijk||51221,33404
+iper||50802,33543
+antwerp hoboken||51208,33400
+auderghem||51231,33559
+sint amandsberg||51042,33451
+kessel lo||51316,33528
+ekeren||51227,33353
+heverlee||51304,33538
+leuven heverlee||51304,33538
+grivegnee||51559,33644
+assebroek||50906,33392
+jambes||51353,33716
+montignies sur sambre||51244,33740
+morlanwelz||51179,33717
+rhode st genese||51210,33589
+zolder||51475,33467
+gentbrugge||51046,33461
+heusy||51629,33665
+marchienne au pont||51221,33738
+knokke||50913,33322
+houdeng goegnies||51160,33701
+pelt||51504,33385
+drongen||51016,33455
+helecine||51305,33593
+paal||51437,33460
+heule||50899,33549
+montegnee||51532,33634
+kuringen||51472,33502
+gosselies||51231,33711
+melsele||51189,33379
+zellik||51187,33529
+jemappes||51081,33719
+ertvelde||51041,33398
+tielt winge||51357,33514
+belsele||51136,33413
+kelmis||51670,33602
+wilsele||51305,33525
+maaseik neeroeteren||51583,33437
+neeroeteren||51583,33437
+sankt vith||51702,33792
+herseaux||50894,33602
+roux||51220,33723
+montigny le tilleul||51216,33749
+gullegem||50890,33547
+ransart||51243,33714
+hornu||51063,33727
+stembert||51637,33657
+beverlo||51450,33440
+lodelinsart||51236,33727
+hoevenen||51223,33342
+sterrebeek||51248,33539
+dottenijs||50917,33595
+dottignies||50917,33595
+genval||51248,33600
+kruisem||50979,33521
+westmalle||51303,33346
+groot bijgaarden||51180,33534
+wolvertem||51197,33499
+athus||51621,34102
+le roeulx||51142,33696
+oostakker||51047,33433
+uitkerke||50871,33342
+lissewege||50887,33347
+kessel||51286,33416
+marke||50898,33563
+vottem||51549,33622
+kain||50944,33637
+zwijnaarde||51030,33477
+vedrin||51354,33696
+scherpenheuvel||51382,33486
+grembergen||51140,33454
+eernegem||50840,33419
+booischot||51326,33455
+trazegnies||51204,33713
+geluwe||50855,33562
+dampremy||51231,33733
+sint lenaarts||51300,33323
+hechtel||51491,33422
+wepion||51351,33732
+brakel||51045,33565
+zichem||51384,33477
+adegem||50971,33387
+leval trahegnies||51174,33732
+oedelem||50927,33402
+erps kwerps||51267,33521
+lichtaart||51366,33378
+baudour||51065,33705
+jemeppe sur sambre||51296,33712
+moorsele||50878,33548
+nieuwkerken waas||51160,33392
+schepdaal||51166,33549
+denderhoutem||51116,33534
+hofstade||51119,33495
+zwevezele||50892,33461
+meerbeke||51121,33555
+kalken||51089,33461
+rijmenam||51273,33477
+meeuwen||51534,33434
+boncelles||51538,33666
+kwaadmechelen||51429,33433
+westende||50769,33407
+rillaar||51359,33489
+malonne||51332,33724
+limelette||51270,33617
+bissegem||50897,33555
+desselgem||50933,33528
+veldegem||50878,33431
+eke||51011,33496
+varsenare||50872,33394
+langemark||50811,33516
+erpe||51103,33506
+linden||51325,33524
+loppem||50888,33409
+weelde||51387,33297
+ham sur heure||51219,33774
+heppen||51452,33429
+aartrijke||50859,33425
+tertre||51059,33711
+saive||51579,33630
+belgrade||51341,33710
+welle||51127,33522
+winksele||51291,33522
+moerzeke||51156,33447
+sint pauwels||51138,33392
+munsterbilzen||51535,33527
+rekem||51582,33512
+namur bouge||51359,33710
+wezemaal||51321,33500
+obourg||51114,33709
+lillois witterzee||51213,33634
+haasdonk||51178,33397
+opoeteren||51571,33447
+vrasene||51164,33380
+everberg||51269,33532
+poppel||51401,33280
+libramont||51493,33950
+halanzy||51596,34104
+malderen||51180,33469
+tielrode||51160,33428
+dadizele||50860,33543
+bavikhove||50920,33533
+gruitrode||51552,33438
+scheldewindeke||51052,33507
+lembeke||51009,33392
+falisolle||51284,33733
+templeuve||50911,33634
+balegem||51053,33511
+vlamertinge||50783,33542
+wespelaar||51289,33495
+moerkerke||50928,33369
+petit rechain||51621,33647
+berg||51262,33508
+tisselt||51211,33463
+landegem||50994,33453
+averbode||51384,33465
+gijzegem||51125,33484
+hulste||50915,33530
+bassevelde||51022,33376
+baisy thy||51243,33655
+melen||51593,33633
+huizingen||51187,33589
+nossegem||51252,33530
+wakken||50944,33507
+adinkerke||50722,33445
+onkerzele||51087,33574
+bouwel||51317,33403
+oordegem||51084,33497
+burst||51088,33515
+meldert||51149,33507
+aarsele||50950,33479
+schulen||51442,33496
+sint joris winge||51354,33520
+st mard||51537,34106
+weerde||51243,33489
+poederlee||51345,33377
+naast||51139,33674
+lotenhulle||50962,33456
+nieuwrode||51343,33500
+leest||51226,33463
+henri chapelle||51647,33620
+ligny||51271,33692
+mellet||51244,33695
+velm||51425,33575
+herdersem||51130,33490
+pommeroeul||51031,33714
+sint maria oudenhove||51054,33551
+blanden||51308,33554
+marche lez ecaussinnes||51162,33677
+leffinge||50799,33400
+deurle||51004,33476
+dudzele||50896,33357
+westmeerbeek||51344,33451
+viesville||51225,33701
+gottignies||51128,33699
+denderbelle||51136,33477
+vieux genappe||51234,33650
+bachte maria leerne||50995,33473
+hertsberge||50908,33430
+klerken||50808,33479
+gelrode||51334,33493
+nukerke||50999,33568
+nederokkerzeel||51268,33513
+loverval||51243,33752
+schendelbeke||51083,33566
+wortel||51332,33301
+maffle||51056,33646
+watervliet||51007,33356
+snellegem||50866,33404
+geluveld||50832,33550
+awans othee||51519,33603
+vitrival||51294,33744
+aspelare||51099,33547
+pietrain||51367,33599
+ouwegem||51000,33516
+bonsecours||51002,33698
+houwaart||51350,33507
+relegem||51188,33522
+jeuk||51447,33594
+hoves||51121,33622
+dikkebus||50786,33556
+montenaken||51425,33601
+mignault||51155,33684
+melsen||51027,33497
+mainvault||51033,33632
+laplaigne||50958,33688
+neuville||51254,33839
+pollare||51113,33558
+vezon||50974,33667
+pottes||50946,33595
+villers poterie||51264,33761
+maubray||50973,33675
+nameche||51388,33709
+rongy||50942,33694
+marquain||50922,33651
+letterhoutem||51078,33510
+barchon||51583,33623
+elsegem||50982,33555
+ciplet||51414,33646
+amougies||50974,33590
+liberchies||51228,33691
+st remy||51584,33612
+clermont sous huy||51498,33667
+ghoy||51058,33597
+agimont||51332,33843
+warquignies||51062,33740
+orroir||50967,33588
+waasmont||51406,33597
+bovesse||51328,33689
+roucourt||50996,33685
+bersillies l abbaye||51152,33801
+achet||51438,33770
+kooigem||50925,33592
+villers le peuplier||51415,33629
+attre||51066,33650
+warisoulx||51352,33681
+cour sur heure||51219,33784
+bulskamp||50736,33459
+houtem||50725,33473
+gerouville||51507,34078
+stavele||50742,33504
+hatrival||51486,33912
+cornesse||51610,33665
+dongelberg||51339,33608
+melles||50967,33633
+ottergem||51096,33507
+falmignoul||51359,33825
+feschaux||51365,33849
+villers sur lesse||51420,33848
+robelmont||51530,34089
+sautour||51266,33841
+steenkerque||51130,33634
+felenne||51346,33885
+jauchelette||51345,33616
+amonines||51544,33800
+maizeret||51383,33715
+waarbeke||51102,33576
+lampernisse||50769,33463
+berendrecht||51198,33326
+bruxelles laeken||51208,33532
+comblain la tour||51547,33718
+dilsen stokkem||51593,33464
+fernelmont||51385,33674
+flemalle||51512,33653
+ham||50961,33504
+hechtel eksel||51493,33415
+heusden zolder||51471,33461
+houmont||51551,33916
+laakdal||51390,33442
+limes||51500,34079
+lottert||51590,34041
+malle||51309,33345
+neupre||51522,33678
+orp jauche||51375,33617
+rebecq||51148,33625
+roosdaal||51134,33551
+sambreville||51287,33726
+scherpenheuvel zichem||51382,33473
+schiplaken||51257,33485
+voeren||51606,33588
+weywertz||51713,33726
+woluwe st pierre||51214,33542
+zandvliet||51197,33319

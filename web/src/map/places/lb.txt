@@ -34,3 +34,7 @@ jdaidet el matn||59880,39983
 el hermel||60107,39814
 aaley||59889,40012
 rachaiya el ouadi||59957,40114
+nabatieh||59857,40154
+ajaltoun||59912,39958
+antelias||59886,39975
+baabdat||59909,39983

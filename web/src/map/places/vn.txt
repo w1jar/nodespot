@@ -592,3 +592,5 @@ quan muoi||79630,46991
 quan ba||79635,46989
 quan binh thanh||79638,46981
 hoang sa||81313,45304
+hcm||79619,46976
+quang ninh||79622,45089
