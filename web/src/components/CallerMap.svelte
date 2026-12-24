@@ -345,7 +345,7 @@
   <div class="time">{c.active ? mmss(durationSec(c, clock.now) ?? 0) : agoShort(sinceSec(c, clock.now))}</div>
   <div class="who">
     {#if firstName(c) && c.kind !== 'allstar'}<b>{firstName(c)}</b>{/if}
-    {#if mapsUrl(c)}<div class="pl">{cardPlace(c)}</div><a class="go" href={mapsUrl(c)} target="_blank" rel="noopener" aria-label="Google Maps: {cardPlace(c)}"><span><span class="g">Google </span>Maps</span><ExternalLink size={15} /></a>
+    {#if mapsUrl(c)}<div class="pl">{cardPlace(c)}</div><a class="go" href={mapsUrl(c)} target="_blank" rel="noopener" aria-label="Google Maps: {cardPlace(c)}"><span><span class="g">Google&nbsp;</span>Maps</span><ExternalLink size={15} /></a>
     {:else}<div class="pl">{noModeNote(c) || 'Place unknown'}</div>{/if}
   </div>
 {/snippet}
