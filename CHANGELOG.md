@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.4] - 2026-12-24
+
+### Changed
+
+- Now Calling map: on a phone on its side the pinned favorites are one row that scrolls sideways
+- Now Calling map: the card leaves out the country for the US and Canada, where the flag shows it
+
 ## [1.8.3] - 2026-12-24
 
 ### Changed
