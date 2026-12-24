@@ -48,6 +48,12 @@ Release notes are taken from the section of the tag being released
 - A mode removed right after switching modes could keep running in the background
 - A transmission could go to the wrong reflector or talkgroup while a change was under way or after it failed
 
+## [1.7.26] - 2026-12-23
+
+### Added
+
+- Search in Last heard
+
 ## [1.7.25] - 2026-12-23
 
 ### Fixed
