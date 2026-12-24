@@ -373,7 +373,7 @@
     </div>
   </div>
   <header>
-    <div class="left"><a class="plate brand" href="#/" data-over-map aria-label="nodespot: back to the Dashboard"><Logo size={24} /><strong>nodespot</strong><span>{callers.length} {callers.length === 1 ? 'caller' : 'callers'} heard</span></a>
+    <div class="left"><a class="plate" href="#/" data-over-map aria-label="nodespot: back to the Dashboard" title="Dashboard"><Logo size={24} /></a>
       <div class="plate hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
       {#if two}<div class="plate slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button aria-pressed={slot === s} onclick={() => pick(s)}>TS{s}</button>{/each}</div>{/if}</div>
     {#if app.conn !== 'live'}<div class="plate" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
@@ -447,8 +447,7 @@
   .left { display: flex; gap: 8px; }
   .plate.hear { padding: 0; gap: 0; }
   .plate { background: color-mix(in srgb, var(--surface) 90%, transparent); border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; min-height: 44px; }
-  .brand strong { font-size: 18px; font-weight: 700; }
-  .brand span, .clock span { color: var(--muted); font-weight: 500; }
+  .clock span { color: var(--muted); font-weight: 500; }
   .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; white-space: nowrap; }
   .slots { padding: 4px; gap: 2px; }
   .slots button { min-width: 48px; height: 36px; border-radius: 7px; font-weight: 600; color: var(--muted); position: relative; }
@@ -501,7 +500,7 @@
 
   @container (max-width: 440px) { .go span { display: none; } }
   @media (max-width: 780px) {
-    .brand span, .clock span { display: none; }
+    .clock span { display: none; }
     .row { flex-direction: column; align-items: stretch; gap: 6px; }
     .side { display: contents; } .credit { align-self: flex-end; } .band { order: 1; }
     .favs { order: 2; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
