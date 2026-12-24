@@ -7,11 +7,11 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- Now Calling map: the TS1 or TS2 button pulses red during a call on that timeslot, also the one not shown
+- Now Calling map: the TS1 and TS2 buttons pulse red during a call, so you also see activity on the timeslot not shown
 
 ### Changed
 
-- Now Calling map: the red outline of a pinned favorite is as soft as the one on the call card
+- Now Calling map: softer red outline on pinned favorites
 
 ## [1.8.7] - 2026-12-24
 
