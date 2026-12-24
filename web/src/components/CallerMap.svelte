@@ -444,12 +444,12 @@
   .plate { background: color-mix(in srgb, var(--surface) 90%, transparent); border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; min-height: 44px; }
   .clock span { color: var(--muted); font-weight: 500; }
   .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; white-space: nowrap; }
-  .slots { padding: 4px; gap: 6px; }
+  .slots { padding: 4px; gap: 14px; } /* room for both pulses at once */
   .slots button { min-width: 48px; height: 36px; border-radius: 7px; font-weight: 600; color: var(--muted); position: relative; }
   .slots button[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); }
   .slots button.busy { z-index: 1; color: var(--fg); box-shadow: 0 0 0 2px var(--ring); animation: slot-pulse 1.2s ease-out infinite; }
   .slots button.busy[aria-pressed='true'] { color: var(--accent-fg); }
-  @keyframes slot-pulse { from { box-shadow: 0 0 0 2px var(--ring), 0 0 0 2px color-mix(in srgb, var(--ring) 70%, transparent); } to { box-shadow: 0 0 0 2px var(--ring), 0 0 0 11px transparent; } }
+  @keyframes slot-pulse { from { box-shadow: 0 0 0 2px var(--ring), 0 0 0 2px color-mix(in srgb, var(--ring) 70%, transparent); } to { box-shadow: 0 0 0 2px var(--ring), 0 0 0 7px transparent; } }
   .slots button::after { content: ''; position: absolute; inset: -4px 0; }
   .clock button { width: 44px; height: 44px; margin: -8px -14px -8px 0; display: grid; place-items: center; }
   .follow { position: absolute; right: clamp(16px, 2vw, 32px); top: 72px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
