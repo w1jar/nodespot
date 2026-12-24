@@ -7,10 +7,11 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- Now Calling map: a dot on the TS1 and TS2 buttons pulses red during a call, so you also see activity on the timeslot not shown
+- Now Calling map: the TS1 and TS2 buttons turn red during a call, so you also see activity on the timeslot not shown
 
 ### Changed
 
+- Now Calling map: Listen, TS1 and TS2 are easier to see as buttons
 - Now Calling map: softer red outline on pinned favorites
 
 ## [1.8.7] - 2026-12-24
