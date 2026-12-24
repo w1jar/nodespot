@@ -117,9 +117,9 @@ type Interface struct {
 	// COSLED is the GPIO (1 to 4) of a carrier LED the node lights while the
 	// receiver hears a carrier (the SHARI's yellow LED, GPIO4); 0 for none.
 	COSLED int `json:"cosLed,omitempty"`
-	// DefaultRxBoostOff is true when the preset turns the sound chip's receive
-	// boost off while the station has no setting of its own (the SA818 boards:
-	// the vendor manuals all set RX Boost to disabled).
+	// DefaultRxBoostOff is true when a new station on the preset starts with
+	// the sound chip's receive boost off (the SA818 boards: the vendor manuals
+	// all set RX Boost to disabled).
 	DefaultRxBoostOff bool `json:"defaultRxBoostOff,omitempty"`
 	// SA818 is true when the interface has an SA818 module the node
 	// programs. Otherwise the frequency and tones are set on the radio.

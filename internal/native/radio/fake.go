@@ -17,20 +17,21 @@ type Fake struct {
 	capCh chan Frame
 	cosCh chan bool
 
-	mu      sync.Mutex
-	ptt     bool
-	cos     bool
-	played  []Frame
-	pttLog  []bool
-	vols    Volumes
-	boostOK bool      // the fake chip has a boost control
-	capDbs  []float64 // the fake capture control's step gains, nil: no steps
-	boost   bool
-	closed  bool
-	pttErr  error
-	ledLog  []bool
-	rx, tx  audio.Meter
-	dropped atomic.Uint64
+	mu       sync.Mutex
+	ptt      bool
+	cos      bool
+	played   []Frame
+	pttLog   []bool
+	vols     Volumes
+	boostOK  bool      // the fake chip has a boost control
+	boostAGC bool      // it is the CM108 family's
+	capDbs   []float64 // the fake capture control's step gains, nil: no steps
+	boost    bool
+	closed   bool
+	pttErr   error
+	ledLog   []bool
+	rx, tx   audio.Meter
+	dropped  atomic.Uint64
 }
 
 // NewFake returns a Fake with a default mixer position of 0.5.
@@ -153,7 +154,7 @@ func (f *Fake) Levels() Levels {
 	now := time.Now()
 	l := Levels{
 		CaptureVolume: f.vols.Capture, PlaybackVolume: f.vols.Playback,
-		BoostAvailable: f.boostOK, Boost: f.boostOK && f.boost,
+		BoostAvailable: f.boostOK, Boost: f.boostOK && f.boost, BoostAGC: f.boostOK && f.boostAGC,
 		Rx: f.rx.Snapshot(now), Tx: f.tx.Snapshot(now), DroppedRx: f.dropped.Load(),
 	}
 	if n := len(f.capDbs) - 1; n > 0 {
@@ -181,6 +182,14 @@ func (f *Fake) SetVolumes(capture, playback float64) error {
 
 // SetBoostAvailable says whether the fake sound chip has a boost control.
 func (f *Fake) SetBoostAvailable(ok bool) { f.mu.Lock(); f.boostOK = ok; f.mu.Unlock() }
+
+// SetBoostAGC gives the fake sound chip the CM108 family's boost control, the
+// "Auto Gain Control" switch (see Levels.BoostAGC), switched on.
+func (f *Fake) SetBoostAGC() {
+	f.mu.Lock()
+	f.boostOK, f.boostAGC, f.boost = true, true, true
+	f.mu.Unlock()
+}
 
 // SetBoost implements Booster.
 func (f *Fake) SetBoost(on bool) error {

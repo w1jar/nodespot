@@ -69,6 +69,7 @@ type BoostMixer interface {
 	BoostAvailable() bool
 	Boost() (bool, error)
 	SetBoost(bool) error
+	BoostIsAGC() bool
 }
 
 // xruns is implemented by the real stream types.
@@ -277,7 +278,7 @@ func (c *core) Levels() Levels {
 		}
 	}
 	if b, ok := c.p.Mixer.(BoostMixer); ok && b.BoostAvailable() {
-		l.BoostAvailable = true
+		l.BoostAvailable, l.BoostAGC = true, b.BoostIsAGC()
 		l.Boost, _ = b.Boost()
 	}
 	for _, s := range []any{c.p.Capture, c.p.Playback} {

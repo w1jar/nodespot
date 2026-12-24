@@ -1,17 +1,16 @@
 <script lang="ts">
-  // The radio's timing and ID, and (collapsed) the microphone boost. Saved in station.advanced and station.id; the node applies
+  // The radio's timing and ID. Saved in station.advanced and station.id; the node applies
   // a save at once, with no restart. Empty means the default. The SA818 filters are with the other SA818 values on the Channel card.
-  // The audio levels, AGC, software emphasis and PL filter are on the Audio tab.
+  // The audio levels, mic boost, AGC, software emphasis and PL filter are on the Audio tab.
   import { api } from '../../lib/api';
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { DELAY_FIELDS, ID_FIELDS, RADIO_ADV_KEYS, TIMER_FIELDS, audioBody, audioDirty, audioError, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
-  import type { RadioLevels, Station, StationAdvanced, StationId } from '../../lib/types';
+  import type { Station, StationAdvanced, StationId } from '../../lib/types';
 
   let { onsaved }: { onsaved?: () => void } = $props();
   let saved = $state<Station | null>(null), adv = $state<StationAdvanced>({}), id = $state<StationId>({});
-  let lv = $state<RadioLevels | null>(null);
   let err = $state(''), busy = $state(false);
   const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
   const dirty = $derived(!!saved && audioDirty(saved, adv, id));
@@ -19,13 +18,11 @@
   function fill(s: Station) { saved = s; adv = { ...s.advanced }; id = { ...s.id }; err = ''; }
   async function load() {
     try { fill(await api.station()); } catch (e) { toastError(e); }
-    try { lv = await api.radio(); } catch { /* the radio may be absent */ }
   }
   $effect(() => { load(); });
 
   const idOn = $derived(id.enabled !== false);
 
-  async function boost(on: boolean) { try { lv = await api.setRadio({ rxBoost: on }); } catch (e) { toastError(e); } }
   async function save(ev: Event) {
     ev.preventDefault();
     if (!saved) return;
@@ -73,15 +70,6 @@
             <p class="mt-1 text-xs text-muted">Absolute path of an 8 kHz mono WAV played instead of CW. If it cannot be read, the node sends CW.</p>
           </div>
         </fieldset>
-
-        {#if lv?.BoostAvailable}
-          <details class="rounded border border-line" data-testid="radio-advanced">
-            <summary class="cursor-pointer px-3 py-2 text-sm font-medium">Advanced</summary>
-            <div class="space-y-4 border-t border-line p-3">
-              <label class="flex cursor-pointer items-start gap-2 text-sm"><input id="rt-boost" type="checkbox" class={chk} checked={!!lv.Boost} onchange={(e) => boost(e.currentTarget.checked)} /><span>Mic boost<span class="block text-xs text-muted">The sound chip's microphone boost on receive. Applies at once.</span></span></label>
-            </div>
-          </details>
-        {/if}
       </fieldset>
 
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}

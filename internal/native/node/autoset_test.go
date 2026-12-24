@@ -3,8 +3,11 @@ package node
 import (
 	"errors"
 	"math"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
 )
 
 // gainTable is n+1 steps of 1 dB each, 0..n dB.
@@ -152,4 +155,148 @@ func TestAutosetFailures(t *testing.T) {
 	if _, err := g.e.AutosetRx(); err != nil {
 		t.Errorf("restart: %v", err)
 	}
+}
+
+// hotRig is a rig whose chip works for real: what the receiver hears is raised
+// by the capture step (1 dB each) and by the boost (22 dB), and clips.
+type hotRig struct {
+	*rig
+	in float64 // peak, dBFS, at step 0 with the boost off
+}
+
+func newHotRig(t *testing.T, in, rx float64) *hotRig {
+	g := autoRig(t, 35)
+	g.r.SetBoostAGC()
+	if err := g.e.Tune(&rx, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	return &hotRig{g, in}
+}
+
+// talk keys up until the auto-set ends or waits for the next transmission,
+// for at most d.
+func (g *hotRig) talk(d time.Duration) {
+	g.r.SetCarrier(true)
+	for i := 0; i < int(d/20/time.Millisecond); i++ {
+		lv := g.r.Levels()
+		db := g.in + float64(lv.CaptureStep)
+		if lv.Boost {
+			db += 22
+		}
+		f := audio.Frame{}
+		for k := range f {
+			v := 32768 * math.Pow(10, db/20) * math.Sin(2*math.Pi*500*float64(i*len(f)+k)/8000)
+			f[k] = int16(math.Max(-32768, math.Min(32767, v)))
+		}
+		g.r.Inject(f)
+		g.step(1)
+		if i%50 == 0 {
+			time.Sleep(2 * time.Millisecond) // the level is set in the background
+		}
+	}
+	g.r.SetCarrier(false)
+	g.step(3)
+}
+
+func (g *hotRig) want(step int, boost bool, saved *bool) {
+	g.t.Helper()
+	lv := g.r.Levels()
+	if lv.CaptureStep != step || lv.Boost != boost {
+		g.t.Errorf("chip: step %d boost %v, want %d %v", lv.CaptureStep, lv.Boost, step, boost)
+	}
+	r := g.e.Config().Station.Radio
+	if *r.RxVolume != float64(step)/35 {
+		g.t.Errorf("saved level %v, want step %d", *r.RxVolume, step)
+	}
+	if (r.RxBoost == nil) != (saved == nil) || saved != nil && *r.RxBoost != *saved {
+		g.t.Errorf("saved boost %v, want %v", r.RxBoost, saved)
+	}
+}
+
+func TestAutosetTurnsTheBoostOff(t *testing.T) {
+	// Peaks at +7 dBFS at the lowest step with the boost: from the middle of
+	// the slider that takes a lower step first, then the boost off.
+	for _, rx := range []float64{0, 20.0 / 35} {
+		g := newHotRig(t, -15, rx)
+		g.e.AutosetRx()
+		g.talk(20 * time.Second)
+		st := g.autosetWait()
+		if st.State != AutosetDone || st.Result == nil || !st.Result.BoostOff || st.Again {
+			t.Fatalf("from %v: %+v", rx, st)
+		}
+		if math.Abs(st.Result.PeakDb+15) > 0.5 {
+			t.Errorf("from %v: measured %+v", rx, st.Result)
+		}
+		g.want(0, false, new(bool))
+	}
+	// Not too loud: the boost is not touched, nor saved.
+	g := newHotRig(t, -30, 20.0/35)
+	g.e.AutosetRx()
+	g.talk(20 * time.Second)
+	if st := g.autosetWait(); st.State != AutosetDone || st.Result.BoostOff {
+		t.Fatalf("fits with the boost: %+v", st)
+	}
+	g.want(0, true, nil)
+}
+
+// The second measurement can come from another transmission, and the rest of
+// the first one is no failure.
+func TestAutosetSecondTransmission(t *testing.T) {
+	g := newHotRig(t, -15, 0)
+	g.e.AutosetRx()
+	g.talk(5800 * time.Millisecond)
+	st := g.e.AutosetStatus()
+	if st.State != AutosetWaiting || !st.Again {
+		t.Fatalf("after the first: %+v", st)
+	}
+	g.talk(8 * time.Second)
+	if st := g.autosetWait(); st.State != AutosetDone || !st.Result.BoostOff {
+		t.Fatalf("after the second: %+v", st)
+	}
+	g.want(0, false, new(bool))
+}
+
+// Too loud with the boost off as well: the best there is is set, and the
+// failure says what to do.
+func TestAutosetStillTooLoud(t *testing.T) {
+	g := newHotRig(t, 3, 10.0/35)
+	g.e.AutosetRx()
+	g.talk(25 * time.Second)
+	if st := g.autosetWait(); st.State != AutosetFailed || !strings.Contains(st.Error, "Still too loud at the lowest receive level. Lower the radio") {
+		t.Fatalf("%+v", st)
+	}
+	g.want(0, false, new(bool))
+}
+
+// A run without a result leaves the chip as it was.
+func TestAutosetPutsBack(t *testing.T) {
+	for name, end := range map[string]func(*hotRig){
+		"cancel":     func(g *hotRig) { g.e.AutosetCancel() },
+		"no carrier": func(g *hotRig) { g.run(16 * time.Second); g.autosetWait() },
+	} {
+		g := newHotRig(t, -15, 10.0/35)
+		g.e.AutosetRx()
+		g.talk(5800 * time.Millisecond)
+		if st := g.e.AutosetStatus(); !st.Again {
+			t.Fatalf("%s: %+v", name, st)
+		}
+		if lv := g.r.Levels(); lv.CaptureStep != 0 {
+			t.Fatalf("%s: step %d while measuring again", name, lv.CaptureStep)
+		}
+		end(g)
+		g.want(10, true, nil)
+	}
+	// What was set by hand meanwhile stays.
+	g := newHotRig(t, -15, 10.0/35)
+	g.e.AutosetRx()
+	g.talk(5800 * time.Millisecond)
+	rx, off := 4.0/35, false
+	if err := g.e.Tune(&rx, nil, &off); err != nil {
+		t.Fatal(err)
+	}
+	g.talk(8 * time.Second)
+	if st := g.autosetWait(); st.State != AutosetFailed {
+		t.Fatalf("changed by hand: %+v", st)
+	}
+	g.want(4, false, &off)
 }
