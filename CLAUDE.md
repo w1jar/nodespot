@@ -46,7 +46,7 @@ A release line `release/X.Y` carries fixes for an older version after `main` has
 - Both: do the release-line part as above, then put the same commits on a separate `try/<topic>` from `origin/main` (`git cherry-pick -x`), with a PR into `main` and a CHANGELOG entry under main's next version. Two PRs, one per branch.
 - Never commit on `release/X.Y` itself, and never open a PR from `release/X.Y` into `main`: the repository deletes merged head branches, and the line's old code would land on `main`.
 - The owner tags `vX.Y.Z` on `release/X.Y`. Promote makes a version GitHub's "Latest" release only while it is the newest stable version, so 1.7.18 is Latest until 1.8.0 is promoted.
-- After a release-line version is tagged, copy its CHANGELOG section into main's CHANGELOG.md in version order (newest first, so `[1.7.18]` goes below `[1.8.0]` and above `[1.7.17]`), on a `try/` branch from `origin/main` with a PR.
+- A release-line version's CHANGELOG section also goes into main's CHANGELOG.md, in version order (newest first, so `[1.7.18]` goes below `[1.8.0]` and above `[1.7.17]`), before the version is tagged: for a change that goes into both, in its PR into `main`; for a change that goes only into the release line, in the next PR into `main`. Don't open a separate PR for it after the tag.
 - A new release line is made only when the owner asks, from the line's newest tag: `git branch release/X.Y vX.Y.Z`, then `git push -u origin release/X.Y`.
 - `release/X.Y` gets the same CI as `main` (pushes and PRs), and the tag reuses that CI run.
 
