@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The radio's timing and ID, and (collapsed) the microphone boost. Saved in station.advanced and station.id; the node applies
+  // The radio's timing and ID. Saved in station.advanced and station.id; the node applies
   // a save at once, with no restart. Empty means the default. The SA818 filters are with the other SA818 values on the Channel card.
-  // The audio levels, AGC, software emphasis and PL filter are on Settings > Sound > Levels.
+  // The audio levels, mic boost, AGC, software emphasis and PL filter are on Settings > Sound > Levels.
   import { api } from '../../lib/api';
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
@@ -9,10 +9,9 @@
   import SaveBar from './SaveBar.svelte';
   import { DELAY_FIELDS, ID_FIELDS, RADIO_ADV_KEYS, TIMER_FIELDS, audioBody, audioDirty, audioError, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
-  import type { RadioLevels, Station, StationAdvanced, StationId } from '../../lib/types';
+  import type { Station, StationAdvanced, StationId } from '../../lib/types';
 
   let saved = $state<Station | null>(null), adv = $state<StationAdvanced>({}), id = $state<StationId>({});
-  let lv = $state<RadioLevels | null>(null);
   let err = $state(''), busy = $state(false);
   const dirty = $derived(!!saved && audioDirty(saved, adv, id));
   const LABELS: [string, string][] = [
@@ -32,13 +31,11 @@
   function fill(s: Station) { saved = s; adv = { ...s.advanced }; id = { ...s.id }; err = ''; }
   async function load() {
     try { fill(await api.station()); } catch (e) { toastError(e); }
-    try { lv = await api.radio(); } catch { /* the radio may be absent */ }
   }
   $effect(() => { load(); });
 
   const idOn = $derived(id.enabled !== false);
 
-  async function boost(on: boolean) { try { lv = await api.setRadio({ rxBoost: on }); } catch (e) { toastError(e); } }
   async function save(ev: Event) {
     ev.preventDefault();
     if (!saved) return;
@@ -87,15 +84,6 @@
           </div>
           </div>
         </fieldset>
-
-        {#if lv?.BoostAvailable}
-          <details class="rounded border border-line" data-testid="radio-advanced">
-            <summary class="cursor-pointer px-3 py-2 text-sm font-medium">Advanced</summary>
-            <div class="set-rows border-t border-line p-3">
-              <label class="set-switch"><input id="rt-boost" type="checkbox" checked={!!lv.Boost} onchange={(e) => boost(e.currentTarget.checked)} /><span>Mic boost<span class="block text-xs text-muted">The sound chip's microphone boost on receive. Applies at once.</span></span></label>
-            </div>
-          </details>
-        {/if}
       </fieldset>
 
       <SaveBar {changed} {busy} error={err} note="Applies at once. No restart needed. Empty fields use the default shown." ondiscard={() => saved && fill(saved)} />

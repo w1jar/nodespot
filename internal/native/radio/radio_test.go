@@ -395,6 +395,7 @@ type boostMixer struct {
 func (m *boostMixer) BoostAvailable() bool   { return true }
 func (m *boostMixer) Boost() (bool, error)   { return m.on, nil }
 func (m *boostMixer) SetBoost(on bool) error { m.on = on; return nil }
+func (m *boostMixer) BoostIsAGC() bool       { return true }
 
 func TestCoreBoost(t *testing.T) {
 	r, _, _, _, _ := newCore()
@@ -411,7 +412,7 @@ func TestCoreBoost(t *testing.T) {
 	if err := r2.(Booster).SetBoost(true); err != nil || !m.on {
 		t.Fatalf("SetBoost: %v, on %v", err, m.on)
 	}
-	if l := r2.Levels(); !l.BoostAvailable || !l.Boost {
+	if l := r2.Levels(); !l.BoostAvailable || !l.Boost || !l.BoostAGC {
 		t.Fatalf("levels %+v", l)
 	}
 }

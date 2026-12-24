@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
 // Receive auto-set: the operator presses a button, keys up a handheld and
@@ -26,6 +27,14 @@ import (
 // autosetFallbackDb per step, which the result flags (Estimated); the next
 // transmission's summary shows whether that was right.
 //
+// Two outcomes take another measurement, of the same or the next
+// transmission. Samples that clipped hide how loud the input really is, so
+// after stepping down from there the node measures again. And when even the
+// lowest step is too loud, it switches the chip's microphone boost off, if it
+// is on, and measures again. The level and the boost are saved only at the end;
+// a run that fails or is cancelled puts them back. Too loud with no boost left
+// to switch off is a failure that says so: the radio's own output is too high.
+//
 // There is no transmit counterpart: the node cannot hear what it sends, so
 // it has no measurement to set the playback level from.
 const (
@@ -35,6 +44,7 @@ const (
 	autosetHeadroomDb   = 6.0
 	autosetPeakDb       = -3.0
 	autosetFallbackDb   = 1.0
+	autosetSettle       = 15  // frames not measured after the chip was changed
 	autosetNoAGCBelowDb = 6.0 // with the AGC off: speech floor is target-6
 )
 
@@ -59,12 +69,17 @@ type AutosetResult struct {
 	// Estimated: the control has no dB information, so the step size was
 	// assumed.
 	Estimated bool `json:"estimated,omitempty"`
+	// BoostOff: the run switched the microphone boost off.
+	BoostOff bool `json:"boostOff,omitempty"`
 }
 
 // AutosetStatus is the state of the receive auto-set.
 type AutosetStatus struct {
-	State  string         `json:"state"`
-	Error  string         `json:"error,omitempty"`
+	State string `json:"state"`
+	Error string `json:"error,omitempty"`
+	// Again: the run turned the input down and waits for, or takes, another
+	// measurement.
+	Again  bool           `json:"again,omitempty"`
 	Result *AutosetResult `json:"result,omitempty"`
 }
 
@@ -73,13 +88,26 @@ type autoRun struct {
 	acc       *audio.RxAccum
 	deadline  time.Time
 	measuring bool
-	done      bool // measured; the level is being set
-	step0     int
+	done      bool // measured; the level is being set or put back
+	skip      int  // frames to leave out, see autosetSettle
+	step      int  // the capture step and boost measured with
+	boost     bool
 	steps     int
 	dbs       []float64
 	target    float64
 	maxGain   float64
 	agcOn     bool
+	// again is true from the second measurement on: the chip was changed
+	// from rx0 and boost0, which a run without a result puts back.
+	again  bool
+	rx0    float64
+	boost0 bool
+}
+
+// restart waits for another measurement.
+func (a *autoRun) restart(now time.Time) {
+	a.acc.Reset()
+	a.measuring, a.done, a.skip, a.deadline = false, false, autosetSettle, now.Add(autosetWait)
 }
 
 // Errors of AutosetRx.
@@ -166,7 +194,7 @@ func (e *Engine) autoStatusLocked() AutosetStatus {
 		st.State = AutosetIdle
 	}
 	if a := e.sx.auto; a != nil {
-		st.State = AutosetWaiting
+		st.State, st.Again = AutosetWaiting, a.again
 		if a.measuring {
 			st.State = AutosetMeasuring
 		}
@@ -194,34 +222,88 @@ func (e *Engine) AutosetRx() (AutosetStatus, error) {
 	p := e.stepParamsLocked()
 	e.sx.auto = &autoRun{
 		acc: audio.NewRxAccum(), deadline: e.now().Add(autosetWait),
-		step0: lv.CaptureStep, steps: lv.CaptureSteps, dbs: dbs,
+		step: lv.CaptureStep, steps: lv.CaptureSteps, dbs: dbs,
+		boost: lv.Boost, rx0: lv.CaptureVolume, boost0: lv.Boost,
 		target: p.rxAGC.TargetDb, maxGain: p.rxAGC.MaxGainDb, agcOn: p.radioAGC,
 	}
 	e.autoStat = AutosetStatus{}
 	return e.autoStatusLocked(), nil
 }
 
-// AutosetCancel stops a receive auto-set that waits or measures.
+// AutosetCancel stops a receive auto-set that waits or measures, and puts
+// back the level and the boost if it had changed them.
 func (e *Engine) AutosetCancel() AutosetStatus {
 	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.sx.auto != nil {
+	a := e.sx.auto
+	if a != nil {
 		e.sx.auto = nil
 		e.autoStat = AutosetStatus{}
 	}
-	return e.autoStatusLocked()
+	st := e.autoStatusLocked()
+	again := a != nil && a.again
+	e.mu.Unlock()
+	if again {
+		e.opMu.Lock()
+		defer e.opMu.Unlock()
+		e.autosetPutBack(a)
+	}
+	return st
 }
 
 // autosetFail ends the run with a failure. Called with mu.
 func (e *Engine) autosetFail(msg string) {
-	e.sx.auto = nil
-	e.autoStat = AutosetStatus{State: AutosetFailed, Error: msg}
+	a := e.sx.auto
+	fail := func() {
+		e.sx.auto = nil
+		e.autoStat = AutosetStatus{State: AutosetFailed, Error: msg}
+	}
+	if a == nil || !a.again {
+		fail()
+		return
+	}
+	// The chip is put back first, in the background: that waits on locks and
+	// on the device.
+	a.done = true
+	go func() {
+		e.opMu.Lock()
+		defer e.opMu.Unlock()
+		e.mu.Lock()
+		cur := e.sx.auto == a
+		e.mu.Unlock()
+		if !cur {
+			return // cancelled, which puts it back
+		}
+		e.autosetPutBack(a)
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if e.sx.auto == a {
+			fail()
+		}
+	}()
+}
+
+// autosetPutBack sets the chip as it was before the run. Called with opMu.
+func (e *Engine) autosetPutBack(a *autoRun) {
+	if err := e.autosetChip(a.rx0, a.boost0); err != nil {
+		e.logf(e.now(), "auto-set: putting the receive level back: %v", err)
+	}
+}
+
+// autosetChip sets the capture level and the boost on the chip without saving
+// them. Called with opMu.
+func (e *Engine) autosetChip(rx float64, boost bool) error {
+	lv := e.o.Radio.Levels()
+	var errs []error
+	if b, ok := e.o.Radio.(radio.Booster); ok && lv.BoostAvailable && lv.Boost != boost {
+		errs = append(errs, b.SetBoost(boost))
+	}
+	return errors.Join(append(errs, e.o.Radio.SetVolumes(rx, lv.PlaybackVolume))...)
 }
 
 // autosetTick fails a run that waited too long for a transmission. Called
 // with mu, on every step.
 func (e *Engine) autosetTick(now time.Time) {
-	if a := e.sx.auto; a != nil && !a.measuring && now.After(a.deadline) {
+	if a := e.sx.auto; a != nil && !a.measuring && !a.done && now.After(a.deadline) {
 		e.autosetFail("No transmission heard in 15 seconds. Key up the radio and talk, then try again.")
 	}
 }
@@ -230,6 +312,10 @@ func (e *Engine) autosetTick(now time.Time) {
 func (e *Engine) autosetFrame(f *audio.Frame) {
 	a := e.sx.auto
 	if a == nil || a.done {
+		return
+	}
+	if a.skip > 0 {
+		a.skip--
 		return
 	}
 	a.measuring = true
@@ -252,6 +338,10 @@ func (e *Engine) autosetFinish(early bool) {
 	a := e.sx.auto
 	sum, ok := a.acc.Summary(e.now())
 	if early && a.acc.SpeechDuration() < autosetMinSpeech || !ok {
+		if a.again { // the end of the transmission measured before
+			a.restart(e.now())
+			return
+		}
 		e.autosetFail("That was too short. Talk for about 5 seconds, then try again.")
 		return
 	}
@@ -269,7 +359,10 @@ func (e *Engine) autosetApply(a *autoRun, sum audio.RxSummary) {
 		e.mu.Unlock()
 	}
 	lv := e.o.Radio.Levels()
-	if lv.CaptureSteps != a.steps || lv.CaptureStep != a.step0 {
+	if lv.CaptureSteps != a.steps || lv.CaptureStep != a.step || lv.Boost != a.boost {
+		e.mu.Lock()
+		a.again = false // keep what was set meanwhile
+		e.mu.Unlock()
 		fail("The receive level was changed while measuring. Try again.")
 		return
 	}
@@ -277,18 +370,41 @@ func (e *Engine) autosetApply(a *autoRun, sum audio.RxSummary) {
 	if !a.agcOn {
 		floor = a.target - autosetNoAGCBelowDb
 	}
-	step, quiet := chooseCaptureStep(a.dbs, a.step0, sum.SpeechDb, sum.PeakDb, floor)
+	step, quiet := chooseCaptureStep(a.dbs, a.step, sum.SpeechDb, sum.PeakDb, floor)
 	if quiet {
 		fail("Too quiet even at the highest receive level. Check the radio's volume and try again.")
 		return
 	}
+	hot := sum.PeakDb+a.dbs[step]-a.dbs[a.step] > autosetPeakDb // only at the lowest step
+	switch {
+	case sum.Clipped > 0 && step < a.step:
+		e.autosetAgain(a, step, a.boost, fail)
+		return
+	case hot && a.boost:
+		e.autosetAgain(a, step, false, fail)
+		return
+	}
 	// The set level is exact on the step grid: step/steps.
 	f := float64(step) / float64(a.steps)
-	if err := e.Tune(&f, nil, nil); err != nil {
+	var boost *bool
+	if a.boost != a.boost0 {
+		boost = &a.boost
+	}
+	e.mu.Lock()
+	cur, again := e.sx.auto == a, a.again
+	a.again = false // saved from here on: a cancel no longer puts the chip back
+	e.mu.Unlock()
+	if !cur {
+		return
+	}
+	if err := e.Tune(&f, nil, boost); err != nil {
+		e.mu.Lock()
+		a.again = again
+		e.mu.Unlock()
 		fail(fmt.Sprintf("Could not set the receive level: %v", err))
 		return
 	}
-	res := &AutosetResult{Step: step, Steps: a.steps, SpeechDb: sum.SpeechDb, PeakDb: sum.PeakDb}
+	res := &AutosetResult{Step: step, Steps: a.steps, SpeechDb: sum.SpeechDb, PeakDb: sum.PeakDb, BoostOff: boost != nil}
 	if len(lv.CaptureDbs) == a.steps+1 && !math.IsNaN(lv.CaptureDbs[step]) {
 		d := lv.CaptureDbs[step]
 		res.Db = &d
@@ -301,4 +417,36 @@ func (e *Engine) autosetApply(a *autoRun, sum audio.RxSummary) {
 	}
 	e.sx.auto = nil
 	e.autoStat = AutosetStatus{State: AutosetDone, Result: res}
+	if hot {
+		// The lowest level is set and saved, but it is not enough.
+		where := "Lower the radio's own volume or audio output"
+		if i := e.info.Interface; i.SA818 || i.K4H818 {
+			where = "Lower the radio module's volume in Settings, Radio, Channel"
+		}
+		e.autoStat = AutosetStatus{State: AutosetFailed, Error: "Still too loud at the lowest receive level. " + where + ", then try again."}
+	}
+}
+
+// autosetAgain sets the chip to step and boost, without saving them, and takes
+// another measurement.
+func (e *Engine) autosetAgain(a *autoRun, step int, boost bool, fail func(string)) {
+	e.opMu.Lock()
+	defer e.opMu.Unlock()
+	e.mu.Lock()
+	cur := e.sx.auto == a
+	if cur {
+		a.again = true // from here a cancel puts the chip back, after opMu
+	}
+	e.mu.Unlock()
+	if !cur {
+		return
+	}
+	if err := e.autosetChip(float64(step)/float64(a.steps), boost); err != nil {
+		fail(fmt.Sprintf("Could not set the receive level: %v", err))
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	a.step, a.boost = step, boost
+	a.restart(e.now())
 }

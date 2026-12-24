@@ -28,10 +28,15 @@ var (
 	CaptureSwitchNames  = []string{"Mic Capture Switch", "Capture Switch"}
 	PlaybackSwitchNames = []string{"Speaker Playback Switch", "PCM Playback Switch", "Master Playback Switch"}
 	// BoostNames are the microphone boost controls (a switch, or a volume
-	// with a few steps) some chips have. "Auto Gain Control" is not one: it
-	// is a different feature and is left alone.
-	BoostNames = []string{"Mic Boost", "Mic Boost Capture Switch", "Mic Boost Volume"}
+	// with a few steps) some chips have. AGCBoostName is the CM108 family's.
+	BoostNames = []string{"Mic Boost", "Mic Boost Capture Switch", "Mic Boost Volume", AGCBoostName}
 )
+
+// AGCBoostName is the CM108 family's microphone boost. The USB audio class has
+// no boost control, so the chips put theirs behind the class's AGC switch and
+// ALSA names it after that; it is a fixed gain (12 or 22 dB on a CM108B), not
+// an AGC. AllStarLink's rxboost is the same switch.
+const AGCBoostName = "Auto Gain Control"
 
 // ControlPath returns the control node of a card.
 func ControlPath(card int) string { return fmt.Sprintf("/dev/snd/controlC%d", card) }
@@ -251,6 +256,13 @@ func (m *Mixer) PlaybackVolume() (float64, error) {
 // BoostAvailable reports whether the chip has a microphone boost control.
 func (m *Mixer) BoostAvailable() bool {
 	return m.First(BoostNames, func(n string) error { _, err := m.Info(n); return err }) == nil
+}
+
+// BoostIsAGC reports whether the boost control in use is the AGCBoostName one.
+func (m *Mixer) BoostIsAGC() bool {
+	agc := false
+	err := m.First(BoostNames, func(n string) error { _, err := m.Info(n); agc = n == AGCBoostName; return err })
+	return err == nil && agc
 }
 
 // SetBoost switches the microphone boost on (the control's maximum) or off

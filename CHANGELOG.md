@@ -5,9 +5,20 @@ Release notes are taken from the section of the tag being released
 
 ## [1.8.6] - 2026-12-24
 
+### Added
+
+- Mic boost switch next to the receive level, now also on CM108 sound chips (SHARI and similar boards)
+
 ### Changed
 
+- Auto-set turns the mic boost off when your audio is too loud even at the lowest receive level
+- New installs on SA818 boards start with the mic boost off, as on AllStarLink; existing nodes keep their setting
 - Beta channel: only the newest two versions of each release line (1.7, 1.8) stay in the apt repository; older ones are on the GitHub releases page
+
+### Fixed
+
+- Auto-set says when your radio is still too loud, instead of "Done"
+- The receive level no longer says "move the slider left" when the slider is already at the bottom
 
 ## [1.8.5] - 2026-12-24
 
@@ -102,9 +113,20 @@ Release notes are taken from the section of the tag being released
 
 ## [1.7.28] - 2026-12-24
 
+### Added
+
+- Mic boost switch next to the receive level, now also on CM108 sound chips (SHARI and similar boards)
+
 ### Changed
 
+- Auto-set turns the mic boost off when your audio is too loud even at the lowest receive level
+- New installs on SA818 boards start with the mic boost off, as on AllStarLink; existing nodes keep their setting
 - Beta channel: only the newest two versions of each release line (1.7, 1.8) stay in the apt repository; older ones are on the GitHub releases page
+
+### Fixed
+
+- Auto-set says when your radio is still too loud, instead of "Done"
+- The receive level no longer says "move the slider left" when the slider is already at the bottom
 
 ## [1.7.27] - 2026-12-24
 

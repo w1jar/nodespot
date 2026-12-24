@@ -99,13 +99,23 @@ export const CLIP_PEAK_DB = -1;
 /** With the AGC off, speech under this level is too quiet. */
 export const QUIET_SPEECH_DB = -35;
 
+/** Where the receive slider stands when the audio is too loud: at its lowest step, with the mic boost on, on a radio module with a volume of its own. */
+export interface RxChip { atBottom: boolean; boost: boolean; module: boolean }
+
+/** What to do about distortion. With the slider at the bottom it cannot go further left. */
+function distortText(c?: RxChip): string {
+  if (!c?.atBottom) return 'Distorting: move the slider left a little, then talk again.';
+  if (c.boost) return 'Distorting: turn Mic boost off, then press Auto-set and talk again.';
+  return `Distorting with the slider at the bottom: lower the ${c.module ? "radio module's volume in Settings, Radio, Channel" : "radio's own volume or audio output"}, then talk again.`;
+}
+
 /**
  * The plain verdict on the last transmission: one sentence and what to do.
  * Distortion comes first (turning up would make it worse), then too quiet (the AGC ran out of gain, or it is off and the speech is low).
  */
-export function rxVerdict(s: RxSummary | undefined, agcOn: boolean): RxVerdict {
+export function rxVerdict(s: RxSummary | undefined, agcOn: boolean, chip?: RxChip): RxVerdict {
   if (!s) return { kind: 'none', text: 'Key up and talk for a few seconds.' };
-  if (s.clipped > 0 || s.peakDb >= CLIP_PEAK_DB) return { kind: 'distort', text: 'Distorting: move the slider left a little, then talk again.' };
+  if (s.clipped > 0 || s.peakDb >= CLIP_PEAK_DB) return { kind: 'distort', text: distortText(chip) };
   if ((agcOn && s.agcAtMax) || (!agcOn && s.speechDb < QUIET_SPEECH_DB)) return { kind: 'quiet', text: 'Too quiet: move the slider right a little, then talk again.' };
   return { kind: 'good', text: 'Sounds good. Nothing to change.' };
 }
@@ -129,13 +139,13 @@ export function rxDetails(s: RxSummary, agcOn: boolean, agcMaxDb: number): strin
 export function autosetText(st: AutosetStatus | null): string {
   if (!st) return '';
   switch (st.state) {
-    case 'waiting': return 'Key up and talk normally…';
-    case 'measuring': return 'Listening… keep talking.';
+    case 'waiting': return st.again ? 'Too loud, so the node turned it down. Key up and talk once more…' : 'Key up and talk normally…';
+    case 'measuring': return st.again ? 'Too loud, so the node turned it down. Keep talking…' : 'Listening… keep talking.';
     case 'failed': return st.error || 'Auto-set failed.';
     case 'done': {
       const r = st.result;
       if (!r) return 'Done.';
-      return `Done: receive level set to ${stepText(r.step, r.steps, r.db)}`;
+      return `Done: ${r.boostOff ? 'mic boost turned off, ' : ''}receive level set to ${stepText(r.step, r.steps, r.db)}`;
     }
     default: return '';
   }
