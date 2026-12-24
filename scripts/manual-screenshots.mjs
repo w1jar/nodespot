@@ -16,7 +16,7 @@
 //   node scripts/manual-screenshots.mjs ipsc3    (only the IPSC3 connection form: connection-ipsc3)
 //   node scripts/manual-screenshots.mjs settings (only the Settings pages: settings-station to host-lists, backup, updates, diagnostics, README's settings-about)
 //   node scripts/manual-screenshots.mjs map      (only the Now Calling map: map, map-timeslots)
-//   node scripts/manual-screenshots.mjs dashboard (only the Dashboard: dashboard, dashboard-phone)
+//   node scripts/manual-screenshots.mjs dashboard (only the Dashboard: dashboard, dashboard-phone, README's brandmeister-timeslots-dark)
 //   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
@@ -216,6 +216,18 @@ async function phoneShot(browser, url) {
 const ONLY_DONE = new Error('done'); // thrown to stop after the one picture asked for on the command line
 const browser = await chromium.launch();
 const servers = [];
+/** The README's Dashboard on a duplex hat; returns the page and its mock server. */
+async function hatShot(browser) {
+  const duplex = await mock({ MOCK_HAT: '1' }); servers.push(duplex);
+  const page = await newPage(browser, duplex.url, 1280, 900);
+  await sleep(1200); await login(page);
+  await go(page, duplex.url, '/', 3500);
+  const readme = join(root, 'docs/images/brandmeister-timeslots-dark.png');
+  await page.screenshot({ path: readme });
+  optimize(readme);
+  made.push(`../brandmeister-timeslots-dark.png (${Math.round(statSync(readme).size / 1024)} KB)`);
+  return { page, server: duplex };
+}
 try {
   // ---- Secure page (Settings, Network, Web page): the HTTPS card with the certificate's fingerprint (placeholder data from the mock).
   if (!process.argv[2] || process.argv[2] === 'https') {
@@ -483,7 +495,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 1500 });
   await login(page);
 
-  if (process.argv[2] === 'dashboard') { await Promise.all([go(page, main.url, '/').then(() => dashboardShot(page)), phoneShot(browser, main.url)]); throw ONLY_DONE; }
+  if (process.argv[2] === 'dashboard') { await Promise.all([go(page, main.url, '/').then(() => dashboardShot(page)), phoneShot(browser, main.url), hatShot(browser)]); throw ONLY_DONE; }
   if (process.argv[2] === 'settings') { await settingsPictures(page, main); throw ONLY_DONE; }
 
   // Dashboard
@@ -702,14 +714,8 @@ try {
 
   // ---- README shot: BrandMeister on a duplex MMDVM hat (MOCK_HAT=1: TG 91 static on TS1, TG 93 dynamic on TS2, favorites
   // TG 91-98, N1CALL talking), the Dashboard at the README's desktop size. Written to docs/images, not the manual's folder.
-  const duplex = await mock({ MOCK_HAT: '1' }); servers.push(duplex);
-  page = await newPage(browser, duplex.url, 1280, 900);
-  await sleep(1200); await login(page);
-  await go(page, duplex.url, '/', 3500);
-  const readme = join(root, 'docs/images/brandmeister-timeslots-dark.png');
-  await page.screenshot({ path: readme });
-  optimize(readme);
-  made.push(`../brandmeister-timeslots-dark.png (${Math.round(statSync(readme).size / 1024)} KB)`);
+  const { page: duplexPage, server: duplex } = await hatShot(browser);
+  page = duplexPage;
 
   // The Connect dialog on the same hat (opened from the tile's Connect button): TS1 / TS2 in the title bar, the list headed "TALKGROUPS · TS1".
   await page.locator('[data-testid=slot-more]').first().click();
