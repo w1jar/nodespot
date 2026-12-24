@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.2
+For nodespot 1.8.3
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -285,9 +285,9 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 - The map shows the **last 10 callers within 30 minutes**; their dots fade with age. Calls shorter than 2 seconds (kerchunks) are left out. A map you have just opened starts with the calls the node still has, so it can show fewer at first.
 - **Tap a caller** to open the place in Google Maps.
 - Drag the map to move it, and zoom with two fingers or the mouse wheel; more state and city names appear as you zoom in. The map then stays where you put it until you press **Show all callers**.
-- **Listen** at the top left plays the audio, as on the Dashboard. It keeps playing when the mode or the talkgroup changes, and stops when you close the map. It never turns on push-to-talk.
+- **Listen** at the top left (on a phone only the speaker) plays the audio, as on the Dashboard. It keeps playing when the mode or the talkgroup changes, and stops when you close the map. It never turns on push-to-talk.
 - **TS1 | TS2**, next to Listen, shows only when a mode runs on both timeslots of a hat. The map, the card and Listen follow the timeslot you pick, never both, and the browser remembers it.
-- The **full screen** button is at the top right, next to the clock (a browser that does not allow it has no button). Press the **nodespot** icon at the top left for the Dashboard.
+- The **full screen** button is at the top right, next to the clock, or under it on a phone (a browser that does not allow it has no button). Press the **nodespot** icon at the top left for the Dashboard.
 
 ![The map on a hat with two timeslots, with the TS1 and TS2 switch](images/manual/map-timeslots.png)
 
