@@ -106,7 +106,7 @@ export interface RxChip { atBottom: boolean; boost: boolean; module: boolean }
 function distortText(c?: RxChip): string {
   if (!c?.atBottom) return 'Distorting: move the slider left a little, then talk again.';
   if (c.boost) return 'Distorting: turn Mic boost off, then press Auto-set and talk again.';
-  return `Distorting with the slider at the bottom: lower the ${c.module ? "radio module's volume in Settings, Radio, Channel" : "radio's own volume or audio output"}, then talk again.`;
+  return `Distorting with the slider at the bottom: lower the ${c.module ? "radio module's volume in Settings, Station, Radio" : "radio's own volume or audio output"}, then talk again.`;
 }
 
 /**

@@ -80,7 +80,7 @@ test('rxVerdict: one plain sentence', () => {
   const hot = { ...rx, clipped: 3 };
   assert.match(rxVerdict(hot, true, { atBottom: false, boost: true, module: true }).text, /move the slider left/);
   assert.match(rxVerdict(hot, true, { atBottom: true, boost: true, module: true }).text, /turn Mic boost off/);
-  assert.match(rxVerdict(hot, true, { atBottom: true, boost: false, module: true }).text, /lower the radio module's volume in Settings, Radio, Channel/);
+  assert.match(rxVerdict(hot, true, { atBottom: true, boost: false, module: true }).text, /lower the radio module's volume in Settings, Station, Radio/);
   assert.match(rxVerdict(hot, true, { atBottom: true, boost: false, module: false }).text, /lower the radio's own volume/);
   assert.equal(rxVerdict(rx, true, { atBottom: true, boost: true, module: true }).kind, 'good');
   // Peaks at full scale count even with no counted sample.

@@ -421,7 +421,7 @@ func (e *Engine) autosetApply(a *autoRun, sum audio.RxSummary) {
 		// The lowest level is set and saved, but it is not enough.
 		where := "Lower the radio's own volume or audio output"
 		if i := e.info.Interface; i.SA818 || i.K4H818 {
-			where = "Lower the radio module's volume in Settings, Radio, Channel"
+			where = "Lower the radio module's volume in Settings, Station, Radio"
 		}
 		e.autoStat = AutosetStatus{State: AutosetFailed, Error: "Still too loud at the lowest receive level. " + where + ", then try again."}
 	}
