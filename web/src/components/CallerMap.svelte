@@ -39,6 +39,8 @@
   $effect(() => { const s = (nc?.current ?? nc?.recent[0])?.slot; if (two && s && !untrack(() => picked)) picked = s; });
   const slot = $derived(two ? picked || 1 : 0);
   function pick(s: number) { picked = s; try { localStorage.setItem(SLOT_KEY, String(s)); } catch { /* storage blocked */ } follow(); }
+  /** A pinned favorite was connected: the page goes to its timeslot. */
+  async function show(done: Promise<number | undefined>) { const s = await done; if (s && s !== slot) pick(s); }
   $effect(() => {
     auto.only = slot;
     // Listen started on the Dashboard without Auto Listen moves along with the switch.
@@ -376,9 +378,9 @@
     <div class="left"><a class="plate" href="#/" data-over-map aria-label="nodespot: back to the Dashboard" title="Dashboard"><Logo size={24} /></a>
       <div class="plate hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
       {#if two}<div class="plate slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button aria-pressed={slot === s} onclick={() => pick(s)}>TS{s}</button>{/each}</div>{/if}</div>
-    {#if app.conn !== 'live'}<div class="plate" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
+    {#if app.conn !== 'live'}<div class="plate conn" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
     <div class="plate clock" data-over-map><div>{time} <span>{utc} UTC</span></div>
-      {#if canFull}<button onclick={full} aria-label="Full screen" title="Full screen"><Maximize size={20} /></button>{/if}</div>
+      {#if canFull}<button onclick={full} data-over-map aria-label="Full screen" title="Full screen"><Maximize size={20} /></button>{/if}</div>
   </header>
   {#if held}<button class="follow" onclick={follow} data-over-map>Show all callers</button>{/if}
   <div class="dock" bind:this={dock}>
@@ -395,7 +397,7 @@
             {@const lk = pinDotLinked(f, sources)}
             {@const tx = lk && pinDotTx(f, sources)}
             {@const dot = favStatusDot(lk, tx)}
-            <button type="button" class:on aria-pressed={on} disabled={!!slotUi.busy} title={pinTitle(f)} aria-label="{pinTitle(f)}. {dot.label}" onclick={() => tap(f)}>
+            <button type="button" class:on aria-pressed={on} disabled={!!slotUi.busy} title={pinTitle(f)} aria-label="{pinTitle(f)}. {dot.label}" onclick={() => show(tap(f))}>
               <b>{f.label || f.target}</b><span><i class={dot.cls}></i><em>{modeTitle(f.mode, app.modes)}</em></span>
             </button>
           {/each}
@@ -407,7 +409,7 @@
     </nav>
   </div>
 </main>
-<SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => { if (slotUi.pickFav) void doTap(slotUi.pickFav, n); }} />
+<SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => { if (slotUi.pickFav) void show(doTap(slotUi.pickFav, n)); }} />
 
 <style>
   /* The colours are the app's (app.css); the map adds sea, land and line shades. */
@@ -507,6 +509,13 @@
     .favs button { flex: none; }
     .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
     .call { width: min(100%, 460px); }
+  }
+  /* A phone held upright: the time stays in the top row, the full screen button is a plate of its own under it, then "Show all callers"; the connection's state goes to the second row. */
+  @media (max-width: 600px) {
+    .conn { order: 1; }
+    .clock { position: relative; font-size: 16px; padding: 8px 10px; }
+    .clock button { position: absolute; right: 0; top: calc(100% + 8px); margin: 0; border-radius: 10px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
+    .follow { top: 120px; }
   }
   /* A phone, upright or on its side, has no room for the earlier callers; their dots stay on the map. */
   @media (max-width: 600px), (max-height: 500px) {

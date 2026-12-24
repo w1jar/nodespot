@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.3] - 2026-12-24
+
+### Changed
+
+- Now Calling map: on a phone the time stays in the top row and the full screen button is under it; Listen is only the speaker there
+
+### Fixed
+
+- Now Calling map: a tap on a pinned favorite switches the map to that favorite's timeslot
+
 ## [1.8.2] - 2026-12-24
 
 ### Added

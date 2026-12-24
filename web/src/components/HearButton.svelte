@@ -1,6 +1,6 @@
 <script lang="ts">
   // The Listen speaker in the Now calling bar: the same button as the Dashboard tile's (SlotCards), on every page. Clicking toggles Listen on the tile (an AudioContext
-  // is created in the click, so the browser lets it play). On the Now Calling map it has a label and `follow`: it listens as Auto Listen does, so a display goes on
+  // is created in the click, so the browser lets it play). On the Now Calling map it has a label (not on a phone held upright, where only the speaker fits) and `follow`: it listens as Auto Listen does, so a display goes on
   // playing after a mode or reflector change and PTT is not armed; slot -1, or a tile that is not connected, is waited for.
   import { app } from '../lib/store.svelte';
   import { listen, setAuto, stopListen, toggleListen } from '../lib/listen.svelte';
@@ -27,7 +27,7 @@
 </script>
 
 <span class="relative flex shrink-0 items-center" data-testid="bar-hear-wrap">
-  <button type="button" class="relative {label ? 'flex h-11 items-center gap-2 rounded-[10px] px-3.5 font-semibold' : 'grid size-11 place-items-center rounded'} shrink-0 transition-colors hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {hear ? 'text-accent' : ''}"
+  <button type="button" class="relative {label ? 'flex h-11 items-center gap-2 rounded-[10px] px-3.5 font-semibold max-[600px]:px-[11px]' : 'grid size-11 place-items-center rounded'} shrink-0 transition-colors hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {hear ? 'text-accent' : ''}"
     aria-pressed={hear} aria-label={text} title={text} data-testid="bar-hear" data-slot={slot} data-status={noVoc ? 'novocoder' : hear ? listen.status : 'off'}
     onclick={(e) => { if (noVoc) warnOpen = !warnOpen; else { toggle(); releaseAfterPointer(e); } }}>
     {#if hear}
@@ -38,7 +38,7 @@
     {:else}
       <VolumeX size={22} aria-hidden="true" />
     {/if}
-    {#if label}<span aria-hidden="true">{label}</span>{/if}
+    {#if label}<span class="max-[600px]:hidden" aria-hidden="true">{label}</span>{/if}
   </button>
   {#if noVoc && warnOpen}
     <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-left text-sm text-fg shadow-lg" role="group" aria-label="Digital voice needs the vocoder" data-testid="bar-hear-novoc">
