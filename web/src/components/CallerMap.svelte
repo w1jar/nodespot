@@ -2,19 +2,22 @@
   // The Now Calling map (#/map): a full-screen display for a tablet or a monitor. The map starts at the caller talking now, zooms out to hold everyone
   // heard, and follows new callers; a tap on a caller opens Google Maps. The outlines and the city list come from the node itself (src/map, made by
   // scripts/map/build.mjs), so nothing is fetched from the internet. The places and the camera are worked out in lib/callermap.ts.
-  import { onMount, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, placeText, sinceSec, sourceLabel, stateName, who } from '../lib/nowcalling';
-  import { SOUTH, UNITS, callerKey, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, parsePlaces, spotOf } from '../lib/callermap';
+  import { KEEP_MS, SOUTH, UNITS, callerKey, clampView, fitView, flight, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
   import type { Places, Point, Spot, View } from '../lib/callermap';
   import { hasSlots } from '../lib/modes';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
+  import { auto, bindTile, listen } from '../lib/listen.svelte';
+  import { tiles } from '../lib/tiles.svelte';
   import type { NowCall } from '../lib/types';
   import worldUrl from '../map/world.json?url';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   import Maximize from '@lucide/svelte/icons/maximize';
   import Flag from './Flag.svelte';
+  import HearButton from './HearButton.svelte';
   import Logo from './Logo.svelte';
 
   // ---- The callers: the active mode's only, as in the header's Now Calling strip.
@@ -22,15 +25,30 @@
   const active = $derived((split ? [modeOnSlot(app.node, 1), modeOnSlot(app.node, 2)] : [app.node?.active ?? '']).filter(Boolean));
   const nc = $derived(forModes(app.nowcalling, active));
   const slots = (c: NowCall) => split || hasSlots(app.modes.find((m) => m.name === c.kind));
-  let callers = $state.raw<NowCall[]>([]);
+  // With a mode on both timeslots the page shows, and Listen plays, one of them: the switch beside the Listen button picks it, remembered in this browser.
+  // Until one was picked it is the slot listened to, else the slot of the first call.
+  const two = $derived(tiles.list.filter((m) => m.slot && m.mode).length > 1);
+  const SLOT_KEY = 'nodespot-map-slot';
+  const saved = (): number => { try { const n = Number(localStorage.getItem(SLOT_KEY)); return n === 1 || n === 2 ? n : 0; } catch { return 0; } };
+  let picked = $state(untrack(() => (listen.status !== 'off' && listen.slot > 0 ? listen.slot : saved())));
+  $effect(() => { const s = (nc?.current ?? nc?.recent[0])?.slot; if (two && s && !untrack(() => picked)) picked = s; });
+  const slot = $derived(two ? picked || 1 : 0);
+  function pick(s: number) { picked = s; try { localStorage.setItem(SLOT_KEY, String(s)); } catch { /* storage blocked */ } follow(); }
+  $effect(() => {
+    auto.only = slot;
+    // Listen started on the Dashboard without Auto Listen moves along with the switch.
+    if (slot && untrack(() => listen.slot > 0 && listen.slot !== slot && !auto.on)) bindTile(slot);
+  });
+  onDestroy(() => { auto.only = 0; });
+  // Both slots are kept up to date, so the switch shows at once who was on the other one. Slot 0: a radio without timeslots.
+  let lists = $state.raw<NowCall[][]>([[], [], []]);
   $effect(() => {
     const n = nc, on = active;
-    untrack(() => { callers = mergeCallers(callers.filter((c) => (on.length ? on.includes(c.kind) : c.kind === 'rf')), n); });
+    untrack(() => { lists = lists.map((l, s) => mergeCallers(l.filter((c) => (on.length ? on.includes(c.kind) : c.kind === 'rf')), onSlot(n, s))); });
   });
-  const live = $derived(callers.filter((c) => c.active));
-  // Two calls of one station at once (both slots) are still two cards.
-  const cards = $derived(live.length ? (liveCalls(nc).length > live.length ? liveCalls(nc) : live.slice().sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0))) : callers.slice(0, 1));
-  const before = $derived(callers.filter((c) => !cards.some((x) => callerKey(x) === callerKey(c))));
+  const callers = $derived(lists[slot]);
+  const top = $derived(callers.find((c) => c.active) ?? callers[0]);
+  const before = $derived(callers.filter((c) => c !== top));
 
   // ---- Where they are: one small file per country, loaded when a caller from there is heard.
   const files = import.meta.glob('../map/places/*.txt', { query: '?url&no-inline', import: 'default', eager: true }) as Record<string, string>;
@@ -71,6 +89,9 @@
     }
     return [...by.values()];
   });
+  /** 0 for the newest caller, 1 for one about to leave the map: older markers fade. */
+  const newest = $derived(Math.max(0, ...callers.map((c) => Date.parse(c.start) || 0)));
+  const age = (c: NowCall) => Math.min(1, Math.max(0, (newest - (Date.parse(c.start) || 0)) / KEEP_MS));
   /** The town of a caller, else the state or country: what fits in a bubble. */
   const town = (c: NowCall) => (c.city ?? '').trim() || (c.location ?? '').split(',')[0].trim() || stateName(c.state) || (c.country ?? '').trim();
 
@@ -96,7 +117,7 @@
   let shown = '', opened = false;
   $effect(() => {
     const list = pins, key = list.map((p) => p.key).sort().join(' ');
-    void cards; void before;
+    void top; void before;
     void tick().then(() => {
       measure(); clearDock();
       if (key === shown) { redraw(); return; }
@@ -141,7 +162,7 @@
   type Tile = [number, number, number, number, Path2D];
   type Layer = 'land' | 'lakes' | 'coast' | 'border' | 'state' | 'river';
   type Name = [string, number, number, number];
-  let world: { hi: Record<Layer, Tile[]>; lo: Record<Layer, Tile[]>; countries: Name[]; states: Name[]; cities: Name[] } | null = null;
+  let world: { hi: Record<Layer, Tile[]>; lo: Record<Layer, Tile[]>; states: Name[]; cities: Name[] } | null = null;
   let failed = $state(false);
   async function loadWorld() {
     try {
@@ -164,7 +185,8 @@
   function draw() {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = col.sea; g.fillRect(0, 0, W, H);
     if (!world) return;
-    const L = v.k < 2600 ? world.lo : world.hi, s = v.k / UNITS, n0 = Math.floor(v.x - W / 2 / v.k) - 1, n1 = Math.floor(v.x + W / 2 / v.k) + 1;
+    const L = v.k < 2600 ? world.lo : world.hi, s = v.k / UNITS, n0 = Math.floor(v.x - W / 2 / v.k) - 1, n1 = Math.floor(v.x + W / 2 / v.k) + 1, [w0, w1] = worldSpan(v, screen());
+    g.save(); g.beginPath(); g.rect(w0, 0, w1 - w0, H); g.clip();
     // The part of the map east of the date line is the next copy of the outlines. All the land first, so one copy's land never covers the next one's borders.
     for (const lines of [false, true]) for (let n = n0; n <= n1; n++) {
       const ox = (n - v.x) * v.k + W / 2, oy = -v.y * v.k + V / 2, a = -ox / s, b = (W - ox) / s, c = -oy / s, d = (H - oy) / s;
@@ -179,7 +201,7 @@
       g.fillStyle = col.sea; each('lakes', (p) => g.fill(p));
       stroke('coast', col.coast, 1.1);
     }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.restore();
   }
 
   // Everything with text claims its box, in order: the panels, the bubbles, the pins' labels, then the map's names where there is room.
@@ -201,8 +223,7 @@
       if (dot) { g.beginPath(); g.arc(x, y, 2, 0, 7); g.fillStyle = col.place; g.fill(); }
       g.lineWidth = 3; g.strokeStyle = col.land; g.strokeText(txt, l, y); g.fillStyle = col.place; g.fillText(txt, l, y);
     };
-    const area = (list: Name[], min: number, max: number) => { for (const [n, x, y, w] of list) { const pw = (w / UNITS) * v.k; if (pw > min && pw < max) put(n, sx(x / UNITS), sy(y / UNITS), `600 ${f * 1.05}px system-ui, sans-serif`, false); } };
-    if (v.k > 5200) area(world.states, 95, 1500); else area(world.countries, 80, 1300);
+    if (v.k > 5200) for (const [n, x, y, w] of world.states) { const pw = (w / UNITS) * v.k; if (pw > 95 && pw < 1500) put(n, sx(x / UNITS), sy(y / UNITS), `600 ${f * 1.05}px system-ui, sans-serif`, false); }
     if (v.k > 3200) for (const [n, x, y, r] of world.cities) if ((r / UNITS) * v.k > 78) put(n, sx(x / UNITS), sy(y / UNITS), `400 ${f}px system-ui, sans-serif`, true);
   }
 
@@ -217,13 +238,16 @@
     const list = pins.flatMap((p) => { const el = els.get(p.key), z = sizes.get(p.key); return el && z ? [{ el, on: p.on.length > 0, x: sx(p.at.x), y: sy(p.at.y), w: z[0], h: z[1] }] : []; }).sort((a, b) => +b.on - +a.on);
     for (const p of list) p.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
     for (const p of list) if (p.on) {
-      const up: Box = [p.x - p.w / 2, p.y - 26 - p.h, p.x + p.w / 2, p.y - 24], down: Box = [up[0], p.y + 24, up[2], p.y + 26 + p.h], flip = hits(up) && !hits(down);
-      p.el.classList.toggle('flip', flip); boxes.push(flip ? down : up);
+      // The bubble stays on the screen: beside the edges it moves over (its arrow stays on the pin), at the top it goes below the pin.
+      const most = Math.max(0, p.w / 2 - 28), dx = Math.min(most, Math.max(-most, Math.min(W - 8 - p.w / 2, Math.max(8 + p.w / 2, p.x)) - p.x)), l = p.x + dx - p.w / 2;
+      const up: Box = [l, p.y - 26 - p.h, l + p.w, p.y - 24], down: Box = [l, p.y + 24, l + p.w, p.y + 26 + p.h], flip = (up[1] < 4 || hits(up)) && !hits(down);
+      p.el.style.setProperty('--dx', `${dx}px`); p.el.classList.toggle('flip', flip); boxes.push(flip ? down : up);
     }
-    for (const p of list) { const r = p.on ? 13 : 9; boxes.push([p.x - r, p.y - r, p.x + r, p.y + r]); }
+    const R = Math.max(11, Math.min(17, Math.min(W, H) * 0.013)); // the marker's radius, as in the CSS
+    for (const p of list) { const r = p.on ? 16 : R + 2; boxes.push([p.x - r, p.y - r, p.x + r, p.y + r]); }
     for (const p of list) if (!p.on) {
       const { x, y, w, h } = p, tag = p.el.lastElementChild as HTMLElement;
-      const o = [[14, -h / 2], [-14 - w, -h / 2], [-w / 2, -14 - h], [-w / 2, 14]].find(([a, b]) => { const q: Box = [x + a, y + b, x + a + w, y + b + h]; return q[0] > 4 && q[2] < W - 4 && q[3] < V + 4 && !hits(q, 3); });
+      const o = [[R + 6, -h / 2], [-R - 6 - w, -h / 2], [-w / 2, -R - 6 - h], [-w / 2, R + 6]].find(([a, b]) => { const q: Box = [x + a, y + b, x + a + w, y + b + h]; return q[0] > 4 && q[2] < W - 4 && q[3] < V + 4 && !hits(q, 3); });
       tag.style.visibility = o ? 'visible' : 'hidden';
       if (o) { tag.style.left = `${o[0]}px`; tag.style.top = `${o[1]}px`; boxes.push([x + o[0], y + o[1], x + o[0] + w, y + o[1] + h]); }
     }
@@ -297,11 +321,11 @@
 
 {#snippet card(c: NowCall)}
   <div class="top"><span>{#if c.active}<i></i>Now calling{:else}Last call{/if}</span><div>{sourceLabel(c, slots(c))}</div></div>
-  <div class="sign" class:long={who(c).length > 8}>{who(c)}</div>
+  <div class="sign" class:flag={c.cc} style="--n: {who(c).length}"><Flag cc={c.cc} country={c.country} size="var(--s)" /><b>{who(c)}</b></div>
   <div class="time">{c.active ? mmss(durationSec(c, clock.now) ?? 0) : agoShort(sinceSec(c, clock.now))}</div>
   <div class="who">
     {#if firstName(c) && c.kind !== 'allstar'}<b>{firstName(c)}</b>{/if}
-    {#if mapsUrl(c)}<div class="pl">{placeText(c)}<Flag cc={c.cc} country={c.country} /></div><div class="go"><span>Google Maps</span><ExternalLink size={15} /></div>
+    {#if mapsUrl(c)}<div class="pl">{placeText(c)}</div><div class="go"><span>Google Maps</span><ExternalLink size={15} /></div>
     {:else}<div class="pl">{noModeNote(c) || 'Place unknown'}</div>{/if}
   </div>
 {/snippet}
@@ -319,7 +343,7 @@
     <div class="pins">
       {#each pins as p (p.key)}
         {@const c = p.calls[0]}
-        <a class="pin" class:live={p.on.length > 0} href={mapsUrl(c)} target="_blank" rel="noopener" draggable="false" data-testid="map-pin" aria-label="{[who(c), firstName(c)].filter(Boolean).join(' ')}, {placeText(c)}. Open in Google Maps" {@attach pinEl(p.key)}>
+        <a class="pin" class:live={p.on.length > 0} style:--age={age(c).toFixed(2)} href={mapsUrl(c)} target="_blank" rel="noopener" draggable="false" data-testid="map-pin" aria-label="{[who(c), firstName(c)].filter(Boolean).join(' ')}, {placeText(c)}. Open in Google Maps" {@attach pinEl(p.key)}>
           <i class="ring"></i><i class="ring"></i><i class="dot"></i><span class="hit"></span>
           {#if p.on.length}<div class="bubble">{#each p.on as o (o.id)}<b>{who(o)}</b><span>{[firstName(o), town(o)].filter(Boolean).join(', ')}</span>{/each}</div>
           {:else}<span class="tag">{who(c)}{#if firstName(c)}<small>{firstName(c)}</small>{/if}</span>{/if}
@@ -328,7 +352,9 @@
     </div>
   </div>
   <header>
-    <a class="plate brand" href="#/" data-over-map aria-label="nodespot: back to the Dashboard"><Logo size={24} /><strong>nodespot</strong><span>{callers.length} {callers.length === 1 ? 'caller' : 'callers'} heard</span></a>
+    <div class="left"><a class="plate brand" href="#/" data-over-map aria-label="nodespot: back to the Dashboard"><Logo size={24} /><strong>nodespot</strong><span>{callers.length} {callers.length === 1 ? 'caller' : 'callers'} heard</span></a>
+      <div class="plate hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
+      {#if two}<div class="plate slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button aria-pressed={slot === s} onclick={() => pick(s)}>TS{s}</button>{/each}</div>{/if}</div>
     {#if app.conn !== 'live'}<div class="plate" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
     <div class="plate clock" data-over-map><div>{time} <span>{utc} UTC</span></div>
       {#if canFull}<button onclick={full} aria-label="Full screen" title="Full screen"><Maximize size={20} /></button>{/if}</div>
@@ -336,9 +362,9 @@
   {#if held}<button class="follow" onclick={follow} data-over-map>Show all callers</button>{/if}
   <div class="dock" bind:this={dock}>
     <div class="row">
-      <section class="band" class:two={cards.length > 1} aria-label="Now calling">
-        {#each cards as c (c.id)}{@render spot(c, `call${c.active ? ' on' : ''}`, card, true)}
-        {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="who">Nobody heard yet</div></div>{/each}
+      <section class="band" aria-label="Now calling">
+        {#if top}{@render spot(top, `call${top.active ? ' on' : ''}`, card, true)}
+        {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="who">Nobody heard yet</div></div>{/if}
       </section>
       <div class="credit" data-over-map>{failed ? 'The map did not load' : 'Natural Earth, GeoNames'}</div>
     </div>
@@ -350,9 +376,9 @@
 
 <style>
   /* The colours are the app's (app.css); the map adds sea, land and line shades. */
-  .callermap { --sea: #cfdde9; --land: #f8f9fb; --coast: #a3b5c6; --border: #a9b4c1; --state: #d3dae2; --place: #66738a; --sub: #475264; --live: #b91c1c; --ring: #dc2626;
+  .callermap { --sea: #cfdde9; --land: #f8f9fb; --coast: #a3b5c6; --border: #a9b4c1; --state: #d3dae2; --place: #66738a; --sub: #475264; --live: #b91c1c; --ring: #dc2626; --pin: #0369a1;
     position: fixed; inset: 0; z-index: 20; overflow: hidden; background: var(--sea); font-size: 16px; line-height: 1.4; user-select: none; -webkit-user-select: none; }
-  :global(html.dark) .callermap { --sea: #0a0e14; --land: #1a2430; --coast: #3a4d64; --border: #41546c; --state: #2a384a; --place: #8192a8; --sub: #a9b6c8; --live: #a11d24; --ring: #f8545c; }
+  :global(html.dark) .callermap { --sea: #0a0e14; --land: #1a2430; --coast: #3a4d64; --border: #41546c; --state: #2a384a; --place: #8192a8; --sub: #a9b6c8; --live: #a11d24; --ring: #f8545c; --pin: #22b8ff; }
   .callermap :global(*) { min-width: 0; }
   .map { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
   .map:active { cursor: grabbing; }
@@ -362,18 +388,19 @@
   .pin { position: absolute; left: 0; top: 0; width: 0; height: 0; }
   .pin i { position: absolute; border-radius: 50%; }
   .hit { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; }
-  .dot { width: 14px; height: 14px; left: -7px; top: -7px; background: var(--accent); border: 2.5px solid var(--surface); }
-  .tag { position: absolute; white-space: nowrap; font: 600 clamp(14px, 1.5vmin, 20px)/1 var(--font-mono); padding: 6px 8px; border-radius: 6px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+  .dot { --r: clamp(11px, 1.3vmin, 17px); --c: color-mix(in srgb, var(--place) calc(var(--age) * 75%), var(--pin)); width: calc(var(--r) * 2); height: calc(var(--r) * 2); left: calc(var(--r) * -1); top: calc(var(--r) * -1);
+    background: var(--c); border: 3px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 0 calc(var(--r) * 1.6) calc(var(--r) * 0.5) color-mix(in srgb, var(--c) calc(80% - var(--age) * 60%), transparent); }
+  .tag { position: absolute; white-space: nowrap; font: 700 clamp(15px, 2vmin, 26px)/1 var(--font-mono); padding: 7px 10px; border-radius: 6px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
   .tag small { font: 500 0.86em/1 var(--font-sans); color: var(--muted); margin-left: 6px; }
   .pin.live { z-index: 5; }
-  .live .dot { width: 20px; height: 20px; left: -10px; top: -10px; background: var(--ring); border: 3px solid #fff; }
+  .live .dot { --r: clamp(12px, 1.4vmin, 18px); --c: var(--ring); }
   .ring { display: none; }
   .live .ring { --r: clamp(75px, 11vmin, 130px); display: block; width: calc(var(--r) * 2); height: calc(var(--r) * 2); left: calc(var(--r) * -1); top: calc(var(--r) * -1); pointer-events: none;
     border: 4px solid var(--ring); background: color-mix(in srgb, var(--ring) 32%, transparent); animation: ring 2.1s cubic-bezier(0.2, 0.6, 0.35, 1) infinite; }
   .live .ring + .ring { animation-delay: -1.05s; }
   @keyframes ring { from { transform: scale(0.12); opacity: 1; } 55% { opacity: 0.6; } to { transform: scale(1); opacity: 0; } }
-  .bubble { position: absolute; left: 0; bottom: 26px; transform: translateX(-50%); background: var(--live); color: #fff; border-radius: 14px; padding: clamp(10px, 1.4vmin, 18px) clamp(14px, 2vmin, 26px); white-space: nowrap; text-align: center; box-shadow: 0 6px 22px rgb(0 0 0 / 0.35); }
-  .bubble::after { content: ''; position: absolute; left: 50%; bottom: -11px; margin-left: -12px; border: 12px solid transparent; border-bottom: 0; border-top-color: var(--live); }
+  .bubble { position: absolute; left: 0; bottom: 26px; transform: translateX(calc(-50% + var(--dx, 0px))); background: var(--live); color: #fff; border-radius: 14px; padding: clamp(10px, 1.4vmin, 18px) clamp(14px, 2vmin, 26px); white-space: nowrap; text-align: center; box-shadow: 0 6px 22px rgb(0 0 0 / 0.35); }
+  .bubble::after { content: ''; position: absolute; left: 50%; bottom: -11px; margin-left: calc(-12px - var(--dx, 0px)); border: 12px solid transparent; border-bottom: 0; border-top-color: var(--live); }
   .pin:global(.flip) .bubble { bottom: auto; top: 26px; }
   .pin:global(.flip) .bubble::after { bottom: auto; top: -11px; border: 12px solid transparent; border-top: 0; border-bottom-color: var(--live); }
   .bubble b { display: block; font: 700 clamp(22px, 3.4vmin, 44px)/1.05 var(--font-mono); }
@@ -382,17 +409,23 @@
 
   header { position: absolute; inset: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px clamp(16px, 2vw, 32px); pointer-events: none; }
   header > * { pointer-events: auto; }
+  .left { display: flex; gap: 8px; }
+  .plate.hear { padding: 0; gap: 0; }
   .plate { background: color-mix(in srgb, var(--surface) 90%, transparent); border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; min-height: 44px; }
   .brand strong { font-size: 18px; font-weight: 700; }
   .brand span, .clock span { color: var(--muted); font-weight: 500; }
   .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; white-space: nowrap; }
-  .plate button { width: 44px; height: 44px; margin: -8px -14px -8px 0; display: grid; place-items: center; }
+  .slots { padding: 4px; gap: 2px; }
+  .slots button { min-width: 48px; height: 36px; border-radius: 7px; font-weight: 600; color: var(--muted); position: relative; }
+  .slots button[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); }
+  .slots button::after { content: ''; position: absolute; inset: -4px 0; }
+  .clock button { width: 44px; height: 44px; margin: -8px -14px -8px 0; display: grid; place-items: center; }
   .follow { position: absolute; right: clamp(16px, 2vw, 32px); top: 72px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
 
   /* The card is see-through, over the map; the map's names keep clear of it, so only outlines show behind the text. */
   .dock { position: absolute; inset: auto 0 0; pointer-events: none; }
   .row { display: flex; align-items: flex-end; gap: 12px; padding: 0 clamp(16px, 2vw, 32px) 12px; }
-  .band { display: flex; gap: 12px; pointer-events: auto; }
+  .band { pointer-events: auto; }
   .credit { margin-left: auto; font-size: 11px; line-height: 1; color: var(--place); white-space: nowrap; }
   .call { container-type: inline-size; width: clamp(340px, 37vw, 660px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; padding: clamp(12px, 1.7vh, 20px) clamp(16px, 1.6vw, 28px); border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
@@ -401,8 +434,10 @@
   .top span { display: flex; align-items: center; gap: 9px; flex: none; }
   .call.on .top span { color: var(--fg); font-weight: 600; }
   .top i { width: 0.65em; height: 0.65em; border-radius: 50%; background: var(--ring); }
-  .sign { font: 700 min(6.8vh, 14cqw, 88px)/1.2 var(--font-mono); letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sign.long { font-size: min(5vh, 11cqw, 64px); line-height: 1.6; }
+  /* --s: the height of the flag and the largest callsign; a long callsign (--n characters) gets smaller, to fit between the flag and the time. */
+  .sign { --s: min(6.8vh, 14cqw, 88px); --room: 70cqw; display: flex; align-items: center; gap: 14px; height: calc(var(--s) * 1.2); }
+  .sign.flag { --room: 50cqw; }
+  .sign b { font: 700 min(var(--s), calc(var(--room) / 0.58 / var(--n)))/1.2 var(--font-mono); letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .time { font: 500 clamp(15px, 2vh, 22px)/1 var(--font-sans); text-align: right; color: var(--sub); }
   .on .time { font: 500 min(3.7vh, 7.6cqw, 46px)/1 var(--font-mono); letter-spacing: -0.03em; }
   .who { grid-column: 1/-1; display: flex; align-items: center; gap: 0.55em; font-size: clamp(15px, min(2.15vh, 4.4cqw), 25px); line-height: 1.35; white-space: nowrap; }
@@ -421,9 +456,8 @@
   @media (max-width: 780px) {
     .brand span, .clock span { display: none; }
     .row { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
-    .band { flex-direction: column; gap: 8px; }
+    .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
     .call { width: min(100%, 460px); }
-    .two .call { padding-block: 8px; } .two .top { display: none; } .two .sign { font-size: 30px; } .two .time { font-size: 20px; }
   }
   @media (prefers-reduced-motion: reduce) { .live .ring { animation: none; transform: scale(0.55); opacity: 0.55; } .live .ring + .ring { transform: scale(0.9); opacity: 0.35; } }
 </style>

@@ -141,6 +141,13 @@ const startMs = (c: NowCall): number => Date.parse(c.start) || 0;
 /** The calls running now, by slot. */
 export const liveCalls = (n: NowCalling | null): NowCall[] => (n?.calls && n.calls.length > 1 ? n.calls : n?.current ? [n.current] : []).filter((c) => c.active !== false);
 
+/** Now Calling reduced to one timeslot; slot 0 leaves it as it is, and a call without a slot stays on both. */
+export function onSlot(n: NowCalling | null, slot: number): NowCalling | null {
+  if (!n || !slot) return n;
+  const keep = (c: NowCall) => !c.slot || c.slot === slot;
+  return { current: n.current && keep(n.current) ? n.current : (n.calls?.find((c) => keep(c) && c.active !== false) ?? null), recent: n.recent.filter(keep) };
+}
+
 /** The callers to show, newest first, one call each: those already shown (`prev`; the server keeps only its last ten calls) and those in `n`, back to half an hour before the newest call. */
 export function mergeCallers(prev: readonly NowCall[], n: NowCalling | null): NowCall[] {
   const live = liveCalls(n), ids = new Set(live.map((c) => c.id)), by = new Map<string, NowCall>();
@@ -167,17 +174,21 @@ const EDGE = 0.0283;
 /** Where a longitude's x (0 to 1 from the date line) is on that map. */
 export const mapX = (x: number): number => (x < EDGE ? x + 1 : x);
 
-/** At least one world wide, so no place is ever on the screen twice. */
-export const kMin = (s: Screen): number => s.w;
-
 /** The map ends below Cape Horn: Antarctica is drawn only while a caller is there (`Screen.south`). */
 export const SOUTH = 0.7;
 const NORTH = 0.07;
+const end = (s: Screen): number => (s.south ? 0.93 : SOUTH);
+
+/** The whole map fits: one world wide, or on a wide, low screen as much smaller as it takes to hold it from north to south (sea on both sides). */
+export const kMin = (s: Screen): number => Math.min(s.w, s.v / (end(s) - NORTH));
+
+/** The part of the screen the world takes, left and right: it is drawn once, never repeated beside itself. */
+export const worldSpan = (v: View, s: Screen): [number, number] => [(EDGE - v.x) * v.k + s.w / 2, (EDGE + 1 - v.x) * v.k + s.w / 2];
 
 /** A view kept within the zoom limits and over the lands people live in; a tall screen has sea above and below the whole world. */
 export function clampView(c: View, s: Screen): View {
-  const k = Math.min(K_MAX, Math.max(kMin(s), c.k)), h = s.v / 2 / k, half = Math.min(0.5, s.w / 2 / k), end = s.south ? 0.93 : SOUTH;
-  return { x: Math.min(EDGE + 1 - half, Math.max(EDGE + half, c.x)), y: h * 2 > end - NORTH ? (NORTH + end) / 2 : Math.min(end - h, Math.max(NORTH + h, c.y)), k };
+  const k = Math.min(K_MAX, Math.max(kMin(s), c.k)), h = s.v / 2 / k, half = Math.min(0.5, s.w / 2 / k), e = end(s);
+  return { x: Math.min(EDGE + 1 - half, Math.max(EDGE + half, c.x)), y: h * 2 > e - NORTH ? (NORTH + e) / 2 : Math.min(e - h, Math.max(NORTH + h, c.y)), k };
 }
 
 /** The view that holds every point, with room for their labels; a single point gets about 13 degrees of longitude, a few states. null without points. */
@@ -186,8 +197,10 @@ export function fitView(ps: readonly Point[], s: Screen): View | null {
   const xs = ps.map((p) => mapX(p.x)), ys = ps.map((p) => p.y), x0 = Math.min(...xs), w = Math.max(...xs) - x0;
   const y0 = Math.min(...ys), h = Math.max(...ys) - y0, m = Math.min(s.w, s.v);
   const side = Math.min(150, s.w * 0.17), top = Math.min(190, m * 0.32), bottom = Math.min(60, m * 0.1);
-  const k = Math.min((s.w - 2 * side) / (w || 1e-9), (s.v - top - bottom) / (h || 1e-9), (Math.max(s.w, s.h) * 360) / 13);
-  const z = Math.min(K_MAX, Math.max(kMin(s), k)), room = Math.max(0, (s.v - h * z) / 2 - 12); // callers far apart north to south: less room at the top
+  // Callers far apart north to south (Iceland and Melbourne) get a map narrower than the screen, but with less room around them, so no narrower than needed.
+  const tall = Math.max((s.v - top - bottom) / (h || 1e-9), Math.min(s.w, (s.v - Math.min(150, top) - Math.min(36, bottom)) / (h || 1e-9)));
+  const k = Math.min(Math.max(s.w, (s.w - 2 * side) / (w || 1e-9)), tall, (Math.max(s.w, s.h) * 360) / 13);
+  const z = Math.min(K_MAX, Math.max(kMin(s), k)), room = Math.max(0, (s.v - h * z) / 2 - 12);
   return clampView({ x: x0 + w / 2, y: y0 + h / 2 - Math.min((top - bottom) / 2, room) / z, k: z }, s);
 }
 

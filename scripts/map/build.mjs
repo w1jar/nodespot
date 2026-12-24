@@ -1,5 +1,5 @@
 // Makes the data files of the Now Calling map in web/src/map (committed; the build only copies them):
-//   world.json    outlines (Natural Earth, public domain) as SVG paths in Mercator units, grouped into tiles, in two levels of detail, and the names on the map
+//   world.json    outlines (Natural Earth, public domain) as SVG paths in Mercator units, grouped into tiles, in two levels of detail, and the names of US states and cities
 //   places/*.txt  one file per country with its cities (GeoNames, CC BY 4.0, 1000 people and up); the format is at parsePlaces in web/src/lib/callermap.ts
 // To run it:  cd scripts/map && npm i --no-save sane-topojson@4.0.0 world-atlas@2.0.2 us-atlas@3.0.1 all-the-cities@3.1.0 topojson-client@3.1.0 d3-geo@3.1.1 && npm run build
 import fs from 'node:fs';
@@ -58,14 +58,13 @@ function level(res, step) {
   return { land: areas(w, w.objects.land, step), lakes: areas(t, o.lakes, step), coast: lines(tj.mesh(t, o.coastlines), step), border: inner(o.countries), state: inner(o.subunits), river: lines(tj.mesh(t, o.rivers), step) };
 }
 
-// ---- Names: countries and states at the middle of their largest polygon, with its width
+// ---- Names: the US states at the middle of their largest polygon, with its width
 function label(f) {
   const p = polygonsOf(f.geometry).map((coordinates) => ({ type: 'Polygon', coordinates })).sort((a, b) => geo.geoArea(b) - geo.geoArea(a))[0];
   const [lon, lat] = geo.geoCentroid(p), xs = p.coordinates[0].map((q) => X(q[0]));
   return [f.properties.name, X(lon), Y(lat), Math.max(...xs) - Math.min(...xs)];
 }
-const world = require('world-atlas/countries-50m.json'), us = require('us-atlas/states-10m.json'), all = require('all-the-cities');
-const countries = tj.feature(world, world.objects.countries).features.filter((f) => f.geometry && f.properties.name !== 'Antarctica').map(label);
+const us = require('us-atlas/states-10m.json'), all = require('all-the-cities');
 const states = tj.feature(us, us.objects.states).features.filter((f) => +f.id < 60).map(label);
 const xy = (c) => [X(c.loc.coordinates[0]), Y(c.loc.coordinates[1])];
 const bySize = all.slice().sort((a, b) => b.population - a.population);
@@ -114,5 +113,5 @@ const placesOf = (cc, list) => {
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(new URL('places/', OUT), { recursive: true });
-fs.writeFileSync(new URL('world.json', OUT), JSON.stringify({ hi: level('50m', 9), lo: level('110m', 30), countries, states, cities }).replace(/\],\[/g, '],\n[') + '\n');
+fs.writeFileSync(new URL('world.json', OUT), JSON.stringify({ hi: level('50m', 9), lo: level('110m', 30), states, cities }).replace(/\],\[/g, '],\n[') + '\n');
 for (const [cc, list] of byCountry) if (/^[A-Z]{2}$/.test(cc)) fs.writeFileSync(new URL(`places/${cc.toLowerCase()}.txt`, OUT), placesOf(cc, list));

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KEEP_MAX, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, parsePlaces, spotOf } from './callermap.ts';
+import { KEEP_MAX, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, onSlot, parsePlaces, spotOf, worldSpan } from './callermap.ts';
 import type { NowCall } from './types';
 
 const places = (cc: string) => parsePlaces(readFileSync(new URL(`../map/places/${cc}.txt`, import.meta.url), 'utf8'));
@@ -86,10 +86,31 @@ type S = { w: number; h: number; v: number; south?: boolean };
 const onScreen = (v: { x: number; y: number; k: number }, p: { x: number; y: number }, s: S) => { const x = (mapX(p.x) - v.x) * v.k + s.w / 2, y = (p.y - v.y) * v.k + s.v / 2; return x >= 0 && x <= s.w && y >= 0 && y <= s.v; };
 const SCREENS: S[] = [scr, { w: 1920, h: 1080, v: 860 }, { w: 820, h: 1180, v: 940 }, { w: 390, h: 844, v: 560 }];
 
+test('onSlot keeps the calls of the timeslot picked', () => {
+  const c = (id: string, slot?: number, active = false) => ({ id, slot, active, kind: 'dmr', call: id, start: '2026-01-01T00:00:00Z' }) as unknown as NowCall;
+  const a = c('A', 1, true), b = c('B', 2, true), n = { current: b, calls: [a, b], recent: [c('C', 1), c('D', 2), c('E')] };
+  const ids = (s: number) => { const r = onSlot(n, s)!; return [r.current?.id, r.calls?.length, r.recent.map((x) => x.id).join('')]; };
+  assert.deepEqual(ids(1), ['A', undefined, 'CE']);
+  assert.deepEqual(ids(2), ['B', undefined, 'DE']);
+  assert.equal(onSlot(n, 0), n);
+  assert.equal(onSlot({ current: b, recent: [] }, 1)!.current, null);
+  assert.equal(onSlot(null, 1), null);
+});
+
 test('fitView holds every caller, near or far apart', () => {
   const sets = [[mercator(-89, 39)], [mercator(-89, 39), mercator(-1, 53)], [mercator(135, 34), mercator(-122, 47)], [mercator(25, 65), mercator(175, -41), mercator(-122, 47), mercator(-58, -34)]];
   for (const s of SCREENS) for (const ps of sets) { const v = fitView(ps, s)!; for (const p of ps) assert.ok(onScreen(v, p, s), JSON.stringify([s, v, p])); }
   assert.equal(fitView([], scr), null);
+});
+
+test('a wide, low screen zooms out until callers far north and south fit, with room for the bubble', () => {
+  const ps = [mercator(-22.6, 64), mercator(145, -37.8), mercator(-95.4, 29.8)];
+  for (const s of [{ w: 2060, h: 1000, v: 748 }, { w: 2560, h: 1300, v: 1000 }, { w: 1920, h: 1080, v: 815 }]) {
+    const v = fitView(ps, s)!, ys = ps.map((p) => (p.y - v.y) * v.k + s.v / 2);
+    assert.ok(Math.min(...ys) >= 140 && Math.max(...ys) <= s.v - 20, JSON.stringify([s, ys]));
+  }
+  // Callers side by side do not need it: the map keeps the full width.
+  assert.ok(fitView([mercator(-122, 47), mercator(135, 34)], { w: 2060, h: 1000, v: 748 })!.k >= 2060);
 });
 
 test('the map runs from the Americas on the left to the east end of Russia, once', () => {
@@ -97,7 +118,10 @@ test('the map runs from the Americas on the left to the east end of Russia, once
   assert.ok(mapX(mercator(0, 51).x) < mapX(mercator(135, 34).x) && mapX(mercator(135, 34).x) < mapX(mercator(-171, 66).x));
   for (const s of SCREENS) for (const x of [-5, 0.5, 5]) {
     const v = clampView({ x, y: 0.4, k: 1 }, s), left = v.x - s.w / 2 / v.k, right = v.x + s.w / 2 / v.k;
-    assert.ok(left >= 0.028 && right <= 1.029 && right - left <= 1 + 1e-9);
+    const [a, b] = worldSpan(v, s);
+    // Either the world fills the screen or all of it is on it, in the middle.
+    if (v.k >= s.w) assert.ok(left >= 0.028 && right <= 1.029 && right - left <= 1 + 1e-9);
+    else assert.ok(a > 0 && Math.abs(a - (s.w - b)) < 1e-6 && Math.abs(b - a - v.k) < 1e-6);
   }
 });
 

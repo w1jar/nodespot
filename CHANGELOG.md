@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- Now Calling map: a full-screen display of the callers for a tablet or a monitor
+- Now Calling map: a full-screen display of the callers for a tablet or a monitor, with a Listen button
 - Search in Last heard
 
 ## [1.8.0] - 2026-12-23
