@@ -135,10 +135,11 @@ func canonicalHardwareID(hw string) string {
 
 // legacyTuned reports whether a config without an AudioTuned record shows the
 // audio was set up already: any stored audio level (receive or transmit
-// volume, receive boost, a static gain or an AGC target).
+// volume, receive boost on, a static gain or an AGC target). The boost off is
+// not one: the first setup saves it (see newStationBoost).
 func (s Station) legacyTuned() bool {
 	r, a := s.Radio, s.Advanced
-	return r.RxVolume != nil || r.TxVolume != nil || r.RxBoost != nil ||
+	return r.RxVolume != nil || r.TxVolume != nil || r.RxBoost != nil && *r.RxBoost ||
 		a.RxGainDB != 0 || a.TxGainDB != 0 || a.RxAGCTarget != 0 || a.TxAGCTarget != 0 || a.AGCMax != 0
 }
 

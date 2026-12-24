@@ -38,6 +38,11 @@ type Levels struct {
 	// BoostAvailable says the sound chip has a microphone boost control, and
 	// Boost whether it is on.
 	BoostAvailable, Boost bool
+	// BoostAGC is true when that control is the CM108 family's "Auto Gain
+	// Control" switch. The versions before 1.7.28 and 1.8.6 did not know it as
+	// the boost and left it as it was, so a node set up with one of them may
+	// have its levels tuned with the boost on. Not part of the API.
+	BoostAGC bool `json:"-"`
 	// Rx and Tx meter the audio from and to the radio.
 	Rx, Tx audio.Reading
 	// DroppedRx counts captured frames the consumer was too slow to take;

@@ -186,7 +186,9 @@ export interface DStarRec { on: boolean; until?: string; calls: number; bytes: n
 export interface AutosetStatus {
   state: 'idle' | 'waiting' | 'measuring' | 'done' | 'failed';
   error?: string;
-  result?: { step: number; steps: number; db: number | null; speechDb: number; peakDb: number; estimated?: boolean };
+  /** The run turned the input down and measures once more. */
+  again?: boolean;
+  result?: { step: number; steps: number; db: number | null; speechDb: number; peakDb: number; estimated?: boolean; boostOff?: boolean };
 }
 /** A mode running in the background (connected and tuned, not the active mode): its talker while a call is on it. */
 export interface BackgroundMode { mode: string; state: string; talker?: Talker; target?: Target; slots?: SlotStatus[] }
