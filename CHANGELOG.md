@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- Now Calling map: the TS1 and TS2 buttons pulse red during a call, so you also see activity on the timeslot not shown
+- Now Calling map: a dot on the TS1 and TS2 buttons pulses red during a call, so you also see activity on the timeslot not shown
 
 ### Changed
 
