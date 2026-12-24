@@ -8,7 +8,7 @@
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, sinceSec, sourceLabel, callerAria, who } from '../lib/nowcalling';
   import { KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
   import type { Places, Point, Spot, View } from '../lib/callermap';
-  import { favStatusDot, pinDotLinked, pinDotTx, pinOn } from '../lib/dashboard';
+  import { favStatusDot, pinDotLinked, pinDotTx, pinOn, pinOnTx } from '../lib/dashboard';
   import { hasSlots, modeTitle } from '../lib/modes';
   import { pinRow, pinTitle } from '../lib/pinrow.svelte';
   import { doTap, slotUi, tap } from '../lib/slotactions.svelte';
@@ -71,7 +71,7 @@
   /** The caller for the details sheet, with the Google Maps link. */
   const caller = (c: NowCall) => { const get = followNow(c, slots(c)), maps = mapsUrl(c); return (): Caller => ({ ...get(), maps }); };
 
-  // ---- The pinned favorites, as in the Dashboard's Pinned row: one tap connects, the dot says what goes on there, the border which one the radio is on.
+  // ---- The pinned favorites, as in the Dashboard's Pinned row: one tap connects, the dot says what goes on there, the border which one the radio is on (red while the node transmits a call to it).
   const favs = $derived(pinRow.shown);
   const sources = $derived(pinRow.sources);
   const needsBM = $derived(pinRow.needsBM);
@@ -388,7 +388,7 @@
             {@const lk = pinDotLinked(f, sources)}
             {@const tx = lk && pinDotTx(f, sources)}
             {@const dot = favStatusDot(lk, tx)}
-            <button type="button" class:on aria-pressed={on} disabled={!!slotUi.busy} title={pinTitle(f)} aria-label="{pinTitle(f)}. {dot.label}" onclick={() => show(tap(f))}>
+            <button type="button" class:on class:tx={pinOnTx(f, sources)} aria-pressed={on} disabled={!!slotUi.busy} title={pinTitle(f)} aria-label="{pinTitle(f)}. {dot.label}" onclick={() => show(tap(f))}>
               <b>{f.label || f.target}</b><span><i class={dot.cls}></i><em>{modeTitle(f.mode, app.modes)}</em></span>
             </button>
           {/each}
@@ -458,6 +458,7 @@
   .favs button { min-height: 52px; max-width: 13rem; padding: 6px 16px; border-radius: 10px; text-align: left; line-height: 1.25; border: 2px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
   .favs button:hover { background: color-mix(in srgb, var(--surface) 80%, transparent); }
   .favs button.on { border-color: var(--accent); }
+  .favs button.tx { border-color: var(--ring); }
   .favs button:disabled { opacity: 0.6; }
   .favs b, .favs em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .favs b { font-size: 16px; font-weight: 600; }
