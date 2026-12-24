@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.5] - 2026-12-24
+
+### Changed
+
+- Now Calling map: a tap on a caller or on the card opens the caller's details, as on the Dashboard; the Google Maps link opens Google Maps
+- Now Calling map: the row of earlier callers along the bottom is gone
+
 ## [1.8.4] - 2026-12-24
 
 ### Changed

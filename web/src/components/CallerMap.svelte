@@ -1,12 +1,12 @@
 <script lang="ts">
   // The Now Calling map (#/map): a full-screen display for a tablet or a monitor. The map starts at the caller talking now, zooms out to hold everyone
-  // heard, and follows new callers; a tap on a caller opens Google Maps, a tap on a pinned favorite connects it. The outlines and the city list come from the node itself (src/map, made by
+  // heard, and follows new callers; a tap on a caller opens the caller details sheet, a tap on a pinned favorite connects it. The outlines and the city list come from the node itself (src/map, made by
   // scripts/map/build.mjs), so nothing is fetched from the internet. The places and the camera are worked out in lib/callermap.ts.
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
-  import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, placeText, sinceSec, sourceLabel, stateName, who } from '../lib/nowcalling';
-  import { KEEP_MS, KERCHUNK_MS, SOUTH, UNITS, bubblePlace, callerKey, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
+  import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, sinceSec, sourceLabel, callerAria, who } from '../lib/nowcalling';
+  import { KEEP_MS, KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
   import type { Places, Point, Spot, View } from '../lib/callermap';
   import { favStatusDot, pinDotLinked, pinDotTx, pinLinked } from '../lib/dashboard';
   import { hasSlots, modeTitle } from '../lib/modes';
@@ -16,6 +16,8 @@
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
   import { auto, bindTile, listen } from '../lib/listen.svelte';
   import { tiles } from '../lib/tiles.svelte';
+  import { followNow, openCaller } from '../lib/callsheet.svelte';
+  import type { Caller } from '../lib/nowcalling';
   import type { NowCall } from '../lib/types';
   import worldUrl from '../map/world.json?url';
   import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -23,6 +25,7 @@
   import Flag from './Flag.svelte';
   import HearButton from './HearButton.svelte';
   import Logo from './Logo.svelte';
+  import NowCallingSheet from './NowCallingSheet.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
 
   // ---- The callers: the active mode's only, as in the header's Now Calling strip.
@@ -65,7 +68,8 @@
   });
   const callers = $derived(lists[slot]);
   const top = $derived(callers.find((c) => c.active) ?? callers[0]);
-  const before = $derived(callers.filter((c) => c !== top));
+  /** The caller for the details sheet, with the Google Maps link. */
+  const caller = (c: NowCall) => { const get = followNow(c, slots(c)), maps = mapsUrl(c); return (): Caller => ({ ...get(), maps }); };
 
   // ---- The pinned favorites, as in the Dashboard's Pinned row: one tap connects, the dot and the border say what goes on there.
   const favs = $derived(pinRow.shown);
@@ -115,8 +119,6 @@
   /** 0 for the newest caller, 1 for one about to leave the map: older markers fade. */
   const newest = $derived(Math.max(0, ...callers.map((c) => Date.parse(c.start) || 0)));
   const age = (c: NowCall) => Math.min(1, Math.max(0, (newest - (Date.parse(c.start) || 0)) / KEEP_MS));
-  /** The town of a caller, else the state or country, for the row of earlier callers. */
-  const town = (c: NowCall) => (c.city ?? '').trim() || (c.location ?? '').split(',')[0].trim() || stateName(c.state) || (c.country ?? '').trim();
 
   // ---- The camera. x, y is the middle of the part above the card, so the view holds still when the card changes height.
   let mapEl: HTMLElement, cv: HTMLCanvasElement, dock: HTMLElement;
@@ -140,7 +142,7 @@
   let shown = '', opened = false;
   $effect(() => {
     const list = pins, key = list.map((p) => p.key).sort().join(' ');
-    void top; void before; void favs;
+    void top; void favs;
     void tick().then(() => {
       measure(); clearDock();
       if (key === shown) { redraw(); return; }
@@ -287,7 +289,6 @@
     v = clampView({ x: v.x + (x - W / 2) * d, y: v.y + (y - V / 2) * d, k: b.k }, screen()); hold();
   }
   function down(e: PointerEvent) {
-    if ((e.target as HTMLElement).closest('header, button')) return;
     if (!ptr.size) moved = 0;
     ptr.set(e.pointerId, [e.clientX, e.clientY]);
   }
@@ -305,7 +306,7 @@
   }
   const up = (e: PointerEvent) => { ptr.delete(e.pointerId); };
   // The end of a drag is not a tap on the caller under it.
-  const click = (e: MouseEvent) => { if (moved > 6) { e.preventDefault(); moved = 0; } };
+  const click = (e: MouseEvent) => { if (moved > 6) { e.preventDefault(); e.stopPropagation(); moved = 0; } };
 
   // ---- Full screen, and a screen that stays on where the browser allows it (only over https).
   let canFull = $state(!!document.documentElement.requestFullscreen || 'webkitRequestFullscreen' in document.documentElement);
@@ -336,26 +337,17 @@
 
 <svelte:window onpointermove={move} onpointerup={up} onpointercancel={up} />
 
-<!-- A caller that has a place is a link to it, any other plain text. -->
-{#snippet spot(c: NowCall, cls: string, body: import('svelte').Snippet<[NowCall]>, over: boolean)}
-  {@const href = mapsUrl(c)}
-  <svelte:element this={href ? 'a' : 'div'} class={cls} href={href || undefined} target={href ? '_blank' : undefined} rel={href ? 'noopener' : undefined} data-over-map={over || undefined}>{@render body(c)}</svelte:element>
-{/snippet}
-
+<!-- The whole card opens the details sheet; only its Google Maps link goes elsewhere. -->
 {#snippet card(c: NowCall)}
+  <button type="button" class="open" aria-label={callerAria(caller(c)())} data-testid="map-card" onclick={() => openCaller(caller(c))}></button>
   <div class="top"><span>{#if c.active}<i></i>Now calling{:else}Last call{/if}</span><div>{sourceLabel(c, slots(c))}</div></div>
   <div class="sign" class:flag={c.cc} style="--n: {who(c).length}"><Flag cc={c.cc} country={c.country} size="var(--s)" /><b>{who(c)}</b></div>
   <div class="time">{c.active ? mmss(durationSec(c, clock.now) ?? 0) : agoShort(sinceSec(c, clock.now))}</div>
   <div class="who">
     {#if firstName(c) && c.kind !== 'allstar'}<b>{firstName(c)}</b>{/if}
-    {#if mapsUrl(c)}<div class="pl">{cardPlace(c)}</div><div class="go"><span>Google Maps</span><ExternalLink size={15} /></div>
+    {#if mapsUrl(c)}<div class="pl">{cardPlace(c)}</div><a class="go" href={mapsUrl(c)} target="_blank" rel="noopener" aria-label="Google Maps: {cardPlace(c)}"><span><span class="g">Google </span>Maps</span><ExternalLink size={15} /></a>
     {:else}<div class="pl">{noModeNote(c) || 'Place unknown'}</div>{/if}
   </div>
-{/snippet}
-
-{#snippet earlier(c: NowCall)}
-  <div><b>{who(c)}</b><time>{agoShort(sinceSec(c, clock.now))}</time></div>
-  <span>{[c.kind === 'allstar' ? '' : firstName(c), [town(c), stateName(c.state)].filter((x, i, a) => x && a.indexOf(x) === i).join(', ') || 'Place unknown'].filter(Boolean).join(' · ')}</span>
 {/snippet}
 
 <main class="callermap" data-testid="callermap">
@@ -365,12 +357,12 @@
     <canvas bind:this={cv} aria-hidden="true"></canvas>
     <div class="pins">
       {#each pins as p (p.key)}
-        {@const c = p.calls[0]}
-        <a class="pin" class:live={p.on.length > 0} style:--age={age(c).toFixed(2)} href={mapsUrl(c)} target="_blank" rel="noopener" draggable="false" data-testid="map-pin" aria-label="{[who(c), firstName(c)].filter(Boolean).join(' ')}, {placeText(c)}. Open in Google Maps" {@attach pinEl(p.key)}>
+        {@const c = p.on[0] ?? p.calls[0]}
+        <button type="button" class="pin" class:live={p.on.length > 0} style:--age={age(c).toFixed(2)} data-testid="map-pin" aria-label={callerAria(caller(c)())} onclick={() => openCaller(caller(c))} {@attach pinEl(p.key)}>
           <i class="ring"></i><i class="ring"></i><i class="dot"></i><span class="hit"></span>
-          {#if p.on.length}<div class="bubble">{#each p.on as o (o.id)}<b>{who(o)}</b>{#if firstName(o)}<span>{firstName(o)}</span>{/if}{#if bubblePlace(o)}<span>{bubblePlace(o)}</span>{/if}{/each}</div>
+          {#if p.on.length}<span class="bubble">{#each p.on as o (o.id)}<b>{who(o)}</b>{#if firstName(o)}<span>{firstName(o)}</span>{/if}{#if bubblePlace(o)}<span>{bubblePlace(o)}</span>{/if}{/each}</span>
           {:else}<span class="tag">{who(c)}{#if firstName(c)}<small>{firstName(c)}</small>{/if}</span>{/if}
-        </a>
+        </button>
       {/each}
     </div>
   </div>
@@ -386,7 +378,7 @@
   <div class="dock" bind:this={dock}>
     <div class="row">
       <section class="band" aria-label="Now calling">
-        {#if top}{@render spot(top, `call ${top.active ? 'on' : 'last'}`, card, true)}
+        {#if top}<div class="call {top.active ? 'on' : 'last'}" data-over-map>{@render card(top)}</div>
         {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="who">Nobody heard yet</div></div>{/if}
       </section>
       <div class="side">
@@ -404,11 +396,9 @@
         </div>{/if}
       </div>
     </div>
-    <nav class="before" aria-label="Heard before" data-over-map>
-      {#each before as c (callerKey(c))}{@render spot(c, 'cell', earlier, false)}{:else}<p>Earlier callers line up here.</p>{/each}
-    </nav>
   </div>
 </main>
+<NowCallingSheet />
 <SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => { if (slotUi.pickFav) void show(doTap(slotUi.pickFav, n)); }} />
 
 <style>
@@ -460,7 +450,7 @@
 
   /* The card is see-through, over the map; the map's names keep clear of it, so only outlines show behind the text. */
   .dock { position: absolute; inset: auto 0 0; pointer-events: none; }
-  .row { display: flex; align-items: flex-end; gap: 12px; padding: 0 clamp(16px, 2vw, 32px) 12px; }
+  .row { display: flex; align-items: flex-end; gap: 12px; padding: 0 clamp(16px, 2vw, 32px) max(16px, env(safe-area-inset-bottom)); }
   .band { pointer-events: auto; }
   .side { flex: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   /* See-through like the card, at most three lines of them; more scroll. */
@@ -475,14 +465,18 @@
   .favs em { font-style: normal; }
   .favs i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
   .credit { font-size: 11px; line-height: 1; color: var(--place); white-space: nowrap; }
-  .call { container-type: inline-size; width: clamp(340px, 37vw, 660px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; padding: clamp(12px, 1.7vh, 20px) clamp(16px, 1.6vw, 28px); border-radius: 14px;
+  .call { position: relative; container-type: inline-size; width: clamp(340px, 37vw, 660px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; padding: clamp(12px, 1.7vh, 20px) clamp(16px, 1.6vw, 28px); border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
+  /* The card's button lies under its text, which lets every press through; the Google Maps link takes its own. */
+  .open { position: absolute; inset: 0; border-radius: 13px; }
+  .open:hover { background: color-mix(in srgb, var(--surface) 45%, transparent); }
+  .call > :not(.open) { position: relative; pointer-events: none; }
   .top { grid-column: 1/-1; display: flex; justify-content: space-between; gap: 16px; font-size: clamp(14px, min(1.8vh, 3.8cqw), 20px); font-weight: 500; color: var(--sub); white-space: nowrap; }
   .top > * { overflow: hidden; text-overflow: ellipsis; }
   .top span { display: flex; align-items: center; gap: 9px; flex: none; }
   .call.on { border-color: color-mix(in srgb, var(--ring) 50%, transparent); }
   /* Last call: everything on the card is dimmed the same; the small text starts from the full color, so it stays readable. */
-  .call.last > * { opacity: 0.6; }
+  .call.last > :not(.open) { opacity: 0.6; }
   .last .top, .last .time, .last .go { color: var(--fg); }
   .call.on .top span { color: var(--fg); font-weight: 600; }
   .top i { width: 0.65em; height: 0.65em; border-radius: 50%; background: var(--ring); }
@@ -495,16 +489,11 @@
   .who { grid-column: 1/-1; display: flex; align-items: center; gap: 0.55em; font-size: clamp(15px, min(2.15vh, 4.4cqw), 25px); line-height: 1.35; white-space: nowrap; }
   .who b { font-weight: 600; flex: none; }
   .pl { overflow: hidden; text-overflow: ellipsis; }
-  .go { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: max(14px, 0.8em); color: var(--sub); }
+  .go { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: max(14px, 0.8em); color: var(--sub); text-decoration: underline; text-underline-offset: 3px; white-space: pre; position: relative; pointer-events: auto; }
+  .go::after { content: ''; position: absolute; inset: -14px -16px -14px -10px; }
+  .go:hover { color: var(--fg); }
 
-  .before { display: flex; overflow-x: auto; height: 68px; padding: 0 clamp(4px, 1.2vw, 28px); background: color-mix(in srgb, var(--bg) 72%, transparent); border-top: 1px solid color-mix(in srgb, var(--fg) 14%, transparent); scrollbar-width: none; pointer-events: auto; }
-  .before > :global(*) { flex: none; display: grid; align-content: center; padding: 10px clamp(12px, 1.4vw, 24px); font-size: 15px; line-height: 1.3; }
-  .before > :global(* + *) { border-left: 1px solid color-mix(in srgb, var(--fg) 14%, transparent); }
-  .before b { font: 700 19px/1.2 var(--font-mono); }
-  .before time { color: var(--sub); margin-left: 10px; font-size: 14px; }
-  .before span, .before p { color: var(--sub); white-space: nowrap; }
-
-  @container (max-width: 440px) { .go span { display: none; } }
+  @container (max-width: 380px) { .go .g { display: none; } }
   @media (max-width: 780px) {
     .clock span { display: none; }
     .row { flex-direction: column; align-items: stretch; gap: 6px; }
@@ -520,11 +509,6 @@
     .clock { position: relative; font-size: 16px; padding: 8px 10px; }
     .clock button { position: absolute; right: 0; top: calc(100% + 8px); margin: 0; border-radius: 10px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
     .follow { top: 120px; }
-  }
-  /* A phone, upright or on its side, has no room for the earlier callers; their dots stay on the map. */
-  @media (max-width: 600px), (max-height: 500px) {
-    .before { display: none; }
-    .row { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   }
   /* On its side the pinned favorites are one row beside the card, that scrolls sideways; upright they are one below it. */
   @media (max-height: 500px) and (min-width: 601px) {

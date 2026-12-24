@@ -15,6 +15,7 @@
   import QsoWindow from './components/QsoWindow.svelte';
   import ListenKeeper from './components/ListenKeeper.svelte';
   import ModeSettingsDialog from './components/ModeSettingsDialog.svelte';
+  import { qsoState } from './lib/qso.svelte';
 
   const settingsOpen = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultGroup) !== null);
 
@@ -56,7 +57,7 @@
     {:else}<Dashboard />{/if}
   </main>
 {/if}
-<!-- The map is a display nobody types at: the QSO window stays with the pages that have the Header. -->
-{#if app.user && !app.setupNeeded}{#if !onMap}<QsoWindow />{/if}<ListenKeeper /><ModeSettingsDialog />{/if}
+<!-- The map is a display nobody types at: the QSO window stays with the pages that have the Header, until Log QSO is pressed on the map. -->
+{#if app.user && !app.setupNeeded}{#if !onMap || qsoState.used}<QsoWindow />{/if}<ListenKeeper /><ModeSettingsDialog />{/if}
 <Toasts />
 <RestartBanner />

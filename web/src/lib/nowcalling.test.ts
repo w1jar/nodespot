@@ -242,6 +242,8 @@ test('title, clickable and links', () => {
   assert.deepEqual(callerLinks({ kind: 'bm', dmrId: '1234567', slots: false, active: false }).map((l) => l.label), ['radioid.net']);
   assert.deepEqual(callerLinks({ kind: 'allstar', call: 'N0CALL', dmrId: '1234567', slots: false, active: false }).map((l) => l.label), ['QRZ lookup']);
   assert.deepEqual(callerLinks({ kind: 'bm', call: 'Echo test', slots: false, active: false }), []);
+  assert.deepEqual(callerLinks({ kind: 'bm', call: 'Echo test', slots: false, active: false, maps: 'https://maps.example/x' }), [{ label: 'Google Maps', href: 'https://maps.example/x' }]);
+  assert.deepEqual(callerLinks({ kind: 'bm', call: 'Echo test', slots: false, active: false, maps: '' }), []);
   assert.equal(lookupCall('Private call'), '');
 });
 
