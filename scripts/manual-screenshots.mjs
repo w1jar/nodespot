@@ -15,6 +15,7 @@
 //   node scripts/manual-screenshots.mjs v1717    (only the 1.7.17 pictures: display-card, nextion-pages, modes-add, connection-ipsc3, radio-interface)
 //   node scripts/manual-screenshots.mjs v1718    (only the 1.7.18 pictures: display-card, nextion-pages, userlist)
 //   node scripts/manual-screenshots.mjs heard    (only the pictures with the Last heard list: dashboard, last-heard, dashboard-phone, brandmeister-timeslots-dark)
+//   node scripts/manual-screenshots.mjs audio    (only the Sound chip card: audio-tuning-receive, audio-tuning-transmit)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
@@ -103,6 +104,13 @@ async function go(page, base, hash, wait = 1800) {
   await page.goto(base + '#' + hash); await sleep(wait);
 }
 const section = (page, label) => page.locator(`section[aria-label="${label}"]`).first();
+
+/** The Sound chip card, on a signed-in page of the main mock. */
+async function soundChipShots(page, url) {
+  await go(page, url, '/settings/station/audio');
+  await save(section(page, 'Sound chip'), 'audio-tuning-receive');
+  await save(section(page, 'Sound chip'), 'audio-tuning-transmit');
+}
 
 /** The Dashboard and its Last heard list, on a signed-in page of the main mock. */
 async function dashboardShots(page, url) {
@@ -312,7 +320,7 @@ try {
 
   // ---- Push-to-talk from the browser. Mock servers: MOCK_PTT=1 starts the switch on; MOCK_INSECURE=1 forces "PTT needs HTTPS".
   // A second Chromium with a fake microphone (no permission prompt) so the hold really keys. Tile shots include the popover below the tile.
-  {
+  if (process.argv[2] !== 'audio') {
     const mic = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
     const pttPage = async (env, path = '/', phone = false) => {
       const sv = await mock(env); servers.push(sv);
@@ -393,6 +401,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 1500 });
   await login(page);
 
+  if (process.argv[2] === 'audio') { await soundChipShots(page, main.url); throw ONLY_DONE; }
   await dashboardShots(page, main.url);
 
   // Settings, Station
@@ -401,9 +410,7 @@ try {
   await go(page, main.url, '/settings/station/radio');
   await save(section(page, 'Interface'), 'radio-interface');
   await save(section(page, 'Channel'), 'radio-channel');
-  await go(page, main.url, '/settings/station/audio');
-  await save(section(page, 'Sound chip'), 'audio-tuning-receive');
-  await save(section(page, 'Sound chip'), 'audio-tuning-transmit');
+  await soundChipShots(page, main.url);
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 

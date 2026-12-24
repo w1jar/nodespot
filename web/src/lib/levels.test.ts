@@ -76,6 +76,13 @@ test('rxVerdict: one plain sentence', () => {
   assert.equal(rxVerdict({ ...rx, agcAtMax: true }, true).kind, 'quiet');
   assert.match(rxVerdict({ ...rx, agcAtMax: true }, true).text, /^Too quiet: move the slider right a little, then talk again\.$/);
   assert.match(rxVerdict({ ...rx, clipped: 3 }, true).text, /^Distorting: move the slider left a little, then talk again\.$/);
+  // At the bottom of the slider "left" is no help: the boost first, then the radio.
+  const hot = { ...rx, clipped: 3 };
+  assert.match(rxVerdict(hot, true, { atBottom: false, boost: true, module: true }).text, /move the slider left/);
+  assert.match(rxVerdict(hot, true, { atBottom: true, boost: true, module: true }).text, /turn Mic boost off/);
+  assert.match(rxVerdict(hot, true, { atBottom: true, boost: false, module: true }).text, /lower the radio module's volume in Settings, Station, Radio/);
+  assert.match(rxVerdict(hot, true, { atBottom: true, boost: false, module: false }).text, /lower the radio's own volume/);
+  assert.equal(rxVerdict(rx, true, { atBottom: true, boost: true, module: true }).kind, 'good');
   // Peaks at full scale count even with no counted sample.
   assert.equal(rxVerdict({ ...rx, peakDb: -0.5 }, true).kind, 'distort');
   // Clipping wins over the AGC at its limit.
@@ -120,6 +127,9 @@ test('autosetText follows the run', () => {
   assert.equal(autosetText({ state: 'failed', error: 'That was too short.' }), 'That was too short.');
   assert.equal(autosetText({ state: 'done', result: { step: 9, steps: 35, db: 12, speechDb: -30, peakDb: -9 } }), 'Done: receive level set to +12.0 dB');
   assert.equal(autosetText({ state: 'done', result: { step: 9, steps: 35, db: null, speechDb: -30, peakDb: -9 } }), 'Done: receive level set to step 9 of 35');
+  assert.match(autosetText({ state: 'waiting', again: true }), /turned it down\. Key up and talk once more/);
+  assert.match(autosetText({ state: 'measuring', again: true }), /turned it down\. Keep talking/);
+  assert.equal(autosetText({ state: 'done', result: { step: 9, steps: 35, db: 12, speechDb: -30, peakDb: -9, boostOff: true } }), 'Done: mic boost turned off, receive level set to +12.0 dB');
   assert.equal(autosetRunning({ state: 'waiting' }), true);
   assert.equal(autosetRunning({ state: 'done' }), false);
   assert.equal(autosetRunning(null), false);

@@ -553,6 +553,9 @@ func (e *Engine) SaveStation(st Station) error {
 	st.ActiveTS1 = old.ActiveTS1
 	st.AudioTuned = old.AudioTuned
 	c.Station = st
+	if old.Callsign == "" {
+		e.newStationBoost(&c.Station)
+	}
 	if r := st.Radio.RxVolume; r != nil && (old.Radio.RxVolume == nil || *old.Radio.RxVolume != *r) {
 		e.markTuned(c, false)
 	}
@@ -928,12 +931,31 @@ func (e *Engine) DismissTuning() error {
 	return e.commit(c, false)
 }
 
+// cm119bUSB is the USB id of the CM119B.
+const cm119bUSB = "0d8c:0013"
+
+// newStationBoost saves the receive boost as off in st, a station that is set
+// up for the first time (it gets its callsign now) on a board that wants it
+// off. The CM119B keeps it on, as AllStarLink does. An older node has no such
+// setting and is left as it is: its levels are tuned with the boost on.
+func (e *Engine) newStationBoost(st *Station) {
+	if st.Callsign == "" || st.Radio.RxBoost != nil || st.AudioTuned != nil || st.legacyTuned() || e.info.USBID == cm119bUSB {
+		return
+	}
+	if iface, err := st.Radio.InterfaceFor(e.info.AutoPreset()); err == nil && iface.DefaultRxBoostOff {
+		st.Radio.RxBoost = ptrTo(false)
+	}
+}
+
 func (e *Engine) applyVolumes(r RadioConfig) error {
 	var errs []error
 	boost := r.RxBoost
-	if boost == nil && e.info.Interface.DefaultRxBoostOff {
+	if boost == nil && e.info.Interface.DefaultRxBoostOff && !e.o.Radio.Levels().BoostAGC {
 		// The SA818 boards' manuals all switch the boost off; a setting of
-		// the station's own wins.
+		// the station's own wins. The "Auto Gain Control" switch is left
+		// alone: older versions never touched it, so the station's levels
+		// may be tuned with it on (a new station has a setting, see
+		// newStationBoost).
 		off := false
 		boost = &off
 	}

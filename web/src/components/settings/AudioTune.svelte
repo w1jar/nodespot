@@ -94,7 +94,8 @@
   const lastRx = $derived(inp?.lastRx ?? app.node?.radio.lastRx);
   const agcOn = $derived((adv.radioAgc as boolean | undefined) ?? AGC_DEFAULTS.radioAgc);
   const agcMax = $derived(Number(adv.agcMaxDb) > 0 ? Number(adv.agcMaxDb) : 18);
-  const verdict = $derived(rxVerdict(lastRx, agcOn));
+  const atBottom = $derived(!!lv && levelAvailable(lv.CaptureVolume) && lv.CaptureVolume <= 0);
+  const verdict = $derived(rxVerdict(lastRx, agcOn, { atBottom, boost: !!lv?.BoostAvailable && !!lv.Boost, module: sa818 || !!info?.interface?.k4h818 }));
   const receiving = $derived(!!(app.node?.radio.cos || inp?.cos));
   const speech = $derived(transmissionText(lastRx));
   const speechTech = $derived([transmissionDetail(lastRx), speechLevelText(lastRx)].filter(Boolean).join(' · '));
@@ -207,7 +208,7 @@
   const txSteps = $derived(lv && playback && hasSteps(lv.PlaybackSteps) ? lv.PlaybackSteps : 0);
   let rxDrag = $state<number | null>(null), txDrag = $state<number | null>(null);
 
-  async function setLevel(p: { rxVolume?: number; txVolume?: number }) { try { lv = await api.setRadio(p); await refreshNode(); } catch (e) { toastError(e); } }
+  async function setLevel(p: { rxVolume?: number; txVolume?: number; rxBoost?: boolean }) { try { lv = await api.setRadio(p); await refreshNode(); } catch (e) { toastError(e); } }
   // A gain slider (a chip without a mixer) saves that one key at once, over the station as saved now.
   async function setGain(key: 'rxGainDb' | 'txGainDb', v: number) {
     adv[key] = v || undefined;
@@ -426,6 +427,10 @@
               {/if}
             {:else}
               {@render gainSlider('rxGainDb', 'Receive gain')}
+            {/if}
+            {#if lv?.BoostAvailable}
+              <SwitchRow label="Mic boost" checked={!!lv.Boost} disabled={autoRunning} testid="au-boost" onchange={(on) => setLevel({ rxBoost: on })}
+                help="A fixed gain in the sound chip, about 20 dB, before the slider. Turn it off if you are too loud with the slider at the bottom. Press Auto-set after you change it." />
             {/if}
             {#if rxSteps}
               <div class="flex flex-wrap items-center gap-2">

@@ -361,9 +361,11 @@ const playStep = () => Math.round(Math.min(1, Math.max(0, Number(station.radio.t
 const playDb = (k: number) => (k - PLAY_STEPS) * 0.5;
 // The last transmission as the node would summarize it: the speech level follows the capture step (and the static gain), the AGC
 // adds what it can toward -22 dBFS up to its maximum, and the peak clips near the top.
+// MOCK_HOT=1: a radio that is far too loud with the mic boost (22 dB) on, which Auto-set then turns off.
+const HOT = process.env.MOCK_HOT === '1';
 const lastRx = () => {
   const agcOn = station.advanced.radioAgc !== false, max = Number(station.advanced.agcMaxDb ?? 18);
-  const speechDb = -52 + capStep() + Number(station.advanced.rxGainDb ?? 0);
+  const speechDb = Math.min(-3, -52 + capStep() + Number(station.advanced.rxGainDb ?? 0) + (HOT ? (station.radio.rxBoost ? 40 : 18) : 0));
   const peakDb = Math.min(0, speechDb + 16);
   const gain = agcOn ? Math.max(-20, Math.min(max, -22 - speechDb)) : 0;
   return { at: iso(now() - 12e3), durationMs: 4200, peakDb, speechDb, agcGainDb: gain, outDb: Math.min(speechDb + gain, -3), agcAtMax: agcOn && gain >= max - 0.5, clipped: peakDb >= -1 ? 37 : 0, p56Db: Math.round((speechDb - 1) * 10) / 10, p56Activity: 0.62, p56OutDb: Math.round(Math.min(speechDb - 1 + gain, -3) * 10) / 10 };
@@ -376,6 +378,11 @@ const autoStatus = () => {
   const dt = now() - auto.t0;
   if (dt < 3e3) return { state: 'waiting' };
   if (dt < 6e3) return { state: 'measuring' };
+  if (HOT && !auto.applied && station.radio.rxBoost) {
+    if (dt < 9e3) return { state: 'measuring', again: true };
+    station.radio.rxBoost = false; station.radio.rxVolume = 0;
+    auto.applied = true; audioTuned = true; auto.result = { step: 0, steps: CAP_STEPS, db: capDb(0), speechDb: -34, peakDb: -18, boostOff: true };
+  }
   if (!auto.applied) {
     const max = Number(station.advanced.agcMaxDb ?? 18), floor = -22 - max + 6, step = Math.min(CAP_STEPS, Math.max(0, Math.ceil(floor + 52)));
     station.radio.rxVolume = step / CAP_STEPS;
