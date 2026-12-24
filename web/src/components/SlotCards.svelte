@@ -12,15 +12,16 @@
   import { toastError } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
-  import { hasModule, pinnedFavorites, rowModes, modeTitle, stateText } from '../lib/modes';
+  import { hasModule, pinnedFavorites, modeTitle, stateText } from '../lib/modes';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import { tgName } from '../lib/hostlists';
     import { hangText, rowIsTarget, staticsHead, tileState } from '../lib/tglist';
-  import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
+  import { hostSlot, isSplit, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
-  import { favStatusDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
+  import { favStatusDot, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
   import { utcClock } from '../lib/qso';
-  import { bmShared, trackBM } from '../lib/bmstate.svelte';
+  import { pinRow, pinTitle } from '../lib/pinrow.svelte';
+  import { trackBM } from '../lib/bmstate.svelte';
   import { followNow } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
   import NotebookPen from '@lucide/svelte/icons/notebook-pen';
@@ -137,7 +138,6 @@
   const longCall = (s: string | undefined | null): string => ((s ?? '').length > 10 ? 'max-sm:text-2xl' : '');
   $effect(() => { if (!noVoc) warnOpen = false; });
 
-  const active = $derived(node?.active ?? '');
   const halves = $derived(slotHalves(app.nowcalling));
   const models = $derived(tiles.list);
   let nowMs = $state(Date.now()); // ticks each second while a tile shows a call hang or an IPSC3 link counting down to its drop: the status is pushed on changes only
@@ -155,11 +155,10 @@
     const f = c.favs.find((x) => x.target.trim() === String(tg) && x.label && x.label !== x.target);
     return f?.label || tgName(tgItems(c.mode), tg);
   };
-  // What the pinned favorites are matched against: the tiles (red while they transmit a network call) and the modes running in the background.
-  // BrandMeister in the background: its statics (GET /api/bm) make its pins' dots green, and red while a call comes in on one.
-  const bmBehind = $derived(!!app.node?.background?.some((b) => b.mode === 'bm' && app.modes.find((m) => m.name === 'bm')?.connection === 'homebrew'));
+  // What the pinned favorites are matched against, for their dots and borders (lib/pinrow.svelte.ts).
+  const bmBehind = $derived(pinRow.needsBM);
   $effect(() => { if (bmBehind) return trackBM(); });
-  const pinSources = $derived([...models.map((c) => ({ ...c, tx: c.live === 'remote', statics: c.statics, liveTg: c.liveTg })), ...backgroundPinTiles(app.node, app.modes, bmBehind ? bmShared.st : null)]);
+  const pinSources = $derived(pinRow.sources);
 
   // The call on a tile (its timer) and the last one when idle: per slot from the Now Calling halves, the one tile from the strip state.
   const strip = $derived(stripState(app.nowcalling));
@@ -177,9 +176,8 @@
     return tileLast(n, c.mode, c.slot);
   };
   const allPins = $derived(pinnedFavorites(app.favorites));
-  // The PINNED row under the tiles: the pinned favorites of the modes in the mode row (added, or running), including those of the mode(s) a tile runs
-  // (doTap connects those, or picks the slot). The pins of other modes are only hidden: they stay stored in place and return when the mode is added.
-  const rowPins = $derived(shownPins(allPins, rowModes(app.modes, added.names, split ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].filter(Boolean) : [node?.active ?? ''].filter(Boolean)).map((m) => m.name)));
+  // The PINNED row under the tiles (doTap connects a pin of a running mode, or switches the mode first).
+  const rowPins = $derived(pinRow.shown);
   // Re-order: the pins in a draft list the Reorder component changes; Done saves the order of the whole row with one request, Cancel drops it.
   let reordering = $state(false);
   let draft = $state<Favorite[]>([]);
@@ -195,7 +193,6 @@
   $effect(() => { if (rowPins.length < 2 && !saving) reordering = false; }); // nothing left to order
   /** Split: the tile's slot only; a duplex hat's tiles share one mode, so Stop ends it on both timeslots. */
   const stopText = (c: Model, title: string, where: string): string => (c.slot && !split ? `Stop ${title} (both timeslots)` : `Stop ${title}${where}`);
-  const runs = (mode: string): boolean => (split ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].includes(mode) : mode === active);
 
   // ---- The tuner: the tile label and "Connect" open it on the tile's mode and slot.
   let tunerOpen = $state(false), tunerMode = $state(''), tunerSlot = $state<0 | 1 | 2>(0);
@@ -435,7 +432,7 @@
     {:else}
     <div class="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Pinned favorites">
       {#each rowPins as f (f.id)}
-        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, pinSources), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin', false, pinTx(f, pinSources), pinDotLinked(f, pinSources), pinDotTx(f, pinSources))}
+        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, pinSources), pinTitle(f), () => doTap(f), 'slot-pin', false, pinTx(f, pinSources), pinDotLinked(f, pinSources), pinDotTx(f, pinSources))}
       {/each}
     </div>
     {/if}

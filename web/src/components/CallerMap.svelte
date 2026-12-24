@@ -1,14 +1,18 @@
 <script lang="ts">
   // The Now Calling map (#/map): a full-screen display for a tablet or a monitor. The map starts at the caller talking now, zooms out to hold everyone
-  // heard, and follows new callers; a tap on a caller opens Google Maps. The outlines and the city list come from the node itself (src/map, made by
+  // heard, and follows new callers; a tap on a caller opens Google Maps, a tap on a pinned favorite connects it. The outlines and the city list come from the node itself (src/map, made by
   // scripts/map/build.mjs), so nothing is fetched from the internet. The places and the camera are worked out in lib/callermap.ts.
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, placeText, sinceSec, sourceLabel, stateName, who } from '../lib/nowcalling';
-  import { KEEP_MS, KERCHUNK_MS, SOUTH, UNITS, callerKey, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
+  import { KEEP_MS, KERCHUNK_MS, SOUTH, UNITS, bubblePlace, callerKey, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
   import type { Places, Point, Spot, View } from '../lib/callermap';
-  import { hasSlots } from '../lib/modes';
+  import { favStatusDot, pinDotLinked, pinDotTx, pinLinked } from '../lib/dashboard';
+  import { hasSlots, modeTitle } from '../lib/modes';
+  import { pinRow, pinTitle } from '../lib/pinrow.svelte';
+  import { doTap, slotUi, tap } from '../lib/slotactions.svelte';
+  import { trackBM } from '../lib/bmstate.svelte';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
   import { auto, bindTile, listen } from '../lib/listen.svelte';
   import { tiles } from '../lib/tiles.svelte';
@@ -19,6 +23,7 @@
   import Flag from './Flag.svelte';
   import HearButton from './HearButton.svelte';
   import Logo from './Logo.svelte';
+  import SlotPickDialog from './SlotPickDialog.svelte';
 
   // ---- The callers: the active mode's only, as in the header's Now Calling strip.
   const split = $derived(isSplit(app.node));
@@ -59,6 +64,12 @@
   const callers = $derived(lists[slot]);
   const top = $derived(callers.find((c) => c.active) ?? callers[0]);
   const before = $derived(callers.filter((c) => c !== top));
+
+  // ---- The pinned favorites, as in the Dashboard's Pinned row: one tap connects, the dot and the border say what goes on there.
+  const favs = $derived(pinRow.shown);
+  const sources = $derived(pinRow.sources);
+  const needsBM = $derived(pinRow.needsBM);
+  $effect(() => { if (needsBM) return trackBM(); });
 
   // ---- Where they are: one small file per country, loaded when a caller from there is heard.
   const files = import.meta.glob('../map/places/*.txt', { query: '?url&no-inline', import: 'default', eager: true }) as Record<string, string>;
@@ -102,7 +113,7 @@
   /** 0 for the newest caller, 1 for one about to leave the map: older markers fade. */
   const newest = $derived(Math.max(0, ...callers.map((c) => Date.parse(c.start) || 0)));
   const age = (c: NowCall) => Math.min(1, Math.max(0, (newest - (Date.parse(c.start) || 0)) / KEEP_MS));
-  /** The town of a caller, else the state or country: what fits in a bubble. */
+  /** The town of a caller, else the state or country, for the row of earlier callers. */
   const town = (c: NowCall) => (c.city ?? '').trim() || (c.location ?? '').split(',')[0].trim() || stateName(c.state) || (c.country ?? '').trim();
 
   // ---- The camera. x, y is the middle of the part above the card, so the view holds still when the card changes height.
@@ -127,7 +138,7 @@
   let shown = '', opened = false;
   $effect(() => {
     const list = pins, key = list.map((p) => p.key).sort().join(' ');
-    void top; void before;
+    void top; void before; void favs;
     void tick().then(() => {
       measure(); clearDock();
       if (key === shown) { redraw(); return; }
@@ -248,10 +259,10 @@
     const list = pins.flatMap((p) => { const el = els.get(p.key), z = sizes.get(p.key); return el && z ? [{ el, on: p.on.length > 0, x: sx(p.at.x), y: sy(p.at.y), w: z[0], h: z[1] }] : []; }).sort((a, b) => +b.on - +a.on);
     for (const p of list) p.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
     for (const p of list) if (p.on) {
-      // The bubble stays on the screen: beside the edges it moves over (its arrow stays on the pin), at the top it goes below the pin.
-      const most = Math.max(0, p.w / 2 - 28), dx = Math.min(most, Math.max(-most, Math.min(W - 8 - p.w / 2, Math.max(8 + p.w / 2, p.x)) - p.x)), l = p.x + dx - p.w / 2;
+      // The bubble stays on the screen: beside the edges it moves over (its arrow stays on the pin, or in the bubble's corner for a pin right at the edge), at the top it goes below the pin.
+      const most = Math.max(0, p.w / 2 - 28), dx = Math.min(W - 8 - p.w / 2, Math.max(8 + p.w / 2, p.x)) - p.x, l = p.x + dx - p.w / 2;
       const up: Box = [l, p.y - 26 - p.h, l + p.w, p.y - 24], down: Box = [l, p.y + 24, l + p.w, p.y + 26 + p.h], flip = (up[1] < 4 || hits(up)) && !hits(down);
-      p.el.style.setProperty('--dx', `${dx}px`); p.el.classList.toggle('flip', flip); boxes.push(flip ? down : up);
+      p.el.style.setProperty('--dx', `${dx}px`); p.el.style.setProperty('--ax', `${Math.min(most, Math.max(-most, dx))}px`); p.el.classList.toggle('flip', flip); boxes.push(flip ? down : up);
     }
     const R = Math.max(11, Math.min(17, Math.min(W, H) * 0.013)); // the marker's radius, as in the CSS
     for (const p of list) { const r = p.on ? 16 : R + 2; boxes.push([p.x - r, p.y - r, p.x + r, p.y + r]); }
@@ -355,14 +366,14 @@
         {@const c = p.calls[0]}
         <a class="pin" class:live={p.on.length > 0} style:--age={age(c).toFixed(2)} href={mapsUrl(c)} target="_blank" rel="noopener" draggable="false" data-testid="map-pin" aria-label="{[who(c), firstName(c)].filter(Boolean).join(' ')}, {placeText(c)}. Open in Google Maps" {@attach pinEl(p.key)}>
           <i class="ring"></i><i class="ring"></i><i class="dot"></i><span class="hit"></span>
-          {#if p.on.length}<div class="bubble">{#each p.on as o (o.id)}<b>{who(o)}</b><span>{[firstName(o), town(o)].filter(Boolean).join(', ')}</span>{/each}</div>
+          {#if p.on.length}<div class="bubble">{#each p.on as o (o.id)}<b>{who(o)}</b>{#if firstName(o)}<span>{firstName(o)}</span>{/if}{#if bubblePlace(o)}<span>{bubblePlace(o)}</span>{/if}{/each}</div>
           {:else}<span class="tag">{who(c)}{#if firstName(c)}<small>{firstName(c)}</small>{/if}</span>{/if}
         </a>
       {/each}
     </div>
   </div>
   <header>
-    <div class="left"><a class="plate brand" href="#/" data-over-map aria-label="nodespot: back to the Dashboard"><Logo size={24} /><strong>nodespot</strong><span>{callers.length} {callers.length === 1 ? 'caller' : 'callers'} heard</span></a>
+    <div class="left"><a class="plate" href="#/" data-over-map aria-label="nodespot: back to the Dashboard" title="Dashboard"><Logo size={24} /></a>
       <div class="plate hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
       {#if two}<div class="plate slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button aria-pressed={slot === s} onclick={() => pick(s)}>TS{s}</button>{/each}</div>{/if}</div>
     {#if app.conn !== 'live'}<div class="plate" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
@@ -376,13 +387,27 @@
         {#if top}{@render spot(top, `call${top.active ? ' on' : ''}`, card, true)}
         {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="who">Nobody heard yet</div></div>{/if}
       </section>
-      <div class="credit" data-over-map>{failed ? 'The map did not load' : 'Natural Earth, GeoNames'}</div>
+      <div class="side">
+        <div class="credit" data-over-map>{failed ? 'The map did not load' : 'Natural Earth, GeoNames'}</div>
+        {#if favs.length}<div class="favs" role="group" aria-label="Pinned favorites" data-testid="map-pinned" data-over-map>
+          {#each favs as f (f.id)}
+            {@const on = pinLinked(f, sources)}
+            {@const lk = pinDotLinked(f, sources)}
+            {@const tx = lk && pinDotTx(f, sources)}
+            {@const dot = favStatusDot(lk, tx)}
+            <button type="button" class:on aria-pressed={on} disabled={!!slotUi.busy} title={pinTitle(f)} aria-label="{pinTitle(f)}. {dot.label}" onclick={() => tap(f)}>
+              <b>{f.label || f.target}</b><span><i class={dot.cls}></i><em>{modeTitle(f.mode, app.modes)}</em></span>
+            </button>
+          {/each}
+        </div>{/if}
+      </div>
     </div>
     <nav class="before" aria-label="Heard before" data-over-map>
       {#each before as c (callerKey(c))}{@render spot(c, 'cell', earlier, false)}{:else}<p>Earlier callers line up here.</p>{/each}
     </nav>
   </div>
 </main>
+<SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => { if (slotUi.pickFav) void doTap(slotUi.pickFav, n); }} />
 
 <style>
   /* The colours are the app's (app.css); the map adds sea, land and line shades. */
@@ -410,11 +435,11 @@
   .live .ring + .ring { animation-delay: -1.05s; }
   @keyframes ring { from { transform: scale(0.12); opacity: 1; } 55% { opacity: 0.6; } to { transform: scale(1); opacity: 0; } }
   .bubble { position: absolute; left: 0; bottom: 26px; transform: translateX(calc(-50% + var(--dx, 0px))); background: var(--live); color: #fff; border-radius: 14px; padding: clamp(10px, 1.4vmin, 18px) clamp(14px, 2vmin, 26px); white-space: nowrap; text-align: center; box-shadow: 0 6px 22px rgb(0 0 0 / 0.35); }
-  .bubble::after { content: ''; position: absolute; left: 50%; bottom: -11px; margin-left: calc(-12px - var(--dx, 0px)); border: 12px solid transparent; border-bottom: 0; border-top-color: var(--live); }
+  .bubble::after { content: ''; position: absolute; left: 50%; bottom: -11px; margin-left: calc(-12px - var(--ax, 0px)); border: 12px solid transparent; border-bottom: 0; border-top-color: var(--live); }
   .pin:global(.flip) .bubble { bottom: auto; top: 26px; }
   .pin:global(.flip) .bubble::after { bottom: auto; top: -11px; border: 12px solid transparent; border-top: 0; border-bottom-color: var(--live); }
   .bubble b { display: block; font: 700 clamp(22px, 3.4vmin, 44px)/1.05 var(--font-mono); }
-  .bubble span { display: block; font-size: clamp(15px, 1.9vmin, 24px); margin-top: 3px; }
+  .bubble span { display: block; max-width: min(22em, 76vw); overflow: hidden; text-overflow: ellipsis; font-size: clamp(15px, 1.9vmin, 24px); margin-top: 3px; }
   .bubble span + b { margin-top: 10px; }
 
   header { position: absolute; inset: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px clamp(16px, 2vw, 32px); pointer-events: none; }
@@ -422,8 +447,7 @@
   .left { display: flex; gap: 8px; }
   .plate.hear { padding: 0; gap: 0; }
   .plate { background: color-mix(in srgb, var(--surface) 90%, transparent); border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; min-height: 44px; }
-  .brand strong { font-size: 18px; font-weight: 700; }
-  .brand span, .clock span { color: var(--muted); font-weight: 500; }
+  .clock span { color: var(--muted); font-weight: 500; }
   .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; white-space: nowrap; }
   .slots { padding: 4px; gap: 2px; }
   .slots button { min-width: 48px; height: 36px; border-radius: 7px; font-weight: 600; color: var(--muted); position: relative; }
@@ -436,7 +460,19 @@
   .dock { position: absolute; inset: auto 0 0; pointer-events: none; }
   .row { display: flex; align-items: flex-end; gap: 12px; padding: 0 clamp(16px, 2vw, 32px) 12px; }
   .band { pointer-events: auto; }
-  .credit { margin-left: auto; font-size: 11px; line-height: 1; color: var(--place); white-space: nowrap; }
+  .side { flex: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  /* See-through like the card, at most three lines of them; more scroll. */
+  .favs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-height: 176px; overflow-y: auto; scrollbar-width: none; pointer-events: auto; }
+  .favs button { min-height: 52px; max-width: 13rem; padding: 6px 16px; border-radius: 10px; text-align: left; line-height: 1.25; border: 2px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
+  .favs button:hover { background: color-mix(in srgb, var(--surface) 80%, transparent); }
+  .favs button.on { border-color: var(--accent); }
+  .favs button:disabled { opacity: 0.6; }
+  .favs b, .favs em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .favs b { font-size: 16px; font-weight: 600; }
+  .favs span { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--sub); }
+  .favs em { font-style: normal; }
+  .favs i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+  .credit { font-size: 11px; line-height: 1; color: var(--place); white-space: nowrap; }
   .call { container-type: inline-size; width: clamp(340px, 37vw, 660px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; padding: clamp(12px, 1.7vh, 20px) clamp(16px, 1.6vw, 28px); border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
   .top { grid-column: 1/-1; display: flex; justify-content: space-between; gap: 16px; font-size: clamp(14px, min(1.8vh, 3.8cqw), 20px); font-weight: 500; color: var(--sub); white-space: nowrap; }
@@ -464,10 +500,18 @@
 
   @container (max-width: 440px) { .go span { display: none; } }
   @media (max-width: 780px) {
-    .brand span, .clock span { display: none; }
-    .row { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
+    .clock span { display: none; }
+    .row { flex-direction: column; align-items: stretch; gap: 6px; }
+    .side { display: contents; } .credit { align-self: flex-end; } .band { order: 1; }
+    .favs { order: 2; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
+    .favs button { flex: none; }
     .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
     .call { width: min(100%, 460px); }
+  }
+  /* A phone, upright or on its side, has no room for the earlier callers; their dots stay on the map. */
+  @media (max-width: 600px), (max-height: 500px) {
+    .before { display: none; }
+    .row { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   }
   @media (prefers-reduced-motion: reduce) { .live .ring { animation: none; transform: scale(0.55); opacity: 0.55; } .live .ring + .ring { transform: scale(0.9); opacity: 0.35; } }
 </style>
