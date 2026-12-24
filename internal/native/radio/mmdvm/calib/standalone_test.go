@@ -34,7 +34,7 @@ func TestStandaloneManualNoSave(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, r.out.String())
 	}
 	out := r.out.String()
-	for _, s := range []string{"standalone: set the DMR receive offset to 250 Hz in Settings > Station > Radio", "color code 1", "(saved DMR offset +200 Hz)"} {
+	for _, s := range []string{"standalone: set the DMR receive offset to 250 Hz in Settings > Radio > Channel", "color code 1", "(saved DMR offset +200 Hz)"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("output lacks %q:\n%s", s, out)
 		}

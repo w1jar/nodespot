@@ -2,7 +2,7 @@
 // the words live here. Pure functions, tested in hatlevel.test.ts.
 import type { HatLevel, HatLevelError, HatOutResult, HatResult, RxSummary } from './types';
 
-export const HAT_HREF = '#/settings/station/audio';
+export const HAT_HREF = '#/settings/sound/levels';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
 export const HAT_NOTE = "Other stations are the calls you hear from the DMR networks, YSF and NXDN. You are judged against the check's fixed target (-38 dBov), not against them; it does not follow the leveler's target loudness. On BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN your voice goes there as it is, unless you set an outgoing level. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
 export const HAT_LEVELER_LABEL = 'Level incoming network calls';
@@ -41,7 +41,7 @@ export const HAT_LEVELER_FAILED = 'Leveler: the vocoder failed, the last call wa
 export function levelerErrorText(e: HatLevelError, ago: string): string {
   return `${HAT_LEVELER_FAILED} (${[ago, e.src].filter(Boolean).join(', ')})`;
 }
-/** The Dashboard hint, one short line (at most two on a phone); the Audio tab ("Check it") has the measurements and the full advice. */
+/** The Dashboard hint, one short line (at most two on a phone); the Levels page ("Check it") has the measurements and the full advice. */
 export const HAT_TREND_TEXT: Record<string, string> = {
   hot: 'Mic level high: lower your radio\'s mic gain one step.',
   quiet: 'Mic level low: raise your radio\'s mic gain one step.',

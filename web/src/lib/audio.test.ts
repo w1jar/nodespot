@@ -175,7 +175,7 @@ test('each tab saves only its own keys', () => {
   const saved = { hangMs: 900, rxGainDb: 3, md380: 'x' };
   assert.deepEqual(withKeys(saved, { hangMs: 700, rxGainDb: -1 }, RADIO_ADV_KEYS), { hangMs: 700, rxGainDb: 3, md380: 'x' });
   assert.deepEqual(withKeys(saved, { hangMs: 700 }, AUDIO_ADV_KEYS), { hangMs: 900, md380: 'x' });
-  // The Timing and ID save keeps the Audio tab's emphasis and PL filter; the Audio save keeps the timers.
+  // The Timing and ID save keeps the Levels page's emphasis and PL filter; the Audio save keeps the timers.
   const both = { hangMs: 900, flatAudio: false, plFilter: true };
   assert.deepEqual(withKeys(both, { hangMs: 700 }, RADIO_ADV_KEYS), { hangMs: 700, flatAudio: false, plFilter: true });
   assert.deepEqual(withKeys(both, { flatAudio: true, hangMs: 1 }, AUDIO_ADV_KEYS), { hangMs: 900, flatAudio: true });
@@ -200,7 +200,7 @@ test('sa818EmphasisOn: the last programmed emphasis flag', () => {
   assert.equal(sa818EmphasisOn({ sa818Programmed: { squelch: 4, volume: 6, filters: { ...filters, emphasis: false } } }), false);
 });
 
-test('listenEmphasis: on is the default, only an explicit off is saved, and the Audio tab owns it', () => {
+test('listenEmphasis: on is the default, only an explicit off is saved, and the Levels page owns it', () => {
   const b = base();
   assert.equal(audioBody(b, { ...b.advanced, listenEmphasis: false }, b.id).advanced.listenEmphasis, false);
   assert.equal(audioBody(b, { ...b.advanced, listenEmphasis: true }, b.id).advanced.listenEmphasis, undefined);

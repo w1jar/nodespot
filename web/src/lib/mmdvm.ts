@@ -98,13 +98,13 @@ export interface MMDVMForm {
   dmrRxOffsetHz: Num; ysfRxOffsetHz: Num; nxdnRxOffsetHz: Num; p25RxOffsetHz: Num;
   /** DMR receive level in dB, -24 to 0. */
   voiceLevelDb: number;
-  /** The DMR leveler (set on the Audio tab; the form keeps it). */
+  /** The DMR leveler (set on the Levels page; the form keeps it). */
   levelerOn: boolean;
   /** The leveler's station memory (set on the same card; the form keeps it). */
   levelerMemoryOn: boolean;
-  /** The leveler's target loudness in dBov, -44 to -30 (set on the Audio tab; the form keeps it). */
+  /** The leveler's target loudness in dBov, -44 to -30 (set on the Levels page; the form keeps it). */
   levelerTargetDb: number;
-  /** The outgoing level in dB, -12 to +6 in 0.5 steps (set on the Audio tab; the form keeps it). */
+  /** The outgoing level in dB, -12 to +6 in 0.5 steps (set on the Levels page; the form keeps it). */
   outLevelDb: number;
   /** The gap between back-to-back calls on a slot, in ms (0 to 2000 in steps of 50; empty is the default). */
   callGapMs: Num;

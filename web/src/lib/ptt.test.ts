@@ -113,7 +113,7 @@ test('availability: under Auto Listen PTT needs Arm PTT, with its own reason', (
 test('the switch off beats HTTPS and Listen, and says where to turn it on', () => {
   const a = availability({ ...ok, enabled: false, secure: false, listening: false });
   assert.deepEqual([a.state, a.why], ['unavailable', 'off']);
-  assert.equal(a.reason, 'Push-to-talk from the browser is off. Turn it on in Settings, Station.');
+  assert.equal(a.reason, 'Push-to-talk from the browser is off. Turn it on in Settings, Sound.');
   assert.equal(availability({ ...ok, secure: false, listening: false }).why, 'https');
   assert.equal(availability({ ...ok, server: { ptt: 'denied', slot: 1, why: 'disabled' } }).reason, WHY_TEXT.disabled);
   assert.equal(availability({ ...ok, server: { ptt: 'denied', slot: 2, why: 'target' } }).reason, 'Pick a talkgroup to talk on. Statics are listen-only.');

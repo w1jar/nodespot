@@ -758,7 +758,7 @@ cat <<EOM
 
 nodespot-install: done.
   Configuration:  /etc/nodespot/nodespot.conf     Logs:  journalctl -u nodespot
-  Updates:  Settings > Updates in the web UI, or: sudo apt update && sudo apt install --only-upgrade nodespot
+  Updates:  Settings > System > Updates in the web UI, or: sudo apt update && sudo apt install --only-upgrade nodespot
 EOM
 if [ "$TAKEOVER_WANT" -eq 1 ] && [ "$PORT_FAIL" -eq 0 ]; then
 	cat <<EOM

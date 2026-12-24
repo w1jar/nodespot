@@ -1,10 +1,9 @@
 <script lang="ts">
-  // The Audio tab, arranged by direction. From the top: the linked warning, the guided test (a sound chip: listen and talk; a DMR hat: listen
+  // Sound > Levels, arranged by direction. From the top: the linked warning, the guided test (a sound chip: listen and talk; a DMR hat: listen
   // only, which sets the leveler's target loudness and the Radio volume), "Network on your radio" (how others sound to you) and "Your radio on the network" (how you sound to others),
-  // each with a row for each group of modes, the live receive meter, the sound chip (analog radio only) and Advanced (filters, AGC, a
-  // fixed level, the level details and Reset to defaults).
+  // each with a row for each group of modes, the live receive meter and the sound chip (analog radio only). Advanced is AudioAdvanced.svelte.
   // Saving: the level offsets (station.advanced rxLevelDb, txLevelDb), the hat's controls, the sound chip's
-  // mixer and the gain sliders save when let go; Advanced has its own Save and Revert. Everything applies without a restart.
+  // mixer and the gain sliders save when let go. Everything applies without a restart.
   import { untrack } from 'svelte';
   import { api } from '../../lib/api';
   import { app, refreshNode } from '../../lib/store.svelte';
@@ -12,10 +11,10 @@
   import { toast, toastError } from '../../lib/toast.svelte';
   import { hasSA818, autoPreset, resolveInterface } from '../../lib/radio';
   import { wantsAutosetFocus } from '../../lib/tuning';
-  import { AGC_DEFAULTS, AGC_FIELDS, AGC_TARGET_FIELDS, AUDIO_ADV_KEYS, GAIN_FIELDS, audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, sa818EmphasisOn, withKeys } from '../../lib/audio';
-  import type { NumField } from '../../lib/audio';
-  import { DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, fixedLevelText, groupsLabel, hatGroups, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, radioVolumeShown, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, totalWithVolume, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
-  import type { Direction, LevelSnapshot, Offsets } from '../../lib/audiolevels';
+  import { AGC_DEFAULTS, GAIN_FIELDS, audioBody, withKeys } from '../../lib/audio';
+  import { audioSaved } from '../../lib/audiosaved.svelte';
+  import { DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, fixedLevelText, groupsLabel, hatGroups, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, parrotAvailable, radioVolumeShown, speechLevelText, totalText, totalWithVolume, transmissionDetail, transmissionText, withOffsets } from '../../lib/audiolevels';
+  import type { Direction, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
   import { HAT_LEVELER_HELP, P25_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_LEVELER_NO_VOCODER, HAT_OUT_HELP, HAT_OUT_LABEL, HAT_SAMPLE_HELP, HAT_SAMPLE_LABEL, HAT_TARGET_HELP, HAT_TARGET_LABEL, levelerTargetOf, sampleDisabledReason, targetDisabledReason } from '../../lib/hatlevel';
   import { LEVELER_TARGET_MAX, LEVELER_TARGET_MIN, LEVELER_TARGET_STEP, levelerTargetBody, levelerTargetLabel } from '../../lib/mmdvm';
@@ -26,18 +25,14 @@
   import GuidedTune from './GuidedTune.svelte';
   import HatLevelCard from './HatLevelCard.svelte';
   import HatDetails from './HatDetails.svelte';
-  import Confirm from '../Confirm.svelte';
   import LevelSlider from './LevelSlider.svelte';
   import SwitchRow from './SwitchRow.svelte';
   import SampleButton from './SampleButton.svelte';
-  import BrowserMic from './BrowserMic.svelte';
 
-  let lv = $state<RadioLevels | null>(null), info = $state<RadioInfo | null>(null), saved = $state<Station | null>(null), adv = $state<StationAdvanced>({});
-  let edit = $state<Offsets>({ rx: 0, tx: 0 }), fixedOn = $state({ rx: false, tx: false }), inp = $state<InputLevel | null>(null);
-  let err = $state(''), busy = $state(false), offBusy = $state(false), hatBusy = $state(false), toneBusy = $state(false), sw = $state(false);
+  let lv = $state<RadioLevels | null>(null), info = $state<RadioInfo | null>(null), saved = $state<Station | null>(null);
+  let edit = $state<Offsets>({ rx: 0, tx: 0 }), inp = $state<InputLevel | null>(null);
+  let offBusy = $state(false), hatBusy = $state(false), toneBusy = $state(false), sw = $state(false);
   const present = $derived(app.node?.radio.present ?? false);
-  const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
-  const dirty = $derived(!!saved && audioDirty(saved, withKeys(saved.advanced, adv, AUDIO_ADV_KEYS), saved.id));
   const offDirty = $derived(!!saved && offsetsDirty(saved.advanced, edit));
   const now = $derived(saved ? levelsNow(saved.advanced) : null);
   const capture = $derived(!!lv && levelAvailable(lv.CaptureVolume));
@@ -51,9 +46,6 @@
   const dmrHat = $derived(hatMode === 'dmr');
   const p25Hat = $derived(hatMode === 'p25');
   const showVolume = $derived(radioVolumeShown(isHat, !!hat, hatMode));
-  // The static gain fields not used as a slider of the sound chip.
-  const gainFields = $derived(isHat ? GAIN_FIELDS : GAIN_FIELDS.filter((f) => (f.key === 'rxGainDb' ? capture : playback)));
-  const advFields = $derived([...gainFields, ...AGC_FIELDS.filter((f) => !AGC_TARGET_FIELDS.includes(f))]);
   const tone = $derived(!!app.node?.radio.testTone);
   const echoActive = $derived(app.node?.active === 'echotest');
 
@@ -66,38 +58,29 @@
   const showBridge = $derived(isHat ? !!bridgeLabel : true);
   const bridgeTitle = $derived(isHat ? bridgeLabel : 'All modes');
 
-  // Without the radio info (an old node) the SA818 port decides, as in the radio card.
-  const sa818 = $derived(saved ? (info ? hasSA818(resolveInterface(saved.radio, info.presets, autoPreset(info))) : !!saved.radio.sa818Port) : false);
-  const plOn = $derived(effectivePL(adv, sa818));
-  const listenEmphOn = $derived(adv.listenEmphasis !== false); // unset is on
-  // Unset is automatic: on for an SA818 whose own emphasis (as saved) is off, as the node decides it.
-  const flatOn = $derived(effectiveFlat(adv, sa818, saved?.radio.sa818Filter?.emphasis === true));
-  // Software emphasis on top of the SA818's own (as last programmed) would apply it twice.
-  const doubleEmphasis = $derived(sa818 && flatOn && sa818EmphasisOn(info));
-
-  // ---- Loading. A form with unsaved edits keeps them when something else saved meanwhile.
-  function setAdv(s: Station) { adv = { ...s.advanced }; fixedOn = { rx: overrideTarget(s.advanced, 'rx') !== undefined, tx: overrideTarget(s.advanced, 'tx') !== undefined }; err = ''; }
+  // ---- Loading. A slider being moved keeps its place when something else saved meanwhile.
   function setEdit(s: Station) { edit = offsetsOf(s.advanced); }
   async function loadLevels() { try { lv = await api.radio(); } catch { /* the radio may be absent */ } }
-  async function load(reset: 'adv' | 'off' | 'all' | '' = '') {
+  async function load(reset = false) {
     try {
-      const s = await api.station();
-      const keepAdv = !!saved && dirty && reset !== 'adv' && reset !== 'all', keepOff = !!saved && offDirty && reset !== 'off' && reset !== 'all';
+      const s = await api.station(), keep = !!saved && offDirty && !reset;
       saved = s;
-      if (!keepAdv) setAdv(s);
-      if (!keepOff) setEdit(s);
+      if (!keep) setEdit(s);
     } catch (e) { toastError(e); }
     try { info = await api.radioInfo(); } catch { /* an old node has no info */ }
     await loadLevels();
   }
-  $effect(() => { untrack(() => load('all')); const t = setInterval(loadLevels, 2000); return () => clearInterval(t); });
+  $effect(() => { untrack(() => load(true)); const t = setInterval(loadLevels, 2000); return () => clearInterval(t); });
+
+  // Advanced saved: a fixed level there turns a slider off here, and a reset moves them.
+  $effect(() => { if (audioSaved.count('advanced')) untrack(() => { load(true); poll(); }); });
 
   // The live bar and the node's summary of the last transmission, kept until the next one: polled fast only while the node hears the
   // radio, and only while the page is visible.
   const band = targetBand();
   const lastRx = $derived(inp?.lastRx ?? app.node?.radio.lastRx);
-  const agcOn = $derived((adv.radioAgc as boolean | undefined) ?? AGC_DEFAULTS.radioAgc);
-  const agcMax = $derived(Number(adv.agcMaxDb) > 0 ? Number(adv.agcMaxDb) : 18);
+  const agcOn = $derived(saved?.advanced.radioAgc ?? AGC_DEFAULTS.radioAgc);
+  const agcMax = $derived(Number(saved?.advanced.agcMaxDb) > 0 ? Number(saved?.advanced.agcMaxDb) : 18);
   const verdict = $derived(rxVerdict(lastRx, agcOn));
   const receiving = $derived(!!(app.node?.radio.cos || inp?.cos));
   const speech = $derived(transmissionText(lastRx));
@@ -119,29 +102,13 @@
   async function put(change: (a: StationAdvanced) => StationAdvanced) {
     const fresh = await api.station();
     await api.saveStation(audioBody(fresh, change(fresh.advanced), fresh.id));
-    await refreshNode(); await load('off'); await poll();
+    audioSaved.mark('levels'); await refreshNode(); await load(true); await poll();
   }
   // A slider saves when let go: only its own direction changes, over the station as stored now. On an error it goes back to the saved value.
   async function saveOffset(dir: Direction, v: number) {
     offBusy = true;
     try { await put((a) => withOffsets(a, { ...offsetsOf(a), [dir]: v })); toast('Audio level saved'); } catch (e) { toastError(e); if (saved) setEdit(saved); } finally { offBusy = false; }
   }
-  // Reset to defaults clears the offsets, corrections and test date in one write; the fixed levels stay. Undo puts them back.
-  const isDefault = $derived(!!saved && levelsAreDefault(saved.advanced));
-  let askReset = $state(false), resetting = $state(false), undoSnap = $state<LevelSnapshot | null>(null);
-  async function resetAll() {
-    if (!saved) return;
-    resetting = true;
-    const snap = levelSnapshot(saved.advanced);
-    try { await put((a) => resetLevels(a)); undoSnap = snap; toast('Levels are back to the defaults'); } catch (e) { toastError(e); } finally { resetting = false; }
-  }
-  async function undoReset() {
-    const snap = undoSnap;
-    if (!snap) return;
-    resetting = true;
-    try { await put((a) => restoreLevels(a, snap)); undoSnap = null; toast('Your levels are back'); } catch (e) { toastError(e); } finally { resetting = false; }
-  }
-
   // ---- The hat's controls save when let go, each over the station as stored now, and apply from the next call.
   let voiceStop = $state(VOICE_STOP_MAX), out = $state(0), target = $state(-38), sampleBusy = $state(false);
   const savedVoice = $derived(saved?.radio.mmdvm?.voiceLevelDb ?? 0);
@@ -164,7 +131,7 @@
   $effect(() => { if (!hat?.samplePlaying) return; const t = setInterval(poll, 500); return () => clearInterval(t); });
   async function hatSave(change: (s: Station) => Station, done: string) {
     hatBusy = true;
-    try { await api.saveStation(stationBody(change(await api.station()), false)); await refreshNode(); await load(); await poll(); toast(done); return true; } catch (e) { toastError(e); return false; } finally { hatBusy = false; }
+    try { await api.saveStation(stationBody(change(await api.station()), false)); audioSaved.mark('levels'); await refreshNode(); await load(); await poll(); toast(done); return true; } catch (e) { toastError(e); return false; } finally { hatBusy = false; }
   }
   async function saveVoice() {
     const db = voiceStopDb(voiceStop);
@@ -190,7 +157,7 @@
   }
   $effect(() => { if (present) untrack(pollAuto); });
   $effect(() => { if (!autoRunning) return; const t = setInterval(pollAuto, 500); return () => clearInterval(t); });
-  // Opened from the dashboard reminder ("Tune now", #/settings/station/audio?tune=1): Auto-set scrolls into view and is highlighted for
+  // Opened from the dashboard reminder ("Tune now", #/settings/sound/levels?tune=1): Auto-set scrolls into view and is highlighted for
   // a few seconds once it is drawn (it needs the chip's levels, which load after the page).
   const focusAuto = wantsAutosetFocus(untrack(() => router.query));
   let autoBtn = $state<HTMLButtonElement | null>(null), emphasize = $state(false);
@@ -214,14 +181,16 @@
   async function setLevel(p: { rxVolume?: number; txVolume?: number }) { try { lv = await api.setRadio(p); await refreshNode(); } catch (e) { toastError(e); } }
   // A gain slider (a chip without a mixer) saves that one key at once, over the station as saved now.
   async function setGain(key: 'rxGainDb' | 'txGainDb', v: number) {
-    adv[key] = v || undefined;
+    const before = saved;
+    if (!before) return;
+    saved = { ...before, advanced: withKeys(before.advanced, { [key]: v || undefined }, [key]) }; // back to the stored value on an error
     try {
       const fresh = await api.station();
       const body = audioBody(fresh, withKeys(fresh.advanced, { [key]: v || undefined }, [key]), fresh.id);
-      await api.saveStation(body); saved = { ...fresh, advanced: body.advanced };
-    } catch (e) { toastError(e); }
+      await api.saveStation(body); saved = { ...fresh, advanced: body.advanced }; audioSaved.mark('levels');
+    } catch (e) { toastError(e); saved = before; }
   }
-  const gainOf = (key: 'rxGainDb' | 'txGainDb') => { const n = Number(adv[key] ?? 0); return Number.isFinite(n) ? n : 0; };
+  const gainOf = (key: 'rxGainDb' | 'txGainDb') => { const n = Number(saved?.advanced[key] ?? 0); return Number.isFinite(n) ? n : 0; };
   const gainText = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)} dB`;
 
   async function sendTone() {
@@ -237,36 +206,8 @@
     try { await api.select('echotest'); await refreshNode(); toast('Parrot is active. Key up, talk, and listen to the playback.'); } catch (e) { toastError(e); } finally { sw = false; }
   }
 
-  // ---- Advanced: a fixed level in every mode, the AGC, the filters and the static gains. One Save and Revert.
-  function fixedToggle(dir: Direction, on: boolean) {
-    const f = AGC_TARGET_FIELDS[dir === 'rx' ? 0 : 1]!;
-    fixedOn[dir] = on;
-    if (!on) adv[f.key] = undefined;
-    else if (!Number(adv[f.key])) adv[f.key] = f.def;
-  }
-  async function save(ev: Event) {
-    ev.preventDefault();
-    if (!saved) return;
-    err = audioError(adv, saved.id);
-    if (err) return;
-    busy = true;
-    try {
-      // Only these keys change, over the station as saved now.
-      const fresh = await api.station();
-      await api.saveStation(audioBody(fresh, withKeys(fresh.advanced, adv, AUDIO_ADV_KEYS), fresh.id));
-      await refreshNode(); await load('adv'); toast('Audio settings saved');
-    } catch (e) { toastError(e); } finally { busy = false; }
-  }
   const verdictClass = (k: string) => (k === 'good' ? 'text-ok' : k === 'none' ? 'text-muted' : 'text-warn');
 </script>
-
-{#snippet num(f: NumField, o: Record<string, unknown>, p: string)}
-  <div>
-    <label class="label" for="{p}-{f.key}">{f.label} ({f.unit})</label>
-    <input id="{p}-{f.key}" class="input tabular-nums" type="number" inputmode="numeric" min={f.min} max={f.max} step={f.step} bind:value={o[f.key] as number | undefined} placeholder={String(f.def)} />
-    <p class="mt-1 text-xs text-muted">{f.help}</p>
-  </div>
-{/snippet}
 
 {#snippet gainSlider(key: 'rxGainDb' | 'txGainDb', label: string)}
   {@const f = GAIN_FIELDS.find((x) => x.key === key)!}
@@ -284,14 +225,6 @@
   {/if}
 {/snippet}
 
-{#snippet saveRow(on: boolean, reverts: () => void, pending: boolean)}
-  <div class="flex flex-wrap items-center gap-2">
-    <button class="btn btn-primary" type="submit" disabled={pending || !on}>{pending ? 'Saving…' : 'Save'}</button>
-    <button class="btn btn-accent-outline" type="button" disabled={pending || !on} onclick={reverts}>Revert</button>
-    {#if on}<span class="badge" role="status">Unsaved changes</span>{/if}
-  </div>
-{/snippet}
-
 <div class="space-y-4">
   {#if link}
     <div class="card flex flex-wrap items-center gap-2 border-warn p-3" data-testid="at-linked">
@@ -302,7 +235,7 @@
 
   <!-- The guided test comes first. On a hat it plays its sample as a DMR call, so a YSF or NXDN hat has none (the node answers "hat"). -->
   {#if (present && !isHat) || (hat && dmrHat)}
-    <div class="card p-4" data-testid="au-guided"><GuidedTune hat={isHat} peakDb={inp?.peakDb ?? -90} {receiving} onchange={() => { load('all'); refreshNode(); poll(); }} /></div>
+    <div class="card p-4" data-testid="au-guided"><GuidedTune hat={isHat} peakDb={inp?.peakDb ?? -90} {receiving} onchange={() => { audioSaved.mark('levels'); load(true); refreshNode(); poll(); }} /></div>
   {/if}
 
   {#if !saved}
@@ -379,8 +312,6 @@
         </section>
       {/if}
 
-      <!-- The browser's own microphone (push-to-talk from the browser): per browser, so it is not a node setting. -->
-      <BrowserMic targetDb={inp?.levels?.rxTargetDb} {agcOn} />
     </div>
 
     <!-- The one live meter of the page; the guided test has its own, inside the test. -->
@@ -484,106 +415,5 @@
         {/if}
       </section>
     {/if}
-
-    <details class="card" data-testid="audio-advanced">
-      <summary class="cursor-pointer px-4 py-3 text-sm font-semibold">Advanced</summary>
-      <div class="space-y-6 border-t border-line p-4">
-        <form class="space-y-6" onsubmit={save}>
-          {#if present && !isHat}
-            <fieldset class="space-y-3" data-testid="au-filters">
-              <legend class="text-sm font-semibold">Filters</legend>
-              <p class="text-xs text-muted">How the radio's audio is wired. The defaults suit an SA818 radio board or a radio's speaker and mic jacks.</p>
-              <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={flatOn} onchange={(e) => (adv.flatAudio = e.currentTarget.checked)} /><span>Software pre- and de-emphasis<span class="block text-xs text-muted">Adds pre-emphasis to the audio sent to the radio and de-emphasis to the audio received from it, 6 dB per octave as on two-way radios. Use it when the radio's own emphasis is off: a data port or discriminator, or a SHARI or other SA818 radio with the SA818's emphasis off (the SHARI manual's setup). {sa818 ? 'On by default for an SA818, unless its own emphasis is on.' : 'Off by default.'}</span></span></label>
-              {#if doubleEmphasis}<p class="text-sm text-warn" role="alert" data-testid="double-emphasis">The SA818's emphasis is on too: the audio gets emphasis twice. Turn one of them off.</p>{/if}
-              <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={plOn} onchange={(e) => (adv.plFilter = e.currentTarget.checked)} /><span>PL filter (receive)<span class="block text-xs text-muted">A 300 Hz high-pass that removes the PL tone from received audio. {sa818 ? 'Off by default for an SA818, which filters it itself.' : 'On by default.'}</span></span></label>
-            </fieldset>
-          {/if}
-
-          {#if isHat}
-            <fieldset class="space-y-3" data-testid="au-hat-filters">
-              <legend class="text-sm font-semibold">Filters</legend>
-              <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={listenEmphOn} onchange={(e) => (adv.listenEmphasis = e.currentTarget.checked)} data-testid="au-listen-emphasis" /><span>Brighter Listen audio (emphasis)<span class="block text-xs text-muted">Adds the same treble lift an analog radio's Listen has. Listen in the browser only; the air is not changed. On by default.</span></span></label>
-            </fieldset>
-          {/if}
-
-          <fieldset class="space-y-3" data-testid="au-agc">
-            <legend class="text-sm font-semibold">AGC</legend>
-            <p class="text-xs text-muted">Evens out loud and quiet stations to a target speech level, each way. It works on audio: {isHat ? (p25Hat ? 'on this hat, the calls of every mode but P25, whose calls the leveler evens out.' : 'on a hat, the calls of AllStar, EchoLink, P25 and M17, not those of the DMR networks, YSF and NXDN, which pass as digital frames.') : 'every call through an analog radio, in any mode, including DMR+, YSF and the other digital modes decoded by the software AMBE vocoder.'} Both are on by default.</p>
-            {#each [{ key: 'radioAgc', label: 'Your radio on the network' }, { key: 'modeAgc', label: 'Network on your radio' }] as row (row.key)}
-              {@const on = (adv[row.key] as boolean | undefined) ?? AGC_DEFAULTS[row.key as 'radioAgc' | 'modeAgc']}
-              <SwitchRow label={row.label} checked={on} testid="au-{row.key}" onchange={(v) => (adv[row.key] = v)} />
-            {/each}
-          </fieldset>
-
-          <fieldset class="space-y-3" data-testid="au-fixed">
-            <legend class="text-sm font-semibold">Use one fixed level in every mode</legend>
-            <p class="text-xs text-muted">Instead of the target the node picks for each mode. The slider for that direction is then off. Targets are -40 to -6 dBFS; empty is -22.</p>
-            {#each [{ dir: 'rx' as Direction, label: 'Your radio on the network', f: AGC_TARGET_FIELDS[0]! }, { dir: 'tx' as Direction, label: 'Network on your radio', f: AGC_TARGET_FIELDS[1]! }] as row (row.dir)}
-              <div class="grid items-center gap-2 sm:grid-cols-[1fr_12rem]">
-                <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={fixedOn[row.dir]} onchange={(e) => fixedToggle(row.dir, e.currentTarget.checked)} data-testid="au-fixed-{row.dir}" /><span>{row.label}</span></label>
-                <div class="flex items-center gap-2">
-                  <label class="sr-only" for="au-{row.f.key}">{row.label}, fixed level (dBFS)</label>
-                  <input id="au-{row.f.key}" class="input tabular-nums" type="number" inputmode="numeric" min={row.f.min} max={row.f.max} step={row.f.step} disabled={!fixedOn[row.dir]} bind:value={adv[row.f.key] as number | undefined} placeholder={String(row.f.def)} aria-invalid={!!fieldError(row.f, adv[row.f.key])} />
-                  <span class="shrink-0 text-xs text-muted">dBFS</span>
-                </div>
-              </div>
-            {/each}
-          </fieldset>
-
-          <fieldset class="space-y-3">
-            <legend class="text-sm font-semibold">Gain</legend>
-            <p class="text-xs text-muted">Fixed gain and the AGC's limit. The defaults suit most radios.</p>
-            <div class="grid gap-3 sm:grid-cols-2">{#each advFields as f (f.key)}{@render num(f, adv, 'au')}{/each}</div>
-          </fieldset>
-
-          {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
-          {@render saveRow(dirty, () => saved && setAdv(saved), busy)}
-        </form>
-
-        {#if now}
-          <details data-testid="at-details">
-            <summary class="cursor-pointer text-sm font-semibold">Level details</summary>
-            <div class="mt-2 space-y-3">
-              <p class="text-xs text-muted" data-testid="at-tuned">{tunedAtText(saved.advanced.levelTunedAt)}</p>
-              {#each [{ key: 'rx', title: 'Your radio on the network', rows: now.rx }, { key: 'tx', title: 'Network on your radio', rows: now.tx }] as g (g.key)}
-                <div data-testid="at-now-{g.key}">
-                  <p class="text-xs font-medium">{g.title}</p>
-                  <table class="w-full text-xs tabular-nums">
-                    <caption class="sr-only">{g.title}, in dB</caption>
-                    <thead class="text-muted"><tr><th class="py-0.5 pr-1 text-left font-normal" scope="col">{g.key === 'rx' ? 'Mode' : ''}</th><th class="px-1 text-right font-normal" scope="col">Aim</th><th class="px-1 text-right font-normal" scope="col">Yours</th><th class="px-1 text-right font-normal" scope="col">Fix</th><th class="pl-1 text-right font-normal" scope="col">Total</th></tr></thead>
-                    <tbody>
-                      {#each g.rows as r (r.label)}
-                        <tr class="border-t border-line" data-testid="at-now-row">
-                          <th class="py-0.5 pr-1 text-left font-normal" scope="row">{r.label}</th>
-                          {#if r.fixed}
-                            <td class="px-1 text-right text-muted" colspan="3">fixed in Advanced</td>
-                          {:else}
-                            <td class="px-1 text-right text-muted">{r.target}</td><td class="px-1 text-right">{signedText(r.adjust)}</td><td class="px-1 text-right">{signedText(r.correction)}</td>
-                          {/if}
-                          <td class="pl-1 text-right font-semibold">{r.total}</td>
-                        </tr>
-                      {/each}
-                    </tbody>
-                  </table>
-                  {#if targetText(inp?.levels, g.key as Direction)}<p class="mt-1 text-xs text-muted tabular-nums" data-testid="at-{g.key}-details">{targetText(inp?.levels, g.key as Direction)}</p>{/if}
-                </div>
-              {/each}
-              {#if hat && (dmrHat || p25Hat)}<p class="text-xs text-muted tabular-nums" data-testid="at-hat-details">{p25Hat ? 'P25' : 'DMR network'} calls on your radio: the leveler aims at {levelerTargetLabel(levelerTargetOf(hat))}, then the Radio volume {voiceLevelLabel(voiceDb)} applies.</p>{/if}
-              <p class="text-xs text-muted">Aim is what the node tries for. Yours is your own change. Fix is the small change the guided test adds for each kind of network. Total is the sum. All in dB.</p>
-            </div>
-          </details>
-        {/if}
-
-        <div class="space-y-2" data-testid="au-reset">
-          <h3 class="text-sm font-semibold">Reset levels</h3>
-          <p class="text-xs text-muted">Clears the two sliders, the fixes from the guided test and the date of the test. Fixed levels set here are kept.</p>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" class="btn btn-sm btn-accent-outline" disabled={isDefault || resetting || offBusy} onclick={() => (askReset = true)} data-testid="at-reset">{resetting ? 'Working…' : 'Reset to defaults'}</button>
-            {#if undoSnap}<button type="button" class="btn btn-sm btn-accent-outline" disabled={resetting} onclick={undoReset} data-testid="at-reset-undo">Undo</button>{/if}
-          </div>
-        </div>
-      </div>
-    </details>
-    <Confirm bind:open={askReset} title="Reset to defaults?" message="This clears your own changes, the fixes from the guided test and the date of the test. Fixed levels set in Advanced are kept. You can undo it." confirmLabel="Reset" onconfirm={resetAll} />
   {/if}
 </div>

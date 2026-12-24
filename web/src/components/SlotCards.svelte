@@ -74,7 +74,7 @@
   // Push-to-talk (docs/MANUAL.md): hold the button or Space; on a touch screen tap to start and tap to stop. The node decides; this only keeps the page honest.
   const secure = secureNow();
   if (!secure) void loadHttps();
-  const httpsHref = $derived(ptt.https?.enabled && ptt.https.running && ptt.https.url ? ptt.https.url : '#/settings/system/https');
+  const httpsHref = $derived(ptt.https?.enabled && ptt.https.running && ptt.https.url ? ptt.https.url : '#/settings/network/web');
   let pttNote = $state(-1); // the tile whose "why not" popover is open
   /** Who talks on the tile now, as PTT sees it: null when nobody (the key is free). */
   function busyOf(c: Model): string | null {

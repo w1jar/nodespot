@@ -1,4 +1,4 @@
-// Pure helpers for the live input meter, the tuning wizard and the echo test report on the Audio tab.
+// Pure helpers for the live input meter, the tuning wizard and the echo test report on the Levels page.
 import type { AutosetStatus, EchoReport, RxSummary } from './types';
 
 /** The bottom of the meter, in dBFS. Anything quieter shows as an empty bar. */

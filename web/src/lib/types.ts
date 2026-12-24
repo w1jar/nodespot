@@ -93,7 +93,7 @@ export interface AudioLevels {
   path: 'vocoder' | 'analog' | 'echolink';
   /** Radio to network and network to radio, dBFS. */
   rxTargetDb: number; txTargetDb: number;
-  /** The target is the old one set on the Audio tab, used in every mode; the level offset is not applied. */
+  /** The target is the old one set on the Levels page, used in every mode; the level offset is not applied. */
   rxOverride: boolean; txOverride: boolean;
 }
 /** The live radio RX input level (GET /api/radio/input; also radio.level of the node status). */
