@@ -8,14 +8,16 @@ Release notes are taken from the section of the tag being released
 ### Added
 
 - Now Calling map: the TS1 and TS2 buttons turn red during a call, so you also see activity on the timeslot not shown
+- Now Calling map: theme button next to Full Screen
 
 ### Changed
 
-- Now Calling map: pinned favorites are one row on every screen, which scrolls by itself to those of the current mode
+- Now Calling map: pinned favorites are one row on every screen, which scrolls by itself to those of the current mode (in Split, of the timeslot you pick)
 - Now Calling map: Listen, TS1 and TS2 are easier to see as buttons
 - Now Calling map: softer red outline on pinned favorites
 - Now Calling map: a pinned favorite's dot turns red for a call on either timeslot, not only the one shown
 - Now Calling map: the card keeps its size when nobody was heard yet
+- The theme button switches between dark and light only; "System" is gone
 
 ## [1.8.7] - 2026-12-24
 
