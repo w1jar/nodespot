@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KEEP_MAX, bubblePlace, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, onSlot, parsePlaces, spotOf, worldSpan } from './callermap.ts';
+import { KEEP_MAX, bubblePlace, cardPlace, clampView, countryCode, fitView, flight, kMin, locate, mapX, mapsUrl, mercator, mergeCallers, normPlace, onSlot, parsePlaces, spotOf, worldSpan } from './callermap.ts';
 import type { NowCall } from './types';
 
 const places = (cc: string) => parsePlaces(readFileSync(new URL(`../map/places/${cc}.txt`, import.meta.url), 'utf8'));
@@ -177,4 +177,13 @@ test('a flight starts and ends where it should', () => {
     assert.ok(f.ms >= 900 && f.ms <= 3000);
   }
   assert.equal(clampView({ x: 0, y: 0.5, k: 1 }, scr).k, kMin(scr));
+});
+
+test('cardPlace leaves out the country only after a US state or a Canadian province', () => {
+  const is = (c: Parameters<typeof cardPlace>[0], want: string) => assert.equal(cardPlace(c), want, JSON.stringify(c));
+  is({ city: 'Springfield', state: 'IL', country: 'United States', cc: 'US' }, 'Springfield, Illinois');
+  is({ city: 'Toronto', state: 'ON', country: 'Canada' }, 'Toronto, Ontario');
+  is({ city: 'Tampa', country: 'United States', cc: 'US' }, 'Tampa, United States');
+  is({ city: 'Leeds', state: 'England', country: 'United Kingdom', cc: 'GB' }, 'Leeds, England, United Kingdom');
+  is({ location: 'Springfield, IL' }, 'Springfield, IL');
 });

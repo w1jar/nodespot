@@ -138,6 +138,12 @@ export function bubblePlace(c: Pick<NowCall, 'city' | 'state' | 'country' | 'cc'
   return out.filter((x, i) => x && out.indexOf(x) === i).join(', ');
 }
 
+/** The place line of the Now calling card: everything known, but without the country after a US state or a Canadian province (the flag shows it). */
+export function cardPlace(c: Pick<NowCall, 'city' | 'state' | 'country' | 'cc' | 'location'>): string {
+  const cc = (c.cc ?? '').trim().toLowerCase() || countryCode(c.country);
+  return (cc === 'us' || cc === 'ca') && (c.state ?? '').trim() ? bubblePlace(c) : placeText(c);
+}
+
 /** A Google Maps search for a caller's place; '' when the place is not known. */
 export function mapsUrl(c: Pick<NowCall, 'city' | 'state' | 'country' | 'location'>): string {
   const q = placeText(c);

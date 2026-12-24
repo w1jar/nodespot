@@ -6,7 +6,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, placeText, sinceSec, sourceLabel, stateName, who } from '../lib/nowcalling';
-  import { KEEP_MS, KERCHUNK_MS, SOUTH, UNITS, bubblePlace, callerKey, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
+  import { KEEP_MS, KERCHUNK_MS, SOUTH, UNITS, bubblePlace, callerKey, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
   import type { Places, Point, Spot, View } from '../lib/callermap';
   import { favStatusDot, pinDotLinked, pinDotTx, pinLinked } from '../lib/dashboard';
   import { hasSlots, modeTitle } from '../lib/modes';
@@ -348,7 +348,7 @@
   <div class="time">{c.active ? mmss(durationSec(c, clock.now) ?? 0) : agoShort(sinceSec(c, clock.now))}</div>
   <div class="who">
     {#if firstName(c) && c.kind !== 'allstar'}<b>{firstName(c)}</b>{/if}
-    {#if mapsUrl(c)}<div class="pl">{placeText(c)}</div><div class="go"><span>Google Maps</span><ExternalLink size={15} /></div>
+    {#if mapsUrl(c)}<div class="pl">{cardPlace(c)}</div><div class="go"><span>Google Maps</span><ExternalLink size={15} /></div>
     {:else}<div class="pl">{noModeNote(c) || 'Place unknown'}</div>{/if}
   </div>
 {/snippet}
@@ -521,6 +521,15 @@
   @media (max-width: 600px), (max-height: 500px) {
     .before { display: none; }
     .row { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  }
+  /* On its side the pinned favorites are one row beside the card, that scrolls sideways; upright they are one below it. */
+  @media (max-height: 500px) and (min-width: 601px) {
+    .row { flex-direction: row; align-items: flex-end; gap: 12px; }
+    .band { order: 0; }
+    .side { display: flex; }
+    .call { width: clamp(300px, 37vw, 660px); }
+    .favs { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; }
+    .favs button { flex: none; }
   }
   @media (prefers-reduced-motion: reduce) { .live .ring { animation: none; transform: scale(0.55); opacity: 0.55; } .live .ring + .ring { transform: scale(0.9); opacity: 0.35; } }
 </style>
