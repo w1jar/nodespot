@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 
-- Beta channel: only the newest two versions of each release line (1.7, 1.8) stay in the apt repository; every version is still on the GitHub releases page
+- Beta channel: only the newest two versions of each release line (1.7, 1.8) stay in the apt repository; older ones are on the GitHub releases page
 
 ## [1.8.5] - 2026-12-24
 
@@ -104,7 +104,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 
-- Beta channel: only the newest two versions of each release line (1.7, 1.8) stay in the apt repository; every version is still on the GitHub releases page
+- Beta channel: only the newest two versions of each release line (1.7, 1.8) stay in the apt repository; older ones are on the GitHub releases page
 
 ## [1.7.27] - 2026-12-24
 
