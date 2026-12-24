@@ -205,18 +205,7 @@ jobs:
           version=$(dpkg-deb -f debs/nodespot_*_amd64.deb Version)
           echo "VERSION=$version" >>"$GITHUB_ENV"
       - name: Commit and push
-        working-directory: apt-repo
-        run: |
-          short=${COMMIT:0:7}
-          git config user.name "nodespot-release"
-          git config user.email "noreply@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "nothing to publish"
-          else
-            git commit -m "dev build $short"
-            git push origin HEAD:gh-pages
-          fi
+        run: code/packaging/apt-push.sh apt-repo "dev build ${COMMIT:0:7}"
         env:
           COMMIT: ${{ github.sha }}
       - name: Summary
