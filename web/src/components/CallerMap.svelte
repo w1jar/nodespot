@@ -498,7 +498,7 @@
   .slots button:hover { background: color-mix(in srgb, var(--fg) 21%, var(--surface)); }
   .slots button.busy { --edge: var(--ring); background: color-mix(in srgb, var(--ring) 26%, var(--surface)); }
   .slots button.busy:hover { background: color-mix(in srgb, var(--ring) 36%, var(--surface)); }
-  .slots button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent), 0 1px 4px rgb(0 0 0 / 0.35); }
+  .slots button[aria-pressed='true'] { --edge: var(--accent); }
   .slots i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
   .clock button { width: 44px; height: 44px; margin: -8px -14px -8px 0; display: grid; place-items: center; }
   .follow { position: absolute; right: clamp(16px, 2vw, 32px); top: 72px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
