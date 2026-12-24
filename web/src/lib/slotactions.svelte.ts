@@ -18,8 +18,9 @@ export async function unlinkSlot(n: number) {
   try { await api.disconnect(n); toast(`Disconnected TS${n}`); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
 }
 
-/** A favorite whose mode is not running on a slot always asks which slot to run it on (a mode already on a slot just changes its talkgroup). */
-export async function tap(f: Favorite) {
+/** A favorite whose mode is not running on a slot always asks which slot to run it on (a mode already on a slot just changes its talkgroup).
+ * Returns what doTap does; nothing when it asked. */
+export async function tap(f: Favorite): Promise<number | undefined> {
   if (slotUi.busy) return;
   const node = app.node;
   if (isSplit(node)) {
@@ -31,8 +32,8 @@ export async function tap(f: Favorite) {
   return doTap(f);
 }
 
-/** `radioSlot`: Split, the slot the mode goes on (the stored favorite slot is ignored). */
-export async function doTap(f: Favorite, radioSlot?: SlotNumber) {
+/** `radioSlot`: Split, the slot the mode goes on (the stored favorite slot is ignored). Returns the timeslot it connected on; nothing when it failed or the radio has none. */
+export async function doTap(f: Favorite, radioSlot?: SlotNumber): Promise<number | undefined> {
   if (slotUi.busy) return;
   slotUi.busy = String(f.id);
   const sl = radioSlot ?? slotFor(app.modes.find((m) => m.name === f.mode), f.slot);
@@ -40,6 +41,7 @@ export async function doTap(f: Favorite, radioSlot?: SlotNumber) {
     await api.select(f.mode, targetBody(f.target, { ...(f.label && f.label !== f.target ? { name: f.label } : {}), ...(sl ? { slot: sl } : {}) }));
     toast(`${modeTitle(f.mode, app.modes)}: connecting to ${f.label || f.target}${radioSlot ? ` on ${tsName(radioSlot)}` : ''}`);
     if (needsVocoder(app.modes.find((m) => m.name === f.mode), vocoder.status, app.node?.radio.preset, app.node?.vocoder)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000);
+    return sl;
   } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
 }
 

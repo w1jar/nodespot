@@ -286,7 +286,7 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 - **Tap a caller** to open the place in Google Maps.
 - Drag the map to move it, and zoom with two fingers or the mouse wheel; more state and city names appear as you zoom in. The map then stays where you put it until you press **Show all callers**.
 - **Listen** at the top left (on a phone only the speaker) plays the audio, as on the Dashboard. It keeps playing when the mode or the talkgroup changes, and stops when you close the map. It never turns on push-to-talk.
-- **TS1 | TS2**, next to Listen, shows only when a mode runs on both timeslots of a hat. The map, the card and Listen follow the timeslot you pick, never both, and the browser remembers it.
+- **TS1 | TS2**, next to Listen, shows only when a mode runs on both timeslots of a hat. The map, the card and Listen follow the timeslot you pick, never both, and the browser remembers it. A tap on a pinned favorite switches to that favorite's timeslot.
 - The **full screen** button is at the top right, next to the clock, or under it on a phone (a browser that does not allow it has no button). Press the **nodespot** icon at the top left for the Dashboard.
 
 ![The map on a hat with two timeslots, with the TS1 and TS2 switch](images/manual/map-timeslots.png)

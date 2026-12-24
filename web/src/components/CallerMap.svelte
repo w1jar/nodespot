@@ -39,6 +39,8 @@
   $effect(() => { const s = (nc?.current ?? nc?.recent[0])?.slot; if (two && s && !untrack(() => picked)) picked = s; });
   const slot = $derived(two ? picked || 1 : 0);
   function pick(s: number) { picked = s; try { localStorage.setItem(SLOT_KEY, String(s)); } catch { /* storage blocked */ } follow(); }
+  /** A pinned favorite was connected: the page goes to its timeslot. */
+  async function show(done: Promise<number | undefined>) { const s = await done; if (s && s !== slot) pick(s); }
   $effect(() => {
     auto.only = slot;
     // Listen started on the Dashboard without Auto Listen moves along with the switch.
@@ -395,7 +397,7 @@
             {@const lk = pinDotLinked(f, sources)}
             {@const tx = lk && pinDotTx(f, sources)}
             {@const dot = favStatusDot(lk, tx)}
-            <button type="button" class:on aria-pressed={on} disabled={!!slotUi.busy} title={pinTitle(f)} aria-label="{pinTitle(f)}. {dot.label}" onclick={() => tap(f)}>
+            <button type="button" class:on aria-pressed={on} disabled={!!slotUi.busy} title={pinTitle(f)} aria-label="{pinTitle(f)}. {dot.label}" onclick={() => show(tap(f))}>
               <b>{f.label || f.target}</b><span><i class={dot.cls}></i><em>{modeTitle(f.mode, app.modes)}</em></span>
             </button>
           {/each}
@@ -407,7 +409,7 @@
     </nav>
   </div>
 </main>
-<SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => { if (slotUi.pickFav) void doTap(slotUi.pickFav, n); }} />
+<SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => { if (slotUi.pickFav) void show(doTap(slotUi.pickFav, n)); }} />
 
 <style>
   /* The colours are the app's (app.css); the map adds sea, land and line shades. */
