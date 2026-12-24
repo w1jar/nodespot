@@ -79,7 +79,7 @@
   const sources = $derived(slotView(pinRow.sources, slot));
   const needsBM = $derived(pinRow.needsBM);
   $effect(() => { if (needsBM) return trackBM(); });
-  // One row, that glides to the favorites of the mode running now (both modes in Split), whichever timeslot is shown. A swipe or the wheel moves it by hand;
+  // One row, that glides to the favorites of the mode running now (both modes in Split), whichever timeslot is shown. A swipe, a drag or the wheel moves it by hand;
   // it goes back 20 s after the last one, as the map does, or when the mode changes.
   const EDGE = 28; // the fade at an end with more favorites, as in the CSS
   let rowEl = $state<HTMLElement>(), rowHeld = $state(false), more = $state.raw({ l: false, r: false });
@@ -104,6 +104,20 @@
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollBy({ left: e.deltaY, behavior: 'instant' });
     rowHold();
   }
+  // A mouse drags it; a finger scrolls it without help. The end of a drag is not a tap on the favorite under it.
+  let rowDrag: { x: number; left: number } | null = null, rowMoved = false;
+  function rowDown(e: PointerEvent & { currentTarget: HTMLElement }) {
+    rowMoved = false;
+    if (e.pointerType === 'mouse' && e.button === 0 && (more.l || more.r)) rowDrag = { x: e.clientX, left: e.currentTarget.scrollLeft };
+  }
+  function rowMove(e: PointerEvent) {
+    if (!rowDrag || !rowEl || e.pointerType !== 'mouse') return;
+    if (!(e.buttons & 1)) { rowDrag = null; return; } // let go outside the window
+    const d = e.clientX - rowDrag.x;
+    if (Math.abs(d) > 6) rowMoved = true;
+    if (rowMoved) { rowEl.scrollTo({ left: rowDrag.left - d, behavior: 'instant' }); rowHold(); }
+  }
+  const rowClick = (e: MouseEvent) => { if (rowMoved && e.detail) { e.preventDefault(); e.stopPropagation(); } rowMoved = false; };
   $effect(() => {
     void rowKey; const m = mode, e = rowEl;
     untrack(() => {
@@ -111,7 +125,7 @@
       rowGo(e !== rowOpen); rowMode = m; rowOpen = e;
     });
   });
-  $effect(() => { if (clock.now - rowAt > 20000 && untrack(() => rowHeld)) { rowHeld = false; untrack(() => rowGo()); } });
+  $effect(() => { if (clock.now - rowAt > 20000 && !rowDrag && untrack(() => rowHeld)) { rowHeld = false; untrack(() => rowGo()); } });
 
   // ---- Where they are: one small file per country, loaded when a caller from there is heard.
   const files = import.meta.glob('../map/places/*.txt', { query: '?url&no-inline', import: 'default', eager: true }) as Record<string, string>;
@@ -371,7 +385,7 @@
   const utc = $derived(new Date(clock.now).toISOString().slice(11, 16));
 </script>
 
-<svelte:window onpointermove={move} onpointerup={up} onpointercancel={up} />
+<svelte:window onpointermove={(e) => { move(e); rowMove(e); }} onpointerup={(e) => { up(e); rowDrag = null; }} onpointercancel={(e) => { up(e); rowDrag = null; }} />
 
 <!-- The whole card opens the details sheet; only its Google Maps link goes elsewhere. -->
 {#snippet card(c: NowCall)}
@@ -419,7 +433,7 @@
       </section>
       <div class="side">
         <div class="credit" data-over-map>{failed ? 'The map did not load' : 'Natural Earth, GeoNames'}</div>
-        {#if favs.length}<div class="favs" class:l={more.l} class:r={more.r} bind:this={rowEl} onscroll={rowEnds} ontouchmove={rowHold} onwheel={rowWheel} role="group" aria-label="Pinned favorites" data-testid="map-pinned" data-over-map>
+        {#if favs.length}<div class="favs" class:l={more.l} class:r={more.r} bind:this={rowEl} onscroll={rowEnds} ontouchmove={rowHold} onwheel={rowWheel} onpointerdown={rowDown} onclickcapture={rowClick} role="group" aria-label="Pinned favorites" data-testid="map-pinned" data-over-map>
           {#each favs as f (f.id)}
             {@const on = pinOn(f, sources)}
             {@const lk = pinDotLinked(f, sources)}
