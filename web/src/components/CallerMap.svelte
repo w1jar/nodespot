@@ -52,7 +52,7 @@
   onDestroy(() => { auto.only = 0; });
   // Both slots are kept up to date, so the switch shows at once who was on the other one. Slot 0: a radio without timeslots.
   let lists = $state.raw<NowCall[][]>([[], [], []]);
-  // The timeslots with a call going on, for the TS1 | TS2 switch: that button's dot pulses red, so a call on the slot not shown is seen too.
+  // The timeslots with a call going on, for the TS1 | TS2 switch: that button turns red, so a call on the slot not shown is seen too.
   let busy = $state.raw<boolean[]>([false, false, false]);
   // A running call goes on the map once it has lasted longer than a kerchunk, timed here from when the page got it (the node's clock may differ).
   // One that was running for a while when the page opened is shown at once.
@@ -370,8 +370,8 @@
   </div>
   <header>
     <div class="left"><a class="plate" href="#/" data-over-map aria-label="nodespot: back to the Dashboard" title="Dashboard"><Logo size={24} /></a>
-      <div class="plate hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
-      {#if two}<div class="plate slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button class:busy={busy[s]} aria-pressed={slot === s} aria-label={busy[s] ? `TS${s}, call in progress` : `TS${s}`} onclick={() => pick(s)}><i></i>TS{s}</button>{/each}</div>{/if}</div>
+      <div class="hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
+      {#if two}<div class="slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button class:busy={busy[s]} aria-pressed={slot === s} aria-label={busy[s] ? `TS${s}, call in progress` : `TS${s}`} onclick={() => pick(s)}><i class={favStatusDot(busy[s], busy[s]).cls}></i>TS{s}</button>{/each}</div>{/if}</div>
     {#if app.conn !== 'live'}<div class="plate conn" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
     <div class="plate clock" data-over-map><div>{time} <span>{utc} UTC</span></div>
       {#if canFull}<button onclick={full} data-over-map aria-label="Full screen" title="Full screen"><Maximize size={20} /></button>{/if}</div>
@@ -405,9 +405,9 @@
 
 <style>
   /* The colours are the app's (app.css); the map adds sea, land and line shades. */
-  .callermap { --sea: #cfdde9; --land: #f8f9fb; --coast: #a3b5c6; --border: #a9b4c1; --state: #d3dae2; --place: #66738a; --sub: #475264; --live: #b91c1c; --ring: #dc2626; --pin: #0369a1; --idle-on: #a9b8c8;
+  .callermap { --sea: #cfdde9; --land: #f8f9fb; --coast: #a3b5c6; --border: #a9b4c1; --state: #d3dae2; --place: #66738a; --sub: #475264; --live: #b91c1c; --ring: #dc2626; --pin: #0369a1;
     position: fixed; inset: 0; z-index: 20; overflow: hidden; background: var(--sea); font-size: 16px; line-height: 1.4; user-select: none; -webkit-user-select: none; }
-  :global(html.dark) .callermap { --sea: #0a0e14; --land: #1a2430; --coast: #3a4d64; --border: #41546c; --state: #2a384a; --place: #8192a8; --sub: #a9b6c8; --live: #a11d24; --ring: #f8545c; --pin: #22b8ff; --idle-on: #51657d; }
+  :global(html.dark) .callermap { --sea: #0a0e14; --land: #1a2430; --coast: #3a4d64; --border: #41546c; --state: #2a384a; --place: #8192a8; --sub: #a9b6c8; --live: #a11d24; --ring: #f8545c; --pin: #22b8ff; }
   .callermap :global(*) { min-width: 0; }
   .map { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
   .map:active { cursor: grabbing; }
@@ -440,22 +440,18 @@
   header { position: absolute; inset: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px clamp(16px, 2vw, 32px); pointer-events: none; }
   header > * { pointer-events: auto; }
   .left { display: flex; gap: 8px; }
-  .plate.hear { padding: 0; gap: 0; }
   .plate { background: color-mix(in srgb, var(--surface) 90%, transparent); border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; min-height: 44px; }
   .clock span { color: var(--muted); font-weight: 500; }
   .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; white-space: nowrap; }
-  .slots { padding: 4px; gap: 2px; }
-  .slots button { min-width: 55px; height: 36px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 7px; font-weight: 600; color: var(--muted); position: relative; }
-  .slots button[aria-pressed='true'] { background: var(--accent); color: var(--accent-fg); }
-  /* The dot: grey without a call, pulsing red during one. Not the pins' dot: its colours are lost on the blue button. */
-  .slots i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #8593a6; }
-  .slots [aria-pressed='true'] i { background: var(--idle-on); }
-  .slots button.busy i { background: var(--ring); animation: slot-pulse 1.4s ease-in-out infinite; }
-  .slots button.busy[aria-pressed='true'] i { animation-name: slot-pulse-on; }
-  @keyframes slot-pulse { 50% { opacity: 0.65; } }
-  /* On the blue a see-through red turns pink, so there it gets darker. */
-  @keyframes slot-pulse-on { 50% { background: color-mix(in srgb, var(--ring) 78%, #000); } }
-  .slots button::after { content: ''; position: absolute; inset: -4px 0; }
+  /* Listen and the timeslots look like buttons: an edge and a lighter fill than the map. The timeslot shown has the blue outline, one with a call turns red. */
+  .hear, .slots button { --edge: color-mix(in srgb, var(--fg) 34%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--fg) 13%, var(--surface)); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 4px rgb(0 0 0 / 0.35); }
+  .slots { display: flex; gap: 8px; }
+  .slots button { height: 44px; padding: 0 13px; display: flex; align-items: center; gap: 7px; font-weight: 600; }
+  .slots button:hover { background: color-mix(in srgb, var(--fg) 21%, var(--surface)); }
+  .slots button.busy { --edge: var(--ring); background: color-mix(in srgb, var(--ring) 26%, var(--surface)); }
+  .slots button.busy:hover { background: color-mix(in srgb, var(--ring) 36%, var(--surface)); }
+  .slots button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent), 0 1px 4px rgb(0 0 0 / 0.35); }
+  .slots i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
   .clock button { width: 44px; height: 44px; margin: -8px -14px -8px 0; display: grid; place-items: center; }
   .follow { position: absolute; right: clamp(16px, 2vw, 32px); top: 72px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
 
@@ -531,5 +527,8 @@
     .favs { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; }
     .favs button { flex: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .slots button.busy i { animation: none; } .live .ring { animation: none; transform: scale(0.55); opacity: 0.55; } .live .ring + .ring { transform: scale(0.9); opacity: 0.35; } }
+  /* A narrow phone: the time stays beside the timeslots. */
+  @media (max-width: 400px) { .slots { gap: 6px; } .slots button { padding: 0 9px; gap: 5px; } }
+  @media (max-width: 379px) { .slots { gap: 4px; } .slots button { padding: 0 6px; gap: 4px; } .slots i { width: 8px; height: 8px; } }
+  @media (prefers-reduced-motion: reduce) { .live .ring { animation: none; transform: scale(0.55); opacity: 0.55; } .live .ring + .ring { transform: scale(0.9); opacity: 0.35; } }
 </style>
