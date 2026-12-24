@@ -18,7 +18,7 @@
     import { hangText, rowIsTarget, staticsHead, tileState } from '../lib/tglist';
   import { hostSlot, isSplit, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
-  import { favStatusDot, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
+  import { favStatusDot, cardTimer, pinOn, pinTx, pinDotLinked, pinDotTx, favDot, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
   import { utcClock } from '../lib/qso';
   import { pinRow, pinTitle } from '../lib/pinrow.svelte';
   import { trackBM } from '../lib/bmstate.svelte';
@@ -432,7 +432,7 @@
     {:else}
     <div class="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Pinned favorites">
       {#each rowPins as f (f.id)}
-        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, pinSources), pinTitle(f), () => tap(f), 'slot-pin', false, pinTx(f, pinSources), pinDotLinked(f, pinSources), pinDotTx(f, pinSources))}
+        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinOn(f, pinSources), pinTitle(f), () => tap(f), 'slot-pin', false, pinTx(f, pinSources), pinDotLinked(f, pinSources), pinDotTx(f, pinSources))}
       {/each}
     </div>
     {/if}

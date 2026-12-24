@@ -8,7 +8,7 @@
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, sinceSec, sourceLabel, callerAria, who } from '../lib/nowcalling';
   import { KEEP_MS, KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, spotOf, worldSpan } from '../lib/callermap';
   import type { Places, Point, Spot, View } from '../lib/callermap';
-  import { favStatusDot, pinDotLinked, pinDotTx, pinLinked } from '../lib/dashboard';
+  import { favStatusDot, pinDotLinked, pinDotTx, pinOn } from '../lib/dashboard';
   import { hasSlots, modeTitle } from '../lib/modes';
   import { pinRow, pinTitle } from '../lib/pinrow.svelte';
   import { doTap, slotUi, tap } from '../lib/slotactions.svelte';
@@ -71,7 +71,7 @@
   /** The caller for the details sheet, with the Google Maps link. */
   const caller = (c: NowCall) => { const get = followNow(c, slots(c)), maps = mapsUrl(c); return (): Caller => ({ ...get(), maps }); };
 
-  // ---- The pinned favorites, as in the Dashboard's Pinned row: one tap connects, the dot and the border say what goes on there.
+  // ---- The pinned favorites, as in the Dashboard's Pinned row: one tap connects, the dot says what goes on there, the border which one the radio is on.
   const favs = $derived(pinRow.shown);
   const sources = $derived(pinRow.sources);
   const needsBM = $derived(pinRow.needsBM);
@@ -385,7 +385,7 @@
         <div class="credit" data-over-map>{failed ? 'The map did not load' : 'Natural Earth, GeoNames'}</div>
         {#if favs.length}<div class="favs" role="group" aria-label="Pinned favorites" data-testid="map-pinned" data-over-map>
           {#each favs as f (f.id)}
-            {@const on = pinLinked(f, sources)}
+            {@const on = pinOn(f, sources)}
             {@const lk = pinDotLinked(f, sources)}
             {@const tx = lk && pinDotTx(f, sources)}
             {@const dot = favStatusDot(lk, tx)}

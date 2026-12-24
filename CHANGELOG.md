@@ -10,6 +10,10 @@ Release notes are taken from the section of the tag being released
 - Now Calling map: a tap on a caller or on the card opens the caller's details, as on the Dashboard; the Google Maps link opens Google Maps
 - Now Calling map: the row of earlier callers along the bottom is gone
 
+### Fixed
+
+- Pinned favorites (Dashboard and map): the blue outline is only on the one the radio is on; one linked in the background keeps its green dot
+
 ## [1.8.4] - 2026-12-24
 
 ### Changed
