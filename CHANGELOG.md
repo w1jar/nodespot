@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.11] - 2026-12-26
+
+### Added
+
+- SD card image for 32-bit boards: the original Pi Zero W, Pi 1 and Pi 2
+
 ## [1.8.10] - 2026-12-26
 
 ### Added
