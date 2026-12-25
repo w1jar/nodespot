@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextionLayoutOf, displayForm, displayError, nextionError, nextionConfig, nextionStatusLine, displayConfig, displayDirty, withDisplay, keepNextionMap, withNextionPages, relayoutPages, isL3, nextionLayoutLabel, nextionPagesForm, nextionPagesError, nextionPagesConfig, nextionPagesDirty, DEFAULT_NEXTION_PAGES, defaultNextionPages, NEXTION_MAP_MODES, i2cStatus, displayStatusLine, i2cPrepareText } from './display.ts';
+import { nextionLayoutOf, displayForm, displayError, nextionError, nextionConfig, nextionStatusLine, displayConfig, displayDirty, withDisplay, keepNextionMap, withNextionPages, relayoutPages, isL3, nextionLayoutLabel, nextionTS1Shown, withoutTS1Clash, nextionPagesForm, nextionPagesError, nextionPagesConfig, nextionPagesDirty, DEFAULT_NEXTION_PAGES, defaultNextionPages, NEXTION_MAP_MODES, i2cStatus, displayStatusLine, i2cPrepareText } from './display.ts';
 import type { DisplayStatus, I2CDeviceCheck, Station } from './types.ts';
 
 const chk = (o: Partial<I2CDeviceCheck> = {}): I2CDeviceCheck => ({
@@ -268,4 +268,31 @@ test('nextionLayoutOf reads a saved layout as the node does', () => {
   assert.equal(nextionLayoutOf('N5NZZ'), 'n5nzz');
   assert.equal(nextionLayoutOf(undefined), 'standard');
   assert.equal(nextionLayoutOf('zz'), 'standard');
+});
+
+test('Nextion pages: the TS1 boxes show only for a duplex hat', () => {
+  const st = (preset: string, mmdvm?: object) => ({ radio: { preset, mmdvm } }) as unknown as Parameters<typeof nextionTS1Shown>[0];
+  const board = (duplexCapable: boolean) => ({ connected: true, board: 'MMDVM_HS', duplexCapable });
+  assert.equal(nextionTS1Shown(st('mmdvm', { duplex: true }), null), true);
+  assert.equal(nextionTS1Shown(st('mmdvm', { duplex: true, split: true }), null), true);
+  assert.equal(nextionTS1Shown(st('mmdvm', { duplex: false }), board(true)), false);
+  assert.equal(nextionTS1Shown(st('mmdvm'), board(false)), false); // nothing saved: the board decides
+  assert.equal(nextionTS1Shown(st('mmdvm'), board(true)), true);
+  assert.equal(nextionTS1Shown(st('shari'), null), false); // no hat
+});
+
+test('Nextion pages: hidden TS1 boxes are kept until a shown box takes one', () => {
+  const f = nextionPagesForm(undefined, 'l3');
+  assert.equal(withoutTS1Clash(f), f);
+  f.dmr.city = 't30';
+  assert.equal(withoutTS1Clash(f).dmr.caller1, 't0');
+  f.dmr.caller = 't0'; // TS1's caller line, not on the page
+  assert.notEqual(nextionPagesError(f), '');
+  const out = withoutTS1Clash(f);
+  assert.equal(nextionPagesError(out), '');
+  assert.deepEqual(nextionPagesConfig(out, 'l3')?.dmr, { page: 'DMR', caller: 't0', callsign: 't13', first: 't14', city: 't30', state: 't16', country: 't17', countryCode: 't202', dest: 't3', tgName: 't11', alias: 't9' });
+  assert.equal(f.dmr.caller1, 't0'); // the given form is not changed
+  // two shown boxes that clash are still an error
+  f.dmr.dest = 't0';
+  assert.match(nextionPagesError(withoutTS1Clash(f)), /both the caller line and the destination/);
 });

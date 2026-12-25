@@ -108,7 +108,7 @@
             <input id="dp-port" class="input font-mono" list="dp-ports" bind:value={f.nextion.port} placeholder={mmdvm ? 'modem' : '/dev/ttyUSB0'} autocomplete="off" spellcheck="false" />
             <datalist id="dp-ports">{#each ports as p (p)}<option value={p}></option>{/each}</datalist>
             <p class="mt-1 text-xs text-muted">
-              {#if mmdvm}<span class="font-mono">modem</span> sends through the MMDVM hat's own serial port (the header the screen plugs into). {/if}A port of the Pi or a USB serial adapter is a device such as <span class="font-mono">/dev/ttyAMA0</span> or <span class="font-mono">/dev/ttyUSB0</span>; it must not be the modem's own port.
+              {#if mmdvm}<span class="font-mono">modem</span> sends through the MMDVM hat's own serial port (the header the screen plugs into).{" "}{/if}A port of the Pi or a USB serial adapter is a device such as <span class="font-mono">/dev/ttyAMA0</span> or <span class="font-mono">/dev/ttyUSB0</span>; it must not be the modem's own port.
             </p>
           </div>
           <div class="set-row">
