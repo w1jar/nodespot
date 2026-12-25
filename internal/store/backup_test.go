@@ -56,7 +56,7 @@ func TestSnapshotInspectMigrate(t *testing.T) {
 	if _, err := Inspect(junk); err == nil {
 		t.Error("junk accepted")
 	}
-	if err := MigrateFile(snap, &Audit{Username: "alice", Action: "backup.restore", Detail: "{}"}); err != nil {
+	if err := MigrateFile(snap, &Audit{Username: "alice", Action: "backup.restore", Detail: "{}"}, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -80,7 +80,7 @@ func TestMigrateFileDropsScheduleState(t *testing.T) {
 	if err := st.Snapshot(snap); err != nil {
 		t.Fatal(err)
 	}
-	if err := MigrateFile(snap, nil); err != nil {
+	if err := MigrateFile(snap, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	in, err := Inspect(snap)
@@ -134,8 +134,8 @@ func TestInspectBeforeSchedules(t *testing.T) {
 	}
 }
 
-// A backup of an earlier version may hold several accounts: Inspect lists the
-// one a restore keeps first, and MigrateFile deletes the others.
+// A backup of an earlier version may hold several accounts: MigrateFile
+// keeps the oldest administrator unless it is given the users to keep.
 func TestMigrateFileKeepsOldestAdmin(t *testing.T) {
 	dir := t.TempDir()
 	st, err := Open(filepath.Join(dir, "a.db"))
@@ -154,11 +154,74 @@ func TestMigrateFileKeepsOldestAdmin(t *testing.T) {
 	if err != nil || len(in.Users) != 3 || in.Users[0].Username != "boss" {
 		t.Fatal(in, err)
 	}
-	if err := MigrateFile(snap, nil); err != nil {
+	if err := MigrateFile(snap, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	in, err = Inspect(snap)
 	if err != nil || len(in.Users) != 1 || in.Users[0].Username != "boss" || in.Users[0].Role != "admin" {
 		t.Fatal(in, err)
+	}
+}
+
+// A restore never changes who can sign in: users and sessions stay.
+func TestMigrateFileKeepsThisNodesUsers(t *testing.T) {
+	dir := t.TempDir()
+	open := func(name string) *Store {
+		t.Helper()
+		st, err := Open(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { st.Close() })
+		return st
+	}
+	old := open("old.db")
+	if _, err := old.CreateUser("boss", "hash"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.AddFavorite("allstar", "1999", "Hub", ""); err != nil {
+		t.Fatal(err)
+	}
+	linux, own := open("linux.db"), open("own.db")
+	for _, n := range []string{"op", "op2"} {
+		if _, err := linux.LinuxUser(n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := own.CreateUser("admin", "hash2"); err != nil {
+		t.Fatal(err)
+	}
+	for name, keep := range map[string]*Store{"op2": linux, "admin": own} {
+		u, err := keep.UserByName(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := keep.CreateSession("tok", u.ID, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		snap := "snap-" + name + ".db"
+		if err := old.Snapshot(filepath.Join(dir, snap)); err != nil {
+			t.Fatal(err)
+		}
+		if err := MigrateFile(filepath.Join(dir, snap), nil, keep); err != nil {
+			t.Fatal(err)
+		}
+		got := open(snap)
+		if _, su, err := got.SessionByHash("tok", time.Now()); err != nil || su.Username != name || su.Linux != u.Linux {
+			t.Fatal(su, err)
+		}
+		if _, err := got.UserByName("boss"); err != ErrNotFound {
+			t.Fatal("the account in the backup came along:", err)
+		}
+		a, _ := keep.CountUsers()
+		if b, _ := got.CountUsers(); a != b {
+			t.Fatal(a, b)
+		}
+		if f, err := got.ListFavorites("allstar"); err != nil || len(f) != 1 {
+			t.Fatal(f, err)
+		}
+		if w, _ := got.UserByName(name); w.PWHash != u.PWHash {
+			t.Fatal(w)
+		}
 	}
 }

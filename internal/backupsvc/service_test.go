@@ -62,7 +62,7 @@ func TestStagedRestoreAndSwap(t *testing.T) {
 		t.Fatal(err)
 	}
 	pv := up.Preview
-	if pv.Backup.Hostname != "node-a" || len(pv.Users) != 1 || !pv.Parts.Node || !pv.Parts.Secrets || !pv.Parts.SA818 ||
+	if pv.Backup.Hostname != "node-a" || !pv.Parts.Node || !pv.Parts.Secrets || !pv.Parts.SA818 ||
 		pv.Radio == nil || len(pv.Modes) == 0 || len(pv.MissingSecrets) != 0 {
 		t.Fatalf("preview %+v", pv)
 	}

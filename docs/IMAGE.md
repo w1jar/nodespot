@@ -14,7 +14,6 @@ What is different from Raspberry Pi OS plus the installer:
 - nodespot's web page is on port 80, with HTTPS on 443 (the installer's default is 8080 and 8443). It uses the same settings and files as Settings, System, Web port, so "Move back" works there too.
 - `/var/lib/nodespot-firstrun/image.json` marks the install as made from an image and records what was in it.
 - On the first start it updates itself and prepares the Pi for an MMDVM hat before setup opens. Bluetooth is off after that.
-- The first sign-in can use the user name and password chosen in Imager.
 
 The host name is the one set in Imager. With `nodespot` as host name the page is `http://nodespot.local`.
 
@@ -29,9 +28,11 @@ Each run replaces the image before it, so there is never more than one live and 
 
 An image does not have to be made for each release, because nodes update themselves on the first start. Make one now and then, for example for a new minor version, so that the first update does not take too long.
 
+The website (`website/index.html`) offers the new SD card only while `imager.json` exists, so its button appears by itself with the first live image.
+
 The parts:
 
-- `packaging/image/build.sh` downloads the official image, checks its checksum against Raspberry Pi's own list, installs the package in it and packs it again. It refuses to finish if the image has anything that must be different on each card (machine ID, SSH host keys, nodespot database, setup code). To run it by hand see the comment at its top.
+- `packaging/image/build.sh` downloads the official image, checks its checksum against Raspberry Pi's own list, installs the package in it and packs it again. It refuses to finish if the image has anything that must be different on each card (machine ID, SSH host keys, nodespot database). To run it by hand see the comment at its top.
 - `packaging/image/manifest.py` writes the list for Imager. The boards and the way Imager stores the user's settings are copied from the entry of the official image.
 - `.github/workflows/image.yml` runs both and publishes the result.
 
@@ -45,9 +46,9 @@ The parts:
 4. Update the whole system, kernel included.
 5. Prepare the Pi for an MMDVM hat and its small display, as the buttons in the settings do: the serial console off, Bluetooth off the serial port, the I2C bus on ([MMDVM.md](MMDVM.md), [DISPLAY.md](DISPLAY.md)). This is also done when the updates are skipped.
 6. Restart the Pi if step 5 changed something (it does on a new card), or if a kernel, firmware or a basic library was updated.
-7. Open setup.
+7. Open sign-in.
 
-Until then `POST /api/setup`, the Imager sign-in and restoring a backup in setup answer `409 first_run`.
+Until then `POST /api/login` answers `409 first_run`.
 
 - **No connection** for 3 minutes: the page says so and offers "Continue without updating". It goes on by itself when the connection comes.
 - **An update fails** three times: the page shows the error, with "Try again" and "Continue without updating".
@@ -56,8 +57,8 @@ Until then `POST /api/setup`, the Imager sign-in and restoring a backup in setup
 
 If WiFi was not set up in Imager, Raspberry Pi OS keeps WiFi switched off, so the setup hotspot cannot start either: connect a network cable. With a wrong WiFi password the hotspot does start.
 
-## Signing in with the Imager password
+## Signing in
 
-As long as the node has no account, `POST /api/setup/system-login` checks a Linux user name and password and answers with the setup code; the page then creates the account with it. The helper does the check (`unix_chkpwd`), and only on installs made from an image and for ordinary users who may use `sudo`: they could read the setup code anyway. Tries are limited like those of the login page. Once the node has an account the endpoint is closed, and the two passwords have nothing to do with each other any more.
+With the user name and password set in Raspberry Pi Imager, as on every new node ([API.md](API.md), "Setup and session"). The list for Imager says `user_required`, so Imager writes no card without them; with an SSH key they are still needed for the web page and for `sudo`.
 
-If Imager was used without a password (SSH key only), use the setup code: `sudo nodespot admin setup-code`.
+A card written another way, without a user, has nobody who can sign in, and the page says so. Write it again with a user.

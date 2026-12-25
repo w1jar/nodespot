@@ -249,7 +249,7 @@ func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 
 type handlerFunc func(w http.ResponseWriter, r *http.Request, u store.User)
 
-// authed wraps a handler with session auth: the node has one account with
+// authed wraps a handler with session auth: there are no roles, a session has
 // full access, so being signed in is the only requirement.
 func (s *Server) authed(h handlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -268,9 +268,7 @@ func (s *Server) routes() {
 	m := s.mux
 	// setup & session
 	m.HandleFunc("GET /api/setup", s.handleSetupGet)
-	m.HandleFunc("POST /api/setup", s.handleSetupPost)
 	m.HandleFunc("POST /api/setup/first-run", s.handleFirstRunAction)
-	m.HandleFunc("POST /api/setup/system-login", s.handleSystemLogin)
 	m.HandleFunc("POST /api/login", s.handleLogin)
 	m.HandleFunc("POST /api/logout", s.handleLogout)
 	m.HandleFunc("GET /api/session", s.authed(s.handleSession))

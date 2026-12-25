@@ -9,9 +9,11 @@ import (
 type UserJSON struct {
 	ID       int64  `json:"id"`
 	Username string `json:"username"`
+	// Linux: a Linux user of this computer, not the node's own account.
+	Linux bool `json:"linux"`
 }
 
-func userJSON(u store.User) UserJSON { return UserJSON{ID: u.ID, Username: u.Username} }
+func userJSON(u store.User) UserJSON { return UserJSON{ID: u.ID, Username: u.Username, Linux: u.Linux} }
 
 // FavoriteJSON is the API Favorite object: a saved target of one mode.
 type FavoriteJSON struct {

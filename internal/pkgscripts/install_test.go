@@ -556,3 +556,43 @@ func TestInstallPrepareHat(t *testing.T) {
 		}
 	}
 }
+
+// The end of the installer: who signs in, or how to get somebody who can.
+func TestInstallSignInMessage(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+	for _, c := range []struct {
+		name, list string
+		rc         int
+		want, not  string
+	}{
+		{"Linux users", "Sign in with your Linux user name", 3, "Sign in with your Linux user name", "reset-password"},
+		{"nobody", "Nobody can sign in yet", 4, "Nobody can sign in yet", "reset-password"},
+		{"own account", "USERNAME", 0, "reset-password", "USERNAME"},
+	} {
+		dir := t.TempDir()
+		for name, body := range map[string]string{
+			"nodespot":  fmt.Sprintf("#!/bin/sh\ncase \"$*\" in *--quiet*) exit %d ;; esac\necho '%s'\n", c.rc, c.list),
+			"systemctl": "#!/bin/sh\nexit 0\n", "ss": "#!/bin/sh\nexit 0\n",
+		} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		conf := filepath.Join(dir, "nodespot.conf")
+		if err := os.WriteFile(conf, []byte("[server]\nlisten = 192.0.2.7:8181\ndatadir = "+dir+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "nodespot.db"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("sh", "-c", "set -eu\nsay() { :; }\n"+installBlocks(t)+"CONF="+conf+"\nsetup_admin\n")
+		cmd.Env = []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "NODESPOT_WAIT=1"}
+		b, err := cmd.CombinedOutput()
+		out := string(b)
+		if err != nil || !strings.Contains(out, "http://192.0.2.7:8181\n") || !strings.Contains(out, c.want) || strings.Contains(out, c.not) {
+			t.Errorf("%s: %v\n%s", c.name, err, out)
+		}
+	}
+}

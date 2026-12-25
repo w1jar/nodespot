@@ -28,7 +28,7 @@ func TestEventsSurvivesWriteTimeoutOverHTTP2(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	as, err := auth.NewService(st, t.TempDir())
+	as, err := auth.NewService(st)
 	if err != nil {
 		t.Fatal(err)
 	}

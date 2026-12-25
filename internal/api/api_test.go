@@ -95,6 +95,7 @@ type opts struct {
 	// An SD card image: its directory (state and marks) and the fake helper.
 	firstRunDir string
 	imageSetup  api.ImageSetup
+	linux       auth.LinuxUsers
 
 	noUsers   bool
 	dev       bool
@@ -230,10 +231,11 @@ func newEnv(t *testing.T, o opts) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	as, err := auth.NewService(st, t.TempDir())
+	as, err := auth.NewService(st)
 	if err != nil {
 		t.Fatal(err)
 	}
+	as.Linux = o.linux
 	as.Limiter.Max = 1000 // tests log in often; rate limit has its own test
 
 	// A Unix socket path must be short, so not t.TempDir.
@@ -430,15 +432,18 @@ func TestSetupAndSession(t *testing.T) {
 		t.Fatal("setup should be needed")
 	}
 	expectErr(t, e, "", "GET", "/api/node", nil, 401, "unauthorized")
-	code, err := e.as.EnsureSetupCode()
-	if err != nil || code == "" {
+	login := map[string]string{"username": "boss", "password": "longpassword"}
+	expectErr(t, e, "", "POST", "/api/login", login, 503, "helper_unavailable") // no helper, no account
+	h, err := auth.HashPassword("longpassword")
+	if err != nil {
 		t.Fatal(err)
 	}
-	expectErr(t, e, "", "POST", "/api/setup", map[string]string{"code": "WRONGWRONG", "username": "boss", "password": "longpassword"}, 403, "bad_setup_code")
-	expectErr(t, e, "", "POST", "/api/setup", map[string]string{"code": code, "username": "boss", "password": "short"}, 400, "bad_request")
-	st, _, hdr := e.raw("POST", "/api/setup", map[string]string{"code": code, "username": "boss", "password": "longpassword"}, "", nil)
-	if st != 204 {
-		t.Fatalf("setup: %d", st)
+	if _, err := e.st.CreateUser("boss", h); err != nil {
+		t.Fatal(err)
+	}
+	st, _, hdr := e.raw("POST", "/api/login", login, "", nil)
+	if st != 200 {
+		t.Fatalf("login: %d", st)
 	}
 	var cookie *http.Cookie
 	for _, c := range (&http.Response{Header: hdr}).Cookies() {
@@ -457,7 +462,6 @@ func TestSetupAndSession(t *testing.T) {
 	if e.do("", "GET", "/api/setup", nil, &need) != 200 || need.Needed {
 		t.Fatal("setup still needed")
 	}
-	expectErr(t, e, "", "POST", "/api/setup", map[string]string{"code": code, "username": "x2", "password": "longpassword"}, 409, "setup_done")
 	// the user object carries no role
 	if _, raw, _ := e.raw("GET", "/api/session", nil, e.ck["boss"], nil); bytes.Contains(raw, []byte("role")) {
 		t.Fatalf("session JSON has a role: %s", raw)

@@ -288,11 +288,11 @@ if [ "$TAKEOVER_UNDO" -eq 0 ]; then
 	say "installing nodespot"
 	# --force-confold: keep the edited /etc/nodespot/nodespot.conf (for example a changed
 	# port) if a later package ships a different default, instead of prompting.
-	# NODESPOT_INSTALLER=1: the package skips its own "installed" banner; the setup link is printed once at the end.
+	# NODESPOT_INSTALLER=1: the package skips its own "installed" banner; the address is printed once at the end.
 	NODESPOT_INSTALLER=1 DEBIAN_FRONTEND=noninteractive apt-get install -y -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confold nodespot
 fi
 
-# --- first-run setup link ---------------------------------------------------
+# --- address and sign-in ----------------------------------------------------
 # ---8<--- admin-setup (exercised by a local test harness; keep self-contained)
 CONF="${NODESPOT_CONF:-/etc/nodespot/nodespot.conf}"
 
@@ -344,10 +344,8 @@ warn_port_clash() {
 	printf '  then  sudo systemctl restart nodespot ,  or run the installer again with NODESPOT_PORT=<port>.\n'
 }
 
-# no_users: succeeds when "nodespot admin list --quiet" exits 3 (no accounts).
-no_users() { nodespot admin list --quiet --config "$CONF" >/dev/null 2>&1 && return 1 || [ $? -eq 3 ]; }
-
-# setup_banner LINK: boxed one-time setup link. Colors only on a terminal.
+# setup_banner URL: boxed address of the web page, for a node nobody has signed in
+# to with an account of its own. Colors only on a terminal.
 setup_banner() {
 	if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
 		B=$(printf '\033[1;36m') G=$(printf '\033[1;32m') Y=$(printf '\033[1;33m') R=$(printf '\033[0m')
@@ -356,12 +354,10 @@ setup_banner() {
 	fi
 	bar='================================================================'
 	printf '\n%s%s%s\n' "$B" "$bar" "$R"
-	printf '%s  nodespot is installed. One more step: open this link%s\n' "$G" "$R"
+	printf '%s  nodespot is installed. Open this page and sign in:%s\n' "$G" "$R"
 	printf '\n    %s%s%s\n\n' "$Y" "$1" "$R"
-	printf '  The one-time link lets you create the account, or\n'
-	printf '  restore a backup from an existing node.\n\n'
-	printf '  Show the code again:  sudo nodespot admin setup-code\n'
-	printf '  Create the account in the terminal instead:  sudo nodespot admin create\n'
+	# Who can sign in, or what to do when that is nobody yet.
+	nodespot admin list --config "$CONF" 2>/dev/null | sed 's/^/  /'
 	printf '%s%s%s\n' "$B" "$bar" "$R"
 }
 
@@ -394,27 +390,20 @@ setup_admin() {
 	if [ "$up" -eq 0 ]; then
 		printf '\nnodespot-install: WARNING: nodespot is not running (no database yet, or the service is not active).\n'
 		printf '  See why:  sudo systemctl status nodespot   and   journalctl -u nodespot -n 30\n'
-		printf '  Once it runs, show the setup link code:  sudo nodespot admin setup-code\n'
 		return 0
 	fi
 
-	if no_users; then
-		n=0
-		while [ ! -s "$datadir/setup-code" ] && [ "$n" -lt "${NODESPOT_WAIT:-60}" ]; do
-			if [ "$n" -eq 3 ] && [ -z "$told" ]; then told=1; say "waiting for nodespot to start (up to a minute on slow boards)..."; fi
-			sleep 1
-			n=$((n + 1))
-		done
-		code=$(head -n 1 "$datadir/setup-code" 2>/dev/null || true)
-		if [ -n "$code" ]; then
-			setup_banner "$url/#/setup?code=$code"
-		else
-			printf '\nNo account yet. Run:  sudo nodespot admin setup-code\n'
-		fi
-	fi
-
-	printf '\nnodespot is running: %s\n' "$url"
-	printf 'Lost the password? Run:  sudo nodespot admin reset-password <user>\n'
+	# 0: the node has an account of its own (set up before 1.8.10); 3: Linux users
+	# sign in; 4: they do, but there is none who could.
+	rc=0
+	nodespot admin list --quiet --config "$CONF" >/dev/null 2>&1 || rc=$?
+	case "$rc" in
+	3 | 4) setup_banner "$url" ;;
+	*)
+		printf '\nnodespot is running: %s\n' "$url"
+		printf 'Lost the password? Run:  sudo nodespot admin reset-password <user>\n'
+		;;
+	esac
 }
 # --->8--- admin-setup
 
@@ -815,7 +804,7 @@ fi
 # is and the installer exits with status 1 after the closing lines.
 PORT_FAIL=0
 [ -z "$PORT_WANT" ] || set_port "$PORT_WANT" || PORT_FAIL=1
-# Digital modes go first so the setup link stays the last thing on the screen.
+# Digital modes go first so the address stays the last thing on the screen.
 [ "$DV_WANT" -eq 0 ] || dv_note
 [ "$VOCODER_WANT" -eq 0 ] || install_vocoder
 prepare_hat

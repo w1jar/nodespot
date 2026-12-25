@@ -8,7 +8,7 @@ Goal: download one file from a working node, re-image the SD card, install **nod
 
 | Part | Source | Archive path | Notes |
 |---|---|---|---|
-| **nodespot** database | `/var/lib/nodespot/nodespot.db` | `nodespot/nodespot.db` | Always. The account (password hash), favorites per mode, schedules, settings, audit log. Snapshot with `VACUUM INTO`. Sessions are not restored (everyone logs in again). |
+| **nodespot** database | `/var/lib/nodespot/nodespot.db` | `nodespot/nodespot.db` | Always. Favorites per mode, schedules, settings, audit log. Snapshot with `VACUUM INTO`. It also holds the password hash of the node's own account, if it has one. A restore does not use it: who can sign in, and who is signed in, stays as it is on the node. |
 | QSO log | `/var/lib/nodespot/qso.db` | `nodespot/qso.db` | Always (manifest `parts.qso`). Every QSO, including one in progress. Snapshot with `VACUUM INTO`. Backups made before **nodespot** 1.4.8 have no such file; their QSOs are inside `nodespot/nodespot.db`. |
 | **nodespot** config file | `/etc/nodespot/nodespot.conf` | `nodespot/nodespot.conf` | Always. The web port (`listen` in `[server]`) is not restored: the node keeps its own. |
 | Node config | `/etc/nodespot/node.json` | `node/node.json` | When present. Station (callsign, radio, IDs, active mode) and the settings of every mode. The remembered targets (`tune.json`) and the remembered BrandMeister static timeslots (`bmstatics.json`, relearned from BrandMeister at the next duplex login) are not part of the backup. Mode passwords are left out unless the person creating the backup asks for them (`parts.secrets`). The MMDVM modem settings (`station.radio.mmdvm`) are included; a restore always sets their `txHold`, so the hat only listens until you press Save in Settings > Radio. |
@@ -27,13 +27,13 @@ Goal: download one file from a working node, re-image the SD card, install **nod
 - Format 1 (aslcp 2.x, an Asterisk node) is refused with a message that says to set the node up again.
 - A format newer than 2 is refused ("update **nodespot** first").
 
-**Encryption is optional.** An unencrypted backup made with passwords holds every network password of the node in plain text, and every backup holds the **nodespot** password hashes. Store it like a password, or encrypt it (see [Encrypted backups](#encrypted-backups)).
+**Encryption is optional.** An unencrypted backup made with passwords holds every network password of the node in plain text, and the backup of a node with its own **nodespot** account holds that account's password hash. Store it like a password, or encrypt it (see [Encrypted backups](#encrypted-backups)).
 
 ## Encrypted backups
 
-"Encrypt with my password" on the backup screen encrypts the whole archive with the password of the signed-in **nodespot** account. The server checks that password like a login (same hash check and rate limit) before it builds anything; a wrong one is `403 bad_password`. The file is then `nodespot-backup-<hostname>-<YYYYMMDD-HHMM>.tar.gz.enc` (`application/octet-stream`).
+"Encrypt with my password" on the backup screen encrypts the whole archive with the password of the signed-in user. The server checks that password like a login (same check and rate limit) before it builds anything; a wrong one is `403 bad_password`. The file is then `nodespot-backup-<hostname>-<YYYYMMDD-HHMM>.tar.gz.enc` (`application/octet-stream`).
 
-**The backup can only be restored with this password. If you forget it, the backup cannot be opened**: there is no recovery key and no way around it. Changing the account password later does not change the password of backups already made; a restore asks for the password the backup was made with, which is never compared with the current account.
+**The backup can only be restored with this password. If you forget it, the backup cannot be opened**: there is no recovery key and no way around it. Changing your password later does not change the password of backups already made; a restore asks for the password the backup was made with, which is never compared with your current one.
 
 The password is never stored, logged, audited or put into the archive; the audit entry only says `encrypted: true`.
 
@@ -67,21 +67,21 @@ Settings, System, Backup and restore. The request body is `{"secrets": true|fals
 
 ### Where
 
-- **Fresh install (the main case):** the first-run page offers "Restore from a backup". It needs the one-time setup code (`sudo nodespot admin setup-code`), so nobody on the network can push a configuration onto a new node.
+- **Fresh install (the main case):** after the first sign-in, "Set up your station" has a tab "Restore from a backup".
 - **Running node:** Settings, System, Backup and restore, Restore (password re-entry).
 
 ### Steps
 
 1. **Upload and check.** An encrypted backup (it starts with `NSBKENC`) is decrypted first with the password it was made with (multipart field `backupPassword`): without one the server answers `400 backup_password_required` and the page asks for it ("Password the backup was made with"), a wrong one is `403 bad_backup_password`, a damaged or cut file `400 bad_backup`. The decrypted archive then goes through the same steps as an unencrypted one. The server checks the manifest, every sha256, the paths (only the fixed archive paths above), the sizes and the versions. A different architecture or Debian release is a warning only.
-2. **Preview** (the helper runs the restore as a dry run first). The page shows the backup (hostname, date, **nodespot** version, callsign), this node, the account after the restore, the number of favorites and schedules, the modes that will be set up, the SA818 channel (bandwidth, RX and TX frequency, tones, squelch), which parts are present, warnings and the "set up separately" checklist.
+2. **Preview** (the helper runs the restore as a dry run first). The page shows the backup (hostname, date, **nodespot** version, callsign), this node, the number of favorites and schedules, the modes that will be set up, the SA818 channel (bandwidth, RX and TX frequency, tones, squelch), which parts are present, warnings and the "set up separately" checklist.
    - Warning codes: `os_release`, `arch`, `skipped_files`, `no_secrets` (the backup has no passwords), `missing_secrets` (modes restored without their password, see below), `no_node` (the backup has no node config).
-3. **Apply** (helper `backup-restore`; the request body is `{"code": "..."}`, the setup code on a fresh install):
+3. **Apply** (helper `backup-restore`; no request body):
    1. **Restore SA818 settings** (when the backup has them): this node's `sa818.json` is removed and the backup's is not written. It says what the module of the backed-up node was programmed with, not what this node's module has; with a matching file the node would not program the module.
    2. **Restore node settings.** A blank password in the backup is filled from this node's current config. A mode that still lacks a required password keeps its other settings, is named in `missingSecrets` and reports the password missing (it does not start until it is entered); if it was the active mode, the node starts with no active mode. The result is validated before it is written (0600, owned by `nodespot-node`).
    3. **Restore nodespot.conf**, keeping this node's `listen` port.
    4. **Restart the node** (`systemctl restart nodespot-node`).
-   5. The server stages `nodespot.db.restore` (and `qso.db.restore`, when the backup has a QSO log) and restarts itself; on start it swaps the database in (the previous one is kept as `nodespot.db.pre-restore`) and runs migrations forward, then merges the QSO log (below).
-4. **Result.** After the restart the page reconnects and shows the health check and the checklist. Log in with the old **nodespot** account. Enter the passwords of the modes listed in `missingSecrets` again.
+   5. The server stages `nodespot.db.restore` (and `qso.db.restore`, when the backup has a QSO log) and restarts itself; on start it swaps the database in (the previous one is kept as `nodespot.db.pre-restore`); migrations have run by then, and this node's users and sessions are already in it. Then it merges the QSO log (below).
+4. **Result.** After the restart the page reconnects and shows the health check and the checklist. You stay signed in. Enter the passwords of the modes listed in `missingSecrets` again.
 
 ### The QSO log is merged, never replaced
 
@@ -105,8 +105,8 @@ At the first start of 1.4.8 the QSOs in the `qsos` table of `nodespot.db` are co
 
 ## Security
 
-- Admin only (or the setup code on a fresh install); every backup, upload and restore is audited.
+- Only for signed-in users, who enter their password again; every backup, upload and restore is audited.
 - Mode passwords are only in the file when asked for; the download dialog says so.
 - The helper validates the archive again itself (paths, types, sizes, sha256 from the manifest, the node config with the node's own validation) and writes only to the fixed destinations above; it never trusts the server's check.
-- Optional encryption with the account password (scrypt and AES-256-GCM, see above); the password is never kept.
+- Optional encryption with the user's password (scrypt and AES-256-GCM, see above); the password is never kept.
 - Upload size limit 256 MiB (for the archive; an encrypted file may be larger by its overhead); a decompression limit (total size from the manifest, checked while extracting) guards against archive bombs.

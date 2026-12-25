@@ -77,9 +77,12 @@ type Ops struct {
 	// SA818Serial holds the boot files and devices of the SA818 serial port
 	// ops (sys_sa818serial.go); the zero value means the defaults.
 	SA818Serial SA818SerialPaths
-	// FirstRun holds the paths and the password check of an image install
-	// (sys_firstrun.go); the zero value means the defaults.
+	// FirstRun holds the paths of an image install (sys_firstrun.go); the
+	// zero value means the defaults.
 	FirstRun FirstRunPaths
+	// Linux holds what the sign-in of Linux users needs (sys_linuxlogin.go);
+	// the zero value means the defaults.
+	Linux LinuxLogin
 
 	RebootFile     string
 	RebootPkgsFile string

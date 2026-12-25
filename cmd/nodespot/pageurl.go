@@ -1,9 +1,6 @@
 package main
 
-import (
-	"net"
-	"net/url"
-)
+import "net"
 
 func interfaceAddrs() []net.Addr {
 	a, _ := net.InterfaceAddrs()
@@ -27,8 +24,8 @@ func firstNonLoopbackIPv4(addrs []net.Addr) string {
 	return ""
 }
 
-// setupLink builds the one-time first-run setup URL for the listen address.
-func setupLink(listen, code string, addrs []net.Addr) string {
+// pageURL is the address of the web page for the listen address.
+func pageURL(listen string, addrs []net.Addr) string {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
 		host, port = "", "8080"
@@ -42,5 +39,5 @@ func setupLink(listen, code string, addrs []net.Addr) string {
 	if port == "" {
 		port = "8080"
 	}
-	return "http://" + net.JoinHostPort(host, port) + "/#/setup?code=" + url.QueryEscape(code)
+	return "http://" + net.JoinHostPort(host, port)
 }

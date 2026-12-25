@@ -6,7 +6,7 @@ import { handleBackup, downUntil } from './backup.ts';
 import { createSchedules } from './schedules.ts';
 import { handleSystem } from './system.ts';
 import { handleWifi } from './wifi.ts';
-import { firstRunAction, firstRunNow, systemLoginError, systemLoginMock } from './firstrun.ts';
+import { firstRunAction, firstRunNow } from './firstrun.ts';
 import { handleQso } from './qso.ts';
 import { AMBE_MODES, handleVocoder } from './vocoder.ts';
 
@@ -639,8 +639,13 @@ const radioLevels = () => ({ CaptureVolume: station.radio.rxVolume, PlaybackVolu
 let userList = { enabled: true, entries: 183204, nxdnEntries: 4812, updated: iso(now() - 86400e3), checked: iso(now() - 3600e3), size: 9.4e6, busy: false };
 let hamdb = { enabled: true, cached: 0, today: 0, dailyMax: 500 };
 
-let users = [{ id: 1, username: 'admin' }];
-let setupNeeded = process.env.MOCK_SETUP === '1' || systemLoginMock;
+// Sign-in. Default: nodespot's own account, admin / pass. MOCK_LINUX=1 (also with MOCK_FIRSTRUN and MOCK_SETUP): the Linux user
+// nodespot / raspberry1. MOCK_SETUP=1: nobody has signed in yet (needed). Five wrong passwords are rate limited.
+const linuxLogin = process.env.MOCK_LINUX === '1' || process.env.MOCK_SETUP === '1' || !!process.env.MOCK_FIRSTRUN;
+const account = { id: 1, username: linuxLogin ? 'nodespot' : 'admin', linux: linuxLogin };
+let accountPassword = linuxLogin ? 'raspberry1' : 'pass';
+let wrongLogins = 0;
+let setupNeeded = process.env.MOCK_SETUP === '1' || !!process.env.MOCK_FIRSTRUN;
 // Simulated update: apply runs ~6s, then the "server" restarts (SSE streams close) and reports the new version.
 let mockVersion = '2.0.0';
 let mockInstance = Math.random().toString(16).slice(2, 10);
@@ -674,7 +679,7 @@ const osBadge = () => ({ nodespot: upgradable(), nodespotVersion: upgradable() ?
 const system = () => ({ updateAvailable: upgradable(), updateVersion: upgradable() ? candidate() : '', hostname: 'node-demo', cpuTemp: 44 + Math.random() * 6, load: [0.12, 0.1, 0.05].map((x) => x + Math.random() * 0.1), memTotal: 1024e6, memAvailable: 512e6, uptime: 120660 + Math.floor(process.uptime()), node: { running: nodeRunning, mode: active, uptime: nodeRunning ? 18000 : null, error: nodeRunning ? null : 'control socket unreachable' }, version: mockVersion });
 
 export function mockApi(): Plugin {
-  const sessions = new Map<string, { id: number; username: string }>();
+  const sessions = new Map<string, typeof account>();
   const clients = new Set<{ res: ServerResponse }>();
   const json = (res: ServerResponse, code: number, body?: unknown) => {
     res.statusCode = code;
@@ -757,32 +762,22 @@ export function mockApi(): Plugin {
         const user = cookie ? sessions.get(cookie) : undefined;
         if (m !== 'GET' && req.headers['x-nodespot'] !== '1') return err(res, 403, 'missing X-nodespot header', 'csrf');
         const body = m === 'GET' ? {} : await readBody(req);
-        const login = (u: { id: number; username: string }) => { const tok = Math.random().toString(36).slice(2); sessions.set(tok, u); res.setHeader('Set-Cookie', `nodespot_session=${tok}; Path=/; HttpOnly; SameSite=Strict`); };
+        const login = (u: typeof account) => { const tok = Math.random().toString(36).slice(2); sessions.set(tok, u); res.setHeader('Set-Cookie', `nodespot_session=${tok}; Path=/; HttpOnly; SameSite=Strict`); };
 
         if (p === '/setup/first-run' && m === 'POST') return firstRunAction(body.action) ? json(res, 204) : err(res, 409, 'the first run cannot do that now', 'first_run');
-        if (p === '/setup/system-login' && m === 'POST') {
-          if (!setupNeeded) return err(res, 409, 'setup has already been completed', 'setup_done');
-          if (firstRunNow() !== undefined) return err(res, 409, 'the first run is not over', 'first_run');
-          const no = systemLoginError(body.username, body.password);
-          return no ? err(res, ...no) : json(res, 200, { code: '123456' });
-        }
-        if (p === '/setup') {
-          if (m === 'GET') {
-            const firstRun = firstRunNow();
-            if (firstRun === null) { req.socket.destroy(); return; } // nodespot or the Pi restarting
-            return json(res, 200, { needed: setupNeeded, hotspot: process.env.MOCK_HOTSPOT === '1', station: !stationSet, ...(systemLoginMock && setupNeeded ? { systemLogin: true } : {}), ...(firstRun ? { firstRun } : {}) });
-          }
-          if (!setupNeeded) return err(res, 409, 'setup has already been completed', 'setup_done');
-          if (body.code !== '123456') return err(res, 403, 'wrong setup code (mock: 123456)', 'bad_setup_code');
-          users = [{ id: 1, username: body.username }]; setupNeeded = false; login(users[0]); return json(res, 204);
+        if (p === '/setup' && m === 'GET') {
+          const firstRun = firstRunNow();
+          if (firstRun === null) { req.socket.destroy(); return; } // nodespot or the Pi restarting
+          return json(res, 200, { needed: setupNeeded, hotspot: process.env.MOCK_HOTSPOT === '1', station: !stationSet, linuxLogin, ...(process.env.MOCK_NOBODY === '1' && setupNeeded ? { nobody: true } : {}), ...(firstRun ? { firstRun } : {}) });
         }
         if (p === '/login' && m === 'POST') {
-          const u = users.find((x) => x.username === body.username);
-          if (!u || body.password !== 'pass') return err(res, 401, 'invalid username or password', 'bad_credentials');
-          login(u); return json(res, 200, u);
+          if (firstRunNow() !== undefined) return err(res, 409, 'the first run is not over', 'first_run');
+          if (wrongLogins >= 5) return err(res, 429, 'too many attempts', 'rate_limited');
+          if (body.username !== account.username || body.password !== accountPassword) { wrongLogins++; return err(res, 401, 'invalid username or password', 'bad_credentials'); }
+          wrongLogins = 0; setupNeeded = false; login(account); return json(res, 200, account);
         }
         if (p === '/logout') { if (cookie) sessions.delete(cookie); return json(res, 204); }
-        if (handleBackup({ m, p, body, raw: rawBody, res, user, setupNeeded, setupDone: () => { setupNeeded = false; }, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), restart: () => restartClients() })) return;
+        if (handleBackup({ m, p, body, raw: rawBody, res, user, password: accountPassword, restored: () => { if (!stationSet) { stationSet = true; station.callsign = 'N0CALL'; } }, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), restart: () => restartClients() })) return;
         if (!user) return err(res, 401, 'authentication required', 'unauthorized');
         let mm: RegExpExecArray | null;
         if (handleVocoder({ extra: () => (ambeNeeded(defOf('echotest')!) ? ['echotest'] : []), m, p, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
@@ -791,7 +786,11 @@ export function mockApi(): Plugin {
         if (handleSystem({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, text) => { res.statusCode = 200; res.setHeader('Content-Type', 'application/gzip'); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.end(text); } })) return;
 
         if (p === '/session') return json(res, 200, user);
-        if (p === '/password') { if (body.current !== 'pass') return err(res, 400, 'current password is wrong', 'bad_credentials'); return json(res, 204); }
+        if (p === '/password') {
+          if (body.current !== accountPassword) return err(res, 403, 'current password is wrong', 'bad_credentials');
+          if (String(body.new ?? '').length < 8) return err(res, 400, 'password must be at least 8 characters', 'bad_request');
+          accountPassword = body.new; return json(res, 204);
+        }
         if (p === '/events') {
           res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
           const c = { res };

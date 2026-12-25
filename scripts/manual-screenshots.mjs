@@ -18,10 +18,11 @@
 //   node scripts/manual-screenshots.mjs map      (only the Now Calling map: map, map-timeslots)
 //   node scripts/manual-screenshots.mjs dashboard (only the Dashboard: dashboard, dashboard-phone, README's brandmeister-timeslots-dark)
 //   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile)
+//   node scripts/manual-screenshots.mjs setup    (only the first start, sign-in and setup pages: first-start, login, setup-station, setup-restore)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
-// N0CALL, node 2000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
+// N0CALL, node 2000 and *.example.net), signs in as the mock's Linux user in the dark theme and writes docs/images/manual/*.png
 // (device scale factor 2, cropped to the card or element). When the UI changes, rerun this script, then
 // "make manual" to rebuild the PDF. Needs Playwright with Chromium (found in node_modules or the global node root) and web/node_modules.
 //
@@ -46,7 +47,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function mock(env = {}) {
   const port = await freePort();
   const child = spawn(join(root, 'web/node_modules/.bin/vite'), ['--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
-    cwd: join(root, 'web'), env: { ...process.env, VITE_MOCK: '1', ...env }, detached: true, stdio: 'ignore',
+    cwd: join(root, 'web'), env: { ...process.env, VITE_MOCK: '1', MOCK_LINUX: '1', ...env }, detached: true, stdio: 'ignore',
   });
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ } await sleep(300); }
@@ -164,8 +165,8 @@ async function newPage(browser, base, width = 1280, height = 1500) {
   return page;
 }
 async function login(page) {
-  await page.locator('input').first().fill('admin');
-  await page.fill('input[type=password]', 'pass');
+  await page.locator('input').first().fill('nodespot');
+  await page.fill('input[type=password]', 'raspberry1');
   await page.click('button:has-text("Sign in")');
   await page.waitForSelector('input[type=password]', { state: 'detached' });
   await sleep(800);
@@ -322,6 +323,31 @@ try {
       await p.context().close();
     }));
     if (process.argv[2] === 'map') throw ONLY_DONE;
+  }
+
+  // ---- A new node: the first start of a ready-made card, the sign-in page, and "Set up your station" with its two tabs.
+  if (!process.argv[2] || process.argv[2] === 'setup') {
+    const sf = await mock({ MOCK_FIRSTRUN: '1' }); servers.push(sf);
+    let p = await newPage(browser, sf.url, 1280, 900);
+    // The system update, some way in, so that the bar has caught up with the number.
+    await p.waitForFunction(() => /system/i.test(document.querySelector('main')?.innerText.split('Restart')[1] ?? '') && +(document.querySelector('main').innerText.match(/(\d+)%/)?.[1] ?? 0) >= 40, null, { timeout: 90000 });
+    await sleep(700);
+    await saveCard(p, 'first-start');
+    await p.context().close();
+
+    const ss = await mock({ MOCK_SETUP: '1', MOCK_STATION_SETUP: '1' }); servers.push(ss);
+    p = await newPage(browser, ss.url, 1280, 700);
+    await sleep(1800);
+    await saveCard(p, 'login');
+    await p.setViewportSize({ width: 1280, height: 1700 });
+    await login(p);
+    await sleep(1500);
+    await save(p.locator('main').last(), 'setup-station');
+    await p.click('button[role=tab]:has-text("Restore from a backup")');
+    await sleep(500);
+    await save(p.locator('main').last(), 'setup-restore');
+    await p.context().close();
+    if (process.argv[2] === 'setup') throw ONLY_DONE;
   }
 
   if (process.argv[2] === 'hat') { await hatPictures(browser); throw ONLY_DONE; }
@@ -491,7 +517,6 @@ try {
   let page = await newPage(browser, main.url);
   await sleep(1200);
   await page.setViewportSize({ width: 1280, height: 520 });
-  await saveCard(page, 'login');
   await page.setViewportSize({ width: 1280, height: 1500 });
   await login(page);
 
@@ -647,24 +672,6 @@ try {
     await save(ep.locator('dialog[data-testid=add-mode-dialog]'), 'modes-add');
     await ep.context().close();
   }
-
-  // ---- First run: the setup page (create the account or restore) and "Set up your station".
-  const setup = await mock({ MOCK_SETUP: '1' }); servers.push(setup);
-  page = await newPage(browser, setup.url + '#/setup?code=123456', 1280, 560);
-  await sleep(1800);
-  await saveCard(page, 'setup-admin');
-  await page.setViewportSize({ width: 1280, height: 1100 });
-  await page.click('button[role=tab]:has-text("Restore from a backup")');
-  await sleep(500);
-  await saveCard(page, 'setup-restore');
-  await page.context().close();
-
-  const station = await mock({ MOCK_STATION_SETUP: '1' }); servers.push(station);
-  page = await newPage(browser, station.url, 1280, 1700);
-  await sleep(1200); await login(page).catch(() => {});
-  await sleep(1500);
-  await save(page.locator('main').last(), 'setup-station');
-  await page.context().close();
 
   // ---- SHARI PiHat: the guided serial port setup.
   const hat = await mock({ MOCK_PIHAT: '1' }); servers.push(hat);

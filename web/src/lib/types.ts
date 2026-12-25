@@ -1,4 +1,5 @@
-export interface User { id: number; username: string }
+/** `linux`: a Linux user of the machine, not nodespot's own account. */
+export interface User { id: number; username: string; linux: boolean }
 /** An AllStar node list entry (favorites and calls of the AllStar mode). */
 export interface NodeInfo { node: string; callsign: string; description: string; location: string }
 /** One EchoLink station from GET /api/echolink/search. */
@@ -695,7 +696,7 @@ export interface About {
 /** modeOrder: the order the user put the modes in (the rest follow in the built-in order). GET /api/settings (and the SSE hello and settings events). hiddenModes: the modes hidden before 1.5.0 (only read while addedModes is null). addedModes: the modes in the Dashboard's mode row and the pickers; null on a node from before 1.5.0 that never saved it (every mode not hidden counts), [] on a new node. */
 export interface Settings { hiddenModes?: string[]; modeOrder?: string[]; /** The user's order of each mode's static talkgroups (mode name to TG numbers; the rest follow by number). Kept on the node only. */ staticOrder?: Record<string, number[]>; addedModes?: string[] | null; [key: string]: unknown }
 
-// ---- Backup and restore (docs/BACKUP.md, /api/backup/*, /api/restore/*). Admin only (the restore upload also with a setup code).
+// ---- Backup and restore (docs/BACKUP.md, /api/backup/*, /api/restore/*). Admin only.
 export interface BackupInfo { node: boolean; secrets: boolean; sa818: boolean }
 /** `encrypt` with `password` (the account's own) encrypts the file (docs/BACKUP.md "Encrypted backups"). */
 export interface BackupSelection { secrets: boolean; encrypt?: boolean; password?: string }
@@ -705,7 +706,6 @@ export interface RestorePreview {
   backup: { hostname: string; created: string; createdBy: string; nodespotVersion: string; arch: string; osId?: string; osCodename?: string; osName?: string; callsign: string; channel: string };
   node: { arch: string; osId?: string; osCodename?: string; osName?: string; callsign: string };
   warnings: RestoreWarning[];
-  users: { username: string }[];
   favorites: number; schedules: number;
   checklist: { item: string; value: string }[];
   radio: RestoreRadio | null;
@@ -882,10 +882,13 @@ export interface FirstRun {
 }
 /** GET /api/setup. */
 export interface SetupStatus {
+  /** Nobody has ever signed in to this node. */
   needed: boolean;
   hotspot?: boolean;
   station?: boolean;
-  /** An image install: setup may be unlocked with the Raspberry Pi Imager user name and password. */
-  systemLogin?: boolean;
+  /** Sign-in is with a Linux user (true) or with nodespot's own account (false). */
+  linuxLogin: boolean;
+  /** Linux users sign in, but this computer has none who could. */
+  nobody?: boolean;
   firstRun?: FirstRun;
 }

@@ -56,6 +56,8 @@ def write(os_list, image, url, test):
         "release_date": datetime.date.today().isoformat(),
         # How Imager stores the user, WiFi and SSH settings: as in the official image.
         "init_format": b["init_format"],
+        # The Linux user signs in on the web page too: Imager writes no card without one.
+        "capabilities": ["user_required"],
         "devices": b["devices"],
     }
     return {"imager": {"devices": devices}, "os_list": [entry]}

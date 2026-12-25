@@ -44,7 +44,8 @@ a { color: var(--accent); }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: clamp(2.25rem, 5.6vw, 4rem); line-height: 1.05; letter-spacing: -.035em; font-weight: 750; text-wrap: balance; }
 h2 { font-size: clamp(1.75rem, 3.6vw, 2.6rem); line-height: 1.12; letter-spacing: -.028em; font-weight: 700; text-wrap: balance; }
-h3 { font-size: 1.15rem; line-height: 1.3; letter-spacing: -.01em; }
+h3, h4 { font-size: 1.15rem; line-height: 1.3; letter-spacing: -.01em; }
+h4 { margin: 0; }
 .lead { color: var(--muted); font-size: clamp(1.05rem, 1.6vw, 1.25rem); line-height: 1.55; max-width: 40em; text-wrap: pretty; }
 .muted { color: var(--muted); }
 
@@ -145,6 +146,11 @@ td b { color: var(--fg); font: 600 1em ui-monospace, SFMono-Regular, Menlo, Cons
 .steps { counter-reset: s; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 48px; margin: 44px 0; padding: 0; }
 .steps li { counter-increment: s; }
 .steps li::before { content: counter(s); display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 14px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+.way { margin-top: 48px; }
+.way + .way { padding-top: 48px; border-top: 1px solid var(--line); }
+.way > h3 { font-size: 1.5rem; }
+.way > .lead { margin-top: 10px; }
+.way .muted { margin: 20px 0 10px; color: var(--muted); }
 .steps p { color: var(--muted); margin-top: 6px; }
 .cmd { display: flex; align-items: stretch; gap: 12px; }
 .cmd code { flex: 1; min-width: 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: 1rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
@@ -423,10 +429,25 @@ nav a { white-space: nowrap; }
     <div class="wrap">
       <h2>Install nodespot</h2>
       <p class="lead open">nodespot is free software under the GPL-3.0. The <a href="https://github.com/w1jar/nodespot">source</a>, the <a href="https://github.com/w1jar/nodespot/blob/main/packaging/install.sh">install script</a> and the <a href="https://github.com/w1jar/nodespot/issues">issue list</a> are all on GitHub.</p>
+      <section class="way" id="new-card" aria-labelledby="way-new" hidden>
+        <h3 id="way-new">Start with a new SD card</h3>
+        <p class="lead">Raspberry Pi Imager writes a card with nodespot already on it. For a Raspberry Pi 3, 4, 5 or Zero 2 W. <strong>Everything on the card is erased.</strong></p>
+        <ol class="steps">
+          <li><h4>Open Imager</h4><p>Install <a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a> 2.0.3 or later, then press the button below and allow it to switch the repository.</p></li>
+          <li><h4>Write the card</h4><p>Choose your Pi, nodespot and the card. Set nodespot as the host name, a user name and password, and your Wi-Fi.</p></li>
+          <li><h4>Start the Pi</h4><p>Open <span class="nb">http://nodespot.local</span> after a few minutes. When the updates are done, sign in with the user name and password you set.</p></li>
+        </ol>
+        <div class="actions"><a class="btn primary" href="rpi-imager://open?repo=https://w1jar.github.io/nodespot/imager.json">Open in Raspberry Pi Imager</a></div>
+        <p class="muted">Nothing happens? In Imager, open App Options, Content Repository, Use custom URL, and enter:</p>
+        <div class="cmd"><code tabindex="0">https://w1jar.github.io/nodespot/imager.json</code><button class="btn copy" type="button" hidden>Copy</button></div>
+      </section>
+      <section class="way" aria-labelledby="way-os">
+        <h3 id="way-os">Install on Raspberry Pi OS or Debian</h3>
+        <p class="lead">For a Pi or PC that already runs. Your system and files stay.</p>
       <ol class="steps">
-        <li><h3>Flash Raspberry Pi OS Lite</h3><p>64-bit, with SSH on. On a PC, install Debian 12 or 13.</p></li>
-        <li><h3>Run the installer</h3><p>Paste the command below over SSH. It adds the signed apt repository and installs the package.</p></li>
-        <li><h3>Open the setup link</h3><p>Enter your callsign and DMR ID, pick the radio, then add your modes.</p></li>
+        <li><h4>Check the system</h4><p>Raspberry Pi OS or Debian, version 12 or 13, with SSH on. 64-bit, unless the Pi is an original Zero W.</p></li>
+        <li><h4>Run the installer</h4><p>Paste the command below over SSH. It adds the signed apt repository and installs the package.</p></li>
+        <li><h4>Open the web page</h4><p>The installer prints its address and how to sign in. Then enter your callsign, pick the radio and add your modes.</p></li>
       </ol>
       <div class="cmd"><code tabindex="0">curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh</code><button class="btn copy" type="button" hidden>Copy</button></div>
       <p class="sr" id="copied" role="status"></p>
@@ -466,6 +487,7 @@ sudo apt update &amp;&amp; sudo apt install nodespot</code><button class="btn co
           <p>Signing key: <code>CA81DA7CEA379617CD0B8DEF32F7D07C73433182</code> (<a href="nodespot-archive-keyring.asc">download</a>)</p>
         </details>
       </div>
+      </section>
       <p class="muted"><span id="release" hidden>Latest release: <a href="https://github.com/w1jar/nodespot/releases/latest"></a>.</span></p>
     </div>
   </div>
@@ -548,6 +570,11 @@ sudo apt update &amp;&amp; sudo apt install nodespot</code><button class="btn co
     if ($('o-voc').checked) vars.push('NODESPOT_VOCODER=1');
     $('made').textContent = 'curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo ' + [...vars, 'sh'].join(' ');
   });
+
+  // The SD card image is published by its own workflow (docs/IMAGE.md): offer it only once there is one.
+  fetch('imager.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (j && j.os_list && j.os_list.length) document.getElementById('new-card').hidden = false;
+  }).catch(() => {});
 
   // nodespot's release workflow publishes the newest stable version. It names the release here.
   fetch('latest.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => {

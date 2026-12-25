@@ -1,11 +1,10 @@
-// The first start of a ready-made image and the Raspberry Pi Imager sign-in for `npm run dev:mock`. Dev only.
+// The first start of a ready-made image for `npm run dev:mock`. Dev only.
 // MOCK_FIRSTRUN=1 walks through the steps in about 45 s from the first GET /api/setup, with failed polls while
 // "nodespot" and "the Pi" restart; =offline and =failed stay there until an action.
-// MOCK_SYSLOGIN=1: the user is nodespot, the password raspberry1 (or short1, too short for a nodespot account).
+// Sign-in is then with the Linux user (see plugin.ts, MOCK_LINUX).
 import type { FirstRun } from '../src/lib/types.ts';
 
 const MODE = process.env.MOCK_FIRSTRUN ?? '';
-export const systemLoginMock = process.env.MOCK_SYSLOGIN === '1' || !!MODE;
 
 const PACKAGES = 96;
 // [seconds it lasts, what GET /api/setup says]; null is a server that does not answer.
@@ -50,14 +49,4 @@ export function firstRunAction(action: unknown): boolean {
   else t0 = Date.now() - (held.step === 'system' ? SYSTEM_AT * 1000 : 0);
   held = null;
   return true;
-}
-
-let wrong = 0;
-/** POST /api/setup/system-login: the error to answer, or null when the name and password are right. */
-export function systemLoginError(username: unknown, password: unknown): [number, string, string] | null {
-  if (!systemLoginMock) return [404, 'not available on this node', 'not_available'];
-  if (wrong >= 5) return [429, 'too many attempts', 'rate_limited'];
-  if (username === 'nodespot' && (password === 'raspberry1' || password === 'short1')) { wrong = 0; return null; }
-  wrong++;
-  return [403, 'wrong user name or password', 'bad_credentials'];
 }

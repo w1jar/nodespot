@@ -117,12 +117,11 @@ async function downloadDStarRec(): Promise<string> {
 }
 
 /** POST /api/restore/upload with progress (fetch cannot report upload progress). `backupPassword` opens an encrypted backup (`400 backup_password_required` without it, `403 bad_backup_password` when wrong). */
-function restoreUpload(file: File, auth: { password?: string; code?: string; backupPassword?: string }, onProgress: (frac: number) => void): Promise<RestoreUpload> {
+function restoreUpload(file: File, auth: { password: string; backupPassword?: string }, onProgress: (frac: number) => void): Promise<RestoreUpload> {
   return new Promise((resolve, reject) => {
     const fd = new FormData();
     fd.append('file', file, file.name);
-    if (auth.password !== undefined) fd.append('password', auth.password);
-    if (auth.code !== undefined) fd.append('code', auth.code);
+    fd.append('password', auth.password);
     if (auth.backupPassword) fd.append('backupPassword', auth.backupPassword);
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/restore/upload');
@@ -147,9 +146,6 @@ export const api = {
   setupNeeded: (timeoutMs?: number) => req<SetupStatus>('GET', '/setup', undefined, { noAuthRedirect: true, signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined }),
   /** Ends a first run that is offline or failed: 'continue' skips the update. */
   firstRunAction: (action: 'retry' | 'continue') => req<void>('POST', '/setup/first-run', { action }, { noAuthRedirect: true, signal: AbortSignal.timeout(10000) }),
-  /** Trades the Raspberry Pi Imager user name and password for the setup code (image installs). */
-  systemLogin: (username: string, password: string) => req<{ code: string }>('POST', '/setup/system-login', { username, password }, { noAuthRedirect: true }),
-  setup: (code: string, username: string, password: string) => req<void>('POST', '/setup', { code, username, password }, { noAuthRedirect: true }),
   login: (username: string, password: string) => req<User>('POST', '/login', { username, password }, { noAuthRedirect: true }),
   logout: () => req<void>('POST', '/logout', undefined, { noAuthRedirect: true }),
   session: () => req<User>('GET', '/session', undefined, { noAuthRedirect: true }),
@@ -357,7 +353,7 @@ export const api = {
   backupInfo: () => req<BackupInfo>('GET', '/backup/info'),
   backup: downloadBackup,
   restoreUpload,
-  restoreApply: (id: string, code?: string) => req<RestoreApplyResult>('POST', `/restore/${q(id)}/apply`, code ? { code } : {}, { noAuthRedirect: true }),
+  restoreApply: (id: string) => req<RestoreApplyResult>('POST', `/restore/${q(id)}/apply`, {}, { noAuthRedirect: true }),
   restoreCancel: (id: string) => req<void>('DELETE', `/restore/${q(id)}`, undefined, { noAuthRedirect: true }),
   restoreResult: () => req<RestoreResult>('GET', '/restore/result', undefined, { noAuthRedirect: true }),
 };

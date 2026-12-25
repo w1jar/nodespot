@@ -4,37 +4,49 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/w1jar/nodespot/internal/store"
 )
 
 // Cookie and header names.
 const (
-	CookieName   = "nodespot_session"
-	CSRFHeader   = "X-nodespot"
-	SessionTTL   = 30 * 24 * time.Hour
-	setupCodeLen = 10
+	CookieName = "nodespot_session"
+	CSRFHeader = "X-nodespot"
+	SessionTTL = 30 * 24 * time.Hour
 )
 
 // Errors.
 var (
 	ErrBadCredentials = errors.New("auth: bad credentials")
 	ErrRateLimited    = errors.New("auth: too many attempts")
-	ErrBadSetupCode   = errors.New("auth: bad setup code")
-	ErrSetupDone      = errors.New("auth: setup already completed")
+	// ErrLinuxUnavailable: the helper, which checks Linux passwords, did not answer.
+	ErrLinuxUnavailable = errors.New("auth: cannot check Linux passwords")
 )
+
+// PasswordError says why a new password is refused; safe to show.
+type PasswordError struct{ msg string }
+
+func (e *PasswordError) Error() string { return e.msg }
+
+// LinuxUsers checks and changes the passwords of this computer's Linux users
+// (the privileged helper).
+type LinuxUsers interface {
+	SystemLogin(ctx context.Context, user, password string) (bool, error)
+	SystemPassword(ctx context.Context, user, current, password string) (bool, error)
+	// SystemLoginAny reports whether any Linux user could sign in.
+	SystemLoginAny(ctx context.Context) (bool, error)
+}
 
 // RateLimitError carries the retry delay.
 type RateLimitError struct{ RetryAfter time.Duration }
@@ -42,28 +54,30 @@ type RateLimitError struct{ RetryAfter time.Duration }
 func (e *RateLimitError) Error() string { return ErrRateLimited.Error() }
 func (e *RateLimitError) Unwrap() error { return ErrRateLimited }
 
-// Service ties the store, limiter and setup code together.
+// Service ties the store, the limiter and the Linux users together.
 type Service struct {
 	Store   *store.Store
 	Limiter *Limiter
-	DataDir string
-	Now     func() time.Time
+	// Linux checks the passwords of Linux users; nil without a helper.
+	Linux LinuxUsers
+	Now   func() time.Time
 	// DevMode drops the Secure cookie flag (plain-HTTP development).
 	DevMode bool
 
 	dummyHash string
 
-	mu        sync.Mutex
-	setupCode string
+	anyMu sync.Mutex
+	anyAt time.Time
+	noAny bool
 }
 
 // NewService creates a Service.
-func NewService(st *store.Store, dataDir string) (*Service, error) {
+func NewService(st *store.Store) (*Service, error) {
 	d, err := HashPassword("nodespot-dummy-password")
 	if err != nil {
 		return nil, err
 	}
-	return &Service{Store: st, Limiter: NewLimiter(), DataDir: dataDir, Now: time.Now, dummyHash: d}, nil
+	return &Service{Store: st, Limiter: NewLimiter(), Now: time.Now, dummyHash: d}, nil
 }
 
 func hashToken(tok string) string {
@@ -116,29 +130,61 @@ func (s *Service) EndSession(tok string) error { return s.Store.DeleteSession(ha
 // SessionHash exposes the stored hash for a raw token (to keep one session).
 func SessionHash(tok string) string { return hashToken(tok) }
 
+// LinuxLogin reports whether Linux users of this computer sign in. They do
+// unless the node has its own account: one made with "nodespot admin create", or
+// by a version before 1.8.10.
+func (s *Service) LinuxLogin() (bool, error) {
+	own, err := s.Store.HasOwnAccount()
+	return !own, err
+}
+
+// SetupNeeded reports whether nobody has signed in to this node yet.
+func (s *Service) SetupNeeded() (bool, error) {
+	n, err := s.Store.CountUsers()
+	return n == 0, err
+}
+
+// NobodyCanLogin reports whether Linux users should sign in but there is none
+// who could: a card written without a user, or a server with SSH keys only.
+// The page asks without a login, so the answer is kept for a few seconds.
+func (s *Service) NobodyCanLogin(ctx context.Context) bool {
+	if linux, err := s.LinuxLogin(); err != nil || !linux || s.Linux == nil {
+		return false
+	}
+	s.anyMu.Lock()
+	defer s.anyMu.Unlock()
+	if now := s.Now(); s.anyAt.IsZero() || now.Sub(s.anyAt) > 10*time.Second || now.Before(s.anyAt) {
+		ok, err := s.Linux.SystemLoginAny(ctx)
+		s.anyAt, s.noAny = now, err == nil && !ok
+	}
+	return s.noAny
+}
+
 // Login verifies credentials with rate limiting and starts a session.
-func (s *Service) Login(ip, username, password string) (string, store.User, error) {
+func (s *Service) Login(ctx context.Context, ip, username, password string) (string, store.User, error) {
 	key := Key(ip, username)
 	if ok, retry := s.Limiter.Allow(key); !ok {
 		return "", store.User{}, &RateLimitError{RetryAfter: retry}
 	}
-	if len(password) > MaxPasswordLen {
-		s.Limiter.Fail(key)
-		return "", store.User{}, ErrBadCredentials
-	}
-	u, err := s.Store.UserByName(username)
+	linux, err := s.LinuxLogin()
 	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			VerifyPassword(password, s.dummyHash) // equalise timing
-			s.Limiter.Fail(key)
-			return "", store.User{}, ErrBadCredentials
-		}
 		return "", store.User{}, err
 	}
-	ok, err := VerifyPassword(password, u.PWHash)
-	if err != nil || !ok {
-		s.Limiter.Fail(key)
-		return "", store.User{}, ErrBadCredentials
+	var u store.User
+	if linux {
+		// Linux user names are lower case; phones like to start with a capital.
+		username = strings.ToLower(username)
+		if err = s.checkLinux(ctx, username, password); err == nil {
+			u, err = s.Store.LinuxUser(username)
+		}
+	} else {
+		u, err = s.checkOwn(username, password)
+	}
+	if err != nil {
+		if errors.Is(err, ErrBadCredentials) {
+			s.Limiter.Fail(key)
+		}
+		return "", store.User{}, err
 	}
 	s.Limiter.Reset(key)
 	tok, err := s.StartSession(u.ID)
@@ -149,166 +195,91 @@ func (s *Service) Login(ip, username, password string) (string, store.User, erro
 	return tok, u, nil
 }
 
-// Setup code -------------------------------------------------------------
-
-func (s *Service) setupPath() string { return filepath.Join(s.DataDir, "setup-code") }
-
-const codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-
-func randomCode() (string, error) {
-	b := make([]byte, setupCodeLen)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
+// checkOwn checks the name and password of the node's own account.
+func (s *Service) checkOwn(username, password string) (store.User, error) {
+	if len(password) > MaxPasswordLen {
+		return store.User{}, ErrBadCredentials
 	}
-	out := make([]byte, setupCodeLen)
-	for i, v := range b {
-		out[i] = codeAlphabet[int(v)%len(codeAlphabet)]
-	}
-	return string(out), nil
-}
-
-// readSetupCode returns the valid code in the setup-code file (first line,
-// trimmed, uppercased), or "" when the file is missing or does not hold one.
-func (s *Service) readSetupCode() string {
-	b, err := os.ReadFile(s.setupPath())
-	if err != nil {
-		return ""
-	}
-	line, _, _ := strings.Cut(string(b), "\n")
-	c := strings.ToUpper(strings.TrimSpace(line))
-	if len(c) != setupCodeLen {
-		return ""
-	}
-	for i := 0; i < len(c); i++ {
-		if strings.IndexByte(codeAlphabet, c[i]) < 0 {
-			return ""
-		}
-	}
-	return c
-}
-
-// EnsureSetupCode makes sure the setup code file exists while no users exist,
-// and removes it otherwise. It returns the code ("" when not needed). A valid
-// code already in the file is kept, so the code printed by the installer
-// stays right when nodespot restarts; a missing, empty or invalid file gets a new
-// code.
-func (s *Service) EnsureSetupCode() (string, error) {
-	n, err := s.Store.CountUsers()
-	if err != nil {
-		return "", err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if n > 0 {
-		s.setupCode = ""
-		os.Remove(s.setupPath())
-		return "", nil
-	}
-	if code := s.readSetupCode(); code != "" {
-		_ = os.Chmod(s.setupPath(), 0o600)
-		s.setupCode = code
-		return code, nil
-	}
-	code, err := randomCode()
-	if err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(s.DataDir, 0o750); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(s.setupPath(), []byte(code+"\n"), 0o600); err != nil {
-		return "", err
-	}
-	_ = os.Chmod(s.setupPath(), 0o600)
-	s.setupCode = code
-	return code, nil
-}
-
-// setupCodeOK compares code with the current setup code. The file wins over
-// the copy in memory, so a code recreated by "nodespot admin setup-code" works
-// without a restart. Call with s.mu held.
-func (s *Service) setupCodeOK(code string) bool {
-	if b, err := os.ReadFile(s.setupPath()); err == nil {
-		line, _, _ := strings.Cut(string(b), "\n")
-		if c := strings.ToUpper(strings.TrimSpace(line)); c != "" {
-			s.setupCode = c
-		}
-	}
-	return s.setupCode != "" && subtle.ConstantTimeCompare([]byte(strings.ToUpper(strings.TrimSpace(code))), []byte(s.setupCode)) == 1
-}
-
-// SetupNeeded reports whether no users exist.
-func (s *Service) SetupNeeded() (bool, error) {
-	n, err := s.Store.CountUsers()
-	return n == 0, err
-}
-
-// CompleteSetup validates the code and creates the node's one account, logging in.
-func (s *Service) CompleteSetup(ip, code, username, password string) (string, store.User, error) {
-	key := Key(ip, "setup")
-	if ok, retry := s.Limiter.Allow(key); !ok {
-		return "", store.User{}, &RateLimitError{RetryAfter: retry}
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	need, err := s.SetupNeeded()
-	if err != nil {
-		return "", store.User{}, err
-	}
-	if !need {
-		return "", store.User{}, ErrSetupDone
-	}
-	if !s.setupCodeOK(code) {
-		s.Limiter.Fail(key)
-		return "", store.User{}, ErrBadSetupCode
-	}
-	if err := ValidateUsername(username); err != nil {
-		return "", store.User{}, err
-	}
-	if err := ValidatePassword(password); err != nil {
-		return "", store.User{}, err
-	}
-	hash, err := HashPassword(password)
-	if err != nil {
-		return "", store.User{}, err
-	}
-	u, err := s.Store.CreateUser(username, hash)
-	if errors.Is(err, store.ErrExists) {
-		return "", store.User{}, ErrSetupDone
+	u, err := s.Store.UserByName(username)
+	if errors.Is(err, store.ErrNotFound) {
+		VerifyPassword(password, s.dummyHash) // equalise timing
+		return store.User{}, ErrBadCredentials
 	}
 	if err != nil {
-		return "", store.User{}, err
+		return store.User{}, err
 	}
-	s.setupCode = ""
-	os.Remove(s.setupPath())
-	s.Limiter.Reset(key)
-	tok, err := s.StartSession(u.ID)
-	return tok, u, err
+	if ok, err := VerifyPassword(password, u.PWHash); err != nil || !ok {
+		return store.User{}, ErrBadCredentials
+	}
+	return u, nil
 }
 
-// CheckSetupCode verifies the setup code without consuming it, with the same
-// rate limiting as CompleteSetup. It is for operations a fresh node allows
-// before the account exists (restoring a backup); ErrSetupDone is
-// returned once users exist.
-func (s *Service) CheckSetupCode(ip, code string) error {
-	key := Key(ip, "setup")
+func (s *Service) checkLinux(ctx context.Context, username, password string) error {
+	if s.Linux == nil {
+		return ErrLinuxUnavailable
+	}
+	ok, err := s.Linux.SystemLogin(ctx, username, password)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrLinuxUnavailable, err)
+	}
+	if !ok {
+		return ErrBadCredentials
+	}
+	return nil
+}
+
+// CheckPassword checks the password of the signed-in user u again, with its own
+// rate limit.
+func (s *Service) CheckPassword(ctx context.Context, ip string, u store.User, password string) error {
+	key := Key(ip, "pw:"+u.Username)
 	if ok, retry := s.Limiter.Allow(key); !ok {
 		return &RateLimitError{RetryAfter: retry}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	need, err := s.SetupNeeded()
-	if err != nil {
+	var err error
+	if u.Linux {
+		err = s.checkLinux(ctx, u.Username, password)
+	} else {
+		_, err = s.checkOwn(u.Username, password)
+	}
+	switch {
+	case err == nil:
+		s.Limiter.Reset(key)
+	case errors.Is(err, ErrBadCredentials):
+		s.Limiter.Fail(key)
+	}
+	return err
+}
+
+// ChangePassword sets a new password for the signed-in user u (for a Linux user
+// the Linux password) and signs out every session but keep.
+func (s *Service) ChangePassword(ctx context.Context, ip string, u store.User, current, password, keep string) error {
+	if err := s.CheckPassword(ctx, ip, u, current); err != nil {
 		return err
 	}
-	if !need {
-		return ErrSetupDone
+	if err := ValidatePassword(password); err != nil {
+		return &PasswordError{err.Error()}
 	}
-	if !s.setupCodeOK(code) {
-		s.Limiter.Fail(key)
-		return ErrBadSetupCode
+	if u.Linux {
+		if strings.ContainsFunc(password, unicode.IsControl) {
+			return &PasswordError{"password must not contain control characters"}
+		}
+		ok, err := s.Linux.SystemPassword(ctx, u.Username, current, password)
+		if err != nil {
+			return fmt.Errorf("%w: %v", ErrLinuxUnavailable, err)
+		}
+		if !ok {
+			return &PasswordError{"the system did not accept the new password"}
+		}
+	} else {
+		hash, err := HashPassword(password)
+		if err != nil {
+			return err
+		}
+		if err := s.Store.UpdateUserPassword(u.ID, hash); err != nil {
+			return err
+		}
 	}
-	return nil
+	return s.Store.DeleteUserSessions(u.ID, SessionHash(keep))
 }
 
 // ValidateUsername enforces 1-32 chars of letters, digits, . _ -.

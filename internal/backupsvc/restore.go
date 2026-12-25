@@ -26,11 +26,6 @@ type Warning struct {
 	Message string `json:"message"`
 }
 
-// User is the account the restored database will hold.
-type User struct {
-	Username string `json:"username"`
-}
-
 // ChecklistItem is one thing the backup does not cover.
 type ChecklistItem struct {
 	Item  string `json:"item"`
@@ -89,7 +84,6 @@ type Preview struct {
 	Backup    BackupInfo      `json:"backup"`
 	Node      NodeInfo        `json:"node"`
 	Warnings  []Warning       `json:"warnings"`
-	Users     []User          `json:"users"`
 	Favorites int             `json:"favorites"`
 	Schedules int             `json:"schedules"`
 	Checklist []ChecklistItem `json:"checklist"`
@@ -317,7 +311,7 @@ func (s *Service) preview(m *backup.Manifest, plan helper.RestoreResult, insp st
 			NodespotVersion: m.NodespotVersion, Arch: m.Arch, OSID: m.OSID, OSCodename: m.OSVersionCodename, OSName: m.OSPrettyName,
 			Callsign: m.Callsign, Channel: m.Channel},
 		Node:     NodeInfo{Arch: plan.Arch, OSID: plan.OSID, OSCodename: plan.OSCodename, OSName: plan.OSName, Callsign: plan.Callsign},
-		Warnings: []Warning{}, Users: []User{}, Checklist: []ChecklistItem{},
+		Warnings: []Warning{}, Checklist: []ChecklistItem{},
 		Favorites: insp.Favorites,
 		Schedules: insp.Schedules,
 		Parts: PartsPresent{Node: m.Parts.Node, SA818: m.Parts.SA818, Secrets: m.Parts.Secrets,
@@ -325,15 +319,6 @@ func (s *Service) preview(m *backup.Manifest, plan helper.RestoreResult, insp st
 		Modes:          nonNil(plan.Modes),
 		MissingSecrets: nonNil(plan.MissingSecrets),
 	}
-	// A restore keeps one account: the oldest administrator, listed first.
-	if len(insp.Users) > 0 {
-		p.Users = append(p.Users, User{Username: insp.Users[0].Username})
-	}
-	if n := len(insp.Users); n > 1 {
-		p.Warnings = append(p.Warnings, Warning{"accounts",
-			fmt.Sprintf("The backup holds %d accounts. A node has one account, so only the oldest administrator is kept; the others are deleted.", n)})
-	}
-
 	// warnings
 	if bc, nc := m.OSVersionCodename, plan.OSCodename; bc != "" && nc != "" && bc != nc {
 		p.Warnings = append(p.Warnings, Warning{"os_release", crossReleaseMessage(bc, nc)})
@@ -507,7 +492,7 @@ func (s *Service) Apply(ctx context.Context, id string, who string) (ApplyResult
 	}
 	detail, _ := json.Marshal(map[string]any{"backupCreated": p.m.Created.UTC().Format(time.RFC3339), "backupHostname": p.m.Hostname})
 	au := store.Audit{Username: who, Action: "backup.restore", Detail: string(detail), Time: s.o.Now()}
-	if err := store.MigrateFile(part, &au); err != nil {
+	if err := store.MigrateFile(part, &au, s.o.Store); err != nil {
 		os.Remove(part)
 		os.Remove(qpart)
 		return ApplyResult{}, &backup.Error{Msg: "the nodespot database in the backup cannot be upgraded: " + err.Error()}

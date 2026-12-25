@@ -1,9 +1,10 @@
 package auth
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,7 +54,7 @@ func newSvc(t *testing.T) *Service {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	s, err := NewService(st, t.TempDir())
+	s, err := NewService(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func TestLoginSessionAndLimit(t *testing.T) {
 	h, _ := HashPassword("password123")
 	s.Store.CreateUser("alice", h)
 
-	tok, u, err := s.Login("1.2.3.4", "Alice", "password123")
+	tok, u, err := s.Login(t.Context(), "1.2.3.4", "Alice", "password123")
 	if err != nil || u.Username != "alice" || u.PWHash != "" {
 		t.Fatal(err, u)
 	}
@@ -101,26 +102,26 @@ func TestLoginSessionAndLimit(t *testing.T) {
 
 	// rate limit
 	for i := 0; i < 5; i++ {
-		if _, _, err := s.Login("9.9.9.9", "alice", "nope"); err != ErrBadCredentials {
+		if _, _, err := s.Login(t.Context(), "9.9.9.9", "alice", "nope"); err != ErrBadCredentials {
 			t.Fatalf("attempt %d: %v", i, err)
 		}
 	}
-	_, _, err = s.Login("9.9.9.9", "alice", "password123")
+	_, _, err = s.Login(t.Context(), "9.9.9.9", "alice", "password123")
 	var rl *RateLimitError
 	if err == nil || !asRL(err, &rl) || rl.RetryAfter <= 0 {
 		t.Fatalf("want rate limit, got %v", err)
 	}
 	// another IP unaffected
-	if _, _, err := s.Login("8.8.8.8", "alice", "password123"); err != nil {
+	if _, _, err := s.Login(t.Context(), "8.8.8.8", "alice", "password123"); err != nil {
 		t.Fatal(err)
 	}
 	// window passes
 	now = now.Add(6 * time.Minute)
-	if _, _, err := s.Login("9.9.9.9", "alice", "password123"); err != nil {
+	if _, _, err := s.Login(t.Context(), "9.9.9.9", "alice", "password123"); err != nil {
 		t.Fatal(err)
 	}
 	// unknown user
-	if _, _, err := s.Login("7.7.7.7", "ghost", "x"); err != ErrBadCredentials {
+	if _, _, err := s.Login(t.Context(), "7.7.7.7", "ghost", "x"); err != ErrBadCredentials {
 		t.Fatal(err)
 	}
 }
@@ -131,55 +132,6 @@ func asRL(err error, out **RateLimitError) bool {
 		*out = e
 	}
 	return ok
-}
-
-func TestSetupFlow(t *testing.T) {
-	s := newSvc(t)
-	code, err := s.EnsureSetupCode()
-	if err != nil || len(code) != setupCodeLen {
-		t.Fatal(code, err)
-	}
-	p := filepath.Join(s.DataDir, "setup-code")
-	fi, err := os.Stat(p)
-	if err != nil || fi.Mode().Perm() != 0o600 {
-		t.Fatal(err, fi)
-	}
-	if b, _ := os.ReadFile(p); strings.TrimSpace(string(b)) != code {
-		t.Fatal("file content")
-	}
-	if _, _, err := s.CompleteSetup("1.1.1.1", "WRONGCODE1", "admin", "password123"); err != ErrBadSetupCode {
-		t.Fatal(err)
-	}
-	if _, _, err := s.CompleteSetup("1.1.1.1", code, "bad name", "password123"); err == nil {
-		t.Fatal("bad username accepted")
-	}
-	if _, _, err := s.CompleteSetup("1.1.1.1", code, "admin", "short"); err == nil {
-		t.Fatal("short password accepted")
-	}
-	tok, u, err := s.CompleteSetup("1.1.1.1", strings.ToLower(code), "admin", "password123")
-	if err != nil || u.Username != "admin" || tok == "" {
-		t.Fatal(err, u)
-	}
-	if _, err := os.Stat(p); !os.IsNotExist(err) {
-		t.Fatal("setup code file not removed")
-	}
-	if _, _, err := s.CompleteSetup("1.1.1.1", code, "admin2", "password123"); err != ErrSetupDone {
-		t.Fatal(err)
-	}
-	if c, _ := s.EnsureSetupCode(); c != "" {
-		t.Fatal("code regenerated with users present")
-	}
-}
-
-func TestSetupRateLimited(t *testing.T) {
-	s := newSvc(t)
-	s.EnsureSetupCode()
-	for i := 0; i < 5; i++ {
-		s.CompleteSetup("2.2.2.2", "AAAAAAAAAA", "a", "password123")
-	}
-	if _, _, err := s.CompleteSetup("2.2.2.2", "AAAAAAAAAA", "a", "password123"); err == nil || err == ErrBadSetupCode {
-		t.Fatalf("want rate limit: %v", err)
-	}
 }
 
 func TestCSRF(t *testing.T) {
@@ -245,96 +197,173 @@ func TestCookieFlags(t *testing.T) {
 	}
 }
 
-// A code rewritten in the file (by "nodespot admin setup-code") is accepted
-// without a restart; the old in-memory one is not.
-func TestSetupCodeFileWins(t *testing.T) {
-	s := newSvc(t)
-	old, err := s.EnsureSetupCode()
-	if err != nil || old == "" {
-		t.Fatalf("EnsureSetupCode: %q %v", old, err)
-	}
-	if err := os.WriteFile(s.setupPath(), []byte("NEWCODE123\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.CheckSetupCode("192.0.2.1", old); err != ErrBadSetupCode {
-		t.Fatalf("old code: %v", err)
-	}
-	if err := s.CheckSetupCode("192.0.2.1", "newcode123"); err != nil {
-		t.Fatalf("new code: %v", err)
-	}
+// fakeLinux knows one user.
+type fakeLinux struct {
+	name, pw string
+	err      error
+	refuse   bool
+	checks   int
 }
 
-// A restart keeps the setup code: the same code comes back, the file is not
-// rewritten, and a fresh Service on the same data directory sees it too.
-func TestSetupCodeSurvivesRestart(t *testing.T) {
-	s := newSvc(t)
-	code, err := s.EnsureSetupCode()
-	if err != nil || code == "" {
-		t.Fatalf("first start: %q %v", code, err)
-	}
-	before, err := os.ReadFile(s.setupPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	again, err := s.EnsureSetupCode()
-	if err != nil || again != code {
-		t.Fatalf("second call on same service: %q %v, want %q", again, err, code)
-	}
-	restarted, err := NewService(s.Store, s.DataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	third, err := restarted.EnsureSetupCode()
-	if err != nil || third != code {
-		t.Fatalf("restarted service: %q %v, want %q", third, err, code)
-	}
-	after, err := os.ReadFile(s.setupPath())
-	if err != nil || string(after) != string(before) {
-		t.Fatalf("file changed: %q -> %q (%v)", before, after, err)
-	}
-	if fi, err := os.Stat(s.setupPath()); err != nil || fi.Mode().Perm() != 0o600 {
-		t.Fatal(err, fi)
-	}
-	if err := restarted.CheckSetupCode("192.0.2.1", code); err != nil {
-		t.Fatalf("code rejected after restart: %v", err)
-	}
+func (f *fakeLinux) SystemLogin(_ context.Context, u, p string) (bool, error) {
+	f.checks++
+	return u == f.name && p == f.pw, f.err
 }
 
-// A missing, empty or invalid setup-code file gets a new valid code.
-func TestSetupCodeReplacesInvalidFile(t *testing.T) {
-	for _, content := range []string{"", "\n", "garbage\n", "ABC123\n", "ABCDEFGHI0\n", "ABCDEFGHI!\n"} {
-		s := newSvc(t)
-		if err := os.WriteFile(s.setupPath(), []byte(content), 0o600); err != nil {
+func (f *fakeLinux) SystemLoginAny(context.Context) (bool, error) { return f.name != "", f.err }
+
+func (f *fakeLinux) SystemPassword(_ context.Context, u, cur, p string) (bool, error) {
+	if f.err != nil || f.refuse || u != f.name || cur != f.pw {
+		return false, f.err
+	}
+	f.pw = p
+	return true, nil
+}
+
+func TestLinuxLogin(t *testing.T) {
+	s, ctx := newSvc(t), t.Context()
+	if _, _, err := s.Login(ctx, "1.1.1.1", "op", "short"); !errors.Is(err, ErrLinuxUnavailable) {
+		t.Fatal("without a helper:", err)
+	}
+	l := &fakeLinux{name: "op", pw: "short"}
+	s.Linux = l
+	if need, _ := s.SetupNeeded(); !need {
+		t.Fatal("nobody has signed in yet")
+	}
+	if _, _, err := s.Login(ctx, "1.1.1.1", "op", "nope"); err != ErrBadCredentials {
+		t.Fatal(err)
+	}
+	if need, _ := s.SetupNeeded(); !need {
+		t.Fatal("a wrong password left a user behind")
+	}
+	// a phone writes the first letter as a capital; the length rule is not for sign-in
+	tok, u, err := s.Login(ctx, "1.1.1.1", "Op", "short")
+	if err != nil || !u.Linux || u.Username != "op" || u.PWHash != "" {
+		t.Fatal(u, err)
+	}
+	if v, err := s.Validate(tok); err != nil || !v.Linux || v.ID != u.ID {
+		t.Fatal(v, err)
+	}
+	if need, _ := s.SetupNeeded(); need {
+		t.Fatal("somebody has signed in")
+	}
+	tok2, u2, err := s.Login(ctx, "1.1.1.1", "op", "short")
+	if err != nil || u2.ID != u.ID {
+		t.Fatal("a second sign-in is the same user:", u2, err)
+	}
+	// a second Linux user signs in beside the first
+	l.name = "op2"
+	if _, u3, err := s.Login(ctx, "1.1.1.1", "op2", "short"); err != nil || u3.ID == u.ID {
+		t.Fatal(u3, err)
+	}
+	l.name = "op"
+
+	// the password again, for backup and restore
+	if err := s.CheckPassword(ctx, "1.1.1.1", u, "nope"); err != ErrBadCredentials {
+		t.Fatal(err)
+	}
+	if err := s.CheckPassword(ctx, "1.1.1.1", u, "short"); err != nil {
+		t.Fatal(err)
+	}
+
+	// change it
+	var bad *PasswordError
+	for _, pw := range []string{"short2", "with\nline break", strings.Repeat("x", MaxPasswordLen+1)} {
+		if err := s.ChangePassword(ctx, "1.1.1.1", u, "short", pw, tok); !errors.As(err, &bad) || l.pw != "short" {
+			t.Fatalf("%q: %v", pw, err)
+		}
+	}
+	if err := s.ChangePassword(ctx, "1.1.1.1", u, "nope", "longpassword", tok); err != ErrBadCredentials {
+		t.Fatal(err)
+	}
+	l.refuse = true
+	if err := s.ChangePassword(ctx, "1.1.1.1", u, "short", "longpassword", tok); !errors.As(err, &bad) {
+		t.Fatal(err)
+	}
+	l.refuse = false
+	if err := s.ChangePassword(ctx, "1.1.1.1", u, "short", "longpassword", tok); err != nil || l.pw != "longpassword" {
+		t.Fatal(err, l.pw)
+	}
+	if _, err := s.Validate(tok); err != nil {
+		t.Fatal("this session ended:", err)
+	}
+	if _, err := s.Validate(tok2); err == nil {
+		t.Fatal("another session survived the change")
+	}
+
+	// the helper is down: an error of its own, and no miss
+	l.err = errors.New("down")
+	for range 10 {
+		if _, _, err := s.Login(ctx, "2.2.2.2", "op", "longpassword"); !errors.Is(err, ErrLinuxUnavailable) {
 			t.Fatal(err)
 		}
-		code, err := s.EnsureSetupCode()
-		if err != nil || len(code) != setupCodeLen || s.readSetupCode() != code {
-			t.Fatalf("content %q: code %q, err %v", content, code, err)
-		}
-		if b, _ := os.ReadFile(s.setupPath()); strings.TrimSpace(string(b)) != code {
-			t.Fatalf("content %q: file holds %q, want %q", content, b, code)
-		}
+	}
+	l.err = nil
+	if _, _, err := s.Login(ctx, "2.2.2.2", "op", "longpassword"); err != nil {
+		t.Fatal(err)
+	}
+	for range 5 {
+		s.Login(ctx, "3.3.3.3", "op", "nope")
+	}
+	n := l.checks
+	var rl *RateLimitError
+	if _, _, err := s.Login(ctx, "3.3.3.3", "op", "longpassword"); !errors.As(err, &rl) || l.checks != n {
+		t.Fatal("want rate limit:", err)
 	}
 }
 
-// With an account present the setup code file is removed.
-func TestSetupCodeRemovedWhenUserExists(t *testing.T) {
-	s := newSvc(t)
-	if _, err := s.EnsureSetupCode(); err != nil {
+func TestNobodyCanLogin(t *testing.T) {
+	s, ctx := newSvc(t), t.Context()
+	now := time.Now()
+	s.Now = func() time.Time { return now }
+	if s.NobodyCanLogin(ctx) {
+		t.Fatal("unknown without a helper")
+	}
+	l := &fakeLinux{}
+	s.Linux = l
+	if !s.NobodyCanLogin(ctx) {
+		t.Fatal("there is no user")
+	}
+	l.name = "op"
+	if now = now.Add(11 * time.Second); s.NobodyCanLogin(ctx) {
+		t.Fatal("there is one now")
+	}
+	l.name, l.err = "", errors.New("down")
+	if now = now.Add(11 * time.Second); s.NobodyCanLogin(ctx) {
+		t.Fatal("unknown while the helper is down")
+	}
+	l.err = nil
+	if _, err := s.Store.CreateUser("admin", "hash"); err != nil {
 		t.Fatal(err)
 	}
-	hash, err := HashPassword("password123")
-	if err != nil {
+	if now = now.Add(11 * time.Second); s.NobodyCanLogin(ctx) {
+		t.Fatal("the own account can")
+	}
+}
+
+// A node set up before 1.8.10 keeps its account; Linux passwords open nothing.
+func TestOwnAccountKeepsSigningIn(t *testing.T) {
+	s, ctx := newSvc(t), t.Context()
+	l := &fakeLinux{name: "op", pw: "linuxpassword"}
+	s.Linux = l
+	h, _ := HashPassword("password123")
+	if _, err := s.Store.CreateUser("admin", h); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Store.CreateUser("admin", hash); err != nil {
+	if linux, err := s.LinuxLogin(); err != nil || linux {
+		t.Fatal(linux, err)
+	}
+	if _, _, err := s.Login(ctx, "1.1.1.1", "op", "linuxpassword"); err != ErrBadCredentials || l.checks != 0 {
+		t.Fatal(err, l.checks)
+	}
+	tok, u, err := s.Login(ctx, "1.1.1.1", "admin", "password123")
+	if err != nil || u.Linux {
+		t.Fatal(u, err)
+	}
+	if err := s.ChangePassword(ctx, "1.1.1.1", u, "password123", "password456", tok); err != nil {
 		t.Fatal(err)
 	}
-	code, err := s.EnsureSetupCode()
-	if err != nil || code != "" {
-		t.Fatalf("code with user present: %q %v", code, err)
-	}
-	if _, err := os.Stat(s.setupPath()); !os.IsNotExist(err) {
-		t.Fatal("setup code file not removed")
+	if _, _, err := s.Login(ctx, "1.1.1.1", "admin", "password456"); err != nil || l.checks != 0 || l.pw != "linuxpassword" {
+		t.Fatal(err, l)
 	}
 }

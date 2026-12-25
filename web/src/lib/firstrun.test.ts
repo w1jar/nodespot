@@ -39,8 +39,8 @@ test('poll results', () => {
   const lost = afterPoll(start, null);
   assert.deepEqual(lost, { ...start, reconnecting: true });
   assert.equal(afterPoll(start, {} as never).over, false);
-  const next = afterPoll(lost, { needed: true, firstRun: run({ state: 'restarting', step: 'system' }) });
+  const next = afterPoll(lost, { needed: true, linuxLogin: true, firstRun: run({ state: 'restarting', step: 'system' }) });
   assert.equal(next.reconnecting, false);
   assert.equal(next.firstRun.state, 'restarting');
-  assert.equal(afterPoll(next, { needed: true }).over, true);
+  assert.equal(afterPoll(next, { needed: true, linuxLogin: true }).over, true);
 });

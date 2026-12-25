@@ -2,6 +2,7 @@
   // First-run setup of the station, shown until the node has a callsign: the callsign, the radio channel,
   // whether to ID and two optional digital IDs. The modes are set up later with Edit on the Dashboard's mode row; everything else is in Settings.
   import { api } from '../lib/api';
+  import { onDestroy } from 'svelte';
   import { app, refreshNode } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import { stationBody, validateStation } from '../lib/station';
@@ -9,11 +10,15 @@
   import type { RadioInfo, Station } from '../lib/types';
   import StationFields from './StationFields.svelte';
   import RadioPicker from './RadioPicker.svelte';
+  import RestoreFlow from './RestoreFlow.svelte';
   import DigitalIdFields from './DigitalIdFields.svelte';
   import Radio from '@lucide/svelte/icons/radio';
 
   let st = $state<Station | null>(null), info = $state<RadioInfo | null>(null);
   let err = $state(''), busy = $state(false), loaded = $state(false);
+  // Both tabs stay mounted once shown, so switching loses nothing.
+  let tab = $state<'new' | 'restore'>('new'), restoreShown = $state(false);
+  onDestroy(() => (app.restoreHold = false));
   // The channel fields show only when the chosen interface programs an SA818; an old node without info keeps the old rule.
   const iface = $derived(st && info ? resolveInterface(st.radio, info.presets, autoPreset(info)) : undefined);
   const radio = $derived(info ? hasSA818(iface) : (app.node?.radio.present ?? true));
@@ -49,8 +54,19 @@
 <main class="mx-auto w-full max-w-2xl space-y-4 px-4 py-6">
   <header class="flex items-center gap-3">
     <Radio class="size-7 text-accent" aria-hidden="true" />
-    <div><h1 class="text-xl font-semibold">Set up your station</h1><p class="text-sm text-muted">The callsign is required. You set up the modes later with Edit on the Dashboard. Everything here can be changed later in Settings.</p></div>
+    <div><h1 class="text-xl font-semibold">Set up your station</h1><p class="text-sm text-muted">For a new station the callsign is required. You set up the modes later with Edit on the Dashboard. Everything here can be changed later in Settings.</p></div>
   </header>
+  <div class="grid grid-cols-2 gap-1 rounded-md border border-line bg-surface-2/40 p-1" role="tablist" aria-label="Setup choice">
+    <button type="button" role="tab" aria-selected={tab === 'new'} disabled={app.restoreHold} class="btn {tab === 'new' ? 'btn-primary' : 'border-transparent bg-transparent'}" onclick={() => (tab = 'new')}>New station</button>
+    <button type="button" role="tab" aria-selected={tab === 'restore'} class="btn {tab === 'restore' ? 'btn-primary' : 'border-transparent bg-transparent'}" onclick={() => { tab = 'restore'; restoreShown = true; }}>Restore from a backup</button>
+  </div>
+  {#if restoreShown}
+    <div class="card space-y-4 p-5" hidden={tab !== 'restore'}>
+      <p class="text-sm text-muted">Setting up a replacement for an existing node? Restore its backup.</p>
+      <RestoreFlow onhold={(on) => (app.restoreHold = on)} />
+    </div>
+  {/if}
+  <div hidden={tab !== 'new'}>
   {#if !loaded && !err}
     <p class="text-sm text-muted">Loading…</p>
   {:else if st}
@@ -86,4 +102,5 @@
   {:else}
     <p class="text-sm text-danger" role="alert">{err}</p>
   {/if}
+  </div>
 </main>

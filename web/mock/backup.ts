@@ -3,11 +3,10 @@ import type { ServerResponse } from 'node:http';
 
 type User = { username: string } | undefined;
 type Ctx = {
-  m: string; p: string; body: any; raw: string; res: ServerResponse; user: User; setupNeeded: boolean; setupDone: () => void;
+  m: string; p: string; body: any; raw: string; res: ServerResponse; user: User; password: string; restored: () => void;
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void; restart: () => void;
 };
 
-const MOCK_PASSWORD = 'pass', MOCK_CODE = '123456';
 const pending = new Map<string, true>();
 let lastResult: unknown = null;
 
@@ -15,7 +14,6 @@ const preview = () => ({
   backup: { hostname: 'node-demo', created: new Date(Date.now() - 3 * 86400e3).toISOString(), createdBy: 'admin', nodespotVersion: '1.0.0', arch: 'arm64', osId: 'debian', osCodename: 'trixie', osName: 'Debian GNU/Linux 13 (trixie)', callsign: 'N0CALL', channel: 'stable' },
   node: { arch: 'arm64', osId: 'debian', osCodename: 'trixie', osName: 'Debian GNU/Linux 13 (trixie)', callsign: 'N0CALL' },
   warnings: [{ code: 'secrets_missing', message: 'The backup has no mode passwords. Enter them again after the restore.' }],
-  users: [{ username: 'admin' }],
   favorites: 5,
   schedules: 2,
   checklist: [
@@ -28,8 +26,8 @@ const preview = () => ({
   missingSecrets: ['echolink'],
 });
 
-/** Returns true when the request was handled. Runs before the login check: the first-run page uploads with a setup code. */
-export function handleBackup({ m, p, raw, res, user, setupNeeded, setupDone, body, json, err, restart }: Ctx): boolean {
+/** Returns true when the request was handled. `password` is the signed-in user's (plugin.ts). */
+export function handleBackup({ m, p, raw, res, user, password, restored, body, json, err, restart }: Ctx): boolean {
   if (p === '/backup/info' && m === 'GET') {
     if (!user) return err(401, 'authentication required', 'unauthorized'), true;
     json(200, { node: true, secrets: true, sa818: true });
@@ -37,9 +35,9 @@ export function handleBackup({ m, p, raw, res, user, setupNeeded, setupDone, bod
   }
   if (p === '/backup' && m === 'POST') {
     if (!user) return err(401, 'authentication required', 'unauthorized'), true;
-    // Encrypted with the account password (mock: pass); the file starts with the real magic so the restore below recognises it.
+    // Encrypted with the account password ; the file starts with the real magic so the restore below recognises it.
     const enc = !!body?.encrypt;
-    if (enc && body.password !== MOCK_PASSWORD) return err(403, 'the password is incorrect (mock: pass)', 'bad_password'), true;
+    if (enc && body.password !== password) return err(403, 'the password is incorrect', 'bad_password'), true;
     const d = new Date(), z = (n: number) => String(n).padStart(2, '0');
     res.statusCode = 200; res.setHeader('Content-Type', enc ? 'application/octet-stream' : 'application/gzip');
     res.setHeader('Content-Disposition', `attachment; filename="nodespot-backup-node-demo-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.tar.gz${enc ? '.enc' : ''}"`);
@@ -48,16 +46,14 @@ export function handleBackup({ m, p, raw, res, user, setupNeeded, setupDone, bod
   }
   if (p === '/restore/upload' && m === 'POST') {
     const field = (n: string) => new RegExp(`name="${n}"\\r\\n\\r\\n([^\\r]*)\\r\\n`).exec(raw)?.[1];
-    const code = field('code'), pw = field('password');
-    if (code !== undefined) { if (!setupNeeded || code !== MOCK_CODE) return err(403, 'wrong setup code (mock: 123456)', 'bad_setup_code'), true; }
-    else if (!user) return err(401, 'unauthorized', 'unauthorized'), true;
-    else if (pw !== MOCK_PASSWORD) return err(403, 'wrong password (mock: pass)', 'bad_password'), true;
+    if (!user) return err(401, 'authentication required', 'unauthorized'), true;
+    if (field('password') !== password) return err(403, 'wrong password', 'bad_password'), true;
     const name = /filename="([^"]*)"/.exec(raw)?.[1] ?? '';
-    // An encrypted backup (magic NSBKENC or .enc) needs the password it was made with (mock: pass).
+    // An encrypted backup (magic NSBKENC or .enc) needs the password it was made with (mock: the current one).
     if (/\r\n\r\nNSBKENC/.test(raw) || /\.enc$/i.test(name)) {
       const bpw = field('backupPassword');
       if (!bpw) return err(400, 'this backup is encrypted; enter the password it was made with', 'backup_password_required'), true;
-      if (bpw !== MOCK_PASSWORD) return err(403, 'the backup password is incorrect (mock: pass)', 'bad_backup_password'), true;
+      if (bpw !== password) return err(403, 'the backup password is incorrect', 'bad_backup_password'), true;
     }
     if (/bad/i.test(name)) return err(400, 'not a valid backup', 'bad_backup'), true;
     if (/new/i.test(name)) return err(409, 'backup is from a newer nodespot; update nodespot first', 'backup_too_new'), true;
@@ -67,8 +63,8 @@ export function handleBackup({ m, p, raw, res, user, setupNeeded, setupDone, bod
   }
   let mm: RegExpExecArray | null;
   if ((mm = /^\/restore\/([A-Za-z0-9]+)\/apply$/.exec(p)) && m === 'POST') {
+    if (!user) return err(401, 'authentication required', 'unauthorized'), true;
     if (!pending.has(mm[1])) return err(404, 'no such restore', 'not_found'), true;
-    if (!user && !(setupNeeded && body.code === MOCK_CODE)) return err(403, 'wrong setup code', 'bad_setup_code'), true;
     pending.delete(mm[1]);
     const steps = [
       { name: 'Stop the node', ok: true, detail: '' }, { name: 'Restore the node configuration', ok: true, detail: 'station and 3 modes' },
@@ -81,11 +77,12 @@ export function handleBackup({ m, p, raw, res, user, setupNeeded, setupDone, bod
     };
     json(200, { ok: true, steps, restarting: true });
     // Simulate the restart: drop streams, then refuse connections for a few seconds.
-    setTimeout(() => { restart(); downUntil = Date.now() + 6000; if (setupNeeded) setupDone(); }, 800);
+    setTimeout(() => { restored(); restart(); downUntil = Date.now() + 6000; }, 800);
     return true;
   }
-  if ((mm = /^\/restore\/([A-Za-z0-9]+)$/.exec(p)) && m === 'DELETE') { pending.delete(mm[1]); json(204); return true; }
+  if ((mm = /^\/restore\/([A-Za-z0-9]+)$/.exec(p)) && m === 'DELETE') { if (!user) return err(401, 'authentication required', 'unauthorized'), true; pending.delete(mm[1]); json(204); return true; }
   if (p === '/restore/result' && m === 'GET') {
+    if (!user) return err(401, 'authentication required', 'unauthorized'), true;
     if (!lastResult) return err(404, 'no restore result', 'not_found'), true;
     json(200, lastResult); return true;
   }

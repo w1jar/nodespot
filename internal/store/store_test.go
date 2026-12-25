@@ -773,3 +773,61 @@ func TestAddedModesMigration(t *testing.T) {
 		t.Fatalf("existing node: %q %v", v, err)
 	}
 }
+
+func TestLinuxUsersAndOwnAccount(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.LinuxUser("op")
+	if err != nil || !a.Linux || a.PWHash != "" {
+		t.Fatal(a, err)
+	}
+	if again, err := s.LinuxUser("op"); err != nil || again.ID != a.ID {
+		t.Fatal(again, err)
+	}
+	if _, err := s.LinuxUser("op2"); err != nil {
+		t.Fatal(err)
+	}
+	if own, err := s.HasOwnAccount(); err != nil || own {
+		t.Fatal(own, err)
+	}
+	// both are still there after a restart
+	s.Close()
+	if s, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if n, _ := s.CountUsers(); n != 2 {
+		t.Fatal(n)
+	}
+	if err := s.CreateSession("tok", a.ID, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	// an own account takes over, also with the name of a Linux user
+	b, err := s.CreateUser("op", "hash")
+	if err != nil || b.Linux {
+		t.Fatal(b, err)
+	}
+	if n, _ := s.CountUsers(); n != 1 {
+		t.Fatal(n)
+	}
+	if _, _, err := s.SessionByHash("tok", time.Now()); err != ErrNotFound {
+		t.Fatal("the Linux user is still signed in:", err)
+	}
+	for _, name := range []string{"op", "op2"} {
+		if _, err := s.LinuxUser(name); err != ErrExists {
+			t.Fatal(name, err)
+		}
+	}
+	if err := s.RemoveOwnAccount(); err != nil {
+		t.Fatal(err)
+	}
+	if own, _ := s.HasOwnAccount(); own {
+		t.Fatal("still there")
+	}
+	if _, err := s.LinuxUser("op"); err != nil {
+		t.Fatal(err)
+	}
+}

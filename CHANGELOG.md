@@ -9,6 +9,15 @@ Release notes are taken from the section of the tag being released
 
 - Raspberry Pi Imager: install nodespot from a ready-made SD card image, which updates itself on the first start
 - Installer: on a Raspberry Pi it can prepare the Pi for an MMDVM hat or a SHARI PiHat
+- Sign in with your Linux user name and password on new nodes; nodes that are already set up keep their account
+
+### Changed
+
+- Restoring a backup no longer changes who can sign in
+
+### Removed
+
+- The one-time setup code
 
 ## [1.8.9] - 2026-12-25
 

@@ -25,7 +25,7 @@
 </script>
 <div class="space-y-4">
   <section class="card space-y-3 p-4" aria-label="Backup">
-    <p class="text-sm">Download one file with this node's configuration: the station, the modes, the account, favorites, schedules and the QSO log. Restore it onto a freshly installed node to get the same node back. A restore merges the QSO log in the backup into the log on the node; it never replaces it.</p>
+    <p class="text-sm">Download one file with this node's configuration: the station, the modes, favorites, schedules and the QSO log. Restore it onto a freshly installed node to get the same node back. A restore merges the QSO log in the backup into the log on the node; it never replaces it.</p>
     <p class="text-sm text-muted">Always included: the node configuration, the nodespot database and the QSO log{#if binfo?.sa818}, and the SA818 radio module settings{/if}.</p>
     {#if binfo?.secrets}
       <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={secrets} disabled={bbusy} />Include the mode passwords</label>
@@ -49,7 +49,7 @@
     <div class="border-t border-line pt-3">
       <h3 class="text-sm font-semibold">Restore from a backup</h3>
       {#if restoring}
-        <div class="mt-2"><RestoreFlow mode="admin" oncancel={() => (restoring = false)} /></div>
+        <div class="mt-2"><RestoreFlow oncancel={() => (restoring = false)} /></div>
       {:else}
         <p class="mt-1 text-sm text-muted">Replace this node's configuration with a backup. You will see a preview first.</p>
         <button class="btn mt-2" onclick={() => (restoring = true)}>Restore from a backup…</button>

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strings"
 
 	"github.com/w1jar/nodespot/internal/schedules"
 )
@@ -14,8 +15,7 @@ import (
 func SchemaVersion() int { return len(migrations) }
 
 // Snapshot writes a consistent copy of the database to dst (which must not
-// exist) for a backup. Login sessions are left out: nobody stays logged in
-// after a restore.
+// exist) for a backup. Login sessions are left out.
 func (s *Store) Snapshot(dst string) error {
 	if _, err := s.db.Exec(`VACUUM INTO ?`, dst); err != nil {
 		return fmt.Errorf("store: snapshot: %w", err)
@@ -34,8 +34,7 @@ func (s *Store) Snapshot(dst string) error {
 }
 
 // InspectedUser is an account of a database file. Backups of earlier
-// versions may hold several; a restore keeps only the first one listed (the
-// oldest administrator, see EnforceSingleAccount).
+// versions may hold several. A restore does not use them (MigrateFile).
 type InspectedUser struct{ Username, Role string }
 
 // Inspection is what a backup's database file holds.
@@ -116,7 +115,9 @@ func Inspect(path string) (Inspection, error) {
 // the cancel notice that refers to it (schedules.last_cancel), so a restored
 // database never acts on a window of the backed-up node. schedules.resume_at
 // is kept: it belongs to the global switch, which is restored with it.
-func MigrateFile(path string, audit *Audit) error {
+// With keep, the users and sessions of that store replace those in the file:
+// a restore never changes who can sign in.
+func MigrateFile(path string, audit *Audit, keep *Store) error {
 	s, err := OpenMain(path)
 	if err != nil {
 		return err
@@ -124,6 +125,12 @@ func MigrateFile(path string, audit *Audit) error {
 	if _, err := s.db.Exec(`DELETE FROM settings WHERE k IN (?, ?)`, schedules.KeyState, schedules.KeyLastCancel); err != nil {
 		s.Close()
 		return err
+	}
+	if keep != nil {
+		if err := s.copyAccounts(keep); err != nil {
+			s.Close()
+			return err
+		}
 	}
 	if audit != nil {
 		if err := s.AddAudit(*audit); err != nil {
@@ -136,4 +143,41 @@ func MigrateFile(path string, audit *Audit) error {
 		return err
 	}
 	return s.Close()
+}
+
+// copyAccounts replaces the users and sessions of s with those of from.
+func (s *Store) copyAccounts(from *Store) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := deleteUsers(tx, `1`); err != nil {
+		return err
+	}
+	for _, t := range []string{`users(id,username,pw_hash,role,created)`, `sessions(token_hash,user_id,expires,created,last_seen)`} {
+		name, cols, _ := strings.Cut(strings.TrimSuffix(t, ")"), "(")
+		rows, err := from.db.Query(`SELECT ` + cols + ` FROM ` + name)
+		if err != nil {
+			return err
+		}
+		var all [][]any
+		for rows.Next() {
+			v := make([]any, 5)
+			if err := rows.Scan(&v[0], &v[1], &v[2], &v[3], &v[4]); err != nil {
+				rows.Close()
+				return err
+			}
+			all = append(all, v)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return err
+		}
+		for _, v := range all {
+			if _, err := tx.Exec(`INSERT INTO `+t+` VALUES (?,?,?,?,?)`, v...); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
 }

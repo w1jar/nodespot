@@ -179,16 +179,13 @@ func TestBackupRoundTripDemo(t *testing.T) {
 	}
 	id, _ := out["id"].(string)
 	prev := out["preview"].(map[string]any)
-	for _, k := range []string{"warnings", "users", "checklist", "modes", "missingSecrets"} {
+	for _, k := range []string{"warnings", "checklist", "modes", "missingSecrets"} {
 		if _, ok := prev[k].([]any); !ok {
 			t.Errorf("%s must be an array, got %v", k, prev[k])
 		}
 	}
 	if prev["radio"] == nil || prev["radio"].(map[string]any)["bandwidth"] != "narrow" || prev["radio"].(map[string]any)["rxMHz"] != 146.52 {
 		t.Errorf("radio: %v", prev["radio"])
-	}
-	if len(prev["users"].([]any)) != 1 {
-		t.Errorf("users: %v", prev["users"])
 	}
 	parts := prev["parts"].(map[string]any)
 	if parts["sa818"] != true || parts["node"] != true || parts["secrets"] != true || parts["conf"] != false {
@@ -279,46 +276,16 @@ func TestRestoreResultThirtyMinuteRule(t *testing.T) {
 	}
 }
 
-func TestRestoreSetupCodePath(t *testing.T) {
+func TestRestoreNeedsSession(t *testing.T) {
 	t.Parallel()
-	// a source node makes the backup
 	src := newBk(t, opts{}, "1.0.0", true)
 	arc := src.backupBytes("admin")
-
 	e := newBk(t, opts{noUsers: true}, "1.0.0", true)
-	codeFile, err := e.as.EnsureSetupCode()
-	if err != nil || codeFile == "" {
-		t.Fatalf("setup code: %q %v", codeFile, err)
+	if st, out := e.upload("", map[string]string{"code": "WRONGCODE1"}, arc); st != 401 || code(out) != "unauthorized" {
+		t.Fatalf("%d %v", st, out)
 	}
-	st, out := e.upload("", map[string]string{"code": "WRONGCODE1"}, arc)
-	if st != 403 || code(out) != "bad_setup_code" {
-		t.Fatalf("bad code: %d %v", st, out)
-	}
-	st, out = e.upload("", nil, arc)
-	if st != 403 || code(out) != "bad_setup_code" {
-		t.Fatalf("no code: %d %v", st, out)
-	}
-	// create needs a session even on a fresh node
-	expectErr(t, e.env, "", "POST", "/api/backup", map[string]bool{}, 401, "unauthorized")
-	st, out = e.upload("", map[string]string{"code": codeFile}, arc)
-	if st != 200 {
-		t.Fatalf("upload with code: %d %v", st, out)
-	}
-	id := out["id"].(string)
-	// the code is also needed to apply
-	expectErr(t, e.env, "", "POST", "/api/restore/"+id+"/apply", map[string]any{}, 403, "bad_setup_code")
-	var res struct{ OK bool }
-	if e.do("", "POST", "/api/restore/"+id+"/apply", map[string]any{"code": codeFile}, &res) != 200 || !res.OK {
-		t.Fatalf("apply: %+v", res)
-	}
-	// once a user exists the code path is closed
-	if _, err := e.st.CreateUser("boss", testHash("admin")); err != nil {
-		t.Fatal(err)
-	}
-	st, out = e.upload("", map[string]string{"code": codeFile}, arc)
-	if st != 401 {
-		t.Fatalf("after setup: %d %v", st, out)
-	}
+	expectErr(t, e.env, "", "POST", "/api/restore/abc/apply", map[string]any{}, 401, "unauthorized")
+	expectErr(t, e.env, "", "DELETE", "/api/restore/abc", nil, 401, "unauthorized")
 }
 
 func TestRestoreTooLargeAndTooNew(t *testing.T) {
