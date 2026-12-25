@@ -170,6 +170,7 @@ test('hearText: the label of each state of the Listen button', () => {
   assert.equal(hearText({ noVoc: false, hear: false }), 'Play audio in this browser');
   assert.equal(hearText({ noVoc: false, hear: true }), 'Stop playing audio in this browser');
   assert.equal(hearText({ noVoc: true, hear: false }), NOVOC_TEXT);
+  assert.equal(hearText({ noVoc: true, hear: true }), 'Stop playing audio in this browser'); // it can always be stopped
 });
 
 test('oneListener: another tab starting Listen stops this tab', () => {

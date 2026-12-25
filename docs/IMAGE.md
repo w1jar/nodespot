@@ -61,4 +61,6 @@ If WiFi was not set up in Imager, Raspberry Pi OS keeps WiFi switched off, so th
 
 With the user name and password set in Raspberry Pi Imager, as on every new node ([API.md](API.md), "Setup and session"). The list for Imager says `user_required`, so Imager writes no card without them; with an SSH key they are still needed for the web page and for `sudo`.
 
+`sudo` on the card does not ask for the password: `/etc/sudoers.d/010_nodespot-nopasswd` allows it for the group `sudo`, which the user from Imager is in. Raspberry Pi OS itself asks. Anyone who gets into that user's session or has its SSH key is therefore root; to have `sudo` ask again, delete the file (`sudo rm /etc/sudoers.d/010_nodespot-nopasswd`). The shell installer changes nothing about `sudo`.
+
 A card written another way, without a user, has nobody who can sign in, and the page says so. Write it again with a user.

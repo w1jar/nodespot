@@ -1,6 +1,9 @@
 <script lang="ts">
   import { api, ApiError, MAX_BACKUP_BYTES } from '../lib/api';
   import type { RestorePreview, RestoreResult, RestoreStep } from '../lib/types';
+  import { modeTitle, setUpVoiceless, vocoderBusy } from '../lib/modes';
+  import { toastError } from '../lib/toast.svelte';
+  import { installVocoder, setVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
   import Confirm from './Confirm.svelte';
   import Check from '@lucide/svelte/icons/check';
   import X from '@lucide/svelte/icons/x';
@@ -102,6 +105,22 @@
       try { result = await api.restoreResult(); } catch (x) { if (x instanceof ApiError && x.status !== 0 && x.status < 500) break; await sleep(2000); }
     }
   }
+  // A backup does not hold the software vocoder. Once the restored node runs, name the modes that wait for it.
+  let needVoc = $state<string[]>([]), vocAsked = false;
+  const vocDone = $derived(!!vocoder.status?.installed && vocoder.status.active);
+  $effect(() => { if (stage === 'done') return trackVocoder(); });
+  $effect(() => { if (stage === 'done' && result && !result.health.pending && !vocAsked) { vocAsked = true; void checkVocoder(); } });
+  async function checkVocoder() {
+    for (let i = 0; i < 5; i++) {
+      try {
+        const [node, modes, v] = await Promise.all([api.node(), api.modes(), api.vocoder()]);
+        setVocoder(v);
+        needVoc = setUpVoiceless(node, modes ?? [], v).map((m) => modeTitle(m.name, modes ?? []));
+        return;
+      } catch { await sleep(2000); }
+    }
+  }
+  async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
   const finishSteps = $derived(result?.steps ?? steps);
   const checklist = $derived(result?.checklist ?? preview?.checklist ?? []);
   function goOn() { location.hash = '#/'; location.reload(); }
@@ -230,6 +249,15 @@
             {/each}
           </ul>
         </div>
+      {/if}
+      {#if needVoc.length}
+        <section class="flex flex-wrap items-center gap-2 rounded border {vocDone ? 'border-line' : 'border-warn bg-warn/10'} p-3" aria-label="AMBE vocoder" role="status" data-testid="restore-vocoder">
+          {#if vocDone}<p class="flex items-center gap-1.5"><Check size={14} class="shrink-0 text-ok" aria-hidden="true" />The AMBE vocoder is installed.</p>
+          {:else}
+            <p class="min-w-0 flex-1">{needVoc.join(', ')}: no voice until the software AMBE vocoder is installed. It is not part of a backup.{#if vocoder.status?.supported === false && vocoder.status.reason}{' '}{vocoder.status.reason}{:else if vocoder.status?.job === 'failed'}{' '}The install failed; try again.{/if}</p>
+            {#if vocoder.status?.supported !== false}<button type="button" class="btn btn-primary" disabled={vocoderBusy(vocoder.status)} data-testid="restore-vocoder-install" onclick={installVoc}>{vocoderBusy(vocoder.status) ? 'Installing…' : 'Install'}</button>{/if}
+          {/if}
+        </section>
       {/if}
       {#if checklist.length}
         <div>

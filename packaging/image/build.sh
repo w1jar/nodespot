@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build the nodespot SD card image: the official Raspberry Pi OS Lite (64-bit)
-# image with nodespot installed. Nothing else in it is changed.
+# image with nodespot installed, and sudo without a password.
 #
 #   packaging/image/build.sh [--deb FILE] [--channel stable|beta] OUT_DIR
 #
@@ -146,6 +146,14 @@ write_dropin
 grep -q '^AmbientCapabilities=CAP_NET_BIND_SERVICE$' "$DROPIN" || die "cannot allow port 80"
 install -d -m 0700 "$ROOT/var/lib/nodespot-webport"
 echo ":8080" >"$ROOT/var/lib/nodespot-webport/previous-listen"
+
+# sudo does not ask for the password (Raspberry Pi OS itself does): the image
+# is for a node that one person runs. The shell installer changes nothing
+# about sudo on a computer that is already in use.
+SUDOERS=$ROOT/etc/sudoers.d/010_nodespot-nopasswd
+echo '%sudo ALL=(ALL:ALL) NOPASSWD: ALL' >"$SUDOERS"
+chmod 0440 "$SUDOERS"
+in_image chroot "$ROOT" visudo -cq || die "the sudo rule is not valid"
 
 # --- mark the image ---------------------------------------------------------
 install -d -m 0755 "$ROOT/var/lib/nodespot-firstrun"

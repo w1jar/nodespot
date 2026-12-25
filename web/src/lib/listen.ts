@@ -208,11 +208,11 @@ export class ListenStats {
 
 /** What the Listen button reads: the label and title for the state it is in. */
 export function hearText(f: { noVoc: boolean; hear: boolean }): string {
-  if (f.noVoc) return NOVOC_TEXT;
+  if (f.noVoc && !f.hear) return NOVOC_TEXT;
   return f.hear ? 'Stop playing audio in this browser' : 'Play audio in this browser';
 }
 
-/** Digital voice cannot be played on a DMR, YSF or NXDN hat without the software vocoder; the Listen button stays and says so. */
+/** Digital voice cannot be played without the software vocoder (listenNoVocoder); the Listen button stays and says so. */
 export const NOVOC_TEXT = "Digital voice can't be played without the vocoder";
 
 /**

@@ -7,7 +7,8 @@ type Ctx = {
 /** The modes whose network carries AMBE voice. */
 export const AMBE_MODES = ['bm', 'dmr', 'tgif', 'beacon', 'ysf', 'nxdn'];
 
-let installed = false;
+// MOCK_NOVOC=1: it is not installed.
+let installed = !process.env.MOCK_NOVOC;
 let job: '' | 'running' | 'done' = '';
 let doneAt = 0;
 let startedAt = '';

@@ -10,6 +10,8 @@ Release notes are taken from the section of the tag being released
 - Raspberry Pi Imager: install nodespot from a ready-made SD card image, which updates itself on the first start
 - Installer: on a Raspberry Pi it can prepare the Pi for an MMDVM hat or a SHARI PiHat
 - Sign in with your Linux user name and password on new nodes; nodes that are already set up keep their account
+- A warning, with an Install button, when a digital mode has no voice because the AMBE vocoder is not installed, also after a restore
+- SD card image: `sudo` does not ask for a password
 
 ### Changed
 

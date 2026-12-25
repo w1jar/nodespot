@@ -286,6 +286,24 @@ export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?
   return !!m?.needsAmbe && !!v && !(v.installed && v.active);
 }
 
+/** The running modes (one, or one per timeslot in Split) that have no voice because the AMBE vocoder is not running (needsVocoder). */
+export function voicelessModes(node: Pick<NodeJSON, 'active' | 'slots' | 'vocoder'> & { radio: { preset?: string } } | null | undefined, modes: ModeInfo[], v: Vocoder | null): ModeInfo[] {
+  if (!node) return [];
+  const names = new Set([...(node.slots ?? []).map((s) => s.active), node.active]);
+  return modes.filter((m) => names.has(m.name) && needsVocoder(m, v, node.radio.preset, node.vocoder));
+}
+
+/** The modes that are set up and need the vocoder this node does not run: what a restore onto a new card leaves to install. */
+export const setUpVoiceless = (node: Pick<NodeJSON, 'vocoder'> & { radio: { preset?: string } }, modes: ModeInfo[], v: Vocoder | null): ModeInfo[] =>
+  modes.filter((m) => m.configured && needsVocoder(m, v, node.radio.preset, node.vocoder));
+
+/** What the Dashboard says about voicelessModes. On an MMDVM hat the vocoder only carries the voice between the radio and the mode. */
+export function noVoiceText(l: ModeInfo[], v: Vocoder | null, preset?: string): string {
+  const who = l.map((m) => modeTitle(m.name, l)).join(' and ');
+  const why = v?.installed ? 'is not running' : 'is not installed';
+  return `${isMMDVM(preset) ? `No voice between your radio and ${who}` : `No voice on ${who}`}: the AMBE vocoder ${why}.${v && !v.supported && v.reason ? ` ${v.reason}` : ''}`;
+}
+
 /** The mode the MMDVM hat runs: "dmr" (also when unset), "dstar", "ysf", "nxdn" or "p25". */
 export type HatMode = 'dmr' | 'dstar' | 'ysf' | 'nxdn' | 'p25';
 const hatOf = (hat?: string): HatMode => (hat === 'dstar' || hat === 'ysf' || hat === 'nxdn' || hat === 'p25' ? hat : 'dmr');

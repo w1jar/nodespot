@@ -40,7 +40,7 @@
   import StaticsTitle from './StaticsTitle.svelte';
   import { listen, pttArmed, toggleListen } from '../lib/listen.svelte';
   import { hearText, novocPopover } from '../lib/listen';
-  import { installVocoder, vocoder } from '../lib/vocoder.svelte';
+  import { installVocoder, listenNoVocoder, vocoder } from '../lib/vocoder.svelte';
   import { loadHttps, mic, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
   import { MIC_HREF } from '../lib/tuning';
   import { rfPct } from '../lib/mmdvm';
@@ -65,8 +65,8 @@
   const split = $derived(isSplit(node));
   const FAV_CAP = 8;
   // Hear in browser: the control in the talker row. One tile at a time.
-  // On a DMR, YSF or NXDN hat without the software vocoder digital voice cannot be played; the control stays and explains it (same install action as the vocoder banner).
-  const noVoc = $derived(!!node?.radio.vocoderMissing);
+  // Without the software vocoder digital voice cannot be played; the control stays and explains it (same install action as the vocoder banner).
+  const noVoc = $derived(listenNoVocoder());
   const pop = $derived(novocPopover(node?.vocoder, vocoder.status?.supported !== false));
   let warnOpen = $state(false);
   let pastCall = $state(''), pastOpen = $state(false); // the call whose past QSOs the dialog lists
@@ -94,7 +94,7 @@
     if (e.type !== 'keydown' || e.repeat || keyIgnored(e.target as HTMLElement | null, !!document.querySelector('dialog[open]'), e)) return;
     const slot = listenKeyTarget(e, models.map((m) => m.slot));
     const m = models.find((x) => x.slot === slot);
-    if (!m || m.idle || noVoc) return;
+    if (!m || m.idle || (noVoc && listen.slot !== slot)) return;
     e.preventDefault();
     toggleListen(slot);
   }
@@ -311,8 +311,8 @@
       <div class="mt-2 flex min-h-[4.25rem] items-center gap-2 max-sm:flex-wrap max-sm:py-2 rounded-md {hidden ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : tone === 'nolink' ? 'bg-warn/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={hidden ? 'true' : undefined} inert={hidden}>
         <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-hear-wrap">
           <button type="button" class="relative grid size-11 shrink-0 place-items-center rounded transition-colors hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {hear ? 'text-accent' : 'text-fg'}"
-            aria-pressed={hear} aria-label={hearLabel} title={hearLabel} data-testid="slot-hear" data-status={noVoc ? 'novocoder' : hear ? listen.status : 'off'}
-            onclick={(e) => { if (noVoc) warnOpen = !warnOpen; else { toggleListen(c.slot); releaseAfterPointer(e); } }}>
+            aria-pressed={hear} aria-label={hearLabel} title={hearLabel} data-testid="slot-hear" data-status={hear ? listen.status : noVoc ? 'novocoder' : 'off'}
+            onclick={(e) => { if (noVoc && !hear) warnOpen = !warnOpen; else { toggleListen(c.slot); releaseAfterPointer(e); } }}>
             {#if hear}
               <svg aria-hidden="true" class="listen-on" class:pulse={listen.status === 'connecting'} xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path class="arc1" d="M16 9a5 5 0 0 1 0 6" /><path class="arc2" d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg>
               <span class="absolute inset-x-[7px] bottom-0 flex h-[9px] items-center justify-center" aria-hidden="true"><span class="h-[3px] w-full overflow-hidden rounded-full bg-accent/25"><span class="block h-full rounded-full bg-accent" style="width: {Math.round(listen.level * 100)}%"></span></span></span>
@@ -322,7 +322,7 @@
               <VolumeX size={22} aria-hidden="true" /><span class="absolute inset-x-[7px] bottom-0 flex h-[9px] items-center justify-center text-[8px] font-semibold uppercase leading-none tracking-wider text-muted translate-x-[6px]" aria-hidden="true" data-testid="slot-hear-hint">{#if !coarse}{models.length > 1 ? c.slot : 1}{/if}</span>
             {/if}
           </button>
-          {#if noVoc && warnOpen}
+          {#if noVoc && !hear && warnOpen}
             <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-sm shadow-lg" role="group" aria-label="Digital voice needs the vocoder" data-testid="slot-hear-novoc">
               <p>{pop.text}</p>
               {#if pop.install}
