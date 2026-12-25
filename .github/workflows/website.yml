@@ -1,0 +1,41 @@
+name: Website
+
+# Copy website/ to https://w1jar.github.io/nodespot/, the root of the gh-pages
+# branch, next to the apt repository. It needs no release: a merge into main that
+# changes website/ is enough.
+#
+# It also runs after Release and Promote. The publish script of older versions
+# (release/1.7) still writes its own index.html, and this puts the site back.
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', '.github/workflows/website.yml']
+  workflow_run:
+    workflows: [Release, Promote]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the push to the gh-pages branch
+    concurrency:
+      group: publish-apt # one writer of gh-pages at a time
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main # always the site of main, whatever started the run
+          path: code
+      - name: Check out the apt repository (gh-pages branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: code/packaging/apt-checkout.sh apt-repo
+      - name: Copy the site
+        run: code/packaging/website-sync.sh code/website apt-repo
+      - name: Commit and push
+        run: code/packaging/apt-push.sh apt-repo "website"
