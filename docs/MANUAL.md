@@ -669,7 +669,7 @@ No screenshots were added for this section yet.
 - **RF power (%):** default 100. For the first test, set a low value such as 5.
 - **Receive offset (Hz):** trims the frequency error between the hat and your radio. A radio can be off by another amount in each mode, so each hat mode has its own, next to **Hat mode**: **DMR receive offset (Hz)**, **YSF receive offset (Hz)** and so on. Empty is 0. The receive tuner finds it (see [Calibration](#calibration) below). It does not change the transmit frequency: the hat transmits exactly on the **Transmit frequency**.
 
-> **Updating from 1.7.** The **Receive offset** you had is now the **DMR receive offset**. YSF, NXDN and P25 start at 0, so run the receive tuner in each one you use. The **Transmit offset** is gone: if you had set one, the hat's transmit frequency moves by that amount.
+> **Updating from 1.7.** The **Receive offset** you had is now the receive offset of every hat mode. If a YSF, NXDN or P25 radio is not heard well, run the receive tuner in that mode. The **Transmit offset** is gone: if you had set one, the hat's transmit frequency moves by that amount.
 
 In the codeplug of your DMR radio, create a hotspot channel with the hat's frequency, the same color code and the slot above. Add a receive group list with the talkgroups you use, and talkgroup 9990 (BrandMeister's echo test) for a first test on the network. To test the node alone, use the node's own Parrot mode (code 9999): it plays you back on any talkgroup.
 

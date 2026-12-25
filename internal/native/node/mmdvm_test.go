@@ -460,29 +460,32 @@ func TestMMDVMHatRXOffsets(t *testing.T) {
 	}
 }
 
-// The one receive offset older versions had for every mode was measured in
-// DMR: it becomes DMR's, unless DMR has its own, and is not written again.
+// The one receive offset older versions had for every mode goes to each mode
+// that has none of its own, and is not written again.
 func TestMMDVMOldRXOffset(t *testing.T) {
 	for _, c := range []struct {
 		in   string
-		dmr  int
-		has  bool
-		nxdn int
+		want [4]int // dmr, ysf, nxdn, p25
+		set  bool   // every mode has its own afterwards
 	}{
-		{`{"rxOffsetHz":150}`, 150, true, 0},
-		{`{"rxOffsetHz":150,"dmrRxOffsetHz":-20}`, -20, true, 0},
-		{`{"rxOffsetHz":150,"dmrRxOffsetHz":0}`, 0, true, 0},
-		{`{"rxOffsetHz":150,"nxdnRxOffsetHz":500}`, 150, true, 500},
-		{`{"rxOffsetHz":0}`, 0, false, 0},
-		{`{}`, 0, false, 0},
+		{`{"rxOffsetHz":150}`, [4]int{150, 150, 150, 150}, true},
+		{`{"rxOffsetHz":-150,"dmrRxOffsetHz":-20}`, [4]int{-20, -150, -150, -150}, true},
+		{`{"rxOffsetHz":150,"dmrRxOffsetHz":0}`, [4]int{0, 150, 150, 150}, true},
+		{`{"rxOffsetHz":150,"nxdnRxOffsetHz":500,"p25RxOffsetHz":0}`, [4]int{150, 150, 500, 0}, true},
+		{`{"rxOffsetHz":0}`, [4]int{}, false},
+		{`{"dmrRxOffsetHz":150}`, [4]int{150, 0, 0, 0}, false}, // saved by 1.8: the other modes stay at 0
+		{`{}`, [4]int{}, false},
 	} {
 		var m MMDVMConfig
 		if err := json.Unmarshal([]byte(c.in), &m); err != nil {
 			t.Fatal(err)
 		}
 		r := m.Resolved()
-		if r.DMRRXOffsetHz != c.dmr || (m.DMRRXOffsetHz != nil) != c.has || r.NXDNRXOffsetHz != c.nxdn || r.YSFRXOffsetHz != 0 || r.P25RXOffsetHz != 0 {
-			t.Errorf("%s: %+v", c.in, r)
+		if got := [4]int{r.DMRRXOffsetHz, r.YSFRXOffsetHz, r.NXDNRXOffsetHz, r.P25RXOffsetHz}; got != c.want {
+			t.Errorf("%s: offsets %v, want %v", c.in, got, c.want)
+		}
+		if set := m.DMRRXOffsetHz != nil && m.YSFRXOffsetHz != nil && m.NXDNRXOffsetHz != nil && m.P25RXOffsetHz != nil; set != c.set {
+			t.Errorf("%s: all set %v, want %v", c.in, set, c.set)
 		}
 		b, err := json.Marshal(m)
 		if err != nil || strings.Contains(string(b), `"rxOffsetHz"`) {
@@ -491,6 +494,24 @@ func TestMMDVMOldRXOffset(t *testing.T) {
 		var again MMDVMConfig
 		if err := json.Unmarshal(b, &again); err != nil || !reflect.DeepEqual(again, m) {
 			t.Errorf("%s: read back %+v, %v", c.in, again, err)
+		}
+	}
+	// Measuring one mode afterwards leaves the others, and transmit, alone.
+	var m MMDVMConfig
+	if err := json.Unmarshal([]byte(`{"rxFreqHz":438800000,"rxOffsetHz":150}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	if old, err := m.SetRXOffset(HatP25, 500); err != nil || old != 150 {
+		t.Errorf("SetRXOffset: old %d, %v", old, err)
+	}
+	for _, hat := range HatModes {
+		m.HatMode = hat
+		want := uint32(438800150)
+		if hat == HatP25 {
+			want = 438800500
+		}
+		if rx, tx, ok := m.Resolved().ModemFreq(); rx != want || tx != 438800000 || !ok {
+			t.Errorf("%s: ModemFreq = %d, %d, %v; want %d, 438800000", hat, rx, tx, ok, want)
 		}
 	}
 }

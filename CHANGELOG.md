@@ -11,6 +11,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 
+- MMDVM hat: when you update from 1.7, your receive offset is used for every hat mode, not only DMR
 - Nextion pages: DMR has separate TS1 and TS2 sections on a duplex hat, and no TS1 on a simplex hat
 - Nextion: the talk group name box works on every mode and shows your favorite's name first
 
