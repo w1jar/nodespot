@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>nodespot: multi-mode hotspot</title>
-<meta name="description" content="Use almost any digital radio, or analog FM, to talk on DMR, YSF, P25, NXDN, M17, AllStarLink and EchoLink. One dashboard, on a Raspberry Pi or a PC.">
+<meta name="description" content="Use almost any digital radio, or analog FM, to talk on DMR, YSF, P25, NXDN, M17, AllStarLink and EchoLink. One dashboard, on a Raspberry Pi or a PC. Free and open source.">
 <meta name="theme-color" content="#090d13">
 <meta property="og:type" content="website">
 <meta property="og:title" content="nodespot: multi-mode hotspot">
-<meta property="og:description" content="Use almost any digital radio, or analog FM, to talk on DMR, YSF, P25, NXDN, M17, AllStarLink and EchoLink. One dashboard, on a Raspberry Pi or a PC.">
+<meta property="og:description" content="Use almost any digital radio, or analog FM, to talk on DMR, YSF, P25, NXDN, M17, AllStarLink and EchoLink. One dashboard, on a Raspberry Pi or a PC. Free and open source.">
 <meta property="og:url" content="https://w1jar.github.io/nodespot/">
 <meta property="og:image" content="https://w1jar.github.io/nodespot/img/social.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -80,7 +80,10 @@ nav a:hover { color: var(--fg); }
 .strike { left: -4%; top: 34%; width: 108%; height: 42%; stroke-width: 5; }
 .strike path { vector-effect: non-scaling-stroke; }
 .pen { left: 50%; bottom: 90%; width: 1.9em; transform: translateX(-50%) rotate(-5deg); stroke-width: 8.5; }
-.hero .lead { margin: 20px auto 30px; }
+.free { margin-top: 22px; font-size: clamp(1.15rem, 2vw, 1.45rem); font-weight: 700; letter-spacing: -.01em; }
+.hero .lead { margin: 10px auto 30px; }
+.src svg { margin-right: 9px; }
+.start .open { margin-top: 14px; }
 .hero .actions { justify-content: center; }
 .waves { position: absolute; left: 50%; top: 0; width: 1500px; transform: translateX(-50%); z-index: -1; color: var(--accent); opacity: .13; pointer-events: none; }
 .shot { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shot-shadow); background: var(--bg); }
@@ -220,6 +223,7 @@ nav a { white-space: nowrap; }
       <a href="#dual-slot">Dual Slot</a>
       <a href="#hardware">Hardware</a>
       <a href="#install">Install</a>
+      <a href="https://github.com/w1jar/nodespot">GitHub</a>
     </nav>
     <button type="button" id="theme" aria-label="Switch to the light theme">
       <svg class="moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
@@ -233,9 +237,11 @@ nav a { white-space: nowrap; }
     <svg class="waves" viewBox="0 0 1500 760" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="750" cy="470" r="250"/><circle cx="750" cy="470" r="360"/><circle cx="750" cy="470" r="480"/><circle cx="750" cy="470" r="610"/><circle cx="750" cy="470" r="745"/></svg>
     <div class="wrap">
       <h1 aria-label="nodespot, a multi-mode hotspot"><span class="nb">Multi-mode</span> <span class="nb"><span class="hot">hot<svg class="strike" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M2 25C30 20 66 17 98 12M4 31C36 25 62 24 95 19"/></svg><svg class="pen" viewBox="0 0 150 66" aria-hidden="true"><path d="M8 30C10 40 9 50 8 58C10 42 18 29 27 29C36 29 35 45 35 58M62 30C48 28 44 56 57 58C70 59 74 33 60 30M102 32C88 26 80 56 92 58C101 58 105 42 107 5C105 30 104 48 109 58M120 45C130 45 140 40 136 32C131 25 118 34 119 47C120 60 133 60 142 53"/></svg></span>spot</span></h1>
+      <p class="free">Free and open source</p>
       <p class="lead">Use almost any digital radio, or analog FM, to talk on DMR, YSF, P25, NXDN, M17, AllStarLink and EchoLink. One dashboard, on a Raspberry Pi or a PC.</p>
       <div class="actions">
         <a class="btn primary" href="#install">Install</a>
+        <a class="btn src" href="https://github.com/w1jar/nodespot"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Source on GitHub</a>
         <a class="btn" href="https://github.com/w1jar/nodespot/blob/main/docs/MANUAL.md">Manual</a>
       </div>
       <div class="either">
@@ -426,6 +432,7 @@ nav a { white-space: nowrap; }
   <div class="start" id="install">
     <div class="wrap">
       <h2>Install nodespot</h2>
+      <p class="lead open">nodespot is free software under the GPL-3.0. The <a href="https://github.com/w1jar/nodespot">source</a>, the <a href="https://github.com/w1jar/nodespot/blob/main/packaging/install.sh">install script</a> and the <a href="https://github.com/w1jar/nodespot/issues">issue list</a> are all on GitHub.</p>
       <ol class="steps">
         <li><h3>Flash Raspberry Pi OS Lite</h3><p>64-bit, with SSH on. On a PC, install Debian 12 or 13.</p></li>
         <li><h3>Run the installer</h3><p>Paste the command below over SSH. It adds the signed apt repository and installs the package.</p></li>
@@ -474,7 +481,7 @@ sudo apt update &amp;&amp; sudo apt install nodespot</code><button class="btn co
           <p>Signing key: <code>CA81DA7CEA379617CD0B8DEF32F7D07C73433182</code> (<a href="nodespot-archive-keyring.asc">download</a>)</p>
         </details>
       </div>
-      <p class="muted">Open source, GPL-3.0.<span id="release" hidden> Stable: <a href="https://github.com/w1jar/nodespot/releases/latest"></a>.</span><span id="beta" hidden> Beta: <a href="https://github.com/w1jar/nodespot/releases"></a>.</span></p>
+      <p class="muted"><span id="release" hidden>Stable: <a href="https://github.com/w1jar/nodespot/releases/latest"></a>.</span><span id="beta" hidden> Beta: <a href="https://github.com/w1jar/nodespot/releases"></a>.</span></p>
     </div>
   </div>
 </main>
