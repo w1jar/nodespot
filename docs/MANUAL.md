@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.7.28
+For nodespot 1.7.29
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -740,13 +740,29 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
 
 **Nextion pages.** The **Nextion pages** card, under the display card, picks the layout and says which page of it each mode's calls go to and which text box gets each field of the call.
 
-- **Layout** at the top of the card: the one you flashed, by its Pi-Star name. **G4KLX** is the standard layout. **ON7LDS L2** also shows the caller's name. **ON7LDS L3** is for DIY screens: the caller's details and the status numbers their scripts use. **ON7LDS L3 HS** is L3 at 115200 baud. **N5NZZ** is an L3 screen with its own boxes (on DMR the caller in `t2`, the country code in `t202`, and no TS1 boxes).
+- **Layout** at the top of the card: the one you flashed, by its Pi-Star name. **G4KLX** is the standard layout. **ON7LDS L2** also shows the caller's name. **ON7LDS L3** is for DIY screens: the caller's details and the status numbers their scripts use. **ON7LDS L3 HS** is L3 at 115200 baud. **N5NZZ** is an L3 screen with its own boxes (on DMR the caller in `t2`, or `t0` on TS1, and no box for the callsign alone).
 - The boxes below default to the chosen layout's. Picking another layout puts its defaults in; nothing is saved until you press **Save**, which saves the layout and the boxes together. You only change boxes for a layout of your own or one that differs from the stock ones.
 
 ![The Nextion pages card, DMR](images/manual/nextion-pages.png)
 
 - The row of buttons picks the mode: D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and **Other modes** (the echo test and anything else). A dot marks a mode changed from the defaults, and a red button a mode with a problem.
-- For the mode, set the **page** and the box of each field, in groups: **Caller** (the caller line such as "N N0CALL", the callsign, the name, the first name), **Address** (the address on one line, or the city, state, country and its three letter code apart) and **Call** (the destination, the talkgroup's name, the mode's name and the talker alias, "N N0CALL Pat"). DMR also has the boxes of TS1, a duplex hat's other timeslot.
+- For the mode, set the **page** and the box of each field, in groups: **Caller** (the caller line such as "N N0CALL", the callsign, the name, the first name), **Address** (the address on one line, or the city, state, country and its three letter code apart) and **Call** (the destination, the talk group name, the mode's name and the talker alias, "N N0CALL Pat").
+- The **destination** is always the talkgroup, reflector or node itself, such as `TG91` or `M17-XXX C`. The **talk group name** is its name, on any mode: your favorite's name if it is a favorite, otherwise the one in the downloaded lists. Only the DMR page of the L3 and N5NZZ layouts has a box for it by default.
+- DMR also has the boxes of **TS1**, a duplex hat's other timeslot: one for each field except the mode's name. The L3 and N5NZZ layouts fill them in:
+
+  | Field | TS2 | TS1 |
+  | --- | --- | --- |
+  | Caller line | `t2` | `t0` |
+  | First name | `t14` | `t19` |
+  | City | `t15` | `t20` |
+  | State | `t16` | `t21` |
+  | Country | `t17` | `t22` |
+  | Country code | `t202` | `t200` |
+  | Destination | `t3` | `t1` |
+  | Talk group name | `t11` | `t10` |
+  | Talker alias | `t9` | `t8` |
+
+  A TS1 callsign, name, address, city, state, country, country code or talk group name box left empty uses the TS2 box, and with no TS1 caller line box a TS1 call uses the TS2 boxes for everything. If you changed the DMR boxes before, press **Reset** on DMR to get these.
 - Leave a box empty when the page has none; only the page and the caller line box are required. A layout without the `M17`, `ASL` and `ECL` pages can send those modes to another page, such as `YSF`.
 - Each mode has its own **Reset**, and **Reset to defaults** resets them all. Press **Save**; the change applies at once. A box name the screen cannot take, or one box used for two fields, is refused with the reason.
 
