@@ -74,13 +74,9 @@ nav a:hover { color: var(--fg); }
 
 .hero { position: relative; overflow-x: clip; padding: clamp(48px, 7vw, 88px) 0 0; text-align: center; }
 /* The headline's joke: "hot" struck out and "node" written over it by hand.
-   The text is really "node", invisible and about as wide as the generated
-   "hot" on top of it, so the headline copies as "Multi-mode nodespot". */
+   Copying it gives "nodespot": see the copy handler in the script. */
 .hero h1 { font-size: clamp(2.2rem, 6.4vw, 4.6rem); padding-top: .8em; }
 .hot { position: relative; display: inline-block; margin-left: .06em; color: var(--muted); font-weight: 600; }
-.hot::before { content: "hot"; position: absolute; left: 0; pointer-events: none; }
-.hot .node { font-size: .66em; color: transparent; }
-.hot .node::selection { color: transparent; background: Highlight; }
 .hot svg { position: absolute; fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; overflow: visible; pointer-events: none; }
 .strike { left: -4%; top: 34%; width: 108%; height: 42%; stroke-width: 5; }
 .strike path { vector-effect: non-scaling-stroke; }
@@ -240,7 +236,7 @@ nav a { white-space: nowrap; }
   <div class="hero">
     <svg class="waves" viewBox="0 0 1500 760" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="750" cy="470" r="250"/><circle cx="750" cy="470" r="360"/><circle cx="750" cy="470" r="480"/><circle cx="750" cy="470" r="610"/><circle cx="750" cy="470" r="745"/></svg>
     <div class="wrap">
-      <h1 aria-label="nodespot, a multi-mode hotspot"><span class="nb">Multi-mode</span> <span class="nb"><span class="hot"><svg class="strike" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M2 25C30 20 66 17 98 12M4 31C36 25 62 24 95 19"/></svg><svg class="pen" viewBox="0 0 150 66" aria-hidden="true"><path d="M8 30C10 40 9 50 8 58C10 42 18 29 27 29C36 29 35 45 35 58M62 30C48 28 44 56 57 58C70 59 74 33 60 30M102 32C88 26 80 56 92 58C101 58 105 42 107 5C105 30 104 48 109 58M120 45C130 45 140 40 136 32C131 25 118 34 119 47C120 60 133 60 142 53"/></svg><span class="node">node</span></span>spot</span></h1>
+      <h1 aria-label="nodespot, a multi-mode hotspot"><span class="nb">Multi-mode</span> <span class="nb"><span class="hot"><svg class="strike" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M2 25C30 20 66 17 98 12M4 31C36 25 62 24 95 19"/></svg><svg class="pen" viewBox="0 0 150 66" aria-hidden="true"><path d="M8 30C10 40 9 50 8 58C10 42 18 29 27 29C36 29 35 45 35 58M62 30C48 28 44 56 57 58C70 59 74 33 60 30M102 32C88 26 80 56 92 58C101 58 105 42 107 5C105 30 104 48 109 58M120 45C130 45 140 40 136 32C131 25 118 34 119 47C120 60 133 60 142 53"/></svg>hot</span>spot</span></h1>
       <p class="free"><a href="https://github.com/w1jar/nodespot">Free and open source</a></p>
       <p class="lead">Use almost any digital radio, or analog FM, to talk on DMR, YSF, P25, NXDN, M17, AllStarLink and EchoLink. One dashboard, on a Raspberry Pi or a PC.</p>
       <div class="actions">
@@ -513,6 +509,22 @@ sudo apt update &amp;&amp; sudo apt install nodespot</code><button class="btn co
     label();
   });
   label();
+
+  // The headline shows "hot" struck out and "node" written over it, so a copy of it says "nodespot". Nothing before
+  // the headline has "hot" in its text, so the first one is the headline's.
+  document.addEventListener('copy', e => {
+    const sel = getSelection(), text = sel.toString();
+    if (!sel.rangeCount || !sel.getRangeAt(0).intersectsNode(document.querySelector('.hot'))) return;
+    const box = document.createElement('div');
+    box.append(sel.getRangeAt(0).cloneContents());
+    for (const x of box.querySelectorAll('svg, script, style')) x.remove();
+    const hot = box.querySelector('.hot') || box;
+    if (hot.textContent !== 'hot') return; // only a part of it
+    hot.textContent = 'node';
+    e.clipboardData.setData('text/plain', text.replace('hot', 'node'));
+    e.clipboardData.setData('text/html', box.innerHTML);
+    e.preventDefault();
+  });
 
   // The copy buttons of the install commands. Without clipboard access the command is selected instead.
   for (const b of document.querySelectorAll('.copy')) {
