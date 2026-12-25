@@ -3,6 +3,24 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.9] - 2026-12-25
+
+**Updating from 1.7 with an MMDVM hat:** the transmit offset is no longer used. If you had set one, your hat's transmit frequency moves by that amount: it now transmits exactly on the transmit frequency.
+
+### Added
+
+- Nextion: a full set of TS1 boxes for DMR on a duplex hat, filled in by default on the L3, L3 HS and N5NZZ layouts
+
+### Changed
+
+- MMDVM hat: when you update from 1.7, your receive offset is used for every hat mode, not only DMR
+- Nextion pages: DMR has separate TS1 and TS2 sections on a duplex hat, and no TS1 on a simplex hat
+- Nextion: the talk group name box works on every mode and shows your favorite's name first
+
+### Fixed
+
+- Nextion: the destination box always shows the reflector or talk group itself, not a name (M17, P25, YSF)
+
 ## [1.8.8] - 2026-12-24
 
 ### Added

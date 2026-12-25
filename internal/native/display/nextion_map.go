@@ -54,7 +54,8 @@ type NextionPage struct {
 	Country     string `json:"country,omitempty"`
 	CountryCode string `json:"countryCode,omitempty"`
 	// Dest is the box for the destination: the talk group (DMR's on TS2),
-	// the node, the reflector. TGName is the box for the talk group's name.
+	// the node, the reflector. TGName is the box for its name: the owner's
+	// favorite's, or the talkgroup or host lists'.
 	Dest   string `json:"dest,omitempty"`
 	TGName string `json:"tgName,omitempty"`
 	// Mode is the box for the mode's name ("EchoLink" on a shared page).
@@ -62,12 +63,44 @@ type NextionPage struct {
 	// Alias is the box for the talker alias, "R N0CALL Pat": DMR's on TS2,
 	// and any other mode's page that has one (none by default).
 	Alias string `json:"alias,omitempty"`
-	// Caller1, First1, Dest1 and Alias1 are DMR's boxes for TS1. With no
-	// Caller1 a TS1 call takes the TS2 boxes.
-	Caller1 string `json:"caller1,omitempty"`
-	First1  string `json:"first1,omitempty"`
-	Dest1   string `json:"dest1,omitempty"`
-	Alias1  string `json:"alias1,omitempty"`
+	// The fields ending in 1 are DMR's boxes for TS1. With no Caller1 a TS1
+	// call takes the TS2 boxes. With it, a TS1 call has only the TS1 boxes
+	// for the first name, destination and alias; any other TS1 field left
+	// empty shares the TS2 box (rows saved before those fields existed have
+	// one set of boxes for both slots). See slot.
+	Caller1      string `json:"caller1,omitempty"`
+	Callsign1    string `json:"callsign1,omitempty"`
+	Name1        string `json:"name1,omitempty"`
+	First1       string `json:"first1,omitempty"`
+	Place1       string `json:"place1,omitempty"`
+	City1        string `json:"city1,omitempty"`
+	State1       string `json:"state1,omitempty"`
+	Country1     string `json:"country1,omitempty"`
+	CountryCode1 string `json:"countryCode1,omitempty"`
+	Dest1        string `json:"dest1,omitempty"`
+	TGName1      string `json:"tgName1,omitempty"`
+	Alias1       string `json:"alias1,omitempty"`
+}
+
+// slot is the row with the boxes a call on timeslot n takes in the fields
+// without a number.
+func (p NextionPage) slot(n int) NextionPage {
+	if n != 1 {
+		return p
+	}
+	p.Caller, p.First, p.Dest, p.Alias = p.Caller1, p.First1, p.Dest1, p.Alias1
+	for _, f := range []struct {
+		box *string
+		ts1 string
+	}{
+		{&p.Callsign, p.Callsign1}, {&p.Name, p.Name1}, {&p.Place, p.Place1}, {&p.City, p.City1}, {&p.State, p.State1},
+		{&p.Country, p.Country1}, {&p.CountryCode, p.CountryCode1}, {&p.TGName, p.TGName1},
+	} {
+		if f.ts1 != "" {
+			*f.box = f.ts1
+		}
+	}
+	return p
 }
 
 // DefaultNextionPages is the map of the MMDVMHost layouts, and the M17, ASL
@@ -88,11 +121,12 @@ var DefaultNextionPages = map[string]NextionPage{
 
 // DefaultNextionPagesFor is the default map of layout. The L2 layout has
 // DMR boxes for the talker alias (t9, t8 on TS1); the L3 layouts also have
-// DMR boxes for the caller's details (t13 callsign, t14 first name, t19 on
-// TS1, t15 city, t16 state, t17 country, t202 the country's code, t11 the
-// talk group's name) and NXDN boxes for the callsign (t18) and name (t19).
-// N5NZZ's layout has the L3 boxes but no callsign box (t2, the caller line,
-// shows it) and no TS1 boxes, so a TS1 call takes the TS2 boxes; its D-Star,
+// DMR boxes for the caller's details, on TS2 and TS1: first name t14 and t19,
+// city t15 and t20, state t16 and t21, country t17 and t22, the country's
+// code t202 and t200, the talk group's name t11 and t10; the callsign has t13
+// for both. They have NXDN boxes for the callsign (t18) and name (t19).
+// N5NZZ's layout has the L3 boxes but no callsign box (the caller lines, t2
+// and t0, show it); its D-Star,
 // YSF, P25, NXDN and M17 pages all have the same boxes: t0 the caller, t1
 // the destination, t2 the first name, t3 city, t4 state, t5 country.
 func DefaultNextionPagesFor(layout string) map[string]NextionPage {
@@ -108,13 +142,13 @@ func DefaultNextionPagesFor(layout string) map[string]NextionPage {
 	if IsL3(layout) {
 		dmr.Callsign, dmr.First, dmr.First1 = "t13", "t14", "t19"
 		dmr.City, dmr.State, dmr.Country, dmr.CountryCode, dmr.TGName = "t15", "t16", "t17", "t202", "t11"
+		dmr.City1, dmr.State1, dmr.Country1, dmr.CountryCode1, dmr.TGName1 = "t20", "t21", "t22", "t200", "t10"
 		nxdn := out[NxNXDN]
 		nxdn.Callsign, nxdn.Name = "t18", "t19"
 		out[NxNXDN] = nxdn
 	}
 	if layout == LayoutN5NZZ {
 		dmr.Callsign = ""
-		dmr.Caller1, dmr.First1, dmr.Dest1, dmr.Alias1 = "", "", "", ""
 		for _, k := range []string{NxDStar, NxYSF, NxP25, NxNXDN, NxM17} {
 			out[k] = NextionPage{Page: out[k].Page, Caller: "t0", Dest: "t1", First: "t2", City: "t3", State: "t4", Country: "t5"}
 		}
@@ -127,6 +161,9 @@ func DefaultNextionPagesFor(layout string) map[string]NextionPage {
 // messages and its box.
 type nxField struct{ key, what, box string }
 
+// ts1 tells whether the field is one of DMR's TS1 boxes.
+func (f nxField) ts1() bool { return strings.HasSuffix(f.key, "1") }
+
 // fields are the row's fields, caller first. Only DMR has the TS1
 // fields.
 func (p NextionPage) fields() []nxField {
@@ -135,8 +172,11 @@ func (p NextionPage) fields() []nxField {
 		{"first", "first name", p.First}, {"place", "address", p.Place}, {"city", "city", p.City},
 		{"state", "state", p.State}, {"country", "country", p.Country}, {"countryCode", "country code", p.CountryCode},
 		{"dest", "destination", p.Dest}, {"tgName", "talk group name", p.TGName}, {"mode", "mode name", p.Mode},
-		{"alias", "talker alias", p.Alias}, {"caller1", "TS1 caller", p.Caller1}, {"first1", "TS1 first name", p.First1},
-		{"dest1", "TS1 destination", p.Dest1}, {"alias1", "TS1 talker alias", p.Alias1},
+		{"alias", "talker alias", p.Alias}, {"caller1", "TS1 caller", p.Caller1}, {"callsign1", "TS1 callsign", p.Callsign1},
+		{"name1", "TS1 name", p.Name1}, {"first1", "TS1 first name", p.First1}, {"place1", "TS1 address", p.Place1},
+		{"city1", "TS1 city", p.City1}, {"state1", "TS1 state", p.State1}, {"country1", "TS1 country", p.Country1},
+		{"countryCode1", "TS1 country code", p.CountryCode1}, {"dest1", "TS1 destination", p.Dest1},
+		{"tgName1", "TS1 talk group name", p.TGName1}, {"alias1", "TS1 talker alias", p.Alias1},
 	}
 }
 
@@ -164,16 +204,16 @@ func (p NextionPage) Check(key string) error {
 	if p.Caller == "" {
 		return fmt.Errorf("%s: the caller box is missing", key)
 	}
-	if key != NxDMR && (p.Caller1 != "" || p.First1 != "" || p.Dest1 != "" || p.Alias1 != "") {
-		return fmt.Errorf("%s: only DMR has the TS1 boxes", key)
-	}
-	if p.Caller1 == "" && (p.First1 != "" || p.Dest1 != "" || p.Alias1 != "") {
-		return fmt.Errorf("%s: the TS1 boxes need a TS1 caller box", key)
-	}
 	seen := map[string]string{}
 	for _, f := range p.fields() {
 		if f.box == "" {
 			continue
+		}
+		if f.ts1() && key != NxDMR {
+			return fmt.Errorf("%s: only DMR has the TS1 boxes", key)
+		}
+		if f.ts1() && p.Caller1 == "" {
+			return fmt.Errorf("%s: the TS1 boxes need a TS1 caller box", key)
 		}
 		if len(f.box) > nxMaxName || !nxBoxName.MatchString(f.box) {
 			return fmt.Errorf("%s: %s box %q must be up to %d letters, digits or _, starting with a letter", key, f.what, f.box, nxMaxName)

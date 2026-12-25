@@ -273,9 +273,9 @@ try {
     if (process.argv[2] === 'notlinked') throw ONLY_DONE;
   }
 
-  // ---- The Nextion display cards (MOCK_NEXTION): the display itself, and its pages with a mode's page picked.
+  // ---- The Nextion display cards (MOCK_NEXTION, on a duplex hat for the TS1 boxes): the display itself, and its pages with a mode's page picked.
   if (!process.argv[2] || process.argv[2] === 'nextion') {
-    const sn = await mock({ MOCK_NEXTION: '1' }); servers.push(sn);
+    const sn = await mock({ MOCK_NEXTION: '1', MOCK_HAT: '1' }); servers.push(sn);
     const p = await newPage(browser, sn.url);
     await sleep(1200); await login(p);
     await go(p, sn.url, '/settings/radio/display', 2500);

@@ -126,8 +126,8 @@ func (s *Server) favMode(w http.ResponseWriter, m string, optional bool) (string
 	return m, true
 }
 
-// saveFavorites copies the favorites to the native node's file, for the room
-// list of a YSF radio.
+// saveFavorites copies the favorites to the native node's file, for the
+// status display and the room list of a YSF radio.
 func (s *Server) saveFavorites() {
 	if s.d.FavoritesFile == "" || s.d.Store == nil {
 		return

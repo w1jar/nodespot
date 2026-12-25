@@ -254,7 +254,7 @@ func TestNxL3Actions(t *testing.T) {
 	// A DMR call on slot 1, then back to idle: the call end (64) goes first.
 	call := nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", Place: "Springfield, IL", Slot: 1, TG: 91, BothSlots: true})
 	cmds, page, sent := nxBuild(c, call, 80, "MMDVM", map[string]string{})
-	for _, w := range []string{"MMDVM.status.val=3", "MMDVM.status.val=62", "t13.txt=\"N1CALL\"", "t19.txt=\"Alex\"", "t15.txt=\"Springfield, IL\"", "MMDVM.status.val=78"} {
+	for _, w := range []string{"MMDVM.status.val=3", "MMDVM.status.val=62", "t13.txt=\"N1CALL\"", "t19.txt=\"Alex\"", "t20.txt=\"Springfield, IL\"", "MMDVM.status.val=78"} {
 		if !contains(cmds, w) {
 			t.Errorf("L3 call lacks %q in %q", w, cmds)
 		}
@@ -985,7 +985,8 @@ func TestNxMap(t *testing.T) {
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("own L3 DMR row:\n got %q\nwant %q", got, want)
 	}
-	if cl := nxClearSlot(c, 1); len(cl) != 2 || cl[0] != nxSet("t1", "", 0) || cl[1] != nxSet("t8", "", 0) {
+	// The city box is both slots': it has the new call.
+	if cl := nxClearSlot(c, 1); !reflect.DeepEqual(cl, []nxCmd{nxSet("t1", "", 0), nxSet("t8", "", 0), nxSet("t19", "", 0)}) {
 		t.Errorf("own L3 DMR clear: %+v", cl)
 	}
 }
@@ -1012,13 +1013,20 @@ func TestNextionPagesFor(t *testing.T) {
 	if !reflect.DeepEqual(DefaultNextionPagesFor(LayoutL3HS), l3) {
 		t.Error("L3 HS defaults differ from L3's")
 	}
-	// N5NZZ: t2 callsign, t14 first name, t15 city, t16 state, t17
-	// country, t202 country code, t9 alias, t3 talk group, t11 its name.
+	// N5NZZ, TS2 and TS1: t2 and t0 callsign, t14 and t19 first name, t15 and
+	// t20 city, t16 and t21 state, t17 and t22 country, t202 and t200 country
+	// code, t9 and t8 alias, t3 and t1 talk group, t11 and t10 its name.
 	n5 := DefaultNextionPagesFor(LayoutN5NZZ)
 	want := NextionPage{Page: "DMR", Caller: "t2", Dest: "t3", Alias: "t9", First: "t14", City: "t15", State: "t16",
-		Country: "t17", CountryCode: "t202", TGName: "t11"}
+		Country: "t17", CountryCode: "t202", TGName: "t11",
+		Caller1: "t0", Dest1: "t1", Alias1: "t8", First1: "t19", City1: "t20", State1: "t21",
+		Country1: "t22", CountryCode1: "t200", TGName1: "t10"}
 	if n5[NxDMR] != want {
 		t.Errorf("N5NZZ DMR:\n got %+v\nwant %+v", n5[NxDMR], want)
+	}
+	want.Callsign = "t13" // both slots'
+	if l3[NxDMR] != want {
+		t.Errorf("L3 DMR:\n got %+v\nwant %+v", l3[NxDMR], want)
 	}
 	// Its other digital modes share one set of boxes, each on its own page.
 	for k, page := range map[string]string{NxDStar: "DStar", NxYSF: "YSF", NxP25: "P25", NxNXDN: "NXDN", NxM17: "M17"} {
@@ -1031,6 +1039,42 @@ func TestNextionPagesFor(t *testing.T) {
 		if n5[k] != l3[k] {
 			t.Errorf("N5NZZ %s: %+v", k, n5[k])
 		}
+	}
+}
+
+// TestNextionTS1Boxes: on a duplex hat a TS1 call fills the TS1 boxes alone,
+// and a call that moves to the other slot leaves nothing of the one before.
+func TestNextionTS1Boxes(t *testing.T) {
+	c := NextionConfig{Layout: LayoutN5NZZ}
+	texts := func(p []nxCmd) (out []string) {
+		for _, k := range p {
+			out = append(out, k.Text)
+		}
+		return out
+	}
+	call := Call{Callsign: "N1CALL", First: "Pat", City: "Springfield", State: "Illinois", Country: "United States", CountryCode: "USA",
+		TG: 91, TGName: "My net", Slot: 1, BothSlots: true, TX: true, Kind: NxDMR}
+	ts1 := []string{`t0.txt="1 N N1CALL Pat"`, `t19.txt="Pat"`, `t20.txt="Springfield"`, `t21.txt="Illinois"`, `t10.txt="My net"`,
+		`t200.txt="USA"`, `t22.txt="United States"`, `t1.txt="TG91"`, `t8.txt="N N1CALL Pat"`}
+	if got := texts(nxCall(c, call).Cmds); !reflect.DeepEqual(got, ts1) {
+		t.Errorf("TS1:\n got %q\nwant %q", got, ts1)
+	}
+	on2 := call
+	on2.Slot = 2
+	ts2 := []string{`t2.txt="2 N N1CALL Pat"`, `t14.txt="Pat"`, `t15.txt="Springfield"`, `t16.txt="Illinois"`, `t11.txt="My net"`,
+		`t202.txt="USA"`, `t17.txt="United States"`, `t3.txt="TG91"`, `t9.txt="N N1CALL Pat"`}
+	if got := texts(nxCall(c, on2).Cmds); !reflect.DeepEqual(got, ts2) {
+		t.Errorf("TS2:\n got %q\nwant %q", got, ts2)
+	}
+	want := append(append([]string{`t0.txt="1 Listening"`}, ts2...), `t1.txt=""`, `t8.txt=""`, `t19.txt=""`, `t20.txt=""`, `t21.txt=""`,
+		`t22.txt=""`, `t200.txt=""`, `t10.txt=""`)
+	if got := texts(nxNextCall(c, &call, on2).Cmds); !reflect.DeepEqual(got, want) {
+		t.Errorf("TS1 to TS2:\n got %q\nwant %q", got, want)
+	}
+	// A simplex hat's calls stay in the TS2 boxes.
+	call.BothSlots = false
+	if got := texts(nxCall(c, call).Cmds); !reflect.DeepEqual(got, ts2) {
+		t.Errorf("simplex:\n got %q\nwant %q", got, ts2)
 	}
 }
 
@@ -1117,6 +1161,7 @@ func TestNextionPageCheck(t *testing.T) {
 	for _, p := range []NextionPage{
 		{Page: "YSF", Caller: "t0", Alias: "t0"},
 		{Page: "YSF", Caller: "t0", First1: "t9"},
+		{Page: "YSF", Caller: "t0", Caller1: "t8", City1: "t9"},
 		{Page: "YSF", Caller: "t0", Country: "t1", CountryCode: "t1"},
 		{Page: "YSF", Caller: "t0", TGName: "t 1"},
 	} {
@@ -1129,5 +1174,8 @@ func TestNextionPageCheck(t *testing.T) {
 	}
 	if err := (NextionPage{Page: "DMR", Caller: "t2", Alias1: "t8"}).Check(NxDMR); err == nil {
 		t.Error("a TS1 alias with no TS1 caller is taken")
+	}
+	if err := (NextionPage{Page: "DMR", Caller: "t2", TGName1: "t10"}).Check(NxDMR); err == nil {
+		t.Error("a TS1 talk group name with no TS1 caller is taken")
 	}
 }

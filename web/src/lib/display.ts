@@ -1,6 +1,7 @@
 // The display (station.display): a small I2C OLED or a Nextion screen: the settings form, what to save, and the words for its status. Pure functions;
 // DisplayCard.svelte and NextionPages.svelte use them.
-import type { DisplayConfig, DisplayStatus, I2CDeviceCheck, I2CPrepareResult, NextionConfig, NextionPage, Station } from './types';
+import { isMMDVM, mmdvmForm } from './mmdvm.ts';
+import type { DisplayConfig, DisplayStatus, I2CDeviceCheck, I2CPrepareResult, ModemInfo, NextionConfig, NextionPage, Station } from './types';
 
 export interface Choice { value: string; label: string; help?: string }
 
@@ -189,7 +190,7 @@ export const DEFAULT_NEXTION_PAGES: Record<string, NextionPage> = {
 
 /**
  * The default pages of a layout: L2 adds DMR's talker alias boxes, L3 also DMR's caller details and NXDN's callsign and name.
- * L3 HS is L3; N5NZZ is L3 without DMR's callsign and TS1 boxes, and with one set of boxes on the other digital modes' pages. Mirrors the node.
+ * L3 HS is L3; N5NZZ is L3 without DMR's callsign box, and with one set of boxes on the other digital modes' pages. Mirrors the node.
  */
 export function defaultNextionPages(layout: string | undefined): Record<string, NextionPage> {
   const out: Record<string, NextionPage> = {};
@@ -197,11 +198,12 @@ export function defaultNextionPages(layout: string | undefined): Record<string, 
   if (layout !== 'l2' && !isL3(layout)) return out;
   out.dmr = { ...out.dmr, alias: 't9', alias1: 't8' };
   if (isL3(layout)) {
-    out.dmr = { ...out.dmr, callsign: 't13', first: 't14', first1: 't19', city: 't15', state: 't16', country: 't17', countryCode: 't202', tgName: 't11' };
+    out.dmr = { ...out.dmr, callsign: 't13', first: 't14', first1: 't19', city: 't15', state: 't16', country: 't17', countryCode: 't202', tgName: 't11',
+      city1: 't20', state1: 't21', country1: 't22', countryCode1: 't200', tgName1: 't10' };
     out.nxdn = { ...out.nxdn, callsign: 't18', name: 't19' };
   }
   if (layout === 'n5nzz') {
-    const { callsign: _c, caller1: _c1, first1: _f1, dest1: _d1, alias1: _a1, ...dmr } = out.dmr;
+    const { callsign: _c, ...dmr } = out.dmr;
     out.dmr = dmr;
     for (const k of ['dstar', 'ysf', 'p25', 'nxdn', 'm17']) {
       out[k] = { page: out[k].page, caller: 't0', dest: 't1', first: 't2', city: 't3', state: 't4', country: 't5' };
@@ -220,8 +222,12 @@ export const NEXTION_FIELDS = [
   { key: 'countryCode', label: 'Country code', help: 'USA' }, { key: 'dest', label: 'Destination', help: 'TG91, node' },
   { key: 'tgName', label: 'Talk group name', help: 'Worldwide' }, { key: 'mode', label: 'Mode name', help: 'EchoLink' },
   { key: 'alias', label: 'Talker alias', help: 'R N0CALL Pat' },
-  { key: 'caller1', label: 'Caller line', help: '', ts1: true }, { key: 'first1', label: 'First name', help: '', ts1: true },
-  { key: 'dest1', label: 'Destination', help: '', ts1: true }, { key: 'alias1', label: 'Talker alias', help: '', ts1: true },
+  { key: 'caller1', label: 'Caller line', help: 'R N0CALL', ts1: true }, { key: 'callsign1', label: 'Callsign', help: 'N0CALL', ts1: true },
+  { key: 'name1', label: 'Name', help: 'Pat Doe', ts1: true }, { key: 'first1', label: 'First name', help: 'Pat', ts1: true },
+  { key: 'place1', label: 'Address', help: 'City, ST', ts1: true }, { key: 'city1', label: 'City', help: 'Springfield', ts1: true },
+  { key: 'state1', label: 'State', help: 'Illinois', ts1: true }, { key: 'country1', label: 'Country', help: 'United States', ts1: true },
+  { key: 'countryCode1', label: 'Country code', help: 'USA', ts1: true }, { key: 'dest1', label: 'Destination', help: 'TG91, node', ts1: true },
+  { key: 'tgName1', label: 'Talk group name', help: 'Worldwide', ts1: true }, { key: 'alias1', label: 'Talker alias', help: 'R N0CALL Pat', ts1: true },
 ] as const satisfies readonly { key: keyof NextionPage; label: string; help: string; ts1?: boolean }[];
 
 export type NextionField = (typeof NEXTION_FIELDS)[number]['key'];
@@ -250,8 +256,9 @@ export function nextionPageError(key: string, row: NextionPageForm | undefined):
   if (!p.page) return `${l}: the page is missing.`;
   if (p.page.length > NEXTION_MAX_NAME || !/^[A-Za-z0-9_]+$/.test(p.page)) return `${l}: the page "${p.page}" must be up to ${NEXTION_MAX_NAME} letters, digits or _.`;
   if (!p.caller) return `${l}: the caller line box is missing.`;
-  if (key !== 'dmr' && (p.caller1 || p.first1 || p.dest1 || p.alias1)) return `${l}: only DMR has the TS1 boxes.`;
-  if (!p.caller1 && (p.first1 || p.dest1 || p.alias1)) return `${l}: the TS1 boxes need a TS1 caller line box.`;
+  const ts1 = NEXTION_FIELDS.some((fd) => 'ts1' in fd && p[fd.key]);
+  if (key !== 'dmr' && ts1) return `${l}: only DMR has the TS1 boxes.`;
+  if (!p.caller1 && ts1) return `${l}: the TS1 boxes need a TS1 caller line box.`;
   const seen = new Map<string, string>();
   for (const fd of NEXTION_FIELDS) {
     const box = p[fd.key];
@@ -304,6 +311,19 @@ export function relayoutPages(f: NextionPagesForm, from: string | undefined, to:
 /** True when the form differs from the saved pages. */
 export function nextionPagesDirty(saved: Record<string, NextionPage> | undefined, f: NextionPagesForm, layout?: string): boolean {
   return JSON.stringify(nextionPagesConfig(nextionPagesForm(saved, layout), layout) ?? null) !== JSON.stringify(nextionPagesConfig(f, layout) ?? null);
+}
+
+/** True when the radio is a hat on both timeslots, so DMR calls also use the TS1 boxes. A simplex hat, and a node without a hat, uses TS2 only. */
+export const nextionTS1Shown = (st: Pick<Station, 'radio'>, modem?: Pick<ModemInfo, 'connected' | 'board' | 'duplexCapable'> | null): boolean =>
+  isMMDVM(st.radio.preset) && mmdvmForm(st.radio.mmdvm, modem).duplex;
+
+/** The form for a hat whose TS1 boxes are not shown: they are kept, unless a box now used for something else is one of them. Then DMR has no TS1 boxes, as the owner could not see what clashes. */
+export function withoutTS1Clash(f: NextionPagesForm): NextionPagesForm {
+  const row = pageRow(f.dmr);
+  const ts1 = NEXTION_FIELDS.filter((fd) => 'ts1' in fd), ts2 = NEXTION_FIELDS.filter((fd) => !('ts1' in fd));
+  if (!ts1.some((a) => row[a.key] && ts2.some((b) => row[b.key] === row[a.key]))) return f;
+  for (const a of ts1) row[a.key] = '';
+  return { ...f, dmr: row };
 }
 
 /** The station with the Nextion layout and pages set (removed when 'standard' or undefined); the rest of the display is kept, and empty objects are not left behind. */

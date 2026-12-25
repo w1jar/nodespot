@@ -738,7 +738,7 @@ Hotspot crystals drift, so a handheld on the exact channel can sound clean on on
 
 A radio can be off frequency by another amount in each mode, so every hat mode has its own receive offset, next to **Hat mode** (`dmrRxOffsetHz`, `ysfRxOffsetHz`, `nxdnRxOffsetHz`, `p25RxOffsetHz`). It is used while the hat runs that mode; unset is 0. The transmit frequency does not change. The receive tuner and `nodespot-node calibrate` measure the mode the hat is set to and save to that mode's offset only.
 
-Up to 1.7.21 there was one receive offset for every mode, `rxOffsetHz`. It was measured in DMR, so a config that has it is read with that value as `dmrRxOffsetHz`, unless DMR already has its own. The other modes do not take it: they start at 0 until they are calibrated. `rxOffsetHz` is gone from the file at the next save.
+Up to 1.7.21 there was one receive offset for every mode, `rxOffsetHz`. A config that has it is read with that value for every mode that has no offset of its own (since 1.8.9; 1.8.0 to 1.8.8 gave it to DMR only). It was measured in DMR, so another mode may still need its own calibration. `rxOffsetHz` is gone from the file at the next save.
 
 What differs per mode (`calib/mode.go`):
 

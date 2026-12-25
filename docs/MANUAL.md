@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.8
+For nodespot 1.8.9
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -669,7 +669,7 @@ No screenshots were added for this section yet.
 - **RF power (%):** default 100. For the first test, set a low value such as 5.
 - **Receive offset (Hz):** trims the frequency error between the hat and your radio. A radio can be off by another amount in each mode, so each hat mode has its own, next to **Hat mode**: **DMR receive offset (Hz)**, **YSF receive offset (Hz)** and so on. Empty is 0. The receive tuner finds it (see [Calibration](#calibration) below). It does not change the transmit frequency: the hat transmits exactly on the **Transmit frequency**.
 
-> **Updating from 1.7.** The **Receive offset** you had is now the **DMR receive offset**. YSF, NXDN and P25 start at 0, so run the receive tuner in each one you use. The **Transmit offset** is gone: if you had set one, the hat's transmit frequency moves by that amount.
+> **Updating from 1.7.** The **Receive offset** you had is now the receive offset of every hat mode. If a YSF, NXDN or P25 radio is not heard well, run the receive tuner in that mode. The **Transmit offset** is gone: if you had set one, the hat's transmit frequency moves by that amount.
 
 In the codeplug of your DMR radio, create a hotspot channel with the hat's frequency, the same color code and the slot above. Add a receive group list with the talkgroups you use, and talkgroup 9990 (BrandMeister's echo test) for a first test on the network. To test the node alone, use the node's own Parrot mode (code 9999): it plays you back on any talkgroup.
 
@@ -824,13 +824,29 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
 
 **Nextion pages.** The **Nextion pages** card, under the display card, picks the layout and says which page of it each mode's calls go to and which text box gets each field of the call.
 
-- **Layout** at the top of the card: the one you flashed, by its Pi-Star name. **G4KLX** is the standard layout. **ON7LDS L2** also shows the caller's name. **ON7LDS L3** is for DIY screens: the caller's details and the status numbers their scripts use. **ON7LDS L3 HS** is L3 at 115200 baud. **N5NZZ** is an L3 screen with its own boxes (on DMR the caller in `t2`, the country code in `t202`, and no TS1 boxes; on D-Star, YSF, P25, NXDN and M17 the caller in `t0`, the destination in `t1`, and the first name, city, state and country in `t2` to `t5`).
+- **Layout** at the top of the card: the one you flashed, by its Pi-Star name. **G4KLX** is the standard layout. **ON7LDS L2** also shows the caller's name. **ON7LDS L3** is for DIY screens: the caller's details and the status numbers their scripts use. **ON7LDS L3 HS** is L3 at 115200 baud. **N5NZZ** is an L3 screen with its own boxes (on DMR the caller in `t2`, or `t0` on TS1, and no box for the callsign alone; on D-Star, YSF, P25, NXDN and M17 the caller in `t0`, the destination in `t1`, and the first name, city, state and country in `t2` to `t5`).
 - The boxes below default to the chosen layout's. Picking another layout puts its defaults in; nothing is saved until you press **Save**, which saves the layout and the boxes together. You only change boxes for a layout of your own or one that differs from the stock ones.
 
 ![The Nextion pages card, DMR](images/manual/nextion-pages.png)
 
 - The row of buttons picks the mode: D-Star, DMR, YSF, P25, NXDN, M17, AllStar, EchoLink and **Other modes** (the echo test and anything else). A dot marks a mode changed from the defaults, and a red button a mode with a problem.
-- For the mode, set the **page** and the box of each field, in groups: **Caller** (the caller line such as "N N0CALL", the callsign, the name, the first name), **Address** (the address on one line, or the city, state, country and its three letter code apart) and **Call** (the destination, the talkgroup's name, the mode's name and the talker alias, "N N0CALL Pat"). DMR also has the boxes of TS1, a duplex hat's other timeslot.
+- For the mode, set the **page** and the box of each field, in groups: **Caller** (the caller line such as "N N0CALL", the callsign, the name, the first name), **Address** (the address on one line, or the city, state, country and its three letter code apart) and **Call** (the destination, the talk group name, the mode's name and the talker alias, "N N0CALL Pat").
+- The **destination** is always the talkgroup, reflector or node itself, such as `TG91` or `M17-XXX C`. The **talk group name** is its name, on any mode: your favorite's name if it is a favorite, otherwise the one in the downloaded lists. Only the DMR page of the L3 and N5NZZ layouts has a box for it by default.
+- With a duplex hat, DMR has a section for each timeslot, **TS1** and **TS2**. A simplex hat uses only TS2, so there is no TS1 section. TS1 has a box for each field except the mode's name. The L3 and N5NZZ layouts fill them in:
+
+  | Field | TS1 | TS2 |
+  | --- | --- | --- |
+  | Caller line | `t0` | `t2` |
+  | First name | `t19` | `t14` |
+  | City | `t20` | `t15` |
+  | State | `t21` | `t16` |
+  | Country | `t22` | `t17` |
+  | Country code | `t200` | `t202` |
+  | Destination | `t1` | `t3` |
+  | Talk group name | `t10` | `t11` |
+  | Talker alias | `t8` | `t9` |
+
+  A TS1 callsign, name, address, city, state, country, country code or talk group name box left empty uses the TS2 box, and with no TS1 caller line box a TS1 call uses the TS2 boxes for everything. If you changed the DMR boxes before, press **Reset** on DMR to get these.
 - Leave a box empty when the page has none; only the page and the caller line box are required. A layout without the `M17`, `ASL` and `ECL` pages can send those modes to another page, such as `YSF`.
 - Each mode has its own **Reset**, and **Reset to defaults** resets them all. Press **Save**; the change applies at once. A box name the screen cannot take, or one box used for two fields, is refused with the reason.
 

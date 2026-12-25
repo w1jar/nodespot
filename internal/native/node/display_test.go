@@ -234,7 +234,7 @@ func TestNextionKind(t *testing.T) {
 	if c.Kind != "allstar" || c.Dest != "2001" {
 		t.Errorf("allstar: %+v", c)
 	}
-	c = callFrom(mode.P25, "P25", mode.Talker{Callsign: "N0CALL", Target: "10200"}, &mode.Target{ID: "91"}, nil)
+	c = callFrom(mode.P25, "P25", mode.Talker{Callsign: "N0CALL", Target: "Club net"}, &mode.Target{ID: "10200", Name: "Club net"}, nil)
 	if c.Kind != "p25" || c.Dest != "10200" {
 		t.Errorf("p25: %+v", c)
 	}
@@ -454,6 +454,84 @@ func TestDisplaySourceTGNameAndSlots(t *testing.T) {
 	// No DMR hat with both timeslots here: the call is not on both slots.
 	if s.Call == nil || s.Call.TGName != "Example TG" || s.Call.BothSlots || s.Call.First != "Pat" || s.Call.CountryCode != "USA" {
 		t.Errorf("call %+v", s.Call)
+	}
+}
+
+// TestDisplayDestination: the destination is the reflector, talk group or
+// node itself on every mode, never a name, whatever the call says it is on.
+func TestDisplayDestination(t *testing.T) {
+	for _, c := range []struct {
+		mode   string
+		talker mode.Talker
+		target mode.Target
+		want   string
+	}{
+		{mode.M17, mode.Talker{Target: "@ALL"}, mode.Target{ID: "M17-XXX C", Name: "Club"}, "M17-XXX C"},
+		{mode.M17, mode.Talker{Target: "N1CALL"}, mode.Target{ID: "M17-XXX C"}, "M17-XXX C"},
+		{mode.P25, mode.Talker{Target: "Club"}, mode.Target{ID: "10200", Name: "Club"}, "10200"},
+		{mode.YSF, mode.Talker{Target: "Club"}, mode.Target{ID: "192.0.2.1:42000", Name: "Club"}, "192.0.2.1:42000"},
+		{mode.YSF, mode.Talker{Target: "12345"}, mode.Target{ID: "12345", Name: "Club"}, "12345"},
+		{mode.NXDN, mode.Talker{Target: "9", Via: "rf"}, mode.Target{ID: "65000", Name: "Club"}, "65000"}, // the radio's own talk group
+		{mode.DStar, mode.Talker{Target: "REF050 C"}, mode.Target{ID: "REF050 C", Name: "Club"}, "REF050 C"},
+		{mode.EchoLink, mode.Talker{Target: "9999"}, mode.Target{ID: "9999", Name: "Club"}, "9999"},
+		{mode.AllStar, mode.Talker{Target: "2001"}, mode.Target{ID: "2000", Name: "Club"}, "2001"}, // the node that keyed up
+		{mode.AllStar, mode.Talker{Target: "9", Via: "rf"}, mode.Target{ID: "2000"}, "2000"},
+		{mode.EchoLink, mode.Talker{Target: "9", Via: "rf"}, mode.Target{ID: "9999"}, "9999"},
+	} {
+		tg := c.target
+		c.talker.Callsign = "N0CALL"
+		if got := callFrom(c.mode, "", c.talker, &tg, nil).Dest; got != c.want {
+			t.Errorf("%s call on %q: %q, want %q", c.mode, c.talker.Target, got, c.want)
+		}
+	}
+	if got := callFrom(mode.M17, "", mode.Talker{Target: "M17-XXX C"}, nil, nil).Dest; got != "M17-XXX C" {
+		t.Errorf("no link: %q", got)
+	}
+}
+
+// TestDisplayDestName: the name is the favorite's first, then the lists',
+// then the one the link came with.
+func TestDisplayDestName(t *testing.T) {
+	g := newRig(t, quietConfig())
+	favs := map[string]string{"bm 91": "My net", "m17 M17-XXX C": "Club", "allstar 2000": "My hub"}
+	asked := 0
+	g.e.o.FavoriteName = func(m, id string) string { return favs[m+" "+id] }
+	g.e.o.TGName = func(_, tg string) string { return map[string]string{"91": "World-wide", "93": "North America"}[tg] }
+	g.e.o.Reflectors = func(m, ref string) (mode.Target, bool) {
+		asked++
+		switch m + " " + ref {
+		case "ysf 12345":
+			return mode.Target{ID: ref, Name: "Test Link"}, true
+		case "dstar REF050 C":
+			return mode.Target{ID: ref, Name: "Test City"}, true
+		case "m17 M17-XXX C", "m17 M17-XXX D":
+			return mode.Target{ID: ref, Name: "M17-XXX"}, true
+		}
+		return mode.Target{}, false
+	}
+	s := &displaySource{e: g.e, nodes: func(n string) (Person, bool) {
+		return Person{Callsign: "N1CALL", Name: "Test hub"}, n == "2000" || n == "2001"
+	}}
+	for _, c := range []struct{ mode, id, link, want string }{
+		{mode.BM, "91", "World-wide", "My net"}, {mode.BM, "93", "", "North America"}, {mode.BM, "94", "", ""},
+		{"dmr:abc", "94", "From the link", "From the link"},
+		{mode.M17, "M17-XXX C", "", "Club"}, {mode.M17, "M17-XXX D", "M17-XXX", ""},
+		{mode.YSF, "12345", "Old name", "Test Link"}, {mode.P25, "10200", "From the link", "From the link"}, {mode.P25, "10200", "10200", ""},
+		{mode.DStar, "REF050 C", "", "Test City"},
+		{mode.AllStar, "2000", "", "My hub"}, {mode.AllStar, "2001", "", "Test hub"},
+		{mode.EchoLink, "9999", "*ECHOTEST*", "*ECHOTEST*"},
+	} {
+		if got := s.call(c.mode, "", mode.Talker{Callsign: "N0CALL", Target: c.id}, &mode.Target{ID: c.id, Name: c.link}); got.TGName != c.want {
+			t.Errorf("%s %s: %q, want %q", c.mode, c.id, got.TGName, c.want)
+		}
+	}
+	// The host lists are files: not read again for every status update.
+	n := asked
+	for range 3 {
+		s.call(mode.YSF, "", mode.Talker{Callsign: "N0CALL"}, &mode.Target{ID: "12345"})
+	}
+	if asked != n {
+		t.Errorf("the list was read %d times more", asked-n)
 	}
 }
 

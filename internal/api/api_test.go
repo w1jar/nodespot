@@ -1419,7 +1419,7 @@ func TestSSEHelloNodeAndCalls(t *testing.T) {
 	}
 }
 
-// The node reads the favorites from a file: a YSF radio lists them.
+// The node reads the favorites from a file, to name them on the status display.
 func TestFavoritesFile(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), favfile.FileName)

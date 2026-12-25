@@ -249,8 +249,8 @@ func defaultMMDVMDevice() string {
 
 // UnmarshalJSON reads the MMDVM settings strictly (an unknown key is an
 // error, as everywhere in the config), except for the removed receive offset
-// for every mode (rxOffsetHz), which becomes DMR's unless DMR has its own (it
-// was measured in DMR), and the removed keys it ignores: the transmit offset
+// for every mode (rxOffsetHz, up to 1.7), which each mode without an offset of
+// its own takes, and the removed keys it ignores: the transmit offset
 // (txOffsetHz), the call recorder (recordCalls, recordMaxMb, recordDays) and
 // the Allow transmit switch (allowTx). A node.json or a saved station that
 // still has them loads, and they are dropped at the next save.
@@ -271,8 +271,13 @@ func (m *MMDVMConfig) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	*m = MMDVMConfig(v.plain)
-	if v.RXOffsetHz != 0 && m.DMRRXOffsetHz == nil {
-		m.DMRRXOffsetHz = &v.RXOffsetHz
+	if v.RXOffsetHz != 0 {
+		for _, p := range []**int{&m.DMRRXOffsetHz, &m.YSFRXOffsetHz, &m.NXDNRXOffsetHz, &m.P25RXOffsetHz} {
+			if *p == nil {
+				off := v.RXOffsetHz // a copy each: a mode's offset is changed on its own
+				*p = &off
+			}
+		}
 	}
 	return nil
 }

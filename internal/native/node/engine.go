@@ -71,6 +71,9 @@ type Options struct {
 	// TGName names a BrandMeister or TGIF talkgroup from the downloaded
 	// talkgroup lists (see mode.Env). Nil: no names.
 	TGName func(network, tg string) string
+	// FavoriteName is the label the owner gave a mode's favorite target, for
+	// the status display; "" when it is no favorite. Nil: no names.
+	FavoriteName func(modeName, target string) string
 	// IPSC3 finds the IPSC3 server at a master address from the downloaded
 	// IPSC3 list (see mode.Env). Nil: only the built-in servers.
 	IPSC3 func(host string) (mode.IPSC3Server, bool)
