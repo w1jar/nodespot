@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/w1jar/nodespot/internal/favfile"
 	"github.com/w1jar/nodespot/internal/store"
 )
 
@@ -123,6 +124,27 @@ func (s *Server) favMode(w http.ResponseWriter, m string, optional bool) (string
 		return "", false
 	}
 	return m, true
+}
+
+// saveFavorites copies the favorites to the native node's file, for the
+// status display and the room list of a YSF radio.
+func (s *Server) saveFavorites() {
+	if s.d.FavoritesFile == "" || s.d.Store == nil {
+		return
+	}
+	s.favMu.Lock()
+	defer s.favMu.Unlock()
+	favs, err := s.d.Store.ListFavorites("")
+	if err == nil {
+		l := make([]favfile.Favorite, len(favs))
+		for i, f := range favs {
+			l[i] = favfile.Favorite{Mode: f.Mode, Target: f.Target, Label: f.Label}
+		}
+		err = favfile.Write(s.d.FavoritesFile, l)
+	}
+	if err != nil {
+		s.d.Logger.Printf("favorites file for the node: %v", err)
+	}
 }
 
 func (s *Server) favErr(w http.ResponseWriter, err error) {

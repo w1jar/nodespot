@@ -25,6 +25,7 @@ import (
 	"github.com/w1jar/nodespot/internal/config"
 	"github.com/w1jar/nodespot/internal/demo"
 	"github.com/w1jar/nodespot/internal/diag"
+	"github.com/w1jar/nodespot/internal/favfile"
 	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/helper"
 	"github.com/w1jar/nodespot/internal/hostlists"
@@ -286,7 +287,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 		HostLists: hl, RadioID: rid, HamDB: hdb, Schedules: sched, Version: version,
 		UI: webui.Handler(), AllowedOrigins: origins, Logger: logger,
 		Log: ring, Config: cfg, ConfigPath: cfgPath, Firewall: firewall,
-		Backup: bk, Restart: restart, HTTPS: httpsL,
+		Backup: bk, Restart: restart, HTTPS: httpsL, FavoritesFile: filepath.Join(cfg.DataDir, favfile.FileName),
 	})
 	apiSrv.Store(srv)
 	bg(func() { srv.Run(ctx) })

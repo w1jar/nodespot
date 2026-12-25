@@ -189,7 +189,7 @@ export const DEFAULT_NEXTION_PAGES: Record<string, NextionPage> = {
 
 /**
  * The default pages of a layout: L2 adds DMR's talker alias boxes, L3 also DMR's caller details and NXDN's callsign and name.
- * L3 HS is L3; N5NZZ is L3 without DMR's callsign and TS1 boxes, and with one set of boxes on the other digital modes' pages. Mirrors the node.
+ * L3 HS is L3; N5NZZ is L3 without DMR's callsign box, and with one set of boxes on the other digital modes' pages. Mirrors the node.
  */
 export function defaultNextionPages(layout: string | undefined): Record<string, NextionPage> {
   const out: Record<string, NextionPage> = {};
@@ -197,11 +197,12 @@ export function defaultNextionPages(layout: string | undefined): Record<string, 
   if (layout !== 'l2' && !isL3(layout)) return out;
   out.dmr = { ...out.dmr, alias: 't9', alias1: 't8' };
   if (isL3(layout)) {
-    out.dmr = { ...out.dmr, callsign: 't13', first: 't14', first1: 't19', city: 't15', state: 't16', country: 't17', countryCode: 't202', tgName: 't11' };
+    out.dmr = { ...out.dmr, callsign: 't13', first: 't14', first1: 't19', city: 't15', state: 't16', country: 't17', countryCode: 't202', tgName: 't11',
+      city1: 't20', state1: 't21', country1: 't22', countryCode1: 't200', tgName1: 't10' };
     out.nxdn = { ...out.nxdn, callsign: 't18', name: 't19' };
   }
   if (layout === 'n5nzz') {
-    const { callsign: _c, caller1: _c1, first1: _f1, dest1: _d1, alias1: _a1, ...dmr } = out.dmr;
+    const { callsign: _c, ...dmr } = out.dmr;
     out.dmr = dmr;
     for (const k of ['dstar', 'ysf', 'p25', 'nxdn', 'm17']) {
       out[k] = { page: out[k].page, caller: 't0', dest: 't1', first: 't2', city: 't3', state: 't4', country: 't5' };
@@ -220,8 +221,12 @@ export const NEXTION_FIELDS = [
   { key: 'countryCode', label: 'Country code', help: 'USA' }, { key: 'dest', label: 'Destination', help: 'TG91, node' },
   { key: 'tgName', label: 'Talk group name', help: 'Worldwide' }, { key: 'mode', label: 'Mode name', help: 'EchoLink' },
   { key: 'alias', label: 'Talker alias', help: 'R N0CALL Pat' },
-  { key: 'caller1', label: 'Caller line', help: '', ts1: true }, { key: 'first1', label: 'First name', help: '', ts1: true },
-  { key: 'dest1', label: 'Destination', help: '', ts1: true }, { key: 'alias1', label: 'Talker alias', help: '', ts1: true },
+  { key: 'caller1', label: 'Caller line', help: '', ts1: true }, { key: 'callsign1', label: 'Callsign', help: '', ts1: true },
+  { key: 'name1', label: 'Name', help: '', ts1: true }, { key: 'first1', label: 'First name', help: '', ts1: true },
+  { key: 'place1', label: 'Address', help: '', ts1: true }, { key: 'city1', label: 'City', help: '', ts1: true },
+  { key: 'state1', label: 'State', help: '', ts1: true }, { key: 'country1', label: 'Country', help: '', ts1: true },
+  { key: 'countryCode1', label: 'Country code', help: '', ts1: true }, { key: 'dest1', label: 'Destination', help: '', ts1: true },
+  { key: 'tgName1', label: 'Talk group name', help: '', ts1: true }, { key: 'alias1', label: 'Talker alias', help: '', ts1: true },
 ] as const satisfies readonly { key: keyof NextionPage; label: string; help: string; ts1?: boolean }[];
 
 export type NextionField = (typeof NEXTION_FIELDS)[number]['key'];
@@ -250,8 +255,9 @@ export function nextionPageError(key: string, row: NextionPageForm | undefined):
   if (!p.page) return `${l}: the page is missing.`;
   if (p.page.length > NEXTION_MAX_NAME || !/^[A-Za-z0-9_]+$/.test(p.page)) return `${l}: the page "${p.page}" must be up to ${NEXTION_MAX_NAME} letters, digits or _.`;
   if (!p.caller) return `${l}: the caller line box is missing.`;
-  if (key !== 'dmr' && (p.caller1 || p.first1 || p.dest1 || p.alias1)) return `${l}: only DMR has the TS1 boxes.`;
-  if (!p.caller1 && (p.first1 || p.dest1 || p.alias1)) return `${l}: the TS1 boxes need a TS1 caller line box.`;
+  const ts1 = NEXTION_FIELDS.some((fd) => 'ts1' in fd && p[fd.key]);
+  if (key !== 'dmr' && ts1) return `${l}: only DMR has the TS1 boxes.`;
+  if (!p.caller1 && ts1) return `${l}: the TS1 boxes need a TS1 caller line box.`;
   const seen = new Map<string, string>();
   for (const fd of NEXTION_FIELDS) {
     const box = p[fd.key];

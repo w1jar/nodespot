@@ -27,6 +27,7 @@ import (
 	"github.com/w1jar/nodespot/internal/config"
 	"github.com/w1jar/nodespot/internal/diag"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/favfile"
 	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
@@ -103,6 +104,7 @@ type opts struct {
 	backupFn  func(st *store.Store) *backupsvc.Service
 	restart   func()
 	https     api.HTTPSControl
+	favorites string // Deps.FavoritesFile
 	// schedules builds a schedule engine on a fake clock (env.clk), in New
 	// York time; the clock starts on Tuesday 2026-11-17 18:59:50.
 	schedules bool
@@ -263,7 +265,7 @@ func newEnv(t *testing.T, o opts) *env {
 		Auth: as, Store: st, Node: nd, Nodelist: nl, System: system.New("test", api.SystemNode(nd)), Updates: o.updates, Version: "test",
 		AllowedOrigins: origins, Logger: quiet,
 		Log: o.log, PlatformPaths: &diag.PlatformPaths{DeviceModel: "/nonexistent"},
-		Power: o.power, SysHost: o.sysHost, HostLists: o.hostlists, HTTPS: o.https,
+		Power: o.power, SysHost: o.sysHost, HostLists: o.hostlists, HTTPS: o.https, FavoritesFile: o.favorites,
 	}
 	if o.radioid != nil {
 		deps.RadioID = o.radioid
@@ -1414,6 +1416,22 @@ func TestSSEHelloNodeAndCalls(t *testing.T) {
 	}
 	if e.srv.Clients() != 0 {
 		t.Fatalf("clients after disconnect: %d", e.srv.Clients())
+	}
+}
+
+// The node reads the favorites from a file, to name them on the status display.
+func TestFavoritesFile(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), favfile.FileName)
+	e := newEnv(t, opts{favorites: path})
+	var f api.FavoriteJSON
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "310997", "label": "Test net"}, &f)
+	if l, err := favfile.Read(path); err != nil || len(l) != 1 || l[0] != (favfile.Favorite{Mode: "bm", Target: "310997", Label: "Test net"}) {
+		t.Fatalf("after adding: %+v, %v", l, err)
+	}
+	e.do("admin", "DELETE", fmt.Sprintf("/api/favorites/%d", f.ID), nil, nil)
+	if l, err := favfile.Read(path); err != nil || len(l) != 0 {
+		t.Fatalf("after deleting: %+v, %v", l, err)
 	}
 }
 

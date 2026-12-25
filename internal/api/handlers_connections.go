@@ -99,6 +99,7 @@ func (s *Server) handleConnectionDelete(w http.ResponseWriter, r *http.Request, 
 	if st := s.d.Store; st != nil {
 		if n, err := st.DeleteFavoritesOf(id); err == nil {
 			detail["favoritesDeleted"] = n
+			s.saveFavorites()
 		} else {
 			s.d.Logger.Printf("connection %s: delete favorites: %v", id, err)
 		}

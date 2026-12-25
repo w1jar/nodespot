@@ -110,6 +110,7 @@ func (h *hub) closeAll() {
 }
 
 func (s *Server) broadcastFavorites() {
+	s.saveFavorites()
 	favs, err := s.favoritesJSON("")
 	if err != nil {
 		s.d.Logger.Printf("favorites broadcast: %v", err)

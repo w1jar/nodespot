@@ -33,8 +33,8 @@ type Call struct {
 	// node's listing or link name, an EchoLink link or conference. No first
 	// name is taken from it.
 	Station bool
-	// TGName is the talk group's name from the talkgroup lists, "" when
-	// unknown.
+	// TGName is the name of Dest (or TG): the owner's favorite's, else the
+	// one of the talkgroup or host lists; "" when unknown.
 	TGName string
 	// BothSlots is set when the radio is a DMR hat on both timeslots: Slot
 	// is then the timeslot on the air. A simplex hat's DMR calls are on TS2.
