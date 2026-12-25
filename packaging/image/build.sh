@@ -160,10 +160,9 @@ if [ -e "$WORK/resolv.conf" ] || [ -L "$WORK/resolv.conf" ]; then mv "$WORK/reso
 for m in tmp run dev/pts dev sys proc; do umount "$ROOT/$m"; done
 
 # --- checks -----------------------------------------------------------------
-# Every card gets its own identity, and no card a setup code or account that
-# another one has.
+# Every card gets its own identity and accounts.
 [ "$(cat "$ROOT/etc/machine-id")" = uninitialized ] || die "the image has a machine ID"
-for f in "$ROOT"/etc/ssh/ssh_host_*_key "$ROOT"/var/lib/nodespot/nodespot.db "$ROOT"/var/lib/nodespot/setup-code "$ROOT"/var/lib/nodespot/*.key "$ROOT"/var/lib/nodespot/*.pem "$ROOT"/etc/nodespot/node.json; do
+for f in "$ROOT"/etc/ssh/ssh_host_*_key "$ROOT"/var/lib/nodespot/nodespot.db "$ROOT"/var/lib/nodespot/*.key "$ROOT"/var/lib/nodespot/*.pem "$ROOT"/etc/nodespot/node.json; do
 	[ ! -e "$f" ] || die "${f#"$ROOT"} must not be in the image"
 done
 for u in $UNITS; do

@@ -2,11 +2,11 @@ nodespot - native radio node and web control panel
 ===============================================
 
 Open the web UI:      http://<this-host>:8080   (8080 is the default port; see "listen" in nodespot.conf)
-Account:              sudo nodespot admin create   (shows in the install output as a setup link)
-Setup link fallback:  http://<this-host>:<port>/#/setup?code=<code>, with the code from
-                      /var/lib/nodespot/setup-code or "journalctl -u nodespot"
-Lost password:        sudo nodespot admin reset-password <user>
-Accounts:             sudo nodespot admin list
+Sign in:              with your Linux user name and password (a user who may use sudo, not root)
+Who can sign in:      sudo nodespot admin list
+Lost password:        sudo passwd <user>
+Own account:          sudo nodespot admin create    (instead of Linux users; nodes set up before 1.8.10 have one)
+Own account password: sudo nodespot admin reset-password <user>
 Configuration:        /etc/nodespot/nodespot.conf       (then: sudo systemctl restart nodespot)
 Logs:                 journalctl -u nodespot -u nodespot-helper -u nodespot-node
 

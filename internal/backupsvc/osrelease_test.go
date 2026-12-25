@@ -60,7 +60,7 @@ func TestPreviewWarnings(t *testing.T) {
 					t.Errorf("unexpected %s warning", c)
 				}
 			}
-			if p.Modes == nil || p.MissingSecrets == nil || p.Users == nil || p.Checklist == nil {
+			if p.Modes == nil || p.MissingSecrets == nil || p.Checklist == nil {
 				t.Errorf("nil list in %+v", p)
 			}
 		})

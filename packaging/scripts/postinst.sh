@@ -236,14 +236,12 @@ configure_firewalld_https() {
 first_install_message() {
 	ip=$(hostname -I 2>/dev/null | awk '{print $1}')
 	[ -n "$ip" ] || ip=$(hostname 2>/dev/null || echo localhost)
-	code=
 	n=0
-	while [ "$n" -lt 60 ] && [ ! -s "$DATADIR/setup-code" ]; do
+	while [ "$n" -lt 60 ] && [ ! -s "$DATADIR/nodespot.db" ]; do
 		[ "$n" -ne 3 ] || echo "nodespot: waiting for nodespot to start (up to a minute on slow boards)..."
 		sleep 1
 		n=$((n + 1))
 	done
-	code=$(head -n 1 "$DATADIR/setup-code" 2>/dev/null || true)
 	port=$(conf_port)
 	if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
 		G=$(printf '\033[1;32m') Y=$(printf '\033[1;33m') R=$(printf '\033[0m')
@@ -251,14 +249,9 @@ first_install_message() {
 		G='' Y='' R=''
 	fi
 	printf '\n%snodespot: installed.%s\n' "$G" "$R"
-	if [ -n "$code" ]; then
-		printf 'nodespot: open the one-time setup link to create the account or restore a backup:\n'
-		printf '    %shttp://%s:%s/#/setup?code=%s%s\n' "$Y" "$ip" "$port" "$code" "$R"
-		echo "nodespot: show the code again:   sudo nodespot admin setup-code"
-	else
-		echo "nodespot: open http://$ip:$port and get the setup code with:   sudo nodespot admin setup-code"
-	fi
-	echo "nodespot: or create the admin in the terminal:   sudo nodespot admin create"
+	printf 'nodespot: open this page and sign in:\n'
+	printf '    %shttp://%s:%s%s\n' "$Y" "$ip" "$port" "$R"
+	nodespot admin list 2>/dev/null | sed 's/^/nodespot: /'
 	echo
 }
 
@@ -271,7 +264,7 @@ configure)
 	configure_firewalld
 	configure_firewalld_https
 	restart_app
-	# install.sh prints the setup link itself once everything (the port) is
+	# install.sh prints the address itself once everything (the port) is
 	# done, so it sets NODESPOT_INSTALLER=1 to keep this one from showing early.
 	if [ -z "$2" ] && [ -z "${NODESPOT_INSTALLER:-}" ]; then
 		first_install_message

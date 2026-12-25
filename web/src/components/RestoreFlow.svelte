@@ -8,8 +8,8 @@
   import Warn from '@lucide/svelte/icons/triangle-alert';
   import Upload from '@lucide/svelte/icons/upload';
 
-  /** `admin`: the signed-in account re-enters its password. `setup`: first-run page, authorised by `code`. */
-  let { mode, code = '', oncancel }: { mode: 'admin' | 'setup'; code?: string; oncancel?: () => void } = $props();
+  /** `onhold(true)` as the restore starts, `onhold(false)` if it did not: the caller keeps this component up until Continue. */
+  let { oncancel, onhold }: { oncancel?: () => void; onhold?: (on: boolean) => void } = $props();
 
   type Stage = 'pick' | 'uploading' | 'preview' | 'applying' | 'waiting' | 'done';
   let stage = $state<Stage>('pick');
@@ -34,7 +34,6 @@
     bad_password: 'Wrong password.',
     bad_backup_password: 'Wrong password',
     backup_password_required: 'This backup is encrypted. Enter the password it was made with.',
-    bad_setup_code: 'Wrong setup code.',
     helper_unavailable: 'The privileged helper is not available.',
     busy: 'Another backup or restore is running.',
   };
@@ -49,13 +48,11 @@
   async function upload(e: Event) {
     e.preventDefault(); err = '';
     if (!file) { err = 'Choose a backup file.'; return; }
-    if (mode === 'admin' && !password) { err = 'Enter your password.'; return; }
-    if (mode === 'setup' && !code.trim()) { err = 'Enter the setup code first.'; return; }
+    if (!password) { err = 'Enter your password.'; return; }
     if (needBackupPw && !backupPassword) { err = 'Enter the password the backup was made with.'; return; }
     stage = 'uploading'; progress = 0;
     try {
-      const auth = mode === 'admin' ? { password } : { code: code.trim() };
-      const r = await api.restoreUpload(file, needBackupPw ? { ...auth, backupPassword } : auth, (f) => (progress = f));
+      const r = await api.restoreUpload(file, needBackupPw ? { password, backupPassword } : { password }, (f) => (progress = f));
       id = r.id; preview = r.preview; password = ''; backupPassword = ''; stage = 'preview';
     } catch (x) {
       stage = 'pick';
@@ -65,18 +62,18 @@
   }
   async function cancel() {
     if (id) { try { await api.restoreCancel(id); } catch { /* already gone */ } }
-    id = ''; preview = null; oncancel?.();
+    id = ''; preview = null; file = null; needBackupPw = false; stage = 'pick'; oncancel?.();
   }
 
   async function apply() {
-    stage = 'applying'; err = '';
+    stage = 'applying'; err = ''; onhold?.(true);
     try {
-      const r = await api.restoreApply(id, mode === 'setup' ? code.trim() : undefined);
+      const r = await api.restoreApply(id);
       steps = r.steps;
       if (r.restarting) { stage = 'waiting'; void waitForServer(); }
       else { await loadResult(); stage = 'done'; void pollHealth(); }
     } catch (x) {
-      err = x instanceof Error ? x.message : String(x); stage = 'preview';
+      err = x instanceof Error ? x.message : String(x); stage = 'preview'; onhold?.(false);
     }
   }
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -107,7 +104,7 @@
   }
   const finishSteps = $derived(result?.steps ?? steps);
   const checklist = $derived(result?.checklist ?? preview?.checklist ?? []);
-  function login() { location.hash = '#/login'; location.reload(); }
+  function goOn() { location.hash = '#/'; location.reload(); }
 
   const when = (s: string) => { const d = new Date(s); return isNaN(d.getTime()) ? s : d.toLocaleString(); };
 </script>
@@ -121,13 +118,11 @@
         <input id="rf-file" class="input" type="file" accept=".gz,.tgz,.enc,application/gzip,application/octet-stream" disabled={stage === 'uploading'} onchange={pick} />
         {#if file}<p class="mt-1 text-xs text-muted">{file.name}, {mb(file.size)} MiB</p>{/if}
       </div>
-      {#if mode === 'admin'}
-        <div>
-          <label class="label" for="rf-pw">Your password</label>
-          <input id="rf-pw" class="input" type="password" autocomplete="current-password" bind:value={password} disabled={stage === 'uploading'} />
-          <p class="mt-1 text-xs text-muted">Re-enter your password to confirm.</p>
-        </div>
-      {/if}
+      <div>
+        <label class="label" for="rf-pw">Your password</label>
+        <input id="rf-pw" class="input" type="password" autocomplete="current-password" bind:value={password} disabled={stage === 'uploading'} />
+        <p class="mt-1 text-xs text-muted">Re-enter your password to confirm.</p>
+      </div>
       {#if needBackupPw}
         <div>
           <label class="label" for="rf-bpw">Password the backup was made with</label>
@@ -174,8 +169,7 @@
 
     <section aria-label="nodespot data">
       <h3 class="font-semibold">nodespot</h3>
-      <p class="mt-1">These users will exist afterwards. Log in with your old password.</p>
-      <ul class="mt-1 flex flex-wrap gap-1.5">{#each preview.users as u}<li class="badge">{u.username}</li>{/each}</ul>
+      <p class="mt-1">Who can sign in does not change.</p>
       <p class="mt-1 text-muted">{preview.favorites} favorite{preview.favorites === 1 ? '' : 's'}, {preview.schedules} schedule{preview.schedules === 1 ? '' : 's'}, settings and audit log.
         {#if preview.parts.secrets}Mode passwords included.{:else} Mode passwords not included.{/if}</p>
     </section>
@@ -217,7 +211,7 @@
     <section class="space-y-4" aria-label="Restore result">
       <h3 class="text-base font-semibold">{result ? (result.health.pending ? 'Restore finished, checking health' : result.health.ok ? 'Restore finished' : 'Restore finished, with problems') : 'Restore finished'}</h3>
       {#if result}<p class="text-xs text-muted">Backup from {when(result.backupCreated)}, restored {when(result.at)}.</p>
-      {:else}<p class="text-muted">The server is back, but the result could not be read yet. Log in to continue.</p>{/if}
+      {:else}<p class="text-muted">The server is back, but the result could not be read yet.</p>{/if}
       {@render stepList(finishSteps)}
       {#if result}
         <div>
@@ -243,8 +237,8 @@
           <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">{#each checklist as c}<dt class="text-muted">{c.item}</dt><dd class="break-words">{c.value}</dd>{/each}</dl>
         </div>
       {/if}
-      <p class="text-muted">Sessions are not restored. Log in with your old account and password.</p>
-      <button class="btn btn-primary" onclick={login}>Log in</button>
+      <p class="text-muted">You stay signed in.</p>
+      <button class="btn btn-primary" onclick={goOn}>Continue</button>
     </section>
   {/if}
 </div>

@@ -376,44 +376,6 @@ func TestExecAptStatus(t *testing.T) {
 	}
 }
 
-func TestSystemLogin(t *testing.T) {
-	dir := t.TempDir()
-	run := &fakeRunner{rules: map[string]resp{
-		"id -u -- nodespot": {out: "1000\n"}, "id -nG -- nodespot": {out: "nodespot adm sudo gpio\n"},
-		"id -u -- guest": {out: "1001\n"}, "id -nG -- guest": {out: "guest users\n"},
-		"id -u -- root":    {out: "0\n"},
-		"id -u -- nobody2": {out: "id: 'nobody2': no such user\n", code: 1},
-	}}
-	checked := 0
-	o := &Ops{Run: run, FirstRun: FirstRunPaths{Dir: dir, FailDelay: time.Nanosecond,
-		CheckPassword: func(_ context.Context, u, p string) (bool, error) { checked++; return p == "right password", nil }}}
-	if _, err := o.SystemLogin(context.Background(), "nodespot", "right password"); err == nil || checked != 0 {
-		t.Fatal("a normal install must not check Linux passwords")
-	}
-	if err := os.WriteFile(filepath.Join(dir, firstRunImageFile), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range []struct {
-		user, pw string
-		ok       bool
-	}{
-		{"nodespot", "right password", true},
-		{"nodespot", "wrong", false},
-		{"nodespot", "", false},
-		{"nodespot", "right password\nx", false},
-		{"guest", "right password", false}, // not in sudo
-		{"root", "right password", false},
-		{"nobody2", "right password", false},
-		{"-u", "right password", false},
-		{"a b", "right password", false},
-	} {
-		ok, err := o.SystemLogin(context.Background(), c.user, c.pw)
-		if err != nil || ok != c.ok {
-			t.Errorf("%q/%q: %v %v", c.user, c.pw, ok, err)
-		}
-	}
-}
-
 // On a Pi the hat's serial port and the display's bus are prepared, also when
 // the user skipped the updates, and the restart makes them work.
 func TestFirstRunPreparesTheHat(t *testing.T) {

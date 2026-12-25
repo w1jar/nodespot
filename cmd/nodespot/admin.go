@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,11 +12,13 @@ import (
 	"strings"
 	"syscall"
 	"text/tabwriter"
+	"time"
 
 	"golang.org/x/term"
 
 	"github.com/w1jar/nodespot/internal/auth"
 	"github.com/w1jar/nodespot/internal/config"
+	"github.com/w1jar/nodespot/internal/helper"
 	"github.com/w1jar/nodespot/internal/store"
 )
 
@@ -24,32 +27,33 @@ const (
 	exitOK       = 0
 	exitError    = 1
 	exitUsage    = 2
-	exitNoUsers  = 3 // "list --quiet" only: the database has no users
+	exitLinux    = 3 // "list --quiet" only: Linux users sign in
+	exitNobody   = 4 // "list --quiet" only: nobody can sign in yet
 	defaultAdmin = "admin"
 )
 
 const adminUsage = `Usage: nodespot admin <command> [options]
 
-Manage the nodespot account directly in the database of the configured data
-directory. Safe while the service is running. Run as root (sudo) or as the
-service user, because the database is not world-writable.
+Manage who signs in to nodespot. Sign-in is with a Linux user of this computer
+who may use sudo, never root. A node may have its own account instead, as those
+set up before 1.8.10 do. Safe while the service is running. Run as root (sudo).
 
 Commands:
-  create [--username NAME]
-        Create the node's account. Prompts for the username (default
-        "admin") and, twice and without echo, for the password. A node has
-        one account: this fails when one exists already. Creating it
-        completes the first-run setup.
-  reset-password USER
-        Set a new password for USER and sign that user out everywhere.
-  setup-code
-        Print the one-time first-run setup code (the web setup page takes it
-        to create the account or restore a backup). Only while no
-        account exists; otherwise exits 1. The setup link is
-        http://<host>:<port>/#/setup?code=CODE
   list [--quiet]
-        List the account. With --quiet print nothing and exit 3 when there are
-        no accounts (0 otherwise), for scripts.
+        Show who can sign in. With --quiet print nothing and exit 0 when the
+        node has its own account, 3 when Linux users sign in, and 4 when that
+        is nobody yet, for scripts.
+  create [--username NAME]
+        Give the node its own account, for a computer without a suitable Linux
+        user. Prompts for the username (default "admin") and, twice and without
+        echo, for the password. Linux users can no longer sign in then. Fails
+        when there is an account already.
+  reset-password USER
+        Set a new password for the node's own account and sign it out
+        everywhere. For a Linux user, use: sudo passwd USER
+  use-linux
+        Delete the node's own account: Linux users sign in from now on. Fails
+        when no Linux user could.
 
 Options (all commands):
   --config PATH   configuration file (default ` + config.DefaultConfigPath + `)
@@ -58,7 +62,7 @@ Input: on a terminal the prompts are interactive. When standard input is not a
 terminal (scripting) the password and its confirmation are read as two lines
 from standard input, and the username is --username or "admin".
 
-Exit codes: 0 ok, 1 error, 2 usage, 3 "list --quiet" found no accounts.
+Exit codes: 0 ok, 1 error, 2 usage; "list --quiet" also 3 and 4 (see above).
 `
 
 // adminEnv bundles the process-level inputs so tests can drive runAdmin.
@@ -68,6 +72,8 @@ type adminEnv struct {
 	errw   io.Writer
 	isTerm func() bool // is stdin an interactive terminal?
 	fd     int         // descriptor for term.ReadPassword
+	// linuxUsers lists the Linux users who can sign in (needs root).
+	linuxUsers func() ([]string, error)
 }
 
 func adminMain(args []string) int {
@@ -75,6 +81,11 @@ func adminMain(args []string) int {
 		in: os.Stdin, out: os.Stdout, errw: os.Stderr,
 		isTerm: func() bool { return term.IsTerminal(int(os.Stdin.Fd())) },
 		fd:     int(os.Stdin.Fd()),
+		linuxUsers: func() ([]string, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			return helper.LoginUsers(ctx, helper.ExecRunner{}, "")
+		},
 	})
 }
 
@@ -88,7 +99,10 @@ func runAdmin(args []string, env adminEnv) int {
 	case "-h", "--help", "help":
 		fmt.Fprint(env.out, adminUsage)
 		return exitOK
-	case "create", "reset-password", "list", "setup-code":
+	case "create", "reset-password", "list", "use-linux":
+	case "setup-code":
+		fmt.Fprintln(env.errw, "nodespot admin: there is no setup code any more. Open the web page and sign in with your Linux user name and password, not root.")
+		return exitError
 	default:
 		fmt.Fprintf(env.errw, "nodespot admin: unknown command %q\n\n%s", cmd, adminUsage)
 		return exitUsage
@@ -104,7 +118,7 @@ func runAdmin(args []string, env adminEnv) int {
 	case "create":
 		fs.StringVar(&username, "username", "", "account name (default: prompt, \"admin\")")
 	case "list":
-		fs.BoolVar(&quiet, "quiet", false, "print nothing; exit 3 when there are no accounts")
+		fs.BoolVar(&quiet, "quiet", false, "print nothing; the exit code says who signs in")
 		fs.BoolVar(&quiet, "q", false, "same as --quiet")
 	}
 	pos, err := parseInterspersed(fs, rest)
@@ -144,13 +158,13 @@ func runAdmin(args []string, env adminEnv) int {
 	code := exitOK
 	switch cmd {
 	case "create":
-		rerr = adminCreate(st, cfg.DataDir, username, env)
+		rerr = adminCreate(st, username, env)
 	case "reset-password":
 		rerr = adminResetPassword(st, pos[0], env)
 	case "list":
 		code, rerr = adminList(st, quiet, env)
-	case "setup-code":
-		code, rerr = adminSetupCode(st, cfg.DataDir, env)
+	case "use-linux":
+		rerr = adminUseLinux(st, env)
 	}
 	if rerr != nil {
 		fmt.Fprintf(env.errw, "nodespot admin %s: %v\n", cmd, rerr)
@@ -292,10 +306,10 @@ func (r *reader) password() (string, error) {
 	return a, nil
 }
 
-func adminCreate(st *store.Store, dataDir, username string, env adminEnv) error {
-	if n, err := st.CountUsers(); err != nil {
+func adminCreate(st *store.Store, username string, env adminEnv) error {
+	if own, err := st.HasOwnAccount(); err != nil {
 		return err
-	} else if n > 0 {
+	} else if own {
 		return errors.New("an account exists already (a node has one account); to change its password use: nodespot admin reset-password <user>")
 	}
 	r := newReader(env)
@@ -330,15 +344,16 @@ func adminCreate(st *store.Store, dataDir, username string, env adminEnv) error 
 		}
 		return err
 	}
-	// The account exists now, so first-run setup is complete.
-	if err := os.Remove(filepath.Join(dataDir, "setup-code")); err != nil && !errors.Is(err, os.ErrNotExist) {
-		fmt.Fprintf(env.errw, "nodespot admin: warning: could not remove setup-code: %v\n", err)
-	}
-	fmt.Fprintf(env.out, "Created account %q.\n", username)
+	fmt.Fprintf(env.out, "Created account %q. It is the only one that can sign in now.\n", username)
 	return nil
 }
 
 func adminResetPassword(st *store.Store, username string, env adminEnv) error {
+	if own, err := st.HasOwnAccount(); err != nil {
+		return err
+	} else if !own {
+		return fmt.Errorf("this node has no account of its own; Linux users sign in. Change the Linux password with: sudo passwd %s", username)
+	}
 	u, err := st.UserByName(strings.TrimSpace(username))
 	if errors.Is(err, store.ErrNotFound) {
 		return fmt.Errorf("no such user %q (see: nodespot admin list)", username)
@@ -364,19 +379,19 @@ func adminResetPassword(st *store.Store, username string, env adminEnv) error {
 }
 
 func adminList(st *store.Store, quiet bool, env adminEnv) (int, error) {
-	users, err := st.ListUsers()
+	own, err := st.HasOwnAccount()
 	if err != nil {
 		return exitError, err
 	}
+	if !own {
+		return adminListLinux(quiet, env)
+	}
 	if quiet {
-		if len(users) == 0 {
-			return exitNoUsers, nil
-		}
 		return exitOK, nil
 	}
-	if len(users) == 0 {
-		fmt.Fprintln(env.out, "No account yet. Create it with: nodespot admin create")
-		return exitOK, nil
+	users, err := st.ListUsers()
+	if err != nil {
+		return exitError, err
 	}
 	tw := tabwriter.NewWriter(env.out, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "USERNAME\tCREATED")
@@ -386,33 +401,51 @@ func adminList(st *store.Store, quiet bool, env adminEnv) (int, error) {
 	return exitOK, tw.Flush()
 }
 
-// adminSetupCode prints the first-run setup code (stdout: the code only).
-// It exits 1 once an account exists.
-func adminSetupCode(st *store.Store, dataDir string, env adminEnv) (int, error) {
-	n, err := st.CountUsers()
+// adminListLinux shows the Linux users who can sign in, or how to get one.
+func adminListLinux(quiet bool, env adminEnv) (int, error) {
+	users, err := env.linuxUsers()
+	if quiet {
+		if err == nil && len(users) == 0 {
+			return exitNobody, nil
+		}
+		return exitLinux, nil
+	}
+	if err == nil && len(users) == 0 {
+		fmt.Fprint(env.out, `Nobody can sign in yet: that takes a Linux user with a password who may use sudo.
+Add one:                             sudo adduser NAME && sudo usermod -aG sudo NAME
+Or set a password for your user:     sudo passwd NAME
+Or give nodespot its own account:    sudo nodespot admin create
+`)
+		return exitOK, nil
+	}
+	fmt.Fprintln(env.out, "Sign in with your Linux user name and password, not root.")
 	if err != nil {
-		return exitError, err
+		fmt.Fprintln(env.out, "Run this as root (sudo) to see which users can sign in.")
+	} else {
+		fmt.Fprintf(env.out, "Users who can sign in: %s\n", strings.Join(users, ", "))
 	}
-	if n > 0 {
-		fmt.Fprintln(env.errw, "nodespot admin setup-code: setup is already complete (an account exists); if you are locked out, use: nodespot admin reset-password <user>")
-		return exitError, nil
-	}
-	path := filepath.Join(dataDir, "setup-code")
-	b, _ := os.ReadFile(path)
-	code := strings.TrimSpace(string(b))
-	if i := strings.IndexAny(code, "\r\n"); i >= 0 {
-		code = code[:i]
-	}
-	if code == "" {
-		as, err := auth.NewService(st, dataDir)
-		if err != nil {
-			return exitError, err
-		}
-		if code, err = as.EnsureSetupCode(); err != nil {
-			return exitError, err
-		}
-		fixOwnership(dataDir)
-	}
-	fmt.Fprintln(env.out, code)
 	return exitOK, nil
+}
+
+// adminUseLinux deletes the own account, but only when that locks nobody out.
+func adminUseLinux(st *store.Store, env adminEnv) error {
+	own, err := st.HasOwnAccount()
+	if err != nil {
+		return err
+	}
+	if own {
+		users, err := env.linuxUsers()
+		if err != nil {
+			return fmt.Errorf("cannot list the Linux users (run as root): %w", err)
+		}
+		if len(users) == 0 {
+			return errors.New("no Linux user could sign in: that takes a user with a password who may use sudo. The account stays")
+		}
+		if err := st.RemoveOwnAccount(); err != nil {
+			return err
+		}
+		fmt.Fprintln(env.out, "nodespot's own account is deleted.")
+	}
+	_, err = adminListLinux(false, env)
+	return err
 }

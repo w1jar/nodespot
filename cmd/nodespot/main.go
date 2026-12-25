@@ -57,7 +57,7 @@ func main() {
 		flag.PrintDefaults()
 	}
 	cfgPath := flag.String("config", config.DefaultConfigPath, "path to nodespot.conf")
-	dev := flag.Bool("dev", false, "development mode: print setup code, allow Vite origin, no Secure cookie")
+	dev := flag.Bool("dev", false, "development mode: allow Vite origin, no Secure cookie")
 	demoMode := flag.Bool("demo", false, "run against a simulated node (no radio or network needed)")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
@@ -132,7 +132,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 		}
 	}
 
-	as, err := auth.NewService(st, cfg.DataDir)
+	as, err := auth.NewService(st)
 	if err != nil {
 		return err
 	}
@@ -187,14 +187,12 @@ func run(cfgPath string, dev, demoMode bool) error {
 	}
 	nodeClient := node.NewClient(nodeSocket)
 
-	if code, err := as.EnsureSetupCode(); err != nil {
-		return fmt.Errorf("setup code: %w", err)
-	} else if code != "" {
-		if dev {
-			fmt.Printf("SETUP CODE: %s\n", code)
-		}
-		logger.Printf("first-run setup required: open %s (or run: nodespot admin create); code also in %s",
-			setupLink(cfg.Listen, code, interfaceAddrs()), filepath.Join(cfg.DataDir, "setup-code"))
+	_ = os.Remove(filepath.Join(cfg.DataDir, "setup-code")) // of versions before 1.8.10
+	if need, err := as.SetupNeeded(); err != nil {
+		return err
+	} else if need {
+		logger.Printf("nobody has signed in yet: open %s and sign in with a Linux user of this computer who may use sudo (see: sudo nodespot admin list)",
+			pageURL(cfg.Listen, interfaceAddrs()))
 	}
 
 	var upd *updates.Manager
@@ -241,6 +239,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 		upd.OS.Logger = logger
 		power = hc
 		sysHost = hc
+		as.Linux = hc
 		imageSetup, firstRunDir = hc, helper.DefaultFirstRunDir
 		// Keep UDP 4569 open in firewalld exactly while the node accepts
 		// incoming AllStar links on it.

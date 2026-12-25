@@ -19,16 +19,16 @@ import (
 )
 
 // resultOpenFor is how long the last restore result can be read without a
-// login (the restore replaces the user database, so every session is gone).
+// login, so the page can show it whatever happened to its session.
 const resultOpenFor = 30 * time.Minute
 
 func (s *Server) backupRoutes() {
 	m := s.mux
 	m.HandleFunc("GET /api/backup/info", s.authed(s.handleBackupInfo))
 	m.HandleFunc("POST /api/backup", s.authed(s.handleBackupCreate))
-	m.HandleFunc("POST /api/restore/upload", s.handleRestoreUpload)
-	m.HandleFunc("POST /api/restore/{id}/apply", s.handleRestoreApply)
-	m.HandleFunc("DELETE /api/restore/{id}", s.handleRestoreCancel)
+	m.HandleFunc("POST /api/restore/upload", s.authed(s.handleRestoreUpload))
+	m.HandleFunc("POST /api/restore/{id}/apply", s.authed(s.handleRestoreApply))
+	m.HandleFunc("DELETE /api/restore/{id}", s.authed(s.handleRestoreCancel))
 	m.HandleFunc("GET /api/restore/result", s.handleRestoreResult)
 }
 
@@ -135,85 +135,26 @@ func (s *Server) handleBackupCreate(w http.ResponseWriter, r *http.Request, u st
 	}
 }
 
-// checkAccountPassword verifies password against the signed-in account, rate
+// checkAccountPassword verifies password against the signed-in user, rate
 // limited per client and user like the login. A rejection has been written.
 func (s *Server) checkAccountPassword(w http.ResponseWriter, r *http.Request, u store.User, password string) bool {
-	full, err := s.d.Store.UserByID(u.ID)
-	if err != nil {
-		s.internal(w, err)
-		return false
-	}
-	key := auth.Key(auth.ClientIP(r), "pw:"+u.Username)
-	if ok, _ := s.d.Auth.Limiter.Allow(key); !ok {
-		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, try again later")
-		return false
-	}
-	if ok, _ := auth.VerifyPassword(password, full.PWHash); !ok {
-		s.d.Auth.Limiter.Fail(key)
-		writeErr(w, http.StatusForbidden, "bad_password", "the password is incorrect")
-		return false
-	}
-	s.d.Auth.Limiter.Reset(key)
-	return true
-}
-
-// restoreAuth decides who may upload or apply: a signed-in session or, only
-// while no user exists, the setup code. A rejection has been written.
-// password is checked for a session user only when needPassword is set.
-func (s *Server) restoreAuth(w http.ResponseWriter, r *http.Request, code, password string, needPassword bool) (store.User, bool) {
-	if u, ok := s.d.Auth.Authenticate(r); ok {
-		if !needPassword {
-			return u, true
-		}
-		return u, s.checkAccountPassword(w, r, u, password)
-	}
-	need, err := s.d.Auth.SetupNeeded()
-	if err != nil {
-		s.internal(w, err)
-		return store.User{}, false
-	}
-	if !need {
-		writeErr(w, http.StatusUnauthorized, "unauthorized", "authentication required")
-		return store.User{}, false
-	}
-	if s.firstRunBusy(w) {
-		return store.User{}, false
-	}
-	err = s.d.Auth.CheckSetupCode(auth.ClientIP(r), code)
+	err := s.d.Auth.CheckPassword(r.Context(), auth.ClientIP(r), u, password)
 	switch {
 	case err == nil:
-		return store.User{Username: "setup"}, true
+		return true
 	case s.rateLimited(w, err):
-	case errors.Is(err, auth.ErrBadSetupCode):
-		writeErr(w, http.StatusForbidden, "bad_setup_code", "incorrect setup code")
-	case errors.Is(err, auth.ErrSetupDone):
-		writeErr(w, http.StatusUnauthorized, "unauthorized", "authentication required")
+	case errors.Is(err, auth.ErrBadCredentials):
+		writeErr(w, http.StatusForbidden, "bad_password", "the password is incorrect")
+	case errors.Is(err, auth.ErrLinuxUnavailable):
+		s.helperError(w, err)
 	default:
 		s.internal(w, err)
 	}
-	return store.User{}, false
+	return false
 }
 
-// preAuth rejects, before any byte of the body is read, a request that can
-// never succeed: no session while setup is done.
-func (s *Server) preAuth(w http.ResponseWriter, r *http.Request) bool {
-	if _, ok := s.d.Auth.Authenticate(r); ok {
-		return true
-	}
-	need, err := s.d.Auth.SetupNeeded()
-	if err != nil {
-		s.internal(w, err)
-		return false
-	}
-	if !need {
-		writeErr(w, http.StatusUnauthorized, "unauthorized", "authentication required")
-		return false
-	}
-	return true
-}
-
-func (s *Server) handleRestoreUpload(w http.ResponseWriter, r *http.Request) {
-	if !s.backupOK(w) || !s.preAuth(w, r) {
+func (s *Server) handleRestoreUpload(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.backupOK(w) {
 		return
 	}
 	mt, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -223,7 +164,7 @@ func (s *Server) handleRestoreUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, backup.MaxUpload+(1<<20))
 	mr := multipart.NewReader(r.Body, params["boundary"])
-	var password, code, backupPassword string
+	var password, backupPassword string
 	var spool *os.File
 	defer func() {
 		if spool != nil {
@@ -249,18 +190,15 @@ func (s *Server) handleRestoreUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch part.FormName() {
-		case "password", "code", "backupPassword":
+		case "password", "backupPassword":
 			b, err := io.ReadAll(io.LimitReader(part, 4096))
 			if err != nil {
 				writeErr(w, http.StatusBadRequest, "bad_request", "invalid upload")
 				return
 			}
-			switch part.FormName() {
-			case "password":
+			if part.FormName() == "password" {
 				password = string(b)
-			case "code":
-				code = string(b)
-			default:
+			} else {
 				backupPassword = string(b)
 			}
 		case "file":
@@ -293,7 +231,7 @@ func (s *Server) handleRestoreUpload(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Credentials last: the fields may follow the file in the body.
-	if _, ok := s.restoreAuth(w, r, code, password, true); !ok {
+	if !s.checkAccountPassword(w, r, u, password) {
 		return
 	}
 	if spool == nil {
@@ -382,18 +320,8 @@ func (s *Server) decryptErr(w http.ResponseWriter, err error) {
 	}
 }
 
-func (s *Server) handleRestoreApply(w http.ResponseWriter, r *http.Request) {
-	if !s.backupOK(w) || !s.preAuth(w, r) {
-		return
-	}
-	var in struct {
-		Code string `json:"code"`
-	}
-	if !decode(w, r, &in, true) {
-		return
-	}
-	u, ok := s.restoreAuth(w, r, in.Code, "", false)
-	if !ok {
+func (s *Server) handleRestoreApply(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.backupOK(w) {
 		return
 	}
 	res, err := s.d.Backup.Apply(r.Context(), r.PathValue("id"), u.Username)
@@ -420,11 +348,8 @@ func (s *Server) handleRestoreApply(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) handleRestoreCancel(w http.ResponseWriter, r *http.Request) {
-	if !s.backupOK(w) || !s.preAuth(w, r) {
-		return
-	}
-	if _, ok := s.restoreAuth(w, r, r.URL.Query().Get("code"), "", false); !ok {
+func (s *Server) handleRestoreCancel(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if !s.backupOK(w) {
 		return
 	}
 	s.d.Backup.Cancel(r.PathValue("id"))

@@ -29,11 +29,14 @@ var (
 // The QSO log is a second database, qso.db next to the main one (qsodb.go); qdb is nil in a Store opened with OpenMain.
 type Store struct{ db, qdb *sql.DB }
 
-// User is the node's account. PWHash is only filled by lookups that need it.
+// User is someone who may sign in: the node's own account, or a Linux user of
+// this computer (Linux true, no password here). PWHash is only filled by
+// lookups that need it.
 type User struct {
 	ID       int64
 	Username string
 	PWHash   string
+	Linux    bool
 	Created  time.Time
 }
 
@@ -401,11 +404,24 @@ func isUnique(err error) bool {
 // account has full access.
 const storedRole = "admin"
 
-// CreateUser inserts the node's account. It fails with ErrExists when an
-// account exists already (the node has exactly one).
+// linuxHash stands in the pw_hash column of a Linux user's row. It is no valid
+// hash, so an older version never accepts a password for it.
+const linuxHash = "linux"
+
+// CreateUser inserts the node's own account. It fails with ErrExists when there
+// is one already (the node has at most one). Linux users that have signed in
+// are removed with their sessions: from now on only the account signs in.
 func (s *Store) CreateUser(username, pwHash string) (User, error) {
 	now := time.Now()
-	res, err := s.db.Exec(`INSERT INTO users(username,pw_hash,role,created)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return User{}, err
+	}
+	defer tx.Rollback()
+	if err := deleteUsers(tx, `pw_hash = ?`, linuxHash); err != nil {
+		return User{}, err
+	}
+	res, err := tx.Exec(`INSERT INTO users(username,pw_hash,role,created)
 		SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM users)`, username, pwHash, storedRole, ts(now))
 	if err != nil {
 		if isUnique(err) {
@@ -417,7 +433,54 @@ func (s *Store) CreateUser(username, pwHash string) (User, error) {
 		return User{}, ErrExists
 	}
 	id, _ := res.LastInsertId()
-	return User{ID: id, Username: username, Created: fromTS(ts(now))}, nil
+	return User{ID: id, Username: username, Created: fromTS(ts(now))}, tx.Commit()
+}
+
+// deleteUsers deletes the users that match where, with their sessions.
+func deleteUsers(tx *sql.Tx, where string, args ...any) error {
+	// Sessions go first (do not rely on the foreign key cascade alone).
+	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE `+where+`)`, args...); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`DELETE FROM users WHERE `+where, args...)
+	return err
+}
+
+// LinuxUser returns the row of a Linux user who has just signed in, made on the
+// first sign-in. It fails with ErrExists while the node has its own account.
+func (s *Store) LinuxUser(username string) (User, error) {
+	if _, err := s.db.Exec(`INSERT INTO users(username,pw_hash,role,created)
+		SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM users WHERE pw_hash <> ? OR username = ?)`,
+		username, linuxHash, storedRole, ts(time.Now()), linuxHash, username); err != nil && !isUnique(err) {
+		return User{}, err
+	}
+	u, err := s.UserByName(username)
+	if errors.Is(err, ErrNotFound) || err == nil && !u.Linux {
+		return User{}, ErrExists
+	}
+	return u, err
+}
+
+// HasOwnAccount reports whether the node has its own account; without one,
+// Linux users of this computer sign in.
+func (s *Store) HasOwnAccount() (bool, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE pw_hash <> ?`, linuxHash).Scan(&n)
+	return n > 0, err
+}
+
+// RemoveOwnAccount deletes the node's own account and its sessions, so Linux
+// users sign in from now on.
+func (s *Store) RemoveOwnAccount() error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := deleteUsers(tx, `pw_hash <> ?`, linuxHash); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
@@ -428,6 +491,9 @@ func scanUser(row interface{ Scan(...any) error }) (User, error) {
 		return User{}, ErrNotFound
 	}
 	u.Created = fromTS(c)
+	if u.Linux = u.PWHash == linuxHash; u.Linux {
+		u.PWHash = ""
+	}
 	return u, err
 }
 
@@ -443,7 +509,8 @@ func (s *Store) UserByID(id int64) (User, error) {
 	return scanUser(s.db.QueryRow(`SELECT `+userCols+` FROM users WHERE id = ?`, id))
 }
 
-// ListUsers returns all users by id (one, once the node is set up).
+// ListUsers returns all users by id: the own account, or the Linux users that
+// have signed in.
 func (s *Store) ListUsers() ([]User, error) {
 	rows, err := s.db.Query(`SELECT ` + userCols + ` FROM users ORDER BY id`)
 	if err != nil {
@@ -481,8 +548,8 @@ func (s *Store) UpdateUserPassword(id int64, pwHash string) error {
 	return nil
 }
 
-// EnforceSingleAccount makes the database hold at most one account, the way
-// the node has exactly one. Databases of earlier versions (and backups made
+// EnforceSingleAccount makes the database hold at most one own account, the
+// way the node has. Linux users stay unless there is an own account. Databases of earlier versions (and backups made
 // with them) may hold several accounts with roles: the oldest administrator
 // stays (the lowest id with the admin role, or the lowest id if none is an
 // administrator) and every other account is deleted with its sessions. The
@@ -495,13 +562,12 @@ func (s *Store) EnforceSingleAccount() (int, error) {
 	}
 	defer tx.Rollback()
 	var keep sql.NullInt64
-	if err := tx.QueryRow(`SELECT id FROM users ORDER BY (role='admin') DESC, id LIMIT 1`).Scan(&keep); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRow(`SELECT id FROM users WHERE pw_hash <> ? ORDER BY (role='admin') DESC, id LIMIT 1`, linuxHash).Scan(&keep); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, err
 	}
 	if !keep.Valid {
 		return 0, nil
 	}
-	// Sessions go first (do not rely on the foreign key cascade alone).
 	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id <> ?`, keep.Int64); err != nil {
 		return 0, err
 	}
@@ -535,9 +601,9 @@ func (s *Store) SessionByHash(tokenHash string, now time.Time) (Session, User, e
 	var se Session
 	var u User
 	var exp, cr, ls, uc int64
-	err := s.db.QueryRow(`SELECT s.token_hash,s.user_id,s.expires,s.created,s.last_seen,u.id,u.username,u.created
-		FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?`, tokenHash, ts(now)).
-		Scan(&se.TokenHash, &se.UserID, &exp, &cr, &ls, &u.ID, &u.Username, &uc)
+	err := s.db.QueryRow(`SELECT s.token_hash,s.user_id,s.expires,s.created,s.last_seen,u.id,u.username,u.created,u.pw_hash=?
+		FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?`, linuxHash, tokenHash, ts(now)).
+		Scan(&se.TokenHash, &se.UserID, &exp, &cr, &ls, &u.ID, &u.Username, &uc, &u.Linux)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, User{}, ErrNotFound
 	}

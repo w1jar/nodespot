@@ -87,7 +87,7 @@ On the node:
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh
 ```
 
-The script adds the signed **nodespot** apt repository, installs the `nodespot` package and prints a one-time setup link. Then open `http://<your-node>:8080` (8080 is the default port; see [Web port](#web-port)).
+The script adds the signed **nodespot** apt repository, installs the `nodespot` package and prints the address of the web page. Open it and sign in with your Linux user name and password, not root (8080 is the default port; see [Web port](#web-port)).
 
 On a freshly flashed card, wait for the first-boot setup to finish before installing. The installer checks this (first-boot services, another running apt/dpkg or a held dpkg lock) and refuses to change anything until it is done; just run it again later. `NODESPOT_SKIP_PREFLIGHT=1` skips the check. A pending reboot only produces a warning. Package operations started from the web UI wait up to 10 minutes for the apt lock instead of failing.
 
@@ -118,11 +118,7 @@ ssh <user>@node1997.local
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh
 ```
 
-7. Open the one-time setup link that the installer prints, from any device on the same network. If you lose it, show it again:
-
-```sh
-sudo nodespot admin setup-code
-```
+7. Open the address that the installer prints, from any device on the same network, and sign in with your Linux user name and password (the ones you set in Raspberry Pi Imager).
 
 Any Raspberry Pi that runs 64-bit Raspberry Pi OS works. On 32-bit Raspberry Pi OS (such as a Raspberry Pi Zero W) **nodespot** installs as a hotspot and network node, with no software vocoder and no analog radio audio; see Requirements.
 
@@ -150,13 +146,17 @@ It uses the same code as the mode settings' Install button (`nodespot-helper voc
 
 ### First login
 
-The installer ends by printing a one-time setup link (`http://<your-node>:8080/#/setup?code=...`, with your port if you chose another). Open it to create the account, or to restore a backup from an existing node. Lost the link? Run `sudo nodespot admin setup-code`, or create the account in the terminal with `sudo nodespot admin create`. Then log in at `http://<your-node>:8080`. Forgot the password? Run:
+The installer ends by printing the address of the web page: `http://<your-node>:8080`, with your port if you chose another. Sign in with your **Linux user name and password**, the ones you use for SSH. The user must be allowed to use `sudo`; root cannot sign in. After that you set up the station, or restore a backup from an existing node.
+
+The web page and SSH share this password: "Change password" in the settings changes both, and so does `passwd`. Forgot it? Set a new one as another user or root with `sudo passwd <user>`. To see who can sign in, run:
 
 ```sh
-sudo nodespot admin reset-password <user>
+sudo nodespot admin list
 ```
 
-`sudo nodespot admin list` shows the account.
+**Nodes set up before 1.8.10** keep their own **nodespot** account, with its own password. Forgot that one? Run `sudo nodespot admin reset-password <user>`. To sign in with the Linux user instead, run `sudo nodespot admin use-linux`.
+
+**No Linux user with a password**, for example on a server with SSH keys only? Set one with `sudo passwd <user>`, or give **nodespot** its own account with `sudo nodespot admin create`.
 
 ### Web port
 

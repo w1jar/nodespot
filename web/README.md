@@ -11,7 +11,7 @@ npm run dev:mock   # no backend needed: in-memory API + simulated keying (mock/p
 npm run check      # svelte-check / TypeScript
 ```
 
-Mock login: `admin`, password `pass`. `MOCK_SETUP=1 npm run dev:mock` starts in first-run setup mode (setup code `123456`). `MOCK_32BIT=1` pretends to be a 32-bit board, so the radio picker shows the 32-bit note. `npm run dev:mock:map` plays made-up callers at real places, for the Now Calling map (`#/map`).
+Mock login: `admin`, password `pass` (nodespot's own account). `MOCK_LINUX=1` signs in with a Linux user instead: `nodespot`, password `raspberry1`. `MOCK_SETUP=1` is a node nobody has signed in to yet (Linux user), and `MOCK_STATION_SETUP=1` one with no callsign. `MOCK_32BIT=1` pretends to be a 32-bit board, so the radio picker shows the 32-bit note. `npm run dev:mock:map` plays made-up callers at real places, for the Now Calling map (`#/map`).
 
 ## Build and embed
 

@@ -9,7 +9,15 @@ import { loadTGIF, tgifShared } from './tgifstate.svelte';
 import { RELOADED_KEY, shouldReloadForVersion } from './reload';
 
 export const app = $state<{
-  ready: boolean; setupNeeded: boolean; user: User | null;
+  ready: boolean; user: User | null;
+  /** Nobody has ever signed in to this node (GET /api/setup); only for wording. */
+  setupNeeded: boolean;
+  /** Sign-in is with a Linux user of the machine, else with nodespot's own account (GET /api/setup). */
+  linuxLogin: boolean;
+  /** ... but there is no Linux user who could (GET /api/setup). */
+  nobody: boolean;
+  /** A restore runs from the station setup page: keep its result up although the node now has a callsign. */
+  restoreHold: boolean;
   /** Id of the server process (SSE hello); changes when the panel restarts. */
   instance: string;
   node: NodeJSON | null; modes: ModeInfo[]; heard: Heard[]; events: NodeEvent[];
@@ -23,17 +31,15 @@ export const app = $state<{
   restarting: { kind: 'nodespot' | 'reboot'; since: number } | null;
   /** This page was opened over the setup hotspot (GET /api/setup): a login typed here is not encrypted. */
   hotspot: boolean;
-  /** An image install: setup may be unlocked with the Imager user name and password (GET /api/setup). */
-  systemLogin: boolean;
   /** The first start of an image is still going on (GET /api/setup). */
   firstRun: FirstRun | null;
   /** Settings > Sound: push-to-talk from the browser is on (GET /api/audio/ptt); off until read. */
   pttOn: boolean;
 }>({
-  ready: false, setupNeeded: false, user: null, instance: '', node: null, modes: [], heard: [], events: [], favorites: [], schedules: null, nowcalling: null, system: null,
+  ready: false, setupNeeded: false, linuxLogin: false, nobody: false, restoreHold: false, user: null, instance: '', node: null, modes: [], heard: [], events: [], favorites: [], schedules: null, nowcalling: null, system: null,
   conn: 'offline', stateAt: Date.now(), version: '', haveFavorites: false, updating: null,
   updates: { nodespot: false, nodespotVersion: '', os: 0, security: 0, reboot: false }, restarting: null,
-  hotspot: false, systemLogin: false, firstRun: null, pttOn: false,
+  hotspot: false, firstRun: null, pttOn: false,
 });
 
 /** Ticking clock (ms) so durations advance between updates. */
@@ -188,7 +194,7 @@ export async function logout() {
 }
 
 export function onLoggedIn(u: User) {
-  app.user = u; retry = 0; startEvents();
+  app.user = u; app.setupNeeded = false; retry = 0; startEvents();
   api.favorites().then((f) => { app.favorites = f ?? []; app.haveFavorites = true; }).catch(() => {});
   api.schedules().then((s) => { app.schedules = s; }).catch(() => {});
   api.nowcalling().then((n) => { app.nowcalling = n; }).catch(() => {});
@@ -206,11 +212,9 @@ export async function boot() {
     const s = await api.setupNeeded();
     app.setupNeeded = s.needed;
     app.hotspot = !!s.hotspot;
-    app.systemLogin = !!s.systemLogin;
+    app.linuxLogin = !!s.linuxLogin;
+    app.nobody = !!s.nobody;
     app.firstRun = s.firstRun ?? null;
-    // During the first run the address is left alone (a setup link keeps its code for the reload that ends it).
-    if (s.needed && s.firstRun) { app.ready = true; return; }
-    if (s.needed) { navigate('/setup'); app.ready = true; return; }
   } catch { /* backend down: fall through to login */ }
   try { onLoggedIn(await api.session()); } catch { if (!app.firstRun) navigate('/login'); }
   app.ready = true;
@@ -220,5 +224,5 @@ export async function boot() {
   } catch { /* ignore */ }
 }
 
-/** The first-run station setup is open: someone is signed in and the node has no callsign yet. */
-export const stationSetupOpen = () => !!app.user && !!app.node?.setupNeeded;
+/** The first-run station setup is open: someone is signed in and the node has no callsign yet (or its restore result is still up). */
+export const stationSetupOpen = () => !!app.user && (!!app.node?.setupNeeded || app.restoreHold);

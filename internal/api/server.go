@@ -268,9 +268,7 @@ func (s *Server) routes() {
 	m := s.mux
 	// setup & session
 	m.HandleFunc("GET /api/setup", s.handleSetupGet)
-	m.HandleFunc("POST /api/setup", s.handleSetupPost)
 	m.HandleFunc("POST /api/setup/first-run", s.handleFirstRunAction)
-	m.HandleFunc("POST /api/setup/system-login", s.handleSystemLogin)
 	m.HandleFunc("POST /api/login", s.handleLogin)
 	m.HandleFunc("POST /api/logout", s.handleLogout)
 	m.HandleFunc("GET /api/session", s.authed(s.handleSession))

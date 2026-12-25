@@ -16,6 +16,9 @@ type adminRig struct {
 	t    *testing.T
 	dir  string
 	conf string
+	// the Linux users who can sign in
+	linux    []string
+	linuxErr error
 }
 
 func newRig(t *testing.T) *adminRig {
@@ -32,6 +35,7 @@ func (r *adminRig) run(stdin string, args ...string) (int, string, string) {
 	var out, errb bytes.Buffer
 	code := runAdmin(append(args, "--config", r.conf), adminEnv{
 		in: strings.NewReader(stdin), out: &out, errw: &errb, isTerm: func() bool { return false },
+		linuxUsers: func() ([]string, error) { return r.linux, r.linuxErr },
 	})
 	return code, out.String(), errb.String()
 }
@@ -45,22 +49,15 @@ func (r *adminRig) store() *store.Store {
 	return st
 }
 
-func TestAdminCreateFirstUserRemovesSetupCode(t *testing.T) {
+func TestAdminCreate(t *testing.T) {
 	r := newRig(t)
-	// Let the service logic create the setup code first.
 	st := r.store()
-	as, _ := auth.NewService(st, r.dir)
-	if code, err := as.EnsureSetupCode(); err != nil || code == "" {
-		t.Fatal(code, err)
-	}
+	as, _ := auth.NewService(st)
 	if need, _ := as.SetupNeeded(); !need {
 		t.Fatal("setup should be needed")
 	}
 	if code, _, e := r.run("hunter2hunter2\nhunter2hunter2\n", "create"); code != 0 {
 		t.Fatalf("exit %d: %s", code, e)
-	}
-	if _, err := os.Stat(filepath.Join(r.dir, "setup-code")); !os.IsNotExist(err) {
-		t.Fatalf("setup-code still present: %v", err)
 	}
 	// The running service (same DB) now reports setup done.
 	if need, _ := as.SetupNeeded(); need {
@@ -73,8 +70,8 @@ func TestAdminCreateFirstUserRemovesSetupCode(t *testing.T) {
 	if ok, _ := auth.VerifyPassword("hunter2hunter2", u.PWHash); !ok {
 		t.Fatal("password not stored")
 	}
-	if _, _, err := as.CompleteSetup("1.2.3.4", "X", "bob", "password123"); err != auth.ErrSetupDone {
-		t.Fatalf("CompleteSetup after admin create: %v", err)
+	if linux, _ := as.LinuxLogin(); linux {
+		t.Fatal("Linux users can still sign in")
 	}
 }
 
@@ -128,7 +125,7 @@ func TestAdminResetPassword(t *testing.T) {
 	r.run("firstpassword\nfirstpassword\n", "create", "--username", "alice")
 	st := r.store()
 	u, _ := st.UserByName("alice")
-	as, _ := auth.NewService(st, r.dir)
+	as, _ := auth.NewService(st)
 	var toks []string
 	for i := 0; i < 2; i++ {
 		tok, err := as.StartSession(u.ID)
@@ -173,12 +170,27 @@ func TestAdminResetPassword(t *testing.T) {
 
 func TestAdminList(t *testing.T) {
 	r := newRig(t)
-	if code, out, _ := r.run("", "list"); code != 0 || !strings.Contains(out, "No account") {
+	if code, out, _ := r.run("", "list"); code != 0 || !strings.Contains(out, "Nobody can sign in yet") || !strings.Contains(out, "adduser") {
 		t.Fatal(code, out)
 	}
-	if code, out, _ := r.run("", "list", "--quiet"); code != exitNoUsers || out != "" {
+	if code, out, _ := r.run("", "list", "--quiet"); code != exitNobody || out != "" {
 		t.Fatal(code, out)
 	}
+	r.linux = []string{"op", "op2"}
+	if code, out, _ := r.run("", "list"); code != 0 || !strings.Contains(out, "op, op2") || !strings.Contains(out, "not root") {
+		t.Fatal(code, out)
+	}
+	if code, out, _ := r.run("", "list", "--quiet"); code != exitLinux || out != "" {
+		t.Fatal(code, out)
+	}
+	if code, _, e := r.run("x\nx\n", "reset-password", "op"); code != 1 || !strings.Contains(e, "sudo passwd op") {
+		t.Fatal(code, e)
+	}
+	r.linuxErr = os.ErrPermission
+	if code, out, _ := r.run("", "list"); code != 0 || !strings.Contains(out, "as root") {
+		t.Fatal(code, out)
+	}
+	r.linuxErr = nil
 	r.run("longenough1\nlongenough1\n", "create", "--username", "alice")
 	code, out, _ := r.run("", "list")
 	if code != 0 || !strings.Contains(out, "alice") || strings.Contains(out, "ROLE") || !strings.Contains(out, "USERNAME") {
@@ -229,7 +241,7 @@ func TestAdminReadOnlyDir(t *testing.T) {
 	}
 }
 
-func TestSetupLink(t *testing.T) {
+func TestPageURL(t *testing.T) {
 	addrs := []net.Addr{
 		&net.IPNet{IP: net.ParseIP("127.0.0.1")},
 		&net.IPNet{IP: net.ParseIP("fe80::1")},
@@ -238,54 +250,45 @@ func TestSetupLink(t *testing.T) {
 		&net.IPNet{IP: net.ParseIP("10.0.0.2")},
 	}
 	for listen, want := range map[string]string{
-		":8080":          "http://192.168.1.50:8080/#/setup?code=ABC",
-		"0.0.0.0:9000":   "http://192.168.1.50:9000/#/setup?code=ABC",
-		"127.0.0.1:8081": "http://127.0.0.1:8081/#/setup?code=ABC",
-		"10.1.1.1:8080":  "http://10.1.1.1:8080/#/setup?code=ABC",
-		"garbage":        "http://192.168.1.50:8080/#/setup?code=ABC",
+		":8080":          "http://192.168.1.50:8080",
+		"0.0.0.0:9000":   "http://192.168.1.50:9000",
+		"127.0.0.1:8081": "http://127.0.0.1:8081",
+		"10.1.1.1:8080":  "http://10.1.1.1:8080",
+		"garbage":        "http://192.168.1.50:8080",
 	} {
-		if got := setupLink(listen, "ABC", addrs); got != want {
+		if got := pageURL(listen, addrs); got != want {
 			t.Errorf("%s: %s want %s", listen, got, want)
 		}
 	}
-	if got := setupLink(":8080", "ABC", nil); got != "http://localhost:8080/#/setup?code=ABC" {
+	if got := pageURL(":8080", nil); got != "http://localhost:8080" {
 		t.Fatal(got)
 	}
 }
 
-func TestAdminSetupCode(t *testing.T) {
+func TestAdminUseLinux(t *testing.T) {
 	r := newRig(t)
+	r.run("longenough1\nlongenough1\n", "create", "--username", "alice")
 	st := r.store()
-	as, _ := auth.NewService(st, r.dir)
-	want, err := as.EnsureSetupCode()
-	if err != nil || want == "" {
-		t.Fatal(want, err)
+	if code, _, e := r.run("", "use-linux"); code != 1 || !strings.Contains(e, "The account stays") {
+		t.Fatal(code, e)
 	}
-	code, out, e := r.run("", "setup-code")
-	if code != 0 || strings.TrimSpace(out) != want || e != "" {
-		t.Fatalf("exit %d out %q err %q want %q", code, out, e, want)
+	r.linuxErr = os.ErrPermission
+	if code, _, _ := r.run("", "use-linux"); code != 1 {
+		t.Fatal(code)
 	}
-
-	// Missing file: created like the server does.
-	if err := os.Remove(filepath.Join(r.dir, "setup-code")); err != nil {
-		t.Fatal(err)
+	if own, _ := st.HasOwnAccount(); !own {
+		t.Fatal("the account is gone and nobody can sign in")
 	}
-	code, out, _ = r.run("", "setup-code")
-	got := strings.TrimSpace(out)
-	if code != 0 || got == "" {
-		t.Fatalf("exit %d out %q", code, out)
+	r.linux, r.linuxErr = []string{"op"}, nil
+	for range 2 { // the second time there is nothing left to do
+		if code, out, e := r.run("", "use-linux"); code != 0 || !strings.Contains(out, "op") {
+			t.Fatal(code, out, e)
+		}
+		if own, _ := st.HasOwnAccount(); own {
+			t.Fatal("the account is still there")
+		}
 	}
-	b, err := os.ReadFile(filepath.Join(r.dir, "setup-code"))
-	if err != nil || strings.TrimSpace(string(b)) != got {
-		t.Fatalf("file %q err %v want %q", b, err, got)
-	}
-
-	// Accounts exist: error, exit 1, nothing on stdout.
-	if c, _, e := r.run("hunter2hunter2\nhunter2hunter2\n", "create"); c != 0 {
-		t.Fatal(c, e)
-	}
-	code, out, e = r.run("", "setup-code")
-	if code != 1 || out != "" || !strings.Contains(e, "already complete") {
-		t.Fatalf("exit %d out %q err %q", code, out, e)
+	if code, _, e := r.run("", "setup-code"); code != 1 || !strings.Contains(e, "Linux user") {
+		t.Fatal(code, e)
 	}
 }
