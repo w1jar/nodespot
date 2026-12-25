@@ -60,7 +60,7 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 
 Everything else (Imager, installing, first-run setup, favorites, schedules, backup, updates) is the same for both. The hat can also be set to YSF, NXDN or P25, for a radio of that kind. A D-Star hat mode is not available yet.
 
-> **32-bit boards.** An older Raspberry Pi, such as the original Pi Zero W, can only run the 32-bit operating system. **nodespot** installs there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Radio, Interface**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
+> **32-bit boards.** The original Pi Zero W, the Pi 1 and the Pi 2 use the 32-bit operating system. **nodespot** works there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Radio, Interface**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
 
 ## Installing nodespot
 
@@ -71,7 +71,7 @@ There are two ways. Pick one:
 | Good for | A new node, or a fresh start. The easiest way. | A Raspberry Pi OS or Debian you want to keep. |
 | What happens to your data | **Everything on the card is erased.** | Your system and files stay. |
 | How | Raspberry Pi Imager writes a card that has **nodespot** on it. Nothing to type on the Pi. | You run one command on it. |
-| Runs on | Raspberry Pi 3, 4, 5 and Zero 2 W | The same boards, 32-bit boards such as the Pi Zero W, and 64-bit PCs with Debian |
+| Runs on | Any Raspberry Pi | Any Raspberry Pi, and 64-bit PCs with Debian |
 | Address of the web page | `http://nodespot.local` | `http://nodespot.local:8080` |
 
 ### On a new SD card
@@ -92,7 +92,7 @@ You write the card with the free Raspberry Pi Imager program on your computer. I
 
    ![Imager, choose the device](images/manual/imager-1-device.png)
 
-   **OS.** Choose **nodespot**, the only one in the list.
+   **OS.** Choose **nodespot**, the only one in the list. For a Pi Zero W, 1 or 2 it is called **nodespot (32-bit)**; see [32-bit boards](#pick-your-radio) for what works there.
 
 3. **Storage.** Choose your SD card. Check the name and size twice: everything on the card is erased.
 
@@ -123,7 +123,7 @@ You write the card with the free Raspberry Pi Imager program on your computer. I
 11. When Imager says it is done, eject the card in your operating system before you remove it, because Imager does not always unmount the card itself. On Windows use "Safely Remove Hardware", or right-click the drive and choose Eject. On a Mac, eject it in Finder.
 12. Put the card in the Pi, plug in Ethernet if you use it, and connect the power. After two or three minutes, open `http://nodespot.local` in a web browser on any device on the same network.
 
-The page shows how far the Pi is. The first start updates **nodespot** and the system, prepares the Pi for a radio hat and restarts by itself. This can take a while and happens only once. **Do not unplug the Pi.**
+The page shows how far the Pi is. The first start updates **nodespot** and the system, prepares the Pi for a radio hat and restarts by itself. This can take a while, longest on a Pi Zero W, and happens only once. **Do not unplug the Pi.**
 
 ![The first start](images/manual/first-start.png)
 
@@ -156,7 +156,7 @@ You type one line on the Pi, from your computer. SSH must be on.
 
 4. Open the address that the installer prints, for example `http://nodespot.local:8080`, in a web browser on any device on the same network. (The web page is on port 8080 unless you chose another.) Go on with [First-run setup](#first-run-setup).
 
-> **No system on the Pi yet, and the ready-made card is not for you?** A 32-bit board such as the Pi Zero W needs this. Write a card as in [On a new SD card](#on-a-new-sd-card), but start Imager without the button on the website. As **OS** choose **Raspberry Pi OS (other)**, then **Raspberry Pi OS Lite (64-bit)**, or **(32-bit)** for a Pi Zero W. "Lite" means no desktop. Turn on **Enable SSH**. After you connect the power, wait about five minutes, then run the installer.
+> **No system on the Pi yet, and the ready-made card is not for you?** Write a card as in [On a new SD card](#on-a-new-sd-card), but start Imager without the button on the website. As **OS** choose **Raspberry Pi OS (other)**, then **Raspberry Pi OS Lite (64-bit)**, or **(32-bit)** for a Pi Zero W, 1 or 2. "Lite" means no desktop. Turn on **Enable SSH**. After you connect the power, wait about five minutes, then run the installer.
 >
 > ![Imager, Raspberry Pi OS (other)](images/manual/imager-2-os-other.png)
 >
