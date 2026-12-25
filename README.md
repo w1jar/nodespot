@@ -130,6 +130,14 @@ Any Raspberry Pi that runs 64-bit Raspberry Pi OS works. On 32-bit Raspberry Pi 
 
 Digital modes are built into the node; there is nothing to enable. `NODESPOT_DV=1`, which enabled them in 2.x, is still accepted and does nothing. Prefer to do it by hand? See the manual steps on <https://w1jar.github.io/nodespot/>.
 
+### A radio hat at install (`NODESPOT_HAT`)
+
+On a Raspberry Pi the first install asks whether there is a radio hat on the Pi's pins (an MMDVM hat or a SHARI PiHat). If you answer yes, it prepares the Pi as **Prepare the Pi** in the settings does: the serial port is freed for the hat (the login on it and Bluetooth are turned off) and the I2C bus for small displays is turned on. This needs a restart, which the installer leaves to you. It does not ask when the serial port is set up already. To answer beforehand, use `NODESPOT_HAT=1` or `NODESPOT_HAT=0`:
+
+```sh
+curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_HAT=1 sh
+```
+
 ### AMBE vocoder at install (`NODESPOT_VOCODER`)
 
 The software AMBE vocoder, which DMR, YSF and NXDN voice need, is normally installed later from a mode's settings (Dashboard, mode row, Edit modes, the mode's gear). To install it during the install instead, run the installer with `NODESPOT_VOCODER=1` (`yes` and `true` work too; any other value is refused):

@@ -46,6 +46,10 @@ type Deps struct {
 	// SysHost is the helper behind the System tab: hostname and time, logs
 	// and services, network status (nil: 503 system_unavailable).
 	SysHost SystemHost
+	// ImageSetup and the two directories of the first run belong to an install
+	// made from an SD card image (docs/IMAGE.md); FirstRunDir "" turns it off.
+	ImageSetup                  ImageSetup
+	FirstRunDir, FirstRunRunDir string
 	// HostLists serves the DMR, YSF, P25, NXDN and M17 pickers and fills
 	// the address of a picked reflector (nil: no lists).
 	HostLists *hostlists.Manager
@@ -265,6 +269,8 @@ func (s *Server) routes() {
 	// setup & session
 	m.HandleFunc("GET /api/setup", s.handleSetupGet)
 	m.HandleFunc("POST /api/setup", s.handleSetupPost)
+	m.HandleFunc("POST /api/setup/first-run", s.handleFirstRunAction)
+	m.HandleFunc("POST /api/setup/system-login", s.handleSystemLogin)
 	m.HandleFunc("POST /api/login", s.handleLogin)
 	m.HandleFunc("POST /api/logout", s.handleLogout)
 	m.HandleFunc("GET /api/session", s.authed(s.handleSession))

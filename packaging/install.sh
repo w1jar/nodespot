@@ -43,6 +43,15 @@
 # If the vocoder cannot be installed (unsupported system, no network, apt error)
 # the installer prints a warning and still finishes successfully; install it later
 # from the Modes page. Not combined with NODESPOT_TAKEOVER=undo.
+# A hat on the pins of a Raspberry Pi (an MMDVM hat, a SHARI PiHat): the first
+# install on a Pi asks whether there is one (not when the serial port is set up for
+# a hat already) and then prepares the Pi for it, like
+# "Prepare the Pi" in the web UI: the serial login and Bluetooth off, the serial
+# port and the I2C bus (small displays) on. It needs a restart, which the installer
+# leaves to you. NODESPOT_HAT=1 (or yes, true) does it without asking, also on a
+# later run; NODESPOT_HAT=0 (or no, false) does not ask. Without a terminal to ask on
+# nothing is changed.
+#   curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_HAT=1 sh
 # Architectures: arm64 and amd64 (64-bit), and armhf (32-bit, ARMv6 hard-float: the
 # Raspberry Pi Zero W and other 32-bit boards, including a 32-bit userland on a
 # 64-bit kernel). On armhf the installer prints a note: it is a hotspot and
@@ -140,6 +149,20 @@ case "$VOCODER_VAL" in
 *) die "NODESPOT_VOCODER must be 1, yes or true (got '$VOCODER_VAL')" ;;
 esac
 [ "$TAKEOVER_UNDO" -eq 0 ] || [ "$VOCODER_WANT" -eq 0 ] || die "NODESPOT_TAKEOVER=undo cannot be combined with NODESPOT_VOCODER"
+
+# --- a hat on the Pi's pins (NODESPOT_HAT) ----------------------------------------
+HAT_VAL="${NODESPOT_HAT:-}"
+case "$HAT_VAL" in
+'') HAT_WANT=ask ;;
+1 | [Yy][Ee][Ss] | [Tt][Rr][Uu][Ee]) HAT_WANT=1 ;;
+0 | [Nn][Oo] | [Ff][Aa][Ll][Ss][Ee]) HAT_WANT=0 ;;
+*) die "NODESPOT_HAT must be 1, yes or true, or 0, no or false (got '$HAT_VAL')" ;;
+esac
+[ "$TAKEOVER_UNDO" -eq 0 ] || [ "$HAT_WANT" != 1 ] || die "NODESPOT_TAKEOVER=undo cannot be combined with NODESPOT_HAT"
+# Only the first install asks: later runs are upgrades.
+if [ "$HAT_WANT" = ask ] && dpkg-query -W -f '${Status}' nodespot 2>/dev/null | grep -q ' installed$'; then
+	HAT_WANT=0
+fi
 
 # --- architecture: 64-bit only (before anything is changed) -----------------
 [ "$TAKEOVER_UNDO" -eq 1 ] || check_arch
@@ -731,6 +754,55 @@ install_vocoder() {
 	esac
 }
 
+# ---8<--- prepare-hat (exercised by the Go tests in internal/pkgscripts)
+# prepare_hat: prepare the Pi for a hat on its pins, after asking unless
+# NODESPOT_HAT says it. The helper does the work and knows the boards. It never
+# restarts the Pi.
+HAT_RESULT=
+prepare_hat() {
+	[ "$HAT_WANT" != 0 ] || return 0
+	helper="${NODESPOT_HELPER:-/usr/libexec/nodespot/nodespot-helper}"
+	[ -x "$helper" ] || return 0
+	rc=0
+	"$helper" prepare-pi --check >/dev/null 2>&1 || rc=$?
+	case "$rc" in
+	3) ;;
+	4)
+		HAT_RESULT="the Pi is prepared already. Restart it to finish:  sudo reboot"
+		return 0
+		;;
+	*) # 0: set up already (or not a Pi), so there is nothing to ask or change
+		[ "$HAT_WANT" != 1 ] || [ "$rc" -ne 0 ] || HAT_RESULT="nothing to prepare."
+		[ "$HAT_WANT" != 1 ] || [ "$rc" -eq 0 ] || HAT_RESULT="not prepared (warning: cannot check the serial port). Use Prepare the Pi in the web UI."
+		return 0
+		;;
+	esac
+	if [ "$HAT_WANT" = ask ]; then
+		tty="${NODESPOT_TTY:-/dev/tty}"
+		# in a subshell: a failed redirection of ":" ends the shell itself
+		(: <"$tty") 2>/dev/null || return 0
+		printf '\nIs there a radio hat on the pins of this Pi (an MMDVM hat or a SHARI PiHat)?\nnodespot then turns off Bluetooth and the login on the serial port, and the Pi\nneeds a restart. Not needed for USB radios. [y/N] '
+		answer=
+		IFS= read -r answer <"$tty" || true
+		case "$answer" in
+		[Yy] | [Yy][Ee][Ss]) ;;
+		*)
+			HAT_RESULT="not prepared. If you add one later, use Prepare the Pi in the web UI."
+			return 0
+			;;
+		esac
+	fi
+	say "preparing the Pi for the hat"
+	rc=0
+	"$helper" prepare-pi || rc=$?
+	case "$rc" in
+	0) HAT_RESULT="the Pi is ready for it." ;;
+	4) HAT_RESULT="the Pi is prepared. Restart it to finish:  sudo reboot" ;;
+	*) HAT_RESULT="not prepared (warning: see the message above). Use Prepare the Pi in the web UI." ;;
+	esac
+}
+# --->8--- prepare-hat
+
 if [ "$TAKEOVER_UNDO" -eq 1 ]; then
 	rc=0
 	takeover_undo || rc=$?
@@ -746,12 +818,16 @@ PORT_FAIL=0
 # Digital modes go first so the setup link stays the last thing on the screen.
 [ "$DV_WANT" -eq 0 ] || dv_note
 [ "$VOCODER_WANT" -eq 0 ] || install_vocoder
+prepare_hat
 setup_admin
 if [ -n "$VOCODER_RESULT" ]; then
 	printf '\nAMBE vocoder: %s\n' "$VOCODER_RESULT"
 fi
 if [ -n "$DV_RESULT" ]; then
 	printf '\nDigital modes: %s\n' "$DV_RESULT"
+fi
+if [ -n "$HAT_RESULT" ]; then
+	printf '\nRadio hat: %s\n' "$HAT_RESULT"
 fi
 
 cat <<EOM

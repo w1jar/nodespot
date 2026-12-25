@@ -60,6 +60,33 @@ func main() {
 		}
 		return
 	}
+	// The first run of an SD card image (nodespot-firstrun.service).
+	if len(os.Args) == 2 && os.Args[1] == "first-run" {
+		if os.Geteuid() != 0 {
+			fmt.Fprintln(os.Stderr, "first-run must run as root")
+			os.Exit(1)
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		defer stop()
+		if err := (&helper.FirstRun{Ops: helper.NewOps()}).Run(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, "first-run:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	// The installer prepares a Pi for a hat on its pins (internal/helper/preparepi.go).
+	if len(os.Args) >= 2 && os.Args[1] == "prepare-pi" {
+		check := len(os.Args) == 3 && os.Args[2] == "--check"
+		if len(os.Args) > 2 && !check {
+			fmt.Fprintln(os.Stderr, "usage: nodespot-helper prepare-pi [--check]")
+			os.Exit(2)
+		}
+		if os.Geteuid() != 0 {
+			fmt.Fprintln(os.Stderr, "prepare-pi must run as root")
+			os.Exit(1)
+		}
+		os.Exit(helper.NewOps().RunPreparePi(context.Background(), check, os.Stdout))
+	}
 	// The session host of the browser terminal runs as the main process of
 	// its own transient unit (internal/helper/termhost.go).
 	if len(os.Args) >= 2 && os.Args[1] == "term-host" {

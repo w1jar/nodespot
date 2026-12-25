@@ -1,6 +1,6 @@
 import { needsModesRefresh, setModeTitles, trackModeTitles } from './modes';
 import { api, probeServer, setUnauthorizedHandler } from './api';
-import type { NowCalling, ManualAction, SchedulesSnapshot, UpdatesBadge, Favorite, Heard, ModeInfo, NodeJSON, NodeEvent, SystemInfo, User } from './types';
+import type { FirstRun, NowCalling, ManualAction, SchedulesSnapshot, UpdatesBadge, Favorite, Heard, ModeInfo, NodeJSON, NodeEvent, SystemInfo, User } from './types';
 import { navigate } from './router.svelte';
 import { applySettings } from './settings.svelte';
 import { toast, toastError } from './toast.svelte';
@@ -23,13 +23,17 @@ export const app = $state<{
   restarting: { kind: 'nodespot' | 'reboot'; since: number } | null;
   /** This page was opened over the setup hotspot (GET /api/setup): a login typed here is not encrypted. */
   hotspot: boolean;
+  /** An image install: setup may be unlocked with the Imager user name and password (GET /api/setup). */
+  systemLogin: boolean;
+  /** The first start of an image is still going on (GET /api/setup). */
+  firstRun: FirstRun | null;
   /** Settings > Sound: push-to-talk from the browser is on (GET /api/audio/ptt); off until read. */
   pttOn: boolean;
 }>({
   ready: false, setupNeeded: false, user: null, instance: '', node: null, modes: [], heard: [], events: [], favorites: [], schedules: null, nowcalling: null, system: null,
   conn: 'offline', stateAt: Date.now(), version: '', haveFavorites: false, updating: null,
   updates: { nodespot: false, nodespotVersion: '', os: 0, security: 0, reboot: false }, restarting: null,
-  hotspot: false, pttOn: false,
+  hotspot: false, systemLogin: false, firstRun: null, pttOn: false,
 });
 
 /** Ticking clock (ms) so durations advance between updates. */
@@ -202,9 +206,13 @@ export async function boot() {
     const s = await api.setupNeeded();
     app.setupNeeded = s.needed;
     app.hotspot = !!s.hotspot;
+    app.systemLogin = !!s.systemLogin;
+    app.firstRun = s.firstRun ?? null;
+    // During the first run the address is left alone (a setup link keeps its code for the reload that ends it).
+    if (s.needed && s.firstRun) { app.ready = true; return; }
     if (s.needed) { navigate('/setup'); app.ready = true; return; }
   } catch { /* backend down: fall through to login */ }
-  try { onLoggedIn(await api.session()); } catch { navigate('/login'); }
+  try { onLoggedIn(await api.session()); } catch { if (!app.firstRun) navigate('/login'); }
   app.ready = true;
   try {
     const v = sessionStorage.getItem('nodespot-updated');

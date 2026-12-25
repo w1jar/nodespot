@@ -200,6 +200,8 @@ func run(cfgPath string, dev, demoMode bool) error {
 	var upd *updates.Manager
 	var power api.Power
 	var sysHost api.SystemHost
+	var imageSetup api.ImageSetup
+	var firstRunDir string
 	var bkHelper backupsvc.Helper
 	var restart func()
 	var restartReq atomic.Bool
@@ -239,6 +241,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 		upd.OS.Logger = logger
 		power = hc
 		sysHost = hc
+		imageSetup, firstRunDir = hc, helper.DefaultFirstRunDir
 		// Keep UDP 4569 open in firewalld exactly while the node accepts
 		// incoming AllStar links on it.
 		iaxSync := &iaxfw.Sync{Status: nodeClient.Status, Logger: logger,
@@ -284,6 +287,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 	}
 	srv := api.New(api.Deps{
 		Auth: as, Store: st, Node: nodeClient, Nodelist: nl, System: sys, Updates: upd, Power: power, SysHost: sysHost,
+		ImageSetup: imageSetup, FirstRunDir: firstRunDir, FirstRunRunDir: helper.DefaultFirstRunRunDir,
 		HostLists: hl, RadioID: rid, HamDB: hdb, Schedules: sched, Version: version,
 		UI: webui.Handler(), AllowedOrigins: origins, Logger: logger,
 		Log: ring, Config: cfg, ConfigPath: cfgPath, Firewall: firewall,

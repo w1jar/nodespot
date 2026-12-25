@@ -92,6 +92,10 @@ func (c *fakeClock) set(t time.Time) {
 }
 
 type opts struct {
+	// An SD card image: its directory (state and marks) and the fake helper.
+	firstRunDir string
+	imageSetup  api.ImageSetup
+
 	noUsers   bool
 	dev       bool
 	updates   *updates.Manager
@@ -291,6 +295,9 @@ func newEnv(t *testing.T, o opts) *env {
 	}
 	if o.cfg != nil {
 		deps.Config = o.cfg()
+	}
+	if o.firstRunDir != "" {
+		deps.ImageSetup, deps.FirstRunDir, deps.FirstRunRunDir = o.imageSetup, o.firstRunDir, o.firstRunDir
 	}
 	srv := api.New(deps)
 	srv.PingInterval = 100 * time.Millisecond

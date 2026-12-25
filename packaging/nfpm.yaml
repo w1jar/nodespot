@@ -58,6 +58,10 @@ contents:
     dst: /lib/systemd/system/nodespot-node.service
     file_info:
       mode: 0644
+  - src: packaging/systemd/nodespot-firstrun.service
+    dst: /lib/systemd/system/nodespot-firstrun.service
+    file_info:
+      mode: 0644
   - src: packaging/udev/60-nodespot-node.rules
     dst: /lib/udev/rules.d/60-nodespot-node.rules
     file_info:

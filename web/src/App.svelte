@@ -10,6 +10,7 @@
   import RestartBanner from './components/RestartBanner.svelte';
   import Login from './components/Login.svelte';
   import Setup from './components/Setup.svelte';
+  import FirstRun from './components/FirstRun.svelte';
   import NodeSetup from './components/NodeSetup.svelte';
   import Dashboard from './components/Dashboard.svelte';
   import QsoWindow from './components/QsoWindow.svelte';
@@ -29,7 +30,7 @@
   });
 
   $effect(() => {
-    if (!app.ready) return;
+    if (!app.ready || (app.firstRun && !app.user)) return;
     if (app.setupNeeded) { if (router.path !== '/setup') navigate('/setup'); }
     else if (!app.user) { if (router.path !== '/login') navigate('/login'); }
     else if (router.path === '/login' || router.path === '/setup') navigate('/');
@@ -39,6 +40,8 @@
 <HotspotBanner />
 {#if !app.ready}
   <div class="grid min-h-dvh place-items-center text-sm text-muted" role="status">Loading…</div>
+{:else if app.firstRun && !app.user}
+  <FirstRun />
 {:else if app.setupNeeded}
   <Setup />
 {:else if !app.user}

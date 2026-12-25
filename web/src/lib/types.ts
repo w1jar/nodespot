@@ -868,3 +868,24 @@ export interface QsoDefaults { stationCallsign: string; gridSquare: string; freq
 export interface QsoLookup { name: string; grid: string; source?: string }
 /** The filter of the list and the export (UTC; from and to are YYYY-MM-DD or YYYY-MM-DDTHH:MM). */
 export interface QsoQuery { q?: string; /** Exactly this call (case-insensitive). */ call?: string; mode?: string; from?: string; to?: string; open?: boolean; ended?: boolean; since?: boolean; /** Only QSOs with no band. */ noband?: boolean; /** Export: leave out the QSOs with no band. */ skipNoBand?: boolean; limit?: number; offset?: number }
+
+/** What a ready-made image does on its first start (GET /api/setup); absent when there is none or it is over. */
+export interface FirstRun {
+  state: 'running' | 'offline' | 'failed' | 'restarting';
+  step: 'starting' | 'network' | 'nodespot' | 'system';
+  phase?: 'download' | 'install';
+  /** 0-100 for the current phase of the current step. */
+  percent?: number;
+  /** The number of system packages being updated. */
+  packages?: number;
+  error?: string;
+}
+/** GET /api/setup. */
+export interface SetupStatus {
+  needed: boolean;
+  hotspot?: boolean;
+  station?: boolean;
+  /** An image install: setup may be unlocked with the Raspberry Pi Imager user name and password. */
+  systemLogin?: boolean;
+  firstRun?: FirstRun;
+}

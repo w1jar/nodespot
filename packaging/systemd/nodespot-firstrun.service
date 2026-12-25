@@ -1,0 +1,27 @@
+[Unit]
+Description=nodespot first run of an SD card image (updates)
+Documentation=file:///usr/share/doc/nodespot/README
+# Only an SD card image has this file; the first run removes it when it is
+# over. The package does not enable this unit, packaging/image/build.sh does.
+ConditionPathExists=/var/lib/nodespot-firstrun/pending
+After=network.target nodespot.service
+# Setup stays closed until the first run is over: never give up on it.
+StartLimitIntervalSec=0
+
+[Service]
+# Not oneshot: the boot must not wait for the updates.
+Type=simple
+ExecStart=/usr/libexec/nodespot/nodespot-helper first-run
+Restart=on-failure
+RestartSec=10
+RuntimeDirectory=nodespot-firstrun
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=restart
+UMask=0022
+# apt and dpkg run from here, so there is no sandbox. On a stop only the main
+# process is signalled first, to let dpkg finish the package it is at.
+KillMode=mixed
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target
