@@ -16,6 +16,8 @@ Goal: download one file from a working node, re-image the SD card, install **nod
 | SA818 settings | `/etc/nodespot/sa818.json` | `node/sa818.json` | When present: what the module was last programmed with (its memory cannot be read back). The restore preview shows it. The channel itself is in the station settings (`node.json`). |
 | Update channel | suite in `/etc/apt/sources.list.d/nodespot.list` | manifest `channel` | Recorded and shown in the preview; not changed by a restore. |
 
+**Not included, and named by the page when the restore is done:** the software AMBE vocoder, if a restored mode needs it and the node does not run it. The page has an **Install** button.
+
 **Not included** (listed on the restore page as "set up separately"): network and WiFi, hostname, timezone, SSH keys and OS user accounts, other software, firewall rules other than **nodespot**'s own.
 
 ## File format

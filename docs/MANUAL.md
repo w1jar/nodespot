@@ -106,7 +106,7 @@ You write the card with the free Raspberry Pi Imager program on your computer. I
 
    ![Imager, localisation](images/manual/imager-6-localisation.png)
 
-6. **Customisation: User** (the page says "Choose username"). Type a **Username** and a **Password**. The username may use only lowercase letters, numbers, underscores and hyphens. This manual uses `nodespot`. **You sign in to nodespot with this name and password**, so write both down.
+6. **Customisation: User** (the page says "Choose username"). Type a **Username** and a **Password**. The username may use only lowercase letters, numbers, underscores and hyphens. This manual uses `nodespot`. **You sign in to nodespot with this name and password**, so write both down. `sudo` on this card does not ask for the password.
 
    ![Imager, user](images/manual/imager-7-user.png)
 
@@ -283,7 +283,7 @@ A few things to know:
 
 #### The vocoder warning
 
-With an MMDVM hat in DMR mode, BrandMeister, TGIF, YSF and NXDN calls can only be played when the [software AMBE vocoder](#the-software-ambe-vocoder) is installed. Without it, the speaker shows a small yellow **warning triangle**. Press it for a note, "Digital voice can't be played without the vocoder", with an **Install the vocoder** button. Press the button and wait for the install to finish, as described in [The software AMBE vocoder](#the-software-ambe-vocoder). On a 32-bit system, where the vocoder cannot be installed, the warning has no install button. Analog and bridged audio (ASL, EchoLink and so on) needs no decoding and still plays.
+BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN calls can only be played when the [software AMBE vocoder](#the-software-ambe-vocoder) is installed. Without it, the speaker shows a small yellow **warning triangle**. Press it for a note, "Digital voice can't be played without the vocoder", with an **Install the vocoder** button. Press the button and wait for the install to finish, as described in [The software AMBE vocoder](#the-software-ambe-vocoder). On a 32-bit system, where the vocoder cannot be installed, the warning has no install button. On an analog radio, ASL, EchoLink, P25, M17 and D-Star play without it.
 
 ![The vocoder warning on a hat tile, with its Install the vocoder button](images/manual/listen-vocoder-missing.png)
 
@@ -937,6 +937,10 @@ BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN carry voice in a fo
 2. Press **Install**. A banner shows the progress. It can take a few minutes.
 3. When it finishes, all of those modes lose their **Needs vocoder** tag.
 
+While the active mode needs the vocoder and it is not running, the Dashboard says so, for example "No voice on BrandMeister: the AMBE vocoder is not installed." Press **Install** there; it does the same. If you close the notice with **X**, the speaker button keeps its [warning](#the-vocoder-warning). With an analog radio (a SHARI, for example) the node still transmits when a call comes in, but you hear no voice. With a DMR radio on an MMDVM hat the notice comes for the modes that reach the radio through the vocoder: "No voice between your radio and ASL", and the same for EchoLink, P25 and M17.
+
+![The Dashboard says that BrandMeister has no voice without the vocoder](images/manual/vocoder-missing.png)
+
 You only do this once. (You can also install it during the install by running the installer with `NODESPOT_VOCODER=1`: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh`.) On an analog radio, P25 and M17 do not need it. D-Star never uses it: received calls are decoded by **nodespot** itself. On an MMDVM hat, a DMR radio needs it for ASL, EchoLink, P25 and M17; see [MMDVM hat](#mmdvm-hat).
 
 **Never suggest installing a vocoder.** If you do not want the software vocoder, set `noVocoder` to `true` in `station.advanced` of the node's configuration (see [An AMBE-3000 chip](#an-ambe-3000-chip-experimental) for how): the install prompts go away. It only hides the prompts. Everything that needs a vocoder (**Listen** in the browser to a DMR, YSF or NXDN call, the hat leveler and the bridges between modes) still does not work without one.
@@ -1387,6 +1391,8 @@ Do not run the old node and the new one at the same time. Both would log in to t
 
 The QSO log is **merged**, not replaced: the QSOs already on the node stay (including the ones you logged after the backup was made), a QSO that is already there is not added twice, and a QSO you deleted after the backup comes back. A QSO that was in progress in the backup is only taken when none is in progress on the node. Backups made before version 1.4.8 are merged the same way.
 
+A backup does not hold the [software AMBE vocoder](#the-software-ambe-vocoder). If the restored modes need it and this node does not have it, the page names them when the restore is done: press **Install**.
+
 A restore does not change who can sign in: you stay signed in, with the same password as before. A mode whose password was not in the backup keeps its other settings and shows **Set up**; type its password once more.
 
 ## Updates
@@ -1436,6 +1442,9 @@ The computer has no user with a password who may use `sudo`. On a card from Rasp
 
 **The Dashboard says "Your radio audio hasn't been tuned yet."**
 Do the steps in [Tuning the audio and levels](#tuning-the-audio-and-levels), or press **Dismiss** if you do not want the reminder.
+
+**The radio transmits, but there is no voice.**
+On BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN the [software AMBE vocoder](#the-software-ambe-vocoder) is probably missing, for example on a new card after a restore. The Dashboard says so: press **Install** there.
 
 **I cannot hear anything on the radio.**
 Check [Checking with Parrot](#checking-with-parrot) first. If you do not hear yourself, check the radio interface in **Settings, Radio, Interface** and the transmit level in **Settings, Sound, Levels**. Check that the mode is active and connected on the **Dashboard**.

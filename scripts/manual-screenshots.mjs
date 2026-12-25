@@ -19,6 +19,7 @@
 //   node scripts/manual-screenshots.mjs dashboard (only the Dashboard: dashboard, dashboard-phone, README's brandmeister-timeslots-dark)
 //   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile)
 //   node scripts/manual-screenshots.mjs setup    (only the first start, sign-in and setup pages: first-start, login, setup-station, setup-restore)
+//   node scripts/manual-screenshots.mjs vocoder  (only the missing vocoder: vocoder-missing, listen-vocoder-missing)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
@@ -323,6 +324,48 @@ try {
       await p.context().close();
     }));
     if (process.argv[2] === 'map') throw ONLY_DONE;
+  }
+
+  // ---- The software vocoder is missing (MOCK_NOVOC=1).
+  if (!process.argv[2] || process.argv[2] === 'vocoder') {
+    // An analog radio on BrandMeister: the Dashboard's notice, down to the end of the tile.
+    const an = await mock({ MOCK_NOVOC: '1', MOCK_TUNED: '1' }); servers.push(an);
+    let page = await newPage(browser, an.url, 1280, 900);
+    await sleep(1200); await login(page);
+    await go(page, an.url, '/', 2000);
+    await page.evaluate(() => fetch('/api/select', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-nodespot': '1' }, body: JSON.stringify({ mode: 'bm', target: '91' }) }));
+    await page.waitForSelector('[data-testid=vocoder-missing]', { timeout: 15000 });
+    await sleep(1500);
+    {
+      const top = await page.locator('[data-testid=vocoder-missing]').boundingBox();
+      const box = await page.locator('[data-testid=slot-card]').first().boundingBox();
+      const file = join(out, 'vocoder-missing.png');
+      await page.screenshot({ path: file, clip: { x: box.x - 8, y: top.y - 8, width: box.width + 16, height: box.y + box.height - top.y + 16 } });
+      optimize(file);
+      made.push(`vocoder-missing.png (${Math.round(statSync(file).size / 1024)} KB)`);
+    }
+    await page.context().close();
+
+    // On the duplex hat the speaker shows a warning triangle; its popover offers the install.
+    // The shot is the TS1 tile plus the popover that hangs below it.
+    const novoc = await mock({ MOCK_HAT: '1', MOCK_NOVOC: '1' }); servers.push(novoc);
+    page = await newPage(browser, novoc.url, 1280, 900);
+    await sleep(1200); await login(page);
+    await go(page, novoc.url, '/', 3000);
+    await page.locator('[data-testid=slot-hear]').first().click();
+    await page.waitForSelector('[data-testid=slot-hear-novoc]', { timeout: 10000 });
+    await sleep(500);
+    {
+      const box = await page.locator('[data-testid=slot-card]').first().boundingBox();
+      const pop = await page.locator('[data-testid=slot-hear-novoc]').first().boundingBox();
+      const bottom = Math.max(box.y + box.height, pop.y + pop.height) + 12;
+      const file = join(out, 'listen-vocoder-missing.png');
+      await page.screenshot({ path: file, clip: { x: box.x, y: box.y, width: box.width, height: bottom - box.y } });
+      optimize(file);
+      made.push(`listen-vocoder-missing.png (${Math.round(statSync(file).size / 1024)} KB)`);
+    }
+    await page.context().close();
+    if (process.argv[2] === 'vocoder') throw ONLY_DONE;
   }
 
   // ---- A new node: the first start of a ready-made card, the sign-in page, and "Set up your station" with its two tabs.
@@ -789,26 +832,6 @@ try {
   await page.waitForSelector('[data-testid=slot-card] :text-is("Not connected")', { timeout: 15000 });
   await sleep(600);
   await save(tile, 'listen-tile-disconnected');
-  await page.context().close();
-
-  // The software vocoder is missing (MOCK_NOVOC=1) on the duplex hat: the speaker shows a warning triangle; its popover offers the install.
-  // The shot is the TS1 tile plus the popover that hangs below it.
-  const novoc = await mock({ MOCK_HAT: '1', MOCK_NOVOC: '1' }); servers.push(novoc);
-  page = await newPage(browser, novoc.url, 1280, 900);
-  await sleep(1200); await login(page);
-  await go(page, novoc.url, '/', 3000);
-  await page.locator('[data-testid=slot-hear]').first().click();
-  await page.waitForSelector('[data-testid=slot-hear-novoc]', { timeout: 10000 });
-  await sleep(500);
-  {
-    const box = await page.locator('[data-testid=slot-card]').first().boundingBox();
-    const pop = await page.locator('[data-testid=slot-hear-novoc]').first().boundingBox();
-    const bottom = Math.max(box.y + box.height, pop.y + pop.height) + 12;
-    const file = join(out, 'listen-vocoder-missing.png');
-    await page.screenshot({ path: file, clip: { x: box.x, y: box.y, width: box.width, height: bottom - box.y } });
-    optimize(file);
-    made.push(`listen-vocoder-missing.png (${Math.round(statSync(file).size / 1024)} KB)`);
-  }
   await page.context().close();
 
   // ---- BrandMeister statics follow the login type: a simplex login (MOCK_HAT=1 plus one of these). MOCK_BM_MOVED: an API key is set
