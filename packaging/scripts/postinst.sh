@@ -31,8 +31,8 @@ configure_user() {
 	# directory. Only the public radioid.net lists (user.csv and nxdn.csv, 0644), the
 	# hamdb.org callsign cache (hamdb-cache.json, 0644), the AllStar node
 	# list (astdb.txt, 0644) and a copy of the favorites (favorites.json, 0644)
-	# are meant for that: nodespot-node reads them to show callers on the
-	# status display and the rooms on a YSF radio. The database and every other file
+	# are meant for that: nodespot-node reads them for the status display and
+	# the rooms on a YSF radio. The database and every other file
 	# stay 0600/0640.
 	install -d -m 0751 -o nodespot -g nodespot "$DATADIR"
 	for f in "$DATADIR/user.csv" "$DATADIR/user.csv.meta" "$DATADIR/nxdn.csv" "$DATADIR/hamdb-cache.json" "$DATADIR/astdb.txt" "$DATADIR/favorites.json"; do

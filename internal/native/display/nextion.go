@@ -273,10 +273,8 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 // none. Every box of the row is written, empty when the field is not known,
 // so nothing of the call before stays.
 func nxFields(c NextionConfig, m NextionPage, call Call, kind, dir, line string, slot int, act func(field, box string) int) []nxCmd {
-	caller, first, dest, alias := m.Caller, m.First, m.Dest, m.Alias
-	if slot == 1 {
-		caller, first, dest, alias = m.Caller1, m.First1, m.Dest1, m.Alias1
-	}
+	m = m.slot(slot)
+	alias := m.Alias
 	city, state, country := call.City, call.State, call.Country
 	if city == "" && state == "" && country == "" && m.Place == "" {
 		city = call.Place
@@ -284,10 +282,10 @@ func nxFields(c NextionConfig, m NextionPage, call Call, kind, dir, line string,
 	who := nxText(orDash(call.Callsign), nxMaxText)
 	var out []nxCmd
 	for _, f := range []struct{ field, box, text string }{
-		{"caller", caller, line},
+		{"caller", m.Caller, line},
 		{"callsign", m.Callsign, who},
 		{"name", m.Name, nxText(call.Name, nxMaxText)},
-		{"first", first, nxText(nxFirst(call), nxMaxText)},
+		{"first", m.First, nxText(nxFirst(call), nxMaxText)},
 		{"city", m.City, nxText(city, nxMaxText)},
 		{"state", m.State, nxText(state, nxMaxText)},
 		{"tgName", m.TGName, nxText(call.TGName, nxMaxText)},
@@ -295,7 +293,7 @@ func nxFields(c NextionConfig, m NextionPage, call Call, kind, dir, line string,
 		{"country", m.Country, nxText(country, nxMaxText)},
 		{"place", m.Place, nxText(call.Place, nxMaxText)},
 		{"mode", m.Mode, nxText(call.Mode, nxMaxText)},
-		{"dest", dest, nxDest(kind, call)},
+		{"dest", m.Dest, nxDest(kind, call)},
 	} {
 		if f.box != "" {
 			out = append(out, nxSet(f.box, f.text, act(f.field, f.box)))
@@ -358,7 +356,7 @@ func nxDMRCall(c NextionConfig, m NextionPage, call Call, dir, who string) nxPla
 	// is: "Listening" is written only when a call ended (nxHang), as the
 	// screen's own script may act on it.
 	slot := nxSlot(c, call)
-	who1, _ := nxDMRBoxes(m, slot)
+	who1 := m.slot(slot).Caller
 	act := map[string]int{"caller": 70, "dest": 73, "alias": 71, "country": 78}
 	end := 72
 	if slot == 1 {
@@ -380,14 +378,6 @@ func nxDMRCall(c NextionConfig, m NextionPage, call Call, dir, who string) nxPla
 	}
 	p.Cmds = append(p.Cmds, nxFields(c, m, call, NxDMR, dir, line, slot, func(field, _ string) int { return act[field] })...)
 	return p
-}
-
-// nxDMRBoxes are the caller and talk group boxes of slot on the DMR row m.
-func nxDMRBoxes(m NextionPage, slot int) (who, tg string) {
-	if slot == 1 {
-		return m.Caller1, m.Dest1
-	}
-	return m.Caller, m.Dest
 }
 
 // nxSlot is the timeslot whose boxes a DMR call takes. A call takes the boxes
@@ -417,7 +407,7 @@ func nxHang(c NextionConfig, call Call) nxPlan {
 	}
 	stock := m.Page == "DMR"
 	slot := nxSlot(c, call)
-	who, _ := nxDMRBoxes(m, slot)
+	who := m.slot(slot).Caller
 	end, listen := 72, 69
 	if slot == 1 {
 		end, listen = 64, 61
@@ -435,17 +425,21 @@ func nxHang(c NextionConfig, call Call) nxPlan {
 	return p
 }
 
-// nxClearSlot clears the talk group and alias boxes of a DMR slot whose call
-// ended while the page stays (the other slot took it).
+// nxClearSlot clears the boxes of a DMR slot whose call ended while the page
+// stays (the other slot took it): all but the caller line, which says
+// "Listening", and the boxes both slots share, which have the new call.
 func nxClearSlot(c NextionConfig, slot int) []nxCmd {
 	m := c.page(NxDMR)
-	tg, al := m.Dest, m.Alias
-	if slot == 1 {
-		tg, al = m.Dest1, m.Alias1
+	shared := map[string]bool{}
+	for _, f := range m.slot(3 - slot).fields() {
+		if !f.ts1() {
+			shared[f.box] = true
+		}
 	}
+	m = m.slot(slot)
 	var out []nxCmd
-	for _, box := range []string{tg, al} {
-		if box != "" {
+	for _, box := range []string{m.Dest, m.Alias, m.Callsign, m.Name, m.First, m.Place, m.City, m.State, m.Country, m.CountryCode, m.TGName} {
+		if box != "" && !shared[box] {
 			out = append(out, nxSet(box, "", 0))
 		}
 	}
@@ -455,8 +449,7 @@ func nxClearSlot(c NextionConfig, slot int) []nxCmd {
 // nxNextCall is the plan for call when prev is the call on the screen (nil
 // when none). On a hat with both timeslots the shown call can move to the
 // other slot's boxes without a pause: the call in the old boxes ended, so
-// they get its hang first, and their talk group and alias boxes are
-// cleared after the new call is written (the "Listening" has been acted on
+// they get its hang first, and the slot's other boxes are cleared after the new call is written (the "Listening" has been acted on
 // by then), as the page does not change. A call of another mode on the same
 // page clears the boxes only the old mode's row has.
 func nxNextCall(c NextionConfig, prev *Call, call Call) nxPlan {

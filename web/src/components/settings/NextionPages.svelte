@@ -43,7 +43,7 @@
     { label: 'Caller', fields: byKey(['caller', 'callsign', 'name', 'first']) },
     { label: 'Address', fields: byKey(['place', 'city', 'state', 'country', 'countryCode']) },
     { label: 'Call', fields: byKey(['dest', 'tgName', 'mode', 'alias']) },
-    { label: 'TS1 (the second slot of a duplex hat)', fields: byKey(['caller1', 'first1', 'dest1', 'alias1']), dmr: true },
+    { label: 'TS1 (the second slot of a duplex hat)', fields: byKey(['caller1', 'callsign1', 'name1', 'first1', 'place1', 'city1', 'state1', 'country1', 'countryCode1', 'dest1', 'tgName1', 'alias1']), dmr: true },
   ];
   const shown = (fd: Fd, mode: string) => mode === 'dmr' || !('ts1' in fd);
 
@@ -129,7 +129,7 @@
               </div>
             </div>
           {/each}
-          {#if m.key === 'dmr'}<p class="text-xs text-muted">The boxes above are TS2. With no TS1 caller line box, a TS1 call uses the TS2 boxes.</p>{/if}
+          {#if m.key === 'dmr'}<p class="text-xs text-muted">The boxes above are TS2. With no TS1 caller line box, a TS1 call uses the TS2 boxes. An empty TS1 callsign, name, address, city, state, country, country code or talk group name uses the TS2 box.</p>{/if}
         </div>
       {/key}
       <p class="text-xs text-muted">Reset to defaults fills every mode with the defaults (a dot marks a mode that differs); it is saved only when you press Save. Applies at once, no restart.</p>

@@ -1,6 +1,7 @@
 // Package favfile is the copy of the favorites that the web app writes for the
 // native node (a separate process with no access to the database): a YSF radio
-// on the hat gets them in its list of rooms.
+// on the hat gets them in its list of rooms, and the status display names the
+// target of a call by them.
 package favfile
 
 import (
@@ -9,6 +10,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
+	"time"
 )
 
 // FileName is the file's name in the web app's data directory.
@@ -64,4 +68,70 @@ func Read(path string) ([]Favorite, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return l, nil
+}
+
+// Names finds the labels of the favorites in a file, for the status display.
+// The file is read again when it changed, looked at every few seconds at
+// most, so a lookup is cheap enough for every status update.
+type Names struct {
+	path string
+	now  func() time.Time
+
+	mu      sync.Mutex
+	checked time.Time
+	size    int64
+	mod     time.Time
+	labels  map[[2]string]string
+}
+
+// namesCheck is how often Names looks at the file at most.
+const namesCheck = 5 * time.Second
+
+// NewNames returns the names of the favorites in the file at path.
+func NewNames(path string) *Names { return &Names{path: path, now: time.Now} }
+
+// Name is the label of mode's favorite of target, "" when it is no favorite,
+// has no label of its own, or the file is missing or unusable.
+func (n *Names) Name(mode, target string) string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if now := n.now(); n.checked.IsZero() || now.Sub(n.checked) >= namesCheck || now.Before(n.checked) {
+		n.checked = now
+		n.load()
+	}
+	return n.labels[nameKey(mode, target)]
+}
+
+func (n *Names) load() {
+	fi, err := os.Stat(n.path)
+	if err != nil {
+		n.labels, n.size, n.mod = nil, 0, time.Time{}
+		return
+	}
+	if n.labels != nil && fi.Size() == n.size && fi.ModTime().Equal(n.mod) {
+		return
+	}
+	l, err := Read(n.path)
+	n.labels = map[[2]string]string{}
+	n.size, n.mod = fi.Size(), fi.ModTime()
+	if err != nil {
+		return
+	}
+	for _, f := range l {
+		k, label := nameKey(f.Mode, f.Target), strings.TrimSpace(f.Label)
+		// A talkgroup can be a favorite on each timeslot: the first label counts.
+		if _, dup := n.labels[k]; !dup && label != "" && !strings.EqualFold(label, strings.TrimSpace(f.Target)) {
+			n.labels[k] = label
+		}
+	}
+}
+
+// nameKey finds a target however it was typed: "m17-xxx  c" is "M17-XXX C",
+// and a number is the same with leading zeros.
+func nameKey(mode, target string) [2]string {
+	t := strings.ToUpper(strings.Join(strings.Fields(target), " "))
+	if s := strings.TrimLeft(t, "0"); s != "" && strings.Trim(s, "0123456789") == "" {
+		t = s
+	}
+	return [2]string{mode, t}
 }

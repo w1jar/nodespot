@@ -533,6 +533,15 @@ type displaySource struct {
 	look  Lookup
 	nxdn  Lookup // the NXDN mode's (NXDNLookups)
 	nodes NodeLookup
+
+	mu    sync.Mutex
+	names map[[2]string]listName // reflectorName's, by mode and reflector
+}
+
+// listName is a name of the host lists, and when it was looked up.
+type listName struct {
+	name string
+	at   time.Time
 }
 
 // NXDNLookups is the Lookup of the NXDN mode: a caller with a callsign by
@@ -631,8 +640,8 @@ func (s *displaySource) Snapshot() display.Snapshot {
 	return snap
 }
 
-// call is callFrom with what the engine knows: the talk group's name, and
-// whether the DMR hat is on both timeslots.
+// call is callFrom with what the engine knows: the name of the talk group,
+// reflector or node, and whether the DMR hat is on both timeslots.
 func (s *displaySource) call(modeName, title string, t mode.Talker, target *mode.Target) *display.Call {
 	look := s.look
 	if modeName == mode.NXDN {
@@ -646,11 +655,88 @@ func (s *displaySource) call(modeName, title string, t mode.Talker, target *mode
 	}
 	if isDMRMode(modeName) {
 		c.BothSlots = s.e.duplexHat()
-		if c.TG > 0 && s.e.o.TGName != nil {
-			c.TGName = s.e.o.TGName(modeName, strconv.Itoa(c.TG))
+	}
+	dest := c.Dest
+	if c.TG > 0 {
+		dest = strconv.Itoa(c.TG)
+	}
+	c.TGName = s.destName(modeName, dest, target)
+	return c
+}
+
+// destName names dest, the talk group, reflector or node a call is on: the
+// owner's favorite of it, else the talkgroup, host or node lists' name, else
+// the name the link came with. It is "" when that says no more than dest: the
+// M17 list only has the designator ("M17-XXX" of "M17-XXX C").
+func (s *displaySource) destName(modeName, dest string, target *mode.Target) string {
+	if dest == "" {
+		return ""
+	}
+	if s.e != nil && s.e.o.FavoriteName != nil {
+		if n := s.e.o.FavoriteName(modeName, dest); n != "" {
+			return n
 		}
 	}
-	return c
+	n := ""
+	switch {
+	case isDMRMode(modeName):
+		if s.e != nil && s.e.o.TGName != nil {
+			n = s.e.o.TGName(modeName, dest)
+		}
+	case modeName == mode.AllStar:
+		if s.nodes != nil {
+			if p, ok := s.nodes(dest); ok {
+				if n = p.Name; n == "" {
+					n = p.Callsign
+				}
+			}
+		}
+	case linkedDest(modeName, ""):
+		n = s.reflectorName(modeName, dest)
+	}
+	if n == "" && target != nil && target.ID == dest {
+		n = target.Name
+	}
+	n = strings.TrimSpace(n)
+	if strings.EqualFold(n, dest) || strings.EqualFold(n, strings.Fields(dest + " -")[0]) {
+		return ""
+	}
+	return n
+}
+
+// reflectorName is the host list's name of a reflector. The list is a file
+// read whole for each lookup, so an answer is kept for a minute.
+func (s *displaySource) reflectorName(modeName, ref string) string {
+	if s.e == nil || s.e.o.Reflectors == nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k, now := [2]string{modeName, ref}, s.e.now()
+	if l, ok := s.names[k]; ok && now.Sub(l.at) < time.Minute {
+		return l.name
+	}
+	if s.names == nil || len(s.names) >= 32 {
+		s.names = map[[2]string]listName{}
+	}
+	t, _ := s.e.o.Reflectors(modeName, ref)
+	s.names[k] = listName{name: t.Name, at: now}
+	return t.Name
+}
+
+// linkedDest tells whether a mode's call is on what the mode is linked to: any
+// call of a reflector mode, and a call from a radio on the hat (via "rf") to
+// an AllStar or EchoLink node. What the call itself names is then
+// not it: an M17 stream has the address its sender chose ("@ALL"), a P25 call
+// the link's name, and one from a radio on the hat the radio's talk group.
+func linkedDest(modeName, via string) bool {
+	switch modeName {
+	case mode.YSF, mode.P25, mode.NXDN, mode.M17, mode.DStar:
+		return true
+	case mode.AllStar, mode.EchoLink:
+		return via == "rf"
+	}
+	return false
 }
 
 // nextionKind is the Nextion map's key for a mode, "" for one the screen
@@ -724,7 +810,7 @@ func callFrom(modeName, title string, t mode.Talker, target *mode.Target, look L
 		TX: t.Via != "rf", Since: t.Since, Mode: title, Kind: nextionKind(modeName),
 		Dest: t.Target,
 	}
-	if c.Dest == "" && target != nil {
+	if target != nil && target.ID != "" && (c.Dest == "" || linkedDest(modeName, t.Via)) {
 		c.Dest = target.ID
 	}
 	// An AllStar node, the echo test and an EchoLink link, repeater or

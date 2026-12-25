@@ -541,7 +541,8 @@ export interface NextionConfig {
 export interface NextionPage {
   page: string; caller: string; callsign?: string; name?: string; first?: string; place?: string;
   city?: string; state?: string; country?: string; countryCode?: string; dest?: string; tgName?: string; mode?: string;
-  alias?: string; caller1?: string; first1?: string; dest1?: string; alias1?: string;
+  alias?: string; caller1?: string; callsign1?: string; name1?: string; first1?: string; place1?: string;
+  city1?: string; state1?: string; country1?: string; countryCode1?: string; dest1?: string; tgName1?: string; alias1?: string;
 }
 /** The display (station.display): the small I2C OLED or a Nextion screen. Unset values take the defaults: off, an OLED, ssd1306, bus 1, address 0x3c, medium brightness, no idle dimming. */
 export interface DisplayConfig {
