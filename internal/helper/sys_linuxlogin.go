@@ -54,7 +54,7 @@ type LinuxLogin struct {
 var linuxUserRe = regexp.MustCompile(`^[a-z_][a-z0-9_.-]{0,31}$`)
 
 // sudoAllRe matches the line of "sudo -l" that allows every command as root.
-var sudoAllRe = regexp.MustCompile(`(?m)^\s+\((ALL|root)[^)]*\)\s*([A-Z_]+:\s*)*ALL\s*$`)
+var sudoAllRe = regexp.MustCompile(`(?m)^\s+\((ALL|root)(\s*:[^),]*)?\)\s*([A-Z_]+:\s*)*ALL\s*$`)
 
 func linuxPasswordOK(p string) bool {
 	return p != "" && len(p) <= 512 && !strings.ContainsAny(p, "\x00\r\n")

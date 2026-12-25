@@ -84,3 +84,14 @@ func TestLoginUsers(t *testing.T) {
 		t.Fatal("no shadow file, no error")
 	}
 }
+
+func TestSudoAll(t *testing.T) {
+	for line, want := range map[string]bool{
+		"(ALL : ALL) ALL": true, "(ALL) NOPASSWD: ALL": true, "(root) ALL": true, "(ALL : ALL) NOPASSWD: SETENV: ALL": true,
+		"(ALL, !root) ALL": false, "(ALL) /usr/bin/apt": false, "(www-data) ALL": false, "(rootless) ALL": false,
+	} {
+		if got := sudoAllRe.MatchString("User op may run the following commands on node:\n    " + line + "\n"); got != want {
+			t.Errorf("%q: %v", line, got)
+		}
+	}
+}
