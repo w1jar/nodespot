@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, parrotPassthrough, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, MODE_ORDER } from './modes.ts';
+import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, voicelessModes, setUpVoiceless, noVoiceText, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, parrotPassthrough, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, MODE_ORDER } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus, ModeStatus, ModeField } from './types';
 
 const bm: ModeInfo = {
@@ -674,4 +674,32 @@ test('needsVocoder: never with an AMBE chip configured or noVocoder', () => {
   assert.equal(needsVocoder(ambe, off, undefined, { kind: '', noVocoder: true }), false);
   assert.equal(needsVocoder(ambe, off, undefined, { kind: '' }), true);
   assert.equal(needsVocoder(ambe, off, undefined, undefined), true);
+});
+
+test('voicelessModes and noVoiceText: the running modes that wait for the vocoder, and nothing else', () => {
+  const mk = (name: string, title: string, o: Partial<ModeInfo> = {}): ModeInfo => ({ name, title, configured: true, active: false, ...o });
+  const modes = [mk('bm', 'BrandMeister', { needsAmbe: true }), mk('ysf', 'YSF', { needsAmbe: true, configured: false }), mk('allstar', 'ASL')];
+  const off = { installed: false, active: false, needed: ['bm', 'ysf'], supported: true };
+  const on = { ...off, installed: true, active: true };
+  const node = (active: string, preset = 'shari', o: object = {}) => ({ active, radio: { preset }, ...o }) as unknown as Parameters<typeof voicelessModes>[0];
+  const names = (n: Parameters<typeof voicelessModes>[0], v: typeof off | null, l = modes) => voicelessModes(n, l, v).map((m) => m.name);
+  assert.deepEqual(names(node('bm'), off), ['bm']);
+  assert.deepEqual(names(node('bm'), on), []);
+  assert.deepEqual(names(node('bm'), null), []); // not known yet
+  assert.deepEqual(names(node('allstar'), off), []);
+  assert.deepEqual(names(node(''), off), []);
+  assert.deepEqual(names(null, off), []);
+  assert.deepEqual(names(node('bm', 'shari', { vocoder: { noVocoder: true } }), off), []);
+  assert.deepEqual(names(node('bm', 'shari', { vocoder: { kind: 'usb' } }), off), []);
+  // On a hat DMR voice passes as it is; ASL reaches the radio through the vocoder.
+  const hat = [modes[0], mk('allstar', 'ASL', { needsAmbe: true, hatVocoder: true })];
+  assert.deepEqual(names(node('bm', 'mmdvm'), off, hat), []);
+  assert.deepEqual(names(node('bm', 'mmdvm', { slots: [{ slot: 1, active: 'allstar' }, { slot: 2, active: 'bm' }] }), off, hat), ['allstar']);
+  assert.equal(noVoiceText([modes[0]], off, 'shari'), 'No voice on BrandMeister: the AMBE vocoder is not installed.');
+  assert.equal(noVoiceText([modes[0]], { ...off, installed: true }), 'No voice on BrandMeister: the AMBE vocoder is not running.');
+  assert.equal(noVoiceText([hat[1]], off, 'mmdvm'), 'No voice between your radio and ASL: the AMBE vocoder is not installed.');
+  assert.equal(noVoiceText([modes[0]], { ...off, supported: false, reason: 'Not here.' } as never), 'No voice on BrandMeister: the AMBE vocoder is not installed. Not here.');
+  // After a restore: every mode that is set up, running or not.
+  assert.deepEqual(setUpVoiceless(node('allstar')!, modes, off).map((m) => m.name), ['bm']);
+  assert.deepEqual(setUpVoiceless(node('allstar')!, modes, on), []);
 });
