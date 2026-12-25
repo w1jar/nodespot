@@ -23,7 +23,7 @@ try { if (localStorage.getItem('nodespot-site-theme') === 'light') document.docu
   color-scheme: dark;
   --bg: #090d13; --surface: #1a2532; --surface-2: #233142; --line: #33445a;
   --fg: #eef3f9; --muted: #aebbcc; --accent: #38bdf8; --accent-fg: #04121c;
-  --danger: #f87171; --beta-bg: #facc15; --beta-fg: #1c1600;
+  --danger: #f87171;
   --shot-shadow: 0 30px 90px -30px #38bdf866;
 }
 :root.light {
@@ -138,9 +138,6 @@ td b { color: var(--fg); font: 600 1em ui-monospace, SFMono-Regular, Menlo, Cons
 .lv.out b { background: var(--accent); }
 .lv > span { width: 2.4em; text-align: right; color: var(--fg); }
 
-.pill { background: var(--beta-bg); color: var(--beta-fg); font-weight: 700; font-size: .875rem; line-height: 1; padding: 6px 12px; border-radius: 999px; }
-.shot .pill { position: absolute; top: clamp(8px, 1.5vw, 22px); left: 50%; transform: translateX(-50%); z-index: 1; box-shadow: 0 2px 10px #0006; }
-.pill.inline { display: inline-block; font-size: .8rem; padding: 4px 9px; margin-right: 6px; }
 .nb { white-space: nowrap; }
 [hidden] { display: none !important; }
 
@@ -152,8 +149,6 @@ td b { color: var(--fg); font: 600 1em ui-monospace, SFMono-Regular, Menlo, Cons
 .cmd { display: flex; align-items: stretch; gap: 12px; }
 .cmd code { flex: 1; min-width: 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: 1rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .cmd .copy { flex: none; justify-content: center; min-width: 104px; background: none; font-family: inherit; font-size: 1rem; cursor: pointer; }
-.beta-cmd { margin-top: 26px; }
-.beta-cmd p { margin-bottom: 10px; color: var(--muted); }
 .start .actions { margin-top: 32px; }
 #more { gap: 8px; background: none; font-family: inherit; font-size: 1rem; cursor: pointer; }
 #more svg { transition: transform .15s; }
@@ -202,7 +197,6 @@ footer span { margin-right: auto; }
   th, td { padding: 11px 10px; font-size: 15px; }
   .levels th:first-child { width: 25%; }
   .lv { gap: 6px; }
-  #map .pill { top: 62px; left: 14px; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 nav a { white-space: nowrap; }
@@ -264,11 +258,9 @@ nav a { white-space: nowrap; }
     </div>
     <div class="wrap">
       <div class="shot">
-        <span class="pill" data-since="1.8.1">Beta</span>
         <picture class="for-dark"><source media="(max-width: 680px)" srcset="img/map-phone-dark.webp" width="780" height="1200"><img src="img/map-dark.webp" width="2560" height="1600" loading="lazy" alt="The Now Calling map: a live call from Tampa, Florida in a red bubble, with earlier callers across North America"></picture>
         <picture class="for-light"><source media="(max-width: 680px)" srcset="img/map-phone-light.webp" width="780" height="1200"><img src="img/map-light.webp" width="2560" height="1600" loading="lazy" alt="The Now Calling map: a live call from Tampa, Florida in a red bubble, with earlier callers across North America"></picture>
       </div>
-      <p class="note" data-since="1.8.1">The map is in 1.8, on the beta channel.</p>
     </div>
   </section>
 
@@ -329,8 +321,7 @@ nav a { white-space: nowrap; }
         <div><dt>YSF, P25, NXDN, M17</dt><dd>All four from the radio you have: P25 talkgroups on a DMR handheld, M17 on analog FM.</dd></div>
         <div><dt>AllStarLink</dt><dd>Integrates seamlessly into the AllStarLink ecosystem: node registration, stats and incoming calls.</dd></div>
         <div><dt>EchoLink</dt><dd>From the radio in your hand, with no PC running. Dial a node number the way you dial a talkgroup.</dd></div>
-        <div data-since="1.8.0"><dt>D-Star <span class="pill inline">Beta</span></dt><dd>Experimental. Listen to REF, XRF, XLX and DCS reflectors in the browser on any hotspot, or on an analog radio. Talk from the browser with an AMBE-3000.</dd></div>
-        <div data-from="1.8.0" hidden><dt>D-Star</dt><dd>Experimental. Listen to REF, XRF, XLX and DCS reflectors in the browser on any hotspot, or on an analog radio. Talk from the browser with an AMBE-3000.</dd></div>
+        <div><dt>D-Star</dt><dd>Experimental. Listen to REF, XRF, XLX and DCS reflectors in the browser on any hotspot, or on an analog radio. Talk from the browser with an AMBE-3000.</dd></div>
       </dl>
     </div>
   </section>
@@ -416,7 +407,7 @@ nav a { white-space: nowrap; }
     <div class="wrap">
       <h2>Hardware</h2>
       <dl class="spec">
-        <div><dt>MMDVM hotspot</dt><dd>A Raspberry Pi with an MMDVM_HS hat, simplex or duplex. Set it to DMR, YSF, P25 or NXDN, whichever radio you use. D-Star radios do not work yet.<span data-since="1.8.0"> <span class="pill inline">Beta</span>YSF, P25 and NXDN.</span></dd></div>
+        <div><dt>MMDVM hotspot</dt><dd>A Raspberry Pi with an MMDVM_HS hat, simplex or duplex. Set it to DMR, YSF, P25 or NXDN, whichever radio you use. D-Star radios do not work yet.</dd></div>
         <div><dt>SHARI</dt><dd>Analog FM. The SHARI USB works on a Pi or a PC; the PiXX (Pi3U, Pi3V, Pi4U, Pi4V), PiHat and PiHat Neo go on a Pi. The SA818 module is programmed from the dashboard.</dd></div>
         <div><dt>Other SA818 boards</dt><dd>Analog FM, any with a CM108-type sound chip.</dd></div>
         <div><dt>Your own radio</dt><dd>Through a URI-type CM108 or CM119 interface.</dd></div>
@@ -438,10 +429,6 @@ nav a { white-space: nowrap; }
         <li><h3>Open the setup link</h3><p>Enter your callsign and DMR ID, pick the radio, then add your modes.</p></li>
       </ol>
       <div class="cmd"><code tabindex="0">curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh</code><button class="btn copy" type="button" hidden>Copy</button></div>
-      <div class="beta-cmd" data-since="1.8.0">
-        <p><span class="pill inline">Beta</span>For System Fusion, NXDN and P25 radios and the map, install 1.8 from the beta channel:</p>
-        <div class="cmd"><code tabindex="0">curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_CHANNEL=beta sh</code><button class="btn copy" type="button" hidden>Copy</button></div>
-      </div>
       <p class="sr" id="copied" role="status"></p>
       <div class="actions">
         <button class="btn" type="button" id="more" aria-expanded="false" aria-controls="options" hidden>More install options<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -450,7 +437,6 @@ nav a { white-space: nowrap; }
       <div id="options">
         <h3>Pick what you need</h3>
         <form id="pick" onsubmit="return false" novalidate>
-          <label><input type="checkbox" id="o-beta"><span><b>Beta channel</b>New versions before they are promoted to stable.</span></label>
           <label><input type="checkbox" id="o-voc"><span><b>Software AMBE vocoder</b>Takes a few minutes. You can also install it later from the dashboard.</span></label>
           <label><input type="checkbox" id="o-take"><span><b>Port 80, on a card that ran ASL3</b>Turns off Allmon3, Supermon and the ASL web pages, if they are there. The node keeps running and nothing is uninstalled.</span></label>
           <label class="port"><input type="number" id="o-port" inputmode="numeric" min="80" max="65535" step="1" placeholder="8080" autocomplete="off" aria-describedby="o-err"><span><b>Web port</b>80, or 1024 to 65535.<em id="o-err" role="alert"></em></span></label>
@@ -473,14 +459,14 @@ nav a { white-space: nowrap; }
           <div class="cmd"><code tabindex="0">sudo apt purge nodespot</code><button class="btn copy" type="button" hidden>Copy</button></div>
         </details>
         <details><summary>Set up apt by hand</summary>
-          <p>The same signed repository, without the script. For the beta channel, write <code>beta</code> in place of <code>stable</code>.</p>
+          <p>The same signed repository, without the script.</p>
           <div class="cmd"><code tabindex="0">sudo curl -fsSL -o /usr/share/keyrings/nodespot-archive-keyring.gpg https://w1jar.github.io/nodespot/nodespot-archive-keyring.gpg
 echo "deb [signed-by=/usr/share/keyrings/nodespot-archive-keyring.gpg] https://w1jar.github.io/nodespot stable main" | sudo tee /etc/apt/sources.list.d/nodespot.list
 sudo apt update &amp;&amp; sudo apt install nodespot</code><button class="btn copy" type="button" hidden>Copy</button></div>
           <p>Signing key: <code>CA81DA7CEA379617CD0B8DEF32F7D07C73433182</code> (<a href="nodespot-archive-keyring.asc">download</a>)</p>
         </details>
       </div>
-      <p class="muted"><span id="release" hidden>Stable: <a href="https://github.com/w1jar/nodespot/releases/latest"></a>.</span><span id="beta" hidden> Beta: <a href="https://github.com/w1jar/nodespot/releases"></a>.</span></p>
+      <p class="muted"><span id="release" hidden>Latest release: <a href="https://github.com/w1jar/nodespot/releases/latest"></a>.</span></p>
     </div>
   </div>
 </main>
@@ -559,27 +545,16 @@ sudo apt update &amp;&amp; sudo apt install nodespot</code><button class="btn co
     const vars = [];
     if (take) vars.push('NODESPOT_TAKEOVER=1');
     if (port && port !== '8080' && !(take && port === '80')) vars.push('NODESPOT_PORT=' + port);
-    if ($('o-beta').checked) vars.push('NODESPOT_CHANNEL=beta');
     if ($('o-voc').checked) vars.push('NODESPOT_VOCODER=1');
     $('made').textContent = 'curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo ' + [...vars, 'sh'].join(' ');
   });
 
-  // nodespot's release workflow publishes the newest stable version. It names the release here, and takes the
-  // Beta marks (data-since="X.Y.Z") away by itself once that version is stable.
-  const num = v => v.split('.').reduce((n, x) => n * 1000 + Number(x), 0);
+  // nodespot's release workflow publishes the newest stable version. It names the release here.
   fetch('latest.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => {
     if (!j || !/^\d+\.\d+\.\d+$/.test(j.version)) return;
     const rel = document.getElementById('release');
     rel.querySelector('a').textContent = j.version;
     rel.hidden = false;
-    for (const e of document.querySelectorAll('[data-since]')) e.hidden = num(j.version) >= num(e.dataset.since);
-    for (const e of document.querySelectorAll('[data-from]')) e.hidden = num(j.version) < num(e.dataset.from);
-  }).catch(() => {});
-  fetch('latest-beta.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => {
-    if (!j || !/^\d+\.\d+\.\d+$/.test(j.version)) return;
-    const b = document.getElementById('beta');
-    b.querySelector('a').textContent = j.version;
-    b.hidden = false;
   }).catch(() => {});
 }
 </script>
