@@ -37,6 +37,10 @@ type SysRequest struct {
 	// sa818-serial-check (sys_sa818serial.go): send the SA818 one
 	// AT+DMOCONNECT.
 	SA818Probe bool `json:"sa818Probe,omitempty"`
+	// firstrun-action and system-login (sys_firstrun.go).
+	FirstRun      string `json:"firstRun,omitempty"`
+	LoginUser     string `json:"loginUser,omitempty"`
+	LoginPassword string `json:"loginPassword,omitempty"`
 }
 
 type sysHandler func(o *Ops, ctx context.Context, req *SysRequest) (any, error)

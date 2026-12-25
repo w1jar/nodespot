@@ -51,6 +51,7 @@ remove | deconfigure)
 	if [ -d /run/systemd/system ]; then
 		systemctl stop nodespot-node.service >/dev/null 2>&1 || true
 		systemctl disable nodespot-node.service >/dev/null 2>&1 || true
+		systemctl disable --now nodespot-firstrun.service >/dev/null 2>&1 || true
 		systemctl stop nodespot-dv.service >/dev/null 2>&1 || true
 		systemctl disable nodespot-dv.service >/dev/null 2>&1 || true
 		systemctl stop nodespot-wifi-watchdog.timer nodespot-wifi-watchdog.service >/dev/null 2>&1 || true

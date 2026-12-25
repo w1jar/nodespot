@@ -1,6 +1,7 @@
 package pkgscripts
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -339,6 +340,8 @@ func TestInstallOptionParsing(t *testing.T) {
 		{"NODESPOT_TAKEOVER=undo", "NODESPOT_PORT=80"},
 		{"NODESPOT_TAKEOVER=undo", "NODESPOT_DV=1"},
 		{"NODESPOT_VOCODER=0"},
+		{"NODESPOT_HAT=maybe"},
+		{"NODESPOT_TAKEOVER=undo", "NODESPOT_HAT=1"},
 		{"NODESPOT_VOCODER=maybe"},
 		{"NODESPOT_TAKEOVER=undo", "NODESPOT_VOCODER=1"},
 		{"NODESPOT_PORT=443"},
@@ -495,6 +498,61 @@ printf 'rc=%s RESULT=%s\n' "$rc" "$VOCODER_RESULT"
 		}
 		if strings.Contains(c.want, "not installed") && !strings.Contains(string(out), "Install it later from the Modes page") {
 			t.Errorf("%s: no warning:\n%s", filepath.Base(c.helper), out)
+		}
+	}
+}
+
+// TestInstallPrepareHat runs prepare_hat with a fake helper: the question comes
+// only when the serial port is not set up, and a no changes nothing.
+func TestInstallPrepareHat(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+	s := installScript(t)
+	i := strings.Index(s, "# ---8<--- prepare-hat")
+	j := strings.Index(s, "# --->8--- prepare-hat")
+	if i < 0 || j < i {
+		t.Fatal("prepare-hat markers not found")
+	}
+	for _, c := range []struct {
+		name, want, answer string // answer "-": no terminal
+		check, prepare     int
+		result             string
+		asked, prepared    bool
+	}{
+		{"yes", "ask", "y\n", 3, 4, "the Pi is prepared. Restart it", true, true},
+		{"yes, no restart", "ask", "Yes\n", 3, 0, "the Pi is ready", true, true},
+		{"no", "ask", "n\n", 3, 4, "not prepared. If you add one", true, false},
+		{"enter", "ask", "\n", 3, 4, "not prepared. If you add one", true, false},
+		{"no terminal", "ask", "-", 3, 4, "", false, false},
+		{"set up already", "ask", "y\n", 0, 4, "", false, false},
+		{"set up, not restarted", "ask", "y\n", 4, 4, "the Pi is prepared already. Restart it", false, false},
+		{"check fails", "ask", "y\n", 1, 4, "", false, false},
+		{"upgrade or NODESPOT_HAT=0", "0", "y\n", 3, 4, "", false, false},
+		{"NODESPOT_HAT=1", "1", "-", 3, 4, "the Pi is prepared. Restart it", false, true},
+		{"NODESPOT_HAT=1, set up", "1", "-", 0, 4, "nothing to prepare", false, false},
+		{"NODESPOT_HAT=1, fails", "1", "-", 3, 1, "not prepared (warning", false, true},
+	} {
+		dir := t.TempDir()
+		helper, tty, did := filepath.Join(dir, "helper"), filepath.Join(dir, "tty"), filepath.Join(dir, "did")
+		body := fmt.Sprintf("#!/bin/sh\n[ \"$*\" = \"prepare-pi --check\" ] && exit %d\n[ \"$*\" = prepare-pi ] || exit 9\n: >%s\nexit %d\n", c.check, did, c.prepare)
+		if err := os.WriteFile(helper, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if c.answer != "-" {
+			if err := os.WriteFile(tty, []byte(c.answer), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		script := "set -eu\nsay() { :; }\nHAT_WANT=" + c.want + "\n" + s[i:j] + "prepare_hat\nprintf '\\nRESULT=%s\\n' \"$HAT_RESULT\"\n"
+		cmd := exec.Command("sh", "-c", script)
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "NODESPOT_HELPER=" + helper, "NODESPOT_TTY=" + tty}
+		b, err := cmd.CombinedOutput()
+		out := string(b)
+		_, statErr := os.Stat(did)
+		if err != nil || !strings.Contains(out, "RESULT="+c.result) || c.result == "" && !strings.HasSuffix(out, "RESULT=\n") ||
+			strings.Contains(out, "[y/N]") != c.asked || (statErr == nil) != c.prepared {
+			t.Errorf("%s: %v, prepared %v\n%s", c.name, err, statErr == nil, out)
 		}
 	}
 }

@@ -6,6 +6,7 @@ import { handleBackup, downUntil } from './backup.ts';
 import { createSchedules } from './schedules.ts';
 import { handleSystem } from './system.ts';
 import { handleWifi } from './wifi.ts';
+import { firstRunAction, firstRunNow, systemLoginError, systemLoginMock } from './firstrun.ts';
 import { handleQso } from './qso.ts';
 import { AMBE_MODES, handleVocoder } from './vocoder.ts';
 
@@ -639,7 +640,7 @@ let userList = { enabled: true, entries: 183204, nxdnEntries: 4812, updated: iso
 let hamdb = { enabled: true, cached: 0, today: 0, dailyMax: 500 };
 
 let users = [{ id: 1, username: 'admin' }];
-let setupNeeded = process.env.MOCK_SETUP === '1';
+let setupNeeded = process.env.MOCK_SETUP === '1' || systemLoginMock;
 // Simulated update: apply runs ~6s, then the "server" restarts (SSE streams close) and reports the new version.
 let mockVersion = '2.0.0';
 let mockInstance = Math.random().toString(16).slice(2, 10);
@@ -758,8 +759,19 @@ export function mockApi(): Plugin {
         const body = m === 'GET' ? {} : await readBody(req);
         const login = (u: { id: number; username: string }) => { const tok = Math.random().toString(36).slice(2); sessions.set(tok, u); res.setHeader('Set-Cookie', `nodespot_session=${tok}; Path=/; HttpOnly; SameSite=Strict`); };
 
+        if (p === '/setup/first-run' && m === 'POST') return firstRunAction(body.action) ? json(res, 204) : err(res, 409, 'the first run cannot do that now', 'first_run');
+        if (p === '/setup/system-login' && m === 'POST') {
+          if (!setupNeeded) return err(res, 409, 'setup has already been completed', 'setup_done');
+          if (firstRunNow() !== undefined) return err(res, 409, 'the first run is not over', 'first_run');
+          const no = systemLoginError(body.username, body.password);
+          return no ? err(res, ...no) : json(res, 200, { code: '123456' });
+        }
         if (p === '/setup') {
-          if (m === 'GET') return json(res, 200, { needed: setupNeeded, hotspot: process.env.MOCK_HOTSPOT === '1', station: !stationSet });
+          if (m === 'GET') {
+            const firstRun = firstRunNow();
+            if (firstRun === null) { req.socket.destroy(); return; } // nodespot or the Pi restarting
+            return json(res, 200, { needed: setupNeeded, hotspot: process.env.MOCK_HOTSPOT === '1', station: !stationSet, ...(systemLoginMock && setupNeeded ? { systemLogin: true } : {}), ...(firstRun ? { firstRun } : {}) });
+          }
           if (!setupNeeded) return err(res, 409, 'setup has already been completed', 'setup_done');
           if (body.code !== '123456') return err(res, 403, 'wrong setup code (mock: 123456)', 'bad_setup_code');
           users = [{ id: 1, username: body.username }]; setupNeeded = false; login(users[0]); return json(res, 204);

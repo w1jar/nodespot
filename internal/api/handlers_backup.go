@@ -176,6 +176,9 @@ func (s *Server) restoreAuth(w http.ResponseWriter, r *http.Request, code, passw
 		writeErr(w, http.StatusUnauthorized, "unauthorized", "authentication required")
 		return store.User{}, false
 	}
+	if s.firstRunBusy(w) {
+		return store.User{}, false
+	}
 	err = s.d.Auth.CheckSetupCode(auth.ClientIP(r), code)
 	switch {
 	case err == nil:

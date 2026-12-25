@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.10] - 2026-12-26
+
+### Added
+
+- Raspberry Pi Imager: install nodespot from a ready-made SD card image, which updates itself on the first start
+- Installer: on a Raspberry Pi it can prepare the Pi for an MMDVM hat or a SHARI PiHat
+
 ## [1.8.9] - 2026-12-25
 
 **Updating from 1.7 with an MMDVM hat:** the transmit offset is no longer used. If you had set one, your hat's transmit frequency moves by that amount: it now transmits exactly on the transmit frequency.

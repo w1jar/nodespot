@@ -3,7 +3,7 @@ import type {
   AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, RXTune, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, IPSC3Server, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
-  DStarRec,
+  DStarRec, SetupStatus,
 } from './types';
 import type { HttpsStatus, WebPortStatus } from './svcweb';
 import { tuneLeaveRequest } from './tuning';
@@ -15,13 +15,13 @@ export class ApiError extends Error {
 let onUnauthorized: () => void = () => {};
 export function setUnauthorizedHandler(fn: () => void) { onUnauthorized = fn; }
 
-async function req<T>(method: string, path: string, body?: unknown, opts: { noAuthRedirect?: boolean } = {}): Promise<T> {
+async function req<T>(method: string, path: string, body?: unknown, opts: { noAuthRedirect?: boolean; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') headers['X-nodespot'] = '1';
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
-    res = await fetch('/api' + path, { method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch('/api' + path, { method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), signal: opts.signal });
   } catch {
     throw new ApiError(0, 'network', 'Cannot reach the server');
   }
@@ -144,7 +144,11 @@ function restoreUpload(file: File, auth: { password?: string; code?: string; bac
 export type TargetBody = { target: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean };
 
 export const api = {
-  setupNeeded: () => req<{ needed: boolean; hotspot?: boolean; station?: boolean }>('GET', '/setup', undefined, { noAuthRedirect: true }),
+  setupNeeded: (timeoutMs?: number) => req<SetupStatus>('GET', '/setup', undefined, { noAuthRedirect: true, signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined }),
+  /** Ends a first run that is offline or failed: 'continue' skips the update. */
+  firstRunAction: (action: 'retry' | 'continue') => req<void>('POST', '/setup/first-run', { action }, { noAuthRedirect: true, signal: AbortSignal.timeout(10000) }),
+  /** Trades the Raspberry Pi Imager user name and password for the setup code (image installs). */
+  systemLogin: (username: string, password: string) => req<{ code: string }>('POST', '/setup/system-login', { username, password }, { noAuthRedirect: true }),
   setup: (code: string, username: string, password: string) => req<void>('POST', '/setup', { code, username, password }, { noAuthRedirect: true }),
   login: (username: string, password: string) => req<User>('POST', '/login', { username, password }, { noAuthRedirect: true }),
   logout: () => req<void>('POST', '/logout', undefined, { noAuthRedirect: true }),

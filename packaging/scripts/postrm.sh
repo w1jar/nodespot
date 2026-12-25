@@ -79,6 +79,8 @@ purge)
 	# helper renames them on start; this covers a node purged before that).
 	# The previous stack's own files are not touched.
 	rm -rf "$ROOT/var/lib/nodespot-config-history" "$ROOT/var/lib/nodespot-dvstate" "$ROOT/var/lib/nodespot-dvstate-history" "$ROOT"/var/lib/nodespot-dvswitch* "$ROOT/var/lib/nodespot-webport"
+	# The marks of an install made from an SD card image.
+	rm -rf "$ROOT/var/lib/nodespot-firstrun"
 	# The hotspot setting (WiFi networks saved in NetworkManager stay).
 	rm -rf "$ROOT/var/lib/nodespot-wifi"
 	# The native node: its config and the SA818 state (node.json holds
