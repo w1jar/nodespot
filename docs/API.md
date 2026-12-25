@@ -21,7 +21,7 @@ Contract between the Go server (`cmd/nodespot`) and the Svelte UI (`web/`). JSON
 | POST | `/api/login` | `{"username", "password"}` | `200` `User`. `401 {"code":"bad_credentials"}`; `409 {"code":"first_run"}` during the first start of an image; `503 {"code":"helper_unavailable"}` when a Linux password cannot be checked. Rate limited (`429`). |
 | POST | `/api/logout` | | `204` |
 | GET | `/api/session` | | `200` `User` or `401` |
-| POST | `/api/password` | `{"current", "new"}` | `204`, and signs out every other session. For a Linux user it changes the Linux password. `403 {"code":"bad_credentials"}` (`current` is wrong), `400 {"code":"bad_request"}` (`new` is refused: at least 8 characters), `503 {"code":"helper_unavailable"}`. |
+| POST | `/api/password` | `{"current", "new"}` | `204`, and signs out every other session (audited as `password.change`). For a Linux user it changes the Linux password. `403 {"code":"bad_credentials"}` (`current` is wrong), `400 {"code":"bad_request"}` (`new` is refused: at least 8 characters), `503 {"code":"helper_unavailable"}`. |
 
 `User` = `{"id": int, "username": str, "linux": bool}`
 
