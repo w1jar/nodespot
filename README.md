@@ -81,6 +81,25 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 
 ## Install
 
+There are two ways:
+
+| | |
+| --- | --- |
+| **[New SD card](#new-sd-card)** | Raspberry Pi Imager writes a card with **nodespot** on it. Everything on the card is erased. |
+| **[Existing Raspberry Pi OS or Debian](#existing-raspberry-pi-os-or-debian)** | One command installs **nodespot**. Your system and files stay. |
+
+### New SD card
+
+For a Raspberry Pi 3, 4, 5 or Zero 2 W. No monitor, keyboard or terminal needed.
+
+1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/), version 2.0.3 or later.
+2. On the [website](https://w1jar.github.io/nodespot/#install) press **Open in Raspberry Pi Imager**, and allow Imager to switch the repository. Or enter `https://w1jar.github.io/nodespot/imager.json` in Imager under **App Options**, **Content Repository**, **Use custom URL**.
+3. Choose your Pi, **nodespot** and your SD card. Set a host name (for example `nodespot`), a user name and password, and your Wi-Fi if you use no cable. Then write the card.
+4. Put the card in the Pi, power it up and open `http://nodespot.local` after a few minutes. The first start updates everything and shows its progress on the page.
+5. Sign in with the user name and password from step 3.
+
+### Existing Raspberry Pi OS or Debian
+
 On the node:
 
 ```sh
@@ -91,36 +110,7 @@ The script adds the signed **nodespot** apt repository, installs the `nodespot` 
 
 On a freshly flashed card, wait for the first-boot setup to finish before installing. The installer checks this (first-boot services, another running apt/dpkg or a held dpkg lock) and refuses to change anything until it is done; just run it again later. `NODESPOT_SKIP_PREFLIGHT=1` skips the check. A pending reboot only produces a warning. Package operations started from the web UI wait up to 10 minutes for the apt lock instead of failing.
 
-### Raspberry Pi (no screen needed)
-
-You can set up a Raspberry Pi from another computer, without a monitor or keyboard.
-
-1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/), version 2.0 or later.
-2. Choose your Pi model, then the operating system: **Raspberry Pi OS (other)**, then **Raspberry Pi OS Lite (64-bit)**. Then choose your microSD card.
-3. On the customisation pages, set a host name (for example `node1997`) and a user name and password. If you will not use Ethernet, also set the Wi-Fi network name, password and country. Turn on SSH; password authentication is fine. Then write the card.
-4. Put the card in the Pi and power it up. Wait a few minutes, then check that it is on the network:
-
-```sh
-ping node1997.local
-```
-
-Or find its address in your router.
-
-5. Log in:
-
-```sh
-ssh <user>@node1997.local
-```
-
-6. Run the installer. Wait for the first boot to finish first (see above).
-
-```sh
-curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh
-```
-
-7. Open the address that the installer prints, from any device on the same network, and sign in with your Linux user name and password (the ones you set in Raspberry Pi Imager).
-
-Any Raspberry Pi that runs 64-bit Raspberry Pi OS works. On 32-bit Raspberry Pi OS (such as a Raspberry Pi Zero W) **nodespot** installs as a hotspot and network node, with no software vocoder and no analog radio audio; see Requirements.
+Any Raspberry Pi that runs 64-bit Raspberry Pi OS works. On 32-bit Raspberry Pi OS (such as a Raspberry Pi Zero W) **nodespot** installs as a hotspot and network node, with no software vocoder and no analog radio audio; see Requirements. The [manual](docs/MANUAL.md#on-a-pi-or-pc-you-already-use) shows how to write such a card and log in to it.
 
 ### Digital modes at install
 
@@ -146,7 +136,7 @@ It uses the same code as the mode settings' Install button (`nodespot-helper voc
 
 ### First login
 
-The installer ends by printing the address of the web page: `http://<your-node>:8080`, with your port if you chose another. Sign in with your **Linux user name and password**, the ones you use for SSH. The user must be allowed to use `sudo`; root cannot sign in. After that you set up the station, or restore a backup from an existing node.
+A node from the ready-made card is at `http://<your-node>`. The installer ends by printing the address of the web page: `http://<your-node>:8080`, with your port if you chose another. Sign in with your **Linux user name and password**, the ones you use for SSH. The user must be allowed to use `sudo`; root cannot sign in. After that you set up the station, or restore a backup from an existing node.
 
 The web page and SSH share this password: "Change password" in the settings changes both, and so does `passwd`. Forgot it? Set a new one as another user or root with `sudo passwd <user>`. To see who can sign in, run:
 

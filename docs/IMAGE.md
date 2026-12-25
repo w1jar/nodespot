@@ -14,7 +14,6 @@ What is different from Raspberry Pi OS plus the installer:
 - nodespot's web page is on port 80, with HTTPS on 443 (the installer's default is 8080 and 8443). It uses the same settings and files as Settings, System, Web port, so "Move back" works there too.
 - `/var/lib/nodespot-firstrun/image.json` marks the install as made from an image and records what was in it.
 - On the first start it updates itself and prepares the Pi for an MMDVM hat before setup opens. Bluetooth is off after that.
-- The first sign-in can use the user name and password chosen in Imager.
 
 The host name is the one set in Imager. With `nodespot` as host name the page is `http://nodespot.local`.
 
@@ -28,6 +27,8 @@ Actions > Build image > Run workflow. It takes:
 Each run replaces the image before it, so there is never more than one live and one test image. The old one is deleted only after the website has the new list. The images are release assets, not files in the repository; only the small list is on the `gh-pages` branch.
 
 An image does not have to be made for each release, because nodes update themselves on the first start. Make one now and then, for example for a new minor version, so that the first update does not take too long.
+
+The website (`website/index.html`) offers the new SD card only while `imager.json` exists, so its button appears by itself with the first live image.
 
 The parts:
 

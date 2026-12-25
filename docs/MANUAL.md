@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.9
+For nodespot 1.8.10
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -12,26 +12,29 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 ## Contents
 
 1. [What you need](#what-you-need)
-2. [Preparing the SD card](#preparing-the-sd-card)
-3. [Installing nodespot](#installing-nodespot)
-4. [First-run setup](#first-run-setup)
+2. [Installing nodespot](#installing-nodespot)
+   - [On a new SD card](#on-a-new-sd-card)
+   - [On a Pi or PC you already use](#on-a-pi-or-pc-you-already-use)
+3. [First-run setup](#first-run-setup)
+   - [Sign in](#sign-in)
+   - [Set up your station](#set-up-your-station)
    - [Listen in the browser](#listen-in-the-browser)
    - [Now Calling map](#now-calling-map)
    - [Push-to-talk from the browser](#push-to-talk-from-the-browser)
-5. [Radio setup](#radio-setup)
+4. [Radio setup](#radio-setup)
    - [Analog radio (SA818 / SHARI)](#analog-radio-sa818--shari)
    - [MMDVM hat](#mmdvm-hat)
    - [Status display (OLED or Nextion)](#status-display-oled-or-nextion)
    - [Caller names](#caller-names)
-6. [The modes](#the-modes)
-7. [Mode announcements](#mode-announcements)
-8. [Favorites and schedules](#favorites-and-schedules)
-9. [QSO log](#qso-log)
-10. [Backup and restore](#backup-and-restore)
-11. [Updates](#updates)
-12. [Secure page (HTTPS)](#secure-page-https)
-13. [Troubleshooting FAQ](#troubleshooting-faq)
-14. [Getting help](#getting-help)
+5. [The modes](#the-modes)
+6. [Mode announcements](#mode-announcements)
+7. [Favorites and schedules](#favorites-and-schedules)
+8. [QSO log](#qso-log)
+9. [Backup and restore](#backup-and-restore)
+10. [Updates](#updates)
+11. [Secure page (HTTPS)](#secure-page-https)
+12. [Troubleshooting FAQ](#troubleshooting-faq)
+13. [Getting help](#getting-help)
 
 ## What you need
 
@@ -59,110 +62,123 @@ Everything else (Imager, installing, first-run setup, favorites, schedules, back
 
 > **32-bit boards.** An older Raspberry Pi, such as the original Pi Zero W, can only run the 32-bit operating system. **nodespot** installs there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Radio, Interface**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
 
-## Preparing the SD card
+## Installing nodespot
 
-You write the operating system to the card with the free Raspberry Pi Imager program on your computer. These steps use Imager version 2. Imager asks one question per page; press **NEXT** after each one.
+There are two ways. Pick one:
 
-1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2.0 or later) on your computer, plug in the SD card and start Imager.
+| | [On a new SD card](#on-a-new-sd-card) | [On a Pi or PC you already use](#on-a-pi-or-pc-you-already-use) |
+| --- | --- | --- |
+| Good for | A new node, or a fresh start. The easiest way. | A Raspberry Pi OS or Debian you want to keep. |
+| What happens to your data | **Everything on the card is erased.** | Your system and files stay. |
+| How | Raspberry Pi Imager writes a card that has **nodespot** on it. Nothing to type on the Pi. | You run one command on it. |
+| Runs on | Raspberry Pi 3, 4, 5 and Zero 2 W | The same boards, 32-bit boards such as the Pi Zero W, and 64-bit PCs with Debian |
+| Address of the web page | `http://nodespot.local` | `http://nodespot.local:8080` |
+
+### On a new SD card
+
+You write the card with the free Raspberry Pi Imager program on your computer. Imager asks one question per page; press **NEXT** after each one.
+
+> **Everything on the card is erased.** To keep a node you already have, make a [backup](#backup-and-restore) first and restore it on the new card.
+
+1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2.0.3 or later) on your computer and plug in the SD card. On the [**nodespot** website](https://w1jar.github.io/nodespot/#install), press **Open in Raspberry Pi Imager**. Imager starts and asks "Switch to a custom repository?": press **Switch repository**.
+
+   If the button does nothing, start Imager yourself, open **App Options**, press **Edit** at **Content Repository**, choose **Use custom URL** and enter:
+
+   ```
+   https://w1jar.github.io/nodespot/imager.json
+   ```
+
 2. **Device.** Choose your Raspberry Pi model. The Zero models are further down the list.
 
    ![Imager, choose the device](images/manual/imager-1-device.png)
 
-3. **OS.** In the list of operating systems, choose **Raspberry Pi OS (other)**.
+   **OS.** Choose **nodespot**, the only one in the list.
 
-   ![Imager, Raspberry Pi OS (other)](images/manual/imager-2-os-other.png)
-
-   Then choose **Raspberry Pi OS Lite (64-bit)**. "Lite" means no desktop, which is what you want.
-
-   ![Imager, Raspberry Pi OS Lite (64-bit)](images/manual/imager-3-os-lite.png)
-
-4. **Storage.** Choose your SD card. Check the name and size twice: everything on the card is erased.
+3. **Storage.** Choose your SD card. Check the name and size twice: everything on the card is erased.
 
    ![Imager, choose the storage](images/manual/imager-4-storage.png)
 
-5. **Customisation: Hostname.** Type `nodespot`. This is the name you will use to find the Pi on your network.
+4. **Customisation: Hostname.** Type `nodespot`. This is the name you will use to find the Pi on your network.
 
    ![Imager, hostname](images/manual/imager-5-hostname.png)
 
-6. **Customisation: Localisation.** Choose your capital city, time zone and keyboard layout. The time zone matters: schedules run in the node's time.
+5. **Customisation: Localisation.** Choose your capital city, time zone and keyboard layout. The time zone matters: schedules run in the node's time.
 
    ![Imager, localisation](images/manual/imager-6-localisation.png)
 
-7. **Customisation: User** (the page says "Choose username"). Type a **Username** and a **Password**. The username may use only lowercase letters, numbers, underscores and hyphens. This manual uses `nodespot`. Write both down: you need them once, to run the installer.
+6. **Customisation: User** (the page says "Choose username"). Type a **Username** and a **Password**. The username may use only lowercase letters, numbers, underscores and hyphens. This manual uses `nodespot`. **You sign in to nodespot with this name and password**, so write both down.
 
    ![Imager, user](images/manual/imager-7-user.png)
 
-8. **Customisation: Wi-Fi.** Skip this step if the Pi uses an Ethernet cable. Otherwise keep the **Secure Network** tab (use **Open Network** only for a network without a password), then type the **SSID** (your Wi-Fi name; in this manual, `MyWiFi`), the **Password** and the same password again in **Confirm password**. Tick **Hidden SSID** only if your network does not broadcast its name.
+7. **Customisation: Wi-Fi.** Skip this step if the Pi uses an Ethernet cable. Otherwise keep the **Secure Network** tab (use **Open Network** only for a network without a password), then type the **SSID** (your Wi-Fi name; in this manual, `MyWiFi`), the **Password** and the same password again in **Confirm password**. Tick **Hidden SSID** only if your network does not broadcast its name.
 
    ![Imager, Wi-Fi](images/manual/imager-8-wifi.png)
 
-9. **Customisation: Remote access** (the page says "SSH authentication"). Turn on **Enable SSH**. You need it to run the installer. Then choose how to log in: password authentication is the simple choice, and it uses the username and password from step 7.
+8. **Customisation: Remote access** (the page says "SSH authentication"). Optional: **nodespot** does not need it. Turn on **Enable SSH** if you want to log in to the Pi from a terminal.
 
    ![Imager, remote access](images/manual/imager-9-remote-access.png)
 
-10. **Customisation: Raspberry Pi Connect.** This is optional and **nodespot** does not need it. You can leave it off.
-11. **Writing.** Click **Write**, then confirm the warning that the card will be erased. Wait until Imager has finished both writing and verifying.
-12. When Imager says it is done, eject the card in your operating system before you remove it, because Imager does not always unmount the card itself. On Windows use "Safely Remove Hardware", or right-click the drive and choose Eject. On a Mac, eject it in Finder.
-13. Put the card in the Pi, plug in Ethernet if you use it, and connect the power. **Wait about five minutes.** The first start does some setup of its own and may restart once.
+9. **Customisation: Raspberry Pi Connect.** Optional too. You can leave it off.
+10. **Writing.** Click **Write**, then confirm the warning that the card will be erased. Wait until Imager has finished both writing and verifying.
+11. When Imager says it is done, eject the card in your operating system before you remove it, because Imager does not always unmount the card itself. On Windows use "Safely Remove Hardware", or right-click the drive and choose Eject. On a Mac, eject it in Finder.
+12. Put the card in the Pi, plug in Ethernet if you use it, and connect the power. After two or three minutes, open `http://nodespot.local` in a web browser on any device on the same network.
 
-## Installing nodespot
+The page shows how far the Pi is. The first start updates **nodespot** and the system, prepares the Pi for a radio hat and restarts by itself. This can take a while and happens only once. **Do not unplug the Pi.**
 
-You type one line on the Pi, from your computer.
+![The first start](images/manual/first-start.png)
+
+If the Pi has no connection to the Internet, the page says so. It goes on by itself when the connection comes, or press **Continue without updating**. If an update fails, you can also press **Try again**. When it is done, the sign-in page opens: go on with [First-run setup](#first-run-setup).
+
+### On a Pi or PC you already use
+
+**nodespot** installs on Raspberry Pi OS and on Debian, version 12 or 13. Your files and programs stay. If the card runs AllStarLink 3, stop its Asterisk first, so that **nodespot** can use the radio: `sudo systemctl disable --now asterisk`.
+
+You type one line on the Pi, from your computer. SSH must be on.
 
 1. Open a terminal on your computer. On Windows 10 and 11 use PowerShell; on a Mac use Terminal.
-2. Check that the Pi is on the network:
+2. Log in to the Pi with your user name and the Pi's name or address, and type your password when asked:
 
    ```sh
-   ping nodespot.local
+   ssh nodespot@nodespot.local
    ```
 
-   If you get replies, press Ctrl+C to stop. If not, look for the Pi's address in your router's list of devices and use that address instead of `nodespot.local` below.
+   The first time, answer `yes` when it asks about the fingerprint. If the name is not found, look for the Pi's address in your router's list of devices and use that address instead of `nodespot.local`.
 
-3. Log in to the Pi (use the user name you chose, and type your password when asked):
-
-   ```sh
-   ssh pi@nodespot.local
-   ```
-
-   The first time, answer `yes` when it asks about the fingerprint.
-
-4. Run the installer:
+3. Run the installer:
 
    ```sh
    curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh
    ```
 
-   It adds the signed **nodespot** software source, installs **nodespot** and prints a **one-time setup link** at the end. This takes a few minutes.
+   It adds the signed **nodespot** software source and installs **nodespot**. This takes a few minutes. On a Raspberry Pi it asks whether a radio hat is on the Pi's pins; answer yes for an MMDVM hat or a SHARI PiHat, and restart the Pi when the installer has finished.
 
    If the installer says the system is still finishing its first start, wait a while and run it again. It will not change anything until the Pi is ready.
 
-5. Copy the setup link. It looks like `http://nodespot.local:8080/#/setup?code=123456`. If you lose it, show it again on the Pi with:
+4. Open the address that the installer prints, for example `http://nodespot.local:8080`, in a web browser on any device on the same network. (The web page is on port 8080 unless you chose another.) Go on with [First-run setup](#first-run-setup).
 
-   ```sh
-   sudo nodespot admin setup-code
-   ```
-
-6. Open the link in a web browser on any device on the same network. (The web page is on port 8080 unless you chose another.)
-
-Later, you sign in at `http://nodespot.local:8080`:
-
-![The sign-in page](images/manual/login.png)
+> **No system on the Pi yet, and the ready-made card is not for you?** A 32-bit board such as the Pi Zero W needs this. Write a card as in [On a new SD card](#on-a-new-sd-card), but start Imager without the button on the website. As **OS** choose **Raspberry Pi OS (other)**, then **Raspberry Pi OS Lite (64-bit)**, or **(32-bit)** for a Pi Zero W. "Lite" means no desktop. Turn on **Enable SSH**. After you connect the power, wait about five minutes, then run the installer.
+>
+> ![Imager, Raspberry Pi OS (other)](images/manual/imager-2-os-other.png)
+>
+> ![Imager, Raspberry Pi OS Lite (64-bit)](images/manual/imager-3-os-lite.png)
 
 ## First-run setup
 
-### Create the account
+In the rest of this manual the address is `http://nodespot.local:8080`. On a node from the ready-made card, leave out `:8080`.
 
-1. On the **nodespot setup** page, the **Create account** tab is selected. The setup code is already filled in from the link.
-2. Type a **Username** and a **Password** (at least 8 characters). Type the password again in **Confirm password**.
-3. Press **Create account and sign in**.
+### Sign in
 
-![Create the account](images/manual/setup-admin.png)
+Sign in with your **Linux user name and password**: the ones you chose in Raspberry Pi Imager, or use for SSH. The user must be allowed to use `sudo`, as the user made in Imager is. `root` cannot sign in.
 
-> **Replacing an old node?** Choose the **Restore from a backup** tab instead. You need the setup code and the backup file. See [Backup and restore](#backup-and-restore).
+![The sign-in page](images/manual/login.png)
+
+> **Nodes set up before version 1.8.10** keep their own **nodespot** account: go on signing in with that name and password. To use your Linux user instead, run `sudo nodespot admin use-linux` on the Pi.
+
+> **Replacing an old node?** After you sign in, choose the **Restore from a backup** tab and have the backup file ready. See [Backup and restore](#backup-and-restore).
 
 ### Set up your station
 
-The next page is **Set up your station**. Only the callsign is required. You can change everything here later in **Settings**.
+The next page is **Set up your station**. For a new station only the callsign is required. You can change everything here later in **Settings**.
 
 1. **Station callsign:** your callsign.
 2. **Frequency (MHz)**, **CTCSS / DCS** and **Squelch (0 to 8):** the channel for the radio board. These show only for a board with a built-in radio module (SHARI). For a URI-type interface you set the frequency on the radio itself.
@@ -224,7 +240,7 @@ The pages are **Dashboard**, **Map** (the [Now Calling map](#now-calling-map), w
 
 Links and bookmarks to the old Settings pages (up to 1.8.0) still work.
 
-A node has one account, and it has full access. To change its password, use **Settings, System, Account and about**. Everyone who knows the password can do everything, so keep it private.
+Everyone who signs in has full access, so keep the password private. To change it, use **Settings, System, Account and about**. This changes the password of your Linux user, so SSH uses the new one too. (On a node with its own **nodespot** account it changes only that one.)
 
 ### Listen in the browser
 
@@ -1338,7 +1354,7 @@ You can import the ADIF file by hand on QRZ.com with a free account (Logbook, Im
 
 ## Backup and restore
 
-A backup is one file with your station, your mode settings, the radio module settings, the account, favorites, schedules and the QSO log. With it you can put the same node on a new SD card.
+A backup is one file with your station, your mode settings, the radio module settings, favorites, schedules and the QSO log. With it you can put the same node on a new SD card.
 
 ### Make a backup
 
@@ -1348,19 +1364,19 @@ A backup is one file with your station, your mode settings, the radio module set
 
 ![Backup](images/manual/backup.png)
 
-> **Unless you encrypt it, the backup file is not encrypted.** It holds the **nodespot** password hashes and, if you ticked the box, your network passwords. Keep it like a password and do not share it.
+> **Unless you encrypt it, the backup file is not encrypted.** It holds your network passwords if you ticked the box, and the password hash of the node's own **nodespot** account if it has one. Keep it like a password and do not share it.
 
-To encrypt the file, tick **Encrypt with my password** and type your **nodespot** password before you press **Download backup**. The file then ends in `.tar.gz.enc`. **The backup can only be restored with this password. If you forget it, the backup cannot be opened.** Changing your **nodespot** password later does not change the password of a backup you already made. When you restore an encrypted backup, the page asks for the **Password the backup was made with**.
+To encrypt the file, tick **Encrypt with my password** and type the password you sign in with before you press **Download backup**. The file then ends in `.tar.gz.enc`. **The backup can only be restored with this password. If you forget it, the backup cannot be opened.** Changing your password later does not change the password of a backup you already made. When you restore an encrypted backup, the page asks for the **Password the backup was made with**.
 
-A backup does not include Wi-Fi, the hostname, the time zone or your Pi user accounts. Set those in Imager again.
+A backup does not include Wi-Fi, the hostname, the time zone or your Pi's users and their passwords. Set those in Imager again.
 
 ### Restore a backup
 
 On a freshly installed node:
 
-1. Open the setup link from the installer (or run `sudo nodespot admin setup-code` for the code).
-2. Choose the **Restore from a backup** tab and make sure the **Setup code** is filled in.
-3. Choose the backup file and press **Upload and check**.
+1. [Sign in](#sign-in). The page **Set up your station** opens.
+2. Choose the **Restore from a backup** tab.
+3. Choose the backup file, type the password you signed in with and press **Upload and check**.
 4. Read the summary of what will be restored, then press **Restore** and confirm.
 
 ![Restore on a new node](images/manual/setup-restore.png)
@@ -1371,7 +1387,7 @@ Do not run the old node and the new one at the same time. Both would log in to t
 
 The QSO log is **merged**, not replaced: the QSOs already on the node stay (including the ones you logged after the backup was made), a QSO that is already there is not added twice, and a QSO you deleted after the backup comes back. A QSO that was in progress in the backup is only taken when none is in progress on the node. Backups made before version 1.4.8 are merged the same way.
 
-After the restart, sign in with your old account. A mode whose password was not in the backup keeps its other settings and shows **Set up**; type its password once more.
+A restore does not change who can sign in: you stay signed in, with the same password as before. A mode whose password was not in the backup keeps its other settings and shows **Set up**; type its password once more.
 
 ## Updates
 
@@ -1390,7 +1406,7 @@ You can also update on the Pi itself with `sudo apt update && sudo apt upgrade`.
 
 Besides the normal address, **nodespot** answers over HTTPS on port 8443 (443 if you moved **nodespot** to port 80). Browsers only allow the microphone, needed for [push-to-talk in the browser](#push-to-talk-from-the-browser), on a secure page. The normal `http://` address keeps working and is never redirected.
 
-1. Go to **Settings, Network, Web page** and, under **Secure page (HTTPS)**, press the link under **Secure address**, for example `https://nodespot.local:8443/`. You can also type it yourself.
+1. Go to **Settings, Network, Web page** and, under **Secure page (HTTPS)**, press the link under **Secure address**, for example `https://nodespot.local:8443/` (`https://nodespot.local/` on a node from the ready-made card). You can also type it yourself.
 2. The browser warns that the connection is not private. The node made its own certificate, which no browser knows. Compare the **SHA-256 fingerprint** shown in the settings with the one the browser shows (in Chrome: **Not secure**, **Certificate details**; in Firefox: **Advanced**, **View Certificate**). If they match, choose **Advanced** and **Proceed** (Firefox: **Accept the Risk and Continue**).
 3. Sign in. HTTP and HTTPS are separate sites for the browser, so you sign in once on each. Do the click-through once per browser.
 
@@ -1406,11 +1422,17 @@ Wait a few minutes after power-up. Check the cable or the Wi-Fi name and passwor
 **The installer says the system is still starting up.**
 A fresh card does its first-start setup and may restart. Wait 20 to 30 minutes and run the installer again.
 
-**I lost the setup link, or I forgot the password.**
-On the Pi, run `sudo nodespot admin setup-code` to show the setup link code again. To set a new password, run `sudo nodespot admin reset-password <user>`. `sudo nodespot admin list` shows the account.
+**I forgot the password.**
+It is the password of your Linux user. If you can still log in to the Pi in another way (an SSH key, another user), set a new one with `sudo passwd <user>`. If not, write the card again; with a [backup](#backup-and-restore) you get your settings back. On a node with its own **nodespot** account, run `sudo nodespot admin reset-password <user>`.
+
+**The page refuses my name and password.**
+Use the Linux user, not `root` and not your callsign. `sudo nodespot admin list` on the Pi shows who can sign in.
+
+**The page says "Nobody can sign in yet".**
+The computer has no user with a password who may use `sudo`. On a card from Raspberry Pi Imager, write the card again and set a user name and password. On another computer, give your user a password with `sudo passwd <user>`, or make a separate account for the web page with `sudo nodespot admin create`.
 
 **The page does not open.**
-**nodespot** uses port 8080 unless you chose another one. Use `http://nodespot.local:8080`. If the node still does not answer, restart it from the footer (**Restart nodespot**) or power-cycle the Pi.
+**nodespot** uses port 8080 unless you chose another one, and port 80 on a node from the ready-made card. Use `http://nodespot.local:8080` or `http://nodespot.local`. If the node still does not answer, restart it from the footer (**Restart nodespot**) or power-cycle the Pi.
 
 **The Dashboard says "Your radio audio hasn't been tuned yet."**
 Do the steps in [Tuning the audio and levels](#tuning-the-audio-and-levels), or press **Dismiss** if you do not want the reminder.
