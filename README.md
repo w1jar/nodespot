@@ -56,7 +56,7 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 - **Backup and restore** (Settings, System): download one file with the node settings, the SA818 settings, the account, favorites and schedules. Network passwords are only included when you ask. Restore it on a freshly installed node during setup or later.
 - **Settings** (the Settings item in the top bar, with the groups Station, Radio, Sound, Network and System and a "Find a setting" box; the modes' own settings are in the Dashboard's Modes popup): CPU temperature, load, uptime, node service status and restart, web port, WiFi, a browser terminal, updates and diagnostics.
 - **Diagnostics**: download one `.tar.gz` with versions, recent logs, network summary, disk and memory, service states and your config files, to ask for help. Secrets are replaced by `<redacted>`; a checkbox (on by default) also hides your callsign and public IP. Password files, private keys and the **nodespot** database are never included. Read it before posting it publicly.
-- **One account**: the node has a single account with full access, with rate-limited login and CSRF protection.
+- **One sign-in**: your Linux user name and password, the same as for SSH. Everyone who signs in has full access; the login is rate-limited, with CSRF protection.
 - **Updates from the web page**: Settings, System, Updates shows the installed and available version with release notes, lets you pick the release or beta channel, and installs updates on request.
 - **Built-in bug reporting**: Settings, System, Account and about has a prefilled issue form, and Settings, System, Diagnostics has a diagnostics download that removes private data.
 - Light and dark themes, works on phones and tablets.

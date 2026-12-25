@@ -19,7 +19,7 @@ import (
 // Setup hotspot and its watchdog (plan 9.3 and 9.4).
 //
 // The hotspot is an open access point, SSID "nodespot-<hostname>", on 10.42.0.1.
-// Protection is nodespot's own login (or the first-run setup code). The watchdog
+// Protection is nodespot's own login. The watchdog
 // is "nodespot-helper wifi-watchdog", run by a systemd timer every 30 seconds, so
 // it works while the web server is down; WatchDecide is its logic as a pure
 // function.

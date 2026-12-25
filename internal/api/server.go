@@ -249,7 +249,7 @@ func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 
 type handlerFunc func(w http.ResponseWriter, r *http.Request, u store.User)
 
-// authed wraps a handler with session auth: the node has one account with
+// authed wraps a handler with session auth: there are no roles, a session has
 // full access, so being signed in is the only requirement.
 func (s *Server) authed(h handlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

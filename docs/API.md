@@ -7,7 +7,7 @@ Contract between the Go server (`cmd/nodespot`) and the Svelte UI (`web/`). JSON
 - **Auth:** session cookie `nodespot_session` (HttpOnly, SameSite=Lax, Secure when served over HTTPS). Unauthenticated requests to protected endpoints get `401`.
 - **CSRF:** every non-GET request must send header `X-nodespot: 1`; the server also rejects a non-GET whose `Origin` header doesn't match the host. Missing header returns `403`.
 - **Errors:** non-2xx responses have body `{"error": "human readable message", "code": "machine_code"}`.
-- **One account:** the node has exactly one account and every signed-in session has full access. There are no roles; a protected endpoint needs only a valid session (`401` without one).
+- **No roles:** every signed-in session has full access (who can sign in: "Setup and session"); a protected endpoint needs only a valid session (`401` without one).
 - **Live updates:** Server-Sent Events (not WebSocket) at `GET /api/events`. Commands go over REST.
 - **Outbound requests:** every HTTP request **nodespot** makes to another server (update checks, host and talkgroup lists, BrandMeister and TGIF APIs, radioid.net, hamdb.org, node stats, the AllStarLink app check and statistics post) sends `User-Agent: nodespot/<version> (+https://w1jar.github.io/nodespot)`, with no callsign or node number. The one exception is the ASL registration, which sends Asterisk's own agent string on purpose (see NATIVE_NODE.md).
 - Durations are integer **seconds**; timestamps are RFC 3339 strings; "never" is `null`.

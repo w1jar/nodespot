@@ -32,7 +32,7 @@ Browsers expose the microphone (`getUserMedia`) only in a secure context: HTTPS,
 | No root CA for users to install | Rejected by the owner as suspicious. The certificate must chain to a CA the browser already trusts. |
 | A node has a private address, often the same as other homes (192.168.1.50) | A public CA will only certify a public DNS name, so the node needs a name under a domain we control that resolves to its private address. |
 | Free to run | Free-tier hosting only; the only recurring cost is the domain renewal. |
-| One account, no roles | Listen and PTT sit behind the same login as everything else. |
+| One login, no roles | Listen and PTT sit behind the same login as everything else. |
 
 Listen does not need a secure context and works over plain HTTP.
 
@@ -280,7 +280,7 @@ Owner decisions (2026-12-10), as built: PTT from the browser goes to the **netwo
 | TX timeout | Same as the radio (`advanced.txTimeoutS`, default 180 s). At the limit the node reports `timeout`; the user must release (UNKEY) and press again. |
 | Dead-man release | The node ends it when the WebSocket closes or no audio frame arrives for 1 s. It also ends on a mode change and when a local station keys the radio (the radio has priority). |
 | One talker | One browser at a time; a second gets `busy`/`other`. |
-| Auth | Same login as the rest of the UI; one account, no roles. The WebSocket needs the one-time ticket of section 3.2. |
+| Auth | Same login as the rest of the UI; no roles. The WebSocket needs the one-time ticket of section 3.2. |
 
 Protocol: on the Listen WebSocket the browser sends binary KEY `0x03`, TX `0x02` and UNKEY `0x04` (type, slot, then 320 bytes for TX); the server sends text JSON `{"ptt","slot","talker","why","left"}` with `ptt` one of `tx`, `idle`, `busy`, `denied`, `timeout`, `ended`. Between server and node the same messages travel on `audio.sock` (section 3.2).
 
