@@ -97,10 +97,18 @@ func IsImageInstall(dir string) bool {
 // ReadFirstRun returns the state of the first run, nil when there is none or
 // it is over.
 func ReadFirstRun(dir, runDir string) *FirstRunState {
-	if _, err := os.Stat(filepath.Join(dir, firstRunPendingFile)); err != nil {
+	path := filepath.Join(dir, firstRunPendingFile)
+	if _, err := os.Stat(path); err != nil {
 		return nil
 	}
+	b, _ := os.ReadFile(path)
 	st := FirstRunState{State: FirstRunRunning, Step: FirstRunStarting}
+	// Around the final restart the live state is gone before the web server is,
+	// and back after it.
+	var p firstRunPending
+	if json.Unmarshal(b, &p) == nil && p.RestartBoot != "" {
+		st = FirstRunState{State: FirstRunRestarting, Step: FirstRunSystem}
+	}
 	if b, err := os.ReadFile(filepath.Join(runDir, firstRunStateFile)); err == nil {
 		var v FirstRunState
 		if json.Unmarshal(b, &v) == nil && v.State != "" {

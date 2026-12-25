@@ -473,3 +473,14 @@ func TestFirstRunOfflineCountsSlowTries(t *testing.T) {
 		t.Fatalf("%d tries, slept %s", tries, e.slept)
 	}
 }
+
+func TestReadFirstRunDuringTheRestart(t *testing.T) {
+	e := newFirstRunEnv(t, simNothing)
+	if st := ReadFirstRun(e.Dir, e.RunDir); st == nil || st.State != FirstRunRunning {
+		t.Fatalf("%+v", st)
+	}
+	e.write(firstRunPendingFile, `{"nodespotDone":true,"restartBoot":"boot-1"}`)
+	if st := ReadFirstRun(e.Dir, e.RunDir); st == nil || st.State != FirstRunRestarting {
+		t.Fatalf("%+v", st)
+	}
+}
