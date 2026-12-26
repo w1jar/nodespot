@@ -30,6 +30,8 @@
   const mmdvm = $derived(!!saved && isMMDVM(iface?.preset ?? saved.radio.preset));
   const hat = $derived(inp?.hat);
   const isHat = $derived(mmdvm || !!hat);
+  // Flat Listen audio, which the node can brighten: a hat, or no radio at all.
+  const flatListen = $derived(isHat || app.node?.radio.present === false);
   const hatMode = $derived(savedHatMode(saved?.radio.mmdvm));
   const dmrHat = $derived(hatMode === 'dmr');
   const p25Hat = $derived(hatMode === 'p25');
@@ -151,7 +153,7 @@
           </fieldset>
         {/if}
 
-        {#if isHat}
+        {#if flatListen}
           <fieldset class="space-y-3" data-testid="au-hat-filters">
             <legend class="text-sm font-semibold">Filters</legend>
             <label class="set-switch"><input type="checkbox" checked={listenEmphOn} onchange={(e) => (adv.listenEmphasis = e.currentTarget.checked)} data-testid="au-listen-emphasis" /><span>Brighter Listen audio (emphasis)<span class="block text-xs text-muted">Adds the same treble lift an analog radio's Listen has. Listen in the browser only; the air is not changed. On by default.</span></span></label>

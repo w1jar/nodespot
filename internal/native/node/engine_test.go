@@ -51,14 +51,17 @@ func quietConfig() *Config {
 	}
 }
 
-func newRig(t *testing.T, cfg *Config) *rig { return newRigAt(t, cfg, "") }
+func newRig(t *testing.T, cfg *Config, set ...func(*Options)) *rig {
+	t.Helper()
+	return newRigAt(t, cfg, "", set...)
+}
 
 // newRigAt is newRig with the remembered tunes kept in the file tunePath,
 // so a second rig on the same path is a restart.
-func newRigAt(t *testing.T, cfg *Config, tunePath string) *rig {
+func newRigAt(t *testing.T, cfg *Config, tunePath string, set ...func(*Options)) *rig {
 	t.Helper()
 	g := &rig{t: t, r: radio.NewFake(), now: t0, fakes: map[string]*modetest.Fake{}}
-	e, err := New(cfg, Options{
+	o := Options{
 		Radio:    g.r,
 		TunePath: tunePath,
 		Now:      g.clock,
@@ -69,7 +72,11 @@ func newRigAt(t *testing.T, cfg *Config, tunePath string) *rig {
 			g.fakes[n] = f
 			return f, nil
 		},
-	})
+	}
+	for _, f := range set {
+		f(&o)
+	}
+	e, err := New(cfg, o)
 	if err != nil {
 		t.Fatal(err)
 	}

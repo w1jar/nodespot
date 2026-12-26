@@ -212,3 +212,46 @@ func TestListenEmphasisResetsBetweenCalls(t *testing.T) {
 		t.Error("PublishEmphasised changed the frame")
 	}
 }
+
+// (e) A node with no radio: nothing else would lift its flat audio, so the
+// setting applies as on a hat, once.
+func TestNoRadioListenEmphasis(t *testing.T) {
+	run := func(set func(*Advanced)) []ListenFrame {
+		cfg := quietConfig()
+		set(&cfg.Station.Advanced)
+		g := newRig(t, cfg, func(o *Options) { o.RadioAbsent = true })
+		g.sel(mode.BM, nil)
+		l, _ := g.e.Listen().Add()
+		defer l.Close()
+		var fr []audio.Frame
+		for i := 0; i < 40; i++ {
+			fr = append(fr, sineFrame(emphHz, emphAmp, i))
+		}
+		g.fake(mode.BM).Key("N0CALL", fr...)
+		var got []ListenFrame
+		for i := 0; i < 120; i++ {
+			g.step(1)
+			for len(l.C) > 0 {
+				if f := <-l.C; loud(f.PCM) {
+					got = append(got, f)
+				}
+			}
+		}
+		if len(got) < 10 {
+			t.Fatalf("%d loud frames", len(got))
+		}
+		return got
+	}
+	flat := tailDb(run(func(a *Advanced) { a.ListenEmphasis = bp(false) }))
+	if want := frameDb(ptr(sineFrame(emphHz, emphAmp, 0))); math.Abs(flat-want) > 0.5 {
+		t.Errorf("off: %.1f dB, want flat %.1f", flat, want)
+	}
+	for name, set := range map[string]func(*Advanced){
+		"unset":          func(*Advanced) {},
+		"with flatAudio": func(a *Advanced) { a.FlatAudio = bp(true) },
+	} {
+		if d := tailDb(run(set)) - flat; math.Abs(d-emphGain()) > 0.7 {
+			t.Errorf("%s: %+.1f dB over flat, want one emphasis %+.1f", name, d, emphGain())
+		}
+	}
+}

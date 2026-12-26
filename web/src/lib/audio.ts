@@ -95,7 +95,7 @@ export function audioBody(base: Station, adv: StationAdvanced, id: StationId): S
   const a = cleanNums({ ...adv }, [...GAIN_FIELDS, ...AGC_FIELDS, ...TIMER_FIELDS, ...DELAY_FIELDS]) as Record<string, unknown>;
   if (typeof a.plFilter !== 'boolean') delete a.plFilter; // unset is automatic
   if (typeof a.flatAudio !== 'boolean') delete a.flatAudio; // unset is automatic, so an explicit off is kept
-  if (a.listenEmphasis !== false) delete a.listenEmphasis; // on is the default (hat only); only an explicit off is kept
+  if (a.listenEmphasis !== false) delete a.listenEmphasis; // on is the default (a hat or no radio); only an explicit off is kept
   for (const k of Object.keys(AGC_DEFAULTS) as (keyof typeof AGC_DEFAULTS)[]) cleanBool(a, k);
   const i = cleanNums({ ...id }, ID_FIELDS) as Record<string, unknown>;
   if (typeof i.voiceFile === 'string') { const v = i.voiceFile.trim(); if (v === '') delete i.voiceFile; else i.voiceFile = v; }
