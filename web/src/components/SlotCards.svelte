@@ -295,11 +295,11 @@
       <div class="flex items-start gap-1" data-testid="slot-card-target" title={c.others ? `${c.head} ${c.name} · ${c.others}` : undefined}>
         <div class="min-h-[2.8125rem] min-w-0 flex-1">
           <div data-testid="slot-target-text" data-link-down={c.linkDown ? 'true' : undefined}>
-            <p class="truncate {c.linkDown && !c.fit ? 'opacity-50' : ''} {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}" title={c.fit && ts?.tg === undefined ? `Static ${staticsHead(c.fit, Infinity)}` : undefined}>{#if ts?.tg !== undefined}{ts.tg}{:else if c.fit}<StaticsTitle fit={c.fit} />{:else}{c.head}{/if}</p>
+            <p class="truncate {c.linkDown && !c.fit ? 'opacity-50' : ''} {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}" title={c.fit && ts?.tg === undefined ? `${c.monitor ? 'Monitored nodes' : 'Static'} ${staticsHead(c.fit, Infinity)}` : undefined}>{#if ts?.tg !== undefined}{ts.tg}{:else if c.fit}<StaticsTitle fit={c.fit} />{:else}{c.head}{/if}</p>
             {#if c.linkDown}
               <p class="line-clamp-2 break-words text-sm text-warn" data-testid="slot-link-down">{c.downLabel} · link dropped · <button type="button" class="font-semibold underline underline-offset-2 hover:text-fg disabled:opacity-50" disabled={!!slotUi.busy} data-testid="slot-relink" title="Link {c.cur}{where} again" aria-label="Link {c.cur}{where} again" onclick={c.relink}>Relink {c.cur}</button></p>
             {:else if c.fit && !ts}
-              <p class="text-sm text-muted"><span class="text-xs text-muted" data-testid="slot-state-text" data-state="static">Static</span></p>
+              <p class="text-sm text-muted"><span class="text-xs text-muted" data-testid="slot-state-text" data-state={c.monitor ? 'monitor' : 'static'} title={c.monitor?.title || undefined}>{c.monitor?.text ?? 'Static'}</span></p>
             {:else if name || ts || c.drops || c.listenOnly}
               <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{name}{#if ts}{#if name}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-state-text" data-state={ts.accent ? 'hang-connect' : ts.text === 'receiving' ? 'receiving' : 'hang'}>{#if name}·{' '}{/if}<span class="tabular-nums {ts.accent ? 'font-semibold text-accent' : ''}">{ts.text}</span></span>{/if}{#if c.drops}{#if name || ts}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-link-drops">{#if name || ts}·{' '}{/if}drops in <span class="tabular-nums">{dropsText(c.drops, nowMs)}</span></span>{/if}{#if c.listenOnly}{#if name || ts || c.drops}{' '}{/if}<span class="text-xs text-warn" data-testid="slot-listen-only" title="The reflector lets this node listen only: push-to-talk is refused">{#if name || ts || c.drops}·{' '}{/if}listen only</span>{/if}</p>
             {/if}
@@ -400,7 +400,7 @@
         {#each own as f (f.id)}
           {@const on = !!c.cur && rowIsTarget(f.target, c.cur, hasModule(c.mode))}
           {@const fd = favDot(f, { cur: c.cur, tx: c.live === 'remote', statics: c.statics, liveTg: c.liveTg, hang: c.hang, nowMs })}
-          {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav', false, fd.tx, fd.linked, fd.tx, fd.hang ? hangText(c.hang, nowMs) : '')}
+          {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav', false, fd.tx, fd.linked, fd.tx, fd.hang ? hangText(c.hang, nowMs, c.monitor ? 'Node' : 'TG') : '')}
         {/each}
       </div>
       <button type="button" class="flex min-h-12 w-full items-center justify-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:w-auto sm:shrink-0" aria-haspopup="dialog" data-testid="slot-more" aria-label="Connect{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><Plug size={16} aria-hidden="true" />Connect</button>

@@ -344,3 +344,33 @@ func TestOnSpeechCall(t *testing.T) {
 	default:
 	}
 }
+
+// StartHang starts the hang as an ended call does: only its talkgroup plays,
+// and not over a call, a hang or a tune, nor with the hang off.
+func TestStartHang(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"call_hang": "10"})
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if n.StartHang(2, 0) || !n.StartHang(2, 3100) {
+		t.Fatal("StartHang")
+	}
+	if tg, slot, left := n.HangTG(2); tg != 3100 || slot != 2 || left < 9*time.Second {
+		t.Fatalf("hang TG %d slot %d %s", tg, slot, left)
+	}
+	if n.StartHang(2, 91) {
+		t.Fatal("took a running hang")
+	}
+	sendSpeech(m, 2, 1, 91, true)
+	sendSpeech(m, 2, 2, 3100, false)
+	waitFor(t, "3100", func() bool { return s.nHdr() == 1 })
+	if n.StartHang(2, 3100) {
+		t.Fatal("started during a call")
+	}
+
+	m2 := newMaster(t)
+	off, s2, _, _ := start(t, ctl.ModeTGIF, m2, testPW, map[string]string{"call_hang": "0"})
+	waitFor(t, "ok", func() bool { return s2.hasLogin(ctl.LoginOK) })
+	if off.StartHang(2, 3100) {
+		t.Fatal("started with the hang off")
+	}
+}

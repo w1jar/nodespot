@@ -30,12 +30,44 @@ type Fake struct {
 	onRetune  func(*mode.Target)
 	refused   error // TxRefused, until EndTx
 	noLink    bool  // SetTxLinked(false)
+	heard     *mode.Target
+	offers    []mode.Target
 }
 
 var (
 	_ mode.Searcher = (*Fake)(nil)
 	_ mode.Retuner  = (*Fake)(nil)
+
+	_ mode.LastHearer = (*Fake)(nil)
 )
+
+// SetLastHeard sets what LastHeard reports (nil at first).
+func (f *Fake) SetLastHeard(t *mode.Target) {
+	f.mu.Lock()
+	f.heard = t
+	f.mu.Unlock()
+}
+
+// LastHeard implements mode.LastHearer.
+func (f *Fake) LastHeard() *mode.Target {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.heard
+}
+
+// OfferHang implements mode.LastHearer.
+func (f *Fake) OfferHang(t mode.Target) {
+	f.mu.Lock()
+	f.offers = append(f.offers, t)
+	f.mu.Unlock()
+}
+
+// Offers are the targets OfferHang was called with.
+func (f *Fake) Offers() []mode.Target {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]mode.Target(nil), f.offers...)
+}
 
 // OnRetune implements mode.Retuner.
 func (f *Fake) OnRetune(fn func(*mode.Target)) {

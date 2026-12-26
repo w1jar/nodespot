@@ -80,6 +80,13 @@ func (e *Engine) announceSwitch(name string, r *radioReply) bool {
 // speak plays the clip composed of tokens (see prompts.Compose) as
 // announcement name, with the same rules and result as announceSwitch.
 func (e *Engine) speak(name string, tokens []string, r *radioReply) bool {
+	return e.speakThen(name, tokens, r, nil)
+}
+
+// speakThen is speak with a func that is called, on its own goroutine, once a
+// sound-chip radio has sent the whole clip. It is not called for a clip that
+// was cut short or not played, nor on a hat.
+func (e *Engine) speakThen(name string, tokens []string, r *radioReply, then func()) bool {
 	if !e.announceOn() {
 		return false
 	}
@@ -104,15 +111,15 @@ func (e *Engine) speak(name string, tokens []string, r *radioReply) bool {
 		h(name, r)
 		return r != nil
 	}
-	return e.play(name, frames, r)
+	return e.play(name, frames, r, then)
 }
 
 // play sends the clip on the air: through the hat's vocoder, or the sound
 // chip's audio step.
-func (e *Engine) play(name string, frames []audio.Frame, r *radioReply) bool {
+func (e *Engine) play(name string, frames []audio.Frame, r *radioReply, then func()) bool {
 	switch {
 	case e.o.RF == nil:
-		e.queueSoundChip(name, frames)
+		e.queueSoundChip(name, frames, then)
 		return false
 	case !e.dmrHat():
 		e.annSkipOnce.Do(func() {
@@ -326,7 +333,7 @@ func (s *frameSource) Next(f *audio.Frame) bool {
 
 // queueSoundChip hands the clip to the audio step, which keys the radio for it
 // as it does for the station ID once the channel is free.
-func (e *Engine) queueSoundChip(name string, frames []audio.Frame) {
+func (e *Engine) queueSoundChip(name string, frames []audio.Frame, then func()) {
 	if e.o.RadioAbsent {
 		return
 	}
@@ -337,5 +344,5 @@ func (e *Engine) queueSoundChip(name string, frames []audio.Frame) {
 		e.log.Info("announce: replaced a clip that had not played", "mode", name)
 	}
 	clip := newClipSource(&frameSource{f: frames}, e.stepParamsLocked())
-	s.ann, s.annGo, s.annLimit, s.annMode = clip, false, e.now().Add(announceWait), name
+	s.ann, s.annGo, s.annLimit, s.annMode, s.annThen = clip, false, e.now().Add(announceWait), name, then
 }

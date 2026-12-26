@@ -63,6 +63,12 @@ func (n *arbNet) ReleaseSlot(_ context.Context, slot int) error {
 	return nil
 }
 
+// StartHang implements network.HangStarter.
+func (n *arbNet) StartHang(slot int, tg uint32) bool {
+	n.setHang(tg, slot, 10*time.Second)
+	return true
+}
+
 func (n *arbNet) setHang(tg uint32, slot int, left time.Duration) {
 	n.mu.Lock()
 	n.hang, n.hangSlot, n.left = tg, slot, left
@@ -562,5 +568,51 @@ func TestCallAired(t *testing.T) {
 		case <-time.After(time.Second):
 			t.Fatal("no state event for the status to be read again")
 		}
+	}
+}
+
+// The talkgroup heard last is named while nothing is tuned, and its hang is
+// offered once for each call.
+func TestLastHeardOffer(t *testing.T) {
+	m, n, clk := startArb(t, mode.TGIF, mode.Target{})
+	if m.LastHeard() != nil {
+		t.Fatal("a talkgroup before any call")
+	}
+	n.heard(2, 3100)
+	last := m.LastHeard()
+	if last == nil || last.ID != "3100" {
+		t.Fatalf("last heard %+v", last)
+	}
+	m.OfferHang(mode.Target{ID: "91"})
+	if tg, _, _ := n.HangTG(2); tg != 0 {
+		t.Fatal("offered a talkgroup that was not the last")
+	}
+	m.OfferHang(*last)
+	if tg, slot, _ := n.HangTG(2); tg != 3100 || slot != 2 {
+		t.Fatalf("hang TG %d slot %d", tg, slot)
+	}
+	if m.LastHeard() != nil {
+		t.Fatal("offered twice for one call")
+	}
+	n.heard(2, 91)
+	if l := m.LastHeard(); l == nil || l.ID != "91" {
+		t.Fatalf("last heard %+v", l)
+	}
+	clk.add(mode.LastHeardFor)
+	if m.LastHeard() != nil {
+		t.Fatal("remembered for too long")
+	}
+	m.SetMuted(true)
+	n.heard(2, 3100)
+	if m.LastHeard() != nil {
+		t.Fatal("a call nobody heard is remembered")
+	}
+	m.SetMuted(false)
+	n.heard(2, 3100)
+	if err := m.Connect(context.Background(), mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	if m.LastHeard() != nil {
+		t.Fatal("a last talkgroup while one is tuned")
 	}
 }

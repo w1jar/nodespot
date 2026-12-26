@@ -242,9 +242,13 @@ type Status struct {
 	// duplex hat, each with its own tune (set only for such a mode).
 	// Target is then the slot tuned last.
 	Slots []SlotStatus `json:"slots,omitempty"`
-	// Hang: the call hang of a DMR mode with statics while nothing is
-	// tuned (with a tune per slot, in Slots instead).
+	// Hang: the call hang of a DMR mode with statics, or of AllStar with
+	// monitored nodes, while nothing is tuned (with a tune per slot, in Slots
+	// instead).
 	Hang *Hang `json:"hang,omitempty"`
+	// Monitors: the nodes AllStar listens to while it is not linked, in the
+	// order of the setting.
+	Monitors []Monitor `json:"monitors,omitempty"`
 	// Registration: AllStar only.
 	Registration *Registration `json:"registration,omitempty"`
 	// RefusedOut: AllStar only. The last node that refused or hung up on a
@@ -278,6 +282,17 @@ type LinkUp struct {
 	Seconds int       `json:"seconds"`
 }
 
+// Monitor is a node AllStar listens to while it is not linked to one
+// (docs/ASL_MONITOR.md): a link that never transmits.
+type Monitor struct {
+	Node string `json:"node"`
+	// State is connected, connecting, error (Error says why; it is tried
+	// again) or idle (not listening: the node is linked elsewhere or in the
+	// background, or the far node ended the link, see Error).
+	State State  `json:"state"`
+	Error string `json:"error,omitempty"`
+}
+
 // SlotStatus is one slot of a DMR mode that runs on both slots of a duplex
 // hat: its own target (nil: not linked on this slot), state, detail line and
 // talker.
@@ -298,7 +313,7 @@ type SlotStatus struct {
 // nothing tuned, only its talkgroup plays there, and a keyup goes to it,
 // until Until.
 type Hang struct {
-	TG    uint32    `json:"tg"`
+	TG    uint32    `json:"tg"`             // AllStar: the node number
 	Slot  int       `json:"slot,omitempty"` // the talkgroup's timeslot
 	Until time.Time `json:"until"`
 }

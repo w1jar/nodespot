@@ -36,6 +36,9 @@ const (
 	KeyInboundAllow = "inbound_allow"
 	KeyInboundBlock = "inbound_block"
 	KeyInboundApps  = "inbound_apps"
+	KeyMonitor      = "monitor_nodes"
+	KeyCallHang     = "call_hang"
+	KeyTuneHold     = "tune_hold"
 	// keyScanSkip is the "Never scan these nodes" list of 1.6.2 to 1.6.5,
 	// whose scan links were removed: a saved value is ignored.
 	keyScanSkip     = "scan_skip"
@@ -80,6 +83,12 @@ func Spec() mode.Spec {
 			{Key: KeyLinkWaitS, Label: "Wait for registration (s)", Kind: mode.FieldNumber, Default: "90", Advanced: true,
 				Help: "How long a link waits for the registration and DNS record before dialing anyway."},
 			{Key: KeyReconnect, Label: "Reconnect dropped links", Kind: mode.FieldBool, Default: "true", Advanced: true},
+			{Key: KeyMonitor, Label: "Monitor nodes", Kind: mode.FieldList,
+				Help: "Up to 3 node numbers to listen to while you are not connected to a node, one call at a time. Separate with commas. A node here never hears you until you connect to it, or key up within the call hang. Each one sends you its audio over its own internet connection, so list only nodes you listen to."},
+			{Key: KeyCallHang, Label: "Call hang (s)", Kind: mode.FieldNumber, Default: "10",
+				Help: "After a call on a monitored node ends, only that node plays for this many seconds, and a keyup connects to it. 0 turns it off: a monitored node is then listen only."},
+			{Key: KeyTuneHold, Label: "Tune hold (min)", Kind: mode.FieldNumber, Default: "15", Advanced: true,
+				Help: "A monitored node you connect to or key up on stays connected until this many minutes pass with no voice on it; a kerchunk does not count. Then every monitored node plays again. 0 keeps it until you change it."},
 			{Key: KeyInbound, Label: "Accept incoming connections", Kind: mode.FieldBool, Default: "false",
 				Help: "Lets other ASL nodes link to this node while ASL is active and not linked. Needs UDP 4569 (or the local IAX2 port) open and forwarded to this device."},
 			{Key: KeyInboundWho, Label: "Who can connect", Kind: mode.FieldSelect, Default: WhoAnyone,
@@ -130,6 +139,15 @@ func validate(s mode.Settings) error {
 	}
 	if p, err := s.Int(KeyIAXPort, 0); err == nil && (p < 0 || p > 65535) {
 		errs = append(errs, errors.New("local IAX2 port must be 0 to 65535"))
+	}
+	if _, err := parseMonitors(s.Get(KeyMonitor, ""), s.Get(KeyNode, "")); err != nil {
+		errs = append(errs, fmt.Errorf("monitor nodes: %w", err))
+	}
+	if v, err := s.Int(KeyCallHang, defaultCallHang); err == nil && (v < 0 || v > maxCallHang) {
+		errs = append(errs, fmt.Errorf("call hang must be 0 to %d seconds", maxCallHang))
+	}
+	if v, err := s.Int(KeyTuneHold, defaultTuneHold); err == nil && (v < 0 || v > maxTuneHold) {
+		errs = append(errs, fmt.Errorf("tune hold must be 0 to %d minutes", maxTuneHold))
 	}
 	allow, err := ParseList(s.Get(KeyInboundAllow, ""))
 	if err != nil {

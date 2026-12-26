@@ -140,12 +140,55 @@ func (m *Mode) heardSpeech(n network.Network, slot int, tg uint32) {
 	if m.n != n || !m.arbitrates() {
 		return
 	}
+	if !m.muted {
+		m.heard = heardLast{tg: tg, slot: slot, at: m.Now()}
+	}
 	k := m.rxKey(slot)
 	nt, ok := m.tuneKeyLocked(k)
 	if !ok || nt.TG != tg || !slotsMatch(nt.Slot, slot) || !m.voiceHoldLocked(nt) {
 		return
 	}
 	m.held[k] = m.Now()
+}
+
+// heardLast is the last group call with speech, for LastHeard.
+type heardLast struct {
+	tg      uint32
+	slot    int
+	at      time.Time
+	offered bool
+}
+
+// LastHeard implements mode.LastHearer: the talkgroup heard last while nothing
+// is tuned. Nil with a tune per slot, whose radio (a hat) chooses the
+// talkgroup itself.
+func (m *Mode) LastHeard() *mode.Target {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	h := m.heard
+	if !m.arbitrates() || m.perSlot || !m.loggedIn || m.target != nil || h.tg == 0 || h.offered ||
+		m.Now().Sub(h.at) >= mode.LastHeardFor {
+		return nil
+	}
+	return &mode.Target{ID: strconv.FormatUint(uint64(h.tg), 10)}
+}
+
+// OfferHang implements mode.LastHearer.
+func (m *Mode) OfferHang(t mode.Target) {
+	m.mu.Lock()
+	h, n := m.heard, m.n
+	hs, ok := n.(network.HangStarter)
+	ok = ok && m.arbitrates() && !m.perSlot && m.loggedIn && m.target == nil && !m.muted && !h.offered &&
+		t.ID == strconv.FormatUint(uint64(h.tg), 10) && hs.StartHang(h.slot, h.tg)
+	if ok {
+		m.heard.offered = true
+	}
+	m.mu.Unlock()
+	if !ok {
+		return
+	}
+	st := m.Status()
+	m.Emit(mode.Event{Kind: mode.EventState, State: st.State, Text: st.Detail}) // the hang shows
 }
 
 // lapsedLocked is housekeeping's check of the tunes: the indexes whose tune

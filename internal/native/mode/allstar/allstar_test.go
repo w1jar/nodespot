@@ -18,6 +18,7 @@ import (
 
 // fakeLink is a loopback stand-in for one IAX2 call.
 type fakeLink struct {
+	node   string
 	recv   chan iax2.Frame
 	events chan iax2.Event
 	done   chan struct{}
@@ -28,7 +29,10 @@ type fakeLink struct {
 	sent   int
 	err    error
 	hungup bool
+	rxk    bool
 }
+
+func (l *fakeLink) RxKeyed() bool { l.mu.Lock(); defer l.mu.Unlock(); return l.rxk }
 
 func newFakeLink() *fakeLink {
 	return &fakeLink{recv: make(chan iax2.Frame, 10), events: make(chan iax2.Event, 10), done: make(chan struct{})}
@@ -159,6 +163,7 @@ func newHarnessWith(t *testing.T, vals map[string]string, mod func(*Options)) *h
 				return nil, h.fail
 			}
 			l := newFakeLink()
+			l.node = cfg.RemoteNode
 			h.links = append(h.links, l)
 			return l, nil
 		},

@@ -1139,6 +1139,23 @@ func (n *Net) HangTG(slot int) (tg uint32, tgSlot int, left time.Duration) {
 	return h.tg, h.slot, left
 }
 
+// StartHang starts the call hang of tg on slot with no call
+// (network.HangStarter).
+func (n *Net) StartHang(slot int, tg uint32) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	k := n.rxKey(slot)
+	if !n.arb || n.hangFor <= 0 || tg == 0 || n.rx[k] != nil || n.tunedLocked(slot) != 0 {
+		return false
+	}
+	now := time.Now()
+	if h := n.hang[k]; h.tg != 0 && now.Before(h.until) {
+		return false
+	}
+	n.hang[k] = hangTG{tg: tg, slot: slot, until: now.Add(n.hangFor)}
+	return true
+}
+
 // HangAired restarts the call hang that call started (network.HangAirer)
 // from at, when the call finished playing on the node's radio: the hang
 // then runs its full length after the last word the radio played, not after
@@ -1170,6 +1187,7 @@ func (n *Net) HangAired(call uint64, at time.Time) {
 
 var (
 	_ network.HangAirer    = (*Net)(nil)
+	_ network.HangStarter  = (*Net)(nil)
 	_ network.SlotUnlinker = (*Net)(nil)
 	_ network.IdleUnlinker = (*Net)(nil)
 	_ network.Releaser     = (*Net)(nil)

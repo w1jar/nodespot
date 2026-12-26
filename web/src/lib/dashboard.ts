@@ -5,7 +5,7 @@ import { rowModes, hasModule, hasSlots, hasTarget, effectiveSlot, modeChip, mode
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { hangText, hasStatics, modeStatics, rowIsTarget, staticsKnown, type TGIFLike } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
-import type { BMState, Favorite, Hang, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
+import type { BMState, Favorite, Hang, ModeInfo, ModeState, ModeStatus, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
 
 /** The Dashboard's ASL registration alert text, '' for none: only a failed registration attempt (a lastError) raises it, not the moment before the first one lands. */
 export function regAlertText(node: Pick<NodeJSON, 'active' | 'registration'> | null | undefined): string {
@@ -82,6 +82,7 @@ export function chipIdle(m: ModeInfo, o: { running: boolean; split: boolean; nod
   const st = o.running ? (o.split ? m.status : o.node?.mode) : b;
   if (!st || (st.state !== 'ready' && st.state !== 'connected')) return false; // ready: logged in, nothing linked
   if (st.target || st.slots?.some((x) => !!x.target)) return false;
+  if (o.running && (st as ModeStatus).monitors?.length) return false; // AllStar listens to its monitored nodes
   if (m.name === 'tgif' ? !o.tgif : hasStatics(m, o.tgif) && !staticsKnown(m, o.bm, o.tgif)) return false;
   return modeStatics(m, o.bm, o.tgif).length === 0;
 }

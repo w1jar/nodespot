@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.12] - 2026-12-26
+
+### Added
+
+- AllStar can monitor up to 3 nodes while nothing is linked, like static talkgroups on DMR; key up just after a call to answer it
+- The "Not linked" announcement names the last node or talkgroup heard, and keying up again right after it connects to it
+
 ## [1.8.11] - 2026-12-26
 
 ### Added

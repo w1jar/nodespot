@@ -210,6 +210,7 @@ type Mode struct {
 	listenTap  func(call uint64, f *audio.Frame)
 	listenWant func() bool
 	netTap     atomic.Pointer[NetTap] // the D-Star test recorder (nettap.go)
+	heard      heardLast              // the last group call with speech (LastHeard)
 	muted      bool                   // in the background (SetMuted): received voice is dropped undecoded
 
 	// RX (network calls), guarded by mu: one per slot with perSlot (index
@@ -286,6 +287,7 @@ var (
 	_ mode.FrameMode   = (*Mode)(nil)
 	_ mode.Retuner     = (*Mode)(nil)
 	_ mode.SlotRetuner = (*Mode)(nil)
+	_ mode.LastHearer  = (*Mode)(nil)
 )
 
 // OnSlotRetune is OnRetune with the slot the RF call retuned or unlinked

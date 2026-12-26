@@ -57,13 +57,17 @@ export interface Inbound { listening: boolean; port: number; reason?: string; la
 export interface HatSlot { slot: number; active?: string; since?: string; mode?: ModeStatus }
 /** A node that hung up on or refused our outgoing AllStar link shortly after our ASL registration started (it may not know us yet). Times are ISO; `until` is registered + 10 min. */
 export interface RefusedOut { node: string; cause?: string; at: string; registered: string; until: string }
-/** A DMR call hang: the talkgroup that still has the channel after a call, its timeslot (when known) and when it ends (RFC3339). The status is not pushed each second: count down from `until`. */
+/** A node the AllStar mode monitors: a link that only receives, played while nothing is linked. `error` is why it is not connected. */
+export interface MonitorStatus { node: string; state: ModeState; error?: string }
+/** A call hang: the talkgroup (AllStar: the monitored node) that still has the channel after a call, its timeslot (when known) and when it ends (RFC3339). The status is not pushed each second: count down from `until`. */
 export interface Hang { tg: number; slot?: number; until: string }
 export interface ModeStatus {
   mode: string; title: string; active: boolean; state: ModeState; target?: Target; since?: string;
   detail?: string; error?: string; /** A remark that is not an error, such as a call the mode did not pass on and why. */ note?: string; talker?: Talker; registration?: Registration; refusedOut?: RefusedOut; link?: LinkStats; links?: string[];
-  /** The call hang of a DMR mode with statics while nothing is tuned (with a tune per slot, in `slots`). */
+  /** The call hang of a DMR mode with statics while nothing is tuned (with a tune per slot, in `slots`), or of AllStar's monitored nodes while nothing is linked. */
   hang?: Hang;
+  /** AllStar: the monitored nodes, in the order of the setting. */
+  monitors?: MonitorStatus[];
   /** IPSC3: the tuned dynamic talkgroups whose link on the server is down (timed out with no voice, or taken by another talkgroup). The tune is kept:
    * a key-up on it, or tuning it again, links it again. `slot` is the timeslot, 0 for the mode's default one. */
   linkDown?: { slot: number; tg: number }[];

@@ -1,6 +1,7 @@
 package node
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -203,4 +204,63 @@ func TestNotLinkedDoesNotLoop(t *testing.T) {
 	next(n)
 	f.SetTxLinked(false)
 	next(n + 1)
+}
+
+// With a node or talkgroup heard lately the clip names it, and its call hang
+// is offered once the whole clip has been sent, not when it is cut.
+func TestNotLinkedLastHeard(t *testing.T) {
+	t.Run("said and offered", func(t *testing.T) {
+		g, l := notLinkedRig(t, nil)
+		f := g.fake(mode.AllStar)
+		f.SetLastHeard(&mode.Target{ID: "2001"})
+		g.over(2 * time.Second)
+		l.waitFor(t, prompts.WordNotLinkedLast, prompts.WordNode, "2", "0", "0", "1")
+		for i := 0; i < 50 && len(g.r.Played()) == 0; i++ {
+			g.run(100 * time.Millisecond)
+			time.Sleep(5 * time.Millisecond)
+		}
+		if len(f.Offers()) != 0 {
+			t.Fatal("offered before the clip ended")
+		}
+		g.run(8 * time.Second)
+		for i := 0; i < 600 && len(f.Offers()) == 0; i++ {
+			time.Sleep(5 * time.Millisecond)
+		}
+		if o := f.Offers(); len(o) != 1 || o[0].ID != "2001" {
+			t.Fatalf("offers %+v", o)
+		}
+	})
+	t.Run("cut", func(t *testing.T) {
+		g, l := notLinkedRig(t, nil)
+		f := g.fake(mode.AllStar)
+		f.SetLastHeard(&mode.Target{ID: "2001"})
+		g.over(2 * time.Second)
+		l.waitFor(t, prompts.WordNotLinkedLast, prompts.WordNode, "2", "0", "0", "1")
+		for i := 0; i < 50 && len(g.r.Played()) == 0; i++ {
+			g.run(100 * time.Millisecond)
+			time.Sleep(5 * time.Millisecond)
+		}
+		f.Key("N1CALL", frame(1000), frame(1000)) // a call from the network
+		g.run(time.Second)
+		f.Unkey()
+		g.run(8 * time.Second)
+		time.Sleep(50 * time.Millisecond)
+		if o := f.Offers(); len(o) != 0 {
+			t.Fatalf("offered after a cut clip: %+v", o)
+		}
+	})
+}
+
+func TestLastHeardWords(t *testing.T) {
+	for _, tt := range []struct {
+		name, id string
+		want     []string
+	}{
+		{mode.AllStar, "2001", []string{prompts.WordNotLinkedLast, prompts.WordNode, "2", "0", "0", "1"}},
+		{mode.BM, "91", []string{prompts.WordNotLinkedLast, prompts.WordTalkgroup, "9", "1"}},
+	} {
+		if got := lastHeardWords(tt.name, &mode.Target{ID: tt.id}); !slices.Equal(got, tt.want) {
+			t.Errorf("%s %s: %v", tt.name, tt.id, got)
+		}
+	}
 }

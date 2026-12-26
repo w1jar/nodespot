@@ -104,11 +104,38 @@ func (e *Engine) overEnd(now time.Time, m mode.Mode) {
 		return
 	}
 	// Off the step: the clip is read from disk, and speak takes mu.
+	name := e.activeNameLocked()
 	e.wg.Add(1)
 	go func() {
 		defer e.wg.Done()
-		e.speak("not linked", []string{prompts.WordNotLinked}, nil)
+		e.sayNotLinked(name, m)
 	}()
+}
+
+// sayNotLinked says that a transmission into mode m (named name) went nowhere:
+// "Not linked, last node 2 0 0 1" when m remembers whom it heard last, and
+// then the call hang of that node or talkgroup starts, so that the next keyup
+// goes to it: the operator has heard where. Else the plain sentence.
+func (e *Engine) sayNotLinked(name string, m mode.Mode) {
+	if h, ok := m.(mode.LastHearer); ok {
+		if t := h.LastHeard(); t != nil {
+			if w := lastHeardWords(name, t); w != nil {
+				e.speakThen("not linked", w, nil, func() { h.OfferHang(*t) })
+				return
+			}
+		}
+	}
+	e.speak("not linked", []string{prompts.WordNotLinked}, nil)
+}
+
+// lastHeardWords is "Not linked, last node 2 0 0 1" for target t of mode name,
+// nil when t cannot be said.
+func lastHeardWords(name string, t *mode.Target) []string {
+	w := LinkWords(name, t)
+	if len(w) == 0 || w[0] != prompts.WordLinkedTo {
+		return nil
+	}
+	return append([]string{prompts.WordNotLinkedLast}, w[1:]...)
 }
 
 // mayNotLinked reports whether the announcement may be said for a transmission

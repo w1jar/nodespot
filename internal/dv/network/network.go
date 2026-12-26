@@ -284,6 +284,14 @@ type Hanger interface {
 	HangTG(slot int) (tg uint32, tgSlot int, left time.Duration)
 }
 
+// HangStarter is implemented by a network whose call hang the node can start
+// (the Homebrew client): StartHang starts the hang of talkgroup tg on slot as
+// if a call on it had just ended. It does nothing, and reports false, when the
+// hang is off or the slot has a tune, a call or a hang.
+type HangStarter interface {
+	StartHang(slot int, tg uint32) bool
+}
+
 // HangAirer is implemented by a network whose call hang can follow the
 // node's radio (the Homebrew client): HangAired tells it that the call with
 // id call (CallHeader.Call) finished playing on the radio at at, so the hang

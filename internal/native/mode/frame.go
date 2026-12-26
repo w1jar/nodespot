@@ -3,6 +3,7 @@ package mode
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 
@@ -99,6 +100,22 @@ type SlotRetuner interface {
 	// with nil after the slot unlinked. f must not block.
 	OnSlotRetune(f func(slot int, t *Target))
 }
+
+// LastHearer is a Mode that receives with nothing tuned (the statics of a DMR
+// network, the monitored nodes of AllStar) and remembers whom it heard last,
+// for a radio that keyed up with nowhere to go ("not linked, last node 2001").
+type LastHearer interface {
+	// LastHeard is the target of the last call with speech, nil when there
+	// was none lately, something is tuned, or its hang was offered already.
+	LastHeard() *Target
+	// OfferHang starts the call hang of t (from LastHeard) again, once for
+	// each call heard, so the next keyup goes to it. It does nothing when the
+	// call hang is off or the channel was taken since.
+	OfferHang(t Target)
+}
+
+// LastHeardFor is how long LastHeard remembers a call.
+const LastHeardFor = 15 * time.Minute
 
 // OpenStarter is a Mode that starts with nothing tuned when StartsOpen
 // is true: activating it does not reconnect the remembered targets (they

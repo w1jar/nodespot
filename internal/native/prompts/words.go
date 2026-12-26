@@ -24,6 +24,9 @@ const (
 	// WordNotLinked is a whole sentence: "Not linked, transmission was not
 	// sent".
 	WordNotLinked = "not_linked"
+	// WordNotLinkedLast is "Not linked, last", said before "node 2 0 0 1" or
+	// "talkgroup 9 1".
+	WordNotLinkedLast = "not_linked_last"
 	// WordM17 is the M17 mode clip ("M17"), the one the mode name uses, with
 	// its leading silence trimmed.
 	WordM17 = "m17"
@@ -95,7 +98,7 @@ func gapBetween(prev, cur string) time.Duration {
 		return GapModule
 	case prev == WordM17:
 		return 0 // "M17" runs into the designator
-	case prev == WordTalkgroup || prev == WordReflector || prev == WordNode || isChar(prev):
+	case prev == WordNotLinkedLast || prev == WordTalkgroup || prev == WordReflector || prev == WordNode || isChar(prev):
 		return GapAfterKind
 	}
 	return 0

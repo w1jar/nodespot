@@ -66,4 +66,4 @@ A node with a talkgroup tuned plus statics heard both before 1.6.7; afterwards i
 
 ## Open
 
-- An analog radio's keyup while the timeslot is Open has nowhere to go; a UI to choose it is not designed yet.
+- Settled in 1.8.12: an analog radio's keyup while the timeslot is Open still goes nowhere, but the node then says "Not linked, last talkgroup 9 1", the last one with a call in the past 15 minutes. When the sentence ends the call hang of that talkgroup starts again, once per call heard, so the next keyup within it goes there. With the call hang off it only names the talkgroup. AllStar's monitored nodes work the same way ([ASL_MONITOR.md](ASL_MONITOR.md)).

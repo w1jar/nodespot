@@ -5,7 +5,7 @@
 import { rowGroup, keepText } from './bm.ts';
 import { dmrDuplex, dmrSlot } from './dmr.ts';
 import { effectiveSlot, hasSlots, isDMRPlus, targetText } from './modes.ts';
-import type { BMState, Hang, TGIFState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
+import type { BMState, Hang, MonitorStatus, TGIFState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
 
 /** A static of a mode: `slot` is the slot the API takes (BrandMeister's simplex slot, or DMR+'s TS2 on a simplex hat). */
 export interface StaticEntry { slot: number; tg: number; kind: 'static' }
@@ -344,10 +344,18 @@ export function staticsAnalogWarning(info: Pick<ModeInfo, 'name' | 'connection' 
 }
 
 /** The call hang of a Listening tile: "TG 3100 · hang 7 s" (seconds left, rounded up), or '' when there is none or it is over. */
-export function hangText(h: Hang | undefined, nowMs: number): string {
+export function hangText(h: Hang | undefined, nowMs: number, what = 'TG'): string {
   if (!h) return '';
   const left = Math.ceil((Date.parse(h.until) - nowMs) / 1000);
-  return left > 0 ? `TG ${h.tg} · hang ${left} s` : '';
+  return left > 0 ? `${what} ${h.tg} · hang ${left} s` : '';
+}
+
+/** The line under the monitored nodes of an AllStar tile: "Monitoring", or with some not connected "Monitoring · 2001 not connected". `title` says why. */
+export function monitorText(ms: readonly MonitorStatus[]): { text: string; title: string } {
+  const down = ms.filter((m) => m.state !== 'connected');
+  const title = down.filter((m) => m.error).map((m) => `${m.node}: ${m.error}`).join('; ');
+  if (!down.length) return { text: 'Monitoring', title: 'Only listening: a key-up goes to a node just after its call' };
+  return { text: `${down.length === ms.length ? '' : 'Monitoring · '}${down.map((m) => m.node).join(', ')} ${down.every((m) => m.state === 'connecting') ? 'connecting' : 'not connected'}`, title };
 }
 
 /** The small state after a DMR tile's talkgroup name ("91 / World-wide · receiving"). */

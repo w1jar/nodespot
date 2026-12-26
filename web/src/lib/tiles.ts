@@ -1,7 +1,7 @@
 // The Dashboard's radio tiles as plain data, shared by the tiles (SlotCards), the Now Calling bar's Listen buttons and the keeper that stops Listen
 // when its tile goes away (ListenKeeper): one computation, so they always agree. Actions (disconnect, reconnect, follow a caller) are passed in.
 import { effectiveSlot, hasModule, favoritesInOrder, modeTitle, perSlotActive, slotLocal, slotViews, targetTag, targetText } from './modes.ts';
-import { canReconnect, modeStatics, orderFavorites, orderTgs, rowIsTarget, slotLine, staticsFit, staticsKnown, targetParts, type SlotLine, type StaticsFit } from './tglist.ts';
+import { canReconnect, modeStatics, orderFavorites, orderTgs, rowIsTarget, monitorText, slotLine, staticsFit, staticsKnown, targetParts, type SlotLine, type StaticsFit } from './tglist.ts';
 import { duplexFavorites, duplexSlotTiles, isSplit, singleModeSlot, slotCards, splitFavorites, usesSlotText } from './hatsplit.ts';
 import type { BMState, Hang, Favorite, ModeInfo, ModeState, ModeStatus, NodeJSON, NowCall, NowCalling, Talker, Target } from './types';
 import type { followTalker } from './callsheet.svelte';
@@ -23,6 +23,8 @@ export interface Model {
   rx?: number;
   /** A talkgroup is connected on the slot (a DMR mode with statics): the badge is its countdown. */
   tuned?: boolean;
+  /** AllStar: what the line under the monitored nodes says (monitorText), while nothing is linked. */
+  monitor?: { text: string; title: string };
   /** The id of the target linked on this slot, for the highlighted favorite. */
   cur?: string;
   /** IPSC3: the tuned talkgroup's link on the server is down (timed out). The tune is kept: a key-up links it again, and so does `relink`. `downLabel` names it with its number, as the tile head shows the call channel by then: "TG 91 WorldWide" (the favorite's label or the network's name), else "TG 91".
@@ -158,7 +160,13 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
       if (!active) return [base];
       const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
       const gone = linked && lapsed(st, st?.target, 0, staticTgs(0));
-      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked && !gone ? st?.target : undefined, last: modeInfo?.last, state: st?.state }) : undefined;
+      // AllStar's monitored nodes read as a DMR mode's statics while nothing is linked, or being linked.
+      const mons = (st?.monitors ?? []).map((m) => Number(m.node));
+      const monitoring = mons.length > 0 && !st?.target;
+      const mine = mons.length ? mons : staticTgs(0);
+      const single = known || monitoring ? slotLine({ slot: 0, statics: mine, tuned: linked && !gone ? st?.target : undefined, last: modeInfo?.last, state: st?.state }) : undefined;
+      // A link to a monitored node ends after the tune hold: its countdown.
+      const holdLeft = mons.length && linked ? /hang (\d+) min/.exec(st?.detail ?? '') : null;
       const showSingle = !!single && single.kind !== 'idle';
       const t = st?.talker;
       const localTx = !!node?.radio.rxActive;
@@ -166,17 +174,18 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
       // On a hat the radio chooses the talkgroup, so the tuned one need not be where the call goes.
       const txTo = localTx && !notLinked && linked && st?.target && !node?.radio.kind ? `${targetTag(modeInfo) === 'TG' ? 'TG ' : ''}${targetText({ ...st.target, incoming: undefined })}` : undefined;
       const p = showSingle && single.kind === 'statics' ? { head: single.text, fit: staticsFit(single), name: '', badge: '', others: '' } : parts(active, 0, st?.target, single, st?.detail);
-      const reTarget = !linked && !showSingle && modeInfo?.last && active !== 'echotest' && canReconnect(modeInfo.last, statics, 0) ? modeInfo.last : undefined;
+      const reTarget = !linked && (!showSingle || monitoring) && modeInfo?.last && active !== 'echotest' && canReconnect(modeInfo.last, statics, 0) ? modeInfo.last : undefined;
       return [{
-        ...base, favs: favoritesInOrder(favorites, active), head: p.head || (active === 'echotest' ? (st?.state === 'connected' ? 'Ready to record' : 'Not running') : 'Not connected'), idle: !p.head && active !== 'echotest', name: active === 'echotest' && !p.head ? 'Key up, talk, unkey: it plays you back' : p.name, badge: p.badge, others: p.others, fit: p.fit,
-        cur: linked ? st?.target?.id : undefined, mono: !!p.head, listening: !!single?.listening, ...(single?.listening && st?.hang ? { hang: st.hang } : {}), ...rxOf(showSingle, st?.talker), tuned: single?.kind === 'tuned',
+        ...base, favs: favoritesInOrder(favorites, active), head: p.head || (active === 'echotest' ? (st?.state === 'connected' ? 'Ready to record' : 'Not running') : 'Not connected'), idle: !p.head && active !== 'echotest', name: active === 'echotest' && !p.head ? 'Key up, talk, unkey: it plays you back' : p.name, badge: holdLeft ? `hang ${holdLeft[1]} min` : p.badge, others: p.others, fit: p.fit,
+        cur: linked ? st?.target?.id : undefined, mono: !!p.head, listening: !!single?.listening, ...(single?.listening && st?.hang ? { hang: st.hang } : {}), ...rxOf(showSingle, st?.talker), tuned: single?.kind === 'tuned' || !!holdLeft,
+        ...(monitoring && showSingle ? { monitor: monitorText(st?.monitors ?? []) } : {}),
         ...down(st, active, linked ? st?.target : undefined, 0),
         ...ro(st, linked),
         ...(gone && st?.target ? unlinkLapsed(st.target, unlinkMode) : showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
         ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, reTarget.slot ?? 0) } } : {}),
         talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, notLinked, txTo, now: t ? undefined : nowcalling?.current,
         live: localTx ? 'local' : t || nowcalling?.current ? 'remote' : undefined,
-        statics: staticTgs(0), liveTg: t ? t.target : nowcalling?.current?.target,
+        statics: monitoring || !mons.length ? mine : [], liveTg: t ? t.target : nowcalling?.current?.target,
       }];
     }
     const info = modeInfo;

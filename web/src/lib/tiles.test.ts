@@ -71,6 +71,30 @@ test('hang: passed through only while the tile is listening', () => {
   assert.equal('hang' in linked, false);
 });
 
+test('AllStar monitors: listed like statics while nothing is linked', () => {
+  const mode = { name: 'allstar', title: 'AllStar', last: { id: '2005' } };
+  const monitors = [{ node: '2000', state: 'connected' }, { node: '2001', state: 'connected' }];
+  const hang = { tg: 2000, until: '2026-01-01T00:00:10Z' };
+  const one = (st: object) => tileModels(inp({ active: 'allstar', mode: { monitors, ...st }, radio: {} }, [mode]), acts)[0];
+  const on = one({ state: 'ready', hang });
+  assert.deepEqual(on.fit, { lead: '', tgs: [2000, 2001] });
+  assert.equal(on.listening, true);
+  assert.deepEqual(on.hang, hang);
+  assert.equal(on.monitor?.text, 'Monitoring');
+  assert.equal(on.unlink, undefined);
+  assert.equal(on.reconnect?.t.id, '2005');
+  assert.deepEqual(listenSlots([on]), [0]);
+  assert.equal(one({ state: 'ready', talker: { since: '', target: '2001' } }).rx, 2001);
+  // Linked, or being linked: the node, with the hold's countdown on a monitored one.
+  const linked = one({ state: 'connected', target: { id: '2000' }, detail: 'linked to 2000 · hang 14 min' });
+  assert.deepEqual([linked.head, linked.badge, linked.tuned, linked.listening, linked.monitor, linked.unlink?.label], ['2000', 'hang 14 min', true, false, undefined, 'Disconnect']);
+  const other = one({ state: 'connected', target: { id: '2005' }, detail: 'linked to 2005' });
+  assert.deepEqual([other.head, other.badge, other.tuned], ['2005', '', false]);
+  assert.equal(one({ state: 'retry', target: { id: '2005' } }).monitor, undefined);
+  // Without monitors nothing changes.
+  assert.equal(one({ state: 'ready', monitors: undefined }).head, 'Not connected');
+});
+
 test('rx: the talkgroup of the network talker on a tile with statics or a connected talkgroup', () => {
   const dmr = { name: 'dmr', title: 'DMR+', statics: [{ slot: 2, group: 3100 }] };
   const one = (mode: object) => tileModels(inp({ active: 'dmr', mode, radio: {} }, [dmr]), acts)[0];

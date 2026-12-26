@@ -132,6 +132,7 @@ type simplex struct {
 	annGo    bool
 	annLimit time.Time
 	annMode  string
+	annThen  func() // called once the whole clip was sent (speakThen)
 
 	// tone is the transmit test tone (TestTone), nil when none; it starts
 	// once the transmitter has been keyed for the key-up delay and is
@@ -418,7 +419,10 @@ func (e *Engine) Step(now time.Time) {
 				annOn = true
 				netPre = netPre || s.ann.emphasised()
 			} else {
-				s.ann = nil
+				if s.annThen != nil {
+					go s.annThen() // it calls the mode, which must not hold up the step
+				}
+				s.ann, s.annThen = nil, nil
 			}
 		default:
 			s.annGo = true

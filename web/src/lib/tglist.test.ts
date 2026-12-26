@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { fitCount } from './fitstatics.ts';
-import { staticsHead, staticsParts, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, orderTgs, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, staticsList, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText, tileState, orderFavorites } from './tglist.ts';
+import { staticsHead, staticsParts, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, orderTgs, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, staticsList, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText, monitorText, tileState, orderFavorites } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
@@ -484,4 +484,12 @@ describe('orderFavorites', () => {
     assert.deepEqual(orderFavorites(l, { dmr: [8801, 759] }).map((f) => f.id), [3, 2, 1, 4]);
     assert.deepEqual(orderFavorites(l, {}).map((f) => f.id), [1, 2, 3, 4]);
   });
+});
+
+it('monitorText: all connected, some, none', () => {
+  const m = (node: string, state: string, error?: string) => ({ node, state, error }) as Parameters<typeof monitorText>[0][number];
+  assert.equal(monitorText([m('2000', 'connected'), m('2001', 'connected')]).text, 'Monitoring');
+  assert.deepEqual(monitorText([m('2000', 'connected'), m('2001', 'error', 'rejected')]), { text: 'Monitoring · 2001 not connected', title: '2001: rejected' });
+  assert.equal(monitorText([m('2000', 'connecting')]).text, '2000 connecting');
+  assert.equal(hangText({ tg: 2000, until: '2026-01-01T00:00:07Z' }, Date.parse('2026-01-01T00:00:00Z'), 'Node'), 'Node 2000 · hang 7 s');
 });

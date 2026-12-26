@@ -65,6 +65,8 @@ type Options struct {
 	// Server is the incoming link listener's template (tests: clock,
 	// limits).
 	Server iax2.ServerConfig
+	// The monitored nodes' times (monitor.go; tests).
+	MonitorStart, MonitorGrace, MonitorSettled, MonitorRefusedWait, MonitorTick time.Duration
 }
 
 // Mode is the AllStar mode.
@@ -106,9 +108,28 @@ type Mode struct {
 	link    Link
 	keyed   bool
 	keyc    chan bool // the wanted key state for the current link's keyer
+
+	// The monitored nodes (monitor.go). mons, hangFor and holdFor never
+	// change; monCancel is guarded by opMu, the rest by mu.
+	mons      []*monitor
+	hangFor   time.Duration // the call hang (0: off)
+	holdFor   time.Duration // the tune hold (0: forever)
+	monCancel context.CancelFunc
+	monWg     sync.WaitGroup
+	floor     *monitor // whose call plays
+	hangNode  string   // the call hang's node, until hangUntil
+	hangUntil time.Time
+	heard     heardLast
+	up        *keyup    // a keyup waiting for its link
+	nowhere   bool      // this transmission had nowhere to go when it started
+	dropping  bool      // the link is being dropped: the monitors wait
+	heldAt    time.Time // the link's last keyup or call with speech
+	onRetune  func(*mode.Target)
 }
 
 var _ mode.Mode = (*Mode)(nil)
+var _ mode.Retuner = (*Mode)(nil)
+var _ mode.LastHearer = (*Mode)(nil)
 var _ mode.Background = (*Mode)(nil)
 var _ mode.Muter = (*Mode)(nil)
 
@@ -159,6 +180,9 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 		return nil, err
 	}
 	m.policy = policy(s)
+	if err = m.initMonitors(s); err != nil {
+		return nil, err
+	}
 	if m.inbound {
 		m.SetInbound(&mode.Inbound{Port: m.listenPort(), Reason: reasonInactive})
 	}
@@ -360,18 +384,19 @@ func (m *Mode) isStarted() bool {
 	return m.started
 }
 
-// statLinks is the current link for the status report: "T" once up, "C"
-// while it is being dialed or retried, none when idle.
+// statLinks are the links for the status report: the current one, "T" once up,
+// "C" while it is being dialed or retried, and the monitored nodes.
 func (m *Mode) statLinks() []statpost.Link {
 	st := m.Status()
+	mons := m.monitorLinks()
 	if st.Target == nil || st.Target.ID == "" {
-		return nil
+		return mons
 	}
 	lm := rune(statpost.ModeConnecting)
 	if st.State == mode.StateConnected {
 		lm = statpost.ModeTransceive
 	}
-	return []statpost.Link{{Node: st.Target.ID, Mode: lm}}
+	return append([]statpost.Link{{Node: st.Target.ID, Mode: lm}}, mons...)
 }
 
 func (m *Mode) updateReg(r Registrar) {
@@ -428,6 +453,7 @@ func (m *Mode) Start(context.Context) error {
 	if m.inbound {
 		m.listen()
 	}
+	m.startMonitors()
 	return nil
 }
 
@@ -518,7 +544,7 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 		_ = c.Hangup()
 		return
 	}
-	m.running = true
+	m.ownLocked()
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
 	m.mu.Unlock()
@@ -531,8 +557,9 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 	go func() {
 		defer m.wg.Done()
 		defer m.release()
-		err := m.pump(ctx, t, c)
+		err := m.pump(ctx, t, c, false)
 		if ctx.Err() != nil {
+			_ = c.Hangup()
 			return
 		}
 		msg := "incoming link from " + t.ID + " ended"
@@ -546,11 +573,13 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 	}()
 }
 
-// release marks the mode free for an incoming link.
+// release marks the mode free for an incoming link and the monitored nodes.
 func (m *Mode) release() {
 	m.mu.Lock()
 	m.running = false
+	m.up = nil // the link a keyup waited for did not come up
 	m.mu.Unlock()
+	m.kickMonitors()
 }
 
 // Connect links to node t.ID, dropping the current link.
@@ -569,32 +598,39 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		return errors.New("ASL: mode is not started")
 	}
 	m.mu.Unlock()
+	m.connectLocked(t)
+	return nil
+}
+
+// connectLocked is Connect with opMu held, the mode started and t checked.
+func (m *Mode) connectLocked(t mode.Target) {
 	m.drop()
 	lctx, cancel := context.WithCancel(context.Background())
 	m.mu.Lock()
 	m.cancel = cancel
+	m.ownLocked()
 	m.mu.Unlock()
 	tt := t
 	tt.Incoming, tt.App = false, false
 	if tt.Name == "" {
-		tt.Name = "Node " + t.ID
+		tt.Name = nodeName(t.ID)
 	}
 	m.SetTarget(&tt)
 	m.SetLinkStats(nil)
 	m.SetState(mode.StateConnecting, "linking to "+t.ID, "")
-	m.mu.Lock()
-	m.running = true
-	m.mu.Unlock()
 	m.wg.Add(1)
 	go m.run(lctx, tt)
-	return nil
 }
 
-// drop cancels the current link and waits for it.
+// drop cancels the current link and waits for it. The monitored nodes stay
+// silent until undrop, or ownLocked and that link's end.
 func (m *Mode) drop() {
 	m.mu.Lock()
 	cancel := m.cancel
 	m.cancel = nil
+	m.dropping = true
+	m.hangNode = ""
+	m.floor = nil
 	m.mu.Unlock()
 	if cancel != nil {
 		cancel()
@@ -604,12 +640,22 @@ func (m *Mode) drop() {
 	m.Flush()
 }
 
+// undrop lets the monitored nodes play after drop. A keyup that was about to
+// connect does not any more: the operator has just disconnected.
+func (m *Mode) undrop() {
+	m.mu.Lock()
+	m.dropping, m.up = false, nil
+	m.mu.Unlock()
+	m.kickMonitors()
+}
+
 // Disconnect drops the link.
 func (m *Mode) Disconnect(context.Context) error {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	m.drop()
 	m.SetTarget(nil)
+	defer m.undrop()
 	m.mu.Lock()
 	started := m.started
 	m.mu.Unlock()
@@ -628,6 +674,8 @@ func (m *Mode) Stop() error {
 	m.mu.Unlock()
 	m.kickRun() // stop registering
 	m.drop()
+	m.stopMonitors()
+	m.undrop()
 	m.unlisten()
 	m.SetTarget(nil)
 	m.SetState(mode.StateIdle, "", "")
@@ -637,10 +685,16 @@ func (m *Mode) Stop() error {
 // Send sends one frame of radio audio, keying the link on the first. It
 // never blocks: keying is a round trip to the IAX2 session, so it is handed
 // to the link's keyer goroutine. Frames queued before the key takes effect
-// are kept by the call and sent once it is keyed.
+// are kept by the call and sent once it is keyed. With no link, a keyup during
+// the call hang connects to the monitored node heard last.
 func (m *Mode) Send(f audio.Frame) {
 	m.mu.Lock()
 	l := m.link
+	if l == nil {
+		m.sendUnlinkedLocked(f)
+	} else {
+		m.heldAt = m.Now()
+	}
 	keyNow := l != nil && !m.keyed
 	sp := m.sp
 	if keyNow {
@@ -658,11 +712,11 @@ func (m *Mode) Send(f audio.Frame) {
 }
 
 // TxLinked reports whether audio sent now goes anywhere: a node is linked,
-// whichever side called.
+// whichever side called, or a keyup connects to a monitored one.
 func (m *Mode) TxLinked() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.link != nil
+	return m.link != nil || m.up != nil || m.keyupNodeLocked(m.Now()) != ""
 }
 
 // EndTx unkeys the link. Like Send it never blocks.
@@ -673,6 +727,10 @@ func (m *Mode) EndTx() {
 		wantKey(m.keyc, false)
 	}
 	m.keyed = false
+	m.nowhere = false
+	if m.up != nil {
+		m.up.ended = true
+	}
 	sp := m.sp
 	m.mu.Unlock()
 	if was && sp != nil {
@@ -764,13 +822,26 @@ func (m *Mode) run(ctx context.Context, t mode.Target) {
 	defer m.wg.Done()
 	defer m.release()
 	delay := m.opt.RetryMin
+	l := m.takeMonitor(t.ID) // its call goes on as the link
 	for {
-		if !m.waitReady(ctx) {
+		if l == nil {
+			if !m.waitReady(ctx) {
+				return
+			}
+			m.SetState(mode.StateConnecting, "linking to "+t.ID, "")
+		}
+		began := time.Now()
+		err := m.linkOnce(ctx, t, l)
+		l = nil
+		if ctx.Err() != nil {
 			return
 		}
-		m.SetState(mode.StateConnecting, "linking to "+t.ID, "")
-		err := m.linkOnce(ctx, t)
-		if ctx.Err() != nil {
+		if errors.Is(err, errLapsed) {
+			m.env.Logger().Info("allstar: tune ended, no voice for the tune hold", "node", t.ID)
+			m.SetTarget(nil)
+			m.SetLinks(nil)
+			m.SetState(mode.StateReady, "node "+m.node, "")
+			m.retuned(nil)
 			return
 		}
 		msg := "link to " + t.ID + " dropped"
@@ -792,6 +863,9 @@ func (m *Mode) run(ctx context.Context, t mode.Target) {
 			// hangup). Like app_rpt we do not redial: the far operator must
 			// be able to end the link. The node clears the saved target
 			// when it sees the mode ready with none.
+			if _, _, newReg := m.newReg(); !newReg && time.Since(began) >= m.opt.MonitorSettled {
+				m.endMonitor(t.ID, monitorErr(err)) // not a refusal
+			}
 			m.SetTarget(nil)
 			m.SetState(mode.StateReady, "node "+m.node, msg)
 			return
@@ -878,29 +952,49 @@ func farEnded(err error) bool {
 // do while incoming links are off and a port is set.
 func (m *Mode) fixedPort() bool { return m.iaxPort > 0 && !m.inbound }
 
-// linkOnce dials and pumps one call until it ends or ctx ends.
-func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
-	addr, err := m.opt.Resolve(ctx, t.ID)
-	if err != nil {
-		return err
+// linkOnce pumps one call until it ends or ctx ends: l, a monitor's, or one it
+// dials. A call that is left while it is up goes back to the monitor of its
+// node, or is hung up.
+func (m *Mode) linkOnce(ctx context.Context, t mode.Target, l Link) error {
+	taken := l != nil
+	if !taken {
+		var err error
+		if l, err = m.dial(ctx, t.ID, true); err != nil {
+			return err
+		}
 	}
-	cfg := iax2.Config{LocalNode: m.node, RemoteNode: t.ID, Addr: addr,
+	err := m.pump(ctx, t, l, taken)
+	if errors.Is(err, errLeft) || errors.Is(err, errLapsed) {
+		// Unkeyed for certain (pump stopped the keyer): a monitor never sends.
+		if kerr := l.Key(false); kerr != nil || !m.giveBack(t.ID, l) {
+			_ = l.Hangup()
+		}
+	}
+	return err
+}
+
+// dial calls node. ownPort: from the IAX2 port when one is set (fixedPort).
+func (m *Mode) dial(ctx context.Context, node string, ownPort bool) (Link, error) {
+	addr, err := m.opt.Resolve(ctx, node)
+	if err != nil {
+		return nil, err
+	}
+	cfg := iax2.Config{LocalNode: m.node, RemoteNode: node, Addr: addr,
 		Secret: m.password, Callsign: m.callsign, Logger: m.env.Logger()}
 	// The listener owns the local port while incoming links are on, so
 	// outgoing calls then leave from a free port (app_rpt checks only the
 	// IP).
-	if m.fixedPort() {
+	if ownPort && m.fixedPort() {
 		cfg.ListenAddr = netip.AddrPortFrom(netip.IPv4Unspecified(), uint16(m.iaxPort))
 	}
-	l, err := m.opt.Dial(ctx, cfg)
-	if err != nil {
-		return err
-	}
-	return m.pump(ctx, t, l)
+	return m.opt.Dial(ctx, cfg)
 }
 
-// pump runs one call, outgoing or incoming, until it ends or ctx ends.
-func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
+// pump runs one call, outgoing or incoming, until it ends (its error), ctx
+// ends (errLeft) or the tune hold does (errLapsed); after the last two the
+// call is still up, and unkeyed or about to be, for the caller to end. taken:
+// the call was a monitor's, and may be in the middle of the far side's keyup.
+func (m *Mode) pump(ctx context.Context, t mode.Target, l Link, taken bool) error {
 	keyc, stop := make(chan bool, 1), make(chan struct{})
 	var kwg sync.WaitGroup
 	kwg.Add(1)
@@ -909,7 +1003,23 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 	m.link = l
 	m.keyed = false
 	m.keyc = keyc
+	m.heldAt = m.Now()
+	var stat StatPost
+	if !t.Incoming {
+		if first := m.takeKeyupLocked(t.ID); len(first) > 0 {
+			// The keyup that made this link: what it said so far.
+			m.keyed = true
+			wantKey(keyc, true)
+			for _, f := range first {
+				l.Send(f)
+			}
+			stat = m.sp
+		}
+	}
 	m.mu.Unlock()
+	if stat != nil {
+		stat.Keyed(true)
+	}
 	detail := "linked to " + t.ID
 	if t.Incoming {
 		detail = "incoming link from " + t.ID
@@ -940,6 +1050,16 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		m.TalkEnd()
 	}()
 	recv, events := l.Recv(), l.Events()
+	if taken && rxKeyed(l) {
+		m.handle(t, iax2.Event{Kind: iax2.EventRxKey, Keyed: true})
+	}
+	var holdTick <-chan time.Time
+	speech := 0 // frames with sound since the far side keyed
+	if m.holds(&t) {
+		tk := time.NewTicker(m.opt.MonitorTick)
+		defer tk.Stop()
+		holdTick = tk.C
+	}
 	var statTick <-chan time.Time
 	sl, hasStats := l.(statsLink)
 	if hasStats {
@@ -955,18 +1075,34 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		case <-statTick:
 			m.SetLinkStats(linkStats(sl.Stats()))
 		case <-ctx.Done():
-			_ = l.Hangup()
-			return nil
+			return errLeft
+		case <-holdTick:
+			m.mu.Lock()
+			over := !m.keyed && m.Now().Sub(m.heldAt) >= m.holdFor
+			m.mu.Unlock()
+			if over {
+				return errLapsed
+			}
 		case f, ok := <-recv:
 			if !ok {
 				recv = nil
 				continue
+			}
+			if holdTick != nil && hasSound(&f) {
+				if speech++; speech >= monitorMinSpeech { // not a kerchunk
+					m.mu.Lock()
+					m.heldAt = m.Now()
+					m.mu.Unlock()
+				}
 			}
 			m.Deliver(f)
 		case ev, ok := <-events:
 			if !ok {
 				events = nil
 				continue
+			}
+			if ev.Kind == iax2.EventRxKey {
+				speech = 0 // at both ends: a frame can come before its key-up
 			}
 			m.handle(t, ev)
 		case <-l.Done():
