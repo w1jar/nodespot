@@ -5,6 +5,10 @@ Release notes are taken from the section of the tag being released
 
 ## [1.8.11] - 2026-12-26
 
+### Added
+
+- SD card image for 32-bit boards: the original Pi Zero W, Pi 1 and Pi 2
+
 ### Fixed
 
 - Listen in the browser no longer sounds dull on a node without a radio
