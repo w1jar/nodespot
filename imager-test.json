@@ -1,0 +1,129 @@
+{
+  "imager": {
+    "devices": [
+      {
+        "name": "Raspberry Pi 5",
+        "tags": [
+          "pi5-64bit",
+          "pi5-32bit"
+        ],
+        "icon": "https://downloads.raspberrypi.com/imager/icons/RPi_5.png",
+        "description": "Raspberry Pi 5, 500 / 500+, and Compute Module 5",
+        "matching_type": "exclusive",
+        "capabilities": []
+      },
+      {
+        "name": "Raspberry Pi 4",
+        "tags": [
+          "pi4-64bit",
+          "pi4-32bit"
+        ],
+        "default": false,
+        "icon": "https://downloads.raspberrypi.com/imager/icons/RPi_4.png",
+        "description": "Raspberry Pi 4 Model B, 400, and Compute Module 4 / 4S",
+        "matching_type": "inclusive",
+        "capabilities": []
+      },
+      {
+        "name": "Raspberry Pi 3",
+        "tags": [
+          "pi3-64bit",
+          "pi3-32bit"
+        ],
+        "default": false,
+        "icon": "https://downloads.raspberrypi.com/imager/icons/RPi_3.png",
+        "description": "Raspberry Pi 3 Model A+ / B / B+ and Compute Module 3 / 3+",
+        "matching_type": "inclusive",
+        "capabilities": []
+      },
+      {
+        "name": "Raspberry Pi 2",
+        "tags": [
+          "pi2-32bit"
+        ],
+        "default": false,
+        "icon": "https://downloads.raspberrypi.com/imager/icons/RPi_2.png",
+        "description": "Raspberry Pi 2 Model B",
+        "matching_type": "inclusive",
+        "capabilities": []
+      },
+      {
+        "name": "Raspberry Pi 1",
+        "tags": [
+          "pi1-32bit"
+        ],
+        "default": false,
+        "icon": "https://downloads.raspberrypi.com/imager/icons/RPi_1B+.png",
+        "description": "Raspberry Pi 1 Model A / A+ / B / B+ and Compute Module 1",
+        "matching_type": "inclusive",
+        "capabilities": []
+      },
+      {
+        "name": "Raspberry Pi Zero 2 W",
+        "tags": [
+          "pi3-64bit",
+          "pi3-32bit"
+        ],
+        "default": false,
+        "icon": "https://downloads.raspberrypi.com/imager/icons/RPi_Zero_2_W.png",
+        "description": "Raspberry Pi Zero 2 W",
+        "matching_type": "inclusive",
+        "capabilities": []
+      },
+      {
+        "name": "Raspberry Pi Zero",
+        "tags": [
+          "pi1-32bit"
+        ],
+        "default": false,
+        "icon": "https://downloads.raspberrypi.com/imager/icons/RPi_Zero.png",
+        "description": "Raspberry Pi Zero, Zero W, and Zero WH",
+        "matching_type": "inclusive",
+        "capabilities": []
+      }
+    ]
+  },
+  "os_list": [
+    {
+      "name": "nodespot (test image)",
+      "description": "Multi-mode radio node, version 1.8.10, on Raspberry Pi OS Lite (64-bit)",
+      "icon": "https://w1jar.github.io/nodespot/favicon.svg",
+      "website": "https://w1jar.github.io/nodespot/",
+      "url": "https://github.com/w1jar/nodespot/releases/download/pi-image-test/nodespot-1.8.10-arm64-4.img.xz",
+      "extract_size": 3120562176,
+      "extract_sha256": "40014c68b99f390cb9295b98d5df36e64ada9ee47af4436edd9cf1aa93757b00",
+      "image_download_size": 565687492,
+      "image_download_sha256": "109e0c118f0e854483cb3e374d0d3e441164ecd1b873becba46a9ca9552e1662",
+      "release_date": "2026-12-25",
+      "init_format": "cloudinit-rpi",
+      "capabilities": [
+        "user_required"
+      ],
+      "devices": [
+        "pi5-64bit",
+        "pi4-64bit",
+        "pi3-64bit"
+      ]
+    },
+    {
+      "name": "nodespot (32-bit) (test image)",
+      "description": "Multi-mode radio node, version 1.8.10, on Raspberry Pi OS Lite (32-bit). Hotspot and network node: no AMBE vocoder, no analog radio audio",
+      "icon": "https://w1jar.github.io/nodespot/favicon.svg",
+      "website": "https://w1jar.github.io/nodespot/",
+      "url": "https://github.com/w1jar/nodespot/releases/download/pi-image-test/nodespot-1.8.10-armhf-4.img.xz",
+      "extract_size": 2818572288,
+      "extract_sha256": "100bcb7a07fe5faa67e5f647b4b0f11eeb3e8e433381647de33785b0a7a06c94",
+      "image_download_size": 601675216,
+      "image_download_sha256": "6964f1d98e2e72a2e608f5840968f1ae8e1172de8ec6372ccf6f4602dd9b1255",
+      "release_date": "2026-12-25",
+      "init_format": "cloudinit-rpi",
+      "capabilities": [
+        "user_required"
+      ],
+      "devices": [
+        "pi2-32bit",
+        "pi1-32bit"
+      ]
+    }
+  ]
+}

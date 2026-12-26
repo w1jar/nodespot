@@ -1,0 +1,229 @@
+{
+  "builds": [
+    {
+      "commit": "7279ab2ae4b7dc09cc7cecbcc271729084e7f322",
+      "branch": "try/pre1.7.17",
+      "subject": "Merge branch 'try/pre1.7.17' of https://github.com/w1jar/nodespot into try/pre1.7.17",
+      "notes": "",
+      "date": "2026-12-21T05:07:16Z",
+      "version": "1.7.17~dev.23.g7279ab2",
+      "debs": {
+        "arm64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.23.g7279ab2_arm64.deb",
+          "size": 13544238,
+          "sha256": "455b8461e05d0cfa11e4a1346457fd2d03b490536afe98f57113074823ab466d"
+        },
+        "amd64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.23.g7279ab2_amd64.deb",
+          "size": 16011446,
+          "sha256": "96cbf0cacb50602b9cb8ad1b3ffe7897cc0e19227797407f1d29af940e137f0b"
+        },
+        "armhf": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.23.g7279ab2_armhf.deb",
+          "size": 13754300,
+          "sha256": "99535eb8ea9c31879dd18cb770108d60637435b05813e79be93674e0e597f68f"
+        }
+      }
+    },
+    {
+      "commit": "dfcc4a6d35209866c5b711fd48c6c497a1ec64cc",
+      "branch": "try/pre1.7.17",
+      "subject": "Merge branch 'try/display-asl-node' into try/pre1.7.17",
+      "notes": "",
+      "date": "2026-12-21T03:38:31Z",
+      "version": "1.7.17~dev.14.gdfcc4a6",
+      "debs": {
+        "arm64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.14.gdfcc4a6_arm64.deb",
+          "size": 13486312,
+          "sha256": "f81601b0500040af2cc658f92bafb2e51840b5c54380ab766a7fb09df1e74aa8"
+        },
+        "amd64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.14.gdfcc4a6_amd64.deb",
+          "size": 15941860,
+          "sha256": "32fd055c79f183e4c6988754dd81ca72e06c5be99436419ae0f9b66b8909a9b5"
+        },
+        "armhf": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.14.gdfcc4a6_armhf.deb",
+          "size": 13697600,
+          "sha256": "4207ecd627819e0d92016900fa02b850eb2372179ed9a1549c22e536b37ceefd"
+        }
+      }
+    },
+    {
+      "commit": "0b8a99c17395933a23b64f0b6f79efc43c59da0a",
+      "branch": "try/pre1.7.17",
+      "subject": "Merge branch 'try/display-hamdb' into try/pre1.7.17",
+      "notes": "",
+      "date": "2026-12-20T22:39:29Z",
+      "version": "1.7.17~dev.12.g0b8a99c",
+      "debs": {
+        "arm64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.12.g0b8a99c_arm64.deb",
+          "size": 13480320,
+          "sha256": "c8512e0c1d1e6ab577b6cea5077086e8e90bea590b6e6ce343a37f850a113dab"
+        },
+        "amd64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.12.g0b8a99c_amd64.deb",
+          "size": 15935994,
+          "sha256": "b92ae3387c9668254a67b3af581dfb3a1cca14be31771183c995ee787d1a42f1"
+        },
+        "armhf": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.12.g0b8a99c_armhf.deb",
+          "size": 13692802,
+          "sha256": "4071a9b913e883c5ba49ad56587c673ec7f5d5ec0e4765a3e3c7d8856bbee185"
+        }
+      }
+    },
+    {
+      "commit": "9b7e525d7a63c584ccbaab86906e6e7dc641c5f3",
+      "branch": "try/pre1.7.17",
+      "subject": "Merge branch 'try/nextion-map' into try/pre1.7.17",
+      "notes": "",
+      "date": "2026-12-20T22:19:43Z",
+      "version": "1.7.17~dev.10.g9b7e525",
+      "debs": {
+        "arm64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.10.g9b7e525_arm64.deb",
+          "size": 13476404,
+          "sha256": "f8d3320d67936eef28c9b398e1623d20117b04bc0fa9a07ed693317e44cebdaf"
+        },
+        "amd64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.10.g9b7e525_amd64.deb",
+          "size": 15930126,
+          "sha256": "937ff9e45a34f6bf8c21bfb8a064882910a6807f8068d4e98d3a79a5060fe284"
+        },
+        "armhf": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.10.g9b7e525_armhf.deb",
+          "size": 13686590,
+          "sha256": "900530cb010ca4a04b8ceb90c9c546f4e57d5177ec51d1959878881d14242c4e"
+        }
+      }
+    },
+    {
+      "commit": "620ffc15269a0356972df7c46f1bd4f9d611fdde",
+      "branch": "try/pre1.7.17",
+      "subject": "Merge remote-tracking branch 'origin/try/sa818-port' into try/pre1.7.17",
+      "notes": "",
+      "date": "2026-12-20T21:05:11Z",
+      "version": "1.7.17~dev.4.g620ffc1",
+      "debs": {
+        "arm64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.4.g620ffc1_arm64.deb",
+          "size": 13456522,
+          "sha256": "11efa8b1adda2d4bdb3986d5b7ddcdb373039e7a26cac86f80ff1e93d9625a37"
+        },
+        "amd64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.4.g620ffc1_amd64.deb",
+          "size": 15632982,
+          "sha256": "4a9efc0cc5de0d790a0c36a1f1b34e97662c57ca5556e06023ed25bea0a5a53d"
+        },
+        "armhf": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.4.g620ffc1_armhf.deb",
+          "size": 13666618,
+          "sha256": "3f1d32ff9d8f9010470db15a402c19f74c048f3ddc939d007d470b4f1fb8cf55"
+        }
+      }
+    },
+    {
+      "commit": "d1e88276e91094139e1fe08f52c0277521fe28c9",
+      "branch": "try/sa818-port",
+      "subject": "Radio: SA818 serial port field for the SHARI boards",
+      "notes": "",
+      "date": "2026-12-20T20:51:29Z",
+      "version": "1.7.17~dev.1.gd1e8827",
+      "debs": {
+        "arm64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.1.gd1e8827_arm64.deb",
+          "size": 13456414,
+          "sha256": "59e48de845dc5bf7369545043d28434fc2c54adef4a96a29fdc7bf1adc7c880b"
+        },
+        "amd64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.1.gd1e8827_amd64.deb",
+          "size": 15630446,
+          "sha256": "e5deefc83bcb744aec8d1d094dfddb323ff276296387a0dfc7825fc965c89a72"
+        },
+        "armhf": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.17.dev.1.gd1e8827_armhf.deb",
+          "size": 13665898,
+          "sha256": "9e35ee0d9fbe57573510cfa21192514a455bc88a0b6d0b3054640e18625d6eb1"
+        }
+      }
+    },
+    {
+      "commit": "184a2f94109c2aa675cf3e259ca62688cbcf2755",
+      "branch": "try/nextion-fields",
+      "subject": "Nextion: talker alias box shows the callsign, hang keeps the boxes, idle t31 fits",
+      "notes": "",
+      "date": "2026-12-19T20:15:36Z",
+      "version": "1.7.16~dev.2.g184a2f9",
+      "debs": {
+        "arm64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.16.dev.2.g184a2f9_arm64.deb",
+          "size": 13434562,
+          "sha256": "f0de6184e6c59a2f46ee934479712bb20427e9fed7bb61d446d7d611282b5701"
+        },
+        "amd64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.16.dev.2.g184a2f9_amd64.deb",
+          "size": 15606142,
+          "sha256": "41e2f082c7e06467b1bceb8b4d769fada2d6d1f8fb2337d3b58f3614b65fcf52"
+        },
+        "armhf": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.16.dev.2.g184a2f9_armhf.deb",
+          "size": 13646126,
+          "sha256": "7ac40b101b0486598e841715b33341a1371bfa07dfb85b8019fa8384fe3d03bf"
+        }
+      }
+    },
+    {
+      "commit": "07b83ca1796e4efc9801d941c2e2790d7a4fadaf",
+      "branch": "try/nextion-fields",
+      "subject": "Nextion: L3 DMR boxes, simplex on TS2, Listening only after a call",
+      "notes": "",
+      "date": "2026-12-19T19:33:26Z",
+      "version": "1.7.16~dev.1.g07b83ca",
+      "debs": {
+        "arm64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.16.dev.1.g07b83ca_arm64.deb",
+          "size": 13433918,
+          "sha256": "63fe3bac375eea0dee406dd410f5578b7717816d035e9356be91b33b365f0c37"
+        },
+        "amd64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.16.dev.1.g07b83ca_amd64.deb",
+          "size": 15605756,
+          "sha256": "c194d68c7790b9ce0db46bcee0dd5f336fa1bf87b1b147e7836cb118167c24de"
+        },
+        "armhf": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.7.16.dev.1.g07b83ca_armhf.deb",
+          "size": 13646308,
+          "sha256": "9a82e6f9936d29d311656913b6bbdc5cbe6554fafc48c23dde0ce78ee97c1a37"
+        }
+      }
+    },
+    {
+      "commit": "3689fe25f37b3d73c9b7258816093c55f9220213",
+      "branch": "try/dev-test",
+      "subject": "docs: a dev build needs a commit after the release tag",
+      "notes": "Test of the dev build install (docs-only change).",
+      "date": "2026-12-01T20:09:49Z",
+      "version": "1.0.10~dev.1.g3689fe2",
+      "debs": {
+        "arm64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.0.10.dev.1.g3689fe2_arm64.deb",
+          "size": 9237092,
+          "sha256": "f04c07a099e1f9c0566e2858ca3c2e7cc84bc6164d058ce55fb635033574ad49"
+        },
+        "amd64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.0.10.dev.1.g3689fe2_amd64.deb",
+          "size": 10615954,
+          "sha256": "81eb93b7ea6c707bd75beb569f44654535be188e588d328f6abc030a0783ccab"
+        },
+        "armhf": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.0.10.dev.1.g3689fe2_armhf.deb",
+          "size": 9463506,
+          "sha256": "f006869b3cbb43365d9a17aa3e4855816cac3f5e9a69f923885eeabf991842b6"
+        }
+      }
+    }
+  ]
+}

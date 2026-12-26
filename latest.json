@@ -1,0 +1,5 @@
+{
+  "version": "1.8.11",
+  "notes": "### Added\n\n- SD card image for 32-bit boards: the original Pi Zero W, Pi 1 and Pi 2\n\n### Fixed\n\n- Listen in the browser no longer sounds dull on a node without a radio",
+  "date": "2026-12-26"
+}
