@@ -1,25 +1,26 @@
 name: Build image
 
-# Build the SD card image that Raspberry Pi Imager offers (docs/IMAGE.md): the
-# official Raspberry Pi OS Lite (64-bit) with nodespot installed. Run it by hand,
-# now and then: nodes made from an older image update themselves on their first
-# start, so not every release needs a new image.
+# Build the SD card images that Raspberry Pi Imager offers (docs/IMAGE.md): the
+# official Raspberry Pi OS Lite with nodespot installed, 64-bit and, for the
+# boards that cannot run that (Pi Zero W, 1 and 2), 32-bit. Run it by hand, now
+# and then: nodes made from an older image update themselves on their first
+# start, so not every release needs new images.
 #
-# The image is an asset of the GitHub release "pi-image" ("pi-image-test" for a
-# test). Each run replaces the one before, so at most one of each exists. Only a
-# small list goes to the website: imager.json (imager-test.json), the address
-# people give Raspberry Pi Imager.
+# The images are assets of the GitHub release "pi-image" ("pi-image-test" for a
+# test). Each run replaces the pair before it, so at most one pair of each exists.
+# Only a small list goes to the website: imager.json (imager-test.json), the
+# address people give Raspberry Pi Imager.
 on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'test: its own address, nobody sees it. live: the image for everybody (stable version only)'
+        description: 'test: its own address, nobody sees it. live: the images for everybody (stable version only)'
         required: true
         default: test
         type: choice
         options: [test, live]
       nodespot:
-        description: 'The nodespot in it: the newest stable or beta version, or a build of the selected branch (test only)'
+        description: 'The nodespot in them: the newest stable or beta version, or a build of the selected branch (test only)'
         required: true
         default: stable
         type: choice
@@ -33,16 +34,23 @@ env:
 
 jobs:
   image:
-    runs-on: ubuntu-24.04-arm # the packages are installed inside the image: no emulation needed
+    strategy:
+      matrix:
+        include:
+          # the packages are installed inside the image: no emulation needed
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+          # that runner may not run 32-bit programs, so this one is emulated
+          - { arch: armhf, runner: ubuntu-24.04 }
+    name: image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
       contents: write # the GitHub release with the image
     concurrency:
-      group: image-${{ inputs.target }}
+      group: image-${{ inputs.target }}-${{ matrix.arch }}
       cancel-in-progress: false
-    outputs:
-      url: ${{ steps.upload.outputs.url }}
     env:
+      ARCH: ${{ matrix.arch }}
       TARGET: ${{ inputs.target }}
       SOURCE: ${{ inputs.nodespot }}
     steps:
@@ -69,22 +77,21 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - if: inputs.nodespot == 'branch'
         name: Build the package of this branch
-        run: make deb ARCH=arm64
+        run: make deb ARCH="$ARCH"
       - name: Tools
-        run: sudo apt-get update && sudo apt-get install -y zerofree xz-utils
+        run: sudo apt-get update && sudo apt-get install -y zerofree xz-utils ${{ matrix.arch == 'armhf' && 'qemu-user-static' || '' }}
       - name: Build the image
         run: |
-          args=(--channel stable)
+          args=(--arch "$ARCH")
           case "$SOURCE" in
-          beta) args=(--channel beta) ;;
+          beta) args+=(--channel beta) ;;
           # its updates come from beta: stable may not know this version yet
-          branch) args=(--channel beta --deb dist/nodespot_*_arm64.deb) ;;
+          branch) args+=(--channel beta --deb dist/nodespot_*_"$ARCH".deb) ;;
           esac
           sudo packaging/image/build.sh "${args[@]}" out
           sudo chown -R "$(id -u):$(id -g)" out
           cat out/image.json
       - name: Attach it to its GitHub release
-        id: upload
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -100,15 +107,19 @@ jobs:
             title="SD card image for Raspberry Pi"
             [ "$TARGET" = live ] || title="$title (test)"
             # never the "Latest" release: that is the newest nodespot version
+            # the other image's job may make it at the same moment
             gh release create "$tag" --target "$GITHUB_SHA" --latest=false --prerelease="$([ "$TARGET" = live ] && echo false || echo true)" \
-              --title "$title" --notes "Raspberry Pi OS Lite (64-bit) with nodespot installed. Made for Raspberry Pi Imager: use it with the repository address $PAGES_URL/$([ "$TARGET" = live ] && echo imager || echo imager-test).json. It is replaced now and then; the nodespot versions are in the other releases."
+              --title "$title" --notes "Raspberry Pi OS Lite with nodespot installed. Made for Raspberry Pi Imager: use it with the repository address $PAGES_URL/$([ "$TARGET" = live ] && echo imager || echo imager-test).json. It is replaced now and then; the nodespot versions are in the other releases." ||
+              { sleep 5; gh release view "$tag" >/dev/null; }
           fi
           gh release upload "$tag" "out/$name" --clobber
-          echo "url=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name" >>"$GITHUB_OUTPUT"
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name" >out/url
       - uses: actions/upload-artifact@v6
         with:
-          name: image-json
-          path: out/image.json
+          name: image-${{ matrix.arch }}
+          path: |
+            out/image.json
+            out/url
           if-no-files-found: error
           retention-days: 7
 
@@ -117,13 +128,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write # the push to the gh-pages branch, and deleting the image before this one
+      contents: write # the push to the gh-pages branch, and deleting the images before these
     concurrency:
       group: publish-apt
       cancel-in-progress: false
     env:
       TARGET: ${{ inputs.target }}
-      URL: ${{ needs.image.outputs.url }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -132,13 +142,16 @@ jobs:
           path: code
       - uses: actions/download-artifact@v7
         with:
-          name: image-json
-          path: image
-      - name: The uploaded image is complete
+          pattern: image-*
+          path: images
+      - name: The uploaded images are complete
         run: |
-          want=$(python3 -I -c 'import json; print(json.load(open("image/image.json"))["image_download_sha256"])')
-          got=$(curl -fsSL --retry 5 "$URL" | sha256sum | cut -d' ' -f1)
-          [ "$got" = "$want" ] || { echo "::error::$URL has the wrong checksum"; exit 1; }
+          for a in arm64 armhf; do
+            url=$(cat "images/image-$a/url")
+            want=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["image_download_sha256"])' "images/image-$a/image.json")
+            got=$(curl -fsSL --retry 5 "$url" | sha256sum | cut -d' ' -f1)
+            [ "$got" = "$want" ] || { echo "::error::$url has the wrong checksum"; exit 1; }
+          done
       - name: Check out the website (gh-pages branch)
         run: code/packaging/apt-checkout.sh pages
       - name: Write the list for Raspberry Pi Imager
@@ -146,26 +159,30 @@ jobs:
           curl -fsSL --retry 3 -o os_list.json https://downloads.raspberrypi.com/os_list_imagingutility_v4.json
           list=imager.json; test=()
           [ "$TARGET" = live ] || { list=imager-test.json; test=(--test); }
-          python3 -I code/packaging/image/manifest.py write os_list.json image/image.json "$URL" "${test[@]}" "pages/$list"
+          python3 -I code/packaging/image/manifest.py write "${test[@]}" os_list.json "pages/$list" \
+            images/image-arm64/image.json "$(cat images/image-arm64/url)" \
+            images/image-armhf/image.json "$(cat images/image-armhf/url)"
           cat "pages/$list"
           echo "LIST=$list" >>"$GITHUB_ENV"
       - name: Commit and push
-        run: code/packaging/apt-push.sh pages "nodespot SD card image ($TARGET)"
-      - name: Delete the image before this one
+        run: code/packaging/apt-push.sh pages "nodespot SD card images ($TARGET)"
+      - name: Delete the images before these
         run: |
           # only once the website has the new list
+          URL=$(cat images/image-arm64/url)
+          keep=$(for a in arm64 armhf; do url=$(cat "images/image-$a/url"); echo "${url##*/}"; done)
           for _ in $(seq 60); do
             if curl -fsSL "$PAGES_URL/$LIST?$RANDOM" 2>/dev/null | grep -qF "$URL"; then ok=1; break; fi
             sleep 15
           done
           if [ -z "${ok:-}" ]; then
-            echo "::warning::$PAGES_URL/$LIST does not have the new image yet: the old image is kept (the next run deletes it)"
+            echo "::warning::$PAGES_URL/$LIST does not have the new images yet: the old ones are kept (the next run deletes them)"
             exit 0
           fi
           tag=${URL%/*}; tag=${tag##*/}
           gh release view "$tag" --json assets --jq '.assets[].name' | while read -r a; do
+            if grep -qxF -- "$a" <<<"$keep"; then continue; fi
             case "$a" in
-            "${URL##*/}") ;;
             nodespot-*.img.xz) gh release delete-asset "$tag" "$a" --yes; echo "deleted $a" ;;
             esac
           done

@@ -1,29 +1,32 @@
 #!/bin/bash
-# Build the nodespot SD card image: the official Raspberry Pi OS Lite (64-bit)
-# image with nodespot installed, and sudo without a password.
+# Build the nodespot SD card image: the official Raspberry Pi OS Lite image with
+# nodespot installed, and sudo without a password.
 #
-#   packaging/image/build.sh [--deb FILE] [--channel stable|beta] OUT_DIR
+#   packaging/image/build.sh [--arch arm64|armhf] [--deb FILE] [--channel stable|beta] OUT_DIR
 #
-#   --deb FILE   install this arm64 package (a branch build) instead of the one
-#                in the apt repository. The node still gets its updates from there.
+#   --arch       arm64 (default): the 64-bit image. armhf: the 32-bit one, for the
+#                boards that cannot run it (Pi Zero W, 1 and 2).
+#   --deb FILE   install this package (a branch build) instead of the one in the
+#                apt repository. The node still gets its updates from there.
 #   --channel    update channel of the image (default stable)
 #
 # Writes to OUT_DIR:
-#   nodespot-VERSION-arm64.img.xz
+#   nodespot-VERSION-ARCH.img.xz
 #   image.json   sizes and checksums, for packaging/image/manifest.py
 #
 # Needs root, loop devices, about 5 GB of space, curl, python3, xz and zerofree;
-# on a machine that is not arm64 also qemu-user-static with binfmt. See
-# docs/IMAGE.md.
+# on a machine that cannot run the image's programs also qemu-user-static with
+# binfmt. See docs/IMAGE.md.
 set -euo pipefail
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2; }
 say() { echo "image: $*"; }
 die() { echo "image: error: $*" >&2; exit 1; }
 
-DEB="" CHANNEL=stable
+DEB="" CHANNEL=stable ARCH=arm64
 while [ $# -gt 0 ]; do
 	case "$1" in
+	--arch) [ $# -ge 2 ] || usage; ARCH=$2; shift 2 ;;
 	--deb) [ $# -ge 2 ] || usage; DEB=$2; shift 2 ;;
 	--channel) [ $# -ge 2 ] || usage; CHANNEL=$2; shift 2 ;;
 	-*) usage ;;
@@ -32,8 +35,9 @@ while [ $# -gt 0 ]; do
 done
 [ $# -eq 1 ] || usage
 case "$CHANNEL" in stable | beta) ;; *) usage ;; esac
+case "$ARCH" in arm64 | armhf) ;; *) usage ;; esac
 [ "$(id -u)" -eq 0 ] || die "run as root"
-[ -z "$DEB" ] || { [ "$(dpkg-deb -f "$DEB" Package)/$(dpkg-deb -f "$DEB" Architecture)" = nodespot/arm64 ] || die "$DEB is not the arm64 nodespot package"; }
+[ -z "$DEB" ] || { [ "$(dpkg-deb -f "$DEB" Package)/$(dpkg-deb -f "$DEB" Architecture)" = "nodespot/$ARCH" ] || die "$DEB is not the $ARCH nodespot package"; }
 for t in curl python3 xz zerofree sfdisk losetup; do command -v "$t" >/dev/null || die "missing tool: $t"; done
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -60,7 +64,7 @@ trap cleanup EXIT
 # --- the official image ----------------------------------------------------
 say "reading the list of official images"
 curl -fsSL --retry 3 -o "$WORK/os_list.json" "$OS_LIST"
-python3 -I "$HERE/manifest.py" base "$WORK/os_list.json" >"$WORK/base.env"
+python3 -I "$HERE/manifest.py" base "$WORK/os_list.json" "$ARCH" >"$WORK/base.env"
 # shellcheck disable=SC1091
 . "$WORK/base.env" # BASE_URL BASE_SIZE BASE_SHA256 BASE_DATE BASE_XZ_SIZE
 if [ -z "$BASE_XZ" ]; then
@@ -104,6 +108,8 @@ cp -L /etc/resolv.conf "$ROOT/etc/resolv.conf"
 printf '#!/bin/sh\nexit 101\n' >"$ROOT/usr/sbin/policy-rc.d"
 chmod 0755 "$ROOT/usr/sbin/policy-rc.d"
 in_image() { env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive ${https_proxy:+https_proxy="$https_proxy"} "$@"; }
+in_image chroot "$ROOT" /bin/true || die "this machine cannot run $ARCH programs (qemu-user-static with binfmt is missing)"
+[ "$(in_image chroot "$ROOT" dpkg --print-architecture)" = "$ARCH" ] || die "the official image is not $ARCH"
 
 install -d "$ROOT/usr/share/keyrings"
 curl -fsSL --retry 3 -o "$ROOT/usr/share/keyrings/nodespot-archive-keyring.gpg" "$APT_URL/nodespot-archive-keyring.gpg"
@@ -183,13 +189,13 @@ e2fsck -fp "$LOOP" >/dev/null || [ $? -le 1 ] || die "the file system of the ima
 zerofree "$LOOP"
 losetup -d "$LOOP"
 LOOP=""
-NAME=nodespot-${VERSION//\~/-}-arm64.img.xz
+NAME=nodespot-${VERSION//\~/-}-$ARCH.img.xz
 say "compressing $NAME"
 xz -T0 "-${XZ_LEVEL:-6}" -c "$IMG" >"$OUT/$NAME"
-python3 -I - "$OUT/image.json" "$NAME" "$VERSION" "$BASE_DATE" "$(stat -c %s "$IMG")" "$(sha256sum "$IMG" | cut -d' ' -f1)" "$(stat -c %s "$OUT/$NAME")" "$(sha256sum "$OUT/$NAME" | cut -d' ' -f1)" <<'P'
+python3 -I - "$OUT/image.json" "$ARCH" "$NAME" "$VERSION" "$BASE_DATE" "$(stat -c %s "$IMG")" "$(sha256sum "$IMG" | cut -d' ' -f1)" "$(stat -c %s "$OUT/$NAME")" "$(sha256sum "$OUT/$NAME" | cut -d' ' -f1)" <<'P'
 import json, sys
-out, name, version, os_date, size, sha, xz_size, xz_sha = sys.argv[1:]
-json.dump({"file": name, "version": version, "os_date": os_date, "extract_size": int(size), "extract_sha256": sha,
+out, arch, name, version, os_date, size, sha, xz_size, xz_sha = sys.argv[1:]
+json.dump({"arch": arch, "file": name, "version": version, "os_date": os_date, "extract_size": int(size), "extract_sha256": sha,
            "image_download_size": int(xz_size), "image_download_sha256": xz_sha}, open(out, "w"), indent=2)
 P
 say "done: $OUT/$NAME ($(($(stat -c %s "$OUT/$NAME") / 1000000)) MB)"

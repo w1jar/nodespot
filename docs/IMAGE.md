@@ -1,15 +1,22 @@
-# The SD card image
+# The SD card images
 
 People who start with an empty SD card can install nodespot from Raspberry Pi Imager: they give Imager the address of nodespot's repository, choose the board and "nodespot", and set the user, WiFi and time zone there, as for Raspberry Pi OS.
 
-| | Address for Imager | GitHub release that holds the image |
+| | Address for Imager | GitHub release that holds the images |
 |---|---|---|
 | Live | `https://w1jar.github.io/nodespot/imager.json` | `pi-image` |
 | Test | `https://w1jar.github.io/nodespot/imager-test.json` | `pi-image-test` |
 
-The image is the official Raspberry Pi OS Lite (64-bit) with nodespot installed. It runs on what that system runs on: Pi 3, 4, 5 and Zero 2 W. There is no 32-bit image; the installer still covers the older boards.
+There are two images, each the official Raspberry Pi OS Lite with nodespot installed:
 
-What is different from Raspberry Pi OS plus the installer:
+| In Imager | System | Offered for |
+|---|---|---|
+| nodespot | 64-bit | Pi 3, 4, 5 and Zero 2 W |
+| nodespot (32-bit) | 32-bit | Pi Zero (W), 1 and 2 |
+
+Both are behind the same address: Imager shows the one for the board that was chosen. The 32-bit system would also run on the newer boards, but nodespot has no software vocoder and no analog radio audio there, so it is only offered for boards that cannot run the 64-bit one. The two are made and work the same way.
+
+What is different in them from Raspberry Pi OS plus the installer:
 
 - nodespot's web page is on port 80, with HTTPS on 443 (the installer's default is 8080 and 8443). It uses the same settings and files as Settings, System, Web port, so "Move back" works there too.
 - `/var/lib/nodespot-firstrun/image.json` marks the install as made from an image and records what was in it.
@@ -17,24 +24,24 @@ What is different from Raspberry Pi OS plus the installer:
 
 The host name is the one set in Imager. With `nodespot` as host name the page is `http://nodespot.local`.
 
-## Making an image
+## Making the images
 
 Actions > Build image > Run workflow. It takes:
 
-- **target**: `test` or `live`. A live image is always made with the stable version.
+- **target**: `test` or `live`. Live images are always made with the stable version.
 - **nodespot**: `stable`, `beta`, or `branch` (a build of the branch the workflow runs on). `branch` images get their updates from beta.
 
-Each run replaces the image before it, so there is never more than one live and one test image. The old one is deleted only after the website has the new list. The images are release assets, not files in the repository; only the small list is on the `gh-pages` branch.
+Each run makes both images and replaces the pair before it, so there is never more than one live and one test pair, about 1.1 GB each. The old pair is deleted only after the website has the new list. The images are release assets, not files in the repository; only the small list is on the `gh-pages` branch.
 
-An image does not have to be made for each release, because nodes update themselves on the first start. Make one now and then, for example for a new minor version, so that the first update does not take too long.
+New images do not have to be made for each release, because nodes update themselves on the first start. Make them now and then, for example for a new minor version, so that the first update does not take too long; that matters most on the single core of a Pi Zero W.
 
-The website (`website/index.html`) offers the new SD card only while `imager.json` exists, so its button appears by itself with the first live image.
+The website (`website/index.html`) offers the new SD card only while `imager.json` exists, so its button appears by itself with the first live images.
 
 The parts:
 
-- `packaging/image/build.sh` downloads the official image, checks its checksum against Raspberry Pi's own list, installs the package in it and packs it again. It refuses to finish if the image has anything that must be different on each card (machine ID, SSH host keys, nodespot database). To run it by hand see the comment at its top.
-- `packaging/image/manifest.py` writes the list for Imager. The boards and the way Imager stores the user's settings are copied from the entry of the official image.
-- `.github/workflows/image.yml` runs both and publishes the result.
+- `packaging/image/build.sh` downloads the official image, checks its checksum against Raspberry Pi's own list, installs the package in it and packs it again. It refuses to finish if the image has anything that must be different on each card (machine ID, SSH host keys, nodespot database). `--arch armhf` makes the 32-bit one. To run it by hand see the comment at its top.
+- `packaging/image/manifest.py` writes the list for Imager. The boards and the way Imager stores the user's settings are copied from the entry of the official image; for the 32-bit image, only the boards that the 64-bit one does not cover.
+- `.github/workflows/image.yml` runs both and publishes the result. The 64-bit image is made on an ARM runner, the 32-bit one on a PC with qemu-user.
 
 ## The first start
 

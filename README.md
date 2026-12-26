@@ -90,7 +90,7 @@ There are two ways:
 
 ### New SD card
 
-For a Raspberry Pi 3, 4, 5 or Zero 2 W. No monitor, keyboard or terminal needed.
+For any Raspberry Pi: Imager picks the 64-bit image for a Pi 3, 4, 5 or Zero 2 W, and the 32-bit one for a Zero W, 1 or 2 (hotspot and network node only; see Requirements). No monitor, keyboard or terminal needed.
 
 1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/), version 2.0.3 or later.
 2. On the [website](https://w1jar.github.io/nodespot/#install) press **Open in Raspberry Pi Imager**, and allow Imager to switch the repository. Or enter `https://w1jar.github.io/nodespot/imager.json` in Imager under **App Options**, **Content Repository**, **Use custom URL**.
