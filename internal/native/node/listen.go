@@ -59,8 +59,9 @@ type ListenHub struct {
 	tap atomic.Pointer[func(int, *audio.Frame)]
 
 	// emph is on when the frames given to Publish get the two-way radio
-	// pre-emphasis (the engine sets it for an MMDVM hat, whose Listen audio is
-	// flat; an analog radio's Step audio carries it already). emu guards em,
+	// pre-emphasis (the engine sets it for an MMDVM hat and with no radio, where
+	// Listen's audio is flat; an analog radio's Step audio carries it already).
+	// emu guards em,
 	// the filter of each tag (its memory is per stream) and emAt, when each
 	// tag last got a frame: a gap ends the stream and clears the memory, so
 	// one call does not bleed into the next.

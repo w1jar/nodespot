@@ -331,10 +331,10 @@ type Advanced struct {
 	// off for any other radio, which has its own emphasis. See Flat.
 	FlatAudio *bool `json:"flatAudio,omitempty"`
 	// ListenEmphasis brightens what the browser hears with Listen on an
-	// MMDVM hat: the two-way radio pre-emphasis (as FlatAudio's) over the
-	// hat's flat audio, so it sounds like an analog radio's Listen. It never
-	// touches what goes on the air or to the network. Unset is on; a radio
-	// that is not a hat ignores it.
+	// MMDVM hat or on a node with no radio: the two-way radio pre-emphasis (as
+	// FlatAudio's) over their flat audio, so it sounds like an analog radio's
+	// Listen. It never touches what goes on the air or to the network. Unset
+	// is on; an analog radio ignores it.
 	ListenEmphasis *bool `json:"listenEmphasis,omitempty"`
 	// PLFilter is the ~300 Hz high-pass on the received audio that removes
 	// sub-audible tones. Unset is automatic: on, unless the interface has an

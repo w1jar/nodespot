@@ -29,7 +29,7 @@ type stepParams struct {
 
 	rxGainDb, txGainDb float64
 	flatAudio          bool // software pre- and de-emphasis
-	listenEmph         bool // brighter Listen on an MMDVM hat (applied only on a hat, see syncListenEmph)
+	listenEmph         bool // brighter Listen (applied only on an MMDVM hat or with no radio, see syncListenEmph)
 	plFilter           bool
 	rxOnDelay          time.Duration
 	txOnDelay          time.Duration // key-up delay before network audio

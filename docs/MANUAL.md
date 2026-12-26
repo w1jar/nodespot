@@ -252,7 +252,7 @@ Press the speaker to start listening. The button turns blue, the arcs beside the
 
 ![The same tile while listening: the speaker with moving arcs and the level meter under it](images/manual/listen-tile-playing.png)
 
-On an MMDVM hat the audio is flat, so Listen would sound duller than an analog radio's. **Settings, Sound, Levels, Advanced, Filters** has a switch, **Brighter Listen audio (emphasis)**, on by default, that adds the same treble lift an analog radio's Listen has. It changes only what you hear in the browser, never what goes on the air or to the network, and it is shown for a hat only.
+On an MMDVM hat, and on a node without a radio, the audio is flat, so Listen would sound duller than an analog radio's. **Settings, Sound, Levels, Advanced, Filters** has a switch, **Brighter Listen audio (emphasis)**, on by default, that adds the same treble lift an analog radio's Listen has. It changes only what you hear in the browser, never what goes on the air or to the network, and it is not shown for an analog radio, which does not need it.
 
 ![The Filters group in Settings, Sound, Levels, Advanced on a hat, with the Brighter Listen audio (emphasis) switch](images/manual/listen-emphasis.png)
 
