@@ -10,10 +10,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	ambeconfig "github.com/w1jar/nodespot/internal/ambeserver/config"
 	"github.com/w1jar/nodespot/internal/backup"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
@@ -52,7 +54,8 @@ func newBkNode(t *testing.T, nodeJSON string) *bkNode {
 	n.o = &Ops{Run: f, Now: func() time.Time { return time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC) },
 		NodeConfig: filepath.Join(dir, "node.json"), SA818State: filepath.Join(dir, "sa818.json"),
 		NodespotConf: filepath.Join(dir, "nodespot.conf"), NodeUser: "-",
-		OSRelease: filepath.Join(dir, "os-release"), SourceList: filepath.Join(dir, "nodespot.list")}
+		AmbeSettings: filepath.Join(dir, "ambe", "settings.json"),
+		OSRelease:    filepath.Join(dir, "os-release"), SourceList: filepath.Join(dir, "nodespot.list")}
 	n.put("os-release", "ID=debian\nVERSION_CODENAME=bookworm\nPRETTY_NAME=\"Debian GNU/Linux 12 (bookworm)\"\n")
 	if nodeJSON != "" {
 		n.put("node.json", nodeJSON)
@@ -580,6 +583,77 @@ func TestBackupRestoreMMDVMTransmitOff(t *testing.T) {
 		m.Duplex == nil || *m.Duplex || m.ResetGPIO == nil || *m.ResetGPIO != 20 || m.RXFreqHz != 441500000 ||
 		m.VoiceLevelDb == nil || *m.VoiceLevelDb != -12 {
 		t.Errorf("restored mmdvm %+v", m)
+	}
+}
+
+// The AMBE server's settings are in a backup only if node.json does not say the
+// same (versions before 1.9 refuse the file), and without them a restore makes
+// them out of node.json.
+func TestBackupAmbe(t *testing.T) {
+	const (
+		plain = `{"version":1,"station":{"callsign":"N0CALL"}}`
+		stick = `{"version":1,"station":{"callsign":"N0CALL","advanced":{"vocoder":"usb","ambeDevice":"/dev/ttyUSB3"}}}`
+	)
+	def := ambeconfig.Default()
+	shared := ambeconfig.Default()
+	shared.Share = true
+	fromStick, err := ambeconfig.FromNode([]byte(stick))
+	if err != nil || fromStick.Encoders[0].Device != "/dev/ttyUSB3" {
+		t.Fatalf("%+v %v", fromStick, err)
+	}
+	for _, c := range []struct {
+		name, node string
+		src        *ambeconfig.Settings // nil: from before 1.9
+		inArchive  bool
+		want       ambeconfig.Settings
+	}{
+		{"default", plain, &def, false, def},
+		{"shared", plain, &shared, true, shared},
+		{"stick taken over from node.json", stick, &fromStick, false, fromStick},
+		{"stick given up since", stick, &def, true, def},
+		{"from before 1.9", stick, nil, false, fromStick},
+	} {
+		put := func(n *bkNode, s ambeconfig.Settings) {
+			if err := os.MkdirAll(filepath.Dir(n.o.AmbeSettings), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Save(n.o.AmbeSettings); err != nil {
+				t.Fatal(err)
+			}
+		}
+		src, dst := newBkNode(t, c.node), newBkNode(t, "")
+		if c.src != nil {
+			put(src, *c.src)
+		}
+		old := ambeconfig.Default()
+		old.Idle = 77
+		put(dst, old)
+		dst.f.rules["systemctl try-restart"] = resp{}
+		hdr, files := src.create(BackupRequest{})
+		if (files[backup.PathAmbe] != nil) != c.inArchive || len(hdr.Skipped) != 0 {
+			t.Errorf("%s: archive %s, skipped %v", c.name, files[backup.PathAmbe], hdr.Skipped)
+		}
+		restore := func() {
+			t.Helper()
+			res, err := dst.o.BackupRestore(context.Background(), &RestoreRequest{}, bytes.NewReader(archive(t, hdr, files, "", 0)))
+			if err != nil || !res.OK {
+				t.Fatalf("%s: %+v %v", c.name, res, err)
+			}
+		}
+		restore()
+		if got, err := ambeconfig.Load(dst.o.AmbeSettings); err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: restored %+v %v", c.name, got, err)
+		}
+		restore() // the same settings: no restart
+		if n := dst.f.called("systemctl try-restart nodespot-ambe.service"); n != 1 {
+			t.Errorf("%s: %d restarts", c.name, n)
+		}
+	}
+	src := newBkNode(t, plain)
+	put := map[string][]byte{backup.PathAmbe: []byte(`{"idle":0}`)}
+	_, err = src.o.BackupRestore(context.Background(), &RestoreRequest{}, bytes.NewReader(archive(t, BackupHeader{}, put, "", 0)))
+	if err == nil || !strings.Contains(err.Error(), "AMBE server settings") {
+		t.Errorf("bad settings: %v", err)
 	}
 }
 

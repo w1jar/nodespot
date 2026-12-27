@@ -8,7 +8,7 @@ Lost password:        sudo passwd <user>
 Own account:          sudo nodespot admin create    (instead of Linux users; nodes set up before 1.8.10 have one)
 Own account password: sudo nodespot admin reset-password <user>
 Configuration:        /etc/nodespot/nodespot.conf       (then: sudo systemctl restart nodespot)
-Logs:                 journalctl -u nodespot -u nodespot-helper -u nodespot-node
+Logs:                 journalctl -u nodespot -u nodespot-helper -u nodespot-node -u nodespot-ambe
 
 Services
   nodespot.service         the web server, runs as user "nodespot" (hardened, no capabilities)
@@ -31,7 +31,22 @@ Services
                         /etc/nodespot/k4h818.json.
                         Logs: journalctl -u nodespot-node
 
+  nodespot-ambe.service    the AMBE server: the voice encoders for DMR, YSF, NXDN and
+                        D-Star, in software or on USB sticks, each on a UDP port
+                        (2460 and 2461 at first). The node uses them, and other
+                        computers if you let them (Settings, Radio, Interface).
+                        Runs as user "nodespot-ambe" in group "dialout". Settings:
+                        /var/lib/nodespot-ambe/settings.json. Each software encoder
+                        is a nodespot-ambe-vocoder@ service.
+                        Logs: journalctl -u nodespot-ambe
+                        A computer that is only an AMBE server, without a node, has
+                        the file /etc/nodespot/ambe-only:
+                        sudo /usr/libexec/nodespot/nodespot-helper ambe-only on (or off)
+
 Firewall
+  Other computers reach a shared AMBE server on its UDP ports; open them yourself
+  if a firewall runs (firewalld: sudo firewall-cmd --permanent
+  --add-port=2460-2461/udp && sudo firewall-cmd --reload).
   The web port is the one in "listen" in /etc/nodespot/nodespot.conf (default 8080).
   If firewalld is running, installing the package opens it: through the
   firewalld service "nodespot" for 8080, as a plain TCP port for any other port.

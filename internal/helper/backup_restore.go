@@ -3,11 +3,14 @@ package helper
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -31,7 +34,7 @@ func readRestoreSet(in io.Reader) (*restoreSet, error) {
 	rs := &restoreSet{files: map[string][]byte{}}
 	m, err := backup.Read(in, func(e backup.Entry, body io.Reader) error {
 		switch e.Path {
-		case backup.PathNodeConfig, backup.PathSA818, backup.PathNodespotConf:
+		case backup.PathNodeConfig, backup.PathSA818, backup.PathNodespotConf, backup.PathAmbe:
 		default:
 			return nil
 		}
@@ -168,6 +171,17 @@ func (o *Ops) BackupRestore(ctx context.Context, req *RestoreRequest, in io.Read
 			return RestoreResult{}, &backup.Error{Msg: err.Error()}
 		}
 	}
+	ambeData := rs.files[backup.PathAmbe]
+	if ambeData != nil {
+		if _, err := parseAmbe(ambeData); err != nil {
+			return RestoreResult{}, &backup.Error{Msg: err.Error()}
+		}
+	} else if nodeData != nil {
+		s := ambeFromNode([]nodePart{{backup.Entry{Path: backup.PathNodeConfig}, nodeData}})
+		if ambeData, err = json.MarshalIndent(s, "", "  "); err != nil {
+			return RestoreResult{}, err
+		}
+	}
 	conf := rs.files[backup.PathNodespotConf]
 	if conf != nil && (!utf8.Valid(conf) || bytes.IndexByte(conf, 0) >= 0) {
 		return RestoreResult{}, &backup.Error{Msg: "nodespot.conf in the backup is not a text file"}
@@ -214,6 +228,15 @@ func (o *Ops) BackupRestore(ctx context.Context, req *RestoreRequest, in io.Read
 			return res, nil
 		}
 	}
+	if ambeData != nil {
+		// Only while the service has its directory: without it (an install in
+		// progress) the service makes its settings from node.json itself.
+		if _, err := os.Stat(filepath.Dir(o.ambeSettings())); err == nil {
+			if !step("Restore AMBE server settings", o.restoreAmbe(ctx, ambeData), "") {
+				return res, nil
+			}
+		}
+	}
 	if conf != nil {
 		detail, err := o.restoreNodespotConf(conf, rs.m.Find(backup.PathNodespotConf))
 		if !step("Restore nodespot.conf", err, detail) {
@@ -231,6 +254,30 @@ func (o *Ops) BackupRestore(ctx context.Context, req *RestoreRequest, in io.Read
 	}
 	res.OK = true
 	return res, nil
+}
+
+// restoreAmbe writes the settings of the AMBE server and restarts it, if they
+// are not the ones it has.
+func (o *Ops) restoreAmbe(ctx context.Context, data []byte) error {
+	want, err := parseAmbe(data)
+	if err != nil {
+		return err
+	}
+	if b, _, err := readRegular(o.ambeSettings(), maxNodeFile); err == nil {
+		if s, err := parseAmbe(b); err == nil && reflect.DeepEqual(s, want) {
+			return nil
+		}
+	}
+	uid, gid := lookupIDs(ambeUnit, ambeUnit, "root") // the user has the unit's name
+	if err := writeFileAt(o.ambeSettings(), data, uid, gid, 0o644); err != nil {
+		return err
+	}
+	// try-restart: a service that the owner turned off stays off.
+	out, code, err := o.Run.Run(ctx, "systemctl", "try-restart", ambeUnit+".service")
+	if err == nil && code != 0 {
+		err = fmt.Errorf("systemctl try-restart failed: %s", LastLines(out, 3))
+	}
+	return err
 }
 
 // restoreNodespotConf writes the backup's nodespot.conf but keeps this node's web

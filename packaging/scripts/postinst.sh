@@ -7,6 +7,8 @@ FW_MARKER="$DATADIR/.firewalld-rule-added"
 FW_SUM="$DATADIR/.firewalld-service-sum"
 FW_SERVICE_FILE=/usr/lib/firewalld/services/nodespot.xml
 NODE_MARKER="$DATADIR/.node-enabled"
+AMBE_MARKER="$DATADIR/.ambe-enabled"
+SYSTEMD_DIR=/etc/systemd/system
 
 # Timing notes (Raspberry Pi 3): every firewall-cmd call starts Python
 # (~1 s), a firewalld reload takes several seconds, runuser/su start a PAM
@@ -95,6 +97,39 @@ configure_node_user() {
 	fi
 }
 
+# The AMBE server's own user: it opens the sticks (group dialout), and
+# /var/lib/nodespot-ambe is its. The panel's user joins its group to reach the
+# control socket (/run/nodespot-ambe/control.sock).
+configure_ambe_user() {
+	if ! getent passwd nodespot-ambe >/dev/null 2>&1; then
+		if getent group nodespot-ambe >/dev/null 2>&1; then
+			adduser --system --ingroup nodespot-ambe --home /nonexistent --no-create-home \
+				--gecos "nodespot AMBE server" --shell /usr/sbin/nologin nodespot-ambe
+		else
+			adduser --system --group --home /nonexistent --no-create-home \
+				--gecos "nodespot AMBE server" --shell /usr/sbin/nologin nodespot-ambe
+		fi
+	fi
+	if ! id -nG nodespot | tr ' ' '\n' | grep -qx nodespot-ambe; then
+		adduser nodespot nodespot-ambe >/dev/null
+	fi
+}
+
+# Before 1.9 the software vocoder was md380-emu's own service and, for the
+# second timeslot, a unit that the helper wrote. The AMBE server runs its own
+# now. md380-emu's service is turned off only if nodespot set it up, which its
+# drop-in tells (internal/helper/vocoder.go).
+stop_old_vocoders() {
+	if [ -e "$SYSTEMD_DIR/nodespot-vocoder2.service" ]; then
+		systemctl stop nodespot-vocoder2.service >/dev/null 2>&1 || true
+		rm -f "$SYSTEMD_DIR/nodespot-vocoder2.service" /run/nodespot/vocoder2
+		systemctl daemon-reload || true
+	fi
+	if [ -e "$SYSTEMD_DIR/md380-emu.service.d/nodespot.conf" ]; then
+		systemctl disable --now md380-emu.service >/dev/null 2>&1 || true
+	fi
+}
+
 # Everything the restart of nodespot.service depends on. daemon-reload is fast
 # and needed in case unit files changed.
 prepare_services() {
@@ -116,6 +151,18 @@ prepare_services() {
 	# old engine if it is still running from before the upgrade.
 	if systemctl is-active nodespot-dv.service >/dev/null 2>&1 || systemctl is-enabled nodespot-dv.service >/dev/null 2>&1; then
 		systemctl disable --now nodespot-dv.service >/dev/null 2>&1 || true
+	fi
+	# The AMBE server comes before the node, which uses it, and like it is
+	# enabled once. The first time the node may have the stick open that the
+	# server takes over, so it stops for that.
+	if [ ! -e "$AMBE_MARKER" ]; then
+		systemctl stop nodespot-node.service >/dev/null 2>&1 || true
+		stop_old_vocoders
+		systemctl enable nodespot-ambe.service >/dev/null 2>&1 || true
+		touch "$AMBE_MARKER" 2>/dev/null || true
+	fi
+	if systemctl is-enabled nodespot-ambe.service >/dev/null 2>&1; then
+		systemctl restart nodespot-ambe.service >/dev/null 2>&1 || echo "nodespot: warning: could not start nodespot-ambe.service (see: journalctl -u nodespot-ambe)"
 	fi
 	# The native node is enabled once (first install, or the upgrade that
 	# brings it), so an admin who disabled it keeps it off; an enabled node
@@ -260,6 +307,7 @@ configure)
 	[ -n "$2" ] || FIRST_INSTALL=1
 	configure_user
 	configure_node_user
+	configure_ambe_user
 	prepare_services
 	configure_firewalld
 	configure_firewalld_https

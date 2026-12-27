@@ -1,0 +1,11 @@
+[Unit]
+Description=Software vocoders of the nodespot AMBE server
+PartOf=nodespot-ambe.service
+
+[Socket]
+ListenStream=/run/nodespot-ambe-vocoder.sock
+SocketGroup=nodespot-ambe
+SocketMode=0660
+Accept=yes
+MaxConnections=32
+RemoveOnStop=yes

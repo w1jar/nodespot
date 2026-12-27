@@ -46,6 +46,10 @@ type Deps struct {
 	// SysHost is the helper behind the System tab: hostname and time, logs
 	// and services, network status (nil: 503 system_unavailable).
 	SysHost SystemHost
+	// Ambe is this machine's AMBE server (nil: 503 ambe_unavailable), and
+	// AmbeOnlyFile the mark of a machine without a node ("": the real one).
+	Ambe         Ambe
+	AmbeOnlyFile string
 	// ImageSetup and the two directories of the first run belong to an install
 	// made from an SD card image (docs/IMAGE.md); FirstRunDir "" turns it off.
 	ImageSetup                  ImageSetup

@@ -38,6 +38,7 @@ type Ops struct {
 	// tests.
 	NodeConfig   string // default node.DefaultConfigPath
 	SA818State   string // default sa818.DefaultStatePath
+	AmbeSettings string // default config.DefaultPath (internal/ambeserver/config)
 	NodeUser     string // owner of the restored node files (default DefaultNodeUser)
 	NodespotConf string // default DefaultNodespotConf (restored; read for the web port)
 	ResolvConf   string // default DefaultResolvConf (net-status)

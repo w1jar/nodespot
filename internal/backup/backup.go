@@ -58,10 +58,14 @@ const (
 	PathNodespotConf = "nodespot/nodespot.conf"
 	PathNodeConfig   = "node/node.json"
 	PathSA818        = "node/sa818.json"
+	// PathAmbe is the settings of the AMBE server. An archive has them only if
+	// they are not what node.json makes them, because versions before 1.9
+	// refuse an archive with a path that they do not know.
+	PathAmbe = "node/ambe.json"
 )
 
 // Paths lists every valid archive path.
-var Paths = []string{PathNodespotDB, PathQSODB, PathNodespotConf, PathNodeConfig, PathSA818}
+var Paths = []string{PathNodespotDB, PathQSODB, PathNodespotConf, PathNodeConfig, PathSA818, PathAmbe}
 
 // Entry is one file of the archive.
 type Entry struct {

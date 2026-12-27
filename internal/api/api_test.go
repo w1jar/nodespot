@@ -125,6 +125,10 @@ type opts struct {
 	modem node.Modem
 	rf    node.RFLink
 	ambe  vocoder.AMBE
+	// ambeSrv is the AMBE server (nil: none); ambeOnly the mark of a machine
+	// without a node.
+	ambeSrv  api.Ambe
+	ambeOnly string
 	// state gives the node a state directory (call recordings).
 	state string
 	// display gives the node a display.
@@ -272,6 +276,10 @@ func newEnv(t *testing.T, o opts) *env {
 		AllowedOrigins: origins, Logger: quiet,
 		Log: o.log, PlatformPaths: &diag.PlatformPaths{DeviceModel: "/nonexistent"},
 		Power: o.power, SysHost: o.sysHost, HostLists: o.hostlists, HTTPS: o.https, FavoritesFile: o.favorites,
+		Ambe: o.ambeSrv, AmbeOnlyFile: filepath.Join(dir, "ambe-only"),
+	}
+	if o.ambeOnly != "" {
+		deps.AmbeOnlyFile = o.ambeOnly
 	}
 	if o.radioid != nil {
 		deps.RadioID = o.radioid

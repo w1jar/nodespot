@@ -89,6 +89,16 @@ purge)
 	rm -rf "$ROOT/run/nodespot-node"
 	# The level review's call recordings (other stations' voices).
 	rm -rf "$ROOT/var/lib/nodespot-node"
+	# The AMBE server: its settings, its user, and the mark of a machine that
+	# is only that.
+	rm -f "$ROOT/etc/nodespot/ambe-only"
+	rm -rf "$ROOT/var/lib/nodespot-ambe" "$ROOT/run/nodespot-ambe"
+	if getent passwd nodespot-ambe >/dev/null 2>&1; then
+		deluser --system nodespot-ambe >/dev/null 2>&1 || true
+	fi
+	if getent group nodespot-ambe >/dev/null 2>&1; then
+		delgroup --system nodespot-ambe >/dev/null 2>&1 || true
+	fi
 	rmdir "$ROOT/etc/nodespot" 2>/dev/null || true
 	if getent passwd nodespot-node >/dev/null 2>&1; then
 		deluser --system nodespot-node >/dev/null 2>&1 || true

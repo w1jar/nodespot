@@ -37,6 +37,10 @@ contents:
     dst: /usr/libexec/nodespot/nodespot-node
     file_info:
       mode: 0755
+  - src: "@BUILD_DIR@/nodespot-ambe"
+    dst: /usr/libexec/nodespot/nodespot-ambe
+    file_info:
+      mode: 0755
   - src: packaging/nodespot.conf
     dst: /etc/nodespot/nodespot.conf
     type: config|noreplace
@@ -56,6 +60,18 @@ contents:
       mode: 0644
   - src: packaging/systemd/nodespot-node.service
     dst: /lib/systemd/system/nodespot-node.service
+    file_info:
+      mode: 0644
+  - src: packaging/systemd/nodespot-ambe.service
+    dst: /lib/systemd/system/nodespot-ambe.service
+    file_info:
+      mode: 0644
+  - src: packaging/systemd/nodespot-ambe-vocoder.socket
+    dst: /lib/systemd/system/nodespot-ambe-vocoder.socket
+    file_info:
+      mode: 0644
+  - src: packaging/systemd/nodespot-ambe-vocoder@.service
+    dst: /lib/systemd/system/nodespot-ambe-vocoder@.service
     file_info:
       mode: 0644
   - src: packaging/systemd/nodespot-firstrun.service

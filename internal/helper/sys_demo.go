@@ -106,6 +106,7 @@ func (d *DemoSystem) Services(context.Context) (ServicesResult, error) {
 	}
 	return ServicesResult{Available: true, Services: []ServiceState{
 		mk("nodespot-node.service", "nodespot native node (one radio, one network mode)", "enabled"),
+		mk("nodespot-ambe.service", "nodespot AMBE server", "enabled"),
 		mk("nodespot.service", "nodespot web control panel", "enabled"),
 		{Unit: "nodespot-helper.service", Desc: "nodespot privileged helper", Active: "inactive", Sub: "dead", Enabled: "static"},
 		mk("NetworkManager.service", "Network Manager", "enabled"),

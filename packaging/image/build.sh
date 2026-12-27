@@ -132,10 +132,10 @@ VERSION=$(in_image chroot "$ROOT" dpkg-query -W -f '${Version}' nodespot)
 
 # The package only enables its units while systemd runs, and not on a later
 # upgrade either.
-UNITS="nodespot.service nodespot-helper.socket nodespot-node.service nodespot-wifi-watchdog.timer nodespot-firstrun.service"
+UNITS="nodespot.service nodespot-helper.socket nodespot-node.service nodespot-ambe.service nodespot-wifi-watchdog.timer nodespot-firstrun.service"
 # shellcheck disable=SC2086
 in_image chroot "$ROOT" systemctl enable $UNITS
-touch "$ROOT/var/lib/nodespot/.node-enabled"
+touch "$ROOT/var/lib/nodespot/.node-enabled" "$ROOT/var/lib/nodespot/.ambe-enabled"
 
 # The image is for nodespot alone, so the web page is on port 80, and with it
 # HTTPS on 443. The same three things as install.sh with NODESPOT_PORT=80 (its

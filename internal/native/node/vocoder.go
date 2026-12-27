@@ -94,41 +94,50 @@ func (a *Advanced) checkVocoder() []error {
 	return []error{fmt.Errorf("AMBE vocoder: unknown kind %q", a.Vocoder)}
 }
 
-// SerialUse is a serial port the node uses, and what for.
-type SerialUse struct {
-	Path string `json:"path"`
-	What string `json:"what"`
-}
+// SerialPort is a serial port the node uses, and what for.
+type SerialPort struct{ Path, What string }
 
 // SerialUses is the serial ports the node uses with these settings. An AMBE
 // stick on one of them would get the radio's data, and the radio the stick's.
-func (st Station) SerialUses() []SerialUse {
+func (st Station) SerialUses() []SerialPort {
 	r := st.Radio
 	preset := radio.Canonical(radio.Preset(r.Preset))
-	var uses []SerialUse
+	var uses []SerialPort
 	if preset == radio.PresetMMDVM {
-		uses = append(uses, SerialUse{r.MMDVM.Resolved().Device, "the MMDVM modem"})
+		uses = append(uses, SerialPort{r.MMDVM.Resolved().Device, "the MMDVM modem"})
 	}
 	if (preset == "" || radio.IsSA818Board(preset)) && strings.HasPrefix(r.SA818Port, "/dev/") {
-		uses = append(uses, SerialUse{r.SA818Port, "the SA818"})
+		uses = append(uses, SerialPort{r.SA818Port, "the SA818"})
 	}
 	if radio.IsK4H818Board(preset) && r.K4H818 != nil && strings.HasPrefix(r.K4H818.Port, "/dev/") {
-		uses = append(uses, SerialUse{r.K4H818.Port, "the K4H818"})
+		uses = append(uses, SerialPort{r.K4H818.Port, "the K4H818"})
 	}
 	if d := st.Display; d != nil && d.Enabled && d.Type == display.TypeNextion && d.Nextion != nil && strings.HasPrefix(d.Nextion.Port, "/dev/") {
-		uses = append(uses, SerialUse{d.Nextion.Port, "the Nextion screen"})
+		uses = append(uses, SerialPort{d.Nextion.Port, "the Nextion screen"})
 	}
 	return uses
+}
+
+// SerialUse is what the node uses the serial port at path for, "" if it does
+// not. Two paths can be the same port (/dev/serial/by-id).
+func (st Station) SerialUse(path string) string {
+	for _, u := range st.SerialUses() {
+		if sameSerial(path, u.Path) {
+			return u.What
+		}
+	}
+	return ""
 }
 
 // checkSticks refuses a station that would put the radio or the screen on
 // the serial port of a stick of this machine's AMBE server.
 func (e *Engine) checkSticks(st Station) error {
 	for _, enc := range e.localAMBE().Encoders {
-		for _, u := range st.SerialUses() {
-			if enc.Type == ambecfg.Stick && enc.Device != devices.Auto && sameSerial(enc.Device, u.Path) {
-				return fmt.Errorf("%s is the port of the AMBE stick %q; %s needs another one", u.Path, enc.Name, u.What)
-			}
+		if enc.Type != ambecfg.Stick || enc.Device == devices.Auto {
+			continue
+		}
+		if what := st.SerialUse(enc.Device); what != "" {
+			return fmt.Errorf("%s is the port of the AMBE stick %q; %s needs another one", enc.Device, enc.Name, what)
 		}
 	}
 	return nil

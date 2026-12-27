@@ -101,6 +101,9 @@ type NodeJSON struct {
 	Error   string `json:"error,omitempty"`
 	// SetupNeeded is true until the station has a callsign.
 	SetupNeeded bool `json:"setupNeeded"`
+	// AmbeOnly is set on a machine that is only an AMBE server: the node is
+	// turned off.
+	AmbeOnly bool `json:"ambeOnly,omitempty"`
 }
 
 // nodeWatch is the node's status as last reported, kept fresh from its
