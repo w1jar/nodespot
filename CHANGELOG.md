@@ -8,9 +8,11 @@ Release notes are taken from the section of the tag being released
 ### Added
 
 - Now Calling map: a push-to-talk button, shown when push-to-talk is on in Settings
+- Hold to Talk and SPACE always holds: how you press push-to-talk in the browser, set once for all your browsers
 
 ### Changed
 
+- Push-to-talk in the browser: one click starts and the next one stops, as on a phone, unless you turn on Hold to Talk
 - K4H818 on the SHARI RevK PiX (USB) is no longer marked untested; the PiHat still is
 
 ### Fixed

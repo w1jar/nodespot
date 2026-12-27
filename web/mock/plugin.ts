@@ -327,7 +327,8 @@ let hiddenModes: string[] = (process.env.MOCK_HIDDEN ?? '').split(',').map((x) =
 let modeOrder: string[] = [];
 // The mode row (an app setting): null is a node from before 1.5.0 (every mode that is not hidden shows). MOCK_EMPTY=1 is a new node with no modes added.
 let addedModes: string[] | null = process.env.MOCK_EMPTY === '1' ? [] : null;
-const settingsJSON = () => ({ hiddenModes, modeOrder, addedModes });
+const talkKeys = { holdToTalk: false, spaceHolds: true };
+const settingsJSON = () => ({ hiddenModes, modeOrder, addedModes, ...talkKeys });
 interface HeardRow { mode: string; callsign: string; name: string; place: string; id?: number; target: string; start: number; end?: number; via?: string; ber?: number; loss?: number }
 const heard: HeardRow[] = CALLERS.slice(0, 6).map((c, i) => ({ mode: c.mode, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target: c.target, start: Date.now() - (i + 1) * 420e3, end: Date.now() - (i + 1) * 420e3 + (4 + i) * 1000 }));
 // One finished RF call on the hat, with its received quality (made-up ID).
@@ -1164,6 +1165,11 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           const list = [...new Set((body.addedModes as unknown[]).map((x) => String(x).toLowerCase()))];
           if (list.some((x) => !/^[a-z0-9]{1,32}$/.test(x)) || list.length > 64) return err(res, 400, 'addedModes: bad mode name', 'bad_request');
           addedModes = list; broadcast('settings', () => settingsJSON());
+          return json(res, 200, settingsJSON());
+        }
+        if (p === '/settings/talk-keys' && m === 'PUT') {
+          for (const k of ['holdToTalk', 'spaceHolds'] as const) if (typeof body[k] === 'boolean') talkKeys[k] = body[k];
+          broadcast('settings', () => settingsJSON());
           return json(res, 200, settingsJSON());
         }
         if (p === '/settings/mode-order' && m === 'PUT') {

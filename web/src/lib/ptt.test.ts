@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, escStopsListen, spaceIgnored, spaceTarget, talkFace, unkeyMsg } from './ptt.ts';
+import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, escStopsListen, spaceAct, spaceIgnored, spaceTarget, talkFace, talkKeys, unkeyMsg } from './ptt.ts';
 
 const sine = (hz: number, rate: number, secs: number) => Float32Array.from({ length: Math.round(rate * secs) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
 const rms = (a: Float32Array, skip = 200) => { let s = 0; for (let i = skip; i < a.length - skip; i++) s += a[i] * a[i]; return Math.sqrt(s / (a.length - 2 * skip)); };
@@ -191,4 +191,25 @@ test('the map talk button: arming comes first, whatever armed the Dashboard', ()
   assert.equal(face({ server: { ptt: 'denied', slot: 0, why: 'target' } }).face, 'refused');
   assert.equal(face({ server: { ptt: 'timeout', slot: 0 } }).face, 'refused');
   assert.equal(face({ micDenied: true }).face, 'refused');
+});
+
+test('Hold to Talk and SPACE always holds', () => {
+  assert.deepEqual(talkKeys({}), { button: false, space: true });
+  assert.deepEqual(talkKeys({ holdToTalk: false, spaceHolds: false }), { button: false, space: false });
+  assert.deepEqual(talkKeys({ holdToTalk: true, spaceHolds: false }), { button: true, space: true });
+});
+
+test('Space: held, or one press to start and one to stop', () => {
+  const down = { up: false, repeat: false }, again = { up: false, repeat: true }, up = { up: true, repeat: false };
+  for (const hold of [true, false]) {
+    assert.equal(spaceAct(down, { hold, on: false, down: false }), 'start');
+    assert.equal(spaceAct(again, { hold, on: true, down: hold }), '');
+  }
+  assert.equal(spaceAct(up, { hold: true, on: true, down: true }), 'stop');
+  assert.equal(spaceAct(up, { hold: false, on: true, down: false }), '');
+  assert.equal(spaceAct(down, { hold: false, on: true, down: false }), 'stop');
+  // Started by a click: Space takes it over, and letting go of Space stops it.
+  assert.equal(spaceAct(down, { hold: true, on: true, down: false }), 'take');
+  // The switch changed while Space was held: letting go still stops.
+  assert.equal(spaceAct(up, { hold: false, on: true, down: true }), 'stop');
 });

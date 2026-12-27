@@ -5,8 +5,8 @@
   import { onDestroy } from 'svelte';
   import { releaseAfterPointer } from '../lib/focusmode';
   import { auto, listen, setArmPtt, setAuto } from '../lib/listen.svelte';
-  import { ARM_GUARD_MS, countdown, keyIgnored, talkFace } from '../lib/ptt';
-  import { loadHttps, mic, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
+  import { ARM_GUARD_MS, countdown, keyIgnored, spaceAct, talkFace } from '../lib/ptt';
+  import { holds, loadHttps, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
   import { app } from '../lib/store.svelte';
   import { busyOf, type Model } from '../lib/tiles';
   import Mic from '@lucide/svelte/icons/mic';
@@ -21,15 +21,14 @@
   const pa = $derived(stateFor(slot, tile ? busyOf(tile, app.node?.callsign) : null, app.pttOn));
   const held = $derived(ptt.slot >= 0);
   const f = $derived(talkFace(pa, { listenOn: listen.status !== 'off', tile: !!tile, armed }));
-  // Touch is tap to start, tap to stop, unless "Hold to talk on touch screens" is on; a mouse holds.
+  // One press starts and the next stops, or with Hold to Talk on the button is held (holds).
   const coarse = matchMedia('(pointer: coarse)').matches;
-  const isToggle = (e: PointerEvent): boolean => !mic.touchHold && (coarse || e.pointerType === 'touch');
-  const verb = $derived(coarse && !mic.touchHold ? 'Tap' : 'Hold');
+  const hold = $derived(holds().button), verb = $derived(hold ? 'Hold' : coarse ? 'Tap' : 'Click');
   const left = $derived(ptt.left !== null ? countdown(ptt.left) : '');
   /** The button's text, and a shorter one for a phone on its side. */
   const text = $derived.by((): [string, string] => {
     switch (f.face) {
-      case 'tx': return bar ? [`Transmitting · ${verb === 'Tap' ? 'tap' : 'release'} to stop${left && ` · ${left}`}`, ''] : [left ? `Talking · ${left}` : 'Talking', left || 'On air'];
+      case 'tx': return bar ? [`Transmitting · ${hold ? 'release' : verb.toLowerCase()} to stop${left && ` · ${left}`}`, ''] : [left ? `Talking · ${left}` : 'Talking', left || 'On air'];
       case 'ready': return [`${verb} to talk`, 'Talk'];
       case 'arm': return ['Arm PTT', 'Arm'];
       case 'busy': return ['Busy', 'Busy'];
@@ -37,7 +36,7 @@
       default: return [bar ? f.why ?? 'PTT' : 'PTT', 'PTT'];
     }
   });
-  const label = $derived(f.face === 'tx' ? 'Stop transmitting' : f.face === 'ready' ? `Push to talk: ${verb.toLowerCase()} to talk${coarse ? '' : ', or hold Space'}` : f.face === 'arm' ? 'Arm PTT: the first press only arms push-to-talk, nothing is sent' : `Push to talk: ${f.why ?? ''}`);
+  const label = $derived(f.face === 'tx' ? 'Stop transmitting' : f.face === 'ready' ? `Push to talk: ${verb.toLowerCase()} to talk${hold ? '' : `, ${verb.toLowerCase()} again to stop`}${coarse ? '' : `, or ${holds().space ? 'hold' : 'press'} Space`}` : f.face === 'arm' ? 'Arm PTT: the first press only arms push-to-talk, nothing is sent' : `Push to talk: ${f.why ?? ''}`);
 
   // The note says why it cannot talk: on a press, and by itself while a key that was refused is still held.
   let asked = $state(false);
@@ -50,11 +49,13 @@
   function down(e: PointerEvent & { currentTarget: HTMLElement }) {
     if (e.button !== 0 || (!held && f.face !== 'ready')) return;
     e.preventDefault();
-    if (isToggle(e)) { toggle(); return; }
+    if (!hold) { toggle(); return; }
+    pressed = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     start();
   }
-  const up = (e: PointerEvent) => { if (!isToggle(e)) pttUp(); };
+  let pressed = false; // the button is held down: letting go of it stops, also when the switch changes meanwhile
+  const up = () => { if (pressed) { pressed = false; pttUp(); } };
   function click(e: MouseEvent) {
     if (f.face === 'arm' && !held) { setAuto(true); setArmPtt(true); armedAt = performance.now(); releaseAfterPointer(e); }
     else if (f.why) asked = !asked;
@@ -66,9 +67,12 @@
     if (isUp && spaceDown) { e.preventDefault(); spaceDown = false; pttUp(); return; } // always let go, whatever has the focus now
     if (!armed || !tile || keyIgnored(e.target as HTMLElement | null, !!document.querySelector('dialog[open]'), e)) return;
     e.preventDefault(); // no click on a focused button
-    if (isUp || e.repeat || spaceDown || held) return;
+    const spaceHold = holds().space, act = spaceAct({ up: isUp, repeat: e.repeat }, { hold: spaceHold, on: held, down: spaceDown });
+    if (act === 'stop') pttUp();
+    if (act === 'take') spaceDown = true;
+    if (act !== 'start') return;
     start();
-    spaceDown = ptt.slot >= 0;
+    spaceDown = spaceHold && ptt.slot >= 0;
   }
   function enter(e: KeyboardEvent) {
     if (e.key !== 'Enter' || (!held && f.face !== 'ready')) return;

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/w1jar/nodespot/internal/store"
@@ -14,6 +15,8 @@ const (
 	settingModeOrder   = "modes.order"   // a JSON array of mode names, in the order the user wants them
 	settingAddedModes  = "modes.added"   // a JSON array of mode names: the modes in the Dashboard's mode row; unset on a node from before 1.5.0
 	settingStaticOrder = "statics.order" // a JSON object: mode name to the user's order of its talkgroups in Tune (statics and favorite talkgroups)
+	settingPTTHold     = "ptt.hold"      // "true": the browser's talk button is held; unset: one press starts, the next stops
+	settingPTTSpace    = "ptt.space"     // "false": Space works as the button does; unset: Space is always held
 )
 
 // maxStaticOrder bounds one mode's static-order list, and maxStaticModes the
@@ -54,12 +57,19 @@ type SettingsJSON struct {
 	// static nor a favorite any more is skipped by clients. The network's
 	// own profile is not touched.
 	StaticOrder map[string][]uint32 `json:"staticOrder"`
+	// HoldToTalk is how the push-to-talk button in the browser works: true
+	// talks while it is held, false (the default) starts with one press and
+	// stops with the next.
+	HoldToTalk bool `json:"holdToTalk"`
+	// SpaceHolds makes the Space bar talk only while it is held, whatever
+	// HoldToTalk says (the default). False: Space works as the button does.
+	SpaceHolds bool `json:"spaceHolds"`
 }
 
 // settings reads the global settings; unset or unreadable values fall back
 // to their defaults.
 func (s *Server) settings() SettingsJSON {
-	out := SettingsJSON{HiddenModes: []string{}, ModeOrder: []string{}, StaticOrder: map[string][]uint32{}}
+	out := SettingsJSON{HiddenModes: []string{}, ModeOrder: []string{}, StaticOrder: map[string][]uint32{}, SpaceHolds: true}
 	if s.d.Store == nil {
 		return out
 	}
@@ -97,7 +107,47 @@ func (s *Server) settings() SettingsJSON {
 			}
 		}
 	}
+	if v, err := s.d.Store.GetSetting(settingPTTHold); err == nil {
+		out.HoldToTalk = v == "true"
+	}
+	if v, err := s.d.Store.GetSetting(settingPTTSpace); err == nil {
+		out.SpaceHolds = v != "false"
+	}
 	return out
+}
+
+// handleTalkKeysPut changes how the browser's push-to-talk button and the
+// Space bar work, for every browser; a setting left out is not changed.
+func (s *Server) handleTalkKeysPut(w http.ResponseWriter, r *http.Request, u store.User) {
+	var in struct {
+		HoldToTalk *bool `json:"holdToTalk"`
+		SpaceHolds *bool `json:"spaceHolds"`
+	}
+	if !decode(w, r, &in, false) {
+		return
+	}
+	if in.HoldToTalk == nil && in.SpaceHolds == nil {
+		writeErr(w, 400, "bad_request", "holdToTalk or spaceHolds (true or false) is required")
+		return
+	}
+	changed := map[string]any{}
+	for _, c := range []struct {
+		key, name string
+		v         *bool
+	}{{settingPTTHold, "holdToTalk", in.HoldToTalk}, {settingPTTSpace, "spaceHolds", in.SpaceHolds}} {
+		if c.v == nil {
+			continue
+		}
+		if err := s.d.Store.SetSetting(c.key, strconv.FormatBool(*c.v)); err != nil {
+			s.internal(w, err)
+			return
+		}
+		changed[c.name] = *c.v
+	}
+	s.audit(u, "ptt.keys", changed)
+	out := s.settings()
+	s.hub.broadcast(sseMsg{all: frame("settings", out)})
+	writeJSON(w, 200, out)
 }
 
 // cleanStaticOrder cleans a user's talkgroup order (statics and favorite

@@ -5,7 +5,8 @@ import { api } from './api';
 import { decay } from './listen';
 import { auto, hooks, listen, pttArmed, sendBinary } from './listen.svelte';
 import { applyMicGain, checkBlocked, CHECK_SECONDS, clampGain, clipped, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
-import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
+import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, talkKeys, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
+import { settings } from './settings.svelte';
 import type { HttpsStatus } from './svcweb';
 import { toast } from './toast.svelte';
 // no-inline: a data: URL would be blocked by the page's Content-Security-Policy.
@@ -34,7 +35,8 @@ export const ptt = $state({
 /** The browser's own mic settings (localStorage, per device): auto-gain on or off, and the gain in dB applied to the samples. */
 export const mic = $state(loadMicPrefs());
 export function setAutoGain(on: boolean): void { mic.autoGain = on; saveMicPrefs(mic); if (ptt.slot < 0 && !check.running) releaseMic(); } // the warm stream is reopened with it on the next press
-export function setTouchHold(on: boolean): void { mic.touchHold = on; saveMicPrefs(mic); } // touch screens: hold the button to talk instead of tap/tap
+/** How the button and Space are pressed, for every browser of this node. */
+export const holds = () => talkKeys(settings);
 export function setMicGain(db: number): void { mic.gainDb = clampGain(db); saveMicPrefs(mic); }
 
 /** The mic check: the mic is opened locally and nothing is sent. */

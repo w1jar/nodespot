@@ -167,6 +167,19 @@ export function micLevel(pcm: Float32Array): number {
   return Math.min(1, Math.max(0, (db + 50) / 40));
 }
 
+/** How the talk button and Space are pressed (Settings.holdToTalk, spaceHolds): true is held down, false is one press to start and the next to stop. Unset: the button is pressed, Space is held. */
+export function talkKeys(s: { holdToTalk?: boolean; spaceHolds?: boolean }): { button: boolean; space: boolean } {
+  const button = s.holdToTalk === true;
+  return { button, space: button || s.spaceHolds !== false };
+}
+/** What Space does on a key event. `on`: this page holds the key; `down`: Space started or took it over and lets go of it. */
+export function spaceAct(e: { up: boolean; repeat: boolean }, i: { hold: boolean; on: boolean; down: boolean }): 'start' | 'stop' | 'take' | '' {
+  if (e.up) return i.down ? 'stop' : '';
+  if (e.repeat || i.down) return '';
+  if (!i.on) return 'start';
+  return i.hold ? 'take' : 'stop'; // on the air by a click: Space held takes it over, so letting go stops it
+}
+
 export interface KeyTarget { tagName?: string; isContentEditable?: boolean }
 /** Whether a shortcut key (Space, 1, 2) belongs to something else: typing in a field, a dialog open, or a modifier held. A focused button does not count (Space is taken from it). */
 export function keyIgnored(t: KeyTarget | null | undefined, dialogOpen: boolean, e: { repeat?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }): boolean {
