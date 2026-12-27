@@ -42,7 +42,7 @@
     st.radio.sa818Port = otherPort ? (showOther ? st.radio.sa818Port : '') : v;
   }
   const onUART = $derived(isSA818 && (name === 'shari-pihat' || (usesUART(portChoice) && !(portChoice === 'auto' && info.serialBridge))));
-  // The K4H818 boards: the module's serial port and how it is reset into setup mode (untested on hardware).
+  // The K4H818 boards: the module's serial port and how it is reset into setup mode.
   const k4h = $derived(hasK4H818(iface));
   const k4Port = $derived(iface?.k4h818Port || 'auto');
   const k4Custom = $derived(SA818_PORTS.some((p) => p.value === k4Port) ? '' : k4Port);

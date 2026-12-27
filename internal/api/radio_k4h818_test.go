@@ -52,7 +52,7 @@ func TestK4H818Routes(t *testing.T) {
 	e := k4h818Env(t, f)
 
 	var got api.K4H818JSON
-	if c := e.do("admin", "GET", "/api/radio/k4h818", nil, &got); c != 200 || !got.Available || !got.Untested || got.Port != "usb" || got.Reset != "dtr" || got.Programmed != nil {
+	if c := e.do("admin", "GET", "/api/radio/k4h818", nil, &got); c != 200 || !got.Available || got.Untested || got.Port != "usb" || got.Reset != "dtr" || got.Programmed != nil {
 		t.Fatalf("%d %+v", c, got)
 	}
 	// Program writes the saved settings; the state then shows them.

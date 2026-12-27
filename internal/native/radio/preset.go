@@ -41,8 +41,8 @@ const (
 	PresetMMDVM Preset = "mmdvm"
 	// PresetK4H818USB is the SHARI RevK PiX: the SHARI USB with a Kits 4
 	// Hams K4H818 module in place of the SA818, programmed over the USB
-	// serial adapter and reset by its DTR line. Experimental, untested on
-	// hardware.
+	// serial adapter and reset by its DTR line.
+	// Experimental.
 	PresetK4H818USB Preset = "k4h818-usb"
 	// PresetK4H818PiHat is the SHARI RevK PiHat: a K4H818 on the Pi's own
 	// UART, reset by GPIO 19. Untested on hardware.
@@ -129,7 +129,7 @@ type Interface struct {
 	// when one is plugged in, else the UART) or a /dev path. Empty means usb.
 	SA818Port string `json:"sa818Port,omitempty"`
 	// K4H818 is true when the interface has a K4H818 module the node
-	// programs (untested on hardware). K4H818Port is its serial port, the
+	// programs. K4H818Port is its serial port, the
 	// same choices as SA818Port, and K4H818Reset how the node resets it:
 	// "dtr" (the USB adapter), "gpio19" (the PiHat) or "auto" (dtr on a USB
 	// port, gpio19 on the Pi's UART).
@@ -182,6 +182,11 @@ func k4h818Defaults(p Preset, port, reset string) Interface {
 	return in
 }
 
+// K4H818Untested reports whether in is a K4H818 board nobody has tried: the
+// PiHat, which resets the module by GPIO 19 and talks to it over the Pi's own
+// UART. The USB board (SHARI RevK PiX) works (docs/K4H818.md).
+func (in Interface) K4H818Untested() bool { return in.Preset == PresetK4H818PiHat }
+
 // shariLED is the SHARI boards' yellow COS LED: the sound chip's GPIO4.
 const shariLED = 4
 
@@ -218,8 +223,8 @@ var presets = []PresetInfo{
 		Name:  PresetK4H818USB,
 		Title: "USB (SHARI RevK PiX)",
 		Group: K4H818Group,
-		Description: "Experimental, untested on hardware. The SHARI RevK PiX USB boards (RevK Pi4, RevK Pi3/5) with a Kits 4 Hams K4H818 radio module instead of the SA818. The module is programmed over the board's USB serial adapter and reset by its DTR line. " +
-			"PTT on GPIO3, carrier (COS) from GPIO2 (volume down), read the same way as on the SHARI boards; the polarity is assumed, so tick Invert COS if the carrier is read the wrong way round. The module's tone detect is on GPIO1 (volume up) and is not read by default.",
+		Description: "Experimental. The SHARI RevK PiX USB boards (RevK Pi4, RevK Pi3/5) with a Kits 4 Hams K4H818 radio module instead of the SA818. The module is programmed over the board's USB serial adapter and reset by its DTR line. " +
+			"PTT on GPIO3, carrier (COS) from GPIO2 (volume down), read the same way as on the SHARI boards. The module's tone detect is on GPIO1 (volume up) and is not read by default.",
 		Defaults: k4h818Defaults(PresetK4H818USB, sa818.PortUSB, k4h818.ResetDTR),
 	},
 	{

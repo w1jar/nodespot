@@ -412,7 +412,7 @@ export interface Station {
     sa818Volume?: number;
     /** The SA818's tail tone: true opens it, false closes it; unset sends nothing and leaves the module as it is. */
     sa818Tail?: boolean;
-    /** The K4H818 module of the K4H818 radio board presets (untested on hardware). */
+    /** The K4H818 module of the K4H818 radio board presets. */
     k4h818?: K4H818Config;
   };
   id: StationId;
@@ -583,7 +583,7 @@ export interface RadioInterface {
   sa818Port?: string;
   /** The GPIO (1 to 4) of the board's carrier light, absent when it has none. */
   cosLed?: number;
-  /** A K4H818 module the node programs (untested on hardware), its serial port choice and reset method (auto, dtr or gpio19). */
+  /** A K4H818 module the node programs, its serial port choice and reset method (auto, dtr or gpio19). */
   k4h818?: boolean; k4h818Port?: string; k4h818Reset?: string;
 }
 /** The K4H818's audio filters, true meaning on; unset flags are on. */
@@ -608,7 +608,7 @@ export interface K4H818Result { firmware: string; readBack: K4H818Registers; set
 /** GET /api/radio/k4h818. */
 export interface K4H818Info {
   available: boolean; device?: string; deviceError?: string; port?: string; reset?: string;
-  programmed?: { at: string; settings: K4H818Settings }; last?: K4H818Result; untested: boolean;
+  programmed?: { at: string; settings: K4H818Settings }; last?: K4H818Result; /** Nobody has tried this board (the PiHat). */ untested: boolean;
 }
 export interface Sa818Filter { emphasis?: boolean; highPass?: boolean; lowPass?: boolean }
 /** What the SA818's filters were last programmed to (from its state file); absent when never programmed. */

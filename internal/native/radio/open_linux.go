@@ -174,7 +174,7 @@ func SavedSA818(cfg Config) (sa818.State, error) {
 	return sa818.LoadState(cfg.statePath())
 }
 
-// RunK4H818 runs one K4H818 session (untested on hardware): it finds the
+// RunK4H818 runs one K4H818 session: it finds the
 // serial port (cfg.K4H818Port, resolved like the SA818's, so a UART with a
 // login console is refused), opens it, resets the module by cfg.K4H818Reset
 // (see k4h818.ResolveReset), reads the configuration and firmware, programs

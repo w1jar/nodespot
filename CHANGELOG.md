@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.12] - 2026-12-27
+
+### Changed
+
+- K4H818 on the SHARI RevK PiX (USB) is no longer marked untested; the PiHat still is
+
+### Fixed
+
+- K4H818: pre-emphasis and de-emphasis are no longer applied twice on a node that had a SHARI before
+- K4H818: the PL tone no longer gets into the received audio on a node that had a SHARI before
+
 ## [1.8.11] - 2026-12-26
 
 ### Added

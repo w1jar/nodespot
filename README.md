@@ -24,9 +24,10 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 **Your own radio**
 - A URI-type CM108 or CM119 USB interface
 
-**Experimental** (untested on hardware)
-- SHARI RevK PiX and PiHat with the Kits 4 Hams K4H818 module
-- An AMBE-3000 chip (a USB stick or an AMBEserver) in place of the software AMBE vocoder
+**Experimental**
+- SHARI RevK PiX with the Kits 4 Hams K4H818 module
+- SHARI RevK PiHat with the K4H818 module (untested on hardware)
+- An AMBE-3000 chip (a USB stick or an AMBEserver) in place of the software AMBE vocoder (untested on hardware)
 
 **No radio**
 - A network-only node

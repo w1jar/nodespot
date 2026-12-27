@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The K4H818 module's settings (SHARI RevK boards; untested on hardware): frequencies, tones and STE, squelch and volume,
+  // The K4H818 module's settings (SHARI RevK boards): frequencies, tones and STE, squelch and volume,
   // TX gain, the six filters, and what the module reported (firmware, read-back). It edits st.radio.k4h818;
   // the page's Save saves it and programs the module when a value changed.
   import type { K4H818Config, K4H818Info, K4H818Result, Station } from '../../lib/types';
@@ -37,9 +37,9 @@
 <div class="space-y-3" data-testid="k4h818-card">
   <div class="flex flex-wrap items-center gap-2">
     <h3 class="text-sm font-semibold">K4H818 radio module</h3>
-    <span class="rounded border border-warn px-1.5 py-0.5 text-xs font-medium text-warn" data-testid="k4h818-untested">Untested on hardware</span>
+    {#if info?.untested}<span class="rounded border border-warn px-1.5 py-0.5 text-xs font-medium text-warn" data-testid="k4h818-untested">Untested on hardware</span>{/if}
   </div>
-  <p class="text-xs text-muted">This support follows the vendor's programming tool but has not been tried on a module yet. Check the frequency and power with a meter or a second radio before you use the node on the air.</p>
+  {#if info?.untested}<p class="text-xs text-muted">The K4H818 works on the USB board, but nobody has tried the PiHat yet. Check the frequency and power with a meter or a second radio before you use the node on the air.</p>{/if}
 
   <div class="set-rows">
     <div class="set-row">
@@ -88,7 +88,7 @@
         <label class="set-switch"><input type="checkbox" checked={k4h818FilterOn(k.filters, f)} onchange={(e) => setFilter(f, e.currentTarget.checked)} /><span>{K4H818_FILTER_LABELS[f]}</span></label>
       {/each}
     </div>
-    <p class="text-xs text-muted">All on by default, as the vendor ships them.</p>
+    <p class="text-xs text-muted">All on by default, as the vendor ships them. With pre/de-emphasis off here, the node does it in software.</p>
   </fieldset>
 
   <div class="rounded-md border border-line p-3 text-sm" data-testid="k4h818-status">

@@ -216,8 +216,7 @@ type RadioConfig struct {
 	SA818Tail *bool `json:"sa818Tail,omitempty"`
 	// MMDVM is the MMDVM modem, used with the mmdvm preset.
 	MMDVM *MMDVMConfig `json:"mmdvm,omitempty"`
-	// K4H818 is the K4H818 module of the K4H818 radio board presets
-	// (untested on hardware).
+	// K4H818 is the K4H818 module of the K4H818 radio board presets.
 	K4H818 *K4H818Config `json:"k4h818,omitempty"`
 }
 
@@ -328,7 +327,8 @@ type Advanced struct {
 	// pre-emphasis (6 dB per octave, as in simpleusb) to the audio to the radio
 	// and the matching de-emphasis to the audio from it. Unset is automatic:
 	// on for an SA818 whose own emphasis is off (the SHARI manual's setup),
-	// off for any other radio, which has its own emphasis. See Flat.
+	// off for any other radio, which has its own emphasis. See Flat. Not used
+	// with a K4H818 (K4H818Config.softwareAudio).
 	FlatAudio *bool `json:"flatAudio,omitempty"`
 	// ListenEmphasis brightens what the browser hears with Listen on an
 	// MMDVM hat or on a node with no radio: the two-way radio pre-emphasis (as
@@ -338,7 +338,8 @@ type Advanced struct {
 	ListenEmphasis *bool `json:"listenEmphasis,omitempty"`
 	// PLFilter is the ~300 Hz high-pass on the received audio that removes
 	// sub-audible tones. Unset is automatic: on, unless the interface has an
-	// SA818, whose own high-pass does the job.
+	// SA818, whose own high-pass does the job. Not used with a K4H818, where it
+	// is always on.
 	PLFilter *bool `json:"plFilter,omitempty"`
 	// RxOnDelayMS is how long the carrier must stay present before a
 	// received transmission counts (debounce); TxOffDelayMS is added to the

@@ -15,7 +15,7 @@ import (
 const k4h818Timeout = 45 * time.Second
 
 // K4H818JSON is GET /api/radio/k4h818: whether the radio interface has a
-// K4H818 (untested on hardware), its serial device, and what the node last
+// K4H818, its serial device, and what the node last
 // did with it, from the node's state file. Reading it sends nothing to the
 // module.
 type K4H818JSON struct {
@@ -45,7 +45,7 @@ func (s *Server) handleK4H818Get(w http.ResponseWriter, r *http.Request, _ store
 		return
 	}
 	out := K4H818JSON{Available: d.Interface.K4H818, Device: d.K4H818Device, DeviceError: d.K4H818DeviceError,
-		Port: d.Interface.K4H818Port, Reset: d.Interface.K4H818Reset, K4H818Detail: node.K4H818Detail{Untested: true}}
+		Port: d.Interface.K4H818Port, Reset: d.Interface.K4H818Reset, K4H818Detail: node.K4H818Detail{Untested: d.Interface.K4H818Untested()}}
 	if d.K4H818 != nil {
 		out.K4H818Detail = *d.K4H818
 	}

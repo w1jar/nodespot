@@ -11,7 +11,7 @@ import (
 )
 
 // K4H818Config is the Kits 4 Hams K4H818 module of the K4H818 radio board
-// presets (untested on hardware). It is separate from the SA818 channel
+// presets. It is separate from the SA818 channel
 // settings because the module has split receive and transmit frequencies
 // and tones, STE, six filters and its own ranges (docs/K4H818.md).
 type K4H818Config struct {
@@ -68,6 +68,16 @@ func (k *K4H818Config) reset() string {
 		return ""
 	}
 	return strings.ToLower(strings.TrimSpace(k.Reset))
+}
+
+// softwareAudio is the node's own emphasis and PL filter with a K4H818,
+// whatever flatAudio and plFilter say: those may be left from the SHARI the
+// board took the place of. The emphasis is on only when the module's own is
+// off, so the audio gets it exactly once. The PL filter is always on: some of
+// the tone gets past the module's own filter (docs/K4H818.md, section 6).
+func (k *K4H818Config) softwareAudio() (flat, pl bool) {
+	module := k == nil || k.Filters == nil || on(k.Filters.Emphasis, true)
+	return !module, true
 }
 
 // Configured reports whether k has a frequency to program.
@@ -232,13 +242,13 @@ func (e *Engine) ReadK4H818() (k4h818.Result, error) {
 type K4H818Detail struct {
 	Programmed *k4h818.Programmed `json:"programmed,omitempty"`
 	Last       *k4h818.Result     `json:"last,omitempty"`
-	// Untested is always true: this support has not been tried on a module.
+	// Untested is true for a board nobody has tried (radio.Interface.K4H818Untested).
 	Untested bool `json:"untested"`
 }
 
 // K4H818Detail returns the saved K4H818 state.
 func (e *Engine) K4H818Detail() K4H818Detail {
-	d := K4H818Detail{Untested: true}
+	d := K4H818Detail{Untested: e.info.Interface.K4H818Untested()}
 	if st, err := radio.SavedK4H818(e.o.RadioConfig); err == nil {
 		d.Programmed, d.Last = st.Programmed, st.Last
 	}
