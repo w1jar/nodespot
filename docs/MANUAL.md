@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.10
+For nodespot 1.8.12
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -268,11 +268,11 @@ A few things to know:
 
 - **One tile at a time.** If you press the speaker on another tile, listening moves there. On a duplex hat each timeslot has its own tile and its own decoder, so you can listen to **TS1** or **TS2**. Each timeslot is decoded by its own copy of the software vocoder, so you can listen to one slot while the other has a call, and a call on one slot never garbles the other.
 - **Keys 1 and 2 turn Listen on and off.** On a duplex hat, **1** toggles Listen on the TS1 tile and **2** on the TS2 tile; with a single tile either key toggles it. A small **1** or **2** under the speaker icon reminds you while Listen is off (on a computer or other fine pointer only). The keys do nothing while you type in a field or a dialog is open, on key repeat, or together with Ctrl, Alt or Meta.
-- **Esc stops Listen, on any page.** It works like pressing the speaker of the tile you hear, so it also turns Auto Listen and Arm PTT off. When a dialog, a menu or an open list is showing, Esc closes that first; press it again to stop Listen. Esc does nothing to Listen while you type in a field or drag in Re-order.
+- **Esc stops Listen, on any page.** It works like pressing the speaker of the tile you hear, so it also turns Auto Listen and Enable PTT off. When a dialog, a menu or an open list is showing, Esc closes that first; press it again to stop Listen. Esc does nothing to Listen while you type in a field or drag in Re-order.
 - **Listen keeps playing on other pages.** Go to Settings, Schedules or the QSO log and the audio goes on. The **Now calling** bar at the top of every page has the same speaker button at the left of each call, where the tiles have theirs (one per timeslot on a duplex hat), to turn Listen on or off from anywhere; on the Dashboard the tiles have their own buttons. Between calls the bar shows the last caller the same way, with how long ago ("57s ago") in place of the call time; press a call in the bar for the caller's details (nothing else in the bar is clickable). Signing out stops Listen.
 - **It never starts by itself.** Opening the page, signing in again or reloading it plays nothing until you tap a speaker. Each browser you use has its own button, and **nodespot** accepts up to four listeners at the same time.
 - **Listening stops by itself** when you change the mode, tune to another target, or the tile disconnects. Press the speaker again afterwards, or use Auto Listen (next point).
-- **Auto Listen keeps listening while you hop.** The headphones button in the header (on a computer, next to the theme button; on a phone, **Auto Listen** in the header menu) turns it on. Listening then no longer stops when you change the mode, reflector or talkgroup of the heard tile, or when a call comes in on the other timeslot: it stays on that tile. When the heard tile is disconnected or gone, Auto Listen moves to the only tile that can be heard, else to the first tile with a call in progress, else it waits (nothing plays) and picks a tile when a call appears. Pressing the speaker (or **1** / **2**) on another tile moves it there; pressing the speaker of the heard tile stops Listen and turns Auto Listen off, as does the header button. When push-to-talk is on in Settings, **Arm PTT** (the microphone button next to Auto Listen, or in the header menu on a phone) is always shown, so the header buttons do not move; it is grey until Auto Listen is on. With Auto Listen on, a tile's microphone button works only while Arm PTT is on, and Arm PTT stays on through every hop until you turn it off or turn off Auto Listen. Without Auto Listen, Listen on a tile arms its push-to-talk as before. Both switches are per page load: after a reload they are off.
+- **Auto Listen keeps listening while you hop.** The headphones button in the header (on a computer, next to the theme button; on a phone, **Auto Listen** in the header menu) turns it on. Listening then no longer stops when you change the mode, reflector or talkgroup of the heard tile, or when a call comes in on the other timeslot: it stays on that tile. When the heard tile is disconnected or gone, Auto Listen moves to the only tile that can be heard, else to the first tile with a call in progress, else it waits (nothing plays) and picks a tile when a call appears. Pressing the speaker (or **1** / **2**) on another tile moves it there; pressing the speaker of the heard tile stops Listen and turns Auto Listen off, as does the header button. When push-to-talk is on in Settings, **Enable PTT** (the microphone button next to Auto Listen, or in the header menu on a phone) is always shown, so the header buttons do not move; it is grey until Auto Listen is on. With Auto Listen on, a tile's microphone button works only while Enable PTT is on, and Enable PTT stays on through every hop until you turn it off or turn off Auto Listen. Without Auto Listen, Listen on a tile is enough for its push-to-talk. Both switches are per page load: after a reload they are off.
 - **A tile that is not connected** shows no call row. The space stays empty so that the tiles do not jump around.
 
 ![A tile that is not connected: the call row is hidden](images/manual/listen-tile-disconnected.png)
@@ -293,7 +293,7 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 
 **Map** in the menu opens a full-screen map of the callers in a new tab, made for a tablet or a monitor in the shack. The map is built in and needs no map service.
 
-![The Now Calling map: a live call with its bubble, earlier callers as dots, the Now calling card and the pinned favorites](images/manual/map.png)
+![The Now Calling map: a live call with its bubble, earlier callers as dots, the Now calling card, and the push-to-talk button above the pinned favorites](images/manual/map.png)
 
 - The map starts at the first caller and zooms out as others are heard, so that all of them stay in view. The caller on the air now pulses in red, with a bubble showing the callsign, the name and the place: city and state for the US and Canada, city and country for the rest of the world.
 - The **Now calling** card at the bottom left shows the caller with the country's flag, the name and place (without the country for the US and Canada), the mode and target and the call time. It has a faint red outline during a call; after it, the card says **Last call** and is dimmed.
@@ -301,7 +301,8 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 - The map shows the **last 10 callers within 30 minutes**; their dots are blue, and the last caller's has a white ring and a glow. Callers in the same town share one dot, which names the newest. Calls shorter than 2 seconds (kerchunks) are left out. A map you have just opened starts with the calls the node still has, so it can show fewer at first.
 - **Tap a caller** on the map, or the card, for the same details as on the Dashboard, with **Log QSO** and the lookup buttons. **Google Maps**, there and on the card, opens the caller's place in Google Maps.
 - Drag the map to move it, and zoom with two fingers or the mouse wheel; more state and city names appear as you zoom in. The map then stays where you put it until you press **Show all callers**.
-- **Listen** at the top left (on a phone only the speaker) plays the audio, as on the Dashboard. It keeps playing when the mode or the talkgroup changes, and stops when you close the map. It never turns on push-to-talk.
+- **Listen** at the top left (on a phone only the speaker) plays the audio, as on the Dashboard. It keeps playing when the mode or the talkgroup changes, and stops when you close the map. It never turns on push-to-talk by itself.
+- The **push-to-talk** button is above the pinned favorites (on a phone held upright, a bar under them). It shows only when push-to-talk is on in Settings, and it sends your voice to the mode the map plays, in Split on the timeslot you picked with **TS1 | TS2**. Turn on **Listen**, press **Enable PTT** (nothing is sent yet, so a stray touch on a tablet does not transmit), then press **Click to talk** (**Tap to talk** on a touch screen). While you talk the button is red with the time left, and the card says **You are talking**. Press it again to stop. When it is grey it says what is missing. Closing the map or turning Listen off turns it off again. See [Push-to-talk from the browser](#push-to-talk-from-the-browser).
 - **TS1 | TS2**, next to Listen, shows only when both timeslots of a hat run a mode (the same one, or one each in Split). The map, the card and Listen follow the timeslot you pick, never both, and the browser remembers it. The one you picked has a blue outline. A button turns red, with a pulsing dot, during a call on its timeslot, so you also see activity on the one not shown (calls under 2 seconds are left out). A tap on a pinned favorite switches to that favorite's timeslot.
 - The **theme** button (dark or light, the same setting as in the header) and the **full screen** button are at the top right, next to the clock, or under it on a phone (a browser that does not allow full screen has no button for it). Press the **nodespot** icon at the top left for the Dashboard.
 
@@ -313,7 +314,7 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 
 ### Push-to-talk from the browser
 
-You can talk to the network from the Dashboard with the microphone of your computer or phone. Every radio tile has a **microphone button** next to the speaker button. It sends your voice to the mode the tile is linked to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign.
+You can talk to the network from the Dashboard, or from the [Now Calling map](#now-calling-map), with the microphone of your computer or phone. Every radio tile has a **microphone button** next to the speaker button. It sends your voice to the mode the tile is linked to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign.
 
 **It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air. The one exception is **nodespot**'s own **Parrot** mode: it records what you say from the browser and plays it back after its playback delay, on the radio and in Listen, so you can test the whole chain without a network. On an MMDVM hat in DMR mode this needs the [software AMBE vocoder](#the-software-ambe-vocoder).
 
@@ -323,7 +324,7 @@ Push-to-talk is off until you turn it on, and while it is off the microphone but
 
 1. **The switch.** In **Settings, Sound, Browser mic and PTT**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once. Turning the switch on asks the browser for the microphone at once (on the secure page), so the first press does not stop at the browser's prompt.
 2. **A secure page.** Browsers allow the microphone only on a secure page. If you opened **nodespot** with plain `http://`, the button says **PTT needs HTTPS** and its note has a link to the secure address. Open that address instead and sign in there; see [Secure page (HTTPS)](#secure-page-https).
-3. **Listen on for that tile.** The button says **Turn on Listen first** until the tile's speaker is on. Push-to-talk never turns Listen on by itself. With Auto Listen on, the button says **Arm PTT in the header first** until **Arm PTT** is on. See [Listen in the browser](#listen-in-the-browser).
+3. **Listen on for that tile.** The button says **Turn on Listen first** until the tile's speaker is on. Push-to-talk never turns Listen on by itself. With Auto Listen on, the button says **Enable PTT in the header first** until **Enable PTT** is on. See [Listen in the browser](#listen-in-the-browser).
 4. **The microphone.** The first time you press the button, the browser asks to use the microphone. Choose **Allow**. If you blocked it, the button says "Microphone blocked: allow it in the browser settings"; change it in the browser's site settings for the node's address.
 
 ![The push-to-talk switch in Settings, Sound, Browser mic and PTT](images/manual/ptt-switch.png)
@@ -336,8 +337,13 @@ With the switch on, a secure page and Listen on, the button is a white microphon
 
 ![Ready to talk: Listen is on and the microphone button is ready](images/manual/ptt-idle.png)
 
-- **On a computer:** hold the button down and talk, and let go to stop. Or hold the **Space** bar: it talks on the tile whose Listen is playing, and only when you are not typing in a field or have a dialog open.
-- **On a phone or tablet:** tap the button to start and tap it again to stop. On a phone (a narrow screen) the small microphone button is replaced by a big full-width **Tap to talk** bar under the tile, above **Connect**; it works the same way, turns red with **Transmitting · tap to stop**, the level meter and the time left while you talk, and shows why it is grey (or **Turn on Listen to talk**) when it cannot. If you prefer to hold the button while you talk, as with a mouse, turn on **Hold to talk on touch screens** in **Settings, Sound, Browser mic and PTT** (saved in that browser only); the bar then reads **Hold to talk**.
+- **On a computer:** click the button to start and click it again to stop. Or hold the **Space** bar while you talk and let go to stop: it talks on the tile whose Listen is playing, and only when you are not typing in a field or have a dialog open.
+- **On a phone or tablet:** tap the button to start and tap it again to stop. On a phone (a narrow screen) the small microphone button is replaced by a big full-width **Tap to talk** bar under the tile, above **Connect**; it works the same way, turns red with **Transmitting · tap to stop**, the level meter and the time left while you talk, and shows why it is grey (or **Turn on Listen to talk**) when it cannot.
+
+Two switches in **Settings, Sound, Browser mic and PTT** change this. They are saved on the node, for every browser and phone that uses it:
+
+- **Hold to Talk** (off by default): hold the button while you talk and let go to stop, with a mouse and on a touch screen. The button then reads **Hold to talk**, and Space is held too.
+- **SPACE always holds** (on by default): hold Space to talk and let go to stop. Turn it off to press Space once to start and again to stop.
 
 ![The Dashboard tile on a phone while talking: the red Transmitting, tap to stop bar under the tile](images/manual/ptt-phone.png)
 
@@ -383,7 +389,7 @@ The same page has the switch **Keep modes running in the background** (on by def
 | SHARI USB, SHARI PiXX (Pi3U, Pi3V, Pi4U, Pi4V) | **SHARI USB (Pi3/Pi4)** |
 | SHARI PiHat, PiHat Neo, Unistorm or 52Pi case version | **SHARI PiHat** |
 | Another board with a CM108-type sound chip and an SA818 radio module | **Generic SA818 board** |
-| SHARI RevK PiX (USB, K4H818 radio module) | **USB (SHARI RevK PiX)**, under **K4H818 (Experimental)** (untested on hardware) |
+| SHARI RevK PiX (USB, K4H818 radio module) | **USB (SHARI RevK PiX)**, under **K4H818 (Experimental)** |
 | SHARI RevK PiHat (K4H818 radio module) | **PiHat (SHARI RevK PiHat)**, under **K4H818 (Experimental)** (untested on hardware) |
 | A URI-type CM108 or CM119 USB interface on your own radio | **USB interface (URI-style)** |
 | An MMDVM hat on the Pi's GPIO header | **MMDVM hat** |
@@ -434,14 +440,14 @@ If something goes wrong, open **Details** in the card. It lists the port and wha
 
 #### SHARI RevK boards (K4H818, experimental)
 
-The SHARI RevK boards carry a Kits 4 Hams K4H818 radio module instead of the SA818. **nodespot** can program it, but this support has **not been tried on a real module yet**. It follows the vendor's programming tool. Check the frequency and the output with a meter or a second radio before you use the node on the air. If you have a RevK board, please report how it went.
+The SHARI RevK boards carry a Kits 4 Hams K4H818 radio module instead of the SA818. **nodespot** programs it. The USB board (SHARI RevK PiX) works. The PiHat has **not been tried yet**: check its frequency and output with a meter or a second radio before you use the node on the air, and please report how it went.
 
 1. In the **K4H818 (Experimental)** group choose **USB (SHARI RevK PiX)** for the USB board, or **PiHat (SHARI RevK PiHat)** for the PiHat. Automatic does not pick these boards: choose them yourself.
 ![Settings, Radio, Interface, with a K4H818 board](images/manual/radio-k4h818-interface.png)
 
 2. Under the list, **K4H818 serial port** and **K4H818 reset** are filled in for the board (USB and the DTR line for the PiX; the Pi's serial port and GPIO 19 for the PiHat). Change them only for a board wired differently.
 3. On the PiHat, switch the Pi's serial port over once, as for the SHARI PiHat: **Prepare serial port**, then **Restart**.
-4. Fill in the **K4H818 radio module** card on **Settings, Radio, Channel** (below) and press **Save and program**. The preset reads the carrier (COS) on the sound chip's GPIO2 the same way as the SHARI boards do (the vendor has not confirmed this), and does not read the module's CTCSS signal (GPIO1). If the node hears nothing, or always hears a carrier, change **Invert COS** on the Interface page, under **Advanced: pins and polarity**.
+4. Fill in the **K4H818 radio module** card on **Settings, Radio, Channel** (below) and press **Save and program**. The preset reads the carrier (COS) on the sound chip's GPIO2 the same way as the SHARI boards do (tested on the USB board), and does not read the module's CTCSS signal (GPIO1). If the node hears nothing, or always hears a carrier, change **Invert COS** on the Interface page, under **Advanced: pins and polarity**.
 
 ![The K4H818 radio module card](images/manual/radio-k4h818-card.png)
 
@@ -451,6 +457,13 @@ The **K4H818 radio module** card has:
 - **Receive tone** and **Transmit tone**: one of the 38 CTCSS tones such as `100.0` (any other receive CTCSS is refused as not supported yet) or a DCS code such as `D023N` (`I` at the end for inverted); empty for none. **Squelch tail elimination (STE)** needs a tone.
 - **Squelch (0 to 15)**, default 5. **Volume (0 to 39)**, default 30. **TX gain (0 to 15)**, default 11.
 - **Filters**: emphasis, voice high-pass and low-pass, tone high-pass and low-pass, RSSI low-pass. All on by default.
+
+With a K4H818, **nodespot** sets two filters of its own itself, so their switches in **Settings, Sound, Levels, Advanced** are greyed out and only show what is in use:
+
+- **Software pre- and de-emphasis** is on only while the module's own emphasis is off, so the audio gets it once.
+- **PL filter (receive)** is always on, because some of the tone gets past the module's own filter.
+
+This also holds if the node had a SHARI before. What you saved for the SHARI is kept and applies again if you go back to it.
 
 Press **Save and program**. **nodespot** programs the module when a value changed, and **Program the K4H818** programs it again by hand. **Read from the module** shows the firmware version and the settings the module holds, without changing them, next to what **nodespot** last wrote. Differences show as a warning, except a frequency: if the module reads back a different frequency from the one sent, programming fails with an error. Do not transmit until it has been programmed again.
 

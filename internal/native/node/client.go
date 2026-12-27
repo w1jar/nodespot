@@ -514,7 +514,7 @@ func (c *Client) RadioProgram(ctx context.Context) (Status, error) {
 }
 
 // K4H818Read reads the K4H818's firmware version and settings, changing
-// nothing (untested on hardware).
+// nothing.
 func (c *Client) K4H818Read(ctx context.Context) (k4h818.Result, error) {
 	var out k4h818.Result
 	err := c.Call(ctx, OpK4H818Read, nil, &out)

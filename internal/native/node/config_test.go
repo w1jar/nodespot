@@ -15,6 +15,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	_ "github.com/w1jar/nodespot/internal/native/mode/all"
+	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
 
@@ -215,7 +216,7 @@ func TestLoadSave(t *testing.T) {
 
 func TestDefaults(t *testing.T) {
 	var c Config
-	p := paramsFor(&c, false)
+	p := paramsFor(&c, radio.Interface{})
 	if p.hang != DefaultHang || p.txTimeout != DefaultTxTimeout ||
 		!p.modeAGC || !p.radioAGC || p.id.interval != DefaultIDInterval {
 		t.Fatalf("defaults = %+v", p)
@@ -234,7 +235,7 @@ func TestDefaults(t *testing.T) {
 	}
 	// Each direction has its own target; the maximum gain is shared.
 	c.Station.Advanced = Advanced{RxAGCTarget: -30, TxAGCTarget: -12, AGCMax: 10, RadioAGC: bp(false)}
-	p = paramsFor(&c, false)
+	p = paramsFor(&c, radio.Interface{})
 	if p.rxAGC.TargetDb != -30 || p.txAGC.TargetDb != -12 || p.rxAGC.MaxGainDb != 10 || p.txAGC.MaxGainDb != 10 || p.radioAGC || !p.modeAGC {
 		t.Fatalf("rx %+v tx %+v radio %v mode %v", p.rxAGC, p.txAGC, p.radioAGC, p.modeAGC)
 	}
@@ -261,7 +262,7 @@ func TestLoadOldConfigKeys(t *testing.T) {
 func TestAudioDefaults(t *testing.T) {
 	var c Config
 	for _, sa818 := range []bool{false, true} {
-		p := paramsFor(&c, sa818)
+		p := paramsFor(&c, radio.Interface{SA818: sa818})
 		if p.rxGainDb != 0 || p.txGainDb != 0 || p.rxOnDelay != 0 || p.hangTail != 0 {
 			t.Fatalf("defaults = %+v", p)
 		}
@@ -273,7 +274,7 @@ func TestAudioDefaults(t *testing.T) {
 		}
 	}
 	c.Station.Advanced = Advanced{PLFilter: bp(true), FlatAudio: bp(true), RxGainDB: 3, TxGainDB: -4, RxOnDelayMS: 50, TxOffDelayMS: 300}
-	p := paramsFor(&c, true)
+	p := paramsFor(&c, radio.Interface{SA818: true})
 	if !p.plFilter || !p.flatAudio || p.rxGainDb != 3 || p.txGainDb != -4 ||
 		p.rxOnDelay != 50*time.Millisecond || p.hangTail != 300*time.Millisecond {
 		t.Fatalf("params = %+v", p)
@@ -482,11 +483,11 @@ func TestFlatDefault(t *testing.T) {
 	}
 	var c Config
 	c.Station.Radio.SA818Filter = &SA818Filter{Emphasis: bp(true)}
-	if paramsFor(&c, true).flatAudio {
+	if paramsFor(&c, radio.Interface{SA818: true}).flatAudio {
 		t.Fatal("software emphasis on top of the SA818's own")
 	}
 	c.Station.Radio.SA818Filter = nil
-	if !paramsFor(&c, true).flatAudio {
+	if !paramsFor(&c, radio.Interface{SA818: true}).flatAudio {
 		t.Fatal("SA818 default is off")
 	}
 }

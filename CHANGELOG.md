@@ -3,6 +3,26 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.12] - 2026-12-27
+
+### Added
+
+- Now Calling map: a push-to-talk button, shown when push-to-talk is on in Settings
+- Hold to Talk and SPACE always holds: how you press push-to-talk in the browser, set once for all your browsers
+
+### Changed
+
+- Push-to-talk in the browser: one click starts and the next one stops, as on a phone, unless you turn on Hold to Talk
+- Arm PTT is now called Enable PTT
+- K4H818 on the SHARI RevK PiX (USB) is no longer marked untested; the PiHat still is
+
+### Fixed
+
+- K4H818: pre-emphasis and de-emphasis are no longer applied twice on a node that had a SHARI before
+- K4H818: the PL tone no longer gets into the received audio on a node that had a SHARI before
+- Listen in the browser no longer adds a harsh, metallic edge to voices
+- Now Calling map: the level meter no longer touches the edge of the Listen button
+
 ## [1.8.11] - 2026-12-26
 
 ### Added

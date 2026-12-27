@@ -300,7 +300,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		o.RadioAbsent = !info.Present
 	}
 	e := &Engine{
-		info: info, o: o, log: o.Log, cfg: cfg, params: paramsFor(cfg, info.Interface.SA818),
+		info: info, o: o, log: o.Log, cfg: cfg, params: paramsFor(cfg, info.Interface),
 		modes: map[string]*instance{}, buildErr: map[string]string{}, tunes: map[string]Tune{},
 		dstarRec: newDStarRec(o.StateDir, o.Log),
 	}
@@ -1135,7 +1135,7 @@ func (e *Engine) commit(c *Config, apply bool) error {
 	e.mu.Lock()
 	e.cfg = c.Clone()
 	e.noteSecrets(c)
-	e.params = paramsFor(c, e.info.Interface.SA818)
+	e.params = paramsFor(c, e.info.Interface)
 	e.mu.Unlock()
 	e.syncListenEmph()
 	e.publishDial(c)

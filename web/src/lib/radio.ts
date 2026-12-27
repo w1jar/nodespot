@@ -25,7 +25,7 @@ const OVERRIDE_KEYS = ['pttGpio', 'pttActiveLow', 'cosSource', 'cosActiveLow', '
 export const SA818_GROUP = 'SA818 radio board';
 const SA818_BOARDS = ['shari-usb', 'shari-pihat', 'sa818'];
 
-/** The picker group of the K4H818 radio board presets (SHARI RevK boards with a Kits 4 Hams K4H818; untested on hardware). */
+/** The picker group of the K4H818 radio board presets (SHARI RevK boards with a Kits 4 Hams K4H818). */
 export const K4H818_GROUP = 'K4H818 (Experimental)';
 const K4H818_BOARDS = ['k4h818-usb', 'k4h818-pihat'];
 

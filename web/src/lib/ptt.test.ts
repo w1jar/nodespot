@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, escStopsListen, spaceIgnored, spaceTarget, unkeyMsg } from './ptt.ts';
+import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, escStopsListen, spaceAct, spaceIgnored, spaceTarget, talkFace, talkKeys, unkeyMsg } from './ptt.ts';
 
 const sine = (hz: number, rate: number, secs: number) => Float32Array.from({ length: Math.round(rate * secs) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
 const rms = (a: Float32Array, skip = 200) => { let s = 0; for (let i = skip; i < a.length - skip; i++) s += a[i] * a[i]; return Math.sqrt(s / (a.length - 2 * skip)); };
@@ -102,9 +102,9 @@ test('availability: PTT stays disabled until Listen is on for the tile', () => {
   assert.equal(availability({ ...ok, listening: false, secure: false }).why, 'https');
 });
 
-test('availability: under Auto Listen PTT needs Arm PTT, with its own reason', () => {
+test('availability: under Auto Listen PTT needs Enable PTT, with its own reason', () => {
   const a = availability({ ...ok, armed: false });
-  assert.deepEqual([a.state, a.reason, a.why], ['unavailable', 'Arm PTT in the header first', 'arm']);
+  assert.deepEqual([a.state, a.reason, a.why], ['unavailable', 'Enable PTT in the header first', 'arm']);
   assert.equal(availability({ ...ok, armed: false, listening: false }).why, 'listen'); // no Listen on the tile beats "not armed"
   assert.equal(availability({ ...ok, armed: false, secure: false }).why, 'https');
   assert.equal(availability({ ...ok, armed: false, micDenied: true }).why, 'arm'); // armed is checked right after listening
@@ -173,4 +173,43 @@ test('escStopsListen: Esc stops Listen only when nothing else wants the key', ()
   assert.equal(escStopsListen(esc, { tagName: 'INPUT' }, true, false), false, 'typing in a field');
   assert.equal(escStopsListen(esc, { tagName: 'DIV', isContentEditable: true }, true, false), false);
   assert.equal(escStopsListen({ key: 'Enter' }, btn, true, false), false);
+});
+
+test('the map talk button: arming comes first, whatever armed the Dashboard', () => {
+  const base = { enabled: true, secure: true, hasMedia: true, micDenied: false, listening: true, armed: true, busy: null, server: null, keyed: false };
+  const face = (a: Partial<Parameters<typeof availability>[0]>, i: Partial<Parameters<typeof talkFace>[1]> = {}) => talkFace(availability({ ...base, ...a }), { listenOn: true, tile: true, armed: true, ...i });
+  assert.equal(face({}).face, 'ready');
+  assert.equal(face({ armed: false }, { armed: false }).face, 'arm');
+  assert.equal(face({}, { armed: false }).face, 'arm'); // Listen started on the Dashboard's tile: ready there, not here
+  assert.equal(face({ busy: 'N0CALL' }, { armed: false }).face, 'arm');
+  assert.deepEqual(face({ listening: false }, { listenOn: false, armed: false }), { face: 'off', why: 'Turn on Listen to talk' });
+  assert.equal(face({ listening: false }).face, 'off'); // Listen has no tile yet
+  assert.equal(face({}, { tile: false }).face, 'off');
+  assert.deepEqual(face({ secure: false }, { listenOn: false, armed: false }), { face: 'off', why: 'PTT needs HTTPS' });
+  assert.deepEqual(face({ busy: 'N0CALL' }), { face: 'busy', why: 'Busy: N0CALL is talking' });
+  assert.equal(face({ keyed: true }).face, 'tx');
+  assert.equal(face({ server: { ptt: 'denied', slot: 0, why: 'target' } }).face, 'refused');
+  assert.equal(face({ server: { ptt: 'timeout', slot: 0 } }).face, 'refused');
+  assert.equal(face({ micDenied: true }).face, 'refused');
+});
+
+test('Hold to Talk and SPACE always holds', () => {
+  assert.deepEqual(talkKeys({}), { button: false, space: true });
+  assert.deepEqual(talkKeys({ holdToTalk: false, spaceHolds: false }), { button: false, space: false });
+  assert.deepEqual(talkKeys({ holdToTalk: true, spaceHolds: false }), { button: true, space: true });
+});
+
+test('Space: held, or one press to start and one to stop', () => {
+  const down = { up: false, repeat: false }, again = { up: false, repeat: true }, up = { up: true, repeat: false };
+  for (const hold of [true, false]) {
+    assert.equal(spaceAct(down, { hold, on: false, down: false }), 'start');
+    assert.equal(spaceAct(again, { hold, on: true, down: hold }), '');
+  }
+  assert.equal(spaceAct(up, { hold: true, on: true, down: true }), 'stop');
+  assert.equal(spaceAct(up, { hold: false, on: true, down: false }), '');
+  assert.equal(spaceAct(down, { hold: false, on: true, down: false }), 'stop');
+  // Started by a click: Space takes it over, and letting go of Space stops it.
+  assert.equal(spaceAct(down, { hold: true, on: true, down: false }), 'take');
+  // The switch changed while Space was held: letting go still stops.
+  assert.equal(spaceAct(up, { hold: false, on: true, down: true }), 'stop');
 });

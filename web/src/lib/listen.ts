@@ -31,31 +31,55 @@ export function wanted(frameSlot: number, want: number): boolean {
   return want === 0 || frameSlot === want;
 }
 
-/** Streaming linear resampler from 8 kHz to `rate`: it keeps the fractional position and the last input sample across chunks, so any split of the stream gives the same output (frames join without a step). */
+// The resampler's low-pass: a windowed sinc (Kaiser) of TAPS input samples, tabled at PHASES positions between two samples.
+// It keeps speech up to about 3.4 kHz and removes the mirror images above 4 kHz, which make a digital voice warble and
+// sound harsh. It delays the audio by TAPS / 2 samples (3 ms).
+const TAPS = 48, PHASES = 256, CUTOFF_HZ = 3800, KAISER = 7;
+let table: Float32Array | undefined;
+function lowPass(): Float32Array {
+  if (table) return table;
+  const bessel = (x: number) => { let sum = 1, t = 1; for (let k = 1; k < 30; k++) { t *= (x / 2 / k) ** 2; sum += t; } return sum; };
+  const t = new Float32Array((PHASES + 1) * TAPS), fc = CUTOFF_HZ / RATE;
+  for (let p = 0; p <= PHASES; p++) {
+    const row = new Float64Array(TAPS);
+    let sum = 0;
+    for (let j = 0; j < TAPS; j++) {
+      const d = j - TAPS / 2 + p / PHASES, r = d / (TAPS / 2); // the distance from the output to this sample
+      row[j] = (d === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * d) / (Math.PI * d)) * bessel(KAISER * Math.sqrt(Math.max(0, 1 - r * r)));
+      sum += row[j];
+    }
+    for (let j = 0; j < TAPS; j++) t[p * TAPS + j] = row[j] / sum;
+  }
+  return (table = t);
+}
+
+/** Streaming resampler from 8 kHz to `rate`: it keeps the fractional position and the last input samples across chunks, so any split of the stream gives the same output (frames join without a step). At 8 kHz the audio passes as it is. */
 export class Resampler {
   // Positions are integers in units of 1/rate input sample, so no rounding drifts between chunks.
   private rate: number;
-  private last = 0;
-  private frac = 0; // the next output's position after `last`
-  private started = false;
+  private past = new Float32Array(TAPS - 1);
+  private frac = 0; // the next output's position after the last input sample
   constructor(rate: number) { this.rate = Math.round(rate); }
   process(pcm: Float32Array): Float32Array {
-    if (pcm.length === 0) return new Float32Array(0);
-    if (!this.started) { this.started = true; this.last = pcm[0]; }
     const rate = this.rate;
-    const len = pcm.length + 1; // virtual input: [last, ...pcm]
-    const at = (i: number) => (i === 0 ? this.last : pcm[i - 1]);
-    const out: number[] = [];
+    if (rate === RATE || pcm.length === 0) return pcm.slice();
+    const h = lowPass();
+    const buf = new Float32Array(this.past.length + pcm.length);
+    buf.set(this.past);
+    buf.set(pcm, this.past.length);
+    const end = pcm.length * rate;
+    const out = new Float32Array(Math.max(0, Math.ceil((end - this.frac) / RATE)));
     let x = this.frac;
-    while (Math.floor(x / rate) + 1 < len) {
-      const i = Math.floor(x / rate), f = (x - i * rate) / rate;
-      const a = at(i);
-      out.push(a + (at(i + 1) - a) * f);
-      x += RATE;
+    for (let n = 0; n < out.length; n++, x += RATE) {
+      const i = Math.floor(x / rate), at = (x - i * rate) / rate * PHASES;
+      const p = Math.floor(at), w = at - p, a = p * TAPS, newest = i + TAPS - 1;
+      let v = 0;
+      for (let j = 0; j < TAPS; j++) v += (h[a + j] + (h[a + TAPS + j] - h[a + j]) * w) * buf[newest - j];
+      out[n] = v;
     }
-    this.frac = x - (len - 1) * rate;
-    this.last = pcm[pcm.length - 1];
-    return Float32Array.from(out);
+    this.frac = x - end;
+    this.past = buf.slice(buf.length - this.past.length);
+    return out;
   }
 }
 

@@ -41,7 +41,7 @@
     });
   });
   onDestroy(stopListen); // signing out
-  // Esc stops Listen on every page (and turns Auto Listen and Arm PTT off, like the heard tile's speaker), unless a dialog, a menu or an open list
+  // Esc stops Listen on every page (and turns Auto Listen and Enable PTT off, like the heard tile's speaker), unless a dialog, a menu or an open list
   // wants the key (it is still marked open while this runs), a drag took it (preventDefault), or the focus is in a field.
   function onEsc(e: KeyboardEvent) {
     const open = !!document.querySelector('dialog[open], [aria-expanded="true"]');

@@ -145,7 +145,7 @@ const presets = [
   { name: 'shari-usb', title: 'SHARI USB (Pi3/Pi4)', group: 'SA818 radio board', description: "The SHARI USB boards: the SHARI PiXX (Pi3U, Pi3V, Pi4U and Pi4V) and the SHARI USB. A CM108-family sound chip and an SA818 radio module, programmed over the board's USB serial bridge. PTT on GPIO3, carrier from GPIO2 (volume down) present when high, no CTCSS input, yellow carrier light on GPIO4.", defaults: iface('shari-usb', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'usb' }) },
   { name: 'shari-pihat', title: 'SHARI PiHat', group: 'SA818 radio board', description: "The SHARI PiHat, the SHARI PiHat Neo and the Unistorm and 52Pi case versions: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. The SHARI PiXX boards (Pi3U, Pi3V, Pi4U and Pi4V) are USB boards: pick SHARI USB for them. The Pi's serial port must be switched over once (Prepare serial port, then a restart).", defaults: iface('shari-pihat', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'uart' }) },
   { name: 'sa818', title: 'Generic SA818 board', group: 'SA818 radio board', description: "Another CM108-family board with an SA818 module. It starts from the SHARI's settings; choose the SA818's serial port and the carrier polarity to match the board.", defaults: iface('sa818', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'auto' }) },
-  { name: 'k4h818-usb', title: 'USB (SHARI RevK PiX)', group: 'K4H818 (Experimental)', description: "Experimental, untested on hardware. The SHARI RevK PiX USB boards (RevK Pi4, RevK Pi3/5) with a Kits 4 Hams K4H818 radio module instead of the SA818. The module is programmed over the board's USB serial adapter and reset by its DTR line. PTT on GPIO3, carrier (COS) from GPIO2 (volume down), read the same way as on the SHARI boards; the polarity is assumed, so tick Invert COS if the carrier is read the wrong way round. The module's tone detect is on GPIO1 (volume up) and is not read by default.", defaults: iface('k4h818-usb', true, { pttPin: 3, cos: 'gpio2', k4h818: true, k4h818Port: 'usb', k4h818Reset: 'dtr' }) },
+  { name: 'k4h818-usb', title: 'USB (SHARI RevK PiX)', group: 'K4H818 (Experimental)', description: "Experimental. The SHARI RevK PiX USB boards (RevK Pi4, RevK Pi3/5) with a Kits 4 Hams K4H818 radio module instead of the SA818. The module is programmed over the board's USB serial adapter and reset by its DTR line. PTT on GPIO3, carrier (COS) from GPIO2 (volume down), read the same way as on the SHARI boards. The module's tone detect is on GPIO1 (volume up) and is not read by default.", defaults: iface('k4h818-usb', true, { pttPin: 3, cos: 'gpio2', k4h818: true, k4h818Port: 'usb', k4h818Reset: 'dtr' }) },
   { name: 'k4h818-pihat', title: 'PiHat (SHARI RevK PiHat)', group: 'K4H818 (Experimental)', description: "Experimental, untested on hardware. The SHARI RevK PiHat with a Kits 4 Hams K4H818 radio module on the Raspberry Pi's own serial port, reset by GPIO 19. Pins and polarity as for the USB board (PTT GPIO3, COS GPIO2 read as on the SHARI, tone detect on GPIO1 not read by default). The Pi's serial port must be switched over once (Prepare serial port, then a restart).", defaults: iface('k4h818-pihat', true, { pttPin: 3, cos: 'gpio2', k4h818: true, k4h818Port: 'uart', k4h818Reset: 'gpio19' }) },
   { name: 'uri', title: 'USB interface (URI-style)', description: 'A CM108 or CM119 USB interface wired to an external radio, such as a URI-style or RA-style board. PTT on GPIO3, carrier from GPIO2 (volume down) present when low, no CTCSS input. Set the frequency and tones on the radio.', defaults: iface('uri', true, { pttPin: 3, cos: 'gpio2', cosActiveLow: true }) },
   { name: 'mmdvm', title: 'MMDVM hat', description: 'An MMDVM_HS hotspot hat on the Pi\'s serial port. It passes calls between a DMR, YSF, NXDN or P25 radio and the active mode, and transmits once the callsign, DMR ID and frequencies are set.', defaults: iface('mmdvm', false, {}) },
@@ -327,7 +327,8 @@ let hiddenModes: string[] = (process.env.MOCK_HIDDEN ?? '').split(',').map((x) =
 let modeOrder: string[] = [];
 // The mode row (an app setting): null is a node from before 1.5.0 (every mode that is not hidden shows). MOCK_EMPTY=1 is a new node with no modes added.
 let addedModes: string[] | null = process.env.MOCK_EMPTY === '1' ? [] : null;
-const settingsJSON = () => ({ hiddenModes, modeOrder, addedModes });
+const talkKeys = { holdToTalk: false, spaceHolds: true };
+const settingsJSON = () => ({ hiddenModes, modeOrder, addedModes, ...talkKeys });
 interface HeardRow { mode: string; callsign: string; name: string; place: string; id?: number; target: string; start: number; end?: number; via?: string; ber?: number; loss?: number }
 const heard: HeardRow[] = CALLERS.slice(0, 6).map((c, i) => ({ mode: c.mode, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target: c.target, start: Date.now() - (i + 1) * 420e3, end: Date.now() - (i + 1) * 420e3 + (4 + i) * 1000 }));
 // One finished RF call on the hat, with its received quality (made-up ID).
@@ -1096,7 +1097,7 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
         if (p === '/radio/k4h818' && m === 'GET') {
           const r = resolved();
           return json(res, 200, { available: !!r.k4h818, ...(r.k4h818 ? { device: r.k4h818Port === 'uart' ? '/dev/serial0' : '/dev/ttyUSB0', port: r.k4h818Port, reset: r.k4h818Reset } : {}),
-            ...(k4Programmed ? { programmed: k4Programmed } : {}), ...(k4Last ? { last: k4Last } : {}), untested: true });
+            ...(k4Programmed ? { programmed: k4Programmed } : {}), ...(k4Last ? { last: k4Last } : {}), untested: r.preset === 'k4h818-pihat' });
         }
         if (p === '/radio/k4h818/read' && m === 'POST') {
           if (!resolved().k4h818) return err(res, 409, 'this radio interface has no K4H818', 'node_refused');
@@ -1164,6 +1165,11 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           const list = [...new Set((body.addedModes as unknown[]).map((x) => String(x).toLowerCase()))];
           if (list.some((x) => !/^[a-z0-9]{1,32}$/.test(x)) || list.length > 64) return err(res, 400, 'addedModes: bad mode name', 'bad_request');
           addedModes = list; broadcast('settings', () => settingsJSON());
+          return json(res, 200, settingsJSON());
+        }
+        if (p === '/settings/talk-keys' && m === 'PUT') {
+          for (const k of ['holdToTalk', 'spaceHolds'] as const) if (typeof body[k] === 'boolean') talkKeys[k] = body[k];
+          broadcast('settings', () => settingsJSON());
           return json(res, 200, settingsJSON());
         }
         if (p === '/settings/mode-order' && m === 'PUT') {

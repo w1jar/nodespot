@@ -115,7 +115,7 @@ export interface AvailIn {
   micDenied: boolean;
   /** Listen is on for this tile: PTT works only then. */
   listening: boolean;
-  /** PTT is armed: always, unless Auto Listen is on and Arm PTT is not. */
+  /** PTT is armed: always, unless Auto Listen is on and Enable PTT is not. */
   armed: boolean;
   /** Who talks on this tile now (null when nobody; '' when somebody without a name). A talker we keyed ourselves is not passed. */
   busy: string | null;
@@ -132,7 +132,7 @@ export function availability(a: AvailIn): Avail {
   if (!a.secure) return { state: 'unavailable', reason: 'PTT needs HTTPS', why: 'https' };
   if (!a.hasMedia) return { state: 'unavailable', reason: 'This browser cannot use a microphone', why: 'media' };
   if (!a.listening) return { state: 'unavailable', reason: 'Turn on Listen first', why: 'listen' };
-  if (!a.armed) return { state: 'unavailable', reason: 'Arm PTT in the header first', why: 'arm' };
+  if (!a.armed) return { state: 'unavailable', reason: 'Enable PTT in the header first', why: 'arm' };
   if (a.micDenied) return { state: 'unavailable', reason: 'Microphone blocked: allow it in the browser settings', why: 'mic' };
   const s = a.server;
   if (s?.ptt === 'timeout') return { state: 'unavailable', reason: 'Time limit reached: release, then press again', why: 'timeout' };
@@ -142,6 +142,21 @@ export function availability(a: AvailIn): Avail {
   if (a.busy !== null) return { state: 'busy', talker: a.busy, reason: busyText(a.busy) };
   return { state: 'idle' };
 }
+/** The talk button on the Now Calling map: grey (`why` says what is missing), to be armed, ready, busy, on the air, or refused by the node. */
+export type TalkFace = 'off' | 'arm' | 'ready' | 'busy' | 'tx' | 'refused';
+/** No talking this long after the tap that armed it: a double tap only arms. */
+export const ARM_GUARD_MS = 700;
+/** `pa` is availability() for the tile the map plays, `tile` that there is one. The map asks for arming also when Listen was started on the Dashboard's tile, where Listen alone arms it. */
+export function talkFace(pa: Avail, i: { listenOn: boolean; tile: boolean; armed: boolean }): { face: TalkFace; why?: string } {
+  if (pa.why === 'off' || pa.why === 'https' || pa.why === 'media') return { face: 'off', why: pa.reason };
+  if (!i.listenOn) return { face: 'off', why: 'Turn on Listen to talk' };
+  if (!i.tile || pa.why === 'listen') return { face: 'off', why: 'Connect to something to talk' };
+  if (!i.armed) return { face: 'arm' };
+  if (pa.state === 'tx') return { face: 'tx' };
+  if (pa.state === 'busy') return { face: 'busy', why: pa.reason };
+  if (pa.state === 'unavailable') return { face: 'refused', why: pa.reason };
+  return { face: 'ready' };
+}
 const busyText = (who: string) => (who ? `Busy: ${who} is talking` : 'Busy: someone is talking');
 
 /** The mic level meter, 0..1: RMS in dBFS, -50 dB and below 0, -10 dB and above 1. */
@@ -150,6 +165,19 @@ export function micLevel(pcm: Float32Array): number {
   for (let i = 0; i < pcm.length; i++) s += pcm[i] * pcm[i];
   const db = 20 * Math.log10(Math.sqrt(s / Math.max(1, pcm.length)) + 1e-9);
   return Math.min(1, Math.max(0, (db + 50) / 40));
+}
+
+/** How the talk button and Space are pressed (Settings.holdToTalk, spaceHolds): true is held down, false is one press to start and the next to stop. Unset: the button is pressed, Space is held. */
+export function talkKeys(s: { holdToTalk?: boolean; spaceHolds?: boolean }): { button: boolean; space: boolean } {
+  const button = s.holdToTalk === true;
+  return { button, space: button || s.spaceHolds !== false };
+}
+/** What Space does on a key event. `on`: this page holds the key; `down`: Space started or took it over and lets go of it. */
+export function spaceAct(e: { up: boolean; repeat: boolean }, i: { hold: boolean; on: boolean; down: boolean }): 'start' | 'stop' | 'take' | '' {
+  if (e.up) return i.down ? 'stop' : '';
+  if (e.repeat || i.down) return '';
+  if (!i.on) return 'start';
+  return i.hold ? 'take' : 'stop'; // on the air by a click: Space held takes it over, so letting go stops it
 }
 
 export interface KeyTarget { tagName?: string; isContentEditable?: boolean }

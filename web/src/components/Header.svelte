@@ -59,7 +59,7 @@
   const autoLabel = $derived(`Auto Listen: ${auto.on ? 'on' : 'off'}. Keeps listening while you change reflector or mode.`);
   const armShown = $derived(app.pttOn); // PTT stays the Settings > Sound switch's call; always shown then, so the header does not shift
   const armOff = $derived(!auto.on); // disabled until Auto Listen is on
-  const armLabel = $derived(armOff ? 'Arm PTT: turn on Auto Listen to arm push-to-talk.' : `Arm PTT: ${auto.ptt ? 'on' : 'off'}. Lets the push-to-talk buttons work while Auto Listen follows the tiles.`);
+  const armLabel = $derived(armOff ? 'Enable PTT: turn on Auto Listen first.' : `Enable PTT: ${auto.ptt ? 'on' : 'off'}. Lets the push-to-talk buttons work while Auto Listen follows the tiles.`);
 </script>
 
 <svelte:window onclick={(e) => { if (menu && clickOutside(e, (t) => !(t as HTMLElement).closest?.('[data-usermenu]'))) menu = false; }} onkeydown={onKey} />
@@ -94,7 +94,7 @@
         <Headphones size={16} />
       </button>
       {#if armShown}
-        <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt && !armOff ? 'btn-bad' : ''}" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Arm PTT" title={armLabel} data-testid="header-arm">
+        <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt && !armOff ? 'btn-bad' : ''}" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Enable PTT" title={armLabel} data-testid="header-arm">
           <Mic size={16} />
         </button>
       {/if}
@@ -143,8 +143,8 @@
             <span class="text-xs {auto.on ? 'rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.on ? 'On' : 'Off'}</span>
           </button>
           {#if armShown}
-            <button class="{item(false)} disabled:cursor-not-allowed disabled:opacity-45" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Arm PTT" title={armLabel} data-testid="menu-arm">
-              <span class="flex items-center gap-2"><Mic size={16} />Arm PTT</span>
+            <button class="{item(false)} disabled:cursor-not-allowed disabled:opacity-45" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Enable PTT" title={armLabel} data-testid="menu-arm">
+              <span class="flex items-center gap-2"><Mic size={16} />Enable PTT</span>
               <span class="text-xs {auto.ptt && !armOff ? 'rounded-full bg-danger px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.ptt && !armOff ? 'On' : 'Off'}</span>
             </button>
           {/if}

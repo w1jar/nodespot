@@ -1,4 +1,4 @@
-// The K4H818 card (SHARI RevK boards with a Kits 4 Hams K4H818; untested on hardware): the ranges, the checks and what the
+// The K4H818 card (SHARI RevK boards with a Kits 4 Hams K4H818): the ranges, the checks and what the
 // card shows. Pure functions, tested in k4h818.test.ts. The node checks the same rules (internal/native/radio/k4h818).
 import type { K4H818Config, K4H818Filters, K4H818Settings } from './types';
 import { CTCSS } from './station.ts';

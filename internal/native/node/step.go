@@ -36,9 +36,10 @@ type stepParams struct {
 	hangTail           time.Duration // extra time added to hang
 }
 
-// paramsFor derives the step settings; sa818 says the radio interface has an
-// SA818 (which decides the PL filter and software emphasis defaults).
-func paramsFor(c *Config, sa818 bool) stepParams {
+// paramsFor derives the step settings; in is the radio interface in use, whose
+// module decides the PL filter and the software emphasis (an SA818 only their
+// defaults, a K4H818 both, see K4H818Config.softwareAudio).
+func paramsFor(c *Config, in radio.Interface) stepParams {
 	st := c.Station
 	p := stepParams{
 		hang:      st.Advanced.Hang(),
@@ -48,9 +49,9 @@ func paramsFor(c *Config, sa818 bool) stepParams {
 		voice:     st.ID.VoiceFile,
 
 		rxGainDb: st.Advanced.RxGainDB, txGainDb: st.Advanced.TxGainDB,
-		flatAudio:  st.Advanced.Flat(sa818, st.Radio.Filters().Emphasis),
+		flatAudio:  st.Advanced.Flat(in.SA818, st.Radio.Filters().Emphasis),
 		listenEmph: st.Advanced.ListenEmph(),
-		plFilter:   st.Advanced.PL(sa818),
+		plFilter:   st.Advanced.PL(in.SA818),
 		rxOnDelay:  st.Advanced.RxOnDelay(), hangTail: st.Advanced.TxOffDelay(),
 		txOnDelay: st.Advanced.TxOnDelay(),
 		id: idParams{
@@ -59,6 +60,9 @@ func paramsFor(c *Config, sa818 bool) stepParams {
 			tail:     st.ID.TailWindow(),
 			endQuiet: st.ID.EndQuiet(),
 		},
+	}
+	if in.K4H818 {
+		p.flatAudio, p.plFilter = st.Radio.K4H818.softwareAudio()
 	}
 	p.advanced = st.Advanced
 	p.rxAGC, p.txAGC, p.modeAGC, p.radioAGC = st.Advanced.AGC(PathFor("", ""))

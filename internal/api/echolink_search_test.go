@@ -137,6 +137,32 @@ func TestModeOrder(t *testing.T) {
 	}
 }
 
+func TestTalkKeys(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	get := func() (s api.SettingsJSON) { e.do("admin", "GET", "/api/settings", nil, &s); return }
+	if s := get(); s.HoldToTalk || !s.SpaceHolds {
+		t.Fatalf("fresh install: hold %v space %v, want false true", s.HoldToTalk, s.SpaceHolds)
+	}
+	var s api.SettingsJSON
+	if c := e.do("admin", "PUT", "/api/settings/talk-keys", map[string]any{"holdToTalk": true}, &s); c != 200 || !s.HoldToTalk || !s.SpaceHolds {
+		t.Fatalf("hold on: %d %+v", c, s)
+	}
+	// One at a time: the other keeps its value.
+	if c := e.do("admin", "PUT", "/api/settings/talk-keys", map[string]any{"spaceHolds": false}, &s); c != 200 || !s.HoldToTalk || s.SpaceHolds {
+		t.Fatalf("space off: %d %+v", c, s)
+	}
+	if s := get(); !s.HoldToTalk || s.SpaceHolds {
+		t.Fatalf("persisted: %+v", s)
+	}
+	e.do("admin", "PUT", "/api/settings/talk-keys", map[string]any{"holdToTalk": false, "spaceHolds": true}, &s)
+	if s := get(); s.HoldToTalk || !s.SpaceHolds {
+		t.Fatalf("back: %+v", s)
+	}
+	expectErr(t, e, "admin", "PUT", "/api/settings/talk-keys", map[string]any{}, 400, "bad_request")
+	expectErr(t, e, "admin", "PUT", "/api/settings/talk-keys", map[string]any{"holdToTalk": "yes"}, 400, "bad_request")
+}
+
 func TestStaticOrder(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, opts{})

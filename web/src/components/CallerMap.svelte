@@ -14,7 +14,9 @@
   import { doTap, slotUi, tap } from '../lib/slotactions.svelte';
   import { trackBM } from '../lib/bmstate.svelte';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
-  import { auto, bindTile, listen } from '../lib/listen.svelte';
+  import { auto, bindTile, listen, setArmPtt } from '../lib/listen.svelte';
+  import { countdown } from '../lib/ptt';
+  import { ptt } from '../lib/ptt.svelte';
   import { tiles } from '../lib/tiles.svelte';
   import { followNow, openCaller } from '../lib/callsheet.svelte';
   import type { Caller } from '../lib/nowcalling';
@@ -28,6 +30,7 @@
   import Flag from './Flag.svelte';
   import HearButton from './HearButton.svelte';
   import Logo from './Logo.svelte';
+  import MapTalk from './MapTalk.svelte';
   import NowCallingSheet from './NowCallingSheet.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
 
@@ -52,7 +55,13 @@
     // Listen started on the Dashboard without Auto Listen moves along with the switch.
     if (slot && untrack(() => listen.slot > 0 && listen.slot !== slot && !auto.on)) bindTile(slot);
   });
-  onDestroy(() => { auto.only = 0; });
+  onDestroy(() => { auto.only = 0; setArmPtt(false); });
+
+  // ---- Push-to-talk (MapTalk), shown while it is on in the settings: on the timeslot shown, else on the tile Listen plays.
+  const talkTile = $derived(tiles.list.find((m) => (two ? m.slot === slot : m.slot === listen.slot || listen.slot < 0) && m.mode && !m.idle && !m.uses));
+  const talking = $derived(ptt.keyed ? tiles.list.find((m) => m.slot === ptt.slot) : undefined);
+  let talkFrom = $state(0);
+  $effect(() => { if (ptt.keyed) talkFrom = Date.now(); });
   // Both slots are kept up to date, so the switch shows at once who was on the other one. Slot 0: a radio without timeslots.
   let lists = $state.raw<NowCall[][]>([[], [], []]);
   // The timeslots with a call going on, for the TS1 | TS2 switch: that button turns red, so a call on the slot not shown is seen too.
@@ -195,7 +204,7 @@
   let shown = '', opened = false;
   $effect(() => {
     const list = pins, key = list.map((p) => p.key).sort().join(' ');
-    void top; void favs;
+    void top; void favs; void app.pttOn;
     void tick().then(() => {
       measure(); clearDock();
       if (key === shown) { redraw(); return; }
@@ -433,10 +442,16 @@
   <div class="dock" bind:this={dock}>
     <div class="row">
       <section class="band" aria-label="Now calling">
-        {#if top}<div class="call {top.active ? 'on' : 'last'}" data-over-map>{@render card(top)}</div>
+        {#if talking}<div class="call on me" data-over-map data-testid="map-talking">
+          <div class="top"><span><i></i>You are talking</span><div>{sourceLabel({ kind: talking.mode, target: talking.cur, slot: talking.slot } as NowCall, !!talking.slot)}</div></div>
+          <div class="sign" style="--n: {(app.node?.callsign || 'You').length}"><b>{app.node?.callsign || 'You'}</b></div>
+          <div class="time">{mmss(Math.max(0, Math.floor((clock.now - talkFrom) / 1000)))}</div>
+          <div class="who"><b>Web</b>{#if ptt.left !== null}<div class="pl">{countdown(ptt.left)} left</div>{/if}</div></div>
+        {:else if top}<div class="call {top.active ? 'on' : 'last'}" data-over-map>{@render card(top)}</div>
         {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="sign"><div class="who">Nobody heard yet</div></div><div class="who" aria-hidden="true">&nbsp;</div></div>{/if}
       </section>
       <div class="side">
+        {#if app.pttOn}<div class="talkbar"><MapTalk tile={talkTile} /></div>{/if}
         <div class="credit" data-over-map>{failed ? 'The map did not load' : 'Natural Earth, GeoNames'}</div>
         {#if favs.length}<div class="favs" class:l={more.l} class:r={more.r} bind:this={rowEl} onscroll={rowEnds} ontouchmove={rowHold} onwheel={rowWheel} onpointerdown={rowDown} onclickcapture={rowClick} role="group" aria-label="Pinned favorites" data-testid="map-pinned" data-over-map>
           {#each favs as f (f.id)}
@@ -514,6 +529,8 @@
   .row { display: flex; align-items: flex-end; gap: 12px; padding: 0 clamp(16px, 2vw, 32px) max(16px, env(safe-area-inset-bottom)); }
   .band { pointer-events: auto; }
   .side { flex: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  /* Push-to-talk: above the favorites, or below them across the screen where they are stacked. */
+  .talkbar { width: min(340px, 100%); }
   /* See-through like the card, in one row that scrolls sideways and fades out at an end with more. */
   .favs { --l: 0px; --r: 0px; display: flex; gap: 8px; max-width: 100%; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
   .favs.l { --l: 28px; } .favs.r { --r: 28px; }
@@ -539,6 +556,9 @@
   .top > * { overflow: hidden; text-overflow: ellipsis; }
   .top span { display: flex; align-items: center; gap: 9px; flex: none; }
   .call.on { border-color: color-mix(in srgb, var(--ring) 50%, transparent); }
+  /* Your own transmission from the browser: blue, as the Dashboard's tile. */
+  .call.me { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 34%, var(--surface)); }
+  .call.me .top i { background: var(--accent); }
   /* Last call: everything on the card is dimmed the same; the small text starts from the full color, so it stays readable. */
   .call.last > :not(.open) { opacity: 0.6; }
   .last .top, .last .time, .last .go { color: var(--fg); }
@@ -562,7 +582,7 @@
     .clock span { display: none; }
     .row { flex-direction: column; align-items: stretch; gap: 6px; }
     .side { display: contents; } .credit { align-self: flex-end; } .band { order: 1; }
-    .favs { order: 2; }
+    .favs { order: 2; } .talkbar { order: 3; width: auto; }
     .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
     .call { width: min(100%, 460px); }
   }
@@ -578,7 +598,7 @@
   @media (max-height: 500px) and (min-width: 601px) {
     .row { flex-direction: row; align-items: flex-end; gap: 12px; }
     .band { order: 0; }
-    .side { display: flex; }
+    .side { display: flex; } .talkbar { order: 0; width: min(340px, 100%); }
     .call { width: clamp(300px, 37vw, 660px); }
   }
   /* A narrow phone: the time stays beside the timeslots. */
