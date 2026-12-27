@@ -31,6 +31,13 @@ const (
 	// controlWait any other control packet.
 	resetWait   = 1500 * time.Millisecond
 	controlWait = 500 * time.Millisecond
+	// resetAgain is when a reset over the network is sent again: the packet
+	// can be lost, and nodespot's AMBE server does not give a client's
+	// encoder to another UDP port, which a link opened again has, until the
+	// one before has been quiet for 200 ms. resetSettle is then the wait for
+	// the answer to the other one: while a chip resets it takes no packets.
+	resetAgain  = 250 * time.Millisecond
+	resetSettle = 100 * time.Millisecond
 	// reopenAfter consecutive failed frames close the link; the next frame
 	// opens it again and resets the chip. A frame given up on before
 	// Config.Timeout counts only as the part of it that was waited, here
@@ -1012,11 +1019,9 @@ func open(cfg Config, stray func(why string, p []byte)) (*session, Info, error) 
 
 func (s *session) setup() (Info, error) {
 	var info Info
-	asked := time.Now()
-	if _, err := s.control(resetWait, fieldReady, fieldReset); err != nil {
+	if err := s.reset(); err != nil {
 		return info, fmt.Errorf("reset: %w", err)
 	}
-	s.resetTook = time.Since(asked)
 	if b, err := s.control(controlWait, fieldProdID, fieldProdID); err == nil {
 		info.ProdID = cstring(b)
 	}
@@ -1025,6 +1030,28 @@ func (s *session) setup() (Info, error) {
 	}
 	s.rate.Store(-1) // none yet
 	return info, s.setRate(rateIsDMR)
+}
+
+// reset resets the chip and waits for it.
+func (s *session) reset() error {
+	each := resetWait
+	if _, ok := s.l.(*udpLink); ok {
+		each = resetAgain
+	}
+	for n, end := 0, time.Now().Add(resetWait); ; n++ {
+		asked := time.Now()
+		_, err := s.control(min(each, time.Until(end)), fieldReady, fieldReset)
+		if err == nil {
+			s.resetTook = time.Since(asked)
+			if n > 0 {
+				time.Sleep(resetSettle)
+			}
+			return nil
+		}
+		if !errors.Is(err, errTimeout) || !time.Now().Before(end) {
+			return err
+		}
+	}
 }
 
 // setRate sets the chip's rate to r, unless it is r already. A chip that
