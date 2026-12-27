@@ -312,11 +312,12 @@ try {
 
   // ---- The Now Calling map at an iPad's size (MOCK_MAP: a new made-up caller every 11 s), then on a two-slot hat with the TS1 | TS2 switch.
   if (!process.argv[2] || process.argv[2] === 'map') {
-    await Promise.all([[{ MOCK_MAP: '1', MOCK_TALKER: 'remote' }, 'map'], [{ MOCK_MAP: '1', MOCK_HAT: '1', MOCK_TALKER: 'remote' }, 'map-timeslots']].map(async ([env, name]) => { // together: each waits over a minute
+    await Promise.all([[{ MOCK_MAP: '1', MOCK_PTT: '1', MOCK_TALKER: 'remote' }, 'map'], [{ MOCK_MAP: '1', MOCK_HAT: '1', MOCK_TALKER: 'remote' }, 'map-timeslots']].map(async ([env, name]) => { // together: each waits over a minute
       const sv = await mock(env); servers.push(sv);
       const p = await newPage(browser, sv.url, 1180, 820);
       await sleep(1200); await login(p);
       await go(p, sv.url, '/map', 2500);
+      if (name === 'map') await p.getByTestId('bar-hear').click(); // Listen on: the talk button says Enable PTT
       await sleep(80000); // let some callers gather
       await p.waitForSelector('.callermap .pin.live', { state: 'attached', timeout: 60000 }); // a pin has no size of its own
       await sleep(3500); // the view has moved to its place

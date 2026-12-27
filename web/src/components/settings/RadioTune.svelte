@@ -27,7 +27,7 @@
   const iface = $derived(st && info ? resolveInterface(st.radio, info.presets, autoPreset(info)) : undefined);
   // Without the info (an old node) the SA818 port decides, as before presets existed.
   const sa818 = $derived(info ? hasSA818(iface) : !!st?.radio.sa818Port);
-  // A K4H818 board: its own card in place of the SA818 fields.
+  // A K4H818 board (untested on hardware): its own card in place of the SA818 fields.
   const k4h = $derived(hasK4H818(iface));
   let k4Refresh = $state(0);
   // The MMDVM hat: its settings are edited in a form of their own (frequencies in MHz) and saved as radio.mmdvm.
@@ -327,3 +327,4 @@
 {:else}<p class="text-sm text-muted">Loading…</p>{/if}
 
 <Confirm bind:open={askSplit} title={TIMESLOTS_CONFIRM_TITLE} message={TIMESLOTS_CONFIRM} confirmLabel="Switch" onconfirm={commit} />
+<!-- The AMBE vocoder card (VocoderCard.svelte) is hidden for now. The saved chip settings (station.advanced) still work. -->

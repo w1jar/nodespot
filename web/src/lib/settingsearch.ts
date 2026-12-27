@@ -13,7 +13,7 @@ export const settings: Entry[] = [
   ...on('station/hostlists', ['Host lists', 'reflectors rooms servers update ysf p25 nxdn']),
   ...on('radio/interface', ['Radio interface', 'preset hardware board hat shari usb'], ['Advanced: pins and polarity', 'gpio cos ptt ctcss invert'],
     ['Device', 'usb hid sound card'], ['SA818 serial port', 'uart tty'], ['Serial port', 'uart tty mmdvm modem'], ['Baud rate', 'speed serial'], ['Reset GPIO', 'pin'],
-    ['Timeslots', 'simplex duplex split ts1 ts2'], ['Squelch (COS) input', 'carrier'], ['Invert PTT', 'polarity'], ['Keep modes running in the background', 'single mode switch'], ['AMBE vocoder', 'ambeserver ambe-3000 chip thumbdv dv3000 dvstick md380']),
+    ['Timeslots', 'simplex duplex split ts1 ts2'], ['Squelch (COS) input', 'carrier'], ['Invert PTT', 'polarity'], ['Keep modes running in the background', 'single mode switch']),
   ...on('radio/channel', ['Frequency (MHz)', 'channel simplex sa818'], ['Receive frequency (MHz)', 'rx channel'], ['Transmit frequency (MHz)', 'tx channel'], ['RF power (%)', 'watt'],
     ['Color code', 'colour cc dmr'], ['CTCSS / DCS', 'pl tone subtone'], ['Squelch (0 to 8)', 'sql'], ['Narrow channel', '12.5 khz bandwidth'], ['Volume', 'sa818'], ['Tail tone', 'squelch tail'],
     ['Mode of the hat', 'dmr ysf p25 nxdn'], ['P25 NAC (hex)', 'network access code'], ['NXDN RAN', 'random access number'], 'Source ID on the air for non-DMR callers',
