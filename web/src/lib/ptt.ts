@@ -115,7 +115,7 @@ export interface AvailIn {
   micDenied: boolean;
   /** Listen is on for this tile: PTT works only then. */
   listening: boolean;
-  /** PTT is armed: always, unless Auto Listen is on and Arm PTT is not. */
+  /** PTT is armed: always, unless Auto Listen is on and Enable PTT is not. */
   armed: boolean;
   /** Who talks on this tile now (null when nobody; '' when somebody without a name). A talker we keyed ourselves is not passed. */
   busy: string | null;
@@ -132,7 +132,7 @@ export function availability(a: AvailIn): Avail {
   if (!a.secure) return { state: 'unavailable', reason: 'PTT needs HTTPS', why: 'https' };
   if (!a.hasMedia) return { state: 'unavailable', reason: 'This browser cannot use a microphone', why: 'media' };
   if (!a.listening) return { state: 'unavailable', reason: 'Turn on Listen first', why: 'listen' };
-  if (!a.armed) return { state: 'unavailable', reason: 'Arm PTT in the header first', why: 'arm' };
+  if (!a.armed) return { state: 'unavailable', reason: 'Enable PTT in the header first', why: 'arm' };
   if (a.micDenied) return { state: 'unavailable', reason: 'Microphone blocked: allow it in the browser settings', why: 'mic' };
   const s = a.server;
   if (s?.ptt === 'timeout') return { state: 'unavailable', reason: 'Time limit reached: release, then press again', why: 'timeout' };

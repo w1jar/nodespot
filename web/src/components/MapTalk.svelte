@@ -29,20 +29,20 @@
     switch (f.face) {
       case 'tx': return `Transmitting · ${hold ? 'release' : verb.toLowerCase()} to stop${left && ` · ${left}`}`;
       case 'ready': return `${verb} to talk`;
-      case 'arm': return 'Arm PTT';
+      case 'arm': return 'Enable PTT';
       case 'busy': return 'Busy';
       case 'refused': return 'Not sent';
       default: return f.why ?? 'PTT';
     }
   });
-  const label = $derived(f.face === 'tx' ? 'Stop transmitting' : f.face === 'ready' ? `Push to talk: ${verb.toLowerCase()} to talk${hold ? '' : `, ${verb.toLowerCase()} again to stop`}${coarse ? '' : `, or ${holds().space ? 'hold' : 'press'} Space`}` : f.face === 'arm' ? 'Arm PTT: the first press only arms push-to-talk, nothing is sent' : `Push to talk: ${f.why ?? ''}`);
+  const label = $derived(f.face === 'tx' ? 'Stop transmitting' : f.face === 'ready' ? `Push to talk: ${verb.toLowerCase()} to talk${hold ? '' : `, ${verb.toLowerCase()} again to stop`}${coarse ? '' : `, or ${holds().space ? 'hold' : 'press'} Space`}` : f.face === 'arm' ? 'Enable PTT: this press only enables push-to-talk, nothing is sent' : `Push to talk: ${f.why ?? ''}`);
 
   // The note says why it cannot talk: on a press, and by itself while a key that was refused is still held.
   let asked = $state(false);
   $effect(() => { void f.why; asked = false; });
   const note = $derived(f.why && (asked || (held && (f.face === 'refused' || f.face === 'busy'))) ? f.why : '');
 
-  let armedAt = 0; // a double tap on "Arm PTT" must not start talking
+  let armedAt = 0; // a double tap on "Enable PTT" must not start talking
   const start = () => { if (f.face === 'ready' && performance.now() - armedAt > ARM_GUARD_MS) pttDown(slot); };
   function toggle() { if (held) pttToggle(slot); else start(); }
   function down(e: PointerEvent & { currentTarget: HTMLElement }) {

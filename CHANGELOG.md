@@ -13,6 +13,7 @@ Release notes are taken from the section of the tag being released
 ### Changed
 
 - Push-to-talk in the browser: one click starts and the next one stops, as on a phone, unless you turn on Hold to Talk
+- Arm PTT is now called Enable PTT
 - K4H818 on the SHARI RevK PiX (USB) is no longer marked untested; the PiHat still is
 
 ### Fixed

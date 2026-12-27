@@ -108,7 +108,7 @@
     pttDown(slot);
   }
   $effect(() => { if (!ptt.keyed && ptt.slot < 0) spaceDown = false; });
-  $effect(() => { if (ptt.slot >= 0 && (!app.pttOn || !pttSlots.includes(ptt.slot) || !pttArmed(ptt.slot))) pttUp(); }); // the tile is gone, Listen left it, or PTT got unarmed (Arm PTT off)
+  $effect(() => { if (ptt.slot >= 0 && (!app.pttOn || !pttSlots.includes(ptt.slot) || !pttArmed(ptt.slot))) pttUp(); }); // the tile is gone, Listen left it, or PTT got unarmed (Enable PTT off)
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const hold = $derived(holds().button), press = coarse ? 'tap' : 'click';
   const pttHow = $derived(`${hold ? 'hold to talk' : `${press} to talk, ${press} again to stop`}${coarse ? '' : `, or ${holds().space ? 'hold' : 'press'} Space`}`);

@@ -102,9 +102,9 @@ test('availability: PTT stays disabled until Listen is on for the tile', () => {
   assert.equal(availability({ ...ok, listening: false, secure: false }).why, 'https');
 });
 
-test('availability: under Auto Listen PTT needs Arm PTT, with its own reason', () => {
+test('availability: under Auto Listen PTT needs Enable PTT, with its own reason', () => {
   const a = availability({ ...ok, armed: false });
-  assert.deepEqual([a.state, a.reason, a.why], ['unavailable', 'Arm PTT in the header first', 'arm']);
+  assert.deepEqual([a.state, a.reason, a.why], ['unavailable', 'Enable PTT in the header first', 'arm']);
   assert.equal(availability({ ...ok, armed: false, listening: false }).why, 'listen'); // no Listen on the tile beats "not armed"
   assert.equal(availability({ ...ok, armed: false, secure: false }).why, 'https');
   assert.equal(availability({ ...ok, armed: false, micDenied: true }).why, 'arm'); // armed is checked right after listening
