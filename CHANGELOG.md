@@ -13,6 +13,7 @@ Release notes are taken from the section of the tag being released
 
 - K4H818: pre-emphasis and de-emphasis are no longer applied twice on a node that had a SHARI before
 - K4H818: the PL tone no longer gets into the received audio on a node that had a SHARI before
+- Listen in the browser no longer adds a harsh, metallic edge to voices
 
 ## [1.8.11] - 2026-12-26
 
