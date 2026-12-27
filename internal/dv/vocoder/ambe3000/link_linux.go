@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
@@ -55,8 +56,25 @@ func openSerial(path string, baud int) (link, error) {
 		unix.Close(fd)
 		return nil, fmt.Errorf("configure %s: %w", path, err)
 	}
+	lowLatency(fd)
 	_ = unix.IoctlSetInt(fd, unix.TCFLSH, unix.TCIOFLUSH)
 	return &serialLink{fd: fd, path: path}, nil
+}
+
+// lowLatency asks the port's driver to pass on what it reads at once. The
+// FTDI chip in most sticks otherwise holds the end of an answer for up to
+// 16 ms: on a real stick a decode took 25.6 ms in place of 9.8, longer than
+// the 20 ms frame. A driver without the setting is left as it is.
+func lowLatency(fd int) {
+	const asyncLowLatency = 1 << 13 // ASYNC_LOW_LATENCY, linux/tty_flags.h
+	// struct serial_struct starts with five 32-bit fields, the fifth of
+	// which is the flags; the buffer is larger than all of it.
+	var ss [64]int32
+	if _, _, e := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), unix.TIOCGSERIAL, uintptr(unsafe.Pointer(&ss))); e != 0 {
+		return
+	}
+	ss[4] |= asyncLowLatency
+	_, _, _ = unix.Syscall(unix.SYS_IOCTL, uintptr(fd), unix.TIOCSSERIAL, uintptr(unsafe.Pointer(&ss)))
 }
 
 func (s *serialLink) write(p []byte) error {

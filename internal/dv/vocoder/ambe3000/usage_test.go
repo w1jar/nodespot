@@ -71,7 +71,8 @@ func (l *logs) await(t *testing.T, msg string, n int) []logLine {
 // took; one line sums a call up once the chip is idle, and the chip taking
 // the D-Star rate is logged once per link.
 func TestLogStartupAndCallSummary(t *testing.T) {
-	_, addr := startUDP(t)
+	chip, addr := startUDP(t)
+	chip.Line.Store(int64(time.Millisecond)) // an answer over loopback can take 0.0 ms
 	c := New(Config{Server: addr})
 	var l logs
 	l.attach(c)

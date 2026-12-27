@@ -248,7 +248,6 @@ func TestDownAndBack(t *testing.T) {
 	chip.Silent.Store(true)
 	for i := 0; i < reopenAfter+1; i++ {
 		_, _ = c.Decode(context.Background(), frameOf(i))
-		time.Sleep(lateFor) // the unanswered frame's answer is waited for
 	}
 	if err := c.WaitReady(context.Background()); !errors.Is(err, ErrDown) {
 		t.Fatalf("ready while silent: %v", err)
@@ -318,8 +317,8 @@ func TestClosed(t *testing.T) {
 }
 
 // TestLostAnswer: an answer lost on the way (a dropped datagram) costs its
-// own frame, the frames of its kind until it is overdue, and a reopen of the
-// link: it cannot be told from one that is only very late.
+// own frame and nothing else: the next one goes out at once, on the same
+// link, and is answered with its own.
 func TestLostAnswer(t *testing.T) {
 	chip, addr := startUDP(t)
 	c := New(Config{Server: addr, Timeout: 40 * time.Millisecond})
@@ -333,17 +332,41 @@ func TestLostAnswer(t *testing.T) {
 	if _, err := c.Decode(ctx, frameOf(2)); !errors.Is(err, vocoder.ErrTimeout) {
 		t.Fatalf("lost decode: %v", err)
 	}
+	for k := 3; k < 8; k++ {
+		checkFrames(t, c, k)
+	}
+	if n := chip.Resets.Load(); n != 1 {
+		t.Fatalf("resets = %d, want 1", n)
+	}
+}
+
+// An answer lost at the DMR rate, then a D-Star frame: the lost one may
+// still come, so the D-Star frames wait for lateFor and then for a new link.
+func TestLostAnswerThenOtherCodec(t *testing.T) {
+	chip, addr := startUDP(t)
+	c := New(Config{Server: addr, Timeout: 40 * time.Millisecond})
+	defer c.Close()
+	checkFrames(t, c, 1)
+	ctx := context.Background()
+	chip.Drop.Store(1)
+	if _, err := c.Decode(ctx, frameOf(2)); !errors.Is(err, vocoder.ErrTimeout) {
+		t.Fatalf("lost decode: %v", err)
+	}
+	checkFrames(t, c, 3) // DMR goes on
 	sent := chip.Decodes.Load()
-	if _, err := c.Decode(ctx, frameOf(3)); !errors.Is(err, vocoder.ErrTimeout) || chip.Decodes.Load() != sent {
-		t.Fatalf("decode while its answer is owed: %v, sent %d", err, chip.Decodes.Load()-sent)
+	if _, err := c.DecodeDStar(ctx, dstarFrameOf(4)); !errors.Is(err, vocoder.ErrTimeout) || chip.Decodes.Load() != sent {
+		t.Fatalf("D-Star while a DMR answer is owed: %v, sent %d", err, chip.Decodes.Load()-sent)
 	}
-	time.Sleep(lateFor + 20*time.Millisecond)
-	if _, err := c.Decode(ctx, frameOf(3)); !errors.Is(err, vocoder.ErrTimeout) || chip.Decodes.Load() != sent {
-		t.Fatalf("decode once its answer is overdue: %v, sent %d", err, chip.Decodes.Load()-sent)
+	time.Sleep(lateFor)
+	if _, err := c.DecodeDStar(ctx, dstarFrameOf(4)); !errors.Is(err, vocoder.ErrTimeout) || chip.Decodes.Load() != sent {
+		t.Fatalf("D-Star once it is overdue: %v, sent %d", err, chip.Decodes.Load()-sent)
 	}
-	checkFrames(t, c, 3)
+	if err := c.WaitReady(ctx); err != nil {
+		t.Fatal(err)
+	}
+	checkDStar(t, c, 5)
 	if n := chip.Resets.Load(); n != 2 {
-		t.Fatalf("resets = %d, want 2", n)
+		t.Fatalf("resets = %d, want 2 (one reopen)", n)
 	}
 }
 
@@ -384,119 +407,174 @@ func TestLateAnswerNotTakenAcrossCodecs(t *testing.T) {
 	}
 }
 
-// In a call (a frame every 20 ms) one answer lost, or later than lateFor,
-// costs the frames until it is overdue and a reopen of the link, never a
-// frame taken for another's: every frame answered is answered with its own,
-// and the call goes on.
-func TestLostAnswerContinuous(t *testing.T) {
+// callOf runs a call of n frames through c's decoder as the node does: a
+// frame every 20 ms into a queue of 64, from which one at a time is decoded.
+// at is called before frame k comes. It returns, for each frame, how far
+// from its own the samples it got were (0: its own, -1: those of the frame
+// before), or noSamples.
+func callOf(t *testing.T, c *Client, n int, at func(k int)) []int {
+	t.Helper()
+	queue := make(chan int, 64)
+	go func() {
+		defer close(queue)
+		tick := time.NewTicker(20 * time.Millisecond)
+		defer tick.Stop()
+		for k := range n {
+			<-tick.C
+			at(k)
+			select {
+			case queue <- k:
+			default:
+				t.Errorf("frame %d: the queue is full", k)
+			}
+		}
+	}()
+	got := make([]int, n)
+	for k := range queue {
+		pcm, err := c.Decode(context.Background(), frameOf(k))
+		got[k] = noSamples
+		if err != nil {
+			continue
+		}
+		for off := 0; off > -20 && k+off >= 0; off-- {
+			if pcm == emu.PCMFor(dmr.AMBE(frameOf(k+off))) {
+				got[k] = off
+				break
+			}
+		}
+		if got[k] == noSamples {
+			t.Errorf("frame %d got samples of no frame shortly before it", k)
+		}
+	}
+	return got
+}
+
+const noSamples = 1
+
+// In a call over Wi-Fi an answer that is lost costs one frame, and answers
+// that come late cost the frames given up on while they were awaited. The
+// link stays open, and soon after every frame gets its own samples again.
+func TestCallOverWiFi(t *testing.T) {
+	const at, n = 40, 90
 	for _, tc := range []struct {
-		name string
-		lose func(*emu.Chip)
+		name  string
+		line  time.Duration
+		fault func(*emu.Chip)
+		lost  int // frames without samples, at most
+		heals int // frames after the fault until each gets its own, at most
 	}{
-		{"lost", func(c *emu.Chip) { c.Drop.Store(1) }},
-		{"very late", func(c *emu.Chip) { c.DelayNext.Store(int64(3 * lateFor)) }},
+		{"lost", 13 * time.Millisecond, func(c *emu.Chip) { c.Drop.Store(1) }, 1, 10},
+		{"three lost", 13 * time.Millisecond, func(c *emu.Chip) { c.Drop.Store(3) }, 3, 35},
+		{"60 ms late", 13 * time.Millisecond, func(c *emu.Chip) { c.Stall(60 * time.Millisecond) }, 1, 15},
+		{"220 ms late", 13 * time.Millisecond, func(c *emu.Chip) { c.Stall(220 * time.Millisecond) }, 3, 40},
+		{"on a fast line, lost", time.Millisecond, func(c *emu.Chip) { c.Drop.Store(1) }, 1, 5},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			chip, addr := startUDP(t)
 			c := New(Config{Server: addr})
 			defer c.Close()
 			checkFrames(t, c, 1)
-			ctx := context.Background()
-			fails, consec, worst, last := 0, 0, 0, 0
-			tick := time.NewTicker(20 * time.Millisecond)
-			defer tick.Stop()
-			const n = 90
-			for k := 0; k < n; k++ {
-				<-tick.C
-				if k == 10 {
-					tc.lose(chip)
+			chip.Line.Store(int64(tc.line))
+			got := callOf(t, c, n, func(k int) {
+				if k == at {
+					tc.fault(chip)
 				}
-				f := frameOf(100 + k)
-				pcm, err := c.Decode(ctx, f)
-				if err != nil {
-					fails++
-					consec++
-					worst = max(worst, consec)
+			})
+			lost, last := 0, 0
+			for k, off := range got {
+				if off == noSamples {
+					lost++
+				}
+				if off != 0 {
 					last = k
-					continue
 				}
-				consec = 0
-				if pcm != emu.PCMFor(dmr.AMBE(f)) {
-					t.Fatalf("frame %d was answered with another frame's samples", k)
+				if off < -4 {
+					t.Errorf("frame %d got the samples of the one %d before", k, -off)
 				}
 			}
-			if n := chip.Resets.Load(); n != 2 {
-				t.Fatalf("resets = %d, want 2 (one reopen)", n)
+			t.Logf("%d lost, own samples again after %d: %v", lost, last-at, got[at-2:])
+			if lost == 0 || lost > tc.lost {
+				t.Errorf("%d frames lost, want 1 to %d", lost, tc.lost)
 			}
-			// The answer's timeout, then lateFor, then the reset: about 17
-			// frames.
-			if fails == 0 || fails > 25 || last > 40 {
-				t.Fatalf("%d frames failed (%d in a row), the last at %d", fails, worst, last)
+			if last-at > tc.heals {
+				t.Errorf("frame %d still did not get its own samples", last)
 			}
-			if st := c.Stats(); st.Down {
-				t.Fatal("down after one lost answer")
+			if r := chip.Resets.Load(); r != 1 {
+				t.Errorf("%d resets, want 1 (the link stays open)", r)
+			}
+			if c.Stats().Down {
+				t.Error("down")
 			}
 		})
 	}
 }
 
-// TestVeryLateAnswerNotTaken: an answer that comes after lateFor is never
-// taken for a later frame's, of the same codec or the other, however busy
-// the link is when it comes: by then the link it would come on is closed.
+// The client waits less for a lost answer once it knows how long answers
+// take, but never longer than its timeout.
+func TestPatience(t *testing.T) {
+	var w waiter
+	const limit = 100 * time.Millisecond
+	if d := w.patience(limit); d != limit {
+		t.Fatalf("before an answer: %v", d)
+	}
+	for range measured {
+		w.took(13 * time.Millisecond)
+	}
+	if d := w.patience(limit); d != minPatience {
+		t.Fatalf("steady answers after 13 ms: %v", d)
+	}
+	if d := w.patience(20 * time.Millisecond); d != 20*time.Millisecond {
+		t.Fatalf("over the timeout: %v", d)
+	}
+	w.ask(rateIsDMR)
+	w.giveUp()
+	if d := w.patience(limit); d != limit {
+		t.Fatalf("after one given up on: %v", d)
+	}
+	for i := range 40 {
+		w.took(time.Duration(40+i%2*20) * time.Millisecond)
+	}
+	if d := w.patience(limit); d <= 60*time.Millisecond || d > limit {
+		t.Fatalf("answers after 40 or 60 ms: %v", d)
+	}
+}
+
+// TestVeryLateAnswerNotTaken: a DMR answer that comes even after lateFor is
+// never taken for a D-Star frame's, however busy the link is when it comes:
+// by then the link it would come on is closed.
 func TestVeryLateAnswerNotTaken(t *testing.T) {
-	for _, dstar := range []bool{false, true} {
-		name := "DMR after DMR"
-		if dstar {
-			name = "D-Star after DMR"
+	chip, addr := startUDP(t)
+	c := New(Config{Server: addr}) // the default 100 ms timeout
+	defer c.Close()
+	checkFrames(t, c, 1)
+	ctx := context.Background()
+	late := 3 * lateFor
+	chip.DelayNext.Store(int64(late))
+	start := time.Now()
+	if f, err := c.Encode(ctx, pcmOf(2)); err != nil || f != vocoder.SilenceAMBE {
+		t.Fatalf("late DMR encode: %x %v", f, err)
+	}
+	// Frames back to back, so that one waits when the late answer comes,
+	// until well after it came.
+	ok := 0
+	for i := 0; time.Since(start) < late+200*time.Millisecond; i++ {
+		k := 3 + i%250 // the emulator's frames repeat every 256 seeds
+		f, err := c.EncodeDStar(ctx, pcmOf(k))
+		if err != nil {
+			time.Sleep(time.Millisecond)
+			continue
 		}
-		t.Run(name, func(t *testing.T) {
-			chip, addr := startUDP(t)
-			c := New(Config{Server: addr}) // the default 100 ms timeout
-			defer c.Close()
-			checkFrames(t, c, 1)
-			ctx := context.Background()
-			late := 3 * lateFor
-			chip.DelayNext.Store(int64(late))
-			start := time.Now()
-			if f, err := c.Encode(ctx, pcmOf(2)); err != nil || f != vocoder.SilenceAMBE {
-				t.Fatalf("late DMR encode: %x %v", f, err)
-			}
-			late49 := frameOf(2)
-			late72 := [vocoder.DStarBytes]byte(dmr.EncodeAMBE(emu.FrameFor(pcmOf(2)[:])))
-			// Frames back to back, so that one waits when the late answer
-			// comes, until well after it came.
-			ok := 0
-			for i := 0; time.Since(start) < late+200*time.Millisecond; i++ {
-				k := 3 + i%250 // the emulator's frames repeat every 256 seeds
-				var good bool
-				if dstar {
-					f, err := c.EncodeDStar(ctx, pcmOf(k))
-					if good = err == nil; good && f == late72 {
-						t.Fatalf("frame %d: the late DMR answer was taken for it", k)
-					} else if good && f != emu.DStarFrameFor(pcmOf(k)[:]) {
-						t.Fatalf("frame %d: %x, want %x", k, f, emu.DStarFrameFor(pcmOf(k)[:]))
-					}
-				} else {
-					f, _ := c.Encode(ctx, pcmOf(k))
-					if good = f != vocoder.SilenceAMBE; good && f == late49 {
-						t.Fatalf("frame %d: the late answer was taken for it", k)
-					} else if good && f != frameOf(k) {
-						t.Fatalf("frame %d: %x, want %x", k, f, frameOf(k))
-					}
-				}
-				if !good {
-					time.Sleep(time.Millisecond)
-					continue
-				}
-				ok++
-			}
-			if ok == 0 {
-				t.Fatal("no frame answered after the late one")
-			}
-			if n := chip.Resets.Load(); n != 2 {
-				t.Fatalf("resets = %d, want 2 (one reopen)", n)
-			}
-		})
+		if f != emu.DStarFrameFor(pcmOf(k)[:]) {
+			t.Fatalf("frame %d: %x, want %x", k, f, emu.DStarFrameFor(pcmOf(k)[:]))
+		}
+		ok++
+	}
+	if ok == 0 {
+		t.Fatal("no frame answered after the late one")
+	}
+	if n := chip.Resets.Load(); n != 2 {
+		t.Fatalf("resets = %d, want 2 (one reopen)", n)
 	}
 }
 
@@ -507,7 +585,6 @@ func downBySilence(t *testing.T, c *Client, chip *emu.Chip) {
 	chip.Silent.Store(true)
 	for i := 0; i < reopenAfter; i++ {
 		_, _ = c.Decode(context.Background(), frameOf(i))
-		time.Sleep(lateFor)
 	}
 	if err := c.WaitReady(context.Background()); !errors.Is(err, ErrDown) {
 		t.Fatalf("ready while silent: %v", err)
@@ -684,6 +761,7 @@ func TestEncodeChecked(t *testing.T) {
 	if coded || !errors.Is(err, vocoder.ErrTimeout) || f != vocoder.SilenceAMBE {
 		t.Fatalf("late: %x %v %v", f, coded, err)
 	}
+	time.Sleep(120 * time.Millisecond) // the late answer arrives
 	// Encode keeps its answer: silence and no error.
 	if f, err := c.Encode(ctx, pcmOf(4)); err != nil || f != vocoder.SilenceAMBE {
 		t.Fatalf("late encode: %x %v", f, err)

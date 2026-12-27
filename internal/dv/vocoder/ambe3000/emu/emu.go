@@ -52,8 +52,14 @@ type Chip struct {
 	// nothing.
 	RateLost atomic.Int64
 
-	mu   sync.Mutex
-	rate string // "", "dmr" or "dstar"
+	// Line, when set, is how long an answer to a frame is on its way
+	// (ServeUDP only). Unlike with Delay the answers stay in order, each
+	// waiting for the one before it, as a chip's do.
+	Line atomic.Int64
+
+	mu    sync.Mutex
+	stall time.Time // answers wait until then (Stall)
+	rate  string    // "", "dmr" or "dstar"
 	// Resets, Encodes and Decodes count what the chip was asked; RateDMR
 	// and RateDStar the rates it was set to; Refused the rate changes it
 	// refused.
@@ -64,6 +70,20 @@ const (
 	rateDMR   = "\x04\x31\x07\x54\x24\x00\x00\x00\x00\x00\x6f\x48"
 	rateDStar = "\x01\x30\x07\x63\x40\x00\x00\x00\x00\x00\x00\x48"
 )
+
+// Stall holds every answer to a frame for d from now, then lets them go in
+// order (ServeUDP with Line only): Wi-Fi that stops for a while.
+func (c *Chip) Stall(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.stall = time.Now().Add(d)
+}
+
+func (c *Chip) stalled() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.stall
+}
 
 // Rate is the rate the chip is set to: "dmr", "dstar", or "" before one.
 func (c *Chip) Rate() string {
@@ -217,6 +237,20 @@ func (c *Chip) packet(typ byte, body ...byte) []byte {
 
 // ServeUDP answers datagrams on pc as an AMBEserver until pc is closed.
 func (c *Chip) ServeUDP(pc net.PacketConn) {
+	type answer struct {
+		at time.Time
+		p  []byte
+		to net.Addr
+	}
+	line := make(chan answer, 1024)
+	defer close(line)
+	go func() {
+		for a := range line {
+			time.Sleep(time.Until(a.at))
+			time.Sleep(time.Until(c.stalled()))
+			_, _ = pc.WriteTo(a.p, a.to)
+		}
+	}()
 	buf := make([]byte, 2048)
 	for {
 		n, from, err := pc.ReadFrom(buf)
@@ -232,6 +266,10 @@ func (c *Chip) ServeUDP(pc net.PacketConn) {
 			continue
 		}
 		if r[3] != 0x00 && c.Drop.Load() > 0 && c.Drop.Add(-1) >= 0 {
+			continue
+		}
+		if n := time.Duration(c.Line.Load()); n > 0 && r[3] != 0x00 {
+			line <- answer{time.Now().Add(n), r, from}
 			continue
 		}
 		d := time.Duration(c.Delay.Load())

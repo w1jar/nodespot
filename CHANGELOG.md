@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.0] - 2026-12-27
+
+### Fixed
+
+- AMBE-3000 chip over the network: a late or lost packet no longer cuts the audio out for a third of a second
+- AMBE-3000 USB stick: voice no longer breaks up because the stick's USB chip held its answers back
+
 ## [1.8.12] - 2026-12-27
 
 ### Added
