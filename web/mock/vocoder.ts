@@ -1,4 +1,6 @@
-// The AMBE vocoder install for `npm run dev:mock`: GET /api/vocoder and POST /api/vocoder/install. Dev only.
+// The AMBE server and the vocoder install for `npm run dev:mock`: the /api/ambe routes, GET /api/vocoder and POST /api/vocoder/install. Dev only.
+// MOCK_AMBE_ONLY=1 starts as a machine that is only an AMBE server; MOCK_AMBE=usb has two sticks as encoders; MOCK_AMBE_DOWN=1: the server does not run.
+import type { AmbeSettings, AmbeStatus } from '../src/lib/types.ts';
 type Ctx = {
   extra?: () => string[]; m: string; p: string; user: { username: string } | undefined;
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void;
@@ -27,6 +29,74 @@ export function handleVocoder(c: Ctx): boolean {
     if (job !== 'running') { job = 'running'; startedAt = new Date().toISOString(); doneAt = Date.now() + 3000; }
     c.json(202, status(c));
     return true;
+  }
+  return false;
+}
+
+// ---- This machine's AMBE server: made-up serial ports, and encoders that work.
+const STICK1 = '/dev/serial/by-id/usb-FTDI_FT230X_Basic_UART_DEMO0001-if00-port0', STICK3 = '/dev/serial/by-id/usb-DVSI_DVstick-33_DEMO0002-if00-port0';
+const devices = [
+  { path: '/dev/ttyAMA0', name: 'ttyAMA0', stick: false },
+  { path: STICK1, name: 'FT230X Basic UART (DEMO0001)', stick: true },
+  { path: STICK3, name: 'DVstick 33 (DEMO0002)', stick: true },
+];
+export const ambeMachine = { only: process.env.MOCK_AMBE_ONLY === '1' };
+let ambe: AmbeSettings = process.env.MOCK_AMBE === 'usb'
+  ? { share: false, idle: 10, encoders: [{ name: 'Stick 1', type: 'stick', port: 2460, device: STICK1 }, { name: 'Stick 2', type: 'stick', port: 2461, device: STICK3, baud: 921600 }] }
+  : { share: ambeMachine.only, idle: 10, encoders: [{ name: 'Encoder 1', type: 'software', port: 2460 }, { name: 'Encoder 2', type: 'software', port: 2461 }] };
+
+const portsOf = (e: AmbeSettings['encoders'][number]) => (e.split ? [e.port, e.port + 1, e.port + 2] : [e.port]);
+
+/** What the node of this machine uses (node.vocoder): the first two ports of the encoders, or the server in the station settings. */
+export function nodeVocoder(adv: Record<string, any>) {
+  const chip = 'AMBE3000R', version = 'V120.E100.XXXX.C106.G514.R009.B0010411.C0020208';
+  const extra = adv.noVocoder ? { noVocoder: true } : {};
+  if (adv.vocoder === 'server') {
+    const first = String(adv.ambeServer ?? '').includes(':') ? String(adv.ambeServer) : `${adv.ambeServer}:2460`;
+    const second = adv.ambePort2 ? { second: { where: first.replace(/:\d+$/, `:${adv.ambePort2}`), chip, version } } : {};
+    return { kind: 'server', where: first, chip, version, ...second, ...extra };
+  }
+  const ch = [...new Set(ambe.encoders.flatMap(portsOf))];
+  const kind = ambe.encoders[0]?.type === 'stick' ? { kind: 'usb' } : {};
+  const at = (p: number) => ({ where: `127.0.0.1:${p}`, ...(installed || kind.kind ? { chip, version } : { down: true }) });
+  return { ...kind, ...at(ch[0] ?? 2460), ...(ch[1] ? { second: at(ch[1]) } : {}), ...extra };
+}
+
+function ambeStatus(mmdvm: boolean): AmbeStatus {
+  const uses: Record<string, string> = mmdvm && !ambeMachine.only ? { '/dev/ttyAMA0': 'the MMDVM modem' } : {};
+  if (process.env.MOCK_AMBE_DOWN === '1') return { running: false, ambeOnly: ambeMachine.only, uses: {} };
+  const encoders = ambe.encoders.flatMap((e) => {
+    const software = e.type === 'software', channels = e.device === STICK3 ? 3 : 1;
+    const problem = software && !installed ? 'the software vocoder is not installed' : !software && !devices.some((d) => d.path === e.device && d.stick) && e.device !== 'auto' ? 'no AMBE stick answers on this port' : '';
+    return Array.from({ length: channels }, (_, i) => {
+      const port = e.split ? e.port + i : e.port, inUse = !problem && !ambeMachine.only && i === 0 && port === 2460;
+      return { name: e.name, channel: i + 1, channels, port, software, ready: !problem, problem, device: e.device ?? '', chip: problem ? '' : 'AMBE3000R',
+        client: inUse ? '127.0.0.1:40123' : '', since: inUse ? 60000 : 0, quiet: inUse ? 500 : 0, inUse, rate: 'DMR', refused: false, encoded: 0, decoded: 0 };
+    });
+  });
+  return { running: true, ambeOnly: ambeMachine.only, uses, version: '1.9.0', uptime: 93600, settings: ambe, encoders, dropped: 0, software: installed, devices, mayFind: ambeMachine.only, log: [] };
+}
+
+export function handleAmbe(c: Ctx & { body: any; mmdvm: boolean; changed: () => void }): boolean {
+  const { m, p } = c;
+  if (p !== '/ambe' && p !== '/ambe/only') return false;
+  const answer = () => c.json(200, ambeStatus(c.mmdvm));
+  if (p === '/ambe' && m === 'GET') { status(c); answer(); return true; } // status() ends a finished install
+  if (p === '/ambe' && m === 'PUT') {
+    const s = c.body as AmbeSettings;
+    const names = s.encoders.map((e) => e.name.trim());
+    const bad = !(s.idle >= 1 && s.idle <= 3600) ? 'the idle time must be 1 to 3600 seconds'
+      : s.encoders.length > 16 ? 'there can be at most 16 encoders'
+        : names.some((n, i) => !n || names.indexOf(n) !== i) ? 'two encoders have the same name, or one has none'
+          : s.encoders.find((e) => e.port < 1024 || e.port > 65535) ? 'the UDP port must be 1024 to 65535'
+            : s.encoders.find((e) => e.type === 'stick' && !e.device) ? '"" is not a serial port' : '';
+    if (bad) { c.err(400, bad, 'bad_request'); return true; }
+    ambe = s; c.changed(); answer(); return true;
+  }
+  if (p === '/ambe/only' && m === 'PUT') {
+    ambeMachine.only = !!c.body.on;
+    if (ambeMachine.only) ambe = { ...ambe, share: true };
+    c.changed(); answer(); return true;
   }
   return false;
 }

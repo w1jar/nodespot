@@ -8,7 +8,7 @@ import { handleSystem } from './system.ts';
 import { handleWifi } from './wifi.ts';
 import { firstRunAction, firstRunNow } from './firstrun.ts';
 import { handleQso } from './qso.ts';
-import { AMBE_MODES, handleVocoder } from './vocoder.ts';
+import { AMBE_MODES, ambeMachine, handleAmbe, handleVocoder, nodeVocoder } from './vocoder.ts';
 
 type Info = { node: string; callsign: string; description: string; location: string };
 const places = ['Exampleton, ST', 'Sampleburg, ST', 'Testville, ST', 'Demoton, ST', 'Mockville, ST'];
@@ -250,10 +250,8 @@ const dstarRec = { on: false, calls: 0 };
 const dstarRO = process.env.MOCK_DSTAR === 'ro';
 if (process.env.MOCK_DSTAR === '1' || dstarRO) { active = 'dstar'; target = 'REF001 C'; tunes.dstar = { target: 'REF001 C' }; }
 if (process.env.MOCK_DSTAR === 'named') { active = 'dstar'; target = 'XRF757 A'; tunes.dstar = { target: 'XRF757 A' }; }
-// MOCK_AMBE=usb or server: an AMBE-3000 chip is set (a stick on /dev/ttyUSB1, or an AMBEserver at 192.0.2.10:2460) and answers (node.vocoder).
-const ambeMock = process.env.MOCK_AMBE === 'usb' || process.env.MOCK_AMBE === 'server' ? process.env.MOCK_AMBE : '';
-if (ambeMock === 'usb') Object.assign(station.advanced, { vocoder: 'usb', ambeDevice: '/dev/ttyUSB1' });
-else if (ambeMock === 'server') Object.assign(station.advanced, { vocoder: 'server', ambeServer: '192.0.2.10:2460' });
+// MOCK_AMBE=server: another AMBE server is set (192.0.2.10, ports 2460 and 2461). MOCK_AMBE=usb: see vocoder.ts.
+if (process.env.MOCK_AMBE === 'server') Object.assign(station.advanced, { vocoder: 'server', ambeServer: '192.0.2.10:2460', ambePort2: 2461 });
 // MOCK_LINKDOWN=1: the DMR mode stands in for an IPSC3 connection ("IPSC3 US") tuned to TG 517, whose link on the server has timed out (linkDown).
 // MOCK_LINKDOWN=1: an IPSC3 tile whose TG 91 link timed out; MOCK_LINKDOWN=up: the same link up, counting down to the drop.
 const linkMock = process.env.MOCK_LINKDOWN ?? '';
@@ -523,7 +521,7 @@ const tuneStatus = () => {
 };
 const nodeJSON = () => ({
   callsign: station.callsign || undefined, started,
-  ...(ambeMock ? { vocoder: { kind: ambeMock, where: ambeMock === 'usb' ? '/dev/ttyUSB1' : '192.0.2.10:2460', chip: 'AMBE3000R', version: 'V120.E100.XXXX.C106.G514.R009.B0010411.C0020208' } } : {}),
+  vocoder: nodeVocoder(station.advanced),
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
   radio: { ...(process.env.MOCK_NOVOC && (station.radio as Record<string, any>).preset === 'mmdvm' ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', duplex: true, kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true, ...(!hat && active !== 'echotest' && !(modeStatus(active) as any).target ? { rxNotLinked: true } : {}) } : {}), ...((talker && (mockRF() || !active)) || (hat && mockTalker === 'local' && active) ? { rfQuality: rfQualityNow() } : {}) },
   active: active || undefined, since: active ? since : undefined,
@@ -531,8 +529,8 @@ const nodeJSON = () => ({
   ...(split ? { split: true, slots: [1, 2].map((n) => ({ slot: n, ...(sp[n].mode ? { active: sp[n].mode, since, mode: slotStatus(n) } : {}) })) } : {}),
   ...(bgMode() ? { background: [(({ mode, state, talker, target }) => ({ mode, state, ...(talker ? { talker } : {}), ...(target ? { target } : {}) }))(bgStatus(bgMode()) as any)] } : {}),
   id: hat ? { kind: 'cw-hat', enabled: !!(station.radio.mmdvm as Record<string, any> | undefined)?.cwId, owed: false, last: iso(now() - 240e3) } : { enabled: station.id.enabled, owed: false, last: iso(now() - 240e3) },
-  configured: stationSet, running: nodeRunning, ...(nodeRunning ? {} : { error: 'dial unix /run/nodespot-node/control.sock: connect: no such file or directory' }),
-  setupNeeded: !stationSet,
+  configured: stationSet, running: nodeRunning && !ambeMachine.only, ...(nodeRunning && !ambeMachine.only ? {} : { error: ambeMachine.only ? 'the node is not running' : 'dial unix /run/nodespot-node/control.sock: connect: no such file or directory' }),
+  setupNeeded: !stationSet && !ambeMachine.only, ...(ambeMachine.only ? { ambeOnly: true } : {}),
   // MOCK_REFUSED=1: node 1998 refused our link 2 min after we registered; the warning stays for ~8 more minutes (computed per request).
   ...(process.env.MOCK_REFUSED === '1' ? { refusedOut: { node: '1998', cause: 'link rejected', registered: iso(now() - 120e3), at: iso(now()), until: iso(now() + 480e3) } } : {}),
 });
@@ -782,6 +780,7 @@ export function mockApi(): Plugin {
         if (!user) return err(res, 401, 'authentication required', 'unauthorized');
         let mm: RegExpExecArray | null;
         if (handleVocoder({ extra: () => (ambeNeeded(defOf('echotest')!) ? ['echotest'] : []), m, p, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
+        if (handleAmbe({ m, p, user, body, mmdvm: (station.radio as Record<string, any>).preset === 'mmdvm', changed: pushNode, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
         if (handleQso({ m, p, url, body, raw: rawBody, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, mime, text, count) => { res.statusCode = 200; res.setHeader('Content-Type', mime); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.setHeader('X-QSO-Count', String(count)); res.end(text); } })) return;
         if (handleWifi({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
         if (handleSystem({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, text) => { res.statusCode = 200; res.setHeader('Content-Type', 'application/gzip'); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.end(text); } })) return;

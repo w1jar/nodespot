@@ -1,7 +1,7 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
   AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, RXTune, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
-  Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
+  Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User, AmbeSettings, AmbeStatus,
   UserListStatus, IPSC3Server, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
   DStarRec, SetupStatus,
 } from './types';
@@ -161,6 +161,10 @@ export const api = {
   releaseVocoder: () => req<NodeJSON>('POST', '/vocoder/release'),
   vocoder: () => req<Vocoder>('GET', '/vocoder'),
   installVocoder: () => req<Vocoder>('POST', '/vocoder/install'),
+  ambe: () => req<AmbeStatus>('GET', '/ambe'),
+  saveAmbe: (s: AmbeSettings) => req<AmbeStatus>('PUT', '/ambe', s),
+  /** Turns the node of this machine off (it is then only an AMBE server), or on again. */
+  setAmbeOnly: (on: boolean) => req<AmbeStatus>('PUT', '/ambe/only', { on }),
   station: () => req<Station>('GET', '/station'),
   saveStation: (s: Station) => req<NodeJSON>('PUT', '/station', s),
   dialPlan: () => req<DialPlanInfo>('GET', '/dialplan'),

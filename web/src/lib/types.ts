@@ -205,10 +205,36 @@ export interface NodeVocoder {
   pinnedSlot?: number; pinnedUntil?: string;
   /** The owner never installs a vocoder: the install prompts stay hidden. */
   noVocoder?: boolean;
+  /** Timeslot 2's encoder, when each timeslot has its own (the fields above are then timeslot 1's). */
+  second?: { where?: string; chip?: string; version?: string; down?: boolean };
+}
+/** This machine's AMBE server (GET /api/ambe). An encoder is the software one or a USB stick; `port` is its UDP port. */
+export interface AmbeEncoder {
+  name: string; type: 'software' | 'stick'; port: number;
+  /** Sticks: the serial port (or "auto"), the speed (0 or absent: found out), and a port per channel. */
+  device?: string; baud?: number; split?: boolean;
+}
+export interface AmbeSettings { /** Other computers may use the encoders. */ share: boolean; /** Seconds. */ idle: number; encoders: AmbeEncoder[] }
+export interface AmbeEncoderStatus {
+  name: string; channel: number; channels: number; port: number; software: boolean; ready: boolean; problem: string; device: string; chip: string;
+  client: string; since: number; quiet: number; inUse: boolean; rate: string; refused: boolean; encoded: number; decoded: number;
+}
+export interface AmbeDevice { path: string; name: string; stick: boolean }
+export interface AmbeStatus {
+  /** False while the AMBE server cannot be reached; only ambeOnly and uses are there then. */
+  running: boolean; ambeOnly: boolean;
+  /** What the node uses serial ports for, by path: no stick can be there. */
+  uses: Record<string, string>;
+  version?: string; uptime?: number; settings?: AmbeSettings; encoders?: AmbeEncoderStatus[] | null; dropped?: number;
+  /** The software vocoder is installed. */
+  software?: boolean;
+  devices?: AmbeDevice[] | null; mayFind?: boolean; log?: { time: number; text: string }[];
 }
 export interface NodeJSON {
   callsign?: string; started: string;
   vocoder?: NodeVocoder;
+  /** This machine is only an AMBE server: the node is turned off. */
+  ambeOnly?: boolean;
   /** The modes running in the background; absent when none (always in Split). */
   background?: BackgroundMode[];
   /** Only in the answer of POST /api/disconnect: a remark on the disconnect (BrandMeister would not remove a static talkgroup). */
@@ -361,8 +387,10 @@ export interface StationId {
 }
 /** station.advanced: timers and AGC. Unset or 0 is the node's default. Unknown keys (such as `md380`, and others) survive a save. */
 export interface StationAdvanced {
-  /** The vocoder: absent or "" the software one, "usb" an AMBE-3000 stick (ambeDevice, ambeBaud), "server" an AMBEserver (ambeServer, port 2460 by default). noVocoder hides the install prompts. */
-  vocoder?: '' | 'usb' | 'server'; ambeDevice?: string; ambeBaud?: number; ambeServer?: string; noVocoder?: boolean;
+  /** The vocoder: absent or "" this machine's AMBE server ("usb" from old versions means the same), "server" another one (ambeServer, port 2460 by
+   * default; ambePort2 for timeslot 2, absent: both timeslots share the one encoder). ambeDevice and ambeBaud are from old versions. noVocoder hides
+   * the install prompts. */
+  vocoder?: '' | 'usb' | 'server'; ambeDevice?: string; ambeBaud?: number; ambeServer?: string; ambePort2?: number; noVocoder?: boolean;
   hangMs?: number; txTimeoutS?: number;
   /** AGC: radioAgc is radio to network, modeAgc network to radio; both on by default. Targets -40 to -6 dBFS; when set, used in every mode, unset the node picks by mode. */
   modeAgc?: boolean; radioAgc?: boolean; rxAgcTargetDb?: number; txAgcTargetDb?: number; agcMaxDb?: number;

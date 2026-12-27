@@ -7,7 +7,10 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- Settings, Radio, Interface: the AMBE vocoder card, to choose the software vocoder, an AMBE USB stick or an AMBEserver
+- AMBE server built in: software encoders and AMBE USB sticks, several at once, each on its own port, for this node and, if you allow it, others on your network
+- DVstick 33: all three channels
+- An encoder for each DMR timeslot, also with sticks or an AMBE server on another computer
+- "Only an AMBE server": use a computer without a radio just for its encoders (asked by the installer, or later in Settings)
 
 ### Fixed
 

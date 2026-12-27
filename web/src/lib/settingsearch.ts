@@ -1,11 +1,16 @@
 // The "Find a setting" box: every setting by the name it has on its page, the page it is on, and other words people look for.
 // The label is what findSetting looks for on the page: the start of a row's name, a heading or a data-find.
-import { groups } from '../components/settings/sections.ts';
+import { groups, groupsFor } from '../components/settings/sections.ts';
 
 export interface SettingHit { page: string; label: string }
 interface Entry extends SettingHit { words: string }
 const on = (page: string, ...rows: (string | [string, string])[]): Entry[] =>
   rows.map((r) => (typeof r === 'string' ? { page, label: r, words: '' } : { page, label: r[0], words: r[1] }));
+
+// The rows of the AMBE card: all there is of radio/interface on a machine that is only an AMBE server.
+const ambeRows: [string, string][] = [['AMBE', 'vocoder encoder ambeserver ambe-3000 chip thumbdv dv3000 dvstick md380'],
+  ['Let other computers use these encoders', 'share ambe server network'], ['Use this computer only as an AMBE server', 'node radio off']];
+const notOnAmbeOnly = (s: SettingHit) => (s.page === 'radio/interface' && !ambeRows.some((r) => r[0] === s.label)) || s.label === 'Node service';
 
 export const settings: Entry[] = [
   ...on('station/callsign', ['Station callsign', 'call sign'], ['DMR ID', 'radio id ccs7'], 'NXDN ID', ['ESSID', 'hotspot suffix ssid']),
@@ -13,7 +18,8 @@ export const settings: Entry[] = [
   ...on('station/hostlists', ['Host lists', 'reflectors rooms servers update ysf p25 nxdn']),
   ...on('radio/interface', ['Radio interface', 'preset hardware board hat shari usb'], ['Advanced: pins and polarity', 'gpio cos ptt ctcss invert'],
     ['Device', 'usb hid sound card'], ['SA818 serial port', 'uart tty'], ['Serial port', 'uart tty mmdvm modem'], ['Baud rate', 'speed serial'], ['Reset GPIO', 'pin'],
-    ['Timeslots', 'simplex duplex split ts1 ts2'], ['Squelch (COS) input', 'carrier'], ['Invert PTT', 'polarity'], ['Keep modes running in the background', 'single mode switch'], ['AMBE vocoder', 'ambeserver ambe-3000 chip thumbdv dv3000 dvstick md380']),
+    ['Timeslots', 'simplex duplex split ts1 ts2'], ['Squelch (COS) input', 'carrier'], ['Invert PTT', 'polarity'], ['Keep modes running in the background', 'single mode switch']),
+  ...on('radio/interface', ...ambeRows),
   ...on('radio/channel', ['Frequency (MHz)', 'channel simplex sa818'], ['Receive frequency (MHz)', 'rx channel'], ['Transmit frequency (MHz)', 'tx channel'], ['RF power (%)', 'watt'],
     ['Color code', 'colour cc dmr'], ['CTCSS / DCS', 'pl tone subtone'], ['Squelch (0 to 8)', 'sql'], ['Narrow channel', '12.5 khz bandwidth'], ['Volume', 'sa818'], ['Tail tone', 'squelch tail'],
     ['Mode of the hat', 'dmr ysf p25 nxdn'], ['P25 NAC (hex)', 'network access code'], ['NXDN RAN', 'random access number'], 'Source ID on the air for non-DMR callers',
@@ -50,13 +56,15 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9.]+/g, ' ').trim();
 const title = (page: string) => { const [g, t] = page.split('/'), group = groups.find((x) => x.id === g); return `${group?.label} ${group?.tabs.find((x) => x.id === t)?.label}`; };
 const index = settings.map((s) => ({ s, label: norm(s.label), all: ` ${norm(`${s.label} ${s.words} ${title(s.page)}`)}` }));
 
+const onlyPages = new Set(groupsFor(true).flatMap((g) => g.tabs.map((t) => `${g.id}/${t.id}`)));
+
 /** The settings that match every word of the query (each word the start of one of theirs), names that match first, short names before long ones. At most 12. */
-export function searchSettings(query: string): SettingHit[] {
+export function searchSettings(query: string, ambeOnly = false): SettingHit[] {
   const q = norm(query);
   if (!q) return [];
   const words = q.split(' ');
   const rank = (label: string) => (label.startsWith(q) ? 0 : words.every((w) => ` ${label}`.includes(' ' + w)) ? 1 : 2);
-  return index.filter((e) => words.every((w) => e.all.includes(' ' + w)))
+  return index.filter((e) => !ambeOnly || (onlyPages.has(e.s.page) && !notOnAmbeOnly(e.s))).filter((e) => words.every((w) => e.all.includes(' ' + w)))
     .map((e, i) => ({ e, i, r: rank(e.label) })).sort((a, b) => a.r - b.r || a.e.label.length - b.e.label.length || a.i - b.i)
     .slice(0, 12).map(({ e }) => ({ page: e.s.page, label: e.s.label }));
 }

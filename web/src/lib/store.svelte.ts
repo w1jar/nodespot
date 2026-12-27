@@ -225,4 +225,4 @@ export async function boot() {
 }
 
 /** The first-run station setup is open: someone is signed in and the node has no callsign yet (or its restore result is still up). */
-export const stationSetupOpen = () => !!app.user && (!!app.node?.setupNeeded || app.restoreHold);
+export const stationSetupOpen = () => !!app.user && !app.node?.ambeOnly && (!!app.node?.setupNeeded || app.restoreHold);

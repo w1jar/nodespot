@@ -28,6 +28,9 @@ export interface SettingsGroup {
   tabs: SettingsTab[];
 }
 
+// The AMBE card: on a node under Radio, on a machine that is only an AMBE server a group of its own (groupsFor).
+const ambe: SettingsUnit = { key: 'ambe', load: () => import('./AmbeCard.svelte') };
+
 // Interface and Channel are one saved form (one save writes the whole radio setup), so they are one component.
 const radioTune: SettingsUnit = { key: 'radio-tune', load: () => import('./RadioTune.svelte') };
 
@@ -38,7 +41,7 @@ export const groups: SettingsGroup[] = [
     { id: 'hostlists', label: 'Host lists', units: [{ key: 'hostlists', load: () => import('./HostLists.svelte') }] },
   ] },
   { id: 'radio', label: 'Radio', tabs: [
-    { id: 'interface', label: 'Interface', units: [radioTune, { key: 'vocoder', load: () => import('./VocoderCard.svelte') }] },
+    { id: 'interface', label: 'Interface', units: [radioTune, ambe] },
     { id: 'channel', label: 'Channel', units: [radioTune] },
     { id: 'timing', label: 'Timing', units: [{ key: 'timing', load: () => import('./RadioTimers.svelte') }] },
     { id: 'dial-plan', label: 'Dial plan', units: [{ key: 'dial-plan', load: () => import('./DialPlanCard.svelte') }] },
@@ -82,3 +85,15 @@ export const units: SettingsUnit[] = [...new Map(groups.flatMap((g) => g.tabs.fl
 
 /** Where "#/settings" lands. */
 export const defaultGroup = 'station';
+
+// A machine that is only an AMBE server has no station, radio, modes or audio. The AMBE page keeps the address it has on a node, so links still work.
+const ambeOnlyGroups: SettingsGroup[] = [
+  { id: 'radio', label: 'AMBE', tabs: [{ id: 'interface', label: 'Encoders', units: [ambe] }] },
+  ...groups.filter((g) => g.id === 'network' || g.id === 'system').map((g) => ({
+    ...g, tabs: g.tabs.map((t) => ({ ...t, units: t.units.filter((u) => u.key !== 'node-service') })),
+  })),
+];
+
+/** The groups this machine shows, and where "#/settings" lands on it. */
+export const groupsFor = (ambeOnly: boolean): SettingsGroup[] => (ambeOnly ? ambeOnlyGroups : groups);
+export const defaultGroupFor = (ambeOnly: boolean): string => (ambeOnly ? ambeOnlyGroups[0]!.id : defaultGroup);

@@ -3,7 +3,7 @@
   import { router, navigate } from './lib/router.svelte';
   import { settingsRoute } from './lib/sysnav';
   import { pageTitle } from './lib/title';
-  import { groups, defaultGroup } from './components/settings/sections';
+  import { groupsFor, defaultGroupFor } from './components/settings/sections';
   import Header from './components/Header.svelte';
   import HotspotBanner from './components/HotspotBanner.svelte';
   import Toasts from './components/Toasts.svelte';
@@ -17,12 +17,14 @@
   import ModeSettingsDialog from './components/ModeSettingsDialog.svelte';
   import { qsoState } from './lib/qso.svelte';
 
-  const settingsOpen = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultGroup) !== null);
+  // A machine that is only an AMBE server: no dashboard, map, schedules or QSO log; the encoders are its main page.
+  const ambeOnly = $derived(!!app.node?.ambeOnly);
+  const settingsOpen = $derived(settingsRoute(router.path, groupsFor(ambeOnly).map((g) => ({ id: g.id, tabs: g.tabs.map((t) => t.id) })), defaultGroupFor(ambeOnly)) !== null);
 
-  const onMap = $derived(router.path === '/map');
+  const onMap = $derived(!ambeOnly && router.path === '/map');
 
   // The one place that sets the tab title: callsign and short host name, live. Signed out, no host name is shown.
-  const pageName = $derived(router.path === '/schedules' ? 'Schedules' : router.path === '/qso' ? 'QSO log' : router.path === '/map' ? 'Map' : settingsOpen ? 'Settings' : '');
+  const pageName = $derived(settingsOpen ? 'Settings' : ambeOnly ? 'AMBE server' : router.path === '/schedules' ? 'Schedules' : router.path === '/qso' ? 'QSO log' : router.path === '/map' ? 'Map' : '');
   $effect(() => {
     if (!app.ready) return;
     document.title = app.user ? pageTitle(app.node?.callsign, app.system?.hostname, pageName) : pageTitle('');
@@ -51,13 +53,17 @@
 {:else}
   <Header />
   <main class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4">
-    {#if router.path === '/schedules'}{#await import('./components/Schedules.svelte') then m}<m.default />{/await}
+    {#if ambeOnly}
+      {#if settingsOpen}{#await import('./components/settings/SettingsShell.svelte') then m}<m.default />{/await}
+      {:else}{#await import('./components/settings/AmbeCard.svelte') then m}<m.default />{/await}{/if}
+    {:else if router.path === '/schedules'}{#await import('./components/Schedules.svelte') then m}<m.default />{/await}
     {:else if router.path === '/qso'}{#await import('./components/QsoLog.svelte') then m}<m.default />{/await}
     {:else if settingsOpen}{#await import('./components/settings/SettingsShell.svelte') then m}<m.default />{/await}
+    {:else if !app.node}<p class="py-6 text-center text-sm text-muted" role="status">Loading…</p>
     {:else}<Dashboard />{/if}
   </main>
 {/if}
 <!-- The map is a display nobody types at: the QSO window stays with the pages that have the Header, until Log QSO is pressed on the map. -->
-{#if app.user}{#if !onMap || qsoState.used}<QsoWindow />{/if}<ListenKeeper /><ModeSettingsDialog />{/if}
+{#if app.user && !ambeOnly}{#if !onMap || qsoState.used}<QsoWindow />{/if}<ListenKeeper /><ModeSettingsDialog />{/if}
 <Toasts />
 <RestartBanner />

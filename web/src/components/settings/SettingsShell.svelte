@@ -19,10 +19,13 @@
   import { findSetting } from '../../lib/settingsfind';
   import { channelValue, displayValue, interfaceValue } from '../../lib/settingsvalues';
   import type { Station } from '../../lib/types';
-  import { groups, units, defaultGroup } from './sections';
+  import { groupsFor, defaultGroupFor, units } from './sections';
   import SettingsUnit from './SettingsUnit.svelte';
 
   const icons: Record<string, Component<any>> = { station: RadioTower, radio: Radio, sound: Volume2, network: Network, system: Server };
+
+  const ambeOnly = $derived(!!app.node?.ambeOnly);
+  const groups = $derived(groupsFor(ambeOnly)), defaultGroup = $derived(defaultGroupFor(ambeOnly));
 
   const route = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: g.tabs.map((t) => t.id) })), defaultGroup) ?? { group: defaultGroup, tab: null });
   const grp = $derived(groups.find((g) => g.id === route.group) ?? groups[0]);
@@ -30,11 +33,13 @@
   // On a phone "#/settings" is the list of pages, and a page is on its own; from md up both are side by side.
   const listOnly = $derived(/^\/settings\/?$/.test(router.path));
   // A page left with unsaved changes stays loaded, hidden, so they are still there on the way back.
-  const shown = $derived(units.filter((u) => page.units.includes(u) || unitDirty(u.key)));
+  const here = $derived(new Set(groups.flatMap((g) => g.tabs.flatMap((t) => t.units))));
+  const shown = $derived(units.filter((u) => here.has(u) && (page.units.includes(u) || unitDirty(u.key))));
 
   let station = $state<Station | null>(null), lists = $state(''), lookup = $state('');
   $effect(() => {
     void page.id; void dirtyCount();
+    if (ambeOnly) return; // no node: no station
     untrack(() => { api.station().then((s) => { station = s; }, () => {}); });
   });
   onMount(() => {
@@ -47,7 +52,7 @@
   const updCount = $derived((app.updates.nodespot || (app.system?.updateAvailable ?? false) ? 1 : 0) + app.updates.os);
   const updWarn = $derived(app.updates.security > 0 || app.updates.reboot);
   const updText = $derived(app.updates.reboot && !updCount ? 'Reboot needed' : updCount ? `${updCount} new` : '');
-  const values = $derived<Record<string, string>>({
+  const values = $derived<Record<string, string>>(ambeOnly ? { 'system/overview': app.system?.hostname ?? '', 'system/updates': updText } : {
     'station/callsign': app.node?.callsign ?? '',
     'station/lookup': lookup,
     'station/hostlists': lists,
@@ -60,7 +65,7 @@
   });
 
   let q = $state(''), missing = $state(''), root = $state<HTMLElement>();
-  const hits = $derived(searchSettings(q));
+  const hits = $derived(searchSettings(q, ambeOnly));
   const name = (path: string) => { const [g, t] = path.split('/'), gr = groups.find((x) => x.id === g); return `${gr?.label} › ${gr?.tabs.find((x) => x.id === t)?.label}`; };
   const href = (h: { page: string; label: string }) => '/settings/' + h.page + '?find=' + encodeURIComponent(h.label);
   function openFirst(e: Event) { e.preventDefault(); if (hits.length) { location.hash = href(hits[0]); q = ''; } }
