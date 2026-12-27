@@ -1,5 +1,6 @@
 // Package k4h818 drives the Kits 4 Hams K4H818 radio module, the SA818
-// replacement on the SHARI RevK boards. UNTESTED ON HARDWARE.
+// replacement on the SHARI RevK boards. It works on the USB board (SHARI RevK
+// PiX, reset by DTR, firmware 1.5.19); the PiHat (GPIO 19) has not been tried.
 //
 // The protocol is not published. Everything here is copied from the vendor's
 // reference client, K4H818-prog.py at commit 0dbf8df of

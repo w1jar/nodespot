@@ -278,6 +278,9 @@ func TestK4H818Presets(t *testing.T) {
 		t.Fatalf("usb: %+v %v", usb, err)
 	}
 	pihat, _ := Resolve(PresetK4H818PiHat, Overrides{}, false)
+	if usb.K4H818Untested() || !pihat.K4H818Untested() {
+		t.Fatalf("untested: USB %v, PiHat %v", usb.K4H818Untested(), pihat.K4H818Untested())
+	}
 	for _, in := range []Interface{usb, pihat} {
 		if in.COS != cm108.SourceGPIO2 || in.COSActiveLow || in.CTCSS != cm108.SourceNone || in.CTCSSActiveLow {
 			t.Errorf("COS/CTCSS defaults: %+v", in)
@@ -285,7 +288,8 @@ func TestK4H818Presets(t *testing.T) {
 	}
 	for _, id := range []Preset{PresetK4H818USB, PresetK4H818PiHat} {
 		for _, p := range Presets() {
-			if p.Name == id && (p.Group != "K4H818 (Experimental)" || !strings.Contains(p.Description, "xperimental")) {
+			if p.Name == id && (p.Group != "K4H818 (Experimental)" || !strings.Contains(p.Description, "xperimental") ||
+				strings.Contains(p.Description, "untested") != p.Defaults.K4H818Untested()) {
 				t.Errorf("%s: group %q desc %q", id, p.Group, p.Description)
 			}
 		}

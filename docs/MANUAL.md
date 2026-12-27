@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.10
+For nodespot 1.8.12
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -383,7 +383,7 @@ The same page has the switch **Keep modes running in the background** (on by def
 | SHARI USB, SHARI PiXX (Pi3U, Pi3V, Pi4U, Pi4V) | **SHARI USB (Pi3/Pi4)** |
 | SHARI PiHat, PiHat Neo, Unistorm or 52Pi case version | **SHARI PiHat** |
 | Another board with a CM108-type sound chip and an SA818 radio module | **Generic SA818 board** |
-| SHARI RevK PiX (USB, K4H818 radio module) | **USB (SHARI RevK PiX)**, under **K4H818 (Experimental)** (untested on hardware) |
+| SHARI RevK PiX (USB, K4H818 radio module) | **USB (SHARI RevK PiX)**, under **K4H818 (Experimental)** |
 | SHARI RevK PiHat (K4H818 radio module) | **PiHat (SHARI RevK PiHat)**, under **K4H818 (Experimental)** (untested on hardware) |
 | A URI-type CM108 or CM119 USB interface on your own radio | **USB interface (URI-style)** |
 | An MMDVM hat on the Pi's GPIO header | **MMDVM hat** |
@@ -434,14 +434,14 @@ If something goes wrong, open **Details** in the card. It lists the port and wha
 
 #### SHARI RevK boards (K4H818, experimental)
 
-The SHARI RevK boards carry a Kits 4 Hams K4H818 radio module instead of the SA818. **nodespot** can program it, but this support has **not been tried on a real module yet**. It follows the vendor's programming tool. Check the frequency and the output with a meter or a second radio before you use the node on the air. If you have a RevK board, please report how it went.
+The SHARI RevK boards carry a Kits 4 Hams K4H818 radio module instead of the SA818. **nodespot** programs it. The USB board (SHARI RevK PiX) works. The PiHat has **not been tried yet**: check its frequency and output with a meter or a second radio before you use the node on the air, and please report how it went.
 
 1. In the **K4H818 (Experimental)** group choose **USB (SHARI RevK PiX)** for the USB board, or **PiHat (SHARI RevK PiHat)** for the PiHat. Automatic does not pick these boards: choose them yourself.
 ![Settings, Radio, Interface, with a K4H818 board](images/manual/radio-k4h818-interface.png)
 
 2. Under the list, **K4H818 serial port** and **K4H818 reset** are filled in for the board (USB and the DTR line for the PiX; the Pi's serial port and GPIO 19 for the PiHat). Change them only for a board wired differently.
 3. On the PiHat, switch the Pi's serial port over once, as for the SHARI PiHat: **Prepare serial port**, then **Restart**.
-4. Fill in the **K4H818 radio module** card on **Settings, Radio, Channel** (below) and press **Save and program**. The preset reads the carrier (COS) on the sound chip's GPIO2 the same way as the SHARI boards do (the vendor has not confirmed this), and does not read the module's CTCSS signal (GPIO1). If the node hears nothing, or always hears a carrier, change **Invert COS** on the Interface page, under **Advanced: pins and polarity**.
+4. Fill in the **K4H818 radio module** card on **Settings, Radio, Channel** (below) and press **Save and program**. The preset reads the carrier (COS) on the sound chip's GPIO2 the same way as the SHARI boards do (tested on the USB board), and does not read the module's CTCSS signal (GPIO1). If the node hears nothing, or always hears a carrier, change **Invert COS** on the Interface page, under **Advanced: pins and polarity**.
 
 ![The K4H818 radio module card](images/manual/radio-k4h818-card.png)
 
@@ -451,6 +451,13 @@ The **K4H818 radio module** card has:
 - **Receive tone** and **Transmit tone**: one of the 38 CTCSS tones such as `100.0` (any other receive CTCSS is refused as not supported yet) or a DCS code such as `D023N` (`I` at the end for inverted); empty for none. **Squelch tail elimination (STE)** needs a tone.
 - **Squelch (0 to 15)**, default 5. **Volume (0 to 39)**, default 30. **TX gain (0 to 15)**, default 11.
 - **Filters**: emphasis, voice high-pass and low-pass, tone high-pass and low-pass, RSSI low-pass. All on by default.
+
+With a K4H818, **nodespot** sets two filters of its own itself, so their switches in **Settings, Sound, Levels, Advanced** are greyed out and only show what is in use:
+
+- **Software pre- and de-emphasis** is on only while the module's own emphasis is off, so the audio gets it once.
+- **PL filter (receive)** is always on, because some of the tone gets past the module's own filter.
+
+This also holds if the node had a SHARI before. What you saved for the SHARI is kept and applies again if you go back to it.
 
 Press **Save and program**. **nodespot** programs the module when a value changed, and **Program the K4H818** programs it again by hand. **Read from the module** shows the firmware version and the settings the module holds, without changing them, next to what **nodespot** last wrote. Differences show as a warning, except a frequency: if the module reads back a different frequency from the one sent, programming fails with an error. Do not transmit until it has been programmed again.
 

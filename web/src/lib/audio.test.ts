@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, filterOn, programmedText, sa818EmphasisOn, sa818Body, sa818VolumeError, tailChoice, tailValue, TAIL_CHOICES, withKeys, AGC_DEFAULTS, AGC_FIELDS, AUDIO_ADV_KEYS, RADIO_ADV_KEYS, SA818_FILTER_DEFAULTS, DELAY_FIELDS, GAIN_FIELDS, TIMER_FIELDS, ID_FIELDS } from './audio.ts';
+import { audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, filterOn, k4h818Audio, programmedText, sa818EmphasisOn, sa818Body, sa818VolumeError, tailChoice, tailValue, TAIL_CHOICES, withKeys, AGC_DEFAULTS, AGC_FIELDS, AUDIO_ADV_KEYS, RADIO_ADV_KEYS, SA818_FILTER_DEFAULTS, DELAY_FIELDS, GAIN_FIELDS, TIMER_FIELDS, ID_FIELDS } from './audio.ts';
 import type { Station } from './types';
 
 const base = (): Station => ({ callsign: 'N0CALL', radio: { frequencyMHz: 146.52 }, id: { enabled: true, wpm: 20, extra: 1 }, advanced: { hangMs: 700, md380: '127.0.0.1:2470', modeAgc: false }, dmrId: 1234567 });
@@ -62,6 +62,13 @@ test('effective PL', () => {
   assert.equal(effectivePL({}, true), false);
   assert.equal(effectivePL({ plFilter: true }, true), true);
   assert.equal(effectivePL({ plFilter: false }, false), false);
+});
+
+test('a K4H818: software emphasis only while its own is off, PL filter always on', () => {
+  assert.deepEqual(k4h818Audio(undefined), { flat: false, pl: true });
+  assert.deepEqual(k4h818Audio({ filters: { voiceHighPass: false } }), { flat: false, pl: true });
+  assert.deepEqual(k4h818Audio({ filters: { emphasis: true } }), { flat: false, pl: true });
+  assert.deepEqual(k4h818Audio({ filters: { emphasis: false } }), { flat: true, pl: true });
 });
 
 test('effective software emphasis', () => {

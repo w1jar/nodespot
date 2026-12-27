@@ -1,6 +1,7 @@
 // The Timing and Levels pages of Settings: limits, defaults and checks for station.advanced and station.id. Pure functions, tested in
 // audio.test.ts. The limits match Validate in internal/native/node/config.go; 0 or unset means the node's default.
-import type { Sa818Filter, Sa818Last, Sa818Programmed, Station, StationAdvanced, StationId } from './types';
+import type { K4H818Config, Sa818Filter, Sa818Last, Sa818Programmed, Station, StationAdvanced, StationId } from './types';
+import { k4h818FilterOn } from './k4h818.ts';
 
 /** keepZero: 0 is a value of its own (off), saved as such; only empty is the node's default. */
 export interface NumField { key: string; label: string; unit: string; min: number; max: number; step: number; def: number; help: string; keepZero?: boolean }
@@ -115,6 +116,10 @@ export function effectivePL(adv: StationAdvanced, sa818: boolean): boolean { ret
 /** The software pre- and de-emphasis as the node will run it: the saved choice, else automatic (on for an SA818 whose own
  * emphasis, as saved, is off; off for any other radio). */
 export function effectiveFlat(adv: StationAdvanced, sa818: boolean, sa818Emphasis: boolean): boolean { return adv.flatAudio ?? (sa818 && !sa818Emphasis); }
+
+/** Both as the node sets them with a K4H818, whatever is saved in adv: the software emphasis only while the module's own (as
+ * saved) is off, the PL filter always. */
+export function k4h818Audio(k: K4H818Config | undefined): { flat: boolean; pl: boolean } { return { flat: !k4h818FilterOn(k?.filters, 'emphasis'), pl: true }; }
 
 /** The SA818 volume limits: 1 to 8, empty is the node's 8. */
 export const SA818_VOLUME_DEFAULT = 8;

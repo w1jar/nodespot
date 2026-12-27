@@ -8,6 +8,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/echotest"
+	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
 func TestPathFor(t *testing.T) {
@@ -162,7 +163,7 @@ func TestBridgeLevelsFollowPath(t *testing.T) {
 	c := &Config{}
 	c.Station.Advanced = Advanced{RxLevelDB: 2}
 	for path, want := range map[LevelPath]float64{PathVocoder: -23, PathAnalog: -20, PathEchoLink: -20} {
-		if l := bridgeLevels(paramsFor(c, false), path, ""); l.FromRadioParams.TargetDb != want || l.ToRadioParams.TargetDb != -25 {
+		if l := bridgeLevels(paramsFor(c, radio.Interface{}), path, ""); l.FromRadioParams.TargetDb != want || l.ToRadioParams.TargetDb != -25 {
 			t.Errorf("%s: levels %+v", path, l)
 		}
 	}

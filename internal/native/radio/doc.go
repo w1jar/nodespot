@@ -10,7 +10,7 @@
 // Pi Zero board, whose SA818 is on the Pi's UART; and a generic SA818 board
 // with the port and polarity chosen), the K4H818 radio boards (the SHARI
 // RevK PiX and PiHat, the same sound chip with a Kits 4 Hams K4H818 module
-// in place of the SA818; untested on hardware), a generic CM108/CM119 interface wired
+// in place of the SA818), a generic CM108/CM119 interface wired
 // to an external radio (URI-style) and none (radioless). The old preset name
 // "shari" is the SHARI USB. A preset fills in the PTT pin, the COS and
 // CTCSS inputs and their polarity, and whether the SA818 or K4H818 is programmed;

@@ -34,7 +34,7 @@ test('wanted', () => {
 
 test('resampler is the same whatever the chunking', () => {
   const x = new Float32Array(160 * 10).map((_, i) => Math.sin(i / 7));
-  for (const rate of [8000, 44100, 48000]) {
+  for (const rate of [8000, 16000, 44100, 48000, 96000]) {
     const whole = new Resampler(rate).process(x);
     const r = new Resampler(rate);
     const parts: Float32Array[] = [];
@@ -44,7 +44,36 @@ test('resampler is the same whatever the chunking', () => {
     for (let i = 0; i < whole.length; i++) assert.ok(Math.abs(joined[i] - whole[i]) < 1e-6, `rate ${rate} sample ${i}`);
     assert.ok(Math.abs(whole.length - x.length * rate / 8000) <= 2);
   }
-  assert.deepEqual([...new Resampler(8000).process(Float32Array.of(1, 2, 3))], [1, 1, 2]); // one sample of delay;
+  assert.deepEqual([...new Resampler(8000).process(Float32Array.of(1, 2, 3))], [1, 2, 3]); // nothing to do
+});
+
+/** The level of hz in y (dB, 0 is a full-scale tone), away from its start. */
+function toneDb(y: Float32Array, hz: number, rate: number): number {
+  const from = rate / 10, n = rate / 2;
+  let c = 0, s = 0;
+  for (let i = 0; i < n; i++) {
+    const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n), a = 2 * Math.PI * hz * i / rate;
+    c += w * y[from + i] * Math.cos(a); s += w * y[from + i] * Math.sin(a);
+  }
+  return 20 * Math.log10(4 * Math.hypot(c, s) / n + 1e-9);
+}
+
+test('resampler keeps speech and adds no mirror tones', () => {
+  for (const rate of [16000, 44100, 48000, 96000]) {
+    for (const hz of [100, 300, 1000, 2000, 3000, 3400]) {
+      const x = new Float32Array(8000).map((_, i) => 0.5 * Math.sin(2 * Math.PI * hz * i / 8000));
+      const y = new Resampler(rate).process(x), want = toneDb(x, hz, 8000);
+      assert.ok(Math.abs(toneDb(y, hz, rate) - want) < 0.5, `${rate}: ${hz} Hz at ${toneDb(y, hz, rate) - want} dB`);
+      for (const image of [8000 - hz, 8000 + hz, 16000 - hz]) {
+        if (image < rate / 2) assert.ok(toneDb(y, image, rate) - want < -60, `${rate}: ${hz} Hz has an image at ${image} Hz`);
+      }
+    }
+  }
+});
+
+test('resampler keeps a steady level steady', () => {
+  const y = new Resampler(44100).process(new Float32Array(1600).fill(0.5));
+  for (let i = 500; i < y.length; i++) assert.ok(Math.abs(y[i] - 0.5) < 1e-5, `sample ${i}: ${y[i]}`);
 });
 
 test('ring', () => {

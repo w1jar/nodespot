@@ -122,7 +122,7 @@ The SA818 cannot report its settings back, so we keep our own copy, as `/etc/sa8
 | --- | --- | --- | --- | --- |
 | `shari-usb` (SHARI USB, Pi3/Pi4; the old `shari`; the SHARI PiXX boards Pi3U, Pi3V, Pi4U and Pi4V) | GPIO3, not inverted | GPIO2 (volume down), present when high (`carrierfrom=usbinvert`) | none (`ctcssfrom=no`); carrier light (COS LED) on GPIO4 | programmed by the node over the board's CH340 USB serial bridge |
 | `shari-pihat` (SHARI PiHat; the SHARI PiHat Neo and the Unistorm and 52Pi case versions) | GPIO3, not inverted | GPIO2, present when high (`carrierfrom=usbinvert`) | none; carrier light (COS LED) on GPIO4 | programmed by the node over the Pi's serial port (`/dev/serial0`) |
-| `k4h818-usb` (USB (SHARI RevK PiX), K4H818 Experimental, untested on hardware) | GPIO3, not inverted | GPIO2 (volume down), read as on the SHARI, not inverted (flip with Invert COS) | none (the module's CSS is on GPIO1, volume up; set it by hand) | no; the K4H818 is programmed over USB serial (DTR reset) |
+| `k4h818-usb` (USB (SHARI RevK PiX), K4H818 Experimental) | GPIO3, not inverted | GPIO2 (volume down), read as on the SHARI, not inverted (flip with Invert COS) | none (the module's CSS is on GPIO1, volume up; set it by hand) | no; the K4H818 is programmed over USB serial (DTR reset) |
 | `k4h818-pihat` (PiHat (SHARI RevK PiHat), K4H818 Experimental, untested on hardware) | GPIO3, not inverted | GPIO2, not inverted | none (CSS on GPIO1) | no; the K4H818 is programmed over the Pi's serial port (GPIO 19 reset) |
 | `sa818` (generic SA818 board) | GPIO3, not inverted | GPIO2, present when high by default; the picker offers `carrierfrom=usb` or `usbinvert` | none | programmed by the node; the serial port is a choice (automatic by default) |
 | `uri` (generic CM108/CM119 board on an external radio, URI-style or RA-style) | GPIO3, not inverted | GPIO2 (volume down), present when low (`carrierfrom=usb`) | none | no: set frequency and tone on the radio |
@@ -476,9 +476,9 @@ The tabs edit `station.advanced`, `station.id` and the `station.radio` module va
 |---|---|---|---|
 | Receive gain, radio to network | `advanced.rxGainDb` | -20 to 20 dB | 0 |
 | Transmit gain, network to radio | `advanced.txGainDb` | -20 to 20 dB | 0 |
-| Software pre-emphasis (transmit) and de-emphasis (receive) | `advanced.flatAudio` | on/off; unset is automatic | on for an SA818 whose own emphasis is off, otherwise off |
+| Software pre-emphasis (transmit) and de-emphasis (receive) | `advanced.flatAudio` | on/off; unset is automatic | on for an SA818 whose own emphasis is off, otherwise off. With a K4H818 the setting is not used: on only while the module's own emphasis is off |
 | Brighter Listen audio on an MMDVM hat or with no radio (pre-emphasis of the browser audio only) | `advanced.listenEmphasis` | on/off | on (ignored on an analog radio) |
-| PL filter (receive) | `advanced.plFilter` | on/off; unset is automatic | on, off for an SA818 |
+| PL filter (receive) | `advanced.plFilter` | on/off; unset is automatic | on, off for an SA818. With a K4H818 the setting is not used: always on |
 | SA818 filters | `radio.sa818Filter.{emphasis,highPass,lowPass}` | on/off each | emphasis off, high-pass and low-pass on |
 | SA818 volume | `radio.sa818Volume` | 1 to 8 | 8 |
 | SA818 tail tone | `radio.sa818Tail` | open, closed or leave as is | leave as is (nothing sent) |

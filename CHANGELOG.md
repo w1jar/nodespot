@@ -9,8 +9,15 @@ Release notes are taken from the section of the tag being released
 
 - Now Calling map: a push-to-talk button, shown when push-to-talk is on in Settings
 
+### Changed
+
+- K4H818 on the SHARI RevK PiX (USB) is no longer marked untested; the PiHat still is
+
 ### Fixed
 
+- K4H818: pre-emphasis and de-emphasis are no longer applied twice on a node that had a SHARI before
+- K4H818: the PL tone no longer gets into the received audio on a node that had a SHARI before
+- Listen in the browser no longer adds a harsh, metallic edge to voices
 - Now Calling map: the level meter no longer touches the edge of the Listen button
 
 ## [1.8.11] - 2026-12-26

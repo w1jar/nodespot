@@ -175,11 +175,57 @@ func TestK4H818Programming(t *testing.T) {
 		t.Fatal(err, res, len(*calls))
 	}
 	d := e.RadioInfo()
-	if d.K4H818 == nil || !d.K4H818.Untested || d.K4H818.Programmed == nil || d.K4H818.Programmed.Settings.Squelch != 7 {
+	if d.K4H818 == nil || d.K4H818.Untested || d.K4H818.Programmed == nil || d.K4H818.Programmed.Settings.Squelch != 7 {
 		t.Fatalf("%+v", d.K4H818)
 	}
 	if d.SA818Programmed != nil {
 		t.Fatal("SA818 state on a K4H818")
+	}
+}
+
+// With a K4H818 the audio gets emphasis exactly once and the PL filter is on,
+// whatever the station saved for the SHARI the board took the place of.
+func TestK4H818SoftwareAudio(t *testing.T) {
+	k4, shari := radio.Interface{K4H818: true}, radio.Interface{SA818: true}
+	saved := []Advanced{{}, {FlatAudio: bp(true), PLFilter: bp(false)}, {FlatAudio: bp(false), PLFilter: bp(true)}}
+	for _, tc := range []struct {
+		k4   *K4H818Config
+		flat bool
+	}{
+		{nil, false},
+		{&K4H818Config{}, false},
+		{&K4H818Config{Filters: &K4H818Filters{VoiceHighPass: bp(false)}}, false},
+		{&K4H818Config{Filters: &K4H818Filters{Emphasis: bp(true)}}, false},
+		{&K4H818Config{Filters: &K4H818Filters{Emphasis: bp(false)}}, true},
+	} {
+		for _, adv := range saved {
+			var c Config
+			c.Station.Advanced, c.Station.Radio.K4H818 = adv, tc.k4
+			if p := paramsFor(&c, k4); p.flatAudio != tc.flat || !p.plFilter {
+				t.Errorf("%+v %+v: emphasis %v, PL filter %v", tc.k4, adv, p.flatAudio, p.plFilter)
+			}
+			// K4H818 settings left in the config change nothing on an SA818.
+			if p := paramsFor(&c, shari); p.flatAudio != adv.Flat(true, false) || p.plFilter != adv.PL(true) {
+				t.Errorf("SA818, %+v: emphasis %v, PL filter %v", adv, p.flatAudio, p.plFilter)
+			}
+		}
+	}
+}
+
+// Turning the module's emphasis off turns the node's on without a restart.
+func TestK4H818EmphasisFollowsSave(t *testing.T) {
+	e, _, _ := newK4H818Engine(t, &K4H818Config{RxMHz: 446.1}, nil)
+	if e.params.flatAudio || !e.params.plFilter {
+		t.Fatalf("at start: %+v", e.params)
+	}
+	st := e.Config().Station
+	st.Advanced.FlatAudio, st.Advanced.PLFilter = bp(true), bp(false)
+	if err := e.SaveStation(st); err != nil || e.params.flatAudio || !e.params.plFilter {
+		t.Fatalf("%v: emphasis %v, PL filter %v", err, e.params.flatAudio, e.params.plFilter)
+	}
+	st.Radio.K4H818 = &K4H818Config{RxMHz: 446.1, Filters: &K4H818Filters{Emphasis: bp(false)}}
+	if err := e.SaveStation(st); err != nil || !e.params.flatAudio {
+		t.Fatalf("%v: emphasis %v", err, e.params.flatAudio)
 	}
 }
 
