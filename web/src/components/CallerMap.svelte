@@ -3,7 +3,7 @@
   // heard, and follows new callers; a tap on a caller opens the caller details sheet, a tap on a pinned favorite connects it. The outlines and the city list come from the node itself (src/map, made by
   // scripts/map/build.mjs), so nothing is fetched from the internet. The places and the camera are worked out in lib/callermap.ts.
   import { onDestroy, onMount, tick, untrack } from 'svelte';
-  import { MediaQuery, SvelteMap } from 'svelte/reactivity';
+  import { SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, sinceSec, sourceLabel, callerAria, who } from '../lib/nowcalling';
   import { KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, rowScroll, slotBusy, spotOf, worldSpan } from '../lib/callermap';
@@ -57,9 +57,8 @@
   });
   onDestroy(() => { auto.only = 0; setArmPtt(false); });
 
-  // ---- Push-to-talk (MapTalk), shown while it is on in the settings: on the timeslot shown, else on the tile Listen plays. A phone held upright has it as a bar at the bottom.
+  // ---- Push-to-talk (MapTalk), shown while it is on in the settings: on the timeslot shown, else on the tile Listen plays.
   const talkTile = $derived(tiles.list.find((m) => (two ? m.slot === slot : m.slot === listen.slot || listen.slot < 0) && m.mode && !m.idle && !m.uses));
-  const upright = new MediaQuery('(max-width: 600px), (max-width: 780px) and (min-height: 501px)');
   const talking = $derived(ptt.keyed ? tiles.list.find((m) => m.slot === ptt.slot) : undefined);
   let talkFrom = $state(0);
   $effect(() => { if (ptt.keyed) talkFrom = Date.now(); });
@@ -205,7 +204,7 @@
   let shown = '', opened = false;
   $effect(() => {
     const list = pins, key = list.map((p) => p.key).sort().join(' ');
-    void top; void favs; void upright.current; void app.pttOn;
+    void top; void favs; void app.pttOn;
     void tick().then(() => {
       measure(); clearDock();
       if (key === shown) { redraw(); return; }
@@ -433,8 +432,7 @@
   <header>
     <div class="left"><a class="plate" href="#/" data-over-map aria-label="nodespot: back to the Dashboard" title="Dashboard"><Logo size={24} /></a>
       <div class="hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
-      {#if two}<div class="slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button class:busy={busy[s]} aria-pressed={slot === s} aria-label={busy[s] ? `TS${s}, call in progress` : `TS${s}`} onclick={() => pick(s)}><i class={favStatusDot(busy[s], busy[s]).cls}></i>TS{s}</button>{/each}</div>{/if}
-      {#if app.pttOn && !upright.current}<MapTalk tile={talkTile} />{/if}</div>
+      {#if two}<div class="slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button class:busy={busy[s]} aria-pressed={slot === s} aria-label={busy[s] ? `TS${s}, call in progress` : `TS${s}`} onclick={() => pick(s)}><i class={favStatusDot(busy[s], busy[s]).cls}></i>TS{s}</button>{/each}</div>{/if}</div>
     {#if app.conn !== 'live'}<div class="plate conn" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
     <div class="plate clock" data-over-map><div>{time} <span>{utc} UTC</span></div>
       <div class="tools"><button onclick={toggleTheme} data-over-map aria-label={themeLabel()} title={themeLabel()}>{#if theme.value === 'dark'}<Moon size={20} />{:else}<Sun size={20} />{/if}</button>
@@ -453,6 +451,7 @@
         {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="sign"><div class="who">Nobody heard yet</div></div><div class="who" aria-hidden="true">&nbsp;</div></div>{/if}
       </section>
       <div class="side">
+        {#if app.pttOn}<div class="talkbar"><MapTalk tile={talkTile} /></div>{/if}
         <div class="credit" data-over-map>{failed ? 'The map did not load' : 'Natural Earth, GeoNames'}</div>
         {#if favs.length}<div class="favs" class:l={more.l} class:r={more.r} bind:this={rowEl} onscroll={rowEnds} ontouchmove={rowHold} onwheel={rowWheel} onpointerdown={rowDown} onclickcapture={rowClick} role="group" aria-label="Pinned favorites" data-testid="map-pinned" data-over-map>
           {#each favs as f (f.id)}
@@ -466,7 +465,6 @@
           {/each}
         </div>{/if}
       </div>
-      {#if app.pttOn && upright.current}<div class="talkbar"><MapTalk tile={talkTile} bar /></div>{/if}
     </div>
   </div>
 </main>
@@ -531,6 +529,8 @@
   .row { display: flex; align-items: flex-end; gap: 12px; padding: 0 clamp(16px, 2vw, 32px) max(16px, env(safe-area-inset-bottom)); }
   .band { pointer-events: auto; }
   .side { flex: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  /* Push-to-talk: above the favorites, or below them across the screen where they are stacked. */
+  .talkbar { width: min(340px, 100%); }
   /* See-through like the card, in one row that scrolls sideways and fades out at an end with more. */
   .favs { --l: 0px; --r: 0px; display: flex; gap: 8px; max-width: 100%; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
   .favs.l { --l: 28px; } .favs.r { --r: 28px; }
@@ -582,7 +582,7 @@
     .clock span { display: none; }
     .row { flex-direction: column; align-items: stretch; gap: 6px; }
     .side { display: contents; } .credit { align-self: flex-end; } .band { order: 1; }
-    .favs { order: 2; } .talkbar { order: 3; }
+    .favs { order: 2; } .talkbar { order: 3; width: auto; }
     .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
     .call { width: min(100%, 460px); }
   }
@@ -598,7 +598,7 @@
   @media (max-height: 500px) and (min-width: 601px) {
     .row { flex-direction: row; align-items: flex-end; gap: 12px; }
     .band { order: 0; }
-    .side { display: flex; }
+    .side { display: flex; } .talkbar { order: 0; width: min(340px, 100%); }
     .call { width: clamp(300px, 37vw, 660px); }
   }
   /* A narrow phone: the time stays beside the timeslots. */
