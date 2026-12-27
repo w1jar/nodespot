@@ -15,4 +15,5 @@ First version.
 - A clean chip for each new client
 - Recovery when the stick is unplugged or stops answering
 - Debian packages for arm64, amd64 and armhf, with a systemd service
+- Windows version, which can run as a service
 - Apt repository and install page

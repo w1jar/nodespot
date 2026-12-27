@@ -23,7 +23,7 @@ permissions:
   contents: read
   actions: read # ci-already-tested.sh reads earlier CI runs
 
-# One job, "build": quick checks (gofmt, go vet) and the debs. The unit
+# One job, "build": quick checks (gofmt, go vet), the debs and the Windows zip. The unit
 # tests do not run in CI: they run before each push.
 jobs:
   build:
@@ -65,7 +65,9 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: go vet
         if: steps.tested.outputs.same != 'true'
-        run: go vet ./...
+        run: |
+          go vet ./...
+          GOOS=windows go vet ./...
       - name: Build debs (arm64, amd64, armhf; nothing is published)
         if: steps.tested.outputs.same != 'true'
         run: make debs
@@ -79,13 +81,22 @@ jobs:
               grep -q "\./$p\$" <<<"$files" || { echo "::error::$f lacks $p"; exit 1; }
             done
           done
+      - name: Build the zip for Windows
+        if: steps.tested.outputs.same != 'true'
+        run: make windows && unzip -l dist/*.zip
       - name: Artifact name
         if: steps.tested.outputs.same != 'true'
         id: art
-        run: echo "name=debs-${GITHUB_REF_NAME//\//-}-$(make -s print-version)" >>"$GITHUB_OUTPUT"
+        run: echo "name=${GITHUB_REF_NAME//\//-}-$(make -s print-version)" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6
         if: steps.tested.outputs.same != 'true'
         with:
-          name: ${{ steps.art.outputs.name }}
+          name: debs-${{ steps.art.outputs.name }}
           path: dist/*.deb
+          retention-days: 7
+      - uses: actions/upload-artifact@v6
+        if: steps.tested.outputs.same != 'true'
+        with:
+          name: windows-${{ steps.art.outputs.name }}
+          path: dist/build/windows # GitHub makes a zip of it
           retention-days: 7

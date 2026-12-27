@@ -8,7 +8,7 @@ Beyond that, it has:
 - **a software vocoder** for DMR, YSF and NXDN, installed with one click, for when there is no stick,
 - **several encoders at once**, sticks and software vocoders in any mix, on one UDP port or on several.
 
-It is a single program written in Go, with a systemd service, for Debian 12 and 13 and Raspberry Pi OS (arm64, amd64, armhf).
+It is a single program written in Go, with a systemd service, for Debian 12 and 13 and Raspberry Pi OS (arm64, amd64, armhf). There is a version for Windows 10 and 11.
 
 ## Install
 
@@ -17,6 +17,17 @@ curl -fsSL https://w1jar.github.io/ambe-server/install.sh | sudo sh
 ```
 
 More, including a setup without the script, is on the [install page](https://w1jar.github.io/ambe-server/).
+
+### Windows
+
+1. Download the zip for Windows from the [releases](https://github.com/w1jar/ambe-server/releases) and extract it.
+2. Double-click `Install.cmd`. Windows warns that the program is not signed ("More info", "Run anyway"), and asks for the rights of an administrator.
+
+That installs the server as a service that starts with Windows, and lets the computers of your own network through Windows Firewall. To update, do the same with the new zip; the settings stay. `Uninstall.cmd` removes the service and the program.
+
+Without installing, `ambe-server.exe` runs in a window and keeps its settings next to it.
+
+A stick needs the driver of its USB chip, from [FTDI](https://ftdichip.com/drivers/vcp-drivers/), if Windows does not get it by itself. The driver holds back the end of each answer for up to 16 ms. For a DVstick 33 with three clients that is too long: in the Device Manager, open the port under "Ports (COM & LPT)", then "Port Settings", "Advanced", and set the "Latency Timer" to 1. It helps with other sticks too.
 
 ## Use
 
@@ -40,7 +51,7 @@ A stick with three channels, the DVstick 33, serves three clients at once. The s
 
 ### Software vocoder
 
-The panel installs [md380-emu](http://dvswitch.org/), from the package repository of DVSwitch, on arm64 and amd64. Each software vocoder is a process of its own that cannot be reached from the network.
+The panel installs [md380-emu](http://dvswitch.org/), from the package repository of DVSwitch, on arm64 and amd64. Each software vocoder is a process of its own that cannot be reached from the network. On Windows, the panel takes only the radio firmware with the vocoder out of that package, and the server runs it itself.
 
 It works at the rate of DMR, YSF and NXDN, with and without error correction. It cannot do D-Star. A client that asks for that is told no, and the panel shows it.
 
@@ -55,6 +66,14 @@ These are in `/etc/default/ambe-server`. After a change, run `sudo systemctl res
 | `BIND` | `-bind` | | IP address the encoders listen on. Empty is all of them. |
 
 The settings of the panel are in `/var/lib/ambe-server/settings.json`. The log is in the panel and in `journalctl -u ambe-server`.
+
+On Windows, give the options to the installation, in a command prompt in the folder of the zip. To change them later, install again with all the ones you want; without any, those from before stay.
+
+```bat
+ambe-server install -bind 192.168.1.50
+```
+
+The settings and the log are in `C:\ProgramData\ambe-server`.
 
 ## Good to know
 
@@ -73,7 +92,7 @@ make build
 make test
 ```
 
-`make debs` builds the packages for all three architectures into `dist/`.
+`make debs` builds the packages for all three architectures into `dist/`, `make windows` the zip for Windows.
 
 `bin/ambe-server` also runs without the package, with its settings in `ambe-server.json` in the current directory. The panel then cannot install the software vocoder, but uses one in `/opt/md380-emu` (option `-md380`). Run that way, md380-emu can be reached from the network, on a random UDP port.
 

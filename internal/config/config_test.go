@@ -4,9 +4,19 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
+
+// ports are paths of two serial ports.
+var ports = [2]string{"/dev/serial/by-id/usb-FTDI_FT230X_Basic_UART_DA0123-if00-port0", "/dev/ttyUSB1"}
+
+func init() {
+	if runtime.GOOS == "windows" {
+		ports = [2]string{"COM3", "COM12"}
+	}
+}
 
 func TestDefault(t *testing.T) {
 	s, err := Load(filepath.Join(t.TempDir(), "none.json"))
@@ -24,7 +34,7 @@ func TestDefault(t *testing.T) {
 func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	s := Settings{Idle: 3, Encoders: []Encoder{
-		{Name: "A", Type: Stick, Port: 2460, Device: "/dev/serial/by-id/usb-FTDI_FT230X_Basic_UART_DA0123-if00-port0", Baud: 230400, Split: true},
+		{Name: "A", Type: Stick, Port: 2460, Device: ports[0], Baud: 230400, Split: true},
 		{Name: "B", Type: Software, Port: 2461},
 	}}
 	if err := s.Save(path); err != nil {
@@ -61,8 +71,8 @@ func TestCheck(t *testing.T) {
 		`"" is not`:      func(s *Settings) { s.Encoders[0].Device = "" },
 	} {
 		s := Settings{Idle: 5, Encoders: []Encoder{
-			{Name: "A", Type: Stick, Port: 2460, Device: "/dev/ttyUSB0"},
-			{Name: "B", Type: Stick, Port: 2460, Device: "/dev/ttyUSB1"},
+			{Name: "A", Type: Stick, Port: 2460, Device: ports[0]},
+			{Name: "B", Type: Stick, Port: 2460, Device: ports[1]},
 		}}
 		if err := s.Check(); err != nil {
 			t.Fatal(err)

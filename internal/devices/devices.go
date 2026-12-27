@@ -4,9 +4,6 @@ package devices
 import (
 	"errors"
 	"io"
-	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
 	"sync"
 
@@ -28,56 +25,27 @@ var (
 	errInUse   = errors.New("another encoder uses this port")
 )
 
-// stick is what udev calls the USB chips that AMBE sticks have. Other serial
-// ports are not tried: what the server sends could upset what is there, such
-// as the modem of a hotspot.
-var stick = regexp.MustCompile(`(?i)^usb-(FTDI_FT23[01]X_|.*(ThumbDV|DVstick|DV3000|AMBE))`)
-
 // Port is a serial port.
 type Port struct {
-	Path  string `json:"path"`
-	Name  string `json:"name"`  // for people
-	Stick bool   `json:"stick"` // it looks like an AMBE stick
+	Path string `json:"path"`
+	Name string `json:"name"` // for people
+	// Stick is set if it looks like an AMBE stick. Others are not tried: what
+	// the server sends could upset what is there, such as the modem of a
+	// hotspot.
+	Stick bool `json:"stick"`
 }
 
 // Finder finds ports and keeps track of those in use.
 type Finder struct {
-	Dir string // "/dev"; the zero value too
+	Dir string // instead of /dev, for tests; not on Windows
 
 	mu   sync.Mutex
 	used map[string]bool
 }
 
-func (f *Finder) dir() string {
-	if f.Dir == "" {
-		return "/dev"
-	}
-	return f.Dir
-}
-
-// List is the serial ports of the computer. A USB port comes with the name
-// that stays the same wherever it is plugged in.
+// List is the serial ports of the computer, sticks first.
 func (f *Finder) List() []Port {
-	out := []Port{}
-	named := map[string]bool{}
-	byID, _ := filepath.Glob(filepath.Join(f.dir(), "serial/by-id/*"))
-	for _, path := range byID {
-		real, err := filepath.EvalSymlinks(path)
-		if err != nil {
-			continue
-		}
-		named[real] = true
-		name := filepath.Base(path)
-		out = append(out, Port{path, name + " (" + filepath.Base(real) + ")", stick.MatchString(name)})
-	}
-	for _, pattern := range []string{"ttyUSB*", "ttyACM*", "ttyAMA*"} {
-		paths, _ := filepath.Glob(filepath.Join(f.dir(), pattern))
-		for _, path := range paths {
-			if !named[path] {
-				out = append(out, Port{path, filepath.Base(path), false})
-			}
-		}
-	}
+	out := f.ports()
 	slices.SortStableFunc(out, func(a, b Port) int {
 		switch {
 		case a.Stick == b.Stick:
@@ -102,7 +70,7 @@ func (f *Finder) Open(path string, baud int, reserved []string) (io.ReadWriteClo
 		f.release(real)
 		return nil, err
 	}
-	return &open{File: file, release: sync.OnceFunc(func() { f.release(real) })}, nil
+	return &open{Port: file, release: sync.OnceFunc(func() { f.release(real) })}, nil
 }
 
 func (f *Finder) claim(path string, reserved []string) (string, error) {
@@ -112,12 +80,12 @@ func (f *Finder) claim(path string, reserved []string) (string, error) {
 	if path == Auto {
 		var not []string
 		for _, r := range reserved {
-			if r, err := filepath.EvalSymlinks(r); err == nil {
+			if r, err := resolve(r); err == nil {
 				not = append(not, r)
 			}
 		}
 		for _, p := range f.List() {
-			r, err := filepath.EvalSymlinks(p.Path)
+			r, err := resolve(p.Path)
 			if p.Stick && err == nil && !f.used[r] && !slices.Contains(not, r) {
 				real = r
 				break
@@ -128,7 +96,7 @@ func (f *Finder) claim(path string, reserved []string) (string, error) {
 		}
 	} else {
 		var err error
-		if real, err = filepath.EvalSymlinks(path); err != nil {
+		if real, err = resolve(path); err != nil {
 			return "", err
 		}
 		if f.used[real] {
@@ -149,11 +117,11 @@ func (f *Finder) release(real string) {
 }
 
 type open struct {
-	*os.File
+	*serial.Port
 	release func()
 }
 
 func (o *open) Close() error {
 	defer o.release()
-	return o.File.Close()
+	return o.Port.Close()
 }

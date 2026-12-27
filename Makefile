@@ -39,7 +39,7 @@ DEB_VERSION ?= $(if $(GIT_TAG),$(patsubst v%,%,$(GIT_TAG)),$(DEV_VERSION))
 DEB_LDFLAGS  = -s -w -X main.version=$(DEB_VERSION)
 ARCHES      := arm64 amd64 armhf
 
-.PHONY: print-version build test test-race vet clean deb debs
+.PHONY: print-version build test test-race vet clean deb debs windows
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ambe-server ./cmd/ambe-server
@@ -52,6 +52,7 @@ test-race:
 
 vet:
 	go vet ./...
+	GOOS=windows go vet ./...
 
 # make deb ARCH=arm64|amd64|armhf  ->  dist/ambe-server_<version>_<arch>.deb
 deb:
@@ -69,6 +70,14 @@ deb:
 # All architectures -> dist/*.deb
 debs:
 	@for a in $(ARCHES); do $(MAKE) deb ARCH=$$a || exit 1; done
+
+# dist/ambe-server_<version>_windows_amd64.zip
+windows:
+	@d=dist/build/windows; n=ambe-server_$(DEB_VERSION)_windows_amd64; rm -rf $$d; mkdir -p $$d/ambe-server || exit 1; \
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$(DEB_LDFLAGS)" -o $$d/ambe-server/ambe-server.exe ./cmd/ambe-server || exit 1; \
+	for f in Install.cmd Uninstall.cmd README.txt; do sed 's/$$/\r/' packaging/windows/$$f >$$d/ambe-server/$$f || exit 1; done; \
+	sed 's/$$/\r/' LICENSE >$$d/ambe-server/LICENSE.txt && sed 's/$$/\r/' packaging/THIRD-PARTY-NOTICES >$$d/ambe-server/THIRD-PARTY-NOTICES.txt || exit 1; \
+	rm -f "dist/$$n.zip"; (cd $$d && zip -q -X -r "../../$$n.zip" ambe-server) && echo "created package: dist/$$n.zip"
 
 clean:
 	rm -rf bin dist

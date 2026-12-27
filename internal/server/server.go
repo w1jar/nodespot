@@ -215,7 +215,8 @@ func (s *Server) portState(p *port, conn *net.UDPConn, problem string) {
 }
 
 func (s *Server) receive(p *port, conn *net.UDPConn) error {
-	buf := make([]byte, 4096)
+	// The largest there is: Windows takes a longer one for an error.
+	buf := make([]byte, 64<<10)
 	for {
 		n, from, err := conn.ReadFromUDPAddrPort(buf)
 		if err != nil {

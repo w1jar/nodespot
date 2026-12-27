@@ -12,12 +12,15 @@ import (
 // asyncLowLatency is ASYNC_LOW_LATENCY of the kernel's tty_flags.h.
 const asyncLowLatency = 1 << 13
 
+// Port is an open port.
+type Port = os.File
+
 // Open opens the port at path at baud bits per second: 8 data bits, no
 // parity, one stop bit. With flow, the device can hold the data back (RTS and
 // CTS); a device without those lines must not have it. The port is taken for this process
 // alone, and what was waiting in its buffers is dropped. Read, Write, the
 // deadlines and Close may be used from different goroutines.
-func Open(path string, baud int, flow bool) (*os.File, error) {
+func Open(path string, baud int, flow bool) (*Port, error) {
 	if baud <= 0 {
 		return nil, fmt.Errorf("open %s: bad speed %d", path, baud)
 	}

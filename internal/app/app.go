@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/netip"
 	"os"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/w1jar/ambe-server/internal/config"
 	"github.com/w1jar/ambe-server/internal/devices"
-	"github.com/w1jar/ambe-server/internal/md380"
 	"github.com/w1jar/ambe-server/internal/server"
 	"github.com/w1jar/ambe-server/internal/softchip"
 )
@@ -27,10 +25,8 @@ type Options struct {
 	File string
 	// Bind is the address the encoders listen on; the zero value is all.
 	Bind netip.Addr
-	// Emulator is the directory of md380-emu.
-	Emulator string
-	// Install is how the panel gets md380-emu installed.
-	Install Installer
+	// Software is where the software vocoders come from.
+	Software Software
 	// Output is where the log goes besides the panel.
 	Output io.Writer
 }
@@ -139,7 +135,7 @@ func (a *App) apply() {
 }
 
 func (a *App) openSoftware(int) (io.ReadWriteCloser, error) {
-	v, err := md380.Dial(a.opt.Emulator)
+	v, err := a.opt.Software.Open()
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +156,7 @@ type Status struct {
 	Log      []Line          `json:"log"`
 }
 
-// Vocoder is about the software vocoder's program.
+// Vocoder is about the software vocoder.
 type Vocoder struct {
 	Installed bool `json:"installed"`
 	// Unavailable says why it cannot be installed from the panel.
@@ -171,26 +167,21 @@ type Vocoder struct {
 // Status is how everything is doing.
 func (a *App) Status() Status {
 	encoders, dropped := a.server.Status()
-	v := Vocoder{Installed: md380.Installed(a.opt.Emulator), Progress: a.opt.Install.progress()}
-	switch {
-	case runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64":
-		v.Unavailable = "It needs a 64-bit system (amd64 or arm64)."
-	case !a.opt.Install.available():
-		v.Unavailable = "It can be installed from here only where ambe-server runs as the service of its Debian package."
-	}
+	soft := a.opt.Software
+	v := Vocoder{soft.Installed(), soft.Unavailable(), soft.Progress()}
 	return Status{
 		Version: a.opt.Version, Host: a.host, Uptime: int64(time.Since(a.started).Seconds()),
 		Encoders: encoders, Dropped: dropped, Vocoder: v, Log: a.log.Recent(),
 	}
 }
 
-// InstallVocoder has md380-emu installed.
+// InstallVocoder has the software vocoder installed.
 func (a *App) InstallVocoder() error {
-	if why := a.Status().Vocoder.Unavailable; why != "" {
+	if why := a.opt.Software.Unavailable(); why != "" {
 		return Invalid{errString(why)}
 	}
 	a.Logf("installing the software vocoder")
-	return a.opt.Install.request()
+	return a.opt.Software.Install()
 }
 
 type errString string

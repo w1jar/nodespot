@@ -21,7 +21,7 @@ type rig struct {
 	h    http.Handler
 	dir  string
 	file string
-	inst app.Installer
+	inst app.Package
 }
 
 func freePort(t *testing.T) int {
@@ -39,14 +39,14 @@ func settings(port int) config.Settings {
 
 func start(t *testing.T) *rig {
 	dir := t.TempDir()
-	r := &rig{t: t, dir: dir, file: filepath.Join(dir, "settings.json"), inst: app.Installer{
-		Script: filepath.Join(dir, "script"), Request: filepath.Join(dir, "request"), State: dir,
+	r := &rig{t: t, dir: dir, file: filepath.Join(dir, "settings.json"), inst: app.Package{
+		Dir: dir, Script: filepath.Join(dir, "script"), Request: filepath.Join(dir, "request"), State: dir,
 	}}
 	// Not the default: that would look for sticks on this computer.
 	if err := settings(freePort(t)).Save(r.file); err != nil {
 		t.Fatal(err)
 	}
-	a := app.Start(app.Options{Version: "1.2.3", File: r.file, Bind: netip.MustParseAddr("127.0.0.1"), Emulator: dir, Install: r.inst})
+	a := app.Start(app.Options{Version: "1.2.3", File: r.file, Bind: netip.MustParseAddr("127.0.0.1"), Software: r.inst})
 	t.Cleanup(a.Close)
 	r.h = Handler(a, []string{"ambe.example.org"})
 	return r

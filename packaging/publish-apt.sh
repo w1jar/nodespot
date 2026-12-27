@@ -442,7 +442,7 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 <li class="badge">Latest release <b>@STABLE@</b></li>
 <li class="badge">Latest beta <b>@BETA@</b>@BETA_NOTE@</li>
 </ul>
-<p class="muted">Runs on Debian 12 (bookworm), Debian 13 (trixie) and Raspberry Pi OS, on arm64, amd64 and armhf (every Raspberry Pi).</p>
+<p class="muted">Runs on Debian 12 (bookworm), Debian 13 (trixie) and Raspberry Pi OS, on arm64, amd64 and armhf (every Raspberry Pi). For Windows 10 and 11, there is a zip with the <a href="https://github.com/w1jar/ambe-server/releases">releases on GitHub</a>.</p>
 </section>
 
 <section class="card" aria-labelledby="h-quick">

@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -61,8 +60,6 @@ func Default() Settings {
 	return Settings{Idle: 10, Encoders: []Encoder{{Name: "Encoder 1", Type: Stick, Port: 2460, Device: devices.Auto}}}
 }
 
-var devicePath = regexp.MustCompile(`^/dev/(serial/by-(id|path)/)?[A-Za-z0-9_][A-Za-z0-9_.:@+-]*$`)
-
 // Check tidies s and reports what is wrong with it.
 func (s *Settings) Check() error {
 	if s.Idle < 1 || s.Idle > maxIdle {
@@ -104,9 +101,11 @@ func (s *Settings) Check() error {
 			if e.Device == devices.Auto {
 				break
 			}
-			if !devicePath.MatchString(e.Device) {
+			path, ok := devices.Tidy(e.Device)
+			if !ok {
 				return fmt.Errorf("%s: %q is not a serial port", e.Name, e.Device)
 			}
+			e.Device = path
 			if other := paths[e.Device]; other != "" {
 				return fmt.Errorf("%s and %s use the same serial port", other, e.Name)
 			}

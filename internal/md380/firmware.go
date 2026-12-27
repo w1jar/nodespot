@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"os"
 
 	"github.com/w1jar/ambe-server/internal/ambe2"
 	"github.com/w1jar/ambe-server/internal/softchip"
@@ -49,11 +50,15 @@ var errFirmware = errors.New("this is not the md380-emu that the server knows")
 
 // LoadFirmware reads the program md380-emu at path.
 func LoadFirmware(path string) (*Firmware, error) {
-	f, err := elf.Open(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer file.Close()
+	f, err := elf.NewFile(file)
+	if err != nil {
+		return nil, errFirmware
+	}
 	fw := &Firmware{rom: make([]byte, romAddr-thumb.ROMBase)}
 	sum := sha256.New()
 	for _, s := range []struct {
@@ -79,8 +84,17 @@ func LoadFirmware(path string) (*Firmware, error) {
 }
 
 // Codec is a running vocoder: one encoder and one decoder. It is for one
-// goroutine at a time.
+// goroutine at a time. It implements softchip.Vocoder.
 type Codec struct{ m *thumb.Machine }
+
+// Close does nothing: there is nothing to end.
+func (c *Codec) Close() error { return nil }
+
+// Over is never closed: a Codec does not end by itself.
+func (c *Codec) Over() <-chan struct{} { return nil }
+
+// Err is for vocoders that end by themselves.
+func (c *Codec) Err() error { return nil }
 
 // NewCodec starts a vocoder.
 func (fw *Firmware) NewCodec() *Codec { return &Codec{thumb.New(fw.rom, fw.ram)} }

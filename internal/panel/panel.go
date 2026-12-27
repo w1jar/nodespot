@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -25,6 +26,14 @@ import (
 var page []byte
 
 const maxBody = 64 << 10
+
+// hostsSetting is where a user says by which names the panel may be opened.
+func hostsSetting() string {
+	if runtime.GOOS == "windows" {
+		return "with the option -panel-hosts"
+	}
+	return "to PANEL_HOSTS in /etc/default/ambe-server"
+}
 
 // Handler serves the panel. hosts are the names it may be called by besides
 // those of a local network.
@@ -75,7 +84,7 @@ func Handler(a *app.App, hosts []string) http.Handler {
 		// A page elsewhere can have its own name point here, and would then
 		// be allowed to use the panel.
 		if !local(r.Host, hosts) {
-			http.Error(w, "The control panel does not know this name. Use the computer's address, or add the name to PANEL_HOSTS in /etc/default/ambe-server.", http.StatusMisdirectedRequest)
+			http.Error(w, "The control panel does not know this name. Use the computer's address, or add the name "+hostsSetting()+".", http.StatusMisdirectedRequest)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
