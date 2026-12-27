@@ -142,6 +142,21 @@ export function availability(a: AvailIn): Avail {
   if (a.busy !== null) return { state: 'busy', talker: a.busy, reason: busyText(a.busy) };
   return { state: 'idle' };
 }
+/** The talk button on the Now Calling map: grey (`why` says what is missing), to be armed, ready, busy, on the air, or refused by the node. */
+export type TalkFace = 'off' | 'arm' | 'ready' | 'busy' | 'tx' | 'refused';
+/** No talking this long after the tap that armed it: a double tap only arms. */
+export const ARM_GUARD_MS = 700;
+/** `pa` is availability() for the tile the map plays, `tile` that there is one. The map asks for arming also when Listen was started on the Dashboard's tile, where Listen alone arms it. */
+export function talkFace(pa: Avail, i: { listenOn: boolean; tile: boolean; armed: boolean }): { face: TalkFace; why?: string } {
+  if (pa.why === 'off' || pa.why === 'https' || pa.why === 'media') return { face: 'off', why: pa.reason };
+  if (!i.listenOn) return { face: 'off', why: 'Turn on Listen to talk' };
+  if (!i.tile || pa.why === 'listen') return { face: 'off', why: 'Connect to something to talk' };
+  if (!i.armed) return { face: 'arm' };
+  if (pa.state === 'tx') return { face: 'tx' };
+  if (pa.state === 'busy') return { face: 'busy', why: pa.reason };
+  if (pa.state === 'unavailable') return { face: 'refused', why: pa.reason };
+  return { face: 'ready' };
+}
 const busyText = (who: string) => (who ? `Busy: ${who} is talking` : 'Busy: someone is talking');
 
 /** The mic level meter, 0..1: RMS in dBFS, -50 dB and below 0, -10 dB and above 1. */

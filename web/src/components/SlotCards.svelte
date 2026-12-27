@@ -45,7 +45,7 @@
   import { MIC_HREF } from '../lib/tuning';
   import { rfPct } from '../lib/mmdvm';
   import { tiles } from '../lib/tiles.svelte';
-  import { dropsText, localTxText, type Model } from '../lib/tiles';
+  import { busyOf, dropsText, localTxText, type Model } from '../lib/tiles';
   import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
   import { releaseAfterPointer } from '../lib/focusmode';
   import EchoCodec from './EchoCodec.svelte';
@@ -77,17 +77,9 @@
   if (!secure) void loadHttps();
   const httpsHref = $derived(ptt.https?.enabled && ptt.https.running && ptt.https.url ? ptt.https.url : '#/settings/network/web');
   let pttNote = $state(-1); // the tile whose "why not" popover is open
-  /** Who talks on the tile now, as PTT sees it: null when nobody (the key is free). */
-  function busyOf(c: Model): string | null {
-    if (c.localTx) return app.node?.callsign || 'You';
-    const t = c.talker;
-    if (t) return t.callsign || (t.id ? `ID ${t.id}` : t.via === 'web' ? 'Web' : '');
-    if (c.now) return who(c.now);
-    return null;
-  }
   const slotsOf = (): number[] => models.filter((m) => m.mode && !m.idle && !m.uses).map((m) => m.slot);
   const pttSlots = $derived.by(() => (app.pttOn ? slotsOf() : [])); // Space does nothing while the setting is off
-  const pttOf = (c: Model) => stateFor(c.slot, busyOf(c), app.pttOn);
+  const pttOf = (c: Model) => stateFor(c.slot, busyOf(c, app.node?.callsign), app.pttOn);
   let spaceDown = false;
   /** 1 / 2 toggle Listen on the TS1 / TS2 tile (either key on a single tile), the same as the speaker button. */
   function onListenKey(e: KeyboardEvent) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, escStopsListen, spaceIgnored, spaceTarget, unkeyMsg } from './ptt.ts';
+import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, escStopsListen, spaceIgnored, spaceTarget, talkFace, unkeyMsg } from './ptt.ts';
 
 const sine = (hz: number, rate: number, secs: number) => Float32Array.from({ length: Math.round(rate * secs) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
 const rms = (a: Float32Array, skip = 200) => { let s = 0; for (let i = skip; i < a.length - skip; i++) s += a[i] * a[i]; return Math.sqrt(s / (a.length - 2 * skip)); };
@@ -173,4 +173,22 @@ test('escStopsListen: Esc stops Listen only when nothing else wants the key', ()
   assert.equal(escStopsListen(esc, { tagName: 'INPUT' }, true, false), false, 'typing in a field');
   assert.equal(escStopsListen(esc, { tagName: 'DIV', isContentEditable: true }, true, false), false);
   assert.equal(escStopsListen({ key: 'Enter' }, btn, true, false), false);
+});
+
+test('the map talk button: arming comes first, whatever armed the Dashboard', () => {
+  const base = { enabled: true, secure: true, hasMedia: true, micDenied: false, listening: true, armed: true, busy: null, server: null, keyed: false };
+  const face = (a: Partial<Parameters<typeof availability>[0]>, i: Partial<Parameters<typeof talkFace>[1]> = {}) => talkFace(availability({ ...base, ...a }), { listenOn: true, tile: true, armed: true, ...i });
+  assert.equal(face({}).face, 'ready');
+  assert.equal(face({ armed: false }, { armed: false }).face, 'arm');
+  assert.equal(face({}, { armed: false }).face, 'arm'); // Listen started on the Dashboard's tile: ready there, not here
+  assert.equal(face({ busy: 'N0CALL' }, { armed: false }).face, 'arm');
+  assert.deepEqual(face({ listening: false }, { listenOn: false, armed: false }), { face: 'off', why: 'Turn on Listen to talk' });
+  assert.equal(face({ listening: false }).face, 'off'); // Listen has no tile yet
+  assert.equal(face({}, { tile: false }).face, 'off');
+  assert.deepEqual(face({ secure: false }, { listenOn: false, armed: false }), { face: 'off', why: 'PTT needs HTTPS' });
+  assert.deepEqual(face({ busy: 'N0CALL' }), { face: 'busy', why: 'Busy: N0CALL is talking' });
+  assert.equal(face({ keyed: true }).face, 'tx');
+  assert.equal(face({ server: { ptt: 'denied', slot: 0, why: 'target' } }).face, 'refused');
+  assert.equal(face({ server: { ptt: 'timeout', slot: 0 } }).face, 'refused');
+  assert.equal(face({ micDenied: true }).face, 'refused');
 });

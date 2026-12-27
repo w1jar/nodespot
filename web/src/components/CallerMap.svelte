@@ -3,7 +3,7 @@
   // heard, and follows new callers; a tap on a caller opens the caller details sheet, a tap on a pinned favorite connects it. The outlines and the city list come from the node itself (src/map, made by
   // scripts/map/build.mjs), so nothing is fetched from the internet. The places and the camera are worked out in lib/callermap.ts.
   import { onDestroy, onMount, tick, untrack } from 'svelte';
-  import { SvelteMap } from 'svelte/reactivity';
+  import { MediaQuery, SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, sinceSec, sourceLabel, callerAria, who } from '../lib/nowcalling';
   import { KERCHUNK_MS, SOUTH, UNITS, bubblePlace, cardPlace, clampView, fitView, flight, liveCalls, locate, mapX, mapsUrl, mergeCallers, onSlot, parsePlaces, rowScroll, slotBusy, spotOf, worldSpan } from '../lib/callermap';
@@ -14,7 +14,9 @@
   import { doTap, slotUi, tap } from '../lib/slotactions.svelte';
   import { trackBM } from '../lib/bmstate.svelte';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
-  import { auto, bindTile, listen } from '../lib/listen.svelte';
+  import { auto, bindTile, listen, setArmPtt } from '../lib/listen.svelte';
+  import { countdown } from '../lib/ptt';
+  import { ptt } from '../lib/ptt.svelte';
   import { tiles } from '../lib/tiles.svelte';
   import { followNow, openCaller } from '../lib/callsheet.svelte';
   import type { Caller } from '../lib/nowcalling';
@@ -28,6 +30,7 @@
   import Flag from './Flag.svelte';
   import HearButton from './HearButton.svelte';
   import Logo from './Logo.svelte';
+  import MapTalk from './MapTalk.svelte';
   import NowCallingSheet from './NowCallingSheet.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
 
@@ -52,7 +55,14 @@
     // Listen started on the Dashboard without Auto Listen moves along with the switch.
     if (slot && untrack(() => listen.slot > 0 && listen.slot !== slot && !auto.on)) bindTile(slot);
   });
-  onDestroy(() => { auto.only = 0; });
+  onDestroy(() => { auto.only = 0; setArmPtt(false); });
+
+  // ---- Push-to-talk (MapTalk), shown while it is on in the settings: on the timeslot shown, else on the tile Listen plays. A phone held upright has it as a bar at the bottom.
+  const talkTile = $derived(tiles.list.find((m) => (two ? m.slot === slot : m.slot === listen.slot || listen.slot < 0) && m.mode && !m.idle && !m.uses));
+  const upright = new MediaQuery('(max-width: 600px), (max-width: 780px) and (min-height: 501px)');
+  const talking = $derived(ptt.keyed ? tiles.list.find((m) => m.slot === ptt.slot) : undefined);
+  let talkFrom = $state(0);
+  $effect(() => { if (ptt.keyed) talkFrom = Date.now(); });
   // Both slots are kept up to date, so the switch shows at once who was on the other one. Slot 0: a radio without timeslots.
   let lists = $state.raw<NowCall[][]>([[], [], []]);
   // The timeslots with a call going on, for the TS1 | TS2 switch: that button turns red, so a call on the slot not shown is seen too.
@@ -195,7 +205,7 @@
   let shown = '', opened = false;
   $effect(() => {
     const list = pins, key = list.map((p) => p.key).sort().join(' ');
-    void top; void favs;
+    void top; void favs; void upright.current; void app.pttOn;
     void tick().then(() => {
       measure(); clearDock();
       if (key === shown) { redraw(); return; }
@@ -423,7 +433,8 @@
   <header>
     <div class="left"><a class="plate" href="#/" data-over-map aria-label="nodespot: back to the Dashboard" title="Dashboard"><Logo size={24} /></a>
       <div class="hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
-      {#if two}<div class="slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button class:busy={busy[s]} aria-pressed={slot === s} aria-label={busy[s] ? `TS${s}, call in progress` : `TS${s}`} onclick={() => pick(s)}><i class={favStatusDot(busy[s], busy[s]).cls}></i>TS{s}</button>{/each}</div>{/if}</div>
+      {#if two}<div class="slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button class:busy={busy[s]} aria-pressed={slot === s} aria-label={busy[s] ? `TS${s}, call in progress` : `TS${s}`} onclick={() => pick(s)}><i class={favStatusDot(busy[s], busy[s]).cls}></i>TS{s}</button>{/each}</div>{/if}
+      {#if app.pttOn && !upright.current}<MapTalk tile={talkTile} />{/if}</div>
     {#if app.conn !== 'live'}<div class="plate conn" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
     <div class="plate clock" data-over-map><div>{time} <span>{utc} UTC</span></div>
       <div class="tools"><button onclick={toggleTheme} data-over-map aria-label={themeLabel()} title={themeLabel()}>{#if theme.value === 'dark'}<Moon size={20} />{:else}<Sun size={20} />{/if}</button>
@@ -433,7 +444,12 @@
   <div class="dock" bind:this={dock}>
     <div class="row">
       <section class="band" aria-label="Now calling">
-        {#if top}<div class="call {top.active ? 'on' : 'last'}" data-over-map>{@render card(top)}</div>
+        {#if talking}<div class="call on me" data-over-map data-testid="map-talking">
+          <div class="top"><span><i></i>You are talking</span><div>{sourceLabel({ kind: talking.mode, target: talking.cur, slot: talking.slot } as NowCall, !!talking.slot)}</div></div>
+          <div class="sign" style="--n: {(app.node?.callsign || 'You').length}"><b>{app.node?.callsign || 'You'}</b></div>
+          <div class="time">{mmss(Math.max(0, Math.floor((clock.now - talkFrom) / 1000)))}</div>
+          <div class="who"><b>Web</b>{#if ptt.left !== null}<div class="pl">{countdown(ptt.left)} left</div>{/if}</div></div>
+        {:else if top}<div class="call {top.active ? 'on' : 'last'}" data-over-map>{@render card(top)}</div>
         {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="sign"><div class="who">Nobody heard yet</div></div><div class="who" aria-hidden="true">&nbsp;</div></div>{/if}
       </section>
       <div class="side">
@@ -450,6 +466,7 @@
           {/each}
         </div>{/if}
       </div>
+      {#if app.pttOn && upright.current}<div class="talkbar"><MapTalk tile={talkTile} bar /></div>{/if}
     </div>
   </div>
 </main>
@@ -539,6 +556,9 @@
   .top > * { overflow: hidden; text-overflow: ellipsis; }
   .top span { display: flex; align-items: center; gap: 9px; flex: none; }
   .call.on { border-color: color-mix(in srgb, var(--ring) 50%, transparent); }
+  /* Your own transmission from the browser: blue, as the Dashboard's tile. */
+  .call.me { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 34%, var(--surface)); }
+  .call.me .top i { background: var(--accent); }
   /* Last call: everything on the card is dimmed the same; the small text starts from the full color, so it stays readable. */
   .call.last > :not(.open) { opacity: 0.6; }
   .last .top, .last .time, .last .go { color: var(--fg); }
@@ -562,7 +582,7 @@
     .clock span { display: none; }
     .row { flex-direction: column; align-items: stretch; gap: 6px; }
     .side { display: contents; } .credit { align-self: flex-end; } .band { order: 1; }
-    .favs { order: 2; }
+    .favs { order: 2; } .talkbar { order: 3; }
     .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
     .call { width: min(100%, 460px); }
   }

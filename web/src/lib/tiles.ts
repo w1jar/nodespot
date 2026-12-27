@@ -2,6 +2,7 @@
 // when its tile goes away (ListenKeeper): one computation, so they always agree. Actions (disconnect, reconnect, follow a caller) are passed in.
 import { effectiveSlot, hasModule, favoritesInOrder, modeTitle, perSlotActive, slotLocal, slotViews, targetTag, targetText } from './modes.ts';
 import { canReconnect, modeStatics, orderFavorites, orderTgs, rowIsTarget, slotLine, staticsFit, staticsKnown, targetParts, type SlotLine, type StaticsFit } from './tglist.ts';
+import { who } from './nowcalling.ts';
 import { duplexFavorites, duplexSlotTiles, isSplit, singleModeSlot, slotCards, splitFavorites, usesSlotText } from './hatsplit.ts';
 import type { BMState, Hang, Favorite, ModeInfo, ModeState, ModeStatus, NodeJSON, NowCall, NowCalling, Talker, Target } from './types';
 import type { followTalker } from './callsheet.svelte';
@@ -47,6 +48,14 @@ export interface Model {
   live?: 'local' | 'remote'; favs: Favorite[];
   /** The talkgroups that are statics of this tile's slot, and the talkgroup of the call it plays now (when known): for the favorites' status dots. */
   statics?: number[]; liveTg?: string;
+}
+
+/** Who talks on the tile now, as push-to-talk sees it: null when nobody (the key is free). */
+export function busyOf(c: Pick<Model, 'localTx' | 'talker' | 'now'>, own: string | undefined): string | null {
+  if (c.localTx) return own || 'You';
+  const t = c.talker;
+  if (t) return t.callsign || (t.id ? `ID ${t.id}` : t.via === 'web' ? 'Web' : '');
+  return c.now ? who(c.now) : null;
 }
 
 /** What the talker row says under the callsign while the local station transmits. */

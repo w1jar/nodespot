@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.12] - 2026-12-27
+
+### Added
+
+- Now Calling map: a push-to-talk button, shown when push-to-talk is on in Settings
+
+### Fixed
+
+- Now Calling map: the level meter no longer touches the edge of the Listen button
+
 ## [1.8.11] - 2026-12-26
 
 ### Added
