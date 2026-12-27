@@ -88,10 +88,10 @@ func TestVocoderPackages(t *testing.T) {
 }
 
 func TestVocoderScript(t *testing.T) {
-	s := vocoderScript("arm64", DefaultVocoderDropin)
+	s := vocoderScript("arm64", DefaultVocoderDropin, true)
 	order := []string{
 		"set -e", "rm -f /var/lib/apt/lists/", "apt-get update", "apt-get install -y", "md380-emu qemu-user-static",
-		"IPAddressDeny=any", "systemctl daemon-reload", "systemctl enable --now md380-emu.service", "is-active",
+		"IPAddressDeny=any", "systemctl daemon-reload", "systemctl disable --now md380-emu.service", "systemctl start nodespot-ambe.service", "is-active",
 	}
 	at := -1
 	for _, w := range order {
@@ -103,6 +103,9 @@ func TestVocoderScript(t *testing.T) {
 	}
 	if strings.Contains(s, "apt-get purge") || strings.Contains(s, "apt-get remove") || strings.Contains(s, "nodespot-dv") {
 		t.Error("the install job only installs the vocoder")
+	}
+	if s := vocoderScript("arm64", DefaultVocoderDropin, false); strings.Contains(s, "disable") || strings.Contains(s, DefaultVocoderDropin) {
+		t.Errorf("touches a service that is not nodespot's:\n%s", s)
 	}
 }
 
@@ -140,7 +143,7 @@ func vocoderOps(t *testing.T, r map[string]resp) (*Ops, *fakeRunner, []byte) {
 
 const (
 	cmdDpkgVocoder = "dpkg-query -W -f=${db:Status-Status} md380-emu"
-	cmdActive      = "systemctl is-active --quiet md380-emu.service"
+	cmdActive      = "systemctl is-active --quiet nodespot-ambe.service"
 )
 
 func TestVocoderStatus(t *testing.T) {

@@ -211,7 +211,7 @@ func TestLogsRead(t *testing.T) {
 		{"nodespot-node", 0, "", "journalctl -u nodespot-node -n 200 --no-pager -o short-iso"},
 		{"nodespot", 5, "", "journalctl -u nodespot -n 50 --no-pager -o short-iso"},
 		{"NetworkManager", 99999, "1h", "journalctl -u NetworkManager -n 1000 --no-pager -o short-iso --since 1 hour ago"},
-		{"md380-emu", 300, "24h", "journalctl -u md380-emu -n 300 --no-pager -o short-iso --since 24 hours ago"},
+		{"nodespot-ambe", 300, "24h", "journalctl -u nodespot-ambe -n 300 --no-pager -o short-iso --since 24 hours ago"},
 		{"nodespot-helper", 100, "boot", "journalctl -u nodespot-helper -n 100 --no-pager -o short-iso -b"},
 	}
 	for _, c := range cases {
@@ -242,7 +242,7 @@ func TestCapTail(t *testing.T) {
 }
 
 func TestLogUnitsContainRequired(t *testing.T) {
-	for _, u := range []string{"nodespot-node", "nodespot", "nodespot-helper", "NetworkManager", "systemd-networkd", "md380-emu", "nodespot-wifi-watchdog"} {
+	for _, u := range []string{"nodespot-node", "nodespot", "nodespot-helper", "NetworkManager", "systemd-networkd", "nodespot-ambe", "nodespot-wifi-watchdog"} {
 		if !ValidLogUnit(u) {
 			t.Errorf("%s missing", u)
 		}
@@ -267,7 +267,7 @@ func TestServicesStatusArgv(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 	c := f.calls[0]
-	for _, w := range []string{"nodespot-node.service", "cockpit.socket", "md380-emu.service", " -- "} {
+	for _, w := range []string{"nodespot-node.service", "cockpit.socket", "nodespot-ambe.service", " -- "} {
 		if !strings.Contains(c, w) {
 			t.Errorf("%s missing from %s", w, c)
 		}

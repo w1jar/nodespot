@@ -33,6 +33,13 @@ type DStar interface {
 	DecodeDStar(ctx context.Context, f [DStarBytes]byte) ([PCMSamples]int16, error)
 }
 
+// DStarRefuser is a DStar that can turn out not to code D-Star after all, as
+// the software encoder of an AMBE server does: DStarRefused is then the error
+// its frames get (ErrUnsupported), and nil as long as that is not known.
+type DStarRefuser interface {
+	DStarRefused() error
+}
+
 // IMBE is implemented by internal/dv/imbe (pure Go, stateful, not safe for
 // concurrent use: one instance per direction and call).
 // Bit packing: u0..u7 vectors (12,12,12,12,11,11,11,7 bits) MSB-first.

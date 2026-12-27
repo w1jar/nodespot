@@ -351,18 +351,21 @@ type Advanced struct {
 	// (and the squelch of the radios listening) is up before the first
 	// word. Unset is DefaultTxOnDelay; 0 turns it off.
 	TxOnDelayMS *int `json:"txOnDelayMs,omitempty"`
-	// MD380 is the md380-emu address for AMBE (default 127.0.0.1:2470).
+	// MD380 and MD380TimeoutMS were the place of the software vocoder before
+	// 1.9. They are kept for going back to such a version.
 	MD380          string `json:"md380,omitempty"`
 	MD380TimeoutMS int    `json:"md380TimeoutMs,omitempty"`
-	// Vocoder is what codes AMBE: "" is the software vocoder (md380-emu at
-	// MD380), VocoderUSB an AMBE-3000 stick (ThumbDV, DV3000U) on
-	// AMBEDevice at AMBEBaud (default 460800), VocoderServer an AMBEserver
-	// at AMBEServer (host or host:port, port 2460 by default). With either
-	// AMBE chip the software vocoder is never used.
+	// Vocoder says whose encoders code AMBE: VocoderServer those of another
+	// machine's AMBE server, at AMBEServer (host or host:port, port 2460 by
+	// default), with AMBEPort2 for timeslot 2 (0: both timeslots share the
+	// one); "" those of this machine's own AMBE server. VocoderUSB, a stick on
+	// AMBEDevice at AMBEBaud, is from before 1.9 and now the same as "": this
+	// machine's server took the stick over (ambeserver's config.Import).
 	Vocoder    string `json:"vocoder,omitempty"`
 	AMBEDevice string `json:"ambeDevice,omitempty"`
 	AMBEBaud   int    `json:"ambeBaud,omitempty"`
 	AMBEServer string `json:"ambeServer,omitempty"`
+	AMBEPort2  int    `json:"ambePort2,omitempty"`
 	// NoVocoder is the owner's word that no vocoder will be installed: the
 	// web stops suggesting one. What needs a vocoder still does not work.
 	NoVocoder bool `json:"noVocoder,omitempty"`
@@ -805,7 +808,6 @@ func (c *Config) Validate() error {
 		errs = append(errs, fmt.Errorf("audio: key-up delay must be 0 to %d ms", MaxTxOnDelayMS))
 	}
 	errs = append(errs, a.checkVocoder()...)
-	errs = append(errs, c.checkAMBEPorts()...)
 	errs = append(errs, c.checkConnections()...)
 	if st.Active != nil {
 		if _, ok := c.Spec(st.Active.Mode); !ok {

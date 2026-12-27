@@ -338,7 +338,7 @@ func TestDStarChipUnsupported(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		m.SendSlot(0, f)
 	}
-	waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), vocoder.ErrUnsupported) })
+	waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), ErrNoDStarChip) })
 	m.SendSlot(0, f)
 	m.EndSlotTx()
 	time.Sleep(50 * time.Millisecond)

@@ -862,7 +862,7 @@ func (m *hatMeter) decode(ctx context.Context, slot int, b [vocoder.AMBEBytes]by
 	var none [vocoder.PCMSamples]int16
 	m.decWhy = ""
 	voc, key := m.e.vocoderAt(slot)
-	if m.e.useVoc2() && !m.e.chipShare(slot, now) {
+	if m.e.twoSlots() && !m.e.chipShare(slot, now) {
 		m.decWhy = "pinned" // the AMBE chip codes the other timeslot's call
 		return none, false
 	}

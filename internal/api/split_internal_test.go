@@ -10,9 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
-
-	"github.com/w1jar/nodespot/internal/helper"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
@@ -196,155 +193,10 @@ func TestSplitScheduleLinker(t *testing.T) {
 	}
 }
 
-// fakeVoc2 records the second vocoder copy's start and stop.
-type fakeVoc2 struct {
-	SystemHost
-	calls chan string
-	res   helper.Vocoder2Result
-}
-
-func (f *fakeVoc2) Vocoder2Start(context.Context) (helper.Vocoder2Result, error) {
-	f.calls <- "start"
-	return f.res, nil
-}
-
-func (f *fakeVoc2) Vocoder2Stop(context.Context) (helper.Vocoder2Result, error) {
-	f.calls <- "stop"
-	return helper.Vocoder2Result{OK: true}, nil
-}
-
 func (n *splitNode) SaveStation(_ context.Context, _ node.Station) (node.Status, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return n.st, nil
-}
-
-// Saving the station with Split turned on starts the second vocoder copy
-// (without the save waiting for it), turning it off stops it, and a save
-// that leaves Split alone does neither. A refused start only logs.
-func TestStationSaveSyncsVocoder2(t *testing.T) {
-	off := splitStatus()
-	off.Split, off.Slots = false, nil
-	s, n := splitServer(t, off)
-	f := &fakeVoc2{calls: make(chan string, 4), res: helper.Vocoder2Result{OK: false, Reason: "no free port"}}
-	s.d.SysHost = f
-	save := func() {
-		t.Helper()
-		if w := post(t, s.handleStationPut, `{"callsign":"N0CALL"}`); w.Code != 200 {
-			t.Fatalf("%d %s", w.Code, w.Body)
-		}
-	}
-	want := func(w string) {
-		t.Helper()
-		select {
-		case got := <-f.calls:
-			if got != w {
-				t.Fatalf("helper got %q, want %q", got, w)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("helper not asked to %s", w)
-		}
-	}
-	n.mu.Lock()
-	n.st = splitStatus()
-	n.mu.Unlock()
-	save()
-	want("start")
-	save() // Split stays on: nothing
-	n.mu.Lock()
-	n.st = off
-	n.mu.Unlock()
-	save()
-	want("stop")
-	select {
-	case c := <-f.calls:
-		t.Fatalf("unexpected helper call %q", c)
-	case <-time.After(50 * time.Millisecond):
-	}
-}
-
-// A panel that starts with Split on brings the second copy up once the node
-// answers.
-func TestVocoder2StartsAtBoot(t *testing.T) {
-	s, _ := splitServer(t, splitStatus())
-	f := &fakeVoc2{calls: make(chan string, 4), res: helper.Vocoder2Result{OK: true, Addr: "127.0.0.1:2471"}}
-	s.d.SysHost = f
-	s.syncVocoder2(true)
-	select {
-	case got := <-f.calls:
-		if got != "start" {
-			t.Fatalf("got %q", got)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("no start")
-	}
-}
-
-// Any status that changes Split (a reload or a backup restore as well as a
-// station save) syncs the second copy once; an unchanged Split does nothing.
-func TestSplitChangeFromStatusSyncsVocoder2(t *testing.T) {
-	off := splitStatus()
-	off.Split, off.Slots = false, nil
-	s, _ := splitServer(t, off)
-	f := &fakeVoc2{calls: make(chan string, 4), res: helper.Vocoder2Result{OK: true, Addr: "127.0.0.1:2471"}}
-	s.d.SysHost = f
-	want := func(w string) {
-		t.Helper()
-		select {
-		case got := <-f.calls:
-			if got != w {
-				t.Fatalf("helper got %q, want %q", got, w)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("helper not asked to %s", w)
-		}
-	}
-	s.adopt(off) // first status, Split off: nothing
-	s.adopt(splitStatus())
-	want("start")
-	s.adopt(splitStatus())
-	s.adopt(off)
-	want("stop")
-	select {
-	case c := <-f.calls:
-		t.Fatalf("unexpected helper call %q", c)
-	case <-time.After(50 * time.Millisecond):
-	}
-}
-
-// A duplex hat wants the second copy without Split; a radio that is neither
-// duplex nor Split stops it.
-func TestDuplexHatSyncsVocoder2(t *testing.T) {
-	off := splitStatus()
-	off.Split, off.Slots = false, nil
-	duplex := off
-	duplex.Radio.Duplex = true
-	s, _ := splitServer(t, off)
-	f := &fakeVoc2{calls: make(chan string, 4), res: helper.Vocoder2Result{OK: true, Addr: "127.0.0.1:2471"}}
-	s.d.SysHost = f
-	want := func(w string) {
-		t.Helper()
-		select {
-		case got := <-f.calls:
-			if got != w {
-				t.Fatalf("helper got %q, want %q", got, w)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("helper not asked to %s", w)
-		}
-	}
-	s.adopt(duplex) // first status, duplex hat: start
-	want("start")
-	split := duplex
-	split.Split = true
-	s.adopt(split) // Split on a duplex hat: still wanted
-	s.adopt(off)   // not duplex, not Split: stop
-	want("stop")
-	select {
-	case c := <-f.calls:
-		t.Fatalf("unexpected helper call %q", c)
-	case <-time.After(50 * time.Millisecond):
-	}
 }
 
 // A slot-less schedule connect in Split goes to the slot the mode is already

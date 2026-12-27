@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	ambecfg "github.com/w1jar/nodespot/internal/ambeserver/config"
 	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
@@ -108,12 +109,12 @@ type Options struct {
 	// called for each request of a radio. Nil: none.
 	Rooms     func(modeName string) []DialRoom
 	Favorites func(modeName string) []DialRoom
-	// AMBE is the software AMBE vocoder the hat's radio uses to reach a mode
-	// with other voice frames (default: one at Station.Advanced.MD380).
+	// AMBE is the AMBE vocoder for everything, in tests (default: the
+	// encoders of an AMBE server, see vocoder.go).
 	AMBE vocoder.AMBE
-	// Vocoder2File is the runtime file the root helper writes the second
-	// vocoder copy's address to in Split or on a duplex hat (default DefaultVocoder2File).
-	Vocoder2File string
+	// AMBESettings is the settings file of this machine's AMBE server
+	// (default config.DefaultPath of ambeserver).
+	AMBESettings string
 	// Program programs the SA818 (default radio.ProgramSA818).
 	Program func(radio.Config, sa818.Settings) error
 	// K4H818 runs one K4H818 session, programming the settings or, when
@@ -232,10 +233,13 @@ type Engine struct {
 	annTokens   func(tokens []string) // tests: sees the words of every announcement
 	annSkipOnce sync.Once             // the "no way to speak on this hat" log line
 	ambeMu      sync.Mutex
-	ambeOwn     *vocoder.MD380   // the vocoder client the engine made (see ambeVocoder)
-	ambeHW      *ambe3000.Client // the AMBE chip's client (vocoderhw.go), under ambeMu
-	pin         vocPin           // the timeslot the chip is pinned to, under ambeMu
-	voc2        voc2State        // the second copy's client in Split or on a duplex hat (vocoder2.go), under ambeMu
+	ambe1       *ambe3000.Client // the main encoder's client, and TS1's own if it has one (see encoders), under ambeMu
+	ambe2       *ambe3000.Client
+	ambeEnd     bool   // the clients are closed for good, under ambeMu
+	pin         vocPin // the timeslot the encoder is pinned to, under ambeMu
+	localMu     sync.Mutex
+	local       ambecfg.Settings // of this machine's AMBE server, as read at localAt, under localMu
+	localAt     time.Time
 	since       time.Time
 	info        radio.Info
 	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
@@ -280,8 +284,8 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	if o.Vocoder2File == "" {
-		o.Vocoder2File = DefaultVocoder2File
+	if o.AMBESettings == "" {
+		o.AMBESettings = ambecfg.DefaultPath
 	}
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
@@ -437,8 +441,6 @@ func (e *Engine) Close() error {
 
 // env is what the modes get from the station config.
 func (e *Engine) env(c *Config) mode.Env {
-	a := c.Station.Advanced
-	md := a.MD380
 	return mode.Env{
 		RFSplit:        e.splitFor(c),
 		ESSID:          e.essidFor(c),
@@ -454,27 +456,13 @@ func (e *Engine) env(c *Config) mode.Env {
 		NXDNID:         c.Station.NXDNID,
 		Log:            e.log,
 		Now:            e.o.Now,
-		MD380:          md,
-		MD380Timeout:   time.Duration(a.MD380TimeoutMS) * time.Millisecond,
-		AMBE:           e.envAMBE(a),
+		AMBE:           e.o.AMBE, // or envFor's
 	}
-}
-
-// envAMBE is the AMBE chip's client for the modes, nil with the software
-// vocoder (each mode then makes its own client of md380-emu).
-func (e *Engine) envAMBE(a Advanced) vocoder.AMBE {
-	if e.o.AMBE != nil {
-		return nil
-	}
-	if hw := e.hwVocoder(a); hw != nil {
-		return hw
-	}
-	return nil
 }
 
 func sameEnv(a, b mode.Env) bool {
-	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 && a.AMBE == b.AMBE &&
-		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots && a.RFSlot == b.RFSlot && a.RFSplit == b.RFSplit && a.ESSID == b.ESSID && a.Hat == b.Hat
+	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.AMBE == b.AMBE &&
+		a.RFBothSlots == b.RFBothSlots && a.RFSlot == b.RFSlot && a.RFSplit == b.RFSplit && a.ESSID == b.ESSID && a.Hat == b.Hat
 }
 
 // applyModes makes the built modes match c: a mode whose settings or

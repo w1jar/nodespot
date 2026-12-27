@@ -205,12 +205,8 @@ type Env struct {
 	Log *slog.Logger
 	// Now is the clock (time.Now when nil).
 	Now func() time.Time
-	// MD380 is the address of the software AMBE vocoder AMBE vocoder (DMR and YSF).
-	MD380 string
-	// MD380Timeout bounds one vocoder request (0 = the vocoder default).
-	MD380Timeout time.Duration
-	// AMBE, when set, is the AMBE vocoder every mode shares (an AMBE-3000
-	// chip); MD380 is then not used.
+	// AMBE is the AMBE vocoder (DMR, YSF, NXDN, and D-Star if it is a
+	// vocoder.DStar), nil if there is none.
 	AMBE vocoder.AMBE
 	// RFBothSlots is set when the node's duplex MMDVM hat sends both of its
 	// slots to this mode (a DMR network): the login says so, calls of both

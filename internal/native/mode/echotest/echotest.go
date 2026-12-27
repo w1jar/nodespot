@@ -37,15 +37,11 @@ const (
 	// queued is how many frames the playback keeps waiting for the node;
 	// the node takes one every 20 ms, so the playback follows its pace.
 	queued = 3
-
-	// DefaultMD380 is the software AMBE vocoder address used when the node gives none.
-	DefaultMD380 = "127.0.0.1:2470"
 )
 
 // Options are injectable for tests.
 type Options struct {
-	// AMBE is the vocoder for the ambe codec; default is the software AMBE vocoder at
-	// Env.MD380.
+	// AMBE is the vocoder for the ambe codec; default Env.AMBE.
 	AMBE vocoder.AMBE
 	// Tick is the playback interval (20 ms). A negative Tick runs no
 	// goroutine: the test calls Step.
@@ -81,7 +77,6 @@ type Mode struct {
 	out     []audio.Frame
 	pos     int
 	cancel  context.CancelFunc // the coding worker
-	own     *vocoder.MD380     // made by the mode, closed when it stops
 	wg      sync.WaitGroup
 	tickWG  sync.WaitGroup
 	tickEnd context.CancelFunc
@@ -199,13 +194,6 @@ func (m *Mode) Stop() error {
 	}
 	m.tickWG.Wait()
 	m.wg.Wait()
-	m.mu.Lock()
-	own := m.own
-	m.own = nil
-	m.mu.Unlock()
-	if own != nil {
-		_ = own.Close()
-	}
 	m.Flush()
 	m.SetTarget(nil)
 	m.SetState(mode.StateIdle, "", "")
@@ -287,16 +275,7 @@ func (m *Mode) ambeVocoder() ambeCoder {
 		}
 		return c
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.own == nil {
-		addr := m.env.MD380
-		if addr == "" {
-			addr = DefaultMD380
-		}
-		m.own = vocoder.NewMD380(addr, m.env.MD380Timeout)
-	}
-	return ambeCoder{v: m.own, stats: m.own.Stats}
+	return ambeCoder{}
 }
 
 // code runs the recording through the codec and hands the result to Step.

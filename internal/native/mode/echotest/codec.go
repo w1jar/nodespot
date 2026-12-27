@@ -112,6 +112,9 @@ func (c ambeCoder) timeouts() uint64 {
 }
 
 func (c ambeCoder) Code(ctx context.Context, f audio.Frame) (audio.Frame, bool) {
+	if c.v == nil {
+		return f, false
+	}
 	t0 := c.timeouts()
 	pcm := [vocoder.PCMSamples]int16(f)
 	b, err := c.v.Encode(ctx, &pcm)

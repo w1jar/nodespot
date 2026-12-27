@@ -20,9 +20,6 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
-// DefaultMD380 is the software AMBE vocoder address used when the node gives none.
-const DefaultMD380 = "127.0.0.1:2470"
-
 // Timing defaults, the same as the DV module's.
 const (
 	DefaultRxSilence = 1500 * time.Millisecond // a received call with no voice this long ends
@@ -49,7 +46,7 @@ const (
 type Options struct {
 	// NewNetwork builds the network client; default network.New.
 	NewNetwork func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error)
-	// AMBE is the AMBE vocoder; default the software AMBE vocoder at Env.MD380.
+	// AMBE is the AMBE vocoder; default Env.AMBE.
 	AMBE      vocoder.AMBE
 	NewIMBE   func() vocoder.IMBE
 	NewCodec2 func() vocoder.Codec2
@@ -136,7 +133,6 @@ type Mode struct {
 	id   ctl.Identity
 	opt  Options
 	ambe vocoder.AMBE
-	own  *vocoder.MD380 // closed on Stop when the mode made it
 
 	netEv  chan netEvent
 	enc    chan job
@@ -379,19 +375,11 @@ func (m *Mode) vocoder() vocoder.AMBE {
 	if m.env.AMBE != nil {
 		return m.env.AMBE
 	}
-	if m.ambe == nil {
-		addr := m.env.MD380
-		if addr == "" {
-			addr = DefaultMD380
-		}
-		m.own = vocoder.NewMD380(addr, m.env.MD380Timeout)
-		m.ambe = m.own
-	}
-	return m.ambe
+	return nil
 }
 
-// dstarVocoder is the mode's AMBE vocoder when it also codes D-Star (an
-// AMBE-3000 chip), else nil.
+// dstarVocoder is the mode's AMBE vocoder when it may also code D-Star (an
+// AMBE-3000 chip; see dstarRefused), else nil.
 func (m *Mode) dstarVocoder() vocoder.AMBE {
 	for _, a := range []vocoder.AMBE{m.opt.AMBE, m.env.AMBE} {
 		if _, ok := a.(vocoder.DStar); ok {
@@ -399,6 +387,12 @@ func (m *Mode) dstarVocoder() vocoder.AMBE {
 		}
 	}
 	return nil
+}
+
+// dstarRefused reports whether ambe turned out not to code D-Star.
+func dstarRefused(ambe vocoder.AMBE) bool {
+	r, ok := ambe.(vocoder.DStarRefuser)
+	return ok && r.DStarRefused() != nil
 }
 
 // Start builds a fresh network client and runs it. A DMR network logs in
@@ -822,10 +816,8 @@ func (m *Mode) Stop() error {
 	m.rx = [3]rxState{}
 	m.gen++
 	m.linked = m.Now()
-	var own *vocoder.MD380
 	if cancel != nil {
-		own = m.own
-		m.own, m.ambe = nil, nil
+		m.ambe = nil
 	}
 	m.mu.Unlock()
 	if cancel == nil {
@@ -845,10 +837,6 @@ func (m *Mode) Stop() error {
 	done := make(chan struct{})
 	go func() {
 		m.wg.Wait()
-		// Close the vocoder only once nothing can use it.
-		if own != nil {
-			_ = own.Close()
-		}
 		close(done)
 	}()
 	select {
@@ -917,8 +905,10 @@ func (m *Mode) TxReady() error {
 			return err
 		}
 	}
-	if n != nil && n.Codec() == network.CodecDStar && !m.opt.SoftDStarTx && m.dstarVocoder() == nil {
-		return ErrNoDStarChip
+	if n != nil && n.Codec() == network.CodecDStar && !m.opt.SoftDStarTx {
+		if v := m.dstarVocoder(); v == nil || dstarRefused(v) {
+			return ErrNoDStarChip
+		}
 	}
 	return nil
 }
@@ -1007,7 +997,7 @@ func (m *Mode) VocoderDown() bool {
 	m.mu.Lock()
 	n, ambe := m.n, m.ambe
 	m.mu.Unlock()
-	if n == nil || n.Codec() != network.CodecAMBE && (n.Codec() != network.CodecDStar || ambe == nil) {
+	if n == nil || n.Codec() != network.CodecAMBE && (n.Codec() != network.CodecDStar || ambe == nil || dstarRefused(ambe)) {
 		return false
 	}
 	return ambe == nil || vocoderDown(ambe)
@@ -1257,6 +1247,7 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 				f.Data = j.data
 			case j.codec == network.CodecDStar:
 				ds, ok := ambe.(vocoder.DStar)
+				ok = ok && !dstarRefused(ambe)
 				if !ok && !m.opt.SoftDStarTx {
 					m.refusedOut(n, j.call, held == nil, ErrNoDStarChip)
 					failed, held = j.call, nil
@@ -1267,6 +1258,9 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 					break
 				}
 				b, err := ds.EncodeDStar(ctx, &pcm)
+				if errors.Is(err, vocoder.ErrUnsupported) {
+					err = fmt.Errorf("%w: %w", ErrNoDStarChip, err)
+				}
 				if refusal(err) {
 					m.refusedOut(n, j.call, held == nil, err)
 					failed, held = j.call, nil
@@ -1488,6 +1482,10 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 					break
 				}
 				p, err := ds.DecodeDStar(ctx, b)
+				if errors.Is(err, vocoder.ErrUnsupported) || err != nil && vocoderDown(ambe) {
+					pcm = soft.decode(j.call, &b)
+					break
+				}
 				if err != nil && !errors.Is(err, vocoder.ErrTimeout) { // a timed out frame plays as silence
 					continue
 				}

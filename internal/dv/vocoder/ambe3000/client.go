@@ -156,6 +156,10 @@ type Client struct {
 	use usage // for the logs: what the chip did since the last summary
 }
 
+// SoftwareChip is the product ID that the software encoder of nodespot's AMBE
+// server gives. It codes DMR's rate only.
+const SoftwareChip = "AMBE3000 software"
+
 // New returns a client for the chip cfg names. Nothing is opened yet.
 func New(cfg Config) *Client { return &Client{cfg: cfg.Normalized()} }
 
@@ -172,13 +176,14 @@ func (c *Client) Config() Config {
 
 // DStarRefused is the error a D-Star frame would get at once, without
 // asking the chip, because the chip refused the D-Star rate on the open
-// link (vocoder.ErrUnsupported); nil otherwise (no link, or not refused).
+// link, or is no chip but the software encoder of nodespot's AMBE server
+// (vocoder.ErrUnsupported); nil otherwise (no link, or not refused).
 // It only looks: it opens nothing and sends nothing.
 func (c *Client) DStarRefused() error {
 	c.mu.Lock()
-	s := c.cur
+	s, info := c.cur, c.info
 	c.mu.Unlock()
-	if s != nil && s.refuses(rateIsDStar) {
+	if s != nil && (s.refuses(rateIsDStar) || info.ProdID == SoftwareChip) {
 		return unsupported(rateIsDStar)
 	}
 	return nil

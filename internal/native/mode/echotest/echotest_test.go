@@ -380,15 +380,16 @@ func TestAMBEVocoderErrorStillPlaysBack(t *testing.T) {
 	}
 }
 
-// The default vocoder is the software AMBE vocoder client, here against the fake
-// server the DV tests use.
+// The vocoder of the environment is used when the options have none.
 func TestAMBEThroughMD380Client(t *testing.T) {
 	srv, err := fake.New("127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer srv.Close()
-	m, ck := newMode(t, map[string]string{KeyCodec: "ambe"}, mode.Env{MD380: srv.Addr(), MD380Timeout: time.Second}, Options{})
+	voc := vocoder.NewMD380(srv.Addr(), time.Second)
+	defer voc.Close()
+	m, ck := newMode(t, map[string]string{KeyCodec: "ambe"}, mode.Env{AMBE: voc}, Options{})
 	m.Send(frameN(700))
 	m.Send(frameN(900))
 	m.EndTx()
@@ -410,7 +411,9 @@ func TestAMBEVocoderDownIsReported(t *testing.T) {
 	}
 	addr := srv.Addr()
 	srv.Close() // nothing listens any more
-	m, ck := newMode(t, map[string]string{KeyCodec: "ambe"}, mode.Env{MD380: addr, MD380Timeout: 20 * time.Millisecond}, Options{})
+	voc := vocoder.NewMD380(addr, 20*time.Millisecond)
+	defer voc.Close()
+	m, ck := newMode(t, map[string]string{KeyCodec: "ambe"}, mode.Env{AMBE: voc}, Options{})
 	for i := 1; i <= 3; i++ {
 		m.Send(frameN(i * 10))
 	}

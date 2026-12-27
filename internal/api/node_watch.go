@@ -354,7 +354,6 @@ func (s *Server) adopt(st node.Status) {
 
 // setAndBroadcast caches st and sends it as the SSE event "node".
 func (s *Server) setAndBroadcast(st node.Status) {
-	s.trackVocoder2(st)
 	s.nw.set(st)
 	s.broadcastNodeStatus()
 }
@@ -404,7 +403,6 @@ func (s *Server) watchNode(ctx context.Context) {
 			continue
 		}
 		wait = s.NodeRetry
-		s.trackVocoder2(st) // the panel starts with Split or a duplex hat: bring the second copy up
 		// Modes first: once the status says running, the mode names
 		// (for validating favorites and schedules) are known.
 		s.refreshModes(ctx)
