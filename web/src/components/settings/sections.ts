@@ -38,7 +38,7 @@ export const groups: SettingsGroup[] = [
     { id: 'hostlists', label: 'Host lists', units: [{ key: 'hostlists', load: () => import('./HostLists.svelte') }] },
   ] },
   { id: 'radio', label: 'Radio', tabs: [
-    { id: 'interface', label: 'Interface', units: [radioTune] },
+    { id: 'interface', label: 'Interface', units: [radioTune, { key: 'vocoder', load: () => import('./VocoderCard.svelte') }] },
     { id: 'channel', label: 'Channel', units: [radioTune] },
     { id: 'timing', label: 'Timing', units: [{ key: 'timing', load: () => import('./RadioTimers.svelte') }] },
     { id: 'dial-plan', label: 'Dial plan', units: [{ key: 'dial-plan', load: () => import('./DialPlanCard.svelte') }] },

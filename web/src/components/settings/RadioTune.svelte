@@ -327,4 +327,3 @@
 {:else}<p class="text-sm text-muted">Loading…</p>{/if}
 
 <Confirm bind:open={askSplit} title={TIMESLOTS_CONFIRM_TITLE} message={TIMESLOTS_CONFIRM} confirmLabel="Switch" onconfirm={commit} />
-<!-- The AMBE vocoder card (VocoderCard.svelte) is hidden for now. The saved chip settings (station.advanced) still work. -->

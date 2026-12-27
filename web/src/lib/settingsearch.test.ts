@@ -23,6 +23,7 @@ test('names come before other words, and every word must match', () => {
 });
 test('other words for a setting find it', () => {
   assert.ok(labels('colour').includes('Color code'));
+  assert.ok(labels('ambeserver').includes('AMBE vocoder'));
   assert.ok(labels('reboot').includes('Power'));
   assert.ok(labels('ptt phone').includes('Push-to-talk from the browser'));
   assert.ok(labels('wireless password').includes('Add a network'));

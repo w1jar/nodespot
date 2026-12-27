@@ -5,6 +5,10 @@ Release notes are taken from the section of the tag being released
 
 ## [1.9.0] - 2026-12-27
 
+### Added
+
+- Settings, Radio, Interface: the AMBE vocoder card, to choose the software vocoder, an AMBE USB stick or an AMBEserver
+
 ### Fixed
 
 - AMBE-3000 chip over the network: a late or lost packet no longer cuts the audio out for a third of a second
