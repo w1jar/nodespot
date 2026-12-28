@@ -818,6 +818,7 @@ func (c *Client) openBackground(cfg Config, gen int, at *net.UDPAddr) {
 // before the new link's reset is answered, and is thrown away.
 type waiter struct {
 	ch    chan []byte
+	least time.Duration              // the least a request waits (patience); set before the reader starts
 	stray func(why string, p []byte) // an answer thrown away, for the logs; set before the reader starts
 
 	mu      sync.Mutex
@@ -837,10 +838,14 @@ const (
 	// lateFor is how long the answer of a request that gave up may still
 	// come, for a request at the other rate.
 	lateFor = 250 * time.Millisecond
-	// minPatience is the least a request waits: less than the three frames a
+	// minPatience is the least an encode waits: less than the three frames a
 	// call is ahead on the radio (rf.DefaultPrebuffer), more than answers
 	// over Wi-Fi often take.
 	minPatience = 50 * time.Millisecond
+	// decodePatience is the least a decode waits. On the owner's Wi-Fi most
+	// answers that missed 50 ms came soon after, and what plays them holds
+	// more than this (the node's prebufRemote, the browser's buffer).
+	decodePatience = 80 * time.Millisecond
 	// measured is how many answers are measured before patience goes by
 	// them.
 	measured = 10
@@ -946,7 +951,7 @@ func (w *waiter) patience(limit time.Duration) time.Duration {
 	if w.n < measured {
 		return limit
 	}
-	d := max(w.avg+4*w.dev, minPatience)
+	d := max(w.avg+4*w.dev, w.least)
 	for range min(w.backoff, 10) {
 		d *= 2
 	}
@@ -1010,6 +1015,7 @@ func open(cfg Config, at *net.UDPAddr, stray func(why string, p []byte)) (*sessi
 	s := &session{l: l, where: cfg.Where(), ctl: make(chan []byte, 4), done: make(chan struct{})}
 	s.chn.ch, s.spc.ch = make(chan []byte, 1), make(chan []byte, 1)
 	s.chn.stray, s.spc.stray = stray, stray
+	s.chn.least, s.spc.least = minPatience, decodePatience
 	go s.read()
 	if cfg.Device != "" {
 		// A stick left mid-packet by an earlier run reads the reset as the

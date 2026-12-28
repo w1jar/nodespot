@@ -89,8 +89,9 @@ func TestPlayOnlyModeOnAnalogRadio(t *testing.T) {
 			loud++
 		}
 	}
-	if loud != 4 {
-		t.Fatalf("%d of the 4 frames of a D-Star call played on the analog radio", loud)
+	// The call has no end mark yet, so three frames of fade follow its four.
+	if loud != 4+3 {
+		t.Fatalf("%d frames of a D-Star call of 4 played on the analog radio", loud)
 	}
 	ds.Unkey()
 	g.step(200)

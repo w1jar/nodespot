@@ -307,7 +307,7 @@ func (b *Bridge) vocoderFailed(op string, err error) {
 		return
 	}
 	if n == 1 || n%100 == 0 {
-		b.log.Warn("rf: the AMBE vocoder failed; the frame is replaced by silence (is the vocoder installed and running, or the AMBE chip answering?)",
+		b.log.Warn("rf: the AMBE vocoder failed; the frame is replaced (is the vocoder installed and running, or the AMBE chip answering?)",
 			"mode", b.c.Mode.Name(), "op", op, "failures", n, "err", err)
 	}
 }
@@ -316,9 +316,10 @@ func (b *Bridge) vocoderFailed(op string, err error) {
 // frame rate behind the vocoder.
 func (b *Bridge) txPump(ctx context.Context) {
 	var next time.Time
-	agc := audio.NewAGC() // levels the radio's audio; reset at the end of each call
-	var offset float64    // the hat makeup gain of the call under way
-	newCall := true       // the next frame starts a call
+	var fill audio.Concealer // for the frames that do not decode
+	agc := audio.NewAGC()    // levels the radio's audio; reset at the end of each call
+	var offset float64       // the hat makeup gain of the call under way
+	newCall := true          // the next frame starts a call
 	var imbe *imbecodec.Decoder
 	for {
 		var j bridgeJob
@@ -331,6 +332,7 @@ func (b *Bridge) txPump(ctx context.Context) {
 			b.c.Mode.EndTx()
 			next = time.Time{}
 			agc.Reset()
+			fill.Reset()
 			newCall = true
 			continue
 		}
@@ -355,7 +357,9 @@ func (b *Bridge) txPump(ctx context.Context) {
 					// sent, rather than keying the network with dead air.
 					continue
 				}
-				pcm = [vocoder.PCMSamples]int16{}
+				fill.Missing((*audio.Frame)(&pcm))
+			} else {
+				fill.Good((*audio.Frame)(&pcm))
 			}
 		}
 		if now := b.c.Now(); next.After(now) {

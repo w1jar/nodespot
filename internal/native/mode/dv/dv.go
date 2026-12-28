@@ -1436,12 +1436,19 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 	im := &imbeState{newf: m.opt.NewIMBE}
 	c2 := &c2State{newf: m.opt.NewCodec2}
 	soft := &dstarState{newf: m.opt.NewDStar}
+	var fill audio.Concealer // for the frames the vocoder did not answer in time
+	var fillCall, softCall uint64
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case j := <-m.dec:
+			if j.call != fillCall {
+				fill.Reset()
+				fillCall, softCall = j.call, 0
+			}
 			var pcm [vocoder.PCMSamples]int16
+			missing := false
 			switch j.codec {
 			case network.CodecIMBE:
 				var b [vocoder.IMBEBytes]byte
@@ -1462,12 +1469,24 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 					break
 				}
 				p, err := ds.DecodeDStar(ctx, b)
-				if errors.Is(err, vocoder.ErrUnsupported) || err != nil && vocoderDown(ambe) {
+				if ctx.Err() != nil || errors.Is(err, vocoder.ErrPinned) {
+					continue
+				}
+				// The software fills in while there is no chip to ask: it is
+				// down, its link is being opened again, or it codes no D-Star.
+				// One late or lost answer is filled below.
+				useSoft := err != nil && (!errors.Is(err, vocoder.ErrTimeout) || vocoderDown(ambe))
+				if useSoft != (softCall == j.call) {
+					fill.Cut()
+					softCall = 0
+				}
+				if useSoft {
+					softCall = j.call
 					pcm = soft.decode(j.call, &b)
 					break
 				}
-				if err != nil && !errors.Is(err, vocoder.ErrTimeout) { // a timed out frame plays as silence
-					continue
+				if missing = err != nil; missing {
+					break
 				}
 				for i, v := range p { // the headroom the software has (mode.ListenHeadroomDb)
 					pcm[i] = int16(math.Round(float64(v) * chipHeadroom))
@@ -1479,13 +1498,18 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 					continue
 				}
 				p, err := ambe.Decode(ctx, b)
-				if err != nil && !errors.Is(err, vocoder.ErrTimeout) { // a timed out frame plays as silence
+				if err != nil && !errors.Is(err, vocoder.ErrTimeout) {
 					continue
 				}
-				pcm = p
+				pcm, missing = p, err != nil
 			}
 			if !m.rxCurrent(j.call) {
 				continue
+			}
+			if f := (*audio.Frame)(&pcm); missing {
+				fill.Missing(f)
+			} else {
+				fill.Good(f)
 			}
 			if j.tap {
 				m.mu.Lock()

@@ -34,6 +34,7 @@ type fakeChip struct {
 	pin         *atomic.Bool
 	unsupported bool
 	decodes     *atomic.Int32
+	decErr      *atomic.Pointer[error] // what a D-Star decode fails with
 }
 
 func (c fakeChip) Stats() vocoder.Stats {
@@ -64,6 +65,11 @@ func (c fakeChip) DecodeDStar(_ context.Context, f [vocoder.DStarBytes]byte) ([v
 	var p [vocoder.PCMSamples]int16
 	if c.pinned {
 		return p, vocoder.ErrPinned
+	}
+	if c.decErr != nil {
+		if err := c.decErr.Load(); err != nil {
+			return p, *err
+		}
 	}
 	for i := range p {
 		p[i] = 2000 + int16(f[0])
@@ -160,6 +166,54 @@ func TestDStarChipListenAndPTT(t *testing.T) {
 		if v.Codec != network.CodecDStar || !bytes.Equal(v.Data, want) {
 			t.Fatalf("frame %d: %x, want %x", k, v.Data, want)
 		}
+	}
+}
+
+// A D-Star frame the chip does not answer in time goes on with the last sound,
+// and while the chip's link is being opened again the software plays the call.
+func TestDStarChipListenThroughTrouble(t *testing.T) {
+	var fail atomic.Pointer[error]
+	m, fn := startDStar(t, fakeChip{decErr: &fail}, func(o *Options) {
+		o.NewDStar = func() vocoder.DStarCodec { return &fakeSoft{} }
+		o.RxSilence = time.Hour
+	})
+	got := make(chan audio.Frame, 8)
+	m.SetListenTap(func(_ uint64, f *audio.Frame) { got <- *f }, func() bool { return true })
+	fn.sink.Header(network.CallHeader{Call: 50, Src: "N1CALL", Room: "XRF757 A"})
+	waitFor(t, "talking", m.Talking)
+	var soft vocoder.DStarCodec = &fakeSoft{}
+	voice := func(err error) audio.Frame {
+		t.Helper()
+		fail.Store(nil)
+		if err != nil {
+			fail.Store(&err)
+		}
+		fr := make([]byte, network.DStarFrameLen)
+		fr[0] = 7
+		fn.sink.Voice(network.VoiceFrame{Call: 50, Codec: network.CodecDStar, Data: fr})
+		select {
+		case f := <-got:
+			return f
+		case <-time.After(2 * time.Second):
+			t.Fatal("no sound")
+			return audio.Frame{}
+		}
+	}
+	if f := voice(nil); f[0] != 502 {
+		t.Fatalf("the chip's sound is %d", f[0])
+	}
+	if f := voice(vocoder.ErrTimeout); f[0] < 450 || f[159] >= f[0] || f[159] < 200 {
+		t.Fatalf("a late frame sounds from %d to %d", f[0], f[159])
+	}
+	if f := voice(nil); f[159] != 502 {
+		t.Fatalf("after it %d", f[159])
+	}
+	want := soft.Decode(&[vocoder.DStarBytes]byte{7})
+	if f := voice(errors.New("starting")); f[159] != want[159] {
+		t.Fatalf("no link: %d, want the software's %d", f[159], want[159])
+	}
+	if f := voice(nil); f[159] != 502 {
+		t.Fatalf("the chip is back: %d", f[159])
 	}
 }
 

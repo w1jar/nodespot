@@ -390,13 +390,14 @@ type hatCall struct {
 	skip         bool // an excluded call: not decoded, not kept
 	slot         int
 	src, tg      uint32
-	mode, from   string        // the leveler's mode (HatMode*) and the YSF callsign as sent
-	key          string        // the station's memory key ("" for none)
-	gm           dmr.GainMeter // the gain index reading of the radio's own call
-	trk          *levelTrack   // the call's decoded level (an AMBE call the leveler follows)
-	lst          listenStats   // what the listeners got of the call (listenlog.go)
-	imbe         *imbe.Decoder // the call's own decoder, on a P25 hat
-	net          bool          // a call of a network (its frames reach the listeners in step with the radio, see hear)
+	mode, from   string          // the leveler's mode (HatMode*) and the YSF callsign as sent
+	key          string          // the station's memory key ("" for none)
+	gm           dmr.GainMeter   // the gain index reading of the radio's own call
+	trk          *levelTrack     // the call's decoded level (an AMBE call the leveler follows)
+	lst          listenStats     // what the listeners got of the call (listenlog.go)
+	imbe         *imbe.Decoder   // the call's own decoder, on a P25 hat
+	fill         audio.Concealer // what the listeners hear of frames that did not decode
+	net          bool            // a call of a network (its frames reach the listeners in step with the radio, see hear)
 }
 
 // hatFollow is a followed call of a slot (rf.LevelFollow): what the endpoint
@@ -722,7 +723,7 @@ func (m *hatMeter) add(c *hatCall, pcm [vocoder.PCMSamples]int16, ok bool, now t
 	c.frames++
 	if !ok {
 		m.listenMiss(c, now)
-		m.hearSilence(c)
+		m.hearMissing(c)
 		c.fail++
 		if c.trk != nil {
 			c.trk.add(nil)
@@ -795,7 +796,7 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 				c.lst.heard++
 			} else {
 				m.listenMiss(c, now)
-				m.hearSilence(c)
+				m.hearMissing(c)
 			}
 		}
 		return
@@ -830,13 +831,14 @@ func (m *hatMeter) hear(c *hatCall, f audio.Frame) {
 		a.Reset()
 	}
 	a.Process(&f)
+	c.fill.Good(&f)
 	m.pace.push(m.listenTag(c.slot), c.call, &f, m.synced.Load(), time.Now())
 }
 
-// hearSilence is hear for a frame that did not decode: a frame of silence
-// keeps its place, so the frames of the call stay one to one with what the
-// radio sends.
-func (m *hatMeter) hearSilence(c *hatCall) {
+// hearMissing is hear for a frame that did not decode: a frame that goes on
+// with the last sound, or silence (audio.Concealer), keeps its place, so the
+// frames of the call stay one to one with what the radio sends.
+func (m *hatMeter) hearMissing(c *hatCall) {
 	if !c.net || !m.e.listen.Active() {
 		return
 	}
@@ -846,6 +848,7 @@ func (m *hatMeter) hearSilence(c *hatCall) {
 		}
 	}
 	var f audio.Frame
+	c.fill.Missing(&f)
 	m.pace.push(m.listenTag(c.slot), c.call, &f, m.synced.Load(), time.Now())
 }
 

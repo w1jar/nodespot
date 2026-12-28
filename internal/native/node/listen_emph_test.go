@@ -24,6 +24,10 @@ func tailDb(fs []ListenFrame) float64 {
 	return sum / float64(n)
 }
 
+// emphFrames is how many frames a test call has. After them the node fades
+// out, as the call has no end mark yet (audio.Concealer).
+const emphFrames = 40
+
 // emphGain is the pre-emphasis gain at the test tone in dB.
 func emphGain() float64 { return audio.NewPreemphasisNode().Response(emphHz, audio.SampleRate) }
 
@@ -42,7 +46,7 @@ func hatNetAudio(t *testing.T, set func(*Advanced)) []ListenFrame {
 	l, _ := e.Listen().Add()
 	defer l.Close()
 	var fr []audio.Frame
-	for i := 0; i < 40; i++ {
+	for i := 0; i < emphFrames; i++ {
 		fr = append(fr, sineFrame(emphHz, emphAmp, i))
 	}
 	fakes[mode.YSF].Key("N0CALL", fr...)
@@ -52,7 +56,7 @@ func hatNetAudio(t *testing.T, set func(*Advanced)) []ListenFrame {
 		e.Step(now.Add(time.Duration(i) * audio.FrameDuration))
 		for len(l.C) > 0 {
 			f := <-l.C
-			if loud(f.PCM) {
+			if loud(f.PCM) && len(got) < emphFrames {
 				got = append(got, f)
 			}
 		}
@@ -97,7 +101,7 @@ func TestHatListenEmphasisBridgedPCM(t *testing.T) {
 		defer l.Close()
 		tap := e.bridgeTap(2)
 		var got []ListenFrame
-		for i := 0; i < 40; i++ {
+		for i := 0; i < emphFrames; i++ {
 			f := sineFrame(emphHz, emphAmp, i)
 			tap(&f)
 			got = append(got, <-l.C)
@@ -152,7 +156,7 @@ func TestSA818ListenUnchangedBySetting(t *testing.T) {
 			t.Fatal("the hub emphasises on an SA818")
 		}
 		var fr []audio.Frame
-		for i := 0; i < 40; i++ {
+		for i := 0; i < emphFrames; i++ {
 			fr = append(fr, sineFrame(emphHz, emphAmp, i))
 		}
 		g.fake(mode.BM).Key("N0CALL", fr...)
@@ -160,7 +164,7 @@ func TestSA818ListenUnchangedBySetting(t *testing.T) {
 		for i := 0; i < 120; i++ {
 			g.step(1)
 			for len(l.C) > 0 {
-				if f := <-l.C; loud(f.PCM) {
+				if f := <-l.C; loud(f.PCM) && len(got) < emphFrames {
 					got = append(got, f)
 				}
 			}
@@ -224,7 +228,7 @@ func TestNoRadioListenEmphasis(t *testing.T) {
 		l, _ := g.e.Listen().Add()
 		defer l.Close()
 		var fr []audio.Frame
-		for i := 0; i < 40; i++ {
+		for i := 0; i < emphFrames; i++ {
 			fr = append(fr, sineFrame(emphHz, emphAmp, i))
 		}
 		g.fake(mode.BM).Key("N0CALL", fr...)
@@ -232,7 +236,7 @@ func TestNoRadioListenEmphasis(t *testing.T) {
 		for i := 0; i < 120; i++ {
 			g.step(1)
 			for len(l.C) > 0 {
-				if f := <-l.C; loud(f.PCM) {
+				if f := <-l.C; loud(f.PCM) && len(got) < emphFrames {
 					got = append(got, f)
 				}
 			}

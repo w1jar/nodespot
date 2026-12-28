@@ -26,6 +26,8 @@ Release notes are taken from the section of the tag being released
 - AMBE-3000 chip over the network: a late or lost packet no longer cuts the audio out for a third of a second
 - AMBE server: after a short network dropout in a call the voice is back in about 0.3 seconds instead of 2 to 3
 - AMBE-3000 USB stick: voice no longer breaks up because the stick's USB chip held its answers back
+- AMBE server over the network: fewer dropouts and no pops when an answer is late or lost
+- D-Star with an AMBE stick or server: the built-in decoder takes over while the connection is being restored
 - Vocoders page: no longer stays on "Not answering" after the vocoder is back
 
 ## [1.8.12] - 2026-12-27

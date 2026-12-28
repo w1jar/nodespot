@@ -458,8 +458,9 @@ func callOf(t *testing.T, c *Client, n int, at func(k int)) []int {
 
 const noSamples = 1
 
-// In a call over Wi-Fi an answer that is lost costs one frame, and answers
-// that come late cost the frames given up on while they were awaited. The
+// In a call over Wi-Fi an answer that is lost costs one frame, one that is a
+// little late none, and answers that come later cost the frames given up on
+// while they were awaited. The
 // link stays open, and soon after every frame gets its own samples again.
 func TestCallOverWiFi(t *testing.T) {
 	const at, n = 40, 90
@@ -472,7 +473,8 @@ func TestCallOverWiFi(t *testing.T) {
 	}{
 		{"lost", 13 * time.Millisecond, func(c *emu.Chip) { c.Drop.Store(1) }, 1, 10},
 		{"three lost", 13 * time.Millisecond, func(c *emu.Chip) { c.Drop.Store(3) }, 3, 35},
-		{"60 ms late", 13 * time.Millisecond, func(c *emu.Chip) { c.Stall(60 * time.Millisecond) }, 1, 15},
+		{"60 ms late", 13 * time.Millisecond, func(c *emu.Chip) { c.Stall(60 * time.Millisecond) }, 0, 0},
+		{"100 ms late", 13 * time.Millisecond, func(c *emu.Chip) { c.Stall(100 * time.Millisecond) }, 1, 20},
 		{"220 ms late", 13 * time.Millisecond, func(c *emu.Chip) { c.Stall(220 * time.Millisecond) }, 3, 40},
 		{"on a fast line, lost", time.Millisecond, func(c *emu.Chip) { c.Drop.Store(1) }, 1, 5},
 	} {
@@ -501,8 +503,8 @@ func TestCallOverWiFi(t *testing.T) {
 				}
 			}
 			t.Logf("%d lost, own samples again after %d: %v", lost, last-at, got[at-2:])
-			if lost == 0 || lost > tc.lost {
-				t.Errorf("%d frames lost, want 1 to %d", lost, tc.lost)
+			if lost > tc.lost || lost == 0 && tc.lost > 0 {
+				t.Errorf("%d frames lost, want %d at most, and one if any", lost, tc.lost)
 			}
 			if last-at > tc.heals {
 				t.Errorf("frame %d still did not get its own samples", last)
@@ -520,7 +522,7 @@ func TestCallOverWiFi(t *testing.T) {
 // The client waits less for a lost answer once it knows how long answers
 // take, but never longer than its timeout.
 func TestPatience(t *testing.T) {
-	var w waiter
+	w := waiter{least: minPatience}
 	const limit = 100 * time.Millisecond
 	if d := w.patience(limit); d != limit {
 		t.Fatalf("before an answer: %v", d)

@@ -119,6 +119,8 @@ type simplex struct {
 	// so that network jitter does not cause gaps on the air.
 	netPlaying bool
 	prebufAt   time.Time // when the spurt's first frame was seen waiting
+	// fill is what goes out in a digital call while its next frame is late.
+	fill audio.Concealer
 
 	// netDropped counts frames of the active mode's audio the node threw
 	// away rather than played: the receiver had priority (a local station
@@ -186,10 +188,15 @@ type simplex struct {
 }
 
 // Playout prebuffer at the start of a talk spurt: 2 frames, or what has
-// arrived after 60 ms. The step itself paces playout at 20 ms.
+// arrived after 60 ms. The step itself paces playout at 20 ms. Speech decoded
+// by an AMBE server on another computer waits for 6 frames, 160 ms at most:
+// the network adds its own delays, over Wi-Fi up to about 100 ms.
 const (
 	prebufFrames = 2
 	prebufWait   = 60 * time.Millisecond
+
+	prebufRemote     = 6
+	prebufRemoteWait = 160 * time.Millisecond
 )
 
 // maxCatchUp bounds how many captured frames one step forwards when the
@@ -304,7 +311,13 @@ func (e *Engine) Step(now time.Time) {
 				select {
 				case nf = <-m.Recv():
 					haveNet = true
+					s.fill.Good(&nf)
 				default:
+					// The next frame is late: without this the radio sends a
+					// click, 20 ms of silence and another click.
+					if ambe, builtIn := e.codedSpeechLocked(); (ambe || builtIn) && m.Talking() && !s.txLocked {
+						haveNet = s.fill.Missing(&nf)
+					}
 				}
 			}
 		}
@@ -313,6 +326,7 @@ func (e *Engine) Step(now time.Time) {
 	if !netTalking {
 		s.netStart, s.txLocked = time.Time{}, false
 		s.netPlaying, s.prebufAt = false, time.Time{}
+		s.fill.Reset()
 		s.modeAGC.Reset()
 		s.txPre.Reset()
 		s.txEss.Reset()
@@ -512,6 +526,22 @@ func recvHeadroom(m mode.Mode) float64 {
 	return 0
 }
 
+// codedSpeechLocked reports whether the active mode's calls are speech the
+// AMBE vocoder decodes (ambe), or a codec built into the node does (builtIn).
+// Called with mu.
+func (e *Engine) codedSpeechLocked() (ambe, builtIn bool) {
+	if e.active == nil {
+		return false, false
+	}
+	switch mode.BaseOf(e.active.name) {
+	case mode.BM, mode.DMR, mode.TGIF, mode.YSF, mode.NXDN, mode.DStar:
+		return true, false
+	case mode.P25, mode.M17:
+		return false, true
+	}
+	return false, false
+}
+
 // prebuffer decides whether the network's audio may start playing.
 func (e *Engine) prebuffer(now time.Time, m mode.Mode) {
 	s := &e.sx
@@ -525,7 +555,11 @@ func (e *Engine) prebuffer(now time.Time, m mode.Mode) {
 	if s.prebufAt.IsZero() {
 		s.prebufAt = now
 	}
-	if q >= prebufFrames || now.Sub(s.prebufAt) >= prebufWait || !m.Talking() {
+	frames, wait := prebufFrames, prebufWait
+	if ambe, _ := e.codedSpeechLocked(); ambe && e.params.advanced.Vocoder == VocoderServer {
+		frames, wait = prebufRemote, prebufRemoteWait
+	}
+	if q >= frames || now.Sub(s.prebufAt) >= wait || !m.Talking() {
 		s.netPlaying = true
 	}
 }
