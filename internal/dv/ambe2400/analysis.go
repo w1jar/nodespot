@@ -5,6 +5,8 @@ package ambe2400
 import (
 	"math"
 	"sync"
+
+	"github.com/w1jar/nodespot/internal/dv/mbe"
 )
 
 // The encoder's analysis: pitch, voicing and amplitudes of a frame.
@@ -19,7 +21,7 @@ import (
 // being voiced at all, and the pitch of 1 % of the voiced ones is an octave off.
 
 const (
-	fftLen = 512
+	fftLen = mbe.FFTLen
 	bins   = fftLen/2 + 1
 
 	// The windows' middles, in samples from the frame's start: the frame's own,
@@ -162,7 +164,7 @@ func (a *analysis) spectrum(w []float64, mid int, p *[bins]float64) {
 	for i, v := range w {
 		a.re[(i-len(w)/2)&(fftLen-1)] = v * a.pcm[at+i]
 	}
-	fft(a.re[:], a.im[:])
+	mbe.FFT(a.re[:], a.im[:])
 	for k := range p {
 		p[k] = (a.re[k]*a.re[k] + a.im[k]*a.im[k]) * 2 / fftLen
 	}
@@ -300,7 +302,7 @@ func bandBins(b int) (from, to int) {
 // frame and the last one says so.
 func (a *analysis) voices(p *[bins]float64, b0 int) (b1 int) {
 	w0 := pitchAt(float64(b0))
-	left := a.misfit(p, w0, harmonicsAt(w0))
+	left := a.misfit(p, w0, mbe.Harmonics(w0))
 	period := 1 / w0
 	var fit, corr, share, exact [bandCount]float64
 	all := 1.0

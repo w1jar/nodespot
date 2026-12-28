@@ -109,7 +109,7 @@ func TestP25HatLevelsCalls(t *testing.T) {
 		if !b.Hold || got > HatCheckTargetDb+1 || got < HatCheckTargetDb-6.5 {
 			t.Errorf("a call at %.0f dBov: held %v, %.1f dBov at the radio, want about %.0f", in, b.Hold, got, HatCheckTargetDb)
 		}
-		if _, b := p25Played(t, m, tap, uint64(2*i+2), src, frames[:150]); !b.Known || math.Abs(b.Db-(HatCheckTargetDb-in)) > 2.5 {
+		if _, b := p25Played(t, m, tap, uint64(2*i+2), src, frames[:150]); !b.Known || math.Abs(b.Db-(HatCheckTargetDb-in)) > 3 {
 			t.Errorf("a call at %.0f dBov heard again starts at %.1f dB (known %v)", in, b.Db, b.Known)
 		}
 	}

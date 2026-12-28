@@ -18,6 +18,7 @@ Release notes are taken from the section of the tag being released
 ### Changed
 
 - D-Star: clearer, more natural voices without an AMBE stick, close to what a stick plays
+- P25 and YSF wide voice: more natural, less buzzy voices in Listen and on an analog radio
 
 ### Fixed
 

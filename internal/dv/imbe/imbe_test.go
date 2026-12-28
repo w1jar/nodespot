@@ -167,7 +167,7 @@ func testDecode(t *testing.T, framesName, pcmName string) {
 	if len(want) != n*320 {
 		t.Fatalf("golden sizes mismatch: %d frames, %d pcm bytes", n, len(want))
 	}
-	d := NewDecoder()
+	d := newReference()
 	bad := 0
 	for f := 0; f < n; f++ {
 		var fr [11]byte

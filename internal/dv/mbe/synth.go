@@ -1,20 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package ambe2400
-
-import "math"
-
-// The sound of a frame, made as an AMBE-3000 chip makes it. Everything here
-// was measured on one (2026-12-28): 256 calls of made-up frames, and how each
-// harmonic of the chip's sound goes. For steady voiced sounds this gives the
-// chip's waveform with an error of 1 to 2 % of its power.
+// Package mbe makes the sound of the MBE voice codecs, D-Star's AMBE
+// (internal/dv/ambe2400) and P25's IMBE (internal/dv/imbe). Their frames say
+// the same about 20 ms of speech: its pitch, how loud each harmonic of it is
+// and which ones are voiced.
+//
+// It does so as an AMBE-3000 chip does for D-Star. That was measured on one
+// (2026-12-28): 256 calls of made-up frames, and how each harmonic of the
+// chip's sound goes. For steady voiced sounds this gives the chip's waveform
+// with an error of 1 to 2 % of its power.
 //
 // A frame is played in two halves of 80 samples. The first half goes to the
 // point midway between the last frame and this one, the second half to this
 // one; between two points the sound of the one fades into that of the other,
 // in a straight line.
+package mbe
+
+import "math"
 
 const (
+	// MaxHarm is the most harmonics a frame has.
+	MaxHarm = 56
+	// Silence is the log2 amplitude of silence.
+	Silence = -8.
+	// Unpitched is the pitch of a frame that has none.
+	Unpitched = 1. / 32
+	// FFTLen is the longest FFT.
+	FFTLen = 512
+
 	half    = 80  // samples between two points
 	fftSize = 256 // of the noise
 
@@ -33,25 +46,27 @@ const (
 	pitchLag = 16
 )
 
-// frame is what a frame's sound is made from.
-type frame struct {
-	w0     float64 // cycles per sample
-	l      int
-	logm   [maxHarm]float64 // log2 amplitudes as decoded
-	loud   [maxHarm]float64 // and sharpened (enhance)
-	voiced [maxHarm]bool
+// Frame is what a frame's sound is made from.
+type Frame struct {
+	Pitch  float64          // cycles per sample
+	L      int              // harmonics
+	LogM   [MaxHarm]float64 // log2 amplitudes as decoded
+	Voiced [MaxHarm]bool
+
+	loud [MaxHarm]float64 // LogM sharpened (enhance)
 }
 
 // point is the sound at the end of a half.
 type point struct {
 	l        int
-	cos, sin [maxHarm]float64 // of the voiced harmonics
+	cos, sin [MaxHarm]float64 // of the voiced harmonics
 	noise    [2 * half]float64
 }
 
-// synth plays frames. Its zero value is not ready: see newSynth.
-type synth struct {
-	last  frame
+// Synth plays the frames of a call. It is not safe for concurrent use.
+type Synth struct {
+	tone  func(hz float64) float64
+	last  Frame
 	pt    point
 	pitch [2]float64 // the pitch of the last frame, and of the one before it
 	turn  float64    // the phase of the pitch, in turns
@@ -59,55 +74,57 @@ type synth struct {
 	white [fftSize + 2*half]float64 // the noise around the next points
 }
 
-func newSynth() *synth {
-	s := &synth{seed: 1}
-	s.last.quiet()
-	s.pitch = [2]float64{s.last.w0, s.last.w0}
+// New returns a Synth for a new call. tone is how much louder it plays a
+// frequency, in log2.
+func New(tone func(hz float64) float64) *Synth {
+	s := &Synth{tone: tone, seed: 1}
+	s.last.Quiet()
+	s.pitch = [2]float64{s.last.Pitch, s.last.Pitch}
 	for i := range s.white {
 		s.white[i] = s.random()
 	}
 	return s
 }
 
-// quiet makes f silent.
-func (f *frame) quiet() {
-	*f = frame{w0: pitchOf(b0Silent), l: harmonicsOf(b0Silent)}
-	for i := range f.l {
-		f.logm[i], f.loud[i] = floor, floor
+// Quiet makes f silent.
+func (f *Frame) Quiet() {
+	*f = Frame{Pitch: Unpitched, L: Harmonics(Unpitched)}
+	for i := range f.L {
+		f.LogM[i], f.loud[i] = Silence, Silence
 	}
 }
 
 // random is a sample of white noise, with a power of 1.
-func (s *synth) random() float64 {
+func (s *Synth) random() float64 {
 	s.seed = s.seed*1664525 + 1013904223
 	return (float64(s.seed)/(1<<31) - 1) * math.Sqrt(3)
 }
 
-// play is the 20 ms of f, scaled by gain.
-func (s *synth) play(f *frame, gain float64) (out [160]int16) {
-	var mid frame
-	if f.w0 == pitchOf(b0Silent) {
+// Harmonics is the number of harmonics at the pitch w0.
+func Harmonics(w0 float64) int { return min(max(int(.4627/w0), 9), MaxHarm) }
+
+// Play is the 20 ms of f.
+func (s *Synth) Play(f *Frame) (out [160]float64) {
+	enhance(f.loud[:f.L], f.LogM[:f.L], f.Pitch)
+	var mid Frame
+	if f.Pitch == Unpitched {
 		mid = s.last // silence comes only in the second half
 	} else {
 		between(&mid, &s.last, f)
 	}
 	if !s.last.anyVoiced() { // it had no pitch to go from
-		s.pitch = [2]float64{f.w0, f.w0}
+		s.pitch = [2]float64{f.Pitch, f.Pitch}
 	}
-	w := [3]float64{s.pitch[1], s.pitch[0], f.w0}
-	var snd [2 * half]float64
-	s.toPoint(&mid, snd[:half], w, 0)
-	s.toPoint(f, snd[half:], w, half)
-	s.pitch = [2]float64{f.w0, s.pitch[0]}
+	w := [3]float64{s.pitch[1], s.pitch[0], f.Pitch}
+	s.toPoint(&mid, out[:half], w, 0)
+	s.toPoint(f, out[half:], w, half)
+	s.pitch = [2]float64{f.Pitch, s.pitch[0]}
 	s.last = *f
-	for i, v := range snd {
-		out[i] = int16(max(min(math.RoundToEven(v*gain), math.MaxInt16), math.MinInt16))
-	}
 	return out
 }
 
-func (f *frame) anyVoiced() bool {
-	for _, v := range f.voiced[:f.l] {
+func (f *Frame) anyVoiced() bool {
+	for _, v := range f.Voiced[:f.L] {
 		if v {
 			return true
 		}
@@ -117,20 +134,20 @@ func (f *frame) anyVoiced() bool {
 
 // between puts in m the frame midway from a to b, by their logarithms. Its
 // voicing is still a's.
-func between(m, a, b *frame) {
-	m.w0 = math.Sqrt(a.w0 * b.w0)
-	m.l = harmonicsAt(m.w0)
-	ra, rb := float64(a.l)/float64(m.l), float64(b.l)/float64(m.l)
-	for i := range m.l {
+func between(m, a, b *Frame) {
+	m.Pitch = math.Sqrt(a.Pitch * b.Pitch)
+	m.L = Harmonics(m.Pitch)
+	ra, rb := float64(a.L)/float64(m.L), float64(b.L)/float64(m.L)
+	for i := range m.L {
 		xa, xb := float64(i+1)*ra, float64(i+1)*rb
-		m.logm[i] = (stretched(a.logm[:a.l], xa) + stretched(b.logm[:b.l], xb)) / 2
-		m.loud[i] = (stretched(a.loud[:a.l], xa) + stretched(b.loud[:b.l], xb)) / 2
-		m.voiced[i] = a.voiced[min(max(int(math.Round(xa)), 1), a.l)-1]
+		m.LogM[i] = (Stretched(a.LogM[:a.L], xa) + Stretched(b.LogM[:b.L], xb)) / 2
+		m.loud[i] = (Stretched(a.loud[:a.L], xa) + Stretched(b.loud[:b.L], xb)) / 2
+		m.Voiced[i] = a.Voiced[min(max(int(math.Round(xa)), 1), a.L)-1]
 	}
 }
 
-// stretched is v, whose first value is harmonic 1's, at harmonic x.
-func stretched(v []float64, x float64) float64 {
+// Stretched is v, whose first value is harmonic 1's, at harmonic x.
+func Stretched(v []float64, x float64) float64 {
 	o := int(x)
 	fr := x - float64(o)
 	a, b := min(max(o-1, 0), len(v)-1), min(o, len(v)-1)
@@ -139,7 +156,7 @@ func stretched(v []float64, x float64) float64 {
 
 // toPoint plays the half that goes from the last point to f, samples at and on
 // of the frame. w is the pitch of the frame before the last, the last and this.
-func (s *synth) toPoint(f *frame, out []float64, w [3]float64, at int) {
+func (s *Synth) toPoint(f *Frame, out []float64, w [3]float64, at int) {
 	var p point
 	s.voice(&p, f)
 	s.hiss(&p, f)
@@ -173,9 +190,9 @@ func (p *point) at(cs, sn float64) float64 {
 }
 
 // voice puts the voiced harmonics of f in p.
-func (s *synth) voice(p *point, f *frame) {
+func (s *Synth) voice(p *point, f *Frame) {
 	p.l = 0
-	for i, v := range f.voiced[:f.l] {
+	for i, v := range f.Voiced[:f.L] {
 		if v {
 			p.l = i + 1
 		}
@@ -183,23 +200,23 @@ func (s *synth) voice(p *point, f *frame) {
 	if p.l == 0 {
 		return
 	}
-	var ph [maxHarm]float64
-	phases(ph[:f.l], f.logm[:f.l])
+	var ph [MaxHarm]float64
+	phases(ph[:f.L], f.LogM[:f.L])
 	for i := range p.l {
-		if !f.voiced[i] {
+		if !f.Voiced[i] {
 			continue
 		}
-		hz := 8000 * f.w0 * float64(i+1)
+		hz := 8000 * f.Pitch * float64(i+1)
 		k := hz / 3000
 		sn, cs := math.Sincos(ph[i] + 153/hz - .3*k*k*k)
-		a := math.Exp2(f.loud[i] + chipLevel + tone(hz))
+		a := math.Exp2(f.loud[i] + chipLevel + s.tone(hz))
 		p.cos[i], p.sin[i] = a*cs, -a*sn
 	}
 }
 
-// tone is the chip's frequency response, in log2: it takes away the lowest
-// sounds and raises the highest.
-func tone(hz float64) float64 {
+// ChipTone is the tone (New) of an AMBE-3000: it takes away the lowest sounds and
+// raises the highest.
+func ChipTone(hz float64) float64 {
 	switch {
 	case hz < 130:
 		x := (130 - hz) / 60
@@ -211,13 +228,13 @@ func tone(hz float64) float64 {
 }
 
 // phases puts in ph the phases, in radians, that go with the log2 amplitudes
-// logm: D-Star does not send them. A voice tract is close to minimum phase, so
+// logm: the frames do not have them. A voice tract is close to minimum phase, so
 // its phase follows from the slope of its log spectrum (a discrete Hilbert
 // transform). The method is that of US patent 5,701,390, expired in 2015; what
 // is past the ends of the spectrum is the chip's.
 func phases(ph, logm []float64) {
 	n := len(logm)
-	var a [maxHarm + regenReach + 1]float64 // from 0 Hz
+	var a [MaxHarm + regenReach + 1]float64 // from 0 Hz
 	a[0] = regenZero
 	copy(a[1:], logm)
 	for j := 1; j <= regenReach; j++ {
@@ -234,29 +251,29 @@ func phases(ph, logm []float64) {
 
 // hiss puts the noise of f's unvoiced harmonics in p: the same white noise for
 // every point, with the spectrum of that point.
-func (s *synth) hiss(p *point, f *frame) {
+func (s *Synth) hiss(p *point, f *Frame) {
 	var re, im [fftSize]float64
 	copy(re[:], s.white[:fftSize])
 	copy(s.white[:], s.white[half:])
 	for i := len(s.white) - half; i < len(s.white); i++ {
 		s.white[i] = s.random()
 	}
-	var gain [maxHarm]float64
+	var gain [MaxHarm]float64
 	some := false
-	for i := range f.l {
-		if !f.voiced[i] {
+	for i := range f.L {
+		if !f.Voiced[i] {
 			some = true
 			// White noise of power 1 has a power of 2 w0 in the band of a harmonic.
-			gain[i] = math.Exp2(f.loud[i]+chipLevel+noiseLevel+tone(8000*f.w0*float64(i+1))) / (2 * math.Sqrt(f.w0))
+			gain[i] = math.Exp2(f.loud[i]+chipLevel+noiseLevel+s.tone(8000*f.Pitch*float64(i+1))) / (2 * math.Sqrt(f.Pitch))
 		}
 	}
 	if !some {
 		return
 	}
-	fft(re[:], im[:])
+	FFT(re[:], im[:])
 	for k := range fftSize/2 + 1 {
 		g := 0.0
-		if i := int(math.Round(float64(k)/fftSize/f.w0)) - 1; i >= 0 && i < f.l {
+		if i := int(math.Round(float64(k)/fftSize/f.Pitch)) - 1; i >= 0 && i < f.L {
 			g = gain[i]
 		}
 		g /= fftSize
@@ -265,21 +282,22 @@ func (s *synth) hiss(p *point, f *frame) {
 			re[fftSize-k], im[fftSize-k] = re[k], -im[k]
 		}
 	}
-	fft(re[:], im[:])
+	FFT(re[:], im[:])
 	copy(p.noise[:], re[fftSize/2-half:])
 }
 
-// twiddle[k] is exp(-2 pi i k / fftLen).
-var twiddle = func() (t [fftLen / 2][2]float64) {
+// twiddle[k] is exp(-2 pi i k / FFTLen).
+var twiddle = func() (t [FFTLen / 2][2]float64) {
 	for k := range t {
-		s, c := math.Sincos(-2 * math.Pi * float64(k) / fftLen)
+		s, c := math.Sincos(-2 * math.Pi * float64(k) / FFTLen)
 		t[k] = [2]float64{c, s}
 	}
 	return
 }()
 
-// fft is the Fourier transform of re and im, in place: fftSize or fftLen of them.
-func fft(re, im []float64) {
+// FFT is the Fourier transform of re and im, in place. Their length is a power
+// of 2 up to FFTLen.
+func FFT(re, im []float64) {
 	size := len(re)
 	for i, j := 1, 0; i < size; i++ {
 		b := size / 2
@@ -295,7 +313,7 @@ func fft(re, im []float64) {
 	for n := 2; n <= size; n *= 2 {
 		for at := 0; at < size; at += n {
 			for k := range n / 2 {
-				t := twiddle[k*(fftLen/n)]
+				t := twiddle[k*(FFTLen/n)]
 				a, b := at+k, at+k+n/2
 				x := re[b]*t[0] - im[b]*t[1]
 				y := re[b]*t[1] + im[b]*t[0]
@@ -311,7 +329,7 @@ func fft(re, im []float64) {
 // 1.2 times louder and the others down to half, with the same power in all.
 func enhance(loud, logm []float64, w0 float64) {
 	var r0, r1 float64
-	var m, cs [maxHarm]float64
+	var m, cs [MaxHarm]float64
 	for i, v := range logm {
 		m[i], cs[i] = math.Exp2(v), math.Cos(2*math.Pi*w0*float64(i+1))
 		r0 += m[i] * m[i]

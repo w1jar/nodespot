@@ -4,6 +4,9 @@
 // P25 Phase 1 IMBE vocoder ("imbe_vocoder", as shipped in OP25:
 // https://github.com/boatbod/op25, op25/gr-op25_repeater/lib/imbe_vocoder,
 // commit 38a37491df4532d932f9f1d5634617af410cb3c9).
+// The Encoder is that, bit for bit, and so is how the Decoder reads a frame. The
+// sound it makes of it is package mbe's (sound.go); the reference's is in
+// reference_test.go.
 //
 // # Licence
 //
@@ -55,18 +58,11 @@
 //
 // # Conformance and caveats
 //
-//   - Encode and Decode outputs are verified bit-exact against the C++
-//     reference (see testdata/README.md) on a synthetic signal covering
-//     sines with noise, clipping, digital silence, a chirp and a voiced
-//     source with vibrato alternating with noise, plus decoding of random
-//     frames.
-//   - rand_gen() in the reference uses a file-static seed shared by every
-//     imbe_vocoder instance in a process, and each constructor draws 56
-//     values from it. Each Decoder here has its own generator seeded as
-//     the reference's first instance is, so output matches the reference
-//     only when the reference process uses a single instance. With several
-//     instances in one C++ process the reference's output depends on the
-//     order in which they were created and used; this port's does not.
+//   - Encode's output, and the frames as read by Decode (with the reference's
+//     sound), are verified bit-exact against the C++ reference (see
+//     testdata/README.md) on a synthetic signal covering sines with noise,
+//     clipping, digital silence, a chirp and a voiced source with vibrato
+//     alternating with noise, plus decoding of random frames.
 //   - The ETSI Overflow and Carry flags are written by the reference but
 //     never read, and the ops that read them (L_add_c, L_sub_c, L_macNs,
 //     L_msuNs, L_sat) are never called, so they are not ported.

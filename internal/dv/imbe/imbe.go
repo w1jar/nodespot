@@ -24,6 +24,8 @@
 
 package imbe
 
+import "github.com/w1jar/nodespot/internal/dv/mbe"
+
 // Encoder and Decoder, ported from imbe_vocoder.cc/.h, encode.cc and
 // decode.cc. The C++ class imbe_vocoder holds both encoder and decoder
 // state; here they are split into two independent types.
@@ -129,39 +131,28 @@ func (e *Encoder) EncodeVectors(pcm *[160]int16, fv *[8]int16) {
 	encodeFrameVector(p, fv)
 }
 
-// Decoder is a stateful IMBE decoder (the decoder half of imbe_vocoder).
+// Decoder is a stateful IMBE decoder. It reads the frames as the reference
+// does (the decoder half of imbe_vocoder) and plays them its own way (sound.go).
 // It is not safe for concurrent use.
 type Decoder struct {
 	param imbeParam // my_imbe_param, as used by decode()
 
-	seed uint32 // rand_gen() state (a file-static global in the reference)
-
 	numHarmsPrev1 int16
 	saPrev1       [numHarmsMax + 2]int32
-	uvMem         [105]int16
-	phMem         [numHarmsMax]uint32
-	numHarmsPrev3 int16
-	fundFreqPrev  int32
-	vuDsnPrev     [numHarmsMax]int16
-	saPrev3       [numHarmsMax]int16
 
-	uw [2 * fftLength]int16 // uv_synt scratch (a local in the reference)
+	syn *mbe.Synth
 }
 
-// NewDecoder returns a Decoder in the reference's initial state
-// (imbe_vocoder::imbe_vocoder, decode_init).
+// NewDecoder returns a Decoder for a new call.
 func NewDecoder() *Decoder {
-	d := &Decoder{seed: 1}
-	// decode_init: v_synt_init draws 56 values from rand_gen().
-	d.vSyntInit()
-	d.uvSyntInit()
+	d := &Decoder{syn: mbe.New(tone)}
 	d.saDecodeInit()
 	paramInit(&d.param)
 	return d
 }
 
 // Decode synthesises 160 samples of 8 kHz PCM from one 88-bit IMBE frame
-// (unpacking, see UnpackVectors, followed by imbe_vocoder::decode).
+// (unpacking, see UnpackVectors).
 func (d *Decoder) Decode(frame *[11]byte) [160]int16 {
 	u := UnpackVectors(frame)
 	fv := u.Int16()
@@ -172,18 +163,14 @@ func (d *Decoder) Decode(frame *[11]byte) [160]int16 {
 // Bits above each vector's width are ignored except as the reference
 // itself would see them; callers should pass in-range values.
 func (d *Decoder) DecodeVectors(fv *[8]int16) [160]int16 {
-	var snd, sndTmp [frameLen]int16
-	p := &d.param
+	d.decode(fv)
+	return d.play()
+}
 
+// decode reads the pitch, the voicing and the amplitudes of a frame.
+func (d *Decoder) decode(fv *[8]int16) {
+	p := &d.param
 	decodeFrameVector(p, fv)
 	vUvDecode(p)
 	d.saDecode(p)
-	saEnh(p)
-	d.vSynt(p, &snd)
-	d.uvSynt(p, &sndTmp)
-
-	for j := range snd {
-		snd[j] = add(snd[j], sndTmp[j])
-	}
-	return snd
 }

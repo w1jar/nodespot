@@ -33,7 +33,11 @@
 // mbelib plays them as silence.
 package ambe2400
 
-import "math"
+import (
+	"math"
+
+	"github.com/w1jar/nodespot/internal/dv/mbe"
+)
 
 const (
 	// FrameBytes is a frame with its FEC, the voice part of a D-Star frame.
@@ -44,15 +48,14 @@ const (
 	// headroom is HeadroomDb in log2.
 	headroom = 2
 
-	predictor = 0.8  // of the last frame's shape
-	floor     = -8.0 // the log2 amplitude of silence
+	predictor = 0.8 // of the last frame's shape
 
 	pitches  = 124
 	sent     = 120 // the encoder keeps to the pitches below: other software plays 120 to 123 as silence
 	b0Silent = 124 // a frame with no pitch: all unvoiced, and silent as D-Star's own is sent
 	b0Bad    = 125 // and above: b0 of a frame its sender marked bad
 	b0Noise  = 34  // the pitch the encoder sends an unvoiced frame with, as the chip does
-	maxHarm  = 56
+	maxHarm  = mbe.MaxHarm
 	maxCoef  = 6 // coefficients sent of a block
 	maxBlock = 17
 )
@@ -73,7 +76,7 @@ type history struct {
 // pitchOf is the pitch of b0 (up to b0Silent), in cycles per sample.
 func pitchOf(b0 int) float64 {
 	if b0 == b0Silent {
-		return 1. / 32
+		return mbe.Unpitched
 	}
 	return pitchAt(float64(b0))
 }
@@ -81,10 +84,8 @@ func pitchOf(b0 int) float64 {
 // pitchAt is pitchOf for the numbers between and below.
 func pitchAt(b0 float64) float64 { return math.Exp2(-4.25843638 - .02176808*b0) }
 
-// harmonicsAt is the number of harmonics at the pitch w0, harmonicsOf at b0.
-func harmonicsAt(w0 float64) int { return min(max(int(.4627/w0), 9), maxHarm) }
-
-func harmonicsOf(b0 int) int { return harmonicsAt(pitchOf(b0)) }
+// harmonicsOf is the number of harmonics at b0.
+func harmonicsOf(b0 int) int { return mbe.Harmonics(pitchOf(b0)) }
 
 // cosines[n][k][i] is cos(pi k (i+1/2) / n).
 var cosines = func() (t [maxBlock + 1][8][maxBlock]float64) {
@@ -136,7 +137,7 @@ func (h *history) predict(out []float64) {
 	}
 	n, mean := float64(len(out)), 0.0
 	for i := range out {
-		out[i] = predictor * stretched(h.logm[:h.l], float64((i+1)*h.l)/n)
+		out[i] = predictor * mbe.Stretched(h.logm[:h.l], float64((i+1)*h.l)/n)
 		mean += out[i]
 	}
 	mean /= n
@@ -284,42 +285,44 @@ const maxRepeats = 3
 // Decoder plays frames. It keeps state from frame to frame: one Decoder per
 // call. It is not safe for concurrent use.
 type Decoder struct {
-	syn *synth
+	syn *mbe.Synth
 	h   history
-	f   frame // the last frame played
-	bad int   // bad frames in a row
+	f   mbe.Frame // the last frame played
+	bad int       // bad frames in a row
 }
 
 // NewDecoder returns a Decoder for a new call.
 func NewDecoder() *Decoder {
-	d := &Decoder{syn: newSynth()}
-	d.f.quiet()
+	d := &Decoder{syn: mbe.New(mbe.ChipTone)}
+	d.f.Quiet()
 	return d
 }
 
 // Decode plays one frame, HeadroomDb under its level. A frame with too many
 // bit errors, or one its sender marked bad, repeats the last good one.
-func (d *Decoder) Decode(f *[FrameBytes]byte) [160]int16 {
+func (d *Decoder) Decode(f *[FrameBytes]byte) (out [160]int16) {
 	b, ok := unpack(f)
 	if ok && b[0] < b0Bad {
 		d.bad = 0
 		d.model(&b)
 	} else if d.bad++; d.bad > maxRepeats {
 		d.bad = maxRepeats
-		d.f.quiet()
+		d.f.Quiet()
 	}
-	return d.syn.play(&d.f, 1./(1<<headroom))
+	for i, v := range d.syn.Play(&d.f) {
+		out[i] = int16(max(min(math.RoundToEven(v/(1<<headroom)), math.MaxInt16), math.MinInt16))
+	}
+	return out
 }
 
 // model is the sound of a frame of speech.
 func (d *Decoder) model(b *indexes) {
 	f := &d.f
-	f.w0 = pitchOf(b[0])
+	f.Pitch = pitchOf(b[0])
 	logm := d.h.dequant(b)
-	f.l = len(logm)
-	copy(f.logm[:], logm)
-	enhance(f.loud[:f.l], logm, f.w0)
+	f.L = len(logm)
+	copy(f.LogM[:], logm)
 	for i := range logm {
-		f.voiced[i] = b[0] < pitches && voicedAt(b[1], i, f.w0)
+		f.Voiced[i] = b[0] < pitches && voicedAt(b[1], i, f.Pitch)
 	}
 }
