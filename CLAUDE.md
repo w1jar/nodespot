@@ -32,7 +32,7 @@ Run Go tests without `-race` (`go test ./...`, `make test`), here and in CI. Use
 
 ## Test builds
 
-GitHub builds the debs only for pull requests, `main`, release lines, release tags and runs started by hand, not for a push to `try/` (owner, 2026-12-28). For a test build, run `make deb ARCH=arm64` in the session and send the owner the file from `dist/` in the chat. For amd64 or armhf without a PR, start the CI workflow by hand on the branch, or build it here the same way.
+GitHub builds the debs only for pull requests, `main`, release lines, release tags and runs started by hand, not for a push to `try/` (owner, 2026-12-28). For a test build, run `make deb ARCH=arm64` in the session and send the owner the file from `dist/` in the chat, at the end of the message and without install instructions. For amd64 or armhf without a PR, start the CI workflow by hand on the branch, or build it here the same way.
 
 ## Session start
 
