@@ -66,8 +66,7 @@ func TestAmbeSettings(t *testing.T) {
 		t.Fatalf("%d %+v", c, got)
 	}
 	in := sticks(stickPath)
-	in.Encoders[0].Share = true
-	if c := e.do("admin", "PUT", "/api/ambe", in, &got); c != 200 || !got.Settings.Encoders[0].Share || got.Settings.Encoders[1].Share || got.Settings.Encoders[0].Device != stickPath {
+	if c := e.do("admin", "PUT", "/api/ambe", in, &got); c != 200 || got.Settings.Encoders[0].Device != stickPath {
 		t.Fatalf("%d %+v", c, got.Status)
 	}
 	// The radio's own port, and what the server itself refuses.

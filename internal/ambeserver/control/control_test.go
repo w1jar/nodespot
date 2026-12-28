@@ -117,44 +117,17 @@ func codes(t *testing.T, host string, port int) error {
 	return err
 }
 
-// The node's own client works with each encoder, and only this machine can
-// use them until they are shared.
-func TestNodeAndSharing(t *testing.T) {
+// The node's own client works with each encoder, from this machine and from
+// another one.
+func TestNodeAndOtherComputers(t *testing.T) {
 	ip := outside(t)
 	s := config.Default()
-	s.Idle = 1 // the encoder keeps its client, also when it is shared
 	s.Encoders[0].Port, s.Encoders[1].Port = freePort(t), freePort(t)
-	c := start(t, s, false)
-	ready(t, c)
-	for _, e := range s.Encoders {
-		if err := codes(t, "127.0.0.1", e.Port); err != nil {
-			t.Errorf("%s: %v", e.Name, err)
-		}
-	}
-	if err := codes(t, ip, s.Encoders[0].Port); err == nil {
-		t.Error("open to other computers without Share")
-	}
-	s.Encoders[1].Share = true
-	time.Sleep(time.Duration(s.Idle) * time.Second)
-	st, err := c.Change(context.Background(), s)
-	if err != nil || !st.Settings.Encoders[1].Share || len(st.Encoders) != 2 {
-		t.Fatalf("%+v %v", st, err)
-	}
-	ready(t, c)
+	ready(t, start(t, s, false))
 	for i, host := range []string{"127.0.0.1", ip} { // each its own: one client keeps an encoder from the next
 		if err := codes(t, host, s.Encoders[i].Port); err != nil {
-			t.Errorf("shared, %s: %v", host, err)
+			t.Errorf("%s: %v", s.Encoders[i].Name, err)
 		}
-	}
-	if err := codes(t, ip, s.Encoders[0].Port); err == nil {
-		t.Error("the one that is not shared is open to other computers")
-	}
-	s.Encoders[1].Share = false
-	if _, err := c.Change(context.Background(), s); err != nil {
-		t.Fatal(err)
-	}
-	if err := codes(t, ip, s.Encoders[1].Port); err == nil {
-		t.Error("still open to other computers")
 	}
 }
 

@@ -241,7 +241,7 @@ export const NOVOC_TEXT = "Digital voice can't be played without the vocoder";
 
 /** What the popover of the Listen button says when the vocoder is missing or not answering; what to do about it is VocoderAction's. */
 export function novocPopover(v: { kind?: string; noVocoder?: boolean } | undefined): { text: string } {
-  if (v?.kind) return { text: 'The vocoder (a stick or another AMBE server) is not answering, so digital voice cannot be played.' };
+  if (v?.kind) return { text: 'The vocoder (a stick or an AMBE server) is not answering, so digital voice cannot be played.' };
   if (v?.noVocoder) return { text: 'Listen needs a vocoder to play digital voice. This node is set to do without one.' };
   return { text: NOVOC_TEXT };
 }

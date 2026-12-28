@@ -25,8 +25,7 @@ import (
 // channel: one coder and one decoder, and each keeps the state of the call it
 // codes. In Split and on a duplex hat the two timeslots each want their own,
 // so TS1 uses the first port and TS2 the second, unless the settings say
-// otherwise (Advanced.AMBELocal, Vocoder2). An encoder that is shared with
-// other computers is theirs: the node uses it only if the settings name it. With one port for both, it is
+// otherwise (Advanced.AMBELocal, Vocoder2). With one port for both, it is
 // pinned to the timeslot of the conversation that uses it, like the call
 // hang: the other timeslot's calls get no vocoder until the pin is released
 // by the hold (vocoderPinHold after the last frame coded on the pinned
@@ -43,8 +42,8 @@ type VocoderStatus struct {
 	// time (Split, a duplex hat), so that a second encoder is of use.
 	TwoSlots bool `json:"twoSlots,omitempty"`
 	// None is set if there is no encoder for the node (TS1's): this machine's
-	// server does not have the one to use, as a rule because it has none that
-	// is not shared, or the settings want none.
+	// server does not have the one to use, as a rule because it has none, or
+	// the settings want none.
 	None bool `json:"none,omitempty"`
 	// Second is TS2's encoder when each timeslot has its own (the fields
 	// above are then TS1's).
@@ -53,6 +52,9 @@ type VocoderStatus struct {
 	// none), until PinnedUntil unless used again.
 	PinnedSlot  int       `json:"pinnedSlot,omitempty"`
 	PinnedUntil time.Time `json:"pinnedUntil,omitzero"`
+	// ChipOn is the timeslots whose calls a chip codes right now, 0 for what is
+	// on none: a stick's, here or on another machine, and not software.
+	ChipOn []int `json:"chipOn,omitempty"`
 	// NoVocoder is Advanced.NoVocoder, or VocoderNone: the web suggests no
 	// vocoder.
 	NoVocoder bool `json:"noVocoder,omitempty"`
@@ -81,6 +83,48 @@ type vocPin struct {
 	// mlast: it decodes one call at a time on the chip's one decoder.
 	mslot int
 	mlast time.Time
+}
+
+// chipUse is what a chip coded, for VocoderStatus.ChipOn. Guarded by
+// Engine.ambeMu.
+type chipUse struct {
+	last [3]time.Time // by timeslot, 0 for none
+	on   [3]bool
+}
+
+// chipOnHold is how long a timeslot stays in ChipOn after its last frame:
+// longer than the gaps in a call.
+const chipOnHold = 2 * time.Second
+
+// coded notes that c coded a frame of slot.
+func (e *Engine) coded(slot int, c *ambe3000.Client) {
+	if id := c.Info().ProdID; id == "" || id == ambe3000.SoftwareChip || slot < 0 || slot > 2 {
+		return
+	}
+	e.ambeMu.Lock()
+	u := &e.chipUse
+	was := u.on[slot]
+	u.last[slot], u.on[slot] = time.Now(), true
+	e.ambeMu.Unlock()
+	if !was {
+		time.AfterFunc(chipOnHold, func() { e.chipOff(slot) })
+		e.hub.publish(Event{Kind: EventVocoder, At: e.now()})
+	}
+}
+
+// chipOff takes slot out of ChipOn, or looks again when it may be time.
+func (e *Engine) chipOff(slot int) {
+	e.ambeMu.Lock()
+	left := chipOnHold - time.Since(e.chipUse.last[slot])
+	if left <= 0 {
+		e.chipUse.on[slot] = false
+	}
+	e.ambeMu.Unlock()
+	if left > 0 {
+		time.AfterFunc(left, func() { e.chipOff(slot) })
+		return
+	}
+	e.hub.publish(Event{Kind: EventVocoder, At: e.now()})
 }
 
 // chipShareGap is how long the leveler's decoding stays with one timeslot
@@ -217,8 +261,8 @@ type encoderPlace struct {
 func (e *Engine) encoderPlaces(a Advanced) (first, second encoderPlace) {
 	ch := e.localAMBE().Channels()
 	// here is this machine's encoder on port, whether the server has it or
-	// not: one that was chosen and is gone shows as down, and no other, which
-	// may be meant for another computer, takes its place.
+	// not: one that was chosen and is gone shows as down, and no other takes
+	// its place.
 	here := func(port int) encoderPlace {
 		p := encoderPlace{at: net.JoinHostPort("127.0.0.1", strconv.Itoa(port))}
 		i := slices.IndexFunc(ch, func(c ambecfg.Channel) bool { return c.Port == port })
@@ -228,10 +272,10 @@ func (e *Engine) encoderPlaces(a Advanced) (first, second encoderPlace) {
 		}
 		return p
 	}
-	// own is this machine's first encoder that is for the node itself and not
-	// on port, nowhere if there is none.
+	// own is this machine's first encoder that is not on port, nowhere if
+	// there is none.
 	own := func(port int) encoderPlace {
-		if i := slices.IndexFunc(ch, func(c ambecfg.Channel) bool { return !c.Share && c.Port != port }); i >= 0 {
+		if i := slices.IndexFunc(ch, func(c ambecfg.Channel) bool { return c.Port != port }); i >= 0 {
 			return here(ch[i].Port)
 		}
 		return encoderPlace{none: true}
@@ -497,8 +541,13 @@ func (e *Engine) vocoderStatusLocked() VocoderStatus {
 	first, second := e.encoderPlaces(a)
 	vs := VocoderStatus{TwoSlots: e.duplexHat() || e.splitFor(e.cfg), None: first.none, NoVocoder: a.NoVocoder || a.Vocoder == VocoderNone}
 	e.ambeMu.Lock()
-	c1, c2, p := e.ambe1, e.ambe2, e.pin
+	c1, c2, p, on := e.ambe1, e.ambe2, e.pin, e.chipUse.on
 	e.ambeMu.Unlock()
+	for slot, on := range on {
+		if on {
+			vs.ChipOn = append(vs.ChipOn, slot)
+		}
+	}
 	if c2 != nil {
 		c1, c2 = c2, c1 // TS1 first
 		st := encoderStatus(c2, second)
@@ -557,7 +606,11 @@ func (v slotAMBE) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([
 	if c == nil {
 		return vocoder.SilenceAMBE, vocoder.ErrPinned
 	}
-	return c.Encode(ctx, pcm)
+	f, err := c.Encode(ctx, pcm)
+	if err == nil {
+		v.e.coded(v.slot, c)
+	}
+	return f, err
 }
 
 // EncodeChecked is Encode that tells a frame the encoder coded from the
@@ -567,7 +620,11 @@ func (v slotAMBE) EncodeChecked(ctx context.Context, pcm *[vocoder.PCMSamples]in
 	if c == nil {
 		return vocoder.SilenceAMBE, false, vocoder.ErrPinned
 	}
-	return c.EncodeChecked(ctx, pcm)
+	f, ok, err := c.EncodeChecked(ctx, pcm)
+	if ok && err == nil {
+		v.e.coded(v.slot, c)
+	}
+	return f, ok, err
 }
 
 func (v slotAMBE) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
@@ -575,7 +632,11 @@ func (v slotAMBE) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocod
 	if c == nil {
 		return [vocoder.PCMSamples]int16{}, vocoder.ErrPinned
 	}
-	return c.Decode(ctx, f)
+	pcm, err := c.Decode(ctx, f)
+	if err == nil {
+		v.e.coded(v.slot, c)
+	}
+	return pcm, err
 }
 
 // dstar runs code, a D-Star frame, on the encoder. One that refuses the
@@ -590,6 +651,14 @@ func (v slotAMBE) dstar(code func(*ambe3000.Client) error) error {
 		return vocoder.ErrPinned
 	}
 	if err := c.DStarRefused(); err != nil {
+		return err
+	}
+	do := code
+	code = func(c *ambe3000.Client) error {
+		err := do(c)
+		if err == nil {
+			v.e.coded(v.slot, c)
+		}
 		return err
 	}
 	if !pinned {

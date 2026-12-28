@@ -22,8 +22,8 @@ func TestDefault(t *testing.T) {
 	if err := s.Check(); err != nil {
 		t.Error(err)
 	}
-	if want := []Channel{{Port: 2460, Type: Software}, {Port: 2461, Type: Software}}; s.Encoders[0].Share || s.Encoders[1].Share || !reflect.DeepEqual(s.Channels(), want) {
-		t.Errorf("not a software encoder for each timeslot, for this machine only: %+v", s)
+	if want := []Channel{{Port: 2460, Type: Software}, {Port: 2461, Type: Software}}; !reflect.DeepEqual(s.Channels(), want) {
+		t.Errorf("not a software encoder for each timeslot: %+v", s)
 	}
 }
 
@@ -31,7 +31,7 @@ func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	s := Settings{Idle: 3, Encoders: []Encoder{
 		{Name: "A", Type: Stick, Port: 2460, Device: ports[0], Baud: 230400, More: []int{2461, 2462}},
-		{Name: "B", Type: Software, Port: 2470, Share: true},
+		{Name: "B", Type: Software, Port: 2470},
 	}}
 	if err := s.Save(path); err != nil {
 		t.Fatal(err)
@@ -62,7 +62,6 @@ func TestCheck(t *testing.T) {
 		`"/etc/passwd"`:  func(s *Settings) { s.Encoders[0].Device = "/etc/passwd" },
 		`"/dev/../etc`:   func(s *Settings) { s.Encoders[0].Device = "/dev/../etc/passwd" },
 		`"/dev/serial/`:  func(s *Settings) { s.Encoders[0].Device = "/dev/serial/by-id/../../sda" },
-		"both or neith":  func(s *Settings) { s.Encoders[1].Share = true },
 		`"" is not`:      func(s *Settings) { s.Encoders[0].Device = "" },
 	} {
 		s := Settings{Idle: 5, Encoders: []Encoder{
@@ -79,15 +78,14 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-// Builds before 1.9.0 shared all encoders or none.
-func TestShareFromBefore(t *testing.T) {
+// Earlier 1.9 builds had a "share" setting, for all encoders or for each.
+func TestOldShare(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	old := `{"share":true,"idle":10,"encoders":[{"name":"A","type":"software","port":2460},{"name":"B","type":"software","port":2461}]}`
+	old := `{"share":true,"idle":10,"encoders":[{"name":"A","type":"software","port":2460,"share":true},{"name":"B","type":"software","port":2460,"share":false}]}`
 	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s, err := Load(path)
-	if err != nil || s.Share || !s.Encoders[0].Share || !s.Encoders[1].Share {
+	if s, err := Load(path); err != nil || len(s.Encoders) != 2 {
 		t.Errorf("%+v %v", s, err)
 	}
 }
@@ -215,24 +213,16 @@ func TestImport(t *testing.T) {
 }
 
 func TestForOthers(t *testing.T) {
-	all := func(e []Encoder) []Encoder {
-		e = slices.Clone(e)
-		for i := range e {
-			e[i].Share = true
-		}
-		return e
-	}
-	if s := Default().ForOthers(nil); !reflect.DeepEqual(s.Encoders, all(Default().Encoders)) {
+	if s := Default().ForOthers(nil); !reflect.DeepEqual(s, Default()) {
 		t.Errorf("no sticks: %+v", s)
 	}
 	found := []devices.Port{{Path: ports[0], Stick: true}, {Path: ports[1], Stick: true}, {Path: "/dev/ttyAMA0"}}
-	s := Default().ForOthers(nil).ForOthers(found) // again, with the sticks plugged in
-	if err := s.Check(); err != nil || !s.Encoders[0].Share || !s.Encoders[1].Share ||
-		!reflect.DeepEqual(s.Channels(), []Channel{{2460, Stick, true}, {2461, Stick, true}}) {
+	s := Default().ForOthers(found)
+	if err := s.Check(); err != nil || !reflect.DeepEqual(s.Channels(), []Channel{{2460, Stick}, {2461, Stick}}) {
 		t.Errorf("two sticks: %+v %v", s, err)
 	}
 	mine := Settings{Idle: 5, Encoders: []Encoder{{Name: "A", Type: Software, Port: 3000}}}
-	if s := mine.ForOthers(found); mine.Encoders[0].Share || !reflect.DeepEqual(s.Encoders, all(mine.Encoders)) {
+	if s := mine.ForOthers(found); !reflect.DeepEqual(s, mine) {
 		t.Errorf("the owner's own: %+v", s)
 	}
 }

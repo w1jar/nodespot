@@ -8,7 +8,7 @@ const on = (page: string, ...rows: (string | [string, string])[]): Entry[] =>
   rows.map((r) => (typeof r === 'string' ? { page, label: r, words: '' } : { page, label: r[0], words: r[1] }));
 
 // On a page a machine that is only an AMBE server has, but not there.
-const notOnAmbeOnly = (s: SettingHit) => s.label === 'Node service' || s.label === 'This node uses' || s.label === 'Never suggest installing a vocoder';
+const notOnAmbeOnly = (s: SettingHit) => s.label === 'Node service' || s.label === 'Vocoder';
 
 export const settings: Entry[] = [
   ...on('station/callsign', ['Station callsign', 'call sign'], ['DMR ID', 'radio id ccs7'], 'NXDN ID', ['ESSID', 'hotspot suffix ssid']),
@@ -32,8 +32,8 @@ export const settings: Entry[] = [
   ...on('radio/display', ['Use the display', 'oled nextion screen'], ['Kind of display', 'oled nextion screen'], ['Speed (baud)', 'nextion'], ['Brightness', 'dim screen'], ['Idle brightness', 'dim nextion'],
     ['Listening hang (seconds)', 'nextion'], ['Show the date and time when idle', 'clock nextion'], ['Chip', 'ssd1306 sh1106 oled'], ['Address', 'i2c oled'], ['I2C bus', 'oled'],
     ['Idle after (minutes)', 'dim off burn-in screen saver'], ['Rotate 180 degrees', 'flip upside down'], ['Invert (dark on light)', 'oled'], ['Layout', 'nextion pages']),
-  ...on('vocoders/vocoders', ['Vocoders of this computer', 'encoder ambe ambeserver ambe-3000 chip thumbdv dv3000 dvstick md380 stick software'], ['This node uses', 'ambe encoder vocoder timeslot server'],
-    ['Let other computers use it', 'share ambe server network encoder'], ['Never suggest installing a vocoder', 'hide install'], ['Use this computer only as an AMBE server', 'node radio off']),
+  ...on('vocoders/vocoders', ['Vocoder', 'ambe encoder software stick ambeserver ambe-3000 chip thumbdv dv3000 dvstick md380 timeslot none install'],
+    ['AMBE server', 'encoder ambeserver ambe-3000 chip thumbdv dv3000 dvstick md380 stick software network address share'], ['Use this computer only as an AMBE server', 'node radio off']),
   ...on('sound/levels', ['Network on your radio', 'volume level loudness'], ['Your radio on the network', 'volume level loudness'], ['Sound chip', 'mixer capture playback auto-set volume microphone gain'], ['Mic boost', 'sound chip gain too loud hot rxboost'],
     ['Guided test', 'test tone wizard record'], ['Last transmission', 'meter level check'], ['Radio volume', 'hat dmr'], ['Level incoming network calls', 'leveler agc hat'], ['Target loudness', 'leveler hat'], ["Remember each station's level", 'leveler hat'], ['Outgoing level', 'hat'],
     ['AGC', 'automatic gain control level'], ['Software pre- and de-emphasis', 'flat audio filter'], ['PL filter (receive)', 'high-pass ctcss hum'], ['Brighter Listen audio (emphasis)', 'treble'],

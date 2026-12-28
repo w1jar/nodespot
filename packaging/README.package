@@ -34,7 +34,7 @@ Services
   nodespot-ambe.service    the AMBE server: the voice encoders for DMR, YSF, NXDN and
                         D-Star, in software or on USB sticks, each on a UDP port
                         (2460 and 2461 at first). The node uses them, and other
-                        computers if you let them (Settings, Radio, Interface).
+                        computers can too.
                         Runs as user "nodespot-ambe" in group "dialout". Settings:
                         /var/lib/nodespot-ambe/settings.json. Each software encoder
                         is a nodespot-ambe-vocoder@ service.
@@ -44,7 +44,7 @@ Services
                         sudo /usr/libexec/nodespot/nodespot-helper ambe-only on (or off)
 
 Firewall
-  Other computers reach a shared AMBE server on its UDP ports; open them yourself
+  Other computers reach the AMBE server on its UDP ports; open them yourself
   if a firewall runs (firewalld: sudo firewall-cmd --permanent
   --add-port=2460-2461/udp && sudo firewall-cmd --reload).
   The web port is the one in "listen" in /etc/nodespot/nodespot.conf (default 8080).

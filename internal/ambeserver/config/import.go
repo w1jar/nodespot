@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"reflect"
-	"slices"
 
 	"github.com/w1jar/nodespot/internal/ambeserver/devices"
 )
@@ -58,14 +57,10 @@ func FromNode(b []byte) (Settings, error) {
 	return s, s.Check()
 }
 
-// ForOthers is s for a machine that is only an AMBE server: other computers
-// can use it. If s is still the default, each stick that is plugged in gets a
-// port of its own, in place of the software encoders.
+// ForOthers is s for a machine that is only an AMBE server: if s is still the
+// default, each stick that is plugged in gets a port of its own, in place of
+// the software encoders.
 func (s Settings) ForOthers(ports []devices.Port) Settings {
-	s.Encoders = slices.Clone(s.Encoders)
-	for i := range s.Encoders {
-		s.Encoders[i].Share = false // as in the default
-	}
 	if reflect.DeepEqual(s.Encoders, Default().Encoders) {
 		var sticks []Encoder
 		for _, p := range ports {
@@ -76,9 +71,6 @@ func (s Settings) ForOthers(ports []devices.Port) Settings {
 		if len(sticks) > 0 {
 			s.Encoders = sticks
 		}
-	}
-	for i := range s.Encoders {
-		s.Encoders[i].Share = true
 	}
 	return s
 }

@@ -6,7 +6,6 @@ import (
 	"io"
 	"log"
 	"net"
-	"net/netip"
 	"slices"
 	"sync"
 	"testing"
@@ -69,7 +68,7 @@ func startN(t *testing.T, idle time.Duration, n int) *rig {
 func (r *rig) specs() (out []Spec) {
 	for i, k := range r.sticks {
 		name := string(rune('A' + i))
-		out = append(out, Spec{Name: name, Key: name, Port: r.addr.Port, Bind: thisMachine, Open: k.open})
+		out = append(out, Spec{Name: name, Key: name, Port: r.addr.Port, Open: k.open})
 	}
 	return out
 }
@@ -89,7 +88,7 @@ func (r *rig) untilReady(n int) {
 }
 
 func freePort(t *testing.T) int {
-	c, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	c, err := net.ListenUDP("udp", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,8 +130,6 @@ func (r *rig) until(what string, ok func() bool) {
 	}
 	r.t.Fatalf("waited in vain until %s", what)
 }
-
-var thisMachine = netip.MustParseAddr("127.0.0.1")
 
 type client struct {
 	t *testing.T
@@ -397,39 +394,9 @@ func TestApplyLeavesTheRestAlone(t *testing.T) {
 	}
 }
 
-// A port that is opened to other computers, or closed to them, keeps its
-// encoder and its client.
-func TestBindChanges(t *testing.T) {
-	r := startN(t, time.Minute, 1)
-	c := r.client()
-	c.setRate()
-	for _, bind := range []netip.Addr{{}, thisMachine} {
-		specs := r.specs()
-		specs[0].Bind = bind
-		r.s.Apply(specs, time.Minute)
-		r.until("the port is open again", func() bool {
-			r.s.mu.Lock()
-			conn := r.s.ports[r.addr.Port].conn
-			r.s.mu.Unlock()
-			if conn == nil {
-				return false
-			}
-			at := conn.LocalAddr().(*net.UDPAddr).IP
-			return at.IsLoopback() == (bind == thisMachine)
-		})
-		r.untilReady(1)
-		if rate, ok := c.coded(); !ok || rate != 0x48 {
-			t.Fatalf("on %v: %x %v", bind, rate, ok)
-		}
-	}
-	if n := r.opened(); n != 1 {
-		t.Errorf("the chip was opened %d times", n)
-	}
-}
-
 func TestPortInUse(t *testing.T) {
 	r := startN(t, time.Minute, 1)
-	taken, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	taken, err := net.ListenUDP("udp", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

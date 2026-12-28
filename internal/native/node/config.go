@@ -361,22 +361,20 @@ type Advanced struct {
 	// one); "" those of this machine's own AMBE server. VocoderUSB, a stick on
 	// AMBEDevice at AMBEBaud, is from before 1.9 and now the same as "": this
 	// machine's server took the stick over (ambeserver's config.Import).
-	// VocoderNone, new in 1.9, is no encoder at all: this machine's are only
-	// for other computers.
+	// VocoderNone, new in 1.9, is no encoder at all.
 	Vocoder    string `json:"vocoder,omitempty"`
 	AMBEDevice string `json:"ambeDevice,omitempty"`
 	AMBEBaud   int    `json:"ambeBaud,omitempty"`
 	AMBEServer string `json:"ambeServer,omitempty"`
 	AMBEPort2  int    `json:"ambePort2,omitempty"`
 	// AMBELocal is which of this machine's encoders codes, by its UDP port,
-	// when Vocoder is ""; 0 is the first one that is not shared with other
-	// computers (those are only used here when they are named).
+	// when Vocoder is ""; 0 is the first one.
 	AMBELocal int `json:"ambeLocal,omitempty"`
 	// Vocoder2 is what codes timeslot 2 when both timeslots are in use:
 	// VocoderServer the encoder at AMBEServer with AMBEPort2 (0: its own
 	// port), VocoderLocal this machine's at AMBELocal2, VocoderSame the one of
 	// timeslot 1. "" is AMBEPort2 with VocoderServer, and else the first of
-	// this machine's encoders, not shared, that timeslot 1 does not have. Versions before
+	// this machine's encoders that timeslot 1 does not have. Versions before
 	// 1.9 refuse these three, so they are only there when they are needed.
 	Vocoder2   string `json:"vocoder2,omitempty"`
 	AMBELocal2 int    `json:"ambeLocal2,omitempty"`

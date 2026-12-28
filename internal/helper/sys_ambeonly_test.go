@@ -37,8 +37,8 @@ func TestAmbeOnly(t *testing.T) {
 	there := func() bool { _, err := os.Stat(o.AmbeOnlyFile); return err == nil }
 	ctx := context.Background()
 	for range 2 {
-		if err := o.AmbeOnly(ctx, true); err != nil || !there() || !a.Settings().Encoders[0].Share {
-			t.Fatalf("on: %v, file %v, %+v", err, there(), a.Settings())
+		if err := o.AmbeOnly(ctx, true); err != nil || !there() {
+			t.Fatalf("on: %v, file %v", err, there())
 		}
 	}
 	for range 2 {

@@ -28,7 +28,7 @@ func TestNodeComesBackInACall(t *testing.T) {
 	c.Close()
 	var chip emu.Chip
 	s := &server.Server{Retry: 20 * time.Millisecond, Log: log.New(io.Discard, "", 0)}
-	s.Apply([]server.Spec{{Name: "A", Key: "A", Port: port, Bind: netip.MustParseAddr("127.0.0.1"), Open: func(int) (io.ReadWriteCloser, error) {
+	s.Apply([]server.Spec{{Name: "A", Key: "A", Port: port, Open: func(int) (io.ReadWriteCloser, error) {
 		ours, theirs := net.Pipe()
 		go func() { _ = chip.Serve(theirs) }()
 		return ours, nil

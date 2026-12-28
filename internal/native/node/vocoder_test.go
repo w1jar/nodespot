@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -253,9 +254,7 @@ func TestEncoderPlaces(t *testing.T) {
 		}
 		return e
 	}
-	shared := func(e ambecfg.Encoder) ambecfg.Encoder { e.Share = true; return e }
 	three := []ambecfg.Encoder{soft(2460), soft(2461), stick(2462, false)}
-	lent := []ambecfg.Encoder{shared(stick(2460, false))}
 	for i, c := range []struct {
 		a              Advanced
 		local          []ambecfg.Encoder
@@ -272,12 +271,7 @@ func TestEncoderPlaces(t *testing.T) {
 		{Advanced{}, []ambecfg.Encoder{stick(2470, true)}, "usb", "127.0.0.1:2470", "127.0.0.1:2471"},
 		{Advanced{}, []ambecfg.Encoder{stick(2460, false), soft(2461)}, "usb", "127.0.0.1:2460", "127.0.0.1:2461"},
 		{Advanced{}, nil, "", "", ""},
-		// Shared ones are for other computers.
-		{Advanced{}, lent, "", "", ""},
-		{Advanced{}, append(lent, soft(2461), soft(2462)), "", "127.0.0.1:2461", "127.0.0.1:2462"},
-		{Advanced{}, append(lent, soft(2461)), "", "127.0.0.1:2461", ""},
-		{Advanced{AMBELocal: 2460}, append(lent, soft(2461)), "usb", "127.0.0.1:2460", "127.0.0.1:2461"}, // named
-		{Advanced{Vocoder2: VocoderServer, AMBEServer: "192.0.2.5"}, lent, "", "", "192.0.2.5:2460"},
+		{Advanced{Vocoder2: VocoderServer, AMBEServer: "192.0.2.5"}, nil, "", "", "192.0.2.5:2460"},
 		{Advanced{Vocoder: VocoderNone, AMBELocal: 2460, Vocoder2: VocoderLocal, AMBELocal2: 2461}, three, "", "", ""},
 		// Chosen ones.
 		{Advanced{AMBELocal: 2462}, three, "usb", "127.0.0.1:2462", "127.0.0.1:2460"},
@@ -436,6 +430,30 @@ func waitEncoders(t *testing.T, e *Engine) {
 	}
 }
 
+// The status says for which timeslot a chip codes, while it does.
+func TestChipOn(t *testing.T) {
+	_, p1 := serveChip(t)
+	_, p2 := serveChip(t)
+	e, _ := localEngine(t, true, p1, p2)
+	if on := e.Status().Vocoder.ChipOn; on != nil {
+		t.Errorf("%v before a call", on)
+	}
+	if err := chipDecode(e, 1); err != nil {
+		t.Fatal(err)
+	}
+	if on := e.Status().Vocoder.ChipOn; !slices.Equal(on, []int{1}) {
+		t.Errorf("%v in a call on timeslot 1", on)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*chipOnHold)
+	defer cancel()
+	for e.Status().Vocoder.ChipOn != nil {
+		if ctx.Err() != nil {
+			t.Fatal("still on")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 // Each timeslot has its own encoder, in Split and in Duplex: both code at
 // once, and no pin is taken.
 func TestEncoderPerTimeslot(t *testing.T) {
@@ -494,48 +512,6 @@ func TestFollowsLocalSettings(t *testing.T) {
 	}
 	if p := e.Status().Vocoder.PinnedSlot; p != 0 {
 		t.Fatalf("still pinned to TS%d", p)
-	}
-}
-
-// The node leaves an encoder alone once it is for other computers, and takes
-// it again when it is not.
-func TestLeavesSharedEncoder(t *testing.T) {
-	old := localRecheck
-	localRecheck = 10 * time.Millisecond
-	t.Cleanup(func() { localRecheck = old })
-	chip, port := serveChip(t)
-	e, file := localEngine(t, true, port)
-	waitEncoders(t, e)
-	if err := chipDecode(e, 2); err != nil {
-		t.Fatal(err)
-	}
-	s, err := ambecfg.Load(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.Encoders[0].Share = true
-	if err := s.Save(file); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(20 * time.Millisecond)
-	e.encoders()
-	before := chip.Decodes.Load()
-	for slot := range 3 {
-		if err := chipDecode(e, slot); err == nil {
-			t.Errorf("TS%d decoded", slot)
-		}
-	}
-	if n := chip.Decodes.Load() - before; n != 0 {
-		t.Errorf("%d frames went to the shared encoder", n)
-	}
-	if vs := e.Status().Vocoder; !vs.None || vs.Where != "" || vs.Kind != "" || vs.Second != nil {
-		t.Errorf("status %+v", vs)
-	}
-	saveLocal(t, file, port)
-	time.Sleep(20 * time.Millisecond)
-	waitEncoders(t, e)
-	if err := chipDecode(e, 1); err != nil && !errors.Is(err, vocoder.ErrPinned) {
-		t.Fatal(err)
 	}
 }
 

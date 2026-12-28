@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"log"
-	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -47,8 +46,6 @@ type App struct {
 	server   *server.Server
 	closed   bool
 }
-
-var thisMachine = netip.MustParseAddr("127.0.0.1")
 
 // errFind is why there is no looking for a stick on a machine with a radio.
 var errFind = errors.New("choose the port of the stick: the node on this machine has serial ports of its own")
@@ -155,10 +152,7 @@ func (a *App) apply() {
 	slices.Sort(chosen)
 	var specs []server.Spec
 	for _, e := range a.settings.Encoders {
-		spec := server.Spec{Name: e.Name, Port: e.Port, More: e.More, Bind: thisMachine}
-		if e.Share {
-			spec.Bind = netip.Addr{}
-		}
+		spec := server.Spec{Name: e.Name, Port: e.Port, More: e.More}
 		if e.Type == config.Software {
 			spec.Software, spec.Key, spec.Open = true, config.Software, a.openSoftware
 		} else {

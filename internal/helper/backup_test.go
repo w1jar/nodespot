@@ -595,8 +595,8 @@ func TestBackupAmbe(t *testing.T) {
 		stick = `{"version":1,"station":{"callsign":"N0CALL","advanced":{"vocoder":"usb","ambeDevice":"/dev/ttyUSB3"}}}`
 	)
 	def := ambeconfig.Default()
-	shared := ambeconfig.Default()
-	shared.Encoders[1].Share = true
+	changed := ambeconfig.Default()
+	changed.Encoders[1].Port = 2470
 	fromStick, err := ambeconfig.FromNode([]byte(stick))
 	if err != nil || fromStick.Encoders[0].Device != "/dev/ttyUSB3" {
 		t.Fatalf("%+v %v", fromStick, err)
@@ -608,7 +608,7 @@ func TestBackupAmbe(t *testing.T) {
 		want       ambeconfig.Settings
 	}{
 		{"default", plain, &def, false, def},
-		{"shared", plain, &shared, true, shared},
+		{"changed", plain, &changed, true, changed},
 		{"stick taken over from node.json", stick, &fromStick, false, fromStick},
 		{"stick given up since", stick, &def, true, def},
 		{"from before 1.9", stick, nil, false, fromStick},

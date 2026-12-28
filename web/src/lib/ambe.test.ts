@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  channels, choiceError, choiceKeys, choiceOf, chooseOne, chooseTwo, deviceOptions, fitPorts, formatServer, followList, freeDevice, localOptions, moveChoice, newEncoder, nextName, nextPort, NONE, parseServer, portText,
-  quickRows, quickSetUp, SAME, sameKeys, sameSettings, savedKeys, SERVER, serverPage, settingsError, slotValue, statusOf, statusText, toRow, toSettings, usedBy, vocodersNeeded, withChannels,
+  addressForOthers, addSoftware, addStick, channels, chipOn, choiceError, choiceKeys, choiceOf, fitPorts, formatServer, kindOf, moveChoice, nextName, nextPort, NONE, otherDevices, parseServer, pick, pickTwo, portText,
+  quickSetUp, removeRow, SAME, sameKeys, sameSettings, savedKeys, SERVER, settingsError, shortServer, shownStation, slotValue, SOFTWARE, statusOf, statusOfAll, statusText, stickKind, stickOptions, toRow, toSettings, twoByItself, undo,
+  vocodersNeeded, withChannels,
 } from './ambe.ts';
 import type { AmbeDevice, AmbeEncoder, AmbeEncoderStatus, StationAdvanced } from './types';
 import type { EncoderRow } from './ambe';
@@ -16,27 +17,14 @@ test('next free port and name; a stick with three channels takes three ports', (
   assert.equal(nextPort([sw('a', 2460), stick('b', 2461, { more: [2462, 2463] })]), 2464);
   assert.equal(nextName([sw('Vocoder 1', 2460), sw('Vocoder 3', 2461)], 'software'), 'Vocoder 2');
   assert.equal(nextName([sw('Vocoder 1', 2460)], 'stick'), 'Stick 1');
-  assert.deepEqual(newEncoder([sw('Vocoder 1', 2460)], 'stick', '/dev/ttyUSB0'), { name: 'Stick 1', type: 'stick', port: 2461, device: '/dev/ttyUSB0' });
 });
 
 test('settings keep only what the type uses; the comparison ignores empty values', () => {
   const s = toSettings(10, [{ ...sw(' a ', 2460), device: '/dev/ttyUSB0', baud: 460800, more: [2470] }, stick('s', 2461, { baud: 0, more: [] })]);
   assert.deepEqual(s.encoders, [{ name: 'a', type: 'software', port: 2460 }, { name: 's', type: 'stick', port: 2461, device: '/dev/ttyUSB0' }]);
   assert.ok(sameSettings(s, { idle: 10, encoders: [toRow(sw('a', 2460)), stick('s', 2461)] }));
-  assert.ok(!sameSettings(s, { ...s, encoders: s.encoders.map((e) => ({ ...e, share: true })) }));
-  assert.deepEqual(toSettings(10, [{ ...sw('a', 2460), share: false }, { ...sw('b', 2461), share: true }]).encoders.map((e) => e.share), [undefined, true]);
+  assert.ok(!sameSettings(s, { ...s, idle: 11 }));
   assert.deepEqual(channels([sw('a', 2470), stick('s', 2460, { more: [2461, 2463] })]), [2470, 2460, 2461, 2463]);
-});
-
-test('what keeps the list from being saved', () => {
-  assert.equal(settingsError(10, [sw('a', 2460)].map((e) => toRow(e))), '');
-  assert.match(settingsError(0, [].map((e) => toRow(e))), /idle/);
-  assert.match(settingsError(10, [sw(' ', 2460)].map((e) => toRow(e))), /name/);
-  assert.match(settingsError(10, [sw('a', 2460), sw('a', 2461)].map((e) => toRow(e))), /Two/);
-  assert.match(settingsError(10, [sw('a', 80)].map((e) => toRow(e))), /port/);
-  assert.match(settingsError(10, [stick('s', 65536)].map((e) => toRow(e))), /port/);
-  assert.match(settingsError(10, [stick('s', 2460, { device: '' })].map((e) => toRow(e))), /serial port/);
-  assert.match(settingsError(10, [toRow({ ...sw('a', 2460), share: true }), toRow(sw('b', 2460))]), /both or neither/);
 });
 
 test('the channels of a stick get free ports, and keep them while they can', () => {
@@ -63,51 +51,33 @@ test('channels found in a stick while the list is being edited', () => {
   assert.equal(withChannels(other, found), other);
 });
 
-test('serial ports: sticks first, taken ones disabled, a missing saved one stays', () => {
-  const a = toRow(stick('A', 2460)), b = toRow(stick('B', 2461, { device: '/dev/ttyUSB9' }));
-  const o = deviceOptions([a, b], b, devices, { '/dev/ttyAMA0': 'the MMDVM modem' }, false);
-  assert.deepEqual(o.map((x) => [x.value, x.disabled]), [['/dev/ttyUSB0', true], ['/dev/ttyAMA0', true], ['/dev/ttyUSB9', false]]);
-  assert.match(o[0]!.label, /used by A/);
-  assert.match(o[1]!.label, /MMDVM/);
-  assert.equal(deviceOptions([a], a, devices, {}, true).at(-1)!.value, 'auto');
-  assert.equal(freeDevice([], devices, {}, false), '/dev/ttyUSB0');
-  assert.equal(freeDevice([a], devices, {}, false), '');
-  assert.equal(freeDevice([a], devices, {}, true), 'auto');
-});
-
 test('status lines are matched by the saved name, one per channel', () => {
   const st = (name: string, channel: number, more: Partial<AmbeEncoderStatus> = {}) => ({ name, channel, channels: 3, ready: true, problem: '', client: '', inUse: false, refused: false, ...more }) as AmbeEncoderStatus;
   const row = { ...toRow(stick('S', 2460)), name: 'renamed' };
   assert.deepEqual(statusOf(row, [st('S', 2), st('x', 1), st('S', 1)]).map((s) => s.channel), [1, 2]);
   assert.deepEqual(statusOf(toRow(stick('S', 2460), false), [st('S', 1)]), []);
   assert.equal(statusText(st('S', 1)).text, 'Ready');
-  assert.equal(statusText(st('S', 1, { inUse: true, client: '127.0.0.1:4000' })).text, 'In use by this computer');
-  assert.equal(statusText(st('S', 1, { inUse: true, client: '192.0.2.5:4000' })).text, 'In use by 192.0.2.5:4000');
+  assert.equal(statusText(st('S', 1, { inUse: true, client: '127.0.0.1:4000' })).text, 'In use');
+  assert.equal(statusText(st('S', 1, { inUse: true, client: '192.0.2.5:4000' })).text, 'In use by 192.0.2.5');
   assert.deepEqual(statusText(st('S', 1, { ready: false, problem: 'no stick' })), { text: 'no stick', tone: 'warn' });
 });
 
-test('server address: parse, format and the link', () => {
+test('server address: parse and format', () => {
   assert.deepEqual(parseServer('192.0.2.10:2462'), { host: '192.0.2.10', port: '2462' });
   assert.deepEqual(parseServer('ambe.example.org'), { host: 'ambe.example.org', port: '' });
   assert.deepEqual(parseServer('[2001:db8::1]:2460'), { host: '2001:db8::1', port: '2460' });
   assert.deepEqual(parseServer('2001:db8::1'), { host: '2001:db8::1', port: '' });
   assert.equal(formatServer('ambe.example.org', ''), 'ambe.example.org:2460');
   assert.equal(formatServer('2001:db8::1', '2462'), '[2001:db8::1]:2462');
-  const here = { protocol: 'http:', port: '' };
-  assert.equal(serverPage('ambe.example.org', here), 'http://ambe.example.org/');
-  assert.equal(serverPage('ambe.example.org', { ...here, port: '8080' }), 'http://ambe.example.org:8080/');
-  assert.equal(serverPage('2001:db8::1', { protocol: 'https:', port: '8443' }), 'http://[2001:db8::1]:8080/');
-  assert.equal(serverPage('a b', here), '');
-  assert.equal(serverPage('x/y', here), '');
+  assert.deepEqual([shortServer('hotspot01', 2460), shortServer('hotspot01', '2462'), shortServer('2001:db8::1', 2461)], ['hotspot01', 'hotspot01:2462', '[2001:db8::1]:2461']);
 });
 
 
 // Two software vocoders and a stick with a port per channel, as the rows of the list.
 const rows3 = () => [toRow(sw('A', 2460)), toRow(sw('B', 2461)), toRow(stick('S', 2470, { more: [2471, 2472] }))];
 
-test('the menus: this computer, another server, the same one; what is saved comes back', () => {
+test('the choice: this computer, another server, the same one; what is saved comes back', () => {
   const rows = rows3(), [a, b, s] = rows as [typeof rows[0], typeof rows[0], typeof rows[0]];
-  assert.deepEqual(localOptions(rows).map((o) => o.label), ['A', 'B', 'S, channel 1', 'S, channel 2', 'S, channel 3']);
   const cases: [StationAdvanced, string, string][] = [
     [{}, slotValue(a!), slotValue(b!)],
     [{ ambeLocal: 2461 }, slotValue(b!), slotValue(a!)],
@@ -118,7 +88,6 @@ test('the menus: this computer, another server, the same one; what is saved come
     [{ vocoder: 'server', ambeServer: '192.0.2.10:2460' }, SERVER, SAME],
     [{ vocoder: 'server', ambeServer: '192.0.2.10:2460', ambePort2: 2461 }, SERVER, SERVER],
     [{ vocoder: 'server', ambeServer: '192.0.2.10:2460', vocoder2: 'local', ambeLocal2: 2460 }, SERVER, slotValue(a!)],
-    [{ noVocoder: true }, slotValue(a!), slotValue(b!)],
   ];
   for (const [adv, one, two] of cases) {
     const c = choiceOf(adv, rows);
@@ -134,28 +103,6 @@ test('the menus: this computer, another server, the same one; what is saved come
   assert.deepEqual([choiceOf({}, []).one, choiceKeys(choiceOf({}, []), [])], ['', {}]);
 });
 
-test('the menus follow the list: a new port, a vocoder that goes', () => {
-  const rows = rows3(), c = choiceOf({ ambeLocal: 2461 }, rows);
-  rows[1]!.port = 2465;
-  assert.deepEqual(choiceKeys(c, rows), { ambeLocal: 2465 });
-  const left = [rows[0]!, rows[2]!];
-  assert.match(choiceError(c, left, true), /timeslot 1/);
-  assert.match(choiceError(c, left, false), /this node/);
-  assert.equal(choiceError(c, [], false), '');
-  // The choice names a port that is not there: nothing is picked in its place.
-  assert.equal(choiceOf({ ambeLocal: 2499 }, rows).one, '');
-});
-
-test('timeslot 1 takes the vocoder of timeslot 2: they change places', () => {
-  const rows = rows3(), c = choiceOf({}, rows), a = slotValue(rows[0]!), b = slotValue(rows[1]!);
-  assert.deepEqual([chooseOne(c, b, rows, true).one, chooseOne(c, b, rows, true).two], [b, a]);
-  assert.equal(chooseOne(c, slotValue(rows[2]!), rows, true).two, b);
-  // One menu for the whole node: nothing is saved about timeslot 2.
-  assert.deepEqual(choiceKeys(chooseOne(c, b, rows, false), rows), { ambeLocal: 2461 });
-  const srv = { ...chooseOne(c, SERVER, rows, false), host: '192.0.2.10', port: '2462' };
-  assert.deepEqual(choiceKeys(srv, rows), { vocoder: 'server', ambeServer: '192.0.2.10:2462' });
-});
-
 test('the address and the ports of another server are checked only where they are used', () => {
   const rows = rows3(), c = choiceOf({}, rows), srv = { ...c, one: SERVER, two: SAME };
   assert.match(choiceError(srv, rows, true), /address/);
@@ -165,112 +112,127 @@ test('the address and the ports of another server are checked only where they ar
   assert.match(choiceError({ ...srv, host: '192.0.2.10', port: '70000' }, rows, false), /^The port must/);
 });
 
-test('who uses a vocoder of this computer', () => {
-  const rows = rows3(), used = (a: StationAdvanced, both: boolean) => rows.map((r) => usedBy(rows, r, choiceOf(a, rows), both));
-  assert.deepEqual(used({}, true), ['This node, timeslot 1', 'This node, timeslot 2', '']);
-  assert.deepEqual(used({}, false), ['This node', '', '']);
-  assert.deepEqual(used({ vocoder2: 'same' }, true), ['This node', '', '']);
-  assert.deepEqual(used({ ambeLocal: 2470, vocoder2: 'local', ambeLocal2: 2471 }, true), ['', '', 'This node']);
-  assert.deepEqual(used({ vocoder: 'server', ambeServer: 'x' }, true), ['', '', '']);
-});
-
-test('the quick set-up: one vocoder, or two where both timeslots are in use', () => {
-  assert.deepEqual([vocodersNeeded(undefined), vocodersNeeded({ twoSlots: true })], [1, 2]);
-  const fresh = [toRow(sw('Vocoder 1', 2460)), toRow(sw('Vocoder 2', 2461))];
-  assert.equal(quickRows(fresh, 1).length, 1);
-  assert.deepEqual(quickRows(fresh, 2), fresh);
-  const none = quickRows([], 2);
-  assert.deepEqual(none.map((r) => [r.name, r.type, r.port]), [['Vocoder 1', 'software', 2460], ['Vocoder 2', 'software', 2461]]);
-  // What the owner has made stays, also a second software vocoder that is for others.
-  const mine = [toRow({ ...stick('Stick 1', 2460), share: true }), toRow(sw('Mine', 2461)), toRow({ ...sw('Theirs', 2462), share: true })];
-  assert.deepEqual(quickRows(mine, 1), mine);
-});
-
-test('the quick set-up saves the list and what the timeslots use', () => {
-  const quick = (a: StationAdvanced, l: AmbeEncoder[], two: boolean) => { const q = quickSetUp(a, l, two); return [q.encoders.map((r) => r.name).join(), q.keys]; };
-  assert.deepEqual(quick({}, [], false), ['Vocoder 1', {}]);
-  assert.deepEqual(quick({ noVocoder: true }, [], true), ['Vocoder 1,Vocoder 2', {}]);
-  assert.deepEqual(quick({}, [sw('Vocoder 1', 2460), sw('Vocoder 2', 2461)], false), ['Vocoder 1', {}]);
-  // A second one for a node that shares its only one; the first choice stays.
-  assert.deepEqual(quick({}, [sw('A', 2470)], true), ['A,Vocoder 1', {}]);
-  assert.deepEqual(quick({}, [stick('S', 2460)], true), ['S,Vocoder 1', {}]);
-  assert.deepEqual(quick({ vocoder2: 'same' }, [sw('A', 2470)], true), ['A', {}]);
-  // The vocoder that was chosen is gone.
-  assert.deepEqual(quick({ ambeLocal: 2499 }, [sw('A', 2470)], false), ['A', {}]);
-  // The stick is for another computer: this node keeps the software one it has.
-  const lent = { ...stick('S', 2460), share: true };
-  assert.deepEqual(quick({ ambeLocal: 2461 }, [lent, sw('B', 2461)], false), ['S,B', {}]);
-  // All it has is for other computers, or it was set to do without: its own ones are added.
-  assert.deepEqual(quick({}, [lent], true), ['S,Vocoder 1,Vocoder 2', {}]);
-  assert.deepEqual(quick({}, [{ ...sw('Vocoder 1', 2460), share: true }], false), ['Vocoder 1,Vocoder 2', {}]);
-  assert.deepEqual(quick({ vocoder: 'none' }, [lent], false), ['S,Vocoder 1', {}]);
-  // Another server stays chosen, and the list as it is.
-  const srv: StationAdvanced = { vocoder: 'server', ambeServer: '192.0.2.10:2460' };
-  assert.deepEqual(quick(srv, [sw('Vocoder 1', 2460), sw('Vocoder 2', 2461)], true), ['Vocoder 1,Vocoder 2', srv]);
-});
-
-test('a vocoder is added or removed: the menus follow', () => {
-  const rows = rows3(), [a, b, s] = rows as [typeof rows[0], typeof rows[0], typeof rows[0]], v = (r: typeof a, n = 0) => slotValue(r!, n);
-  const c = choiceOf({}, rows);
-  const pair = (x: { one: string; two: string }) => [x.one, x.two];
-  assert.deepEqual(pair(followList(c, rows, [b!, s!])), [v(b), v(s)]);
-  assert.deepEqual(pair(followList(c, rows, [a!, s!])), [v(a), v(s)]);
-  assert.deepEqual(pair(followList(c, rows, [b!])), [v(b), SAME]);
-  assert.deepEqual(pair(followList(c, rows, [])), ['', SAME]);
-  assert.deepEqual(pair(followList(choiceOf({}, []), [], [a!])), [v(a), SAME]);
-  assert.deepEqual(pair(followList(choiceOf({}, [a!]), [a!], [a!, b!])), [v(a), v(b)]);
-  assert.deepEqual(pair(followList(choiceOf({ vocoder2: 'same' }, rows.slice(0, 2)), rows.slice(0, 2), rows)), [v(a), SAME]);
-  assert.deepEqual(pair(followList(choiceOf({ vocoder: 'server', ambeServer: 'x' }, [a!]), [a!], [])), [SERVER, SAME]);
-  // One menu: the first vocoder of the list.
-  assert.deepEqual(choiceKeys(followList(chooseOne(c, v(s), rows, false), rows, [a!, b!], false), [a!, b!]), {});
-  // A stick for another computer next to the only one: nothing about timeslots is saved.
-  assert.deepEqual(choiceKeys(followList(choiceOf({}, [a!]), [a!], [a!, s!], false), [a!, s!]), {});
-  // The list is read again.
-  const again = rows3();
-  assert.deepEqual(pair(moveChoice(c, rows, again)), [slotValue(again[0]!), slotValue(again[1]!)]);
-});
-
-test('timeslot 2 of another server gets a port of its own', () => {
-  const rows = rows3(), c = choiceOf({}, rows);
-  const both = chooseTwo({ ...chooseOne(c, SERVER, rows, true), port: '2470', port2: '2470' }, SERVER);
-  assert.deepEqual([both.port, both.port2], ['2470', '2471']);
-  assert.equal(chooseTwo(c, c.one).two, SAME);
-});
-
 test('a saved port that is gone is a change once another vocoder is chosen', () => {
   const rows = rows3(), a: StationAdvanced = { ambeLocal: 2499 };
   assert.deepEqual(savedKeys(a, rows), a);
-  assert.ok(!sameKeys(savedKeys(a, rows), choiceKeys(chooseOne(choiceOf(a, rows), slotValue(rows[0]!), rows, false), rows)));
+  assert.ok(!sameKeys(savedKeys(a, rows), choiceKeys({ ...choiceOf(a, rows), one: slotValue(rows[0]!) }, rows)));
   assert.ok(sameKeys({ ambeLocal: 1, vocoder2: 'same' }, { vocoder2: 'same', ambeLocal: 1 }));
 });
 
-test('a shared vocoder is for other computers: this node uses it only if it is chosen', () => {
-  const lend = (r: EncoderRow): EncoderRow => ({ ...r, share: true });
-  const [a, b, s] = rows3().map((r) => r), only = [toRow(stick('Stick 1', 2460))];
-  const pair = (x: { one: string; two: string }) => [x.one, x.two];
-  // The only one is given away: the node has none, and that can be saved.
-  const given = followList(choiceOf({}, only), only, only.map(lend));
-  assert.deepEqual([pair(given), choiceKeys(given, only.map(lend)), choiceError(given, only.map(lend), true)], [['', SAME], {}, '']);
-  assert.deepEqual(pair(followList(given, only.map(lend), only)), [slotValue(only[0]!), SAME]);
-  // With others left the node takes those, by itself.
-  const l = [lend(a!), b!, s!], c = followList(choiceOf({}, [a!, b!, s!]), [a!, b!, s!], l);
-  assert.deepEqual([pair(c), choiceKeys(c, l)], [[slotValue(b!), slotValue(s!)], {}]);
-  assert.deepEqual(pair(choiceOf({}, l)), [slotValue(b!), slotValue(s!)]);
-  // Chosen all the same: that is said, and stays when the list changes.
-  const chosen = chooseOne(choiceOf({}, l), slotValue(a!), l, false);
-  assert.deepEqual(choiceKeys(chosen, l), { ambeLocal: 2460 });
-  assert.equal(followList(chosen, l, [...l, toRow(sw('D', 2490))]).one, slotValue(a!));
-  // Two software ones next to the stick: the stick is not handed to the other timeslot.
-  const own2 = [lend(only[0]!), toRow(sw('V1', 2461)), toRow(sw('V2', 2462))], v = (i: number) => slotValue(own2[i]!);
-  assert.deepEqual(pair(chooseOne({ ...choiceOf({}, own2), one: v(0), two: v(1) }, v(1), own2, true)), [v(1), v(2)]);
+test('what keeps the settings from being saved', () => {
+  const rows = rows3();
+  assert.equal(settingsError(10, rows), '');
+  assert.match(settingsError(0, []), /idle/);
+  for (const port of [80, 65536, NaN]) assert.match(settingsError(10, [toRow(sw('a', port))]), /port/);
+  // The choice names a port that is not there: nothing is picked in its place.
+  const gone = choiceOf({ ambeLocal: 2499 }, rows);
+  assert.deepEqual([gone.one, choiceError(gone, [], false)], ['', '']);
+  assert.match(choiceError(gone, rows, true), /this node/);
 });
 
-test('None: the node does without, whatever this computer has', () => {
-  const rows = rows3(), c = choiceOf({ vocoder: 'none' }, rows);
-  assert.deepEqual([c.one, c.two, choiceKeys(c, rows), choiceError(c, rows, true)], [NONE, SAME, { vocoder: 'none' }, '']);
-  assert.deepEqual(rows.map((r) => usedBy(rows, r, c, true)), ['', '', '']);
-  assert.equal(followList(c, rows, []).one, NONE);
-  assert.equal(moveChoice(c, rows, rows3()).one, NONE);
-  assert.deepEqual(choiceKeys(chooseOne(c, slotValue(rows[0]!), rows, true), rows), {});
-  assert.deepEqual(choiceKeys(chooseOne(choiceOf({ ambeLocal: 2461, vocoder2: 'same' }, rows), NONE, rows, true), rows), { vocoder: 'none' });
+// The page: a new computer with two software vocoders, a stick plugged in.
+const USB = '/dev/ttyUSB0', KIND = stickKind(USB);
+const fresh = (a: StationAdvanced = {}, list = [sw('Vocoder 1', 2460), sw('Vocoder 2', 2461)]) => { const rows = list.map((e) => toRow(e)); return { rows, choice: choiceOf(a, rows) }; };
+const seen = (p: { rows: EncoderRow[]; choice: ReturnType<typeof choiceOf> }) => [kindOf(p.rows, p.choice.one), kindOf(p.rows, p.choice.two)];
+const saves = (p: { rows: EncoderRow[]; choice: ReturnType<typeof choiceOf> }) => [p.rows.map((r) => `${r.type} ${r.port}`).join(), choiceKeys(p.choice, p.rows)];
+
+test('sticks: those in the list and those plugged in, not the ports the node needs', () => {
+  const status = [{ name: 'Stick 1', channel: 1, chip: 'AMBE3000R' }] as AmbeEncoderStatus[], mine = [toRow(stick('Stick 1', 2460))];
+  assert.deepEqual(stickOptions([], devices, {}, []).map((s) => [s.kind, s.label, s.here, !!s.row]), [[KIND, 'USB stick', true, false]]);
+  assert.deepEqual(stickOptions([], devices, { [USB]: 'the MMDVM modem' }, []), []);
+  assert.deepEqual(stickOptions(mine, devices, {}, status).map((s) => [s.label, !!s.row]), [['USB stick, AMBE3000R', true]]);
+  assert.deepEqual(stickOptions(mine, [], {}, []).map((s) => s.here), [false]);
+  const two = [...devices, { path: '/dev/serial/by-id/usb-FTDI_X-if00-port0', name: 'usb-FTDI_X-if00-port0 (ttyUSB1)', stick: true }];
+  assert.deepEqual(stickOptions(mine, two, {}, status).map((s) => s.label), ['USB stick ttyUSB0, AMBE3000R', 'USB stick ttyUSB1']);
+  // The order does not change with the list, and one that is not there comes last.
+  const gone = toRow(stick('Stick 2', 2461, { device: '/dev/serial/by-id/usb-DVSI_DVstick-33_DEMO0002-if00-port0' }));
+  assert.deepEqual(stickOptions([gone, toRow(stick('Stick 3', 2462, { device: two[2]!.path }))], two, {}, []).map((s) => s.label), ['USB stick ttyUSB0', 'USB stick ttyUSB1', 'USB stick DVSI DVstick-33 DEMO0002']);
+  assert.deepEqual(otherDevices(mine, devices, {}).map((d) => d.path), ['/dev/ttyAMA0']);
+  assert.deepEqual(otherDevices(mine, devices, { '/dev/ttyAMA0': 'the MMDVM modem' }), []);
+});
+
+test('a node with one timeslot chooses: a stick gets the usual port, and going back undoes it', () => {
+  const p = fresh(), s = pick(p, KIND, false, true);
+  assert.deepEqual([seen(p)[0], seen(s)[0]], [SOFTWARE, KIND]);
+  assert.deepEqual(saves(s), ['software 2462,software 2461,stick 2460', { ambeLocal: 2460 }]);
+  assert.deepEqual(saves(pick(s, SOFTWARE, false, true)), ['software 2460,software 2461', {}]);
+  assert.deepEqual(saves(pick(s, NONE, false, true)), ['software 2460,software 2461', { vocoder: 'none' }]);
+  const srv = pick(s, SERVER, false, true);
+  assert.deepEqual(saves({ ...srv, choice: { ...srv.choice, host: 'hotspot01' } }), ['software 2460,software 2461', { vocoder: 'server', ambeServer: 'hotspot01:2460' }]);
+  // A stick that is saved already stays when the node uses something else: other nodes may use it.
+  const saved = fresh({ ambeLocal: 2460 }, [sw('Vocoder 1', 2461), stick('Stick 1', 2460)]);
+  assert.deepEqual(saves(pick(saved, SOFTWARE, false, true)), ['software 2461,stick 2460', {}]);
+  // A computer without any.
+  assert.deepEqual([seen(fresh({}, [])), saves(pick(fresh({}, []), SOFTWARE, false, true))], [['', SAME], ['software 2460', {}]]);
+  assert.deepEqual(undo(addStick(p.rows, USB, true)).map((r) => r.port), [2460, 2461]);
+  assert.deepEqual(addStick([toRow(stick('a', 2460, { device: '/dev/x', more: [2461] }))], USB).map((r) => r.port), [2460, 2462]);
+});
+
+test('two timeslots: two software vocoders or channels by themselves, else timeslot 2 is asked for', () => {
+  const p = fresh(), ask = (x: typeof p) => !twoByItself(x.rows, x.choice);
+  assert.deepEqual([seen(p), ask(p)], [[SOFTWARE, SOFTWARE], false]);
+  const s = pick(p, KIND, true, true);
+  assert.deepEqual([seen(s), ask(s), saves(s)[1]], [[KIND, SOFTWARE], true, { ambeLocal: 2460 }]);
+  // The software is not installed: they share the stick.
+  const share = pick(p, KIND, true, false);
+  assert.deepEqual([seen(share), saves(share)[1]], [[KIND, SAME], { ambeLocal: 2460, vocoder2: 'same' }]);
+  assert.deepEqual(seen(pickTwo(share, SOFTWARE)), [KIND, SOFTWARE]);
+  // A stick with three channels has one for each.
+  const three = pick(fresh({}, [sw('V', 2470), stick('S', 2460, { more: [2461, 2462] })]), KIND, true, true);
+  assert.deepEqual([seen(three), ask(three), saves(three)[1]], [[KIND, KIND], false, { ambeLocal: 2460, vocoder2: 'local', ambeLocal2: 2461 }]);
+  // One software vocoder becomes two.
+  assert.deepEqual(saves(pick(fresh({}, [sw('V', 2470)]), SOFTWARE, true, true)), ['software 2470,software 2460', {}]);
+  // An AMBE server: software here for timeslot 2, or another port of it.
+  const srv = pick(p, SERVER, true, true), both = pickTwo(srv, SERVER);
+  assert.deepEqual([seen(srv), ask(srv), seen(both), ask(both), both.choice.port, both.choice.port2], [[SERVER, SOFTWARE], true, [SERVER, SERVER], true, '2460', '2461']);
+  assert.deepEqual(seen(pick(p, SERVER, true, false)), [SERVER, SAME]);
+});
+
+test('a vocoder that is removed', () => {
+  const p = fresh(), [a, b] = p.rows;
+  assert.deepEqual(seen(removeRow(p, b!.key)), [SOFTWARE, SAME]);
+  assert.deepEqual(seen(removeRow(p, a!.key)), ['', SOFTWARE]);
+  const again = fresh();
+  assert.deepEqual(moveChoice(p.choice, p.rows, again.rows), again.choice);
+  assert.deepEqual(addSoftware(p.rows).map((r) => r.name), ['Vocoder 1', 'Vocoder 2', 'Vocoder 3']);
+});
+
+test('the one status of several vocoders is the worst', () => {
+  const st = (name: string, x: Partial<AmbeEncoderStatus>) => ({ name, channel: 1, ready: true, ...x }) as AmbeEncoderStatus, { rows } = fresh();
+  const of = (...x: Partial<AmbeEncoderStatus>[]) => statusOfAll(rows, x.map((y, i) => st(`Vocoder ${i + 1}`, y)))?.text;
+  assert.deepEqual([of(), of({}, {}), of({}, { inUse: true, client: '127.0.0.1:4' }), of({ inUse: true, client: '127.0.0.1:4' }, { ready: false, problem: 'gone' })], [undefined, 'Ready', 'In use', 'gone']);
+});
+
+test('the address for other nodes: a vocoder this node leaves free, a stick first', () => {
+  const at = (p: ReturnType<typeof fresh>, both: boolean, installed = true) => addressForOthers(p.rows, p.choice, both, installed, 'hotspot01');
+  assert.deepEqual([at(fresh(), false), at(fresh(), true), at(fresh(), false, false)], ['hotspot01:2461', 'hotspot01', '']);
+  const s = [sw('Vocoder 1', 2461), sw('Vocoder 2', 2462), stick('Stick 1', 2460)];
+  assert.deepEqual([at(fresh({}, s), true), at(fresh({ ambeLocal: 2460 }, s), false), at(fresh({ ambeLocal: 2460 }, s), false, false)], ['hotspot01', 'hotspot01:2461', 'hotspot01']);
+});
+
+test('"Never suggest installing a vocoder" of old versions shows as None while there is none', () => {
+  const { rows } = fresh(), old: StationAdvanced = { noVocoder: true };
+  assert.deepEqual([shownStation(old, rows, false), shownStation(old, rows, true), shownStation(old, rows, undefined)], [{ vocoder: 'none' }, old, old]);
+  assert.deepEqual(choiceKeys(choiceOf(old, rows), rows), {});
+});
+
+test('the quick set-up saves the list and what the timeslots use', () => {
+  assert.deepEqual([vocodersNeeded(undefined), vocodersNeeded({ twoSlots: true })], [1, 2]);
+  const quick = (a: StationAdvanced, l: AmbeEncoder[], two: boolean) => { const q = quickSetUp(a, l, two); return [q.encoders.map((r) => r.name).join(), q.keys]; };
+  assert.deepEqual(quick({}, [], false), ['Vocoder 1', {}]);
+  assert.deepEqual(quick({ noVocoder: true }, [], true), ['Vocoder 1,Vocoder 2', {}]);
+  assert.deepEqual(quick({ vocoder: 'none' }, [sw('A', 2470)], false), ['A', {}]);
+  // A second one for a node that shares its only one; the first choice stays.
+  assert.deepEqual(quick({}, [sw('A', 2470)], true), ['A,Vocoder 1', {}]);
+  assert.deepEqual(quick({}, [stick('S', 2460)], true), ['S,Vocoder 1', {}]);
+  assert.deepEqual(quick({ vocoder2: 'same' }, [sw('A', 2470)], true), ['A', { }]);
+  // The vocoder that was chosen is gone.
+  assert.deepEqual(quick({ ambeLocal: 2499 }, [sw('A', 2470)], false), ['A', {}]);
+  // An AMBE server stays chosen, and the list as it is.
+  const srv: StationAdvanced = { vocoder: 'server', ambeServer: '192.0.2.10:2460' };
+  assert.deepEqual(quick(srv, [sw('Vocoder 1', 2460)], true), ['Vocoder 1', srv]);
+});
+
+test('the chip sign is on the tile whose timeslot has a call on a chip', () => {
+  assert.deepEqual([chipOn(undefined, 0), chipOn({}, 1), chipOn({ chipOn: [2] }, 1), chipOn({ chipOn: [2] }, 2), chipOn({ chipOn: [2] }, 0), chipOn({ chipOn: [0] }, 1)], [false, false, false, true, true, true]);
 });

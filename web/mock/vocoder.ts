@@ -1,5 +1,5 @@
 // The AMBE server and the vocoder install for `npm run dev:mock`: the /api/ambe routes, GET /api/vocoder and POST /api/vocoder/install. Dev only.
-// MOCK_AMBE_ONLY=1 starts as a machine that is only an AMBE server; MOCK_AMBE=usb has two sticks, MOCK_AMBE=none no vocoder; MOCK_AMBE_DOWN=1: the server does not run.
+// MOCK_AMBE_ONLY=1 starts as a machine that is only an AMBE server; MOCK_AMBE=usb has two sticks, MOCK_AMBE=none no vocoder; MOCK_AMBE_DOWN=1: the server does not run; MOCK_CHIP=1: a chip codes a call.
 import type { AmbeSettings, AmbeStatus } from '../src/lib/types.ts';
 import { fitPorts, portsOf } from '../src/lib/ambe.ts';
 type Ctx = {
@@ -38,13 +38,13 @@ export function handleVocoder(c: Ctx): boolean {
 const STICK1 = '/dev/serial/by-id/usb-FTDI_FT230X_Basic_UART_DEMO0001-if00-port0', STICK3 = '/dev/serial/by-id/usb-DVSI_DVstick-33_DEMO0002-if00-port0';
 const devices = [
   { path: '/dev/ttyAMA0', name: 'ttyAMA0', stick: false },
-  { path: STICK1, name: 'FT230X Basic UART (DEMO0001)', stick: true },
-  { path: STICK3, name: 'DVstick 33 (DEMO0002)', stick: true },
+  { path: STICK1, name: 'usb-FTDI_FT230X_Basic_UART_DEMO0001-if00-port0 (ttyUSB0)', stick: true },
+  { path: STICK3, name: 'usb-DVSI_DVstick-33_DEMO0002-if00-port0 (ttyUSB1)', stick: true },
 ];
 export const ambeMachine = { only: process.env.MOCK_AMBE_ONLY === '1' };
 let ambe: AmbeSettings = process.env.MOCK_AMBE === 'usb'
-  ? { idle: 10, encoders: [{ name: 'Stick 1', type: 'stick', port: 2460, share: true, device: STICK1 }, { name: 'Stick 2', type: 'stick', port: 2461, device: STICK3, baud: 921600 }] }
-  : { idle: 10, encoders: process.env.MOCK_AMBE === 'none' ? [] : [1, 2].map((n) => ({ name: `Vocoder ${n}`, type: 'software', port: 2459 + n, ...(ambeMachine.only ? { share: true } : {}) })) };
+  ? { idle: 10, encoders: [{ name: 'Stick 1', type: 'stick', port: 2460, device: STICK1 }, { name: 'Stick 2', type: 'stick', port: 2461, device: STICK3, baud: 921600 }] }
+  : { idle: 10, encoders: process.env.MOCK_AMBE === 'none' ? [] : [1, 2].map((n) => ({ name: `Vocoder ${n}`, type: 'software', port: 2459 + n })) };
 
 const fit = (s: AmbeSettings): AmbeSettings => ({ ...s, encoders: fitPorts(s.encoders, undefined, (e) => (e.device === STICK3 ? 3 : 1)) });
 ambe = fit(ambe);
@@ -52,7 +52,7 @@ ambe = fit(ambe);
 /** What the node of this machine uses (node.vocoder), by the station settings; as Engine.encoderPlaces. */
 export function nodeVocoder(adv: Record<string, any>, twoSlots: boolean) {
   const chip = 'AMBE3000R', version = 'V120.E100.XXXX.C106.G514.R009.B0010411.C0020208';
-  const all = ambe.encoders.flatMap(portsOf), ch = [...new Set(ambe.encoders.filter((e) => !e.share).flatMap(portsOf))]; // the shared ones are for others
+  const all = ambe.encoders.flatMap(portsOf), ch = [...new Set(all)];
   if (adv.vocoder === 'none') return { none: true, down: true, noVocoder: true, ...(twoSlots ? { twoSlots } : {}) };
   const host = String(adv.ambeServer ?? ''), first = host.includes(':') ? host : `${host}:2460`;
   const there = (port?: number) => ({ kind: 'server', where: port ? first.replace(/:\d+$/, `:${port}`) : first, chip, version });
@@ -60,7 +60,7 @@ export function nodeVocoder(adv: Record<string, any>, twoSlots: boolean) {
     const e = ambe.encoders.find((x) => portsOf(x).includes(p)), stick = e?.type === 'stick';
     return { ...(stick ? { kind: 'usb' } : {}), where: `127.0.0.1:${p}`, ...(e && (installed || stick) ? { chip, version } : { down: true }) };
   };
-  const extra = { ...(adv.noVocoder ? { noVocoder: true } : {}), ...(twoSlots ? { twoSlots } : {}) };
+  const extra = { ...(process.env.MOCK_CHIP ? { chipOn: [0] } : {}), ...(adv.noVocoder ? { noVocoder: true } : {}), ...(twoSlots ? { twoSlots } : {}) };
   const remote = adv.vocoder === 'server', p1 = adv.ambeLocal || ch[0] || 0, other = ch.find((p) => p !== p1);
   const one: { where?: string; [k: string]: unknown } = remote ? there() : p1 ? at(p1) : { down: true };
   const two = adv.vocoder2 === 'same' ? undefined : adv.vocoder2 === 'server' || (!adv.vocoder2 && remote) ? there(adv.ambePort2)
@@ -101,7 +101,6 @@ export function handleAmbe(c: Ctx & { body: any; mmdvm: boolean; changed: () => 
   }
   if (p === '/ambe/only' && m === 'PUT') {
     ambeMachine.only = !!c.body.on;
-    if (ambeMachine.only) ambe = { ...ambe, encoders: ambe.encoders.map((e) => ({ ...e, share: true })) };
     c.changed(); answer(); return true;
   }
   return false;

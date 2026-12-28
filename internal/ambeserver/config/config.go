@@ -45,9 +45,6 @@ const FirstPort = 2460
 
 // Settings is everything the web page can change.
 type Settings struct {
-	// Share was Encoder.Share for all of them, in builds before 1.9.0. Check
-	// passes it on.
-	Share bool `json:"share,omitempty"`
 	// Idle is how many seconds a client must be quiet before another one gets
 	// its encoder.
 	Idle     int       `json:"idle"`
@@ -60,9 +57,6 @@ type Encoder struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
 	Port int    `json:"port"` // UDP; encoders on the same port share the clients
-	// Share lets other computers use the encoder. Without it only this
-	// machine can.
-	Share bool `json:"share,omitempty"`
 
 	// For sticks:
 	Device string `json:"device,omitempty"` // a path, or devices.Auto
@@ -73,7 +67,7 @@ type Encoder struct {
 }
 
 // Default is what a machine without settings has: a software encoder for each
-// of the two timeslots, for this machine only.
+// of the two timeslots.
 func Default() Settings {
 	return Settings{Idle: 10, Encoders: []Encoder{
 		{Name: "Vocoder 1", Type: Software, Port: FirstPort},
@@ -135,20 +129,19 @@ func (s *Settings) Fit(channels map[string]int) bool {
 
 // Channel is a UDP port that has an encoder.
 type Channel struct {
-	Port  int
-	Type  string // of the first encoder on it
-	Share bool   // other computers may use it
+	Port int
+	Type string // of the first encoder on it
 }
 
 // Channels is the ports of the encoders, each once, in the order of the
-// settings. The first two that are not shared are for the timeslots of this
-// machine's own node, unless its settings name others.
+// settings. The first two are for the timeslots of this machine's own node,
+// unless its settings name others.
 func (s Settings) Channels() []Channel {
 	var out []Channel
 	for _, e := range s.Encoders {
 		for _, n := range e.ports() {
 			if !slices.ContainsFunc(out, func(c Channel) bool { return c.Port == n }) {
-				out = append(out, Channel{n, e.Type, e.Share})
+				out = append(out, Channel{n, e.Type})
 			}
 		}
 	}
@@ -166,10 +159,9 @@ func (s *Settings) Check() error {
 	if len(s.Encoders) > MaxEncoders {
 		return fmt.Errorf("there can be at most %d vocoders", MaxEncoders)
 	}
-	names, paths, onPort := map[string]bool{}, map[string]string{}, map[int]Encoder{}
+	names, paths := map[string]bool{}, map[string]string{}
 	for i := range s.Encoders {
 		e := &s.Encoders[i]
-		e.Share = e.Share || s.Share
 		e.Name = strings.TrimSpace(e.Name)
 		switch {
 		case e.Name == "":
@@ -206,13 +198,7 @@ func (s *Settings) Check() error {
 		default:
 			return fmt.Errorf("%s: unknown type %q", e.Name, e.Type)
 		}
-		// A port is open to other computers or it is not.
-		if other, ok := onPort[e.Port]; ok && other.Share != e.Share {
-			return fmt.Errorf("%s and %s have the same UDP port: other computers can use both or neither", other.Name, e.Name)
-		}
-		onPort[e.Port] = *e
 	}
-	s.Share = false
 	s.Fit(nil)
 	return nil
 }

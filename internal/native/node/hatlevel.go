@@ -15,6 +15,7 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/imbe"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
@@ -898,6 +899,9 @@ func (m *hatMeter) decode(ctx context.Context, slot int, b [vocoder.AMBEBytes]by
 	}
 	bo.fails = 0
 	m.setVocoder("ok")
+	if c, ok := voc.(*ambe3000.Client); ok {
+		m.e.coded(slot, c)
+	}
 	return pcm, true
 }
 

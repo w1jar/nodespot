@@ -237,6 +237,7 @@ type Engine struct {
 	ambe2       *ambe3000.Client
 	ambeEnd     bool   // the clients are closed for good, under ambeMu
 	pin         vocPin // the timeslot the encoder is pinned to, under ambeMu
+	chipUse     chipUse
 	localMu     sync.Mutex
 	local       ambecfg.Settings // of this machine's AMBE server, as read at localAt, under localMu
 	localAt     time.Time

@@ -58,6 +58,8 @@
   import Power from '@lucide/svelte/icons/power';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import SettingsIcon from '@lucide/svelte/icons/settings';
+  import UsbStick from './UsbStick.svelte';
+  import { chipOn } from '../lib/ambe';
   import { openModeSettings } from '../lib/modesettings.svelte';
   import { added } from '../lib/modeset.svelte';
   import type { Favorite, ModeInfo, ModeState, NowCall, RFQuality, Talker, Target } from '../lib/types';
@@ -279,6 +281,7 @@
         {#if timer}<span class="shrink-0 tabular-nums" data-testid="slot-utc" aria-label="UTC time {utcClock(clock.now)}"><span aria-hidden="true">·</span> <span class="max-sm:hidden">UTC&nbsp;</span><span class="font-mono text-fg/80">{utcClock(clock.now).slice(0, 5)}<span class="max-sm:hidden">{utcClock(clock.now).slice(5)}</span></span><span class="sm:hidden">Z</span></span>{/if}
       </span>
       <span class="ml-auto flex shrink-0 items-center gap-1">
+        {#if c.mode && chipOn(node?.vocoder, c.slot)}<span class="grid size-9 shrink-0 place-items-center text-ok" role="img" aria-label="AMBE chip in use" title="An AMBE chip codes this call" data-testid="slot-chip"><UsbStick size={16} /></span>{/if}
         {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted {tone === 'tx' ? 'hover:bg-danger/10 hover:text-danger' : tone === 'rx' ? 'hover:bg-accent/10 hover:text-accent' : 'hover:bg-fg/10 hover:text-fg'}" data-testid="slot-settings" aria-label="{title} settings" title="{title} settings" onclick={() => openModeSettings(c.mode)}><SettingsIcon size={16} aria-hidden="true" /></button>{/if}
         {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
       </span>

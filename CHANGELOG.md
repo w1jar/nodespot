@@ -7,8 +7,9 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- AMBE server built in: software vocoders and AMBE USB sticks, several at once, each on its own port
-- Vocoders page in Settings: choose which vocoder this node uses, and which ones other computers on your network may use
+- AMBE server built in: other nodes on your network can use this one's software vocoders and AMBE USB sticks
+- Vocoders page in Settings: choose software, a USB stick or an AMBE server for this node
+- Dashboard: a green USB stick on a mode's card while an AMBE chip codes the call
 - Set up a missing vocoder with one click, wherever a mode, Listen or the leveler needs one
 - DVstick 33: all three channels
 - A vocoder for each DMR timeslot, also with sticks or an AMBE server on another computer

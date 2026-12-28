@@ -28,9 +28,9 @@ func init() {
 	})
 }
 
-// AmbeOnly turns the node off and shares this machine's encoders, or turns
-// the node on again. It can be repeated. The encoders and whether they are
-// shared stay as they are when the node comes back.
+// AmbeOnly turns the node off and sets the encoders up for other computers
+// (ForOthers), or turns the node on again. It can be repeated. The encoders
+// stay as they are when the node comes back.
 func (o *Ops) AmbeOnly(ctx context.Context, on bool) error {
 	file := orDefault(o.AmbeOnlyFile, config.AmbeOnlyFile)
 	verb := "start"
