@@ -14,6 +14,10 @@ Release notes are taken from the section of the tag being released
 - A vocoder for each DMR timeslot, also with sticks or an AMBE server on another computer
 - "Only an AMBE server": use a computer without a radio just for its vocoders (asked by the installer, or later in Settings)
 
+### Changed
+
+- D-Star: clearer, more natural voices without an AMBE stick, close to what a stick plays
+
 ### Fixed
 
 - AMBE-3000 chip over the network: a late or lost packet no longer cuts the audio out for a third of a second

@@ -2,10 +2,9 @@
 
 package imbe
 
-// The speech model under the IMBE frame, for another codec of the same
-// family (internal/dv/ambe2400): the analysis without the P25 quantiser and
-// the synthesis without its dequantiser. None of this is in the reference;
-// Encode and Decode do not use it.
+// The speech model under the IMBE frame, for the encoder of another codec of
+// the same family (internal/dv/ambe2400): the analysis without the P25
+// quantiser. None of this is in the reference; Encode and Decode do not use it.
 
 // MaxHarmonics is the most harmonics a Model can have.
 const MaxHarmonics = numHarmsMax
@@ -58,33 +57,6 @@ func (e *Encoder) EstimateUnvoiced(m *Model) {
 	e.Estimate(m)
 	e.vUvDsn = keep
 	m.Voiced = [MaxHarmonics]bool{}
-}
-
-// Synthesize plays one frame of m, continuing from the frame before it.
-func (d *Decoder) Synthesize(m *Model) [160]int16 {
-	p := &d.param
-	p.fundFreq, p.numHarms = m.W0, int16(m.L)
-	p.lUv = 0
-	vZap(p.vUvDsn[:])
-	for i := range m.L {
-		p.sa[i] = m.Amp[i]
-		if m.Voiced[i] {
-			p.vUvDsn[i] = 1
-		} else {
-			p.lUv++
-		}
-	}
-	p.divOneByNumHarmSh = normS(p.numHarms)
-	p.divOneByNumHarm = divS(0x4000, p.numHarms<<uint(p.divOneByNumHarmSh))
-
-	var snd, uv [frameLen]int16
-	saEnh(p)
-	d.vSynt(p, &snd)
-	d.uvSynt(p, &uv)
-	for j := range snd {
-		snd[j] = add(snd[j], uv[j])
-	}
-	return snd
 }
 
 // GolayEncode is the Golay(23,12) code word of the 12 bits u, data first.
