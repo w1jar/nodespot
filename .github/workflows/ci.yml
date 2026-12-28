@@ -2,11 +2,12 @@ name: CI
 
 on:
   push:
-    # try/** : experiment branches. The debs of the run are a test build to install
-    # by hand on one node (download from the run page); nothing is published here.
-    # The "Publish dev build" workflow (dev-build.yml) publishes a branch build
-    # that testers can install from the node by its commit hash; it reuses the
-    # debs artifact of this run when the run passed for that commit.
+    # try/** : experiment branches. A push to one gets the quick checks only; the
+    # debs are built once it has a pull request, or in a manual run (below). They
+    # are a test build to install by hand on one node (download from the run page);
+    # nothing is published here. The "Publish dev build" workflow (dev-build.yml)
+    # publishes a branch build that testers can install from the node by its commit
+    # hash; it reuses the debs of a run here that passed for that commit.
     branches: [main, 'release/**', 'try/**']
     # Text-only changes need no build (release notes are read at tag time).
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
@@ -14,7 +15,8 @@ on:
     branches: [main, 'release/**']
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   # Manual start (Actions > CI > Run workflow, on a branch) for when GitHub misses
-  # a push. It runs the same jobs as a push to that branch and publishes nothing.
+  # a push, and for the debs of a branch without a pull request: it always builds
+  # them, and publishes nothing.
   workflow_dispatch:
 
 # A newer push to the same branch cancels the older run; every main run completes.
@@ -28,15 +30,18 @@ permissions:
 
 # One job, "build": quick checks (gofmt, go vet, svelte-check) and the debs. The
 # unit tests (go test, npm test) do not run in CI: they run before each push
-# (owner, 2026-12-21).
+# (owner, 2026-12-21). A push to try/** builds no debs (owner, 2026-12-28).
 jobs:
   build:
-    # Own branches are covered by their push run; pull_request only for forks.
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    env:
+      DEBS: ${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/heads/try/') }}
     steps:
       - uses: actions/checkout@v5
         with:
+          # A pull request: its head and not GitHub's merge with the base, so that the
+          # debs carry the hash of a commit that exists and dev-build.yml can use them.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0 # full history (and tags), for the package version
           filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
       # A merge into main or a release line whose files CI already passed on the
@@ -81,10 +86,10 @@ jobs:
         run: cd web && npm ci && npm run check
       # "make debs" runs "npm ci" and builds the embedded web UI itself.
       - name: Build debs (arm64, amd64, armhf; nothing is published)
-        if: steps.tested.outputs.same != 'true'
+        if: steps.tested.outputs.same != 'true' && env.DEBS == 'true'
         run: make debs
       - name: Package contents
-        if: steps.tested.outputs.same != 'true'
+        if: steps.tested.outputs.same != 'true' && env.DEBS == 'true'
         run: |
           for f in dist/*.deb; do dpkg-deb -I "$f" | head -12; dpkg-deb -c "$f"; done
           for f in dist/*.deb; do
@@ -93,11 +98,13 @@ jobs:
             done
           done
       - name: Artifact name
-        if: steps.tested.outputs.same != 'true'
+        if: steps.tested.outputs.same != 'true' && env.DEBS == 'true'
         id: art
-        run: echo "name=debs-${GITHUB_REF_NAME//\//-}-$(make -s print-version)" >>"$GITHUB_OUTPUT"
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: echo "name=debs-${BRANCH//[^A-Za-z0-9._-]/-}-$(make -s print-version)" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6
-        if: steps.tested.outputs.same != 'true'
+        if: steps.tested.outputs.same != 'true' && env.DEBS == 'true'
         with:
           name: ${{ steps.art.outputs.name }}
           path: dist/*.deb
