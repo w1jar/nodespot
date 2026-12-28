@@ -3,6 +3,11 @@
 package ambe2400
 
 import (
+	"bytes"
+	"compress/gzip"
+	_ "embed"
+	"encoding/binary"
+	"io"
 	"math"
 	"math/rand/v2"
 	"testing"
@@ -147,8 +152,7 @@ func TestFrameErrors(t *testing.T) {
 
 // A voiced sound comes back at its pitch, HeadroomDb under its level.
 func TestVoice(t *testing.T) {
-	// Not 210 Hz: the pitch estimator, P25's, takes that one for 70 Hz.
-	for _, f0 := range []float64{95, 130, 170, 250} {
+	for _, f0 := range []float64{70, 95, 130, 170, 210, 250} {
 		for _, level := range []float64{300, 3000} {
 			e, d := NewEncoder(), NewDecoder()
 			var in, out []int16
@@ -165,7 +169,7 @@ func TestVoice(t *testing.T) {
 			}
 			// The strongest lag of the autocorrelation near one period.
 			best, lag := math.Inf(-1), 0
-			for l := 20; l <= 100; l++ {
+			for l := 20; l <= 130; l++ {
 				if s := autocorr(out, l); s > best {
 					best, lag = s, l
 				}
@@ -222,14 +226,14 @@ func TestSilence(t *testing.T) {
 		d.Decode(&f)
 	}
 	var zero, q [160]int16
-	for k := range 5 {
+	for k := range 7 {
 		f := e.Encode(&zero)
-		if k > 0 && f != Silence {
+		if k > 1 && f != Silence {
 			t.Fatalf("silence %d is coded as %x", k, f)
 		}
 		q = d.Decode(&f)
 	}
-	if r := rms(q[:]); r > 1 {
+	if r := rms(q[:]); r > 2 {
 		t.Fatalf("silence plays at %.1f", r)
 	}
 	// Speech after it is whole again.
@@ -310,11 +314,68 @@ func TestLikeTheChip(t *testing.T) {
 	}
 }
 
-// The encoder leaves those pitches out: other software plays them as silence.
+//go:embed testdata/speech.gz
+var chipSpeech []byte
+
+// The encoder chooses what an AMBE-3000F chip chooses for the same speech.
+func TestEncodesLikeTheChip(t *testing.T) {
+	z, err := gzip.NewReader(bytes.NewReader(chipSpeech))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(data) / (FrameBytes + 320)
+	frames, sound := data[:n*FrameBytes], data[n*FrameBytes:]
+	e := NewEncoder()
+	var voicing, both, pitch, gain int
+	for k := range n {
+		var pcm [160]int16
+		for i := range pcm {
+			pcm[i] = int16(binary.LittleEndian.Uint16(sound[320*k+2*i:]))
+		}
+		f, chip := e.Encode(&pcm), [FrameBytes]byte(frames[k*FrameBytes:])
+		a, _ := unpack(&f)
+		b, ok := unpack(&chip)
+		if !ok {
+			t.Fatalf("frame %d of the chip is damaged", k)
+		}
+		if (a[1] == 0) != (b[1] == 0) {
+			voicing++
+		} else if a[1] != 0 {
+			both++
+			if d := a[0] - b[0]; d < -3 || d > 3 { // 4.6 %
+				pitch++
+			}
+		}
+		if d := a[2] - b[2]; k > 0 && (d < -2 || d > 2) { // 2 dB
+			gain++
+		}
+	}
+	t.Logf("%d frames: %d not alike in being voiced; %d voiced, %d at another pitch; %d at another level", n, voicing, both, pitch, gain)
+	if voicing > n/10 || both < n/3 || pitch > both/10 || gain > n/20 {
+		t.Error("too many")
+	}
+}
+
+// The encoder finds pitches over all of its range, and leaves the lowest ones
+// out: other software plays them as silence.
 func TestEncoderPitches(t *testing.T) {
-	for _, w0 := range []float64{0, pitchOf(pitches - 1), pitchOf(sent)} {
-		if b0 := nearestPitch(int32(w0 * (1 << 32))); b0 != sent-1 {
-			t.Errorf("w0 %v is sent as %d", w0, b0)
+	for f0 := 63.; f0 < 410; f0 *= 1.03 {
+		e := NewEncoder()
+		for k := range 12 {
+			p := voice(f0, 2000, k)
+			f := e.Encode(&p)
+			b, _ := unpack(&f)
+			if b[0] >= sent {
+				t.Fatalf("%.0f Hz is sent as %d", f0, b[0])
+			}
+			want := max(f0, pitchOf(sent-1)*8000)
+			if got := pitchOf(b[0]) * 8000; k >= 3 && (b[1] == 0 || math.Abs(got/want-1) > .025) {
+				t.Errorf("%.0f Hz, frame %d: %.0f Hz, voicing %d", f0, k, got, b[1])
+			}
 		}
 	}
 }

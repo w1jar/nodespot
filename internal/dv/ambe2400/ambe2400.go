@@ -6,8 +6,8 @@
 //
 // The decoder was fitted to a chip (an AMBE-3000F, 2026-12-28): made-up frames
 // were played on it, and what follows, unless it says otherwise, is what its
-// sound shows. The encoder was written for nodespot, on the analysis of the P25
-// codec (internal/dv/imbe), and has not been checked against a chip.
+// sound shows. The encoder was fitted to the frames the same chip gave for speech
+// (analysis.go).
 //
 // A frame is nine codebook indexes, b0 to b8:
 //
@@ -33,11 +33,7 @@
 // mbelib plays them as silence.
 package ambe2400
 
-import (
-	"math"
-
-	"github.com/w1jar/nodespot/internal/dv/imbe"
-)
+import "math"
 
 const (
 	// FrameBytes is a frame with its FEC, the voice part of a D-Star frame.
@@ -45,24 +41,18 @@ const (
 
 	q11 = 2048.0 // the scale of the codebooks
 
-	// levelOffset is the log2 level of the codebooks' 0 on the amplitudes the
-	// encoder's analysis finds (imbe.Model).
-	levelOffset = 1.88
-	// hissOffset is how much more unvoiced harmonics are sent at.
-	hissOffset = .37
-
 	// headroom is HeadroomDb in log2.
 	headroom = 2
 
 	predictor = 0.8  // of the last frame's shape
-	floor     = -8.0 // the lowest log2 amplitude the encoder asks for
+	floor     = -8.0 // the log2 amplitude of silence
 
 	pitches  = 124
 	sent     = 120 // the encoder keeps to the pitches below: other software plays 120 to 123 as silence
 	b0Silent = 124 // a frame with no pitch: all unvoiced, and silent as D-Star's own is sent
 	b0Bad    = 125 // and above: b0 of a frame its sender marked bad
-	b0Noise  = 80  // the pitch the encoder sends an unvoiced frame with
-	maxHarm  = imbe.MaxHarmonics
+	b0Noise  = 34  // the pitch the encoder sends an unvoiced frame with, as the chip does
+	maxHarm  = 56
 	maxCoef  = 6 // coefficients sent of a block
 	maxBlock = 17
 )
@@ -85,8 +75,11 @@ func pitchOf(b0 int) float64 {
 	if b0 == b0Silent {
 		return 1. / 32
 	}
-	return math.Exp2(-4.25843638 - .02176808*float64(b0))
+	return pitchAt(float64(b0))
 }
+
+// pitchAt is pitchOf for the numbers between and below.
+func pitchAt(b0 float64) float64 { return math.Exp2(-4.25843638 - .02176808*b0) }
 
 // harmonicsAt is the number of harmonics at the pitch w0, harmonicsOf at b0.
 func harmonicsAt(w0 float64) int { return min(max(int(.4627/w0), 9), maxHarm) }
@@ -191,72 +184,49 @@ func (h *history) dequant(b *indexes) []float64 {
 // Encoder codes speech. It keeps state from frame to frame: one Encoder per
 // call. It is not safe for concurrent use.
 type Encoder struct {
-	enc   *imbe.Encoder
+	a     analysis
 	h     history
-	m     imbe.Model
-	quiet int // frames of digital silence in a row, up to 2
+	quiet int // frames of digital silence in a row, up to 3
 }
 
 // NewEncoder returns an Encoder for a new call.
-func NewEncoder() *Encoder { return &Encoder{enc: imbe.NewEncoder()} }
+func NewEncoder() *Encoder { return &Encoder{a: analysis{tables: makeTables()}} }
 
 // Encode codes 20 ms of 8 kHz PCM. Digital silence is sent as D-Star's
 // silent frame.
 func (e *Encoder) Encode(pcm *[160]int16) [FrameBytes]byte {
-	w0 := e.enc.Analyze(pcm) // silence too: it keeps the last frames
+	e.a.add(pcm)
+	last := e.h
+	b := e.quantize() // silence too: it keeps the last frames
 	if *pcm != [160]int16{} {
 		e.quiet = 0
-	} else if e.quiet++; e.quiet >= 2 { // the first one still has the end of the speech
-		e.quiet = 2
-		e.h = history{}
+	} else if e.quiet++; e.quiet >= 3 { // before that the end of the speech is still in it
+		e.quiet = 3
+		e.h = last
+		e.h.dequant(&silence)
 		return Silence
 	}
-	b := e.quantize(w0)
 	return pack(&b)
 }
 
-// quantize picks the indexes of the frame just analyzed.
-func (e *Encoder) quantize(w0 int32) (b indexes) {
-	m := &e.m
-	grid := func(b0 int) {
-		b[0], m.W0, m.L = b0, int32(pitchOf(b0)*(1<<32)), harmonicsOf(b0)
+// quantize picks the indexes of the frame just added.
+func (e *Encoder) quantize() (b indexes) {
+	var p [bins]float64
+	b[0] = e.a.pitch(&p)
+	if b[1] = e.a.voices(&p, b[0]); b[1] == 0 {
+		b[0] = b0Noise
 	}
-	grid(nearestPitch(w0))
-	if !e.enc.Estimate(m) {
-		grid(b0Noise)
-		e.enc.EstimateUnvoiced(m)
-	}
-	n, pitch := m.L, pitchOf(b[0])
-
-	// Voicing: the pattern that is wrong for the least of the speech.
-	var weight [maxHarm]float64
-	for i := range n {
-		weight[i] = math.Pow(float64(m.Amp[i])+1, .8)
-	}
-	least := math.Inf(1)
-	for v := range voicing {
-		wrong := 0.0
-		for i := range n {
-			if m.Voiced[i] != voicedAt(v, i, pitch) {
-				wrong += weight[i]
-			}
-		}
-		if wrong < least {
-			least, b[1] = wrong, v
-		}
-	}
+	b[0] = min(b[0], sent-1)
+	n, w0 := harmonicsOf(b[0]), pitchOf(b[0])
 
 	// The log amplitudes, less what the last frame predicts.
-	var buf [maxHarm]float64
+	var ampl, buf [maxHarm]float64
+	e.a.amplitudes(ampl[:n], w0)
 	res := buf[:n]
 	e.h.predict(res)
 	mean := 0.0
 	for i := range res {
-		a := math.Log2(max(float64(m.Amp[i]), .5)) - levelOffset
-		if !voicedAt(b[1], i, pitch) {
-			a += hissOffset
-		}
-		res[i] = max(a, floor) - res[i]
+		res[i] = ampl[i] - res[i]
 		mean += res[i]
 	}
 	mean /= float64(n)
@@ -288,21 +258,6 @@ func (e *Encoder) quantize(w0 int32) (b indexes) {
 	b[4] = nearest(g[4:8], len(prba58), 1, func(i int) []int16 { return prba58[i][:] })
 	e.h.dequant(&b) // what the other end has now
 	return b
-}
-
-// nearestPitch is the b0 with the pitch nearest w0, by their ratio.
-func nearestPitch(w0 int32) (b0 int) {
-	least := math.Inf(1)
-	for i := range sent {
-		r := pitchOf(i) * (1 << 32) / float64(max(w0, 1))
-		if r < 1 {
-			r = 1 / r
-		}
-		if r < least {
-			least, b0 = r, i
-		}
-	}
-	return b0
 }
 
 // nearest is the one of every step-th of a codebook's count entries nearest

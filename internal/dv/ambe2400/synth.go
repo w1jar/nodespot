@@ -253,7 +253,7 @@ func (s *synth) hiss(p *point, f *frame) {
 	if !some {
 		return
 	}
-	fft(&re, &im)
+	fft(re[:], im[:])
 	for k := range fftSize/2 + 1 {
 		g := 0.0
 		if i := int(math.Round(float64(k)/fftSize/f.w0)) - 1; i >= 0 && i < f.l {
@@ -265,22 +265,24 @@ func (s *synth) hiss(p *point, f *frame) {
 			re[fftSize-k], im[fftSize-k] = re[k], -im[k]
 		}
 	}
-	fft(&re, &im)
+	fft(re[:], im[:])
 	copy(p.noise[:], re[fftSize/2-half:])
 }
 
-// twiddle[k] is exp(-2 pi i k / fftSize).
-var twiddle = func() (t [fftSize / 2][2]float64) {
+// twiddle[k] is exp(-2 pi i k / fftLen).
+var twiddle = func() (t [fftLen / 2][2]float64) {
 	for k := range t {
-		s, c := math.Sincos(-2 * math.Pi * float64(k) / fftSize)
+		s, c := math.Sincos(-2 * math.Pi * float64(k) / fftLen)
 		t[k] = [2]float64{c, s}
 	}
 	return
 }()
 
-func fft(re, im *[fftSize]float64) {
-	for i, j := 1, 0; i < fftSize; i++ {
-		b := fftSize / 2
+// fft is the Fourier transform of re and im, in place: fftSize or fftLen of them.
+func fft(re, im []float64) {
+	size := len(re)
+	for i, j := 1, 0; i < size; i++ {
+		b := size / 2
 		for ; j&b != 0; b /= 2 {
 			j ^= b
 		}
@@ -290,10 +292,10 @@ func fft(re, im *[fftSize]float64) {
 			im[i], im[j] = im[j], im[i]
 		}
 	}
-	for n := 2; n <= fftSize; n *= 2 {
-		for at := 0; at < fftSize; at += n {
+	for n := 2; n <= size; n *= 2 {
+		for at := 0; at < size; at += n {
 			for k := range n / 2 {
-				t := twiddle[k*(fftSize/n)]
+				t := twiddle[k*(fftLen/n)]
 				a, b := at+k, at+k+n/2
 				x := re[b]*t[0] - im[b]*t[1]
 				y := re[b]*t[1] + im[b]*t[0]

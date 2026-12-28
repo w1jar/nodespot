@@ -40,6 +40,12 @@ import (
 // Silence is the frame for silence, D-Star's own.
 var Silence = [FrameBytes]byte(dstar.NullAMBE)
 
+// silence is what is in it.
+var silence = func() indexes {
+	b, _ := unpack(&Silence)
+	return b
+}()
+
 // maxErrors is how many wrong bits c0 may have for the frame to be played, as
 // a chip plays it: with more its data, and with it c1's mask, are not known.
 const maxErrors = 3
