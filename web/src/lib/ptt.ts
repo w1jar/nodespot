@@ -157,6 +157,8 @@ export function talkFace(pa: Avail, i: { listenOn: boolean; tile: boolean; armed
   if (pa.state === 'unavailable') return { face: 'refused', why: pa.reason };
   return { face: 'ready' };
 }
+/** What to say when a press of the button cannot talk and nothing else on the tile says why: `''` when it can, or when the button's own note opens. */
+export const pressText = (pa: Avail): string => (pa.state === 'busy' || (pa.state === 'unavailable' && (pa.why === 'listen' || pa.why === 'arm')) ? pa.reason ?? '' : '');
 const busyText = (who: string) => (who ? `Busy: ${who} is talking` : 'Busy: someone is talking');
 
 /** The mic level meter, 0..1: RMS in dBFS, -50 dB and below 0, -10 dB and above 1. */

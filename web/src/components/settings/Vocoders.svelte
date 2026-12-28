@@ -5,7 +5,7 @@
   // A machine that is only an AMBE server has no node and so no choice: it says which vocoders to offer. This is then also its main page.
   import { untrack } from 'svelte';
   import { api } from '../../lib/api';
-  import { app, refreshNode } from '../../lib/store.svelte';
+  import { app, readNode, refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { VOCODER_ADV_KEYS, withKeys } from '../../lib/audio';
   import {
@@ -167,7 +167,7 @@
   let releasing = $state(false);
   async function release() {
     releasing = true;
-    try { app.node = await api.releaseVocoder(); app.stateAt = Date.now(); } catch (e) { toastError(e); } finally { releasing = false; }
+    try { await readNode(api.releaseVocoder); } catch (e) { toastError(e); } finally { releasing = false; }
   }
 
   // ---- What the page shows.

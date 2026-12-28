@@ -3,7 +3,7 @@
   // and system), one-line notices (audio tuning, radio level, alerts, the vocoder install), the radio tiles (SlotCards: one per timeslot on a
   // Split or Duplex hat, else one; each with its channel strip and the tuner) and the activity timeline (Last heard across all modes).
   import { api } from '../lib/api';
-  import { app, refreshNode } from '../lib/store.svelte';
+  import { app, readNode, refreshNode } from '../lib/store.svelte';
   import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../lib/tuning';
   import { toastError } from '../lib/toast.svelte';
   import { isDismissed, loadDismissed, saveDismissed, withDismissed } from '../lib/dismissed';
@@ -83,7 +83,7 @@
   async function releaseVoc() {
     if (slotUi.busy) return;
     slotUi.busy = 'vocrelease';
-    try { app.node = await api.releaseVocoder(); app.stateAt = Date.now(); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
+    try { await readNode(api.releaseVocoder); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
   const ACT = 'inline-flex min-h-11 items-center px-2 font-semibold underline-offset-2 hover:underline';
 </script>

@@ -43,6 +43,12 @@ const (
 	// Config.Timeout counts only as the part of it that was waited, here
 	// and in vocoder.DownAfter.
 	reopenAfter = 5
+	// rateAgain is how long the chip may answer no frame before the next one
+	// is preceded by its rate again (Client.rateAgain): longer than the gaps
+	// between the frames of a call, shorter than a server takes to restart.
+	// rateAgainAck is how long the chip's answer to that may still come.
+	rateAgain    = 300 * time.Millisecond
+	rateAgainAck = time.Second
 	// downBackoff is the first gap between attempts to open the link while
 	// the vocoder is down; it doubles with each attempt, up to recoverMax,
 	// until a frame works again.
@@ -411,6 +417,7 @@ func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
 			return nil, nil, err
 		}
 		if rate(s.rate.Load()) == r {
+			c.sayRateAgain(s, r)
 			return s, c.rmu.RUnlock, nil
 		}
 		c.rmu.RUnlock()
@@ -476,6 +483,30 @@ func (c *Client) sessionAt(r rate) (s *session, unlock func(), err error) {
 	}
 }
 
+// sayRateAgain sends the chip its rate r once more if it has answered no
+// frame for rateAgain: at the start of a call, and after an outage. A server
+// that restarted meanwhile has a chip at the rate it was built with, which
+// may answer every frame, so that nothing would look wrong but the sound. The
+// frame that comes next does not wait for the answer, which read throws away:
+// the chip takes its packets in order. Called with rmu held for reading.
+func (c *Client) sayRateAgain(s *session, r rate) {
+	now, at := sinceStart(), s.heard.Load()
+	if now-at < int64(rateAgain) || !s.heard.CompareAndSwap(at, now) {
+		return
+	}
+	s.rateDue.Store(now + int64(rateAgainAck))
+	if err := s.l.write(controlPacket(append([]byte{fieldRateP}, r.payload()...)...)); err != nil {
+		s.rateDue.Store(0) // the frame's own write fails too, and is counted
+		return
+	}
+	c.debugf("AMBE vocoder rate set again", "rate", r.String(), "at", s.where)
+}
+
+var started = time.Now()
+
+// sinceStart is a monotonic clock for atomics.
+func sinceStart() int64 { return int64(time.Since(started)) }
+
 // roundTrip sends req with the chip at rate r, waits for the packet of type
 // want that answers it and hands it to take, which reads it. Only an answer
 // take reads is a frame that worked: one it cannot read (damaged: the
@@ -537,6 +568,7 @@ func (c *Client) roundTrip(ctx context.Context, r rate, want byte, req []byte, t
 			return err
 		}
 		c.answered(s.where, want == typeChannel, took)
+		s.heard.Store(sinceStart())
 		s.fails.Store(0)
 		c.frames.Add(1)
 		c.consec.Store(0)
@@ -968,6 +1000,10 @@ type session struct {
 	fails atomic.Int64  // failed frames in a row, in parts of a wholeFrame
 	rate  atomic.Int32  // the chip's rate (a rate); changed under Client.rmu
 	nope  atomic.Uint32 // the rates the chip refused on this link (a bit per rate)
+	// heard is when the chip last answered a frame or took a rate, or was
+	// sent its rate again; rateDue is until when an answer to the latter is
+	// read's to throw away, 0 for none (both sinceStart).
+	heard, rateDue atomic.Int64
 	// tookDStar is whether the chip took the D-Star rate on this link (for
 	// the one log line that says so).
 	tookDStar atomic.Bool
@@ -1089,6 +1125,7 @@ func (s *session) setRate(r rate) error {
 		return fmt.Errorf("set the %s rate: %w (%x)", r, errRefused, b)
 	}
 	s.rate.Store(int32(r))
+	s.heard.Store(sinceStart())
 	return nil
 }
 
@@ -1137,6 +1174,12 @@ func (s *session) read() {
 			if p[3] != typeControl {
 				s.waiter(p[3]).put(p)
 				continue
+			}
+			if s.rateDue.Load() > sinceStart() {
+				if b, err := payload(p); err == nil && len(b) > 0 && b[0] == fieldRateP {
+					s.rateDue.Store(0) // not the answer to a rate change that waits for its own
+					continue
+				}
 			}
 			select {
 			case s.ctl <- p:

@@ -9,7 +9,7 @@
   import { api } from '../lib/api';
   import { pastCount } from '../lib/pastqsos.svelte';
   import { pastAria } from '../lib/pastqsos';
-  import { toastError } from '../lib/toast.svelte';
+  import { toast, toastError, toasts } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
   import { hasModule, pinnedFavorites, modeTitle, stateText } from '../lib/modes';
@@ -47,7 +47,7 @@
   import { rfPct } from '../lib/mmdvm';
   import { tiles } from '../lib/tiles.svelte';
   import { busyOf, dropsText, localTxText, type Model } from '../lib/tiles';
-  import { countdown, keyIgnored, listenKeyTarget, spaceAct, spaceTarget } from '../lib/ptt';
+  import { countdown, keyIgnored, listenKeyTarget, pressText, spaceAct, spaceTarget } from '../lib/ptt';
   import { releaseAfterPointer } from '../lib/focusmode';
   import EchoCodec from './EchoCodec.svelte';
   import Mic from '@lucide/svelte/icons/mic';
@@ -82,6 +82,8 @@
   const slotsOf = (): number[] => models.filter((m) => m.mode && !m.idle && !m.uses).map((m) => m.slot);
   const pttSlots = $derived.by(() => (app.pttOn ? slotsOf() : [])); // Space does nothing while the setting is off
   const pttOf = (c: Model) => stateFor(c.slot, busyOf(c, app.node?.callsign), app.pttOn);
+  /** A press that cannot talk says why (once while the notice shows). */
+  function sayWhy(text: string | undefined) { if (text && !toasts.list.some((t) => t.text === text)) toast(text, 'info'); }
   let spaceDown = false;
   /** 1 / 2 toggle Listen on the TS1 / TS2 tile (either key on a single tile), the same as the speaker button. */
   function onListenKey(e: KeyboardEvent) {
@@ -98,14 +100,21 @@
     if (up && spaceDown) { e.preventDefault(); spaceDown = false; pttUp(); return; } // always unkey, whatever has focus now
     if (keyIgnored(e.target as HTMLElement | null, !!document.querySelector('dialog[open]'), e)) return;
     const slot = spaceTarget(pttSlots, pttArmed(listen.slot) ? listen.slot : -1);
-    if (slot < 0) return;
+    if (slot < 0) {
+      // Listen is off, or not armed. The key keeps its use in the page (it scrolls, or presses the focused button).
+      const m = models.find((x) => x.slot === (listen.slot >= 0 ? listen.slot : pttSlots[0]));
+      if (!up && !e.repeat && m && pttSlots.includes(m.slot) && !(e.target as HTMLElement | null)?.closest?.('button, a, summary')) sayWhy(pttOf(m).reason);
+      return;
+    }
     e.preventDefault(); // no page scroll, no click on a focused button
     const hold = holds().space, act = spaceAct({ up, repeat: e.repeat }, { hold, on: ptt.slot >= 0, down: spaceDown });
     if (act === 'stop') pttUp();
     if (act === 'take') spaceDown = true;
     if (act !== 'start') return;
     const m = models.find((x) => x.slot === slot);
-    if (!m || pttOf(m).state !== 'idle') return;
+    if (!m) return;
+    const pa = pttOf(m);
+    if (pa.state !== 'idle') { sayWhy(pa.reason); return; }
     spaceDown = hold;
     pttDown(slot);
   }
@@ -124,9 +133,9 @@
     if (pttOf(c).state === 'idle') pttDown(c.slot);
   }
   function pttPointerUp() { if (pressed) { pressed = false; pttUp(); } }
-  // The small mic and the phone's big bar share these: a click on a button that cannot talk toggles its note (Listen off needs no note), Enter talks like a tap.
+  // The small mic and the phone's big bar share these: a click on a button that cannot talk toggles its note, or says why when it has none (pressText), Enter talks like a tap.
   type PttAvail = ReturnType<typeof pttOf>;
-  const toggleNote = (c: Model, pa: PttAvail) => { if (pa.state === 'unavailable' && pa.why !== 'listen' && pa.why !== 'arm') pttNote = pttNote === c.slot ? -1 : c.slot; };
+  const toggleNote = (c: Model, pa: PttAvail) => { if (pa.state === 'unavailable' && pa.why !== 'listen' && pa.why !== 'arm') pttNote = pttNote === c.slot ? -1 : c.slot; else sayWhy(pressText(pa)); };
   function pttEnter(e: KeyboardEvent, c: Model, pa: PttAvail) {
     if (e.key !== 'Enter' || e.repeat) return;
     e.preventDefault();

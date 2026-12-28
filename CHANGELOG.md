@@ -7,6 +7,9 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 - Talking from the browser on DMR, YSF or NXDN no longer freezes the node
+- Voice comes back by itself after an AMBE server restarts
+- The Dashboard no longer gets stuck on an old status
+- Push-to-talk in the browser says why when it cannot talk
 
 ## [1.9.0] - 2026-12-28
 

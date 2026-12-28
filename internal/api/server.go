@@ -123,6 +123,7 @@ type Server struct {
 
 	nw       *nodeWatch    // the node's status, kept from its event stream (node_watch.go)
 	nwKick   chan struct{} // asks refreshLoop for a fresh status
+	nodeSend sync.Mutex    // one broadcastNodeStatus at a time
 	nc       *ncState      // "Now calling" (nowcalling.go)
 	qsoGrids qsoGridWaits  // QSOs awaiting a hamdb.org grid (handlers_qso.go)
 
