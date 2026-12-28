@@ -6,31 +6,23 @@ Release notes are taken from the section of the tag being released
 ## [1.9.0] - 2026-12-28
 
 ### Added
-
-- AMBE server built in: other nodes on your network can use this one's software vocoders and AMBE USB sticks
-- Vocoders page in Settings: choose software, a USB stick or an AMBE server for this node
-- Dashboard: a green USB stick on a mode's card while an AMBE chip codes the call
-- Set up a missing vocoder with one click, wherever a mode, Listen or the leveler needs one
+- AMBE server built in: other nodes can use this one's USB sticks and software vocoder
+- Vocoders page in Settings: software, a USB stick or an AMBE server
+- Use a computer without a radio only as an AMBE server
+- A vocoder for each DMR timeslot, also with sticks or an AMBE server
 - DVstick 33: all three channels
-- A vocoder for each DMR timeslot, also with sticks or an AMBE server on another computer
+- One-click vocoder install wherever one is missing
+- Green USB stick on a mode's card while an AMBE chip is in use
 - D-Star: talk from the browser without an AMBE stick
-- YSF: DG-ID, to pick a room on reflectors that have several
-- "Only an AMBE server": use a computer without a radio just for its vocoders (asked by the installer, or later in Settings)
+- YSF: DG-ID
 
 ### Changed
-
-- D-Star: clearer, more natural voices without an AMBE stick, close to what a stick plays
-- P25 and YSF wide voice: more natural, less buzzy voices in Listen and on an analog radio
+- D-Star: clearer voices without an AMBE stick
+- P25 and YSF wide voice: more natural voices
 
 ### Fixed
-
-- AMBE-3000 chip over the network: a late or lost packet no longer cuts the audio out for a third of a second
-- AMBE server: after a short network dropout in a call the voice is back in about 0.3 seconds instead of 2 to 3
-- AMBE-3000 USB stick: voice no longer breaks up because the stick's USB chip held its answers back
-- AMBE server over the network: fewer dropouts and no pops when an answer is late or lost
-- D-Star with an AMBE stick or server: the built-in decoder takes over while the connection is being restored
-- Vocoders page: no longer stays on "Not answering" after the vocoder is back
-- Listen in the browser: fewer clicks, and the end of a call is no longer cut off or heard in the next one
+- AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
+- Listen in the browser: fewer clicks, and the end of a call is no longer cut off
 
 ## [1.8.12] - 2026-12-27
 

@@ -12,9 +12,9 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 - One kind of radio at a time: DMR (simplex and duplex), YSF, NXDN (4800 bit/s) or P25 (simplex).
 - A DMR handheld talks through the hat to BrandMeister, TGIF, DMR+ and other Homebrew masters.
 - With DMR, duplex hats get both timeslots with a talkgroup each, or **Split**: a different mode on each timeslot.
-- Cross-mode from your DMR radio: YSF and NXDN directly (the same voice data), AllStarLink, EchoLink, P25 and M17 through the built-in software AMBE vocoder. Link a node or reflector with a group call to its number.
+- Cross-mode from your DMR radio: YSF and NXDN directly (the same voice data), AllStarLink, EchoLink, P25 and M17 through an AMBE vocoder (software, or an AMBE-3000 stick or server). Link a node or reflector with a group call to its number.
 - nodespot's own MMDVM driver: no MMDVMHost, DMRGateway, Pi-Star or other hotspot software.
-- A YSF, NXDN or P25 radio reaches every mode except D-Star, some through the software AMBE vocoder. A YSF radio can link and switch modes from its Wires-X menu.
+- A YSF, NXDN or P25 radio reaches every mode except D-Star, some through the AMBE vocoder. A YSF radio can link and switch modes from its Wires-X menu.
 
 **Analog radio boards (SA818)**
 - SHARI USB, including the SHARI PiXX boards (Pi3U, Pi3V, Pi4U, Pi4V)
@@ -27,7 +27,6 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 **Experimental**
 - SHARI RevK PiX with the Kits 4 Hams K4H818 module
 - SHARI RevK PiHat with the K4H818 module (untested on hardware)
-- An AMBE-3000 chip (a USB stick or an AMBEserver) in place of the software AMBE vocoder (untested on hardware)
 
 **No radio**
 - A network-only node
@@ -52,6 +51,7 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
 - **AllStarLink status reports**: like a stock node, the ASL mode reports its link and when it is keyed to stats.allstarlink.org, so AllStarLink's node pages show it online (on by default; ASL mode, Advanced).
 - **Digital modes** (DMR, YSF, P25, NXDN, M17 and experimental D-Star) on the built-in engine, with **Parrot** to hear yourself back and a **Now calling** strip. See [Digital modes](#digital-modes).
+- **AMBE server** built in: software vocoders and AMBE-3000 USB sticks for this node and, over UDP, for other computers, set up in **Settings, AMBE, Vocoders**. A computer without a radio can be only an AMBE server.
 - **Schedules**: connect and disconnect nodes at set times (weekly or one-off), with a global on/off switch, an upcoming list, and a choice of what happens when you connect by hand.
 - **Radio tune**: receive and transmit levels and the SA818 channel, tones, squelch and filters.
 - **Backup and restore** (Settings, System): download one file with the node settings, the SA818 settings, the account, favorites and schedules. Network passwords are only included when you ask. Restore it on a freshly installed node during setup or later.
@@ -77,7 +77,7 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 - Debian 12 (bookworm) or Debian 13 (trixie), or Raspberry Pi OS based on either. A fresh Raspberry Pi OS Lite 64-bit works.
 - No AllStarLink 3 or Asterisk: **nodespot** runs its own node. On a card that already runs ASL3, stop Asterisk (`sudo systemctl disable --now asterisk`) so the native node can use the radio.
 - A 64-bit system (recommended): an ARM board (arm64) or a PC (amd64). A Raspberry Pi Zero 2 W or newer running Raspberry Pi OS Lite (64-bit) is plenty and gets every feature.
-- A 32-bit ARM board (armhf), such as the original Raspberry Pi Zero W (ARMv6, single core, 512 MB) running Raspberry Pi OS Lite (32-bit), is supported as a hotspot and network node: digital modes and networks work. The software AMBE vocoder (cross-mode) is not available, and analog radio interfaces (USB sound cards, SA818 audio, ASL or EchoLink voice through a local radio) are not supported on 32-bit boards (the SA818 can still be programmed). The installer prints this note on armhf. Background modes are off by default there (they can be turned on). A Raspberry Pi Zero 2 W or newer should use the 64-bit OS. ARMv5 (armel) is not supported.
+- A 32-bit ARM board (armhf), such as the original Raspberry Pi Zero W (ARMv6, single core, 512 MB) running Raspberry Pi OS Lite (32-bit), is supported as a hotspot and network node: digital modes and networks work. The software AMBE vocoder is not available (a USB AMBE-3000 stick or another computer's AMBE server codes AMBE there), and analog radio interfaces (USB sound cards, SA818 audio, ASL or EchoLink voice through a local radio) are not supported on 32-bit boards (the SA818 can still be programmed). The installer prints this note on armhf. Background modes are off by default there (they can be turned on). A Raspberry Pi Zero 2 W or newer should use the 64-bit OS. ARMv5 (armel) is not supported.
 - Root access (sudo) for the installation.
 
 ## Install
@@ -127,13 +127,23 @@ curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_HAT=1 sh
 
 ### AMBE vocoder at install (`NODESPOT_VOCODER`)
 
-The software AMBE vocoder, which DMR, YSF and NXDN voice need, is normally installed later from a mode's settings (Dashboard, mode row, Edit modes, the mode's gear). To install it during the install instead, run the installer with `NODESPOT_VOCODER=1` (`yes` and `true` work too; any other value is refused):
+The software AMBE vocoder, which DMR, YSF and NXDN voice need unless an AMBE-3000 stick or server does it, is normally installed later from **Settings, AMBE, Vocoders** or a mode's settings (Dashboard, mode row, Edit modes, the mode's gear). To install it during the install instead, run the installer with `NODESPOT_VOCODER=1` (`yes` and `true` work too; any other value is refused):
 
 ```sh
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh
 ```
 
-It uses the same code as the mode settings' Install button (`nodespot-helper vocoder-install --wait`) and runs after **nodespot** is installed and started; it can take a few minutes. If the vocoder cannot be installed (unsupported system, no network, apt error) the installer prints a warning and still finishes successfully; install it later from a mode's settings. It cannot be combined with `NODESPOT_TAKEOVER=undo`.
+It uses the same code as the web page's Install button (`nodespot-helper vocoder-install --wait`) and runs after **nodespot** is installed and started; it can take a few minutes. If the vocoder cannot be installed (unsupported system, no network, apt error) the installer prints a warning and still finishes successfully; install it later from a mode's settings. It cannot be combined with `NODESPOT_TAKEOVER=undo`.
+
+### Only an AMBE server (`NODESPOT_AMBE_ONLY`)
+
+A computer without a radio can just offer its vocoders to the **nodespot** nodes on the network. The first install asks whether this computer is a node or only an AMBE server. `NODESPOT_AMBE_ONLY=1` (or `yes`, `true`) makes it only that without asking, also on a later run; `0` (or `no`, `false`) does not ask. It cannot be combined with `NODESPOT_HAT=1` or `NODESPOT_TAKEOVER=undo`.
+
+```sh
+curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_AMBE_ONLY=1 sh
+```
+
+On a ready-made SD card, sign in and click **This computer is only an AMBE server** on the setup page. Later the same is in **Settings, AMBE, Vocoders**, with **Use this computer as a node again** to undo it.
 
 ### First login
 
@@ -202,6 +212,8 @@ sudo systemctl mask asl-telemetry.timer asl-telemetry.service
 
 If firewalld is running, the package and the installer open the configured port for you: the firewalld service `nodespot` for 8080, a plain TCP port for any other port. If you edit `listen` by hand, open the new port yourself (`sudo firewall-cmd --permanent --add-port=<port>/tcp && sudo firewall-cmd --reload`); a package upgrade also opens the configured port. With another firewall (ufw, nftables, a router), allow the TCP port from your LAN yourself. **nodespot** also answers over HTTPS on port 8443 (`https_listen` in `nodespot.conf`; the firewalld service `nodespot` covers it) with a self-signed certificate; see the manual, "Secure page (HTTPS)". Do not expose the port to the internet without a reverse proxy that provides TLS.
 
+**AMBE server.** Other computers reach it on UDP 2460 and up (2460 and 2461 by default), with no login. Open the ports yourself: `sudo firewall-cmd --permanent --add-port=2460-2461/udp && sudo firewall-cmd --reload`.
+
 **Incoming AllStar links (optional).** With "Accept incoming connections" turned on in the ASL mode settings, other AllStar nodes can link to yours while ASL is active and idle. **nodespot** opens UDP 4569 in firewalld itself (service `nodespot-iax`) while it listens. On a home router, forward UDP 4569 (or the "Local IAX2 port" you set) to the device. Behind carrier-grade NAT (CGNAT, common on mobile and some fiber or satellite connections) no port forward is possible and incoming links cannot work; outgoing links still do.
 
 ## Digital modes
@@ -209,11 +221,11 @@ If firewalld is running, the package and the installer open the configured port 
 **nodespot** has its own built-in digital voice support, so a node can talk on digital networks. Supported modes:
 
 - **BrandMeister**, **TGIF** and **Beacon** (QSO One's Beacon rooms) (DMR), and **DMR - Other** for any other Homebrew master, including DMR+ (pick a master from the list or type its address).
-- **YSF** (System Fusion) reflectors, **P25** and **NXDN** talkgroups, and **M17** reflectors.
-- **D-Star** (experimental): REF, XRF, XLX and DCS reflectors. Calls are heard on an analog radio and in the browser, with nothing to install; talking works from the browser only and needs an AMBE-3000 chip. There is no D-Star hat mode yet.
+- **YSF** (System Fusion) reflectors (with a DG-ID, `12345#22`, for reflectors that have rooms), **P25** and **NXDN** talkgroups, and **M17** reflectors.
+- **D-Star** (experimental): REF, XRF, XLX and DCS reflectors. Calls are heard on an analog radio and in the browser, with nothing to install; talking works from the browser only, with no AMBE-3000 chip needed. There is no D-Star hat mode yet.
 - **Parrot**: a local test with no network and no account. You hear yourself back a second after you unkey, which proves the audio path.
 
-There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station, Callsign and ID**, then press **Edit modes** in the Dashboard's mode row, **Add mode**, pick the network you want and set it up (for BrandMeister, the master server and the hotspot security password). A mode that needs the software AMBE vocoder shows an **Install** button; the vocoder needs a 64-bit OS, and on a 32-bit board (armhf) the page says it is not supported.
+There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station, Callsign and ID**, then press **Edit modes** in the Dashboard's mode row, **Add mode**, pick the network you want and set it up (for BrandMeister, the master server and the hotspot security password). DMR, YSF and NXDN voice needs a vocoder: an AMBE-3000 stick, another computer's AMBE server, or the software one, which a mode offers with an **Install** button. The software vocoder needs a 64-bit OS; on a 32-bit board (armhf) the page says it is not supported.
 
 On the **Dashboard**, the tile for the active mode shows the target (a talkgroup, reflector or node), who is talking and a call timer, with one tile per timeslot on a duplex or split DMR hat. **Connect** opens the tuner: a tune entry, favorites, recent targets and all targets for the mode, and **Last heard** lists recent calls. The node resumes in the last mode after a restart. More in [docs/DV.md](docs/DV.md).
 
@@ -243,7 +255,7 @@ sudo apt remove nodespot     # keeps the account and favorites in /var/lib/nodes
 sudo apt purge nodespot      # also deletes them
 ```
 
-`apt purge` also deletes the config history left by earlier versions (`/var/lib/nodespot-config-history`) and **nodespot**'s digital modes state (`/var/lib/nodespot-dvstate`, `/var/lib/nodespot-dvstate-history`). Your Asterisk config stays.
+`apt purge` also deletes the config history left by earlier versions (`/var/lib/nodespot-config-history`), the AMBE server's settings and **nodespot**'s digital modes state (`/var/lib/nodespot-dvstate`, `/var/lib/nodespot-dvstate-history`). Your Asterisk config stays.
 
 ## Reporting bugs
 

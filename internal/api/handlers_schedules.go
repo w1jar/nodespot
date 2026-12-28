@@ -180,6 +180,9 @@ func (s *Server) parseSchedule(w http.ResponseWriter, r *http.Request) (schedule
 		writeErr(w, 400, "bad_request", strings.TrimPrefix(err.Error(), schedules.ErrInvalid.Error()+": "))
 		return x, false
 	}
+	if x.Mode == mode.YSF {
+		x.Target = mode.JoinDGID(mode.SplitDGID(x.Target)) // "12345#07" is "12345#7", as the link's target is
+	}
 	if x.Mode == mode.Beacon && x.Slot == 1 {
 		writeErr(w, 400, "beacon_slot", node.ErrBeaconSlot.Error())
 		return x, false

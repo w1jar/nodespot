@@ -194,7 +194,7 @@ export interface AutosetStatus {
 /** A mode running in the background (connected and tuned, not the active mode): its talker while a call is on it. */
 export interface BackgroundMode { mode: string; state: string; talker?: Talker; target?: Target; slots?: SlotStatus[] }
 
-/** The AMBE vocoder as the node runs it (experimental): the software one (kind empty) or a DVSI AMBE-3000 chip on a USB stick or an AMBEserver. */
+/** The AMBE vocoder as the node runs it: the software one (kind empty) or a DVSI AMBE-3000 chip on a USB stick or an AMBEserver. */
 export interface NodeVocoder {
   kind?: '' | 'usb' | 'server'; where?: string;
   /** From the chip after its reset (AMBE3000R) and its firmware version. */

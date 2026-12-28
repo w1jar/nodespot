@@ -430,3 +430,18 @@ func TestScheduleBeaconTS1Refused(t *testing.T) {
 		t.Errorf("TS1: %d, want 400", c)
 	}
 }
+
+// A YSF target's DG-ID is kept in the one form the link reports, so the end
+// of the schedule finds the link it made.
+func TestScheduleYSFDGID(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{schedules: true})
+	for in, want := range map[string]string{"12345#07": "12345#7", "12345#0": "12345", "12345": "12345"} {
+		var got schedules.Schedule
+		c := e.do("admin", "POST", "/api/schedules", schedBody(map[string]any{"mode": "ysf", "target": in}), &got)
+		if c != 201 || got.Target != want {
+			t.Errorf("%s: %d, target %q, want %q", in, c, got.Target, want)
+		}
+		e.do("admin", "DELETE", "/api/schedules/"+itoa(got.ID), nil, nil)
+	}
+}

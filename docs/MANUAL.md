@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.12
+For nodespot 1.9.0
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -27,6 +27,7 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
    - [Status display (OLED or Nextion)](#status-display-oled-or-nextion)
    - [Caller names](#caller-names)
 5. [The modes](#the-modes)
+   - [Vocoders](#vocoders)
 6. [Mode announcements](#mode-announcements)
 7. [Favorites and schedules](#favorites-and-schedules)
 8. [QSO log](#qso-log)
@@ -60,7 +61,7 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 
 Everything else (Imager, installing, first-run setup, favorites, schedules, backup, updates) is the same for both. The hat can also be set to YSF, NXDN or P25, for a radio of that kind. A D-Star hat mode is not available yet.
 
-> **32-bit boards.** The original Pi Zero W, the Pi 1 and the Pi 2 use the 32-bit operating system. **nodespot** works there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Radio, Interface**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
+> **32-bit boards.** The original Pi Zero W, the Pi 1 and the Pi 2 use the 32-bit operating system. **nodespot** works there as a hotspot and network node: the digital networks work, but the software vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Radio, Interface**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
 
 ## Installing nodespot
 
@@ -150,7 +151,7 @@ You type one line on the Pi, from your computer. SSH must be on.
    curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh
    ```
 
-   It adds the signed **nodespot** software source and installs **nodespot**. This takes a few minutes. On a Raspberry Pi it asks whether a radio hat is on the Pi's pins; answer yes for an MMDVM hat or a SHARI PiHat, and restart the Pi when the installer has finished.
+   It adds the signed **nodespot** software source and installs **nodespot**. This takes a few minutes. The first time, it asks what the computer is for: press Enter for a node, or type 2 for a computer that is [only an AMBE server](#a-computer-that-is-only-an-ambe-server). On a Raspberry Pi it asks whether a radio hat is on the Pi's pins; answer yes for an MMDVM hat or a SHARI PiHat, and restart the Pi when the installer has finished.
 
    If the installer says the system is still finishing its first start, wait a while and run it again. It will not change anything until the Pi is ready.
 
@@ -190,12 +191,14 @@ The next page is **Set up your station**. For a new station only the callsign is
 
 ![Set up your station](images/manual/setup-station.png)
 
+> **No radio on this computer, only vocoders for your other nodes?** Click **This computer is only an AMBE server** at the top of the page. See [A computer that is only an AMBE server](#a-computer-that-is-only-an-ambe-server).
+
 The **Dashboard** opens. It is where you operate the radio, laid out like a radio's front panel. On a new node its mode row is empty, so the first thing to do is press **+ Add mode** and pick the modes you use (see [Adding and removing modes](#adding-and-removing-modes)). From the top:
 
 - The **status line**: your callsign and small markers for the radio, **PTT** (red while the radio transmits), **COS** (green while it receives) and the **ID** countdown. A dot at its end means something needs a look: a schedule runs, schedules are paused, or the node is not running. With schedules, the line also has a small **Pause** switch and the next one ("Next Tue 07:00 · EchoLink N1CALL-L", or "Paused"; on a phone it wraps to a line of its own). With no schedules it says "No schedules" beside a blue **Add one** link. Press the rest of the line for the **station sheet**: each marker in words, the RX and TX levels, the schedule controls (pause or resume, Manage), the system status and the **Restart nodespot** and **Restart node** buttons.
-- Short notices when something needs a look: a mode error (with **Fix**), the audio tune hint, the hat hint, the vocoder install. Press **X** to hide one. It stays hidden, also after a reload in this browser, until it changes (a different error text, a mic level that goes from low to high).
+- Short notices when something needs a look: a mode error (with **Fix**), the audio tune hint, the hat hint, a missing vocoder. Press **X** to hide one. It stays hidden, also after a reload in this browser, until it changes (a different error text, a mic level that goes from low to high).
 - The **mode row** (also on a phone, where it is a grid of three columns): a button for each mode you added, with its status dot. A tap switches the radio to that mode and reconnects its last target (on a duplex hat each timeslot's own); a mode with no last target just starts. A mode you disconnected on purpose starts without reconnecting. The running mode does nothing; a mode that is not set up opens its settings popup. In Split the button asks which timeslot first, and running modes are marked "· TS1" or "· TS2". The last cell, the blue **✎ Edit modes** button, opens the **Modes** popup where you add, remove and re-order modes and open their settings (see [Adding and removing modes](#adding-and-removing-modes)). On a new node the row is empty and offers only **+ Add mode**.
-- The **radio tile**, the front panel of the radio. The tile shows the active mode, the one that uses the radio (other modes may run in the background, see [Background modes](#the-modes)), and links it to one target. Its top line is the mode, its status and, during a call, the call time, all in the status colour: "● ASL LINKED", "● ASL TX 00:17" (on a hat "TS2 · BrandMeister"). At its right are two small buttons: the gear **ASL settings** opens the mode's settings popup, and the power button **Stop ASL** stops the mode (no confirmation; modes in the background keep running, and the first of them in the row becomes the active mode). With no mode active the tile says "No mode active. Pick one in the row above." and has no **Connect** button. Below the top line, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the tile glows: red when your radio transmits a caller from the network, blue when you transmit yourself, from your radio or from the browser (the tile then shows your own callsign and, on an analog radio, where your transmission goes, for example "sending to TG 91"); on an analog radio it flashes amber when nothing is linked and your transmission goes nowhere (see [Where your transmissions go](#where-your-transmissions-go)); a caller's callsign, name and place (city, region and country) show in the tile (the callsign only; on DMR the line above shows the talkgroup that is playing, with "receiving" after its name), the caller's country flag follows the callsign, and hovering it shows the country (looked up in the radioid.net list or on hamdb.org), and only one call can be live at a time. Between calls it shows the last station heard on that mode in grey, so it does not look like a live call, with how long ago after the callsign ("· 7s ago"). Next to a callsign a small badge with a history icon and a number, for example **↺ 3**, tells how many QSOs you logged with that call; press it to list them (see [Logging a QSO](#logging-a-qso)). At the left of that call row is the **speaker button** that plays the tile's audio in your browser; see [Listen in the browser](#listen-in-the-browser). Next to it is the **microphone button** for [push-to-talk from the browser](#push-to-talk-from-the-browser) (shown once Push to talk is on in Settings, grey until it is set up). A blue edge means linked, amber connecting, red an error. On a computer the call row ends with **Log QSO** (on a phone, tap the callsign instead). At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border, which turns red while the node transmits a call on it; more favorites wrap onto further rows), with **Connect** at its end. On a phone the tile shows no favorites: **Connect** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
+- The **radio tile**, the front panel of the radio. The tile shows the active mode, the one that uses the radio (other modes may run in the background, see [Background modes](#the-modes)), and links it to one target. Its top line is the mode, its status and, during a call, the call time, all in the status colour: "● ASL LINKED", "● ASL TX 00:17" (on a hat "TS2 · BrandMeister"). At its right is a green **USB stick** while an AMBE chip codes the call (see [Vocoders](#vocoders)), and two small buttons: the gear **ASL settings** opens the mode's settings popup, and the power button **Stop ASL** stops the mode (no confirmation; modes in the background keep running, and the first of them in the row becomes the active mode). With no mode active the tile says "No mode active. Pick one in the row above." and has no **Connect** button. Below the top line, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the tile glows: red when your radio transmits a caller from the network, blue when you transmit yourself, from your radio or from the browser (the tile then shows your own callsign and, on an analog radio, where your transmission goes, for example "sending to TG 91"); on an analog radio it flashes amber when nothing is linked and your transmission goes nowhere (see [Where your transmissions go](#where-your-transmissions-go)); a caller's callsign, name and place (city, region and country) show in the tile (the callsign only; on DMR the line above shows the talkgroup that is playing, with "receiving" after its name), the caller's country flag follows the callsign, and hovering it shows the country (looked up in the radioid.net list or on hamdb.org), and only one call can be live at a time. Between calls it shows the last station heard on that mode in grey, so it does not look like a live call, with how long ago after the callsign ("· 7s ago"). Next to a callsign a small badge with a history icon and a number, for example **↺ 3**, tells how many QSOs you logged with that call; press it to list them (see [Logging a QSO](#logging-a-qso)). At the left of that call row is the **speaker button** that plays the tile's audio in your browser; see [Listen in the browser](#listen-in-the-browser). Next to it is the **microphone button** for [push-to-talk from the browser](#push-to-talk-from-the-browser) (shown once Push to talk is on in Settings, grey until it is set up). A blue edge means linked, amber connecting, red an error. On a computer the call row ends with **Log QSO** (on a phone, tap the callsign instead). At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border, which turns red while the node transmits a call on it; more favorites wrap onto further rows), with **Connect** at its end. On a phone the tile shows no favorites: **Connect** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
 - On an MMDVM hat in DMR mode there is one tile per timeslot, **TS1** and **TS2**, in Split and in Duplex while a DMR mode runs on both slots. A tile shows that slot's own target and call timer. In Split each slot can run its own mode; on a duplex hat one mode runs, with one target per timeslot, and **Stop** stops it for both tiles. Other modes on a duplex hat (YSF, NXDN, P25 and so on) get one tile.
 - **Pinned**: your pinned favorites of every mode, under the tiles. The one your radio is on now has a blue border, which turns red while the node transmits a call on it. The dot is green when the pin is linked, also by a mode in the background, and pulses red while the node transmits a call on it (a background mode's pin: while a call is heard on it). On a phone the buttons sit two to a row, on a computer as many as fit, and more pins wrap onto further rows (the row never scrolls sideways). Every pin has a dot like a favorite (see [Favorite dots](#asl-allstarlink)). One tap connects it; in Split a tap asks which timeslot, unless the mode already runs on one. With two or more pins, **Re-order** at the right of the Pinned line lets you put them in your own order, across modes: drag a pin by its handle (or focus the handle and press the arrow keys), then press **Done** to save, or **Cancel** to keep the old order. A newly pinned favorite goes to the end.
 - **Last heard**: a history of the stations heard, newest first: callsign, name and place (city, region and country; a US state spelled out), the target, the mode and how long ago. Past calls are listed one after another; it is not a list of live calls. A switch above the list chooses **Active mode** (the default: only the calls of the mode you are using; in Split, the modes on the two slots) or **All modes** (background modes too); the browser remembers the choice. The list shows the 25 latest calls; **Show more** under it adds 25 more, back to the last 200 the node keeps (the list starts empty after the node restarts). Press a callsign for the caller details. Next to it the past-QSO badge shows how many QSOs you logged with that call and opens them, and on a computer **Log QSO** starts a QSO (on a phone, the caller details have both). The **Search** box above the list finds rows by any field: callsign, name, place, target or mode. Type more than one word to narrow it down ("texas bm"); a DMR ID is found from its first 6 digits on.
@@ -221,12 +224,13 @@ The tuner on a phone (the same controls, in one column):
 
 The pages are **Dashboard**, **Map** (the [Now Calling map](#now-calling-map), which opens in a new tab), **Schedules**, **QSO log** and **Settings**. You set up the modes on the Dashboard, with **Edit modes** in the mode row (there are no separate pages for modes; old `#/connections?mode=…` links open the Dashboard with that mode's settings).
 
-**Settings** has five groups of pages, listed at the left:
+**Settings** has six groups of pages, listed at the left:
 
 | Group | Pages |
 | --- | --- |
 | **Station** | Callsign and ID, Caller lookup, Host lists |
 | **Radio** | Interface, Channel, Timing, Dial plan, Display |
+| **AMBE** | Vocoders |
 | **Sound** | Levels, Browser mic and PTT |
 | **Network** | Connection, WiFi, Web page |
 | **System** | Overview, Updates, Backup and restore, Services and logs, Diagnostics, Terminal, Account and about |
@@ -266,7 +270,7 @@ What you hear:
 
 A few things to know:
 
-- **One tile at a time.** If you press the speaker on another tile, listening moves there. On a duplex hat each timeslot has its own tile and its own decoder, so you can listen to **TS1** or **TS2**. Each timeslot is decoded by its own copy of the software vocoder, so you can listen to one slot while the other has a call, and a call on one slot never garbles the other.
+- **One tile at a time.** If you press the speaker on another tile, listening moves there. On a duplex hat each timeslot has its own tile, so you can listen to **TS1** or **TS2**. With a [vocoder for each timeslot](#a-vocoder-for-each-timeslot), as the software gives you, you can listen to one slot while the other has a call.
 - **Keys 1 and 2 turn Listen on and off.** On a duplex hat, **1** toggles Listen on the TS1 tile and **2** on the TS2 tile; with a single tile either key toggles it. A small **1** or **2** under the speaker icon reminds you while Listen is off (on a computer or other fine pointer only). The keys do nothing while you type in a field or a dialog is open, on key repeat, or together with Ctrl, Alt or Meta.
 - **Esc stops Listen, on any page.** It works like pressing the speaker of the tile you hear, so it also turns Auto Listen and Enable PTT off. When a dialog, a menu or an open list is showing, Esc closes that first; press it again to stop Listen. Esc does nothing to Listen while you type in a field or drag in Re-order.
 - **Listen keeps playing on other pages.** Go to Settings, Schedules or the QSO log and the audio goes on. The **Now calling** bar at the top of every page has the same speaker button at the left of each call, where the tiles have theirs (one per timeslot on a duplex hat), to turn Listen on or off from anywhere; on the Dashboard the tiles have their own buttons. Between calls the bar shows the last caller the same way, with how long ago ("57s ago") in place of the call time; press a call in the bar for the caller's details (nothing else in the bar is clickable). Signing out stops Listen.
@@ -283,9 +287,9 @@ A few things to know:
 
 #### The vocoder warning
 
-BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN calls can only be played when the [software AMBE vocoder](#the-software-ambe-vocoder) is installed. Without it, the speaker shows a small yellow **warning triangle**. Press it for a note, "Digital voice can't be played without the vocoder", with an **Install the vocoder** button. Press the button and wait for the install to finish, as described in [The software AMBE vocoder](#the-software-ambe-vocoder). On a 32-bit system, where the vocoder cannot be installed, the warning has no install button. On an analog radio, ASL, EchoLink, P25, M17 and D-Star play without it.
+BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN calls can only be played with a [vocoder](#vocoders). Without one, the speaker shows a small yellow **warning triangle**. Press it for a note, "Digital voice can't be played without the vocoder", with an **Install** button and a link to the **Vocoders** page. Press the button and wait for the install to finish. On a 32-bit system, where the software vocoder cannot be installed, the warning has no install button. On an analog radio, ASL, EchoLink, P25, M17 and D-Star play without it.
 
-![The vocoder warning on a hat tile, with its Install the vocoder button](images/manual/listen-vocoder-missing.png)
+![The vocoder warning on a hat tile, with its Install button](images/manual/listen-vocoder-missing.png)
 
 If you hear nothing: check that the browser tab is not muted and the volume is up, that the tile shows a call or the radio receives a signal, and that the speaker is blue (listening). A browser may need one click on the page before it plays sound; the speaker button counts as that click.
 
@@ -316,7 +320,7 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 
 You can talk to the network from the Dashboard, or from the [Now Calling map](#now-calling-map), with the microphone of your computer or phone. Every radio tile has a **microphone button** next to the speaker button. It sends your voice to the mode the tile is linked to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign.
 
-**It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air. The one exception is **nodespot**'s own **Parrot** mode: it records what you say from the browser and plays it back after its playback delay, on the radio and in Listen, so you can test the whole chain without a network. On an MMDVM hat in DMR mode this needs the [software AMBE vocoder](#the-software-ambe-vocoder).
+**It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air. The one exception is **nodespot**'s own **Parrot** mode: it records what you say from the browser and plays it back after its playback delay, on the radio and in Listen, so you can test the whole chain without a network. On an MMDVM hat in DMR mode this needs a [vocoder](#vocoders).
 
 #### Turn it on
 
@@ -357,7 +361,7 @@ While you talk the button turns red and pulses, with a small level meter that sh
 - **Grey, crossed out:** not available. The note says why (the page is not secure, Listen is off, the microphone is blocked).
 - **Dimmed, "Busy":** someone else is talking on that tile (a caller from the network, or a station on your radio), or the radio is receiving, or a test tone or a tuning test is running, or the Parrot is recording a radio call or playing back. Wait until they finish and try again. The tile shows who it is.
 - **Red:** you are sending.
-- **"Not sent":** the node refused. The note says why, for example that no mode is linked on the tile, that the software vocoder is missing on a DMR, YSF or NXDN mode (see [The software AMBE vocoder](#the-software-ambe-vocoder)), or that talking on [D-Star](#d-star) needs an AMBE-3000 chip.
+- **"Not sent":** the node refused. The note says why, for example that no mode is linked on the tile, or that a DMR, YSF or NXDN mode has no [vocoder](#vocoders).
 - **"Time limit reached":** the transmit timeout ended your transmission (3 minutes unless you changed it in the Advanced settings). Let go and press again.
 
 #### Safety rules
@@ -493,7 +497,7 @@ While the test runs, the Dashboard shows that a guided test is running, with a C
 
 On an analog radio, the Listen step plays one sample for each kind of network, and nothing you say is passed on to a network while the test runs.
 
-On an MMDVM hat with a DMR radio, the test has the same steps: Set volume, Listen, Talk, Results and Summary. The node sends the sample to your radio as a DMR call, through the software vocoder, so it needs the software vocoder, a hat that transmits (the callsign, DMR ID and frequencies set, **RF power** above 0, and no restore hold), the station's DMR ID, a quiet slot and the leveler on; if one is missing, the card says which. While the sample plays, network calls on that slot are held back. Listen sets the leveler's **Target loudness** and the **Radio volume**. Too quiet raises the target loudness, up to -30 dBov. Too loud lowers the target loudness back to -38 dBov (the default), then lowers the Radio volume. When the node cannot go any further, the card asks you to turn your radio's own volume up or down a little.
+On an MMDVM hat with a DMR radio, the test has the same steps: Set volume, Listen, Talk, Results and Summary. The node sends the sample to your radio as a DMR call, through the vocoder, so it needs a [vocoder](#vocoders), a hat that transmits (the callsign, DMR ID and frequencies set, **RF power** above 0, and no restore hold), the station's DMR ID, a quiet slot and the leveler on; if one is missing, the card says which. While the sample plays, network calls on that slot are held back. Listen sets the leveler's **Target loudness** and the **Radio volume**. Too quiet raises the target loudness, up to -30 dBov. Too loud lowers the target loudness back to -38 dBov (the default), then lowers the Radio volume. When the node cannot go any further, the card asks you to turn your radio's own volume up or down a little.
 
 ![Guided test on an MMDVM hat in DMR mode, Listen](images/manual/audio-hat-test-listen.png)
 
@@ -535,14 +539,14 @@ If Auto-set says you are **still too loud at the lowest receive level**, the rad
 
 ![Audio tuning, transmit](images/manual/audio-tuning-transmit.png)
 
-**With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your own radio for BrandMeister, TGIF, Beacon, DMR+, YSF or NXDN. The Levels page has no sound chip card then. It has the guided test at the top (above), and the **Radio level check** under **Last transmission**. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise your radio's mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. The check needs the software AMBE vocoder. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check judges your own transmissions against its own fixed **Check target**, -38 dBov, which does not follow the Target loudness below.
+**With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your own radio for BrandMeister, TGIF, Beacon, DMR+, YSF or NXDN. The Levels page has no sound chip card then. It has the guided test at the top (above), and the **Radio level check** under **Last transmission**. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise your radio's mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. The check needs a [vocoder](#vocoders). When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check judges your own transmissions against its own fixed **Check target**, -38 dBov, which does not follow the Target loudness below.
 
-**Leveling the network calls you hear.** With **Level incoming network calls** on, the node evens out the BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN stations it sends to your radio (ASL, EchoLink, P25 and M17 are leveled by the audio settings before they reach the hat). With the hat in P25 mode it evens out the P25 calls instead. The leveler needs the software vocoder, except in P25 mode; without it the switch is grayed out with "Needs the software vocoder." and calls go to your radio as they came. The leveler cuts a loud station by up to 24 dB and raises a quiet one by at most 6 dB, and it skips your own calls, parrots and the echo talkgroup. If the vocoder fails during a call, that call is sent as it came, not leveled, and the card says "Leveler: the vocoder failed, the last call was not leveled" until a later call is leveled or 10 minutes pass.
+**Leveling the network calls you hear.** With **Level incoming network calls** on, the node evens out the BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN stations it sends to your radio (ASL, EchoLink, P25 and M17 are leveled by the audio settings before they reach the hat). With the hat in P25 mode it evens out the P25 calls instead. The leveler needs a [vocoder](#vocoders), except in P25 mode; without one the switch is grayed out with "Needs a vocoder." and calls go to your radio as they came. The leveler cuts a loud station by up to 24 dB and raises a quiet one by at most 6 dB, and it skips your own calls, parrots and the echo talkgroup. If the vocoder fails during a call, that call is sent as it came, not leveled, and the card says "Leveler: the vocoder failed, the last call was not leveled" until a later call is leveled or 10 minutes pass.
 
 ![Audio, network on your radio, with the hat leveler](images/manual/audio-hat-leveler.png)
 
-- **Target loudness** (from -44 to -30 dBov, -38 by default) is how loud the leveler makes each call. Louder makes your radio louder, but loud stations get limited harder. It is grayed out while the leveler is off or the software vocoder is missing, and a change applies from the next call.
-- **Play sample** sends the guided test's sample to your radio as a DMR call, at the target loudness and Radio volume you have now, so you can hear the effect. It is grayed out, with the reason shown, when the software vocoder is missing, transmit is not allowed, or the slot is busy.
+- **Target loudness** (from -44 to -30 dBov, -38 by default) is how loud the leveler makes each call. Louder makes your radio louder, but loud stations get limited harder. It is grayed out while the leveler is off or the vocoder is missing, and a change applies from the next call.
+- **Play sample** sends the guided test's sample to your radio as a DMR call, at the target loudness and Radio volume you have now, so you can hear the effect. It is grayed out, with the reason shown, when the vocoder is missing, transmit is not allowed, or the slot is busy.
 - **Remember each station's level** (the station memory) remembers how loud each station is, not the correction it used, so a new target applies to every remembered station at once. A station the node has not heard before is held until about a second of its speech has been decoded, so its first words already play at the right level; the call then plays that much later, at its normal pace. A station the node knows starts at once at its remembered level. A change in the middle of a call is eased in, and a sudden loud word is cut at once.
 - **Radio volume (all modes)**, at the top of **Network on your radio**, is the one knob: set your radio's own volume to about half, then set this once so it sounds right. It works with the hat in DMR or P25 mode, not in YSF or NXDN mode. The row of ASL, EchoLink, P25 and M17 below it is only a small adjustment, 0 by default, which sounds even with DMR and YSF. **Level details** in **Advanced** shows what the leveler aims at.
 
@@ -688,8 +692,6 @@ In Split:
 - A schedule has a **Timeslot**. Schedules saved before Split use TS2. A manual connect or disconnect does what **Manual action** says in Schedules, as in Duplex: pausing is global, and **Cancel** cancels only the windows of its own timeslot.
 - A dial plan mode code changes only the timeslot you dialed it on. If that mode is already running on the other timeslot, it moves to the one you dialed and the other goes idle.
 
-No screenshots were added for this section yet.
-
 #### Timeslot, color code and frequencies
 
 - **Receive frequency** and **Transmit frequency (MHz):** the channel of your hotspot. A simplex hat uses the same frequency for both. **nodespot** refuses frequencies outside the allowed bands. Set the receive frequency first; with it empty the node does not listen.
@@ -723,7 +725,7 @@ With a YSF, NXDN or P25 radio, set **Hat mode** to its kind. These hat modes run
 | M17 | needs the vocoder | needs the vocoder | yes |
 | ASL, EchoLink | needs the vocoder | needs the vocoder | yes |
 
-"The vocoder" is the [software AMBE vocoder](#the-software-ambe-vocoder). Where the two voice formats differ, the voice is converted and loses some quality. DMR networks were tried on the air with the hat in YSF mode; with the hat in NXDN or P25 mode the other modes were not.
+See [Vocoders](#vocoders). Where the two voice formats differ, the voice is converted and loses some quality. DMR networks were tried on the air with the hat in YSF mode; with the hat in NXDN or P25 mode the other modes were not.
 
 **Dialing from the radio.** An NXDN or P25 radio links a target with a group call to its number, as a DMR radio does (see [The DMR dial plan](#the-dmr-dial-plan)); a group call to the unlink talkgroup (4000) unlinks. It cannot switch modes: use the web app or a schedule. NXDN and P25 talkgroups end at 65535; a call on a larger one arrives on the talk-through talkgroup (7), and you answer on that. An NXDN radio's calls on a DMR network go out on the talkgroup you dialed, and link nothing.
 
@@ -733,7 +735,7 @@ With a YSF, NXDN or P25 radio, set **Hat mode** to its kind. These hat modes run
 - `04000`, or **Disconnect** on the radio, unlinks;
 - any other number links that reflector, talkgroup or node in the active mode.
 
-The radio's room list has the favorites of the active mode first, then the modes, then the mode's own list. A favorite with a number over 99999 gets a room number from 80000 up, shown in the list. The settings are in the **Wires-X dial plan** card on **Settings, Radio, Dial plan**, which is there in YSF mode in place of the DMR dial plan.
+The radio's room list has the favorites of the active mode first, then the modes, then the mode's own list. A favorite with a number over 99999 gets a room number from 80000 up, shown in the list, and so does a favorite with a [DG-ID](#ysf). The settings are in the **Wires-X dial plan** card on **Settings, Radio, Dial plan**, which is there in YSF mode in place of the DMR dial plan.
 
 ![The Wires-X dial plan card with the hat in YSF mode](images/manual/wiresx-card.png)
 
@@ -779,9 +781,9 @@ You see them in four places:
 
 A high BER from a handheld near the hat usually means the **DMR receive offset** is off: run the receive tuner. Network calls have no BER: the hat only measures what it receives on the air.
 
-#### The software AMBE vocoder on a hat
+#### The vocoder on a hat
 
-DMR carries voice in a format called AMBE. When the hat is on DMR and you use BrandMeister, TGIF or DMR+, the voice goes straight through and needs no vocoder. A mode that carries ordinary audio needs the **software AMBE vocoder** to turn the radio's AMBE into audio and back: **ASL**, **EchoLink**, **P25** and **M17**. With the vocoder you can reach these from a DMR radio. Install it as described in [The software AMBE vocoder](#the-software-ambe-vocoder). Until you do, those modes show **Needs vocoder** on the **Connections** page and in the tuner and no voice passes. For the other hat modes see the table in [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
+DMR carries voice in a format called AMBE. When the hat is on DMR and you use BrandMeister, TGIF or DMR+, the voice goes straight through and needs no vocoder. A mode that carries ordinary audio needs a [vocoder](#vocoders) to turn the radio's AMBE into audio and back: **ASL**, **EchoLink**, **P25** and **M17**. Until the node has one, no voice passes between your radio and those modes; their settings say **Needs a vocoder** and have the button that installs it. For the other hat modes see the table in [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
 
 #### The DMR dial plan
 
@@ -898,7 +900,7 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
 
 **DMR+ connections.** DMR+ is a list of connections you name yourself. On the Dashboard press **Edit modes** in the mode row, then **+ Add mode** and one of the three connection entries: **DMR+ connection** (start from *DMR+ IPSC2* or *Custom* and fill in the master), **FreeSTAR connection** or **IPSC3 connection** (pick the server, see [IPSC3 servers](#dmr-brandmeister-tgif-and-dmr-other-master)), and give it a name (for example "Home DMR+"; left empty, the preset's name is used). Each connection is its own mode with its own password, options, static talkgroups and favorites, and appears on the Dashboard, in mode switching and in the dial plan (the first keeps 9003, new ones get 9011 and up). For FreeSTAR (FreeDMR / SystemX **Options format**), static talkgroups work through the Talkgroups list or `TS1=`/`TS2=` in the options; FreeSTAR Selfcare passwords (`PASS=`) are not supported. Open a connection's settings to **Rename** it. Removing a connection from the row (X, then **Remove and clear settings**) deletes it with its favorites and disables its schedules; plain **Remove** only takes it off the row. BrandMeister, TGIF and Beacon stay single modes.
 
-The Dashboard's **mode row** has a button for each mode you added; the running one is highlighted, a mode in the background has a green dot, and a mode's dot pulses red while it transmits (a background mode's during a call). A mode that is on and connected but has nothing to listen to (no target tuned and no static talkgroups) has a pale green dot. A tap on a button switches to that mode. A mode marked **Set up** still needs its settings (a tap opens them). A mode marked **Needs vocoder** needs the software AMBE vocoder (see below). **Now calling** shows only the callers of the active mode (calls heard on a background mode are in **Last heard**). On an MMDVM hat, **Now calling** and **Last heard** show the callsign of your radio, marked "via RF", when you talk. The last cell, the blue **✎ Edit modes** button, opens the Modes popup.
+The Dashboard's **mode row** has a button for each mode you added; the running one is highlighted, a mode in the background has a green dot, and a mode's dot pulses red while it transmits (a background mode's during a call). A mode that is on and connected but has nothing to listen to (no target tuned and no static talkgroups) has a pale green dot. A tap on a button switches to that mode. A mode marked **Set up** still needs its settings (a tap opens them). A mode marked **Needs vocoder** needs a [vocoder](#vocoders). **Now calling** shows only the callers of the active mode (calls heard on a background mode are in **Last heard**). On an MMDVM hat, **Now calling** and **Last heard** show the callsign of your radio, marked "via RF", when you talk. The last cell, the blue **✎ Edit modes** button, opens the Modes popup.
 
 #### Adding and removing modes
 
@@ -942,56 +944,73 @@ For every mode the steps are the same:
 
 The node remembers the last target of each mode. After a restart it reconnects there, unless you disconnected on purpose. **Reconnect** connects to the last target again.
 
-### The software AMBE vocoder
+### Vocoders
 
-BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN carry voice in a format that needs the **software AMBE vocoder**. It is not installed at first. It needs the 64-bit system and an internet connection.
+BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN carry voice in a format called AMBE. A **vocoder** turns it into sound and back. On an analog radio these modes need one to be heard and to talk. On an MMDVM hat the radio's own mode does not, but **Listen** in the browser, the leveler and the bridges between modes do (see [The vocoder on a hat](#the-vocoder-on-a-hat)). P25, M17 and D-Star are built in and need nothing; an AMBE chip, if you use one, also does D-Star.
 
-1. Open one of those modes and its settings. A yellow box says **Needs the software AMBE vocoder**.
-2. Press **Install**. A banner shows the progress. It can take a few minutes.
-3. When it finishes, all of those modes lose their **Needs vocoder** tag.
+Choose the vocoder on **Settings, AMBE, Vocoders**, then press **Save**:
 
-While the active mode needs the vocoder and it is not running, the Dashboard says so, for example "No voice on BrandMeister: the AMBE vocoder is not installed." Press **Install** there; it does the same. If you close the notice with **X**, the speaker button keeps its [warning](#the-vocoder-warning). With an analog radio (a SHARI, for example) the node still transmits when a call comes in, but you hear no voice. With a DMR radio on an MMDVM hat the notice comes for the modes that reach the radio through the vocoder: "No voice between your radio and ASL", and the same for EchoLink, P25 and M17.
+- **Software** runs on this computer. It needs the 64-bit system.
+- **USB stick**: a stick with a DVSI AMBE-3000 chip, such as a ThumbDV, a DV3000U or a DVstick, plugged into this computer.
+- **AMBE server**: the stick or software of another **nodespot** on your network, or any other AMBE server.
+- **None**: the node never suggests a vocoder. What needs one stays silent.
+
+![Settings, AMBE, Vocoders, with two sticks plugged in](images/manual/vocoders.png)
+
+#### The software vocoder
+
+It is not installed at first. The page has an **Install** button, and so has every place that needs a vocoder: the mode's settings, the Dashboard and the speaker button. The install needs an internet connection and can take a few minutes. You do it once.
+
+While the active mode has no vocoder, the Dashboard says so, for example "No voice on BrandMeister: the AMBE vocoder is not installed." Press **Install** there. If you close the notice with **X**, the speaker button keeps its [warning](#the-vocoder-warning). With an analog radio (a SHARI, for example) the node still transmits when a call comes in, but you hear no voice. With a DMR radio on an MMDVM hat the notice comes for the modes that reach the radio through the vocoder: "No voice between your radio and ASL", and the same for EchoLink, P25 and M17.
 
 ![The Dashboard says that BrandMeister has no voice without the vocoder](images/manual/vocoder-missing.png)
 
-You only do this once. (You can also install it during the install by running the installer with `NODESPOT_VOCODER=1`: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh`.) On an analog radio, P25 and M17 do not need it. D-Star never uses it: received calls are decoded by **nodespot** itself. On an MMDVM hat, a DMR radio needs it for ASL, EchoLink, P25 and M17; see [MMDVM hat](#mmdvm-hat).
+You can also install it together with **nodespot**: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh`.
 
-**Never suggest installing a vocoder.** If you do not want the software vocoder, set `noVocoder` to `true` in `station.advanced` of the node's configuration (see [An AMBE-3000 chip](#an-ambe-3000-chip-experimental) for how): the install prompts go away. It only hides the prompts. Everything that needs a vocoder (**Listen** in the browser to a DMR, YSF or NXDN call, the hat leveler and the bridges between modes) still does not work without one.
+#### A USB stick
 
-### An AMBE-3000 chip (experimental)
+Plug the stick in and open the Vocoders page: the stick is in the list. Choose it and press **Save**. **nodespot** finds the stick's speed by itself. The page shows **Ready**, **In use**, or what is wrong. A stick that you unplug and plug back in works again without a restart.
 
-Instead of the software vocoder you can use a DVSI AMBE-3000 chip. It is experimental and has been tested only against an emulator, not yet with a real chip. The chip replaces the software vocoder for everything that used it: the DMR, YSF and NXDN modes, **Listen** and push-to-talk in the browser, and the bridges between modes. You can use either of these:
+A stick on a serial port that does not look like one is under **Advanced**, **Stick on another serial port**. The ports your radio uses are not offered.
 
-- **AMBE USB stick**: a stick such as the ThumbDV or the DV3000U, plugged into the Pi.
-- **AMBEserver**: an AMBEserver program on another computer on your network.
+While a chip codes a call, the mode's tile on the Dashboard shows a green USB stick at its top right, also when the stick is on another computer.
 
-The settings page for the chip is hidden for now. Set it up in the node's configuration file, `/etc/nodespot/node.json`, in the `advanced` part of `station`. Save a backup first (see [Backup and restore](#backup-and-restore)), and keep the other values that are there.
+![The green USB stick on the tile: a chip codes this D-Star call](images/manual/tile-stick.png)
 
-For a stick:
+#### An AMBE server on another computer
 
-```json
-"advanced": { "vocoder": "usb", "ambeDevice": "/dev/ttyUSB0", "ambeBaud": 460800 }
-```
+One stick can serve all the nodes in the house, for one call at a time.
 
-For an AMBEserver:
+1. On the computer with the stick, open **Settings, AMBE, Vocoders**. The line **Other nodes can use this one as their AMBE server** shows the address to use, for example `hotspot.local:2461`. It is one that this node does not use itself, if there is one. To leave a node's only stick to the others, choose something else for the node, such as **Software**, and add the stick under **Advanced**.
+2. On the other node, choose **AMBE server**, enter that address and press **Save**. The page says **Connected** and the name of the chip.
 
-```json
-"advanced": { "vocoder": "server", "ambeServer": "192.0.2.10:2460" }
-```
+An address without a port means port 2460. An AMBE server of another kind works too.
 
-`ambeBaud` is 460800 when you leave it out, right for a ThumbDV. If the stick does not answer, try 230400; 921600 also works. The AMBEserver port is 2460 when you leave it out. Leave out `vocoder` to go back to the software vocoder. Then restart the node:
+A vocoder works for one node at a time. When that node has been quiet for 10 seconds, another one can have it; the time is under **Advanced**.
 
-```sh
-sudo systemctl restart nodespot-node
-```
+Use a network cable if you can. Every 20 milliseconds of voice goes to the server and back. On weak Wi-Fi some of it comes too late, and you hear short dropouts.
 
-The node's log says "AMBE vocoder" and whether the chip is ready.
+#### A vocoder for each timeslot
 
-A chip that stops answering is tried again by itself, so a stick that you plug back in works again without a restart. A transmission does not start on voice the chip did not answer in time, and a transmission in progress ends if the chip goes down.
+A vocoder works for one call at a time. In **Split** timeslots and on a duplex hat two calls can run at once, so the page asks what timeslot 2 uses: a second software vocoder, another stick, another channel of the same stick, another port of the AMBE server, or the same one. The software gives each timeslot its own without asking. A **DVstick 33** has three channels, each with a UDP port of its own.
 
-**One channel.** The chip can work for only one conversation at a time. With a single timeslot (Simplex) this makes no difference. In **Split** timeslots, or on a duplex hat, the chip follows the conversation: the timeslot that uses it first keeps it until 15 minutes after its last use, and the other timeslot has no vocoder meanwhile. The Dashboard then shows **Vocoder is pinned to TS2** (or TS1) with a **Release** button; press it to give the chip to the other timeslot at once. Push-to-talk in the browser on a timeslot's tile counts as that timeslot's conversation, and is refused while the chip is pinned to the other timeslot.
+![The Vocoders page on a duplex hat: timeslot 2 uses the second stick](images/manual/vocoders-timeslots.png)
 
-**D-Star.** The chip also codes D-Star voice, which is the only way to talk on D-Star, and it switches between DMR and D-Star by itself as needed. See [D-Star](#d-star).
+If both timeslots use **The same one**, it stays with the timeslot that used it first until 15 minutes after the last call. The other timeslot has no vocoder meanwhile. The Dashboard then says **Vocoder is pinned to TS2** (or TS1); press **Release** to free it at once. Push-to-talk in the browser counts as a call of its tile's timeslot.
+
+#### A computer that is only an AMBE server
+
+A computer without a radio can offer its vocoders to your nodes and do nothing else. There are three ways to set it up:
+
+- **With the installer:** type 2 when it asks what the computer is for. To do it without the question, also on a computer that already has **nodespot**: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_AMBE_ONLY=1 sh`.
+- **With the ready-made SD card:** sign in, and on **Set up your station** click **This computer is only an AMBE server**.
+- **On a node:** open **Settings, AMBE, Vocoders** and click **Use this computer only as an AMBE server** at the end of the page.
+
+The radio and all modes are then off, and the web page shows only the AMBE server, the network and the system settings. The sticks that are plugged in at that moment are turned on. Tick what the computer should offer; each one shows the address to enter on your nodes. With no stick, tick **Software** and press **Install**.
+
+![A computer that is only an AMBE server, with two sticks](images/manual/vocoders-server-only.png)
+
+**Use this computer as a node again**, at the end of the page, brings the radio and the modes back.
 
 ### ASL (AllStarLink)
 
@@ -1019,7 +1038,7 @@ You need an AllStarLink account with a node number and a node password.
 
 Hover over a dot to read its state ("Not connected", "Connected", "Call in progress"). The node does not link to your other favorites to find out whether they are keyed: such a link would stream that node's audio all day, and its owner would pay for audio nobody hears.
 
-> **On an MMDVM hat.** A DMR radio reaches ASL through the software AMBE vocoder, so ASL shows **Needs vocoder** (in its settings) until you install it. You can also link a node from the radio by making a group call to the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
+> **On an MMDVM hat.** A DMR radio reaches ASL through a [vocoder](#vocoders), so the settings of ASL say **Needs a vocoder** until the node has one. You can also link a node from the radio by making a group call to the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
 
 ![The tuner for ASL](images/manual/mode-asl.png)
 
@@ -1035,7 +1054,7 @@ A radio node needs its own EchoLink registration. It logs in as your callsign fo
 6. Press **Save** (the button then reads **Close**), then tap **EchoLink** in the mode row. **nodespot** logs in to EchoLink.
 7. Search for a callsign or node number in the input row and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
 
-> **On an MMDVM hat.** EchoLink works the same way as ASL: through the software AMBE vocoder ("Radio: DMR, via vocoder"). From the radio, make a group call to the node number to link it.
+> **On an MMDVM hat.** EchoLink works the same way as ASL: through a [vocoder](#vocoders) ("Radio: DMR, via vocoder"). From the radio, make a group call to the node number to link it.
 
 If the EchoLink directory refuses the login, the mode shows a message such as "EchoLink refused the login for N0CALL-L" with the callsign it used, and what to check: that the callsign is validated at echolink.org and that the password belongs to that callsign.
 
@@ -1045,7 +1064,7 @@ If the EchoLink directory refuses the login, the mode shows a message such as "E
 
 **Favorite dots.** The dots of the favorites work as for ASL (see [Favorite dots](#asl-allstarlink)): grey when not connected, green when connected, pulsing red while a call comes through your node. For a talkgroup, connected means the talkgroup the node is tuned to or, while the mode runs, one of the statics of the timeslot, so a static is green even when nothing is tuned. A static turns red only for a call to that talkgroup.
 
-You need a DMR ID (your station settings have the field) and, for BrandMeister and TGIF, the **hotspot security password** from your account on that network. Install the software AMBE vocoder first.
+You need a DMR ID (your station settings have the field) and, for BrandMeister and TGIF, the **hotspot security password** from your account on that network. Install a [vocoder](#vocoders) first.
 
 **BrandMeister**
 
@@ -1130,10 +1149,12 @@ Dial code: 9010 (see [The DMR dial plan](#the-dmr-dial-plan)). The node says "Be
 
 ### YSF
 
-1. Open the settings of **YSF** (Dashboard, **Edit modes** in the mode row, its gear). Check **Callsign** (empty means the station callsign) and press **Save**. Install the software AMBE vocoder if asked.
+1. Open the settings of **YSF** (Dashboard, **Edit modes** in the mode row, its gear). Check **Callsign** (empty means the station callsign) and press **Save**. Install the [vocoder](#vocoders) if asked.
 2. In the input row, search by name or number and press **Connect**.
 
 ![YSF](images/manual/mode-ysf.png)
+
+**DG-ID.** Some reflectors have several rooms, each with a number from 1 to 99, the **DG-ID**. Type the number in the **DG-ID** box next to the reflector; leave the box empty for any other reflector. The Dashboard shows the room after a `#`, for example `12345#22`, and you can type it that way too. Favorites, pins and schedules keep it; the favorite's window has the same box. A Fusion radio on a hat set to YSF can choose the room itself: a DG-ID set on the radio goes in place of the one you typed. Which rooms there are, the reflector's own web page says.
 
 > **On an MMDVM hat.** From a DMR radio, YSF uses the same voice data as DMR, so it works through the hat. Dial the YSF code (9004), then reach a reflector with a group call to its number. A YSF radio on a hat set to YSF links with [Wires-X](#ysf-nxdn-and-p25-radios).
 
@@ -1152,7 +1173,7 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 
 ### NXDN
 
-1. Open the settings of **NXDN** (Dashboard, **Edit modes** in the mode row, its gear). Check **Callsign** and **NXDN ID** and press **Save**. Install the software AMBE vocoder if asked.
+1. Open the settings of **NXDN** (Dashboard, **Edit modes** in the mode row, its gear). Check **Callsign** and **NXDN ID** and press **Save**. Install the [vocoder](#vocoders) if asked.
 2. In the input row, search for a talkgroup and press **Connect**.
 
 > **On an MMDVM hat.** NXDN works from a DMR radio in the same way as YSF. An NXDN radio needs a hat set to NXDN (see [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios)).
@@ -1170,7 +1191,7 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 
 ### D-Star
 
-D-Star is experimental. It links your node to a D-Star reflector: **REF** (DPlus), **XRF** and **XLX** (DExtra) and **DCS**. You hear the reflector's calls with nothing to install; talking needs an AMBE-3000 chip.
+D-Star is experimental. It links your node to a D-Star reflector: **REF** (DPlus), **XRF** and **XLX** (DExtra) and **DCS**. You hear the reflector's calls and talk from the browser with nothing to install.
 
 1. Add **D-Star** to the mode row (**Edit modes**, **+ Add mode**); its settings open. Check **Callsign** and press **Save**.
 2. Press **Connect** on the tile. Type a reflector, such as `REF001` or `XRF757`, or part of a name or country, and pick it from the list. Choose the module next to the box and press **Connect**. You can also type both at once, such as `REF001 C`.
@@ -1189,17 +1210,17 @@ The list holds the DExtra, DCS and DPlus (REF) reflectors. Those that are in the
 | an MMDVM hat | are heard with **Listen** in the browser only, never on the hat |
 | no radio | are heard with **Listen** in the browser |
 
-**nodespot** decodes the calls itself, or with an [AMBE-3000 chip](#an-ambe-3000-chip-experimental) if you have set one. Quiet and loud callers are brought to about the same level. Only the calls of the module you linked to are played. During a call the tile says **TX** when it goes out on an analog radio, and **Call** when it is heard in the browser only. A letter or suffix after a callsign (`N0CALL C`, `N0CALL/H`) is left out.
+**nodespot** decodes the calls itself, or with an AMBE chip if you chose a stick or an AMBE server (see [Vocoders](#vocoders)). While the chip cannot be reached, **nodespot** decodes them itself. Quiet and loud callers are brought to about the same level. Only the calls of the module you linked to are played. During a call the tile says **TX** when it goes out on an analog radio, and **Call** when it is heard in the browser only. A letter or suffix after a callsign (`N0CALL C`, `N0CALL/H`) is left out.
 
 ![A D-Star call on an analog radio: the tile says TX](images/manual/dstar-tile.png)
 
-**Talking.** Only push-to-talk from the browser can talk on D-Star, and only with an AMBE-3000 chip. Without one the button says "Talking on D-Star needs an AMBE-3000 chip" and nothing is sent. It is also refused while the link is not up and while the chip is pinned to the other timeslot. A call goes only to the reflector module you keyed up on: if you retune, unlink or lose the link during the call, it ends.
+**Talking.** Only [push-to-talk from the browser](#push-to-talk-from-the-browser) can talk on D-Star. It needs no AMBE chip. It is refused while the link is not up. A call goes only to the reflector module you keyed up on: if you retune, unlink or lose the link during the call, it ends.
 
-**What an analog radio or a hat sends never goes to a D-Star reflector**, with or without a chip. A D-Star radio cannot be used yet, because the hat has no D-Star mode.
+**What an analog radio or a hat sends never goes to a D-Star reflector**. A D-Star radio cannot be used yet, because the hat has no D-Star mode.
 
 **REF reflectors.** The node logs in to the reflector by itself; you need no separate login program. The reflector's answer decides what you can do:
 
-- A normal login gives read and write access: you hear the reflector's calls and, with a chip, can talk to it.
+- A normal login gives read and write access: you hear the reflector's calls and can talk to it.
 - If the reflector lets the node in to listen only, you hear its calls but cannot send. The Dashboard tile says **listen only** under the reflector, and its row in the **Connect D-Star** window has a **Listen only** badge. Push-to-talk says "The reflector lets this node listen only" and nothing goes out.
 - If the reflector refuses the login (busy, failed), the node stays unlinked and shows the reason.
 
@@ -1404,7 +1425,7 @@ Do not run the old node and the new one at the same time. Both would log in to t
 
 The QSO log is **merged**, not replaced: the QSOs already on the node stay (including the ones you logged after the backup was made), a QSO that is already there is not added twice, and a QSO you deleted after the backup comes back. A QSO that was in progress in the backup is only taken when none is in progress on the node. Backups made before version 1.4.8 are merged the same way.
 
-A backup does not hold the [software AMBE vocoder](#the-software-ambe-vocoder). If the restored modes need it and this node does not have it, the page names them when the restore is done: press **Install**.
+A backup does not hold the [software vocoder](#the-software-vocoder). If the restored modes need it and this node does not have it, the page names them when the restore is done: press **Install**.
 
 A restore does not change who can sign in: you stay signed in, with the same password as before. A mode whose password was not in the backup keeps its other settings and shows **Set up**; type its password once more.
 
@@ -1457,7 +1478,7 @@ The computer has no user with a password who may use `sudo`. On a card from Rasp
 Do the steps in [Tuning the audio and levels](#tuning-the-audio-and-levels), or press **Dismiss** if you do not want the reminder.
 
 **The radio transmits, but there is no voice.**
-On BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN the [software AMBE vocoder](#the-software-ambe-vocoder) is probably missing, for example on a new card after a restore. The Dashboard says so: press **Install** there.
+On BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN the [vocoder](#vocoders) is probably missing, for example on a new card after a restore. The Dashboard says so: press **Install** there.
 
 **I cannot hear anything on the radio.**
 Check [Checking with Parrot](#checking-with-parrot) first. If you do not hear yourself, check the radio interface in **Settings, Radio, Interface** and the transmit level in **Settings, Sound, Levels**. Check that the mode is active and connected on the **Dashboard**.
@@ -1471,8 +1492,8 @@ The carrier polarity is the wrong way around. In **Settings, Radio, Interface** 
 **The PiHat card says the radio cannot be programmed.**
 Do the three steps in the **Set up your SHARI PiHat** card in order, including the restart. Open **Details** to see what is still using the serial port.
 
-**A mode says "Needs vocoder".**
-Open the mode's settings and press **Install** in the yellow box. See [The software AMBE vocoder](#the-software-ambe-vocoder). It needs the 64-bit operating system.
+**A mode says "Needs a vocoder".**
+Press **Install** there, or choose a stick or an AMBE server on **Settings, AMBE, Vocoders**. See [Vocoders](#vocoders). The software vocoder needs the 64-bit operating system.
 
 **A mode says "Set up".**
 It is missing a required value, usually a password or an ID. Open its settings and fill in the fields marked with a red star. For DMR, add your DMR ID in **Settings, Station, Callsign and ID**.
@@ -1489,13 +1510,19 @@ Check, in order: the radio's channel uses the same **color code** as the hat (de
 On a hat set to YSF, NXDN or P25 there is no color code or slot. Check the **NXDN RAN** or the **P25 NAC (hex)**, that an NXDN radio is on the narrow (4800, 6.25 kHz) kind, and the mode's own receive offset (run the receive tuner in that mode): see [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
 
 **I hear nothing from the network on my radio (MMDVM hat).**
-The hat must transmit: the callsign and DMR ID set in **Settings, Station, Callsign and ID**, the frequencies in **Settings, Radio, Channel**, **RF power** above 0, and no restore hold (press **Save** after a restore), or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need the software vocoder. On a duplex hat the radio must be on a slot the mode is linked to.
+The hat must transmit: the callsign and DMR ID set in **Settings, Station, Callsign and ID**, the frequencies in **Settings, Radio, Channel**, **RF power** above 0, and no restore hold (press **Save** after a restore), or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need a [vocoder](#vocoders). On a duplex hat the radio must be on a slot the mode is linked to.
 
-**My AMBE-3000 chip does not work.**
-Check the settings in `node.json` (see [An AMBE-3000 chip](#an-ambe-3000-chip-experimental)). For a stick, check `ambeDevice` and try 230400 as `ambeBaud`. For an AMBEserver, check its address and that port 2460 is reachable. The node's log has lines that start with "AMBE vocoder" (ready, takes the D-Star rate, call summary, timeouts). See "How do I read the node's log?" below, and include them when you ask for help.
+**My AMBE stick or AMBE server does not work.**
+Open **Settings, AMBE, Vocoders**: it says what is wrong.
 
-**A mode says "Needs vocoder" on my hat.**
-ASL, EchoLink, P25 and M17 need the software AMBE vocoder to reach a DMR radio. Install it from the mode's settings. See [The software AMBE vocoder on a hat](#the-software-ambe-vocoder-on-a-hat).
+- A stick that is not in the list: unplug it, plug it in again and reload the page. Only one program can use a stick, so stop any other AMBE server on that computer.
+- "Not answering" on an AMBE server: check that the other computer is on, that its Vocoders page shows the stick as **Ready**, and that the address and port are the ones it shows. A firewall between them must let UDP 2460 (and the ports after it) through.
+- Short dropouts with a server: usually Wi-Fi. Try a network cable, or 5 GHz.
+
+The log of the node has lines that start with "AMBE vocoder" (ready, call summary, timeouts). The log of the server, on the computer with the stick, is `journalctl -u nodespot-ambe`.
+
+**A mode says "Needs a vocoder" on my hat.**
+ASL, EchoLink, P25 and M17 need one to reach a DMR radio. See [The vocoder on a hat](#the-vocoder-on-a-hat).
 
 **My Parrot reply does not come back (MMDVM hat).**
 Make the call on a talkgroup in your radio's group list, speak for at least a second, and unkey. The reply plays after the **Playback delay (ms)** (1 second by default) on the same slot. A key-up while the reply is playing is ignored. The hat must transmit (see Transmit above).
@@ -1510,7 +1537,7 @@ On the Pi run:
 journalctl -u nodespot-node --since "10 min ago"
 ```
 
-Lines such as "mode switch refused for ID", "software AMBE vocoder is not answering" or "AMBE vocoder answer timed out" (a chip) usually name the problem. Include them when you ask for help.
+Lines such as "mode switch refused for ID", "the AMBE vocoder is not answering" or "AMBE vocoder answer timed out" (a chip) usually name the problem. Include them when you ask for help.
 
 **A caller is not on the map.**
 The map needs the caller's place from the lists in **Settings, Station, Caller lookup**; a caller without one is named in the card only. Calls under 2 seconds, and callers older than 30 minutes or beyond the last 10, are not shown. On a hat with two timeslots, check the **TS1 | TS2** switch.

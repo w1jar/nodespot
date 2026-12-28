@@ -1,18 +1,18 @@
 # MMDVM hat: D-Star
 
-Status: **the D-Star hat mode is off in 1.8.** It is not offered in the web
+Status: **the D-Star hat mode is off in 1.9.** It is not offered in the web
 app, the node refuses it on save, and a node saved with it runs the hat as DMR
 and logs a warning. The code stays in place for a later version, and the
-sections below describe it as built. The **D-Star mode** itself can be used in
-1.8 and is marked Experimental: received calls are decoded by the built-in
-software vocoder or by an AMBE-3000 chip and are heard in the browser and on
-an analog radio, not on a hat. Talking is from the browser only and needs the
-chip.
+sections below describe it as built. The **D-Star mode** itself can be used
+and is marked Experimental: received calls are heard in the browser and on an
+analog radio, not on a hat, and talking is from the browser only. No
+AMBE-3000 chip is needed: **nodespot** codes D-Star in software, or a chip
+does.
 
 Links to REF and XRF reflectors and the voice received from them have been
-tried. The hat mode and talking with the chip are implemented in software but
-**not tested on the air or against a real chip**. The hat mode was written without a
-D-Star radio, from the MMDVM serial protocol and the reflector protocols.
+tried. The hat mode and talking from the browser are implemented in software
+but **not tested on the air**. The hat mode was written without a D-Star
+radio, from the MMDVM serial protocol and the reflector protocols.
 This page says what was built, what the tests prove, what they do not, and
 how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
 [MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and
@@ -47,21 +47,25 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   converted for a hat of another mode. The exception is the Parrot, which replays the radio's own
   frames as they came.
 - **The browser's Listen and PTT.** Listen plays the reflector's calls, and
-  PTT, which needs an AMBE-3000 chip, sends D-Star frames to the reflector
-  (coded voice, filler slow data, the sync pattern every 21 frames).
-- **In software** (experimental, `internal/dv/ambe2400`), when no AMBE-3000
-  chip is set: Listen only, nothing to install, and never down. Each call has
-  its own decoder. The encoder is built and tested but switched off
-  (`dv.Options.SoftDStarTx`): nothing coded in software goes to a reflector,
-  and PTT is refused with `nochip`. What was checked of its sound is in [DV.md](DV.md), "Voice
+  PTT sends D-Star frames to the reflector (coded voice, filler slow data, the
+  sync pattern every 21 frames).
+- **In software** (`internal/dv/ambe2400`): **nodespot**'s own D-Star codec,
+  nothing to install. It was fitted to what an AMBE-3000 does, and is used
+  unless the encoder in use is a chip that codes D-Star (the software vocoder
+  of the AMBE server codes DMR only). Each call has its own encoder and
+  decoder. What was checked of its sound is in [DV.md](DV.md), "Voice
   codecs".
-- **With an AMBE-3000 chip** (the experimental AMBE vocoder setting: a USB
-  stick or an AMBEserver) the chip codes D-Star and the software does not,
-  also while the chip is down or refuses D-Star. The chip switches between the DMR and the D-Star
-  rate as frames of each come, and in Split it is pinned to one timeslot's
-  conversation as for DMR. The D-Star rate (RATEP `0130 0763 4000 0000 0000
-  0048`) and the 9 voice bytes copied as they are into the chip's channel
-  packet follow DV3000 programs; neither was tried on a real chip yet.
+- **With an AMBE-3000 chip** (a USB stick, here or in another machine's AMBE
+  server) the chip codes D-Star. The software takes over while the chip is
+  down or refuses the D-Star rate, on receive also while the link to it is
+  being opened again, and on transmit when the other timeslot has the chip.
+  On transmit it then codes the rest of that call, also once the chip is
+  back. On receive, frames are not played while the other timeslot has the
+  chip. The chip switches between the DMR and the D-Star rate as frames of
+  each come, and in Split it is pinned to one timeslot's conversation as for
+  DMR. The D-Star rate (RATEP `0130 0763 4000 0000 0000 0048`) and the 9 voice
+  bytes copied as they are into the chip's channel packet follow DV3000
+  programs.
 - **An analog radio plays D-Star, and only plays it.** With D-Star selected on
   a node with an analog radio, a reflector call is decoded (by the chip or in
   software), leveled and transmitted like a call of any other mode, and Listen
@@ -74,30 +78,19 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   radio, D-Star is for the browser's Listen and PTT: nothing keys or plays on
   the hat. Listen gets the calls decoded for it alone, only while someone
   listens, tagged with the timeslot the mode is selected on in Split.
-- **PTT says why it cannot talk.** Browser PTT on D-Star is refused with
-  `vocoder` while the AMBE-3000 chip that is set does not answer, and with `pinned` while the chip is pinned to the other timeslot's
-  conversation; the page says which instead of showing a transmission that
-  sends nothing. A chip that stopped answering is tried again in the
-  background (at least every 10 seconds) and at once when PTT is refused for
-  it, so a stick plugged back in works again with no restart and no call
-  needed to wake it.
-- **Nothing reaches the reflector until the chip has coded a frame.** The
-  transmission's header waits for its first coded frame. If the other
-  timeslot takes the chip between the key-up and that frame, or later, PTT
-  ends with `pinned`; the reflector gets nothing, or the end of what it had,
-  never a header with no voice or silence passed off as speech. A frame the
-  chip fails to code before then (no answer in time) is dropped, not sent as
+- **The vocoder never stops D-Star PTT.** A chip that stopped answering is
+  tried again in the background (at least every 10 seconds), so a stick
+  plugged back in works again with no restart.
+- **Nothing reaches the reflector until a frame is coded.** The
+  transmission's header waits for its first coded frame. A frame the chip
+  fails to code before then (no answer in time) is dropped, not sent as
   silence: the header still waits. Once the call has started, a frame that
   fails goes out as D-Star's silent frame, which keeps the stream's timing.
-  Once the chip is down (it stopped answering and its reset was not
-  answered either) the call ends: the reflector gets its end, if it had the
-  header, and PTT ends with `vocoder`. A chip that
-  refuses the D-Star rate (it answers the rate change with an error status)
-  does not code D-Star on that link: PTT ends with `vocoder`, nothing goes to
-  the reflector, the chip is asked once per link (not once per frame), and
-  the refusal neither resets the chip nor puts it down, so DMR on the same
-  chip goes on working. In Split the refused frames leave the chip's pin as
-  they found it, so DMR on the other timeslot keeps the chip at once.
+  A chip that refuses the D-Star rate (it answers the rate change with an
+  error status) is asked once per link, not once per frame, and the refusal
+  neither resets it nor puts it down, so DMR on the same chip goes on
+  working. In Split the refused frames leave the chip's pin as they found it,
+  so DMR on the other timeslot keeps the chip at once.
 - **A call goes to the link it was keyed on.** A retune or an unlink ends
   that link's session: the call's frames still waiting for the chip are not
   coded, and nothing of the call reaches the new module, not even its held
@@ -131,7 +124,7 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
 
 ## How to turn it on
 
-1. The hat mode cannot be turned on in 1.8, also not in `node.json`. Steps 2
+1. The hat mode cannot be turned on in 1.9, also not in `node.json`. Steps 2
    and 3 are enough for the browser; step 4 is for the hat mode, once it is
    back.
 2. Add the **D-Star** mode in the Dashboard's mode row, check the callsign
@@ -260,16 +253,13 @@ session or during the unlink's wait (a call keyed on the link that is
 going told its session ended), session numbers never shared by two
 networks, a call played on an analog radio at the level of the other modes
 while that radio's audio never reaches the reflector, D-Star audio never
-keying or playing on a DMR hat, nothing decoded there with no listener, Listen tagged with the mode's slot, and PTT refused with
-`pinned` while the chip is pinned elsewhere, then accepted once the chip is
-back. Without a chip: Listen decoded in software, with a new codec for
-each call, and PTT refused with nothing reaching the fake reflector. With the AMBE-3000 emulator: a chip that refuses the
-D-Star rate asked once and never reset for it while DMR frames work in
-between, and with the mode and node stand-ins, PTT ending (`pinned`,
-`vocoder`) with nothing sent to the reflector when the chip is taken after
-the key-up or refuses D-Star, and ending once when it is taken mid-call; a
-failed frame before the first coded one sending nothing, and mid-call
-sending silence and going on; a chip down ending the call (`vocoder`).
+keying or playing on a DMR hat, nothing decoded there with no listener, Listen tagged with the mode's slot. Without a chip: Listen decoded in software, with a new codec for
+each call, and PTT reaching the fake reflector. With the AMBE-3000 emulator: a
+chip that refuses the D-Star rate asked once and never reset for it while DMR
+frames work in between, and with the mode and node stand-ins, the software
+taking over a call when the chip is down, pinned to the other timeslot or does
+not take the D-Star rate; a failed frame before the first coded one sending
+nothing, and mid-call sending silence and going on.
 With the real D-Star client, a fake DExtra reflector and the emulator:
 a retune from A to B while the first frame is being coded (PTT let go)
 sending nothing to B, the next call going to B; a retune mid-call (PTT
@@ -279,9 +269,9 @@ answer ending the call with nothing reaching A or B however long PTT is
 held, the next call going to B; frames keyed on A that reach the mode
 after the retune not coded and sending nothing; a radio's whole call
 queued behind a slow encode and the retune sending nothing to B, the
-radio's next call going to B; and a chip that stops answering sending
-nothing before the first coded frame, or ending the call once it is down
-mid-call. With the engine as well: browser PTT keyed on A with its
+radio's next call going to B; and a chip that stops answering, before or
+during a call, followed by the software with nothing refused.
+With the engine as well: browser PTT keyed on A with its
 prebuffer full and retuned to B before its first frame ending with `mode`,
 nothing coded or sent, the next key-up going to B.
 
@@ -325,7 +315,7 @@ vocoder sounds on a real D-Star radio, audio over the air, and transmit.
 
 ## How to test it
 
-The radio steps wait for the hat mode, which is off in 1.8.
+The radio steps wait for the hat mode, which is off in 1.9.
 
 1. With a D-Star radio near the hat, enable the mode and link a
    quiet reflector module, or an echo module if it has one. For a REF
@@ -355,7 +345,8 @@ For testers with a chip, the node log has (at Info, nothing per frame):
   since the last line.
 
 With `-debug` each rate change and each of these problems is logged as it
-happens, with its timings.
+happens, with its timings. When the software takes over a call being sent, the
+node logs `the software vocoder codes this call` with the reason.
 
 ## Not done yet
 

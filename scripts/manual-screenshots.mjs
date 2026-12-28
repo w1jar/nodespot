@@ -20,6 +20,8 @@
 //   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile)
 //   node scripts/manual-screenshots.mjs setup    (only the first start, sign-in and setup pages: first-start, login, setup-station, setup-restore)
 //   node scripts/manual-screenshots.mjs vocoder  (only the missing vocoder: vocoder-missing, listen-vocoder-missing)
+//   node scripts/manual-screenshots.mjs rest     (all that the other names leave out: run it beside them to be done sooner)
+//   node scripts/manual-screenshots.mjs ambe     (only the Vocoders pages and the stick on the tile: vocoders, vocoders-timeslots, vocoders-server-only, tile-stick)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
@@ -48,7 +50,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function mock(env = {}) {
   const port = await freePort();
   const child = spawn(join(root, 'web/node_modules/.bin/vite'), ['--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
-    cwd: join(root, 'web'), env: { ...process.env, VITE_MOCK: '1', MOCK_LINUX: '1', ...env }, detached: true, stdio: 'ignore',
+    cwd: join(root, 'web'), env: { ...process.env, VITE_MOCK: '1', MOCK_LINUX: '1', __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: 'hotspot.local', ...env }, detached: true, stdio: 'ignore',
   });
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ } await sleep(300); }
@@ -123,12 +125,12 @@ async function settingsPictures(page, main) {
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 
-  // The mock reports a 2.0.0 install; show 1.8.6, up to date (this page only).
+  // The mock reports a 2.0.0 install; show 1.9.0, up to date (this page only).
   const asRelease = async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.8.6', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.0', updateAvailable: false, updateVersion: '' } });
   };
   await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
   await go(page, main.url, '/settings/system/account');
@@ -143,13 +145,13 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.8.6', candidate: '1.8.6', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.9.0', candidate: '1.9.0', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.8.6', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.0', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -369,6 +371,30 @@ try {
     if (process.argv[2] === 'vocoder') throw ONLY_DONE;
   }
 
+  // ---- Settings, AMBE, Vocoders: a node with an analog radio, one with a duplex hat (a vocoder per timeslot), a computer that is only an AMBE
+  // server; then the green stick on the tile (MOCK_CHIP). At the address hotspot.local, which the page shows for other nodes.
+  if (!process.argv[2] || process.argv[2] === 'ambe') {
+    const named = await chromium.launch({ args: ['--host-resolver-rules=MAP hotspot.local 127.0.0.1'] });
+    for (const [env, name] of [[{ MOCK_AMBE: 'usb' }, 'vocoders'], [{ MOCK_AMBE: 'usb', MOCK_HAT: '1' }, 'vocoders-timeslots'], [{ MOCK_AMBE: 'usb', MOCK_AMBE_ONLY: '1' }, 'vocoders-server-only'], [{ MOCK_AMBE: 'usb', MOCK_CHIP: '1', MOCK_DSTAR: 'named', MOCK_TUNED: '1', MOCK_TALKER: 'remote' }, 'tile-stick']]) {
+      const sv = await mock(env); servers.push(sv);
+      const url = sv.url.replace('127.0.0.1', 'hotspot.local');
+      const p = await newPage(named, url);
+      await sleep(1200); await login(p);
+      if (name === 'tile-stick') {
+        await go(p, url, '/', 2500);
+        await p.waitForSelector('[data-testid=slot-talker][data-live]', { timeout: 40000 });
+        await sleep(600);
+        await save(p.locator('[data-testid=slot-card]').first(), name);
+      } else {
+        await go(p, url, name === 'vocoders-server-only' ? '/' : '/settings/vocoders/vocoders', 2500);
+        await save(p.locator('[data-testid=vocoder-choice]'), name);
+      }
+      await p.context().close();
+    }
+    await named.close();
+    if (process.argv[2] === 'ambe') throw ONLY_DONE;
+  }
+
   // ---- A new node: the first start of a ready-made card, the sign-in page, and "Set up your station" with its two tabs.
   if (!process.argv[2] || process.argv[2] === 'setup') {
     const sf = await mock({ MOCK_FIRSTRUN: '1' }); servers.push(sf);
@@ -484,7 +510,7 @@ try {
 
   // ---- Push-to-talk from the browser. Mock servers: MOCK_PTT=1 starts the switch on; MOCK_INSECURE=1 forces "PTT needs HTTPS".
   // A second Chromium with a fake microphone (no permission prompt) so the hold really keys. Tile shots include the popover below the tile.
-  if (process.argv[2] !== 'settings' && process.argv[2] !== 'dashboard') {
+  if (!['settings', 'dashboard', 'rest'].includes(process.argv[2])) {
     const mic = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
     const pttPage = async (env, path = '/', phone = false) => {
       const sv = await mock(env); servers.push(sv);
@@ -750,7 +776,7 @@ try {
   await hatPictures(browser);
 
   // ---- Live BER on the tile (MOCK_HAT=1, MOCK_TALKER=local): your own radio keyed to the Parrot, BER and loss at the right.
-  if (!process.argv[2] || process.argv[2] === 'ber') {
+  if (!process.argv[2] || process.argv[2] === 'ber' || process.argv[2] === 'rest') {
     const sb = await mock({ MOCK_HAT: '1', MOCK_TALKER: 'local' }); servers.push(sb);
     const p = await newPage(browser, sb.url, 1280, 940);
     await sleep(1200); await login(p);

@@ -22,7 +22,7 @@ Run **nodespot** on a Raspberry Pi with an MMDVM hat and use it the way people u
 - A pure-Go MMDVM serial driver for DMR first, then the other digital modes.
 - The hat as a node radio: DMR over RF to and from the existing DV modes (BrandMeister, TGIF, other Homebrew masters).
 - Duplex hats with two slots, simplex hats with one.
-- Same-codec calls pass AMBE straight through. Cross-mode calls (DMR RF to ASL, EchoLink, YSF and so on) go through the software AMBE vocoder.
+- Same-codec calls pass AMBE straight through. Cross-mode calls (DMR RF to ASL, EchoLink, YSF and so on) go through the AMBE vocoder.
 - Pi setup done by the installer and the helper.
 
 ### Non-goals
@@ -168,7 +168,7 @@ type FrameMode interface {
 
 The DV mode then skips its encoder and decoder goroutines and hands frames to `network.Network` (`StartTX`, `WriteVoice`, `EndTX`) and back from its `Sink`.
 
-**Cross-mode (DMR RF and ASL, EchoLink, P25, M17).** `rf.Bridge` decodes RF AMBE to PCM with the software AMBE vocoder and feeds the mode's normal PCM path (`Send`, `Recv`). The other way, mode PCM is encoded to AMBE and sent as DMR. Without the vocoder installed there is no voice, and the UI shows the existing vocoder banner. See "DMR radio to ASL, EchoLink, P25 or M17". The other hats use the same bridge (see "Other hats to every mode").
+**Cross-mode (DMR RF and ASL, EchoLink, P25, M17).** `rf.Bridge` decodes RF AMBE to PCM with the AMBE vocoder and feeds the mode's normal PCM path (`Send`, `Recv`). The other way, mode PCM is encoded to AMBE and sent as DMR. Without the vocoder installed there is no voice, and the UI shows the existing vocoder banner. See "DMR radio to ASL, EchoLink, P25 or M17". The other hats use the same bridge (see "Other hats to every mode").
 
 **Repack.** YSF DN and NXDN also carry AMBE+2, so calls between them and DMR are repacked without the vocoder (`rf.Reflector`, `rf.Readdress`).
 
@@ -283,7 +283,7 @@ That is the exact shape `internal/dv/dmr` already produces and parses, so no new
 - **No short LC.** The driver never sends DMR_SHORTLC, so the CACH does not tell radios which slots are busy. The modem fills an idle slot with its own idle burst. Radios still receive both slots.
 - **Mode switching.** Selecting a mode gives it the radio (both slots on a duplex hat) and waits for the current call to end, up to the hang time, then switches. A switch from the radio (group call to a talkgroup) tunes the slot's network to that talkgroup, as hotspot users expect (see "Talkgroup changes from the radio").
 - **Schedules.** Schedules work through the Linker (Connect, Disconnect, Linked), which selects a mode. A schedule has an optional `slot` (1 or 2). With a slot, it tunes and later drops only that slot; with none, the target gets the slot last used on the mode (else TS2). Two windows of the same mode on different slots do not conflict when the mode runs on both slots. Ending a window on BrandMeister (Homebrew, API key set) drops that slot quietly, with TG 4000 as the fallback. A manual change pauses or cancels the schedule as today.
-- **Now calling and Last heard.** RF talkers show with a "via RF" tag and the slot (`ctl.Talk` has a `Slot` field). Network talkers keep their source. With a mode that takes the radio through the software AMBE vocoder (ASL, EchoLink, P25, M17; `rf.Bridge`), the Bridge reports the RF call as a talker of that mode (callsign, DMR ID, talkgroup, slot, "via RF") when the call starts and ends it with the call; DMR networks, YSF and NXDN (`dv.Mode`) and the Parrot (`rf.Parrot`) report it themselves, and with no mode selected the endpoint reports it as "rf".
+- **Now calling and Last heard.** RF talkers show with a "via RF" tag and the slot (`ctl.Talk` has a `Slot` field). Network talkers keep their source. With a mode that takes the radio through the AMBE vocoder (ASL, EchoLink, P25, M17; `rf.Bridge`), the Bridge reports the RF call as a talker of that mode (callsign, DMR ID, talkgroup, slot, "via RF") when the call starts and ends it with the call; DMR networks, YSF and NXDN (`dv.Mode`) and the Parrot (`rf.Parrot`) report it themselves, and with no mode selected the endpoint reports it as "rf".
 
 ### Talkgroup changes from the radio
 
@@ -472,7 +472,7 @@ A YSF radio has no talkgroup to dial with; it links with its Wires-X menu, and o
 
 **Rooms and Search.** The radio's list has the favorites of the active mode, then the codes of the modes that are set up (only for a radio that may switch), then the mode's own reflectors and its downloaded list. A list ends at 999 rooms; Search looks through all of it, by name, description or number.
 
-**Favorites with long numbers.** A favorite over 99999, or one whose number is a code or the unlink talkgroup, gets a room number of its own: 80000 plus its last four digits (talkgroup 310997 is `80997`), or the next free one when two share them. The room's description shows the real talkgroup. Adding or removing a favorite can move the number of another only when they share the last four digits. Other targets over 99999 can only be linked in the web app; Find node then shows the mode's code with the talkgroup as the name.
+**Favorites with long numbers.** A favorite over 99999, or one whose number is a code or the unlink talkgroup, gets a room number of its own: 80000 plus its last four digits (talkgroup 310997 is `80997`), or the next free one when two share them. A YSF favorite with a DG-ID gets such a number too, also when its reflector number is short (docs/MMDVM-YSF.md "DG-ID"). The room's description shows the real talkgroup. Adding or removing a favorite can move the number of another only when they share the last four digits. Other targets over 99999 can only be linked in the web app; Find node then shows the mode's code with the talkgroup as the name.
 
 **Answers.** The node answers about a second after the command. A refused or failed link is answered as refused. A link that is not up after about 4 seconds is not answered; the radio then asks the node what it is linked to (Find node), and gets the room once the link is up. Nothing is spoken after a switch by Wires-X.
 
@@ -561,7 +561,7 @@ The Timeslot setting (`slot`, 1 or 2, default 2: the hotspot convention) says wh
 
 Some handhelds are too loud on what the hat sends them, even at their lowest volume. The radio volume (`voiceLevelDb`, "Radio volume (all modes)" at the top of Network on your radio on Settings > Sound > Levels, saved when you let go of the slider) lowers everything the hat sends to your radio, in every mode, including the calls of AllStar, EchoLink, P25 and M17: 0 dB (the default) sends them as received, and the steps go down to -24 dB. It is shown on a DMR or P25 hat; a YSF or NXDN hat does not apply it. On a P25 hat it rewrites the gain index of each IMBE frame. A change applies at once, even to a call in progress. It is the one knob: set your radio's own volume to about half, then set this once so it sounds right. Every mode is leveled to the same point (the leveler's target loudness, -38 dBov at your radio by default), so no other adjustment is needed. The row of the transcoded modes below it is only a small trim around that point.
 
-Stations on the networks also differ a lot in loudness. The leveler (`levelerOn`, a switch under Network on your radio, in the DMR, YSF, NXDN row of Settings > Sound > Levels, on by default) evens them out on DMR (BrandMeister, TGIF and DMR+), on a YSF, NXDN or P25 hat and, on a DMR hat, for the calls of the YSF or NXDN reflector you listen to. It is one slow level follower plus a fast limiter, and nothing else. It needs the software AMBE vocoder: without it the leveler is off (the node checks at startup, at every settings change and every minute while it is missing; `hat.vocoderMissing`), and the switch is disabled with "Needs the software vocoder." A P25 hat is the exception: the node decodes P25 itself, so the leveler works there without the vocoder. With the leveler off, network calls go to the radio untouched: no speech gate, hold, limiter or silence dropping.
+Stations on the networks also differ a lot in loudness. The leveler (`levelerOn`, a switch under Network on your radio, in the DMR, YSF, NXDN row of Settings > Sound > Levels, on by default) evens them out on DMR (BrandMeister, TGIF and DMR+), on a YSF, NXDN or P25 hat and, on a DMR hat, for the calls of the YSF or NXDN reflector you listen to. It is one slow level follower plus a fast limiter, and nothing else. It needs the AMBE vocoder: without it the leveler is off (the node checks at startup, at every settings change and every minute while it is missing; `hat.vocoderMissing`), and the switch is disabled with "Needs a vocoder." A P25 hat is the exception: the node decodes P25 itself, so the leveler works there without the vocoder. With the leveler off, network calls go to the radio untouched: no speech gate, hold, limiter or silence dropping.
 
 **The target loudness.** The level the leveler brings each call to is `levelerTargetDb` ("Target loudness", the slider under the leveler switch): a whole number from -44 to -30 dBov, -38 by default, and left out of the config at the default. It applies live, from the next call. The follower, the limiter's reference before it has its own, the start of a held call and the start of a remembered station all use it. A higher target means more boost for quiet stations and harder limiting of loud ones, since the limiter cuts what stands out above the call's own level and a call raised further has more to cut near the top of the codec's gain table. The radio level check's target for your own transmissions stays at -38 dBov whatever this is set to; the two are separate settings in the code (`HatCheckTargetDb` and `levelerTargetDb`) and on the page. Play sample (next to the slider) and the guided Listen test (docs/MANUAL.md, Guided test) send a sample voice to the radio, brought to this target and lowered by the radio volume, so you hear what a leveled call sounds like before you keep a setting.
 
@@ -605,13 +605,13 @@ Only calls that a DMR or P25 hat transmits to your radio are changed. Calls the 
 
 On a node with the MMDVM hat, the Levels page shows this setting, and the radio level check, in place of the analog sound chip and test tone, and the guided test runs on the hat itself (Listen on the hat, Talk measured from the hat's own receive audio). AGC works on audio. It is used for every call through an analog radio (SHARI or a USB interface), in any mode, and, on an MMDVM hat, for the calls the node bridges as audio (ASL, EchoLink, P25 and M17; on a P25 hat every mode but P25): the Levels page then shows, under Advanced, the AGC switches, the fixed level, the static gains and the AGC maximum gain. For the bridge, Network to radio (`advanced.modeAgc`, target `txAgcTargetDb`) levels the mode's audio before it is encoded for the radio, then the static transmit gain (`txGainDb`) is applied; Radio to network (`advanced.radioAgc`, target `rxAgcTargetDb`) levels the radio's decoded audio before it goes to the mode, then the static receive gain (`rxGainDb`) is applied. The AGC maximum gain (`agcMaxDb`) is shared. Changes apply live. The AGC is not used for DMR network calls, which pass as digital frames: use the radio volume for those.
 
-The software vocoder path matters only when a mode needs it: calls in the hat's own mode (DMR on the default hat) are passed as raw frames, and the AGC never touches them. Calls through the software vocoder (the bridged modes) use the AGC and gains of the Levels page, as described above.
+The vocoder path matters only when a mode needs it: calls in the hat's own mode (DMR on the default hat) are passed as raw frames, and the AGC never touches them. Calls through the vocoder (the bridged modes) use the AGC and gains of the Levels page, as described above.
 
 ### Pages
 
 - **Settings > Station > Callsign and ID:** callsign and DMR ID (already there). The ESSID is here too, next to the DMR ID.
 - **Settings > Radio > Interface and Channel:** the `mmdvm` preset; the modem card (board, firmware, protocol version, state, overflows); frequencies, offsets, power, color code, duplex and slots; "Prepare the Pi" (runs `rf-prepare`) and "Reset modem".
-- **Mode settings popup (Dashboard):** the existing BrandMeister, TGIF and DMR+ settings. With a duplex hat, a slot choice per mode (M5). Modes the hat's radio reaches through the software AMBE vocoder (ASL, EchoLink, P25, M17; on a P25 hat the DMR networks, YSF and NXDN) show "Needs vocoder" until it is installed and running, a "Radio:" line, and for a mode reached through two vocoders the quality warning.
+- **Mode settings popup (Dashboard):** the existing BrandMeister, TGIF and DMR+ settings. With a duplex hat, a slot choice per mode (M5). Modes the hat's radio reaches through the AMBE vocoder (ASL, EchoLink, P25, M17; on a P25 hat the DMR networks, YSF and NXDN) show "Needs vocoder" until it is installed and running, a "Radio:" line, and for a mode reached through two vocoders the quality warning.
 - **Settings > Radio > Display:** an OLED or a Nextion screen on the hat; see [DISPLAY.md](DISPLAY.md).
 - **Dashboard:** per-slot status (idle, RF RX, network TX, hang), the linked network and target per slot, and Now calling and Last heard with "via RF".
 
@@ -645,21 +645,16 @@ Split runs one mode per timeslot on a duplex DMR hat. The design and the owner's
 - **Control socket.** `select`, `connect` and `disconnect` take an optional `slot` (1 or 2, Split only; `node.Client.SelectSlot` and `ConnectSlot`).
 - **Status.** `Status.split` is true in Split. `Status.slots` is `[{slot, active, since, mode}, ...]` for slots 1 and 2. The legacy `active`, `since` and `mode` mirror TS2. `ModeInfo.onSlot` is 1 or 2 in Split and 0 otherwise. `NowCalling.calls` holds one call per slot; the call's `mode` is the network tag. `Talker.Slot` is the radio slot.
 - **Dial plan.** A mode code dialed on a slot always wins: a mode that runs on the other slot moves to the dialed slot (it is stopped on the other slot, which goes idle, then started on the dialed one), and the dialed slot gets the normal confirmation.
-- **Whole-hat tools** (audio tune, hat out-tune, Play sample, test tone) and step-mode audio stay on TS2 or the shared copy. 
+- **Whole-hat tools** (audio tune, hat out-tune, Play sample, test tone) and step-mode audio stay on TS2's encoder or the shared one. 
 - **Schedules.** A window's slot is the radio slot, and 0 counts as TS2. Two windows on different slots do not conflict when their modes differ (`ConflictsSplit`); the same mode on both clashes. A manual action follows the configured setting as in Duplex: "pause" and "pause today" are global; only "cancel" is limited to the windows of the slot that changed (`ManualActionSlot`).
 - **Switching.** Turning Split on or off disconnects every mode. The confirm dialog appears at Save.
 
-### The second vocoder copy
+### Two encoders
 
-In Split and on a duplex hat each slot gets its own software vocoder copy, so each slot has its own CPU core. Nothing about it is shown to the user. Logs only.
+In Split and on a duplex hat calls of both timeslots are coded at the same time. The AMBE server has two software vocoders by default (ports 2460 and 2461), so each timeslot has its own.
 
-- **Helper ops.** `vocoder2-start` picks the first free UDP port in 2471-2479 (never 2470, which is the package's own copy), writes `nodespot-vocoder2.service`, starts it and waits up to about 5 s for an answer. `vocoder2-stop` stops the unit and removes the runtime file, and is idempotent. Both return `{ok, reason?, addr?}`.
-- **Unit.** `/etc/systemd/system/nodespot-vocoder2.service` runs the package's files with `-S <port>`, with the same localhost-only restriction as the package's drop-in. It is not enabled at boot.
-- **Runtime file.** `/run/nodespot/vocoder2` holds `127.0.0.1:<port>`. The node only reads it, every 3 s while Split is on or the hat is duplex. A copy that comes up late is used within 3 s.
-- **When it runs.** In Split, and always on a duplex DMR hat (two timeslots), so each timeslot has its own stateful decoder. The server starts it when the node's status says `split` or `radio.duplex`, and stops it when neither is true.
-- **Use.** TS1 calls use the second copy (`vocoderFor(slot)`); TS2 and everything else use the shared copy.
-- **Fallback.** If the file is missing, TS1 shares the main copy and the node logs `second vocoder copy is not running, TS1 shares the main copy` once per Split or duplex session.
-- **Sync.** The API starts or stops the copy whenever it sees the Split state change in the node status, and at boot when the config is Split.
+- **Which.** TS1 uses the node's first encoder, TS2 and whatever is on no timeslot the second. Settings > AMBE > Vocoders picks them (`station.advanced.vocoder`, `ambeLocal`, `vocoder2`, `ambeLocal2`; docs/API.md "AMBE vocoder").
+- **One encoder.** If both timeslots share one (there is no other, or the settings say so), it is pinned to the timeslot whose conversation uses it first, and the other timeslot gets no vocoder until the pin is released: 15 minutes after the last frame, or by Release on that page.
 
 ## Regulatory and safety
 
@@ -840,7 +835,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 
 ### Later
 
-- **M7 cross-mode:** DMR RF to ASL, EchoLink, P25 and M17 through the software AMBE vocoder. Done in software (see "DMR radio to ASL, EchoLink, P25 or M17"), with fake-vocoder tests; not yet verified on air. Test: handheld to an ASL test node (placeholder node 1999). The Parrot is not bridged.
+- **M7 cross-mode:** DMR RF to ASL, EchoLink, P25 and M17 through the AMBE vocoder. Done in software (see "DMR radio to ASL, EchoLink, P25 or M17"), with fake-vocoder tests; not yet verified on air. Test: handheld to an ASL test node (placeholder node 1999). The Parrot is not bridged.
 - **M8 AMBE repack:** DMR RF to YSF and NXDN without the vocoder. Done for AMBE+2 frames (see "DMR radio to a YSF or NXDN reflector"); YSF Voice FR (IMBE) is skipped.
 - **M9 and later:** YSF, NXDN, P25 and M17 on RF (needs another radio), hotspot backup import, BrandMeister static talkgroups, DMRGateway-style rewrite rules, D-Star, then perhaps POCSAG and displays.
 - **Two networks on one hat (split timeslots):** one mode per slot, with automatic slot translation and no rewrite rules. Built on branch try/slot-split, not yet released; see "Split timeslots" below and docs/PLAN-slot-split.md.
