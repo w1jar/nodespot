@@ -2,6 +2,7 @@
   // Vocoders: which one this node uses (one menu, or one per timeslot while both timeslots are in use), this computer's vocoders, and "AMBE server only".
   // Two things are saved: the choice in station.advanced (only its own keys change) and the vocoders in the AMBE server (PUT /api/ambe).
   // A machine that is only an AMBE server has no node and so no choice; this is then also its main page.
+  import { untrack } from 'svelte';
   import { api } from '../../lib/api';
   import { app, refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
@@ -29,6 +30,16 @@
   let rows = $state<EncoderRow[]>([]), idle = $state(10);
   // The choice of the station: the keys as saved, and as edited.
   let adv = $state<StationAdvanced | null>(null), choice = $state<Choice>(choiceOf({}, []));
+  // The vocoders as the editor got them, with its keys: what is saved is told by these, whatever the owner edits.
+  let filled = $state.raw<EncoderRow[]>([]);
+  const savedChoice = $derived(choiceOf(adv ?? {}, filled));
+  // The node is to use something else once this is saved.
+  const moves = $derived.by(() => {
+    const c = choice, was = savedChoice;
+    if (!adv) return false;
+    return c.one !== was.one || c.two !== was.two || ((c.one === SERVER || c.two === SERVER) && c.host !== was.host)
+      || (c.one === SERVER && c.port !== was.port) || (c.two === SERVER && c.port2 !== was.port2);
+  });
   let busy = $state(false), error = $state(''), askOnly = $state(false), root = $state<HTMLElement>();
   // An answer asked for before the latest save is out of date.
   let generation = 0;
@@ -50,6 +61,7 @@
   function fill(s: AmbeSettings) {
     const before = rows, edited = choiceDirty;
     rows = (s.encoders ?? []).map((e) => toRow(e)); idle = s.idle;
+    filled = $state.snapshot(rows);
     if (edited) choice = moveChoice(choice, before, rows); else if (adv) choice = choiceOf(adv, rows);
   }
   /** Take a status. Edits that are not saved stay; `force` drops them. */
@@ -70,12 +82,25 @@
     const t = setInterval(() => { if (!document.hidden && root?.offsetParent) void poll(); }, 3000);
     return () => clearInterval(t);
   });
-  async function loadStation() {
-    try { const a = (await api.station()).advanced ?? {}; adv = a; choice = choiceOf(a, rows); } catch (e) { toastError(e); }
+  async function loadStation(keepEdits = false) {
+    try {
+      const a = (await api.station()).advanced ?? {};
+      if (keepEdits && (choiceDirty || busy)) return;
+      adv = a; choice = choiceOf(a, rows);
+    } catch (e) { toastError(e); }
   }
   // A boolean: app.node is a new object with every status, and a reload would undo an unsaved choice.
   const hasNode = $derived(!!app.node && !app.node.ambeOnly);
   $effect(() => { if (hasNode) void loadStation(); });
+  // The node went to another vocoder: perhaps chosen in another browser.
+  const where = $derived(`${app.node?.vocoder?.where} ${app.node?.vocoder?.second?.where}`);
+  let lastWhere = '';
+  $effect(() => {
+    const first = !lastWhere;
+    if (where === lastWhere) return;
+    lastWhere = where;
+    if (!first) untrack(() => { if (hasNode && adv && !choiceDirty && !busy) void loadStation(true); });
+  });
   $effect(() => trackVocoder());
 
   /** The list got a vocoder more or less: the menus follow. */
@@ -149,12 +174,12 @@
     } catch (e) { toastError(e); } finally { starting = false; }
   }
 
-  // ---- What the node uses now. Only for another AMBE server: this computer's vocoders have their status in the list.
+  // ---- What the node uses now, not what is chosen and not saved. Only for another AMBE server: this computer's vocoders have their status in the list.
   const nodeLines = $derived.by(() => {
     if (!v) return [];
     const two = both ? v.second : undefined;
-    const one = { label: two ? 'Timeslot 1' : 'AMBE server', kind: v.kind, e: { where: v.where, chip: v.chip, version: v.version, down: v.down } };
-    return [one, ...(two ? [{ label: 'Timeslot 2', kind: two.kind, e: two }] : [])].filter((l) => l.kind === 'server');
+    const one = { label: two ? 'Timeslot 1' : moves ? 'In use until you save' : 'AMBE server', kind: v.kind, e: { where: v.where, chip: v.chip, version: v.version, down: v.down } };
+    return [one, ...(two ? [{ label: 'Timeslot 2', kind: two.kind, e: two }] : [])].filter((l, i) => l.kind === 'server' && (i && savedChoice.two !== SAME ? savedChoice.two : savedChoice.one) === SERVER);
   });
   let releasing = $state(false);
   async function release() {
@@ -165,9 +190,13 @@
   const remote1 = $derived(choice.one === SERVER), two = $derived(both && choice.one !== NONE), remote2 = $derived(two && choice.two === SERVER);
   const link = $derived(serverPage(choice.host, location));
   const here = $derived(localOptions(rows));
-  const used = $derived(ambeOnly || !adv ? undefined : (r: EncoderRow) => usedBy(rows, r, choice, both));
+  const used = $derived(ambeOnly || !adv ? undefined : (r: EncoderRow) => {
+    const was = filled.find((f) => f.key === r.key);
+    return was ? usedBy(filled, was, savedChoice, both) : '';
+  });
   // This computer's vocoders do nothing: the node uses another AMBE server, or none, and nothing is shared.
-  const fold = $derived(!ambeOnly && !!adv && !!saved && !listDirty && (choice.one === NONE || (remote1 && (!both || remote2 || choice.two === SAME))) && !rows.some((r) => r.share));
+  const elsewhere = (c: Choice) => c.one === NONE || (c.one === SERVER && (!both || c.two === SERVER || c.two === SAME));
+  const fold = $derived(!ambeOnly && !!adv && !!saved && !listDirty && elsewhere(choice) && elsewhere(savedChoice) && !rows.some((r) => r.share));
   let opened = $state(false);
   const noneText = $derived(rows.length ? 'Choose a vocoder' : 'No vocoder');
 </script>
@@ -233,6 +262,7 @@
         </div>
       {/if}
       {#if nodeLines.length}
+        {#if moves && both && v?.second}<p class="text-sm text-muted">In use until you save:</p>{/if}
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" data-testid="vocoder-status">
           {#each nodeLines as l (l.label)}
             <dt class="text-muted">{l.label}</dt>
