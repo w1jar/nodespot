@@ -115,14 +115,65 @@ test('player flush drops the buffer and waits for the target again', () => {
   assert.ok(p.buffered > 0);
   p.flush();
   assert.equal(p.buffered, 0);
-  p.pull(block);
-  assert.ok(block.every((v) => v === 0));
   p.push(new Float32Array(1000).fill(0.5)); // under the 250 ms target
+  p.pull(block);
+  assert.ok(block.subarray(40).every((v) => v === 0)); // only the 5 ms fade of what was playing
   p.pull(block);
   assert.ok(block.every((v) => v === 0));
   p.push(new Float32Array(1500).fill(0.5));
   p.pull(block);
   assert.ok(block.some((v) => v > 0));
+});
+
+/** The largest jump between two samples. */
+const jump = (a: number[]): number => a.reduce((m, v, i) => (i ? Math.max(m, Math.abs(v - a[i - 1])) : m), 0);
+
+test('player never steps, whatever the size of the blocks', () => {
+  for (const rate of [44100, 48000]) for (const size of [128, 256, 2048]) {
+    const p = new Player(rate), block = new Float32Array(size), all: number[] = [];
+    const run = (secs: number) => { for (let i = 0; i < secs * rate; i += size) { p.pull(block); all.push(...block); } };
+    const tone = (secs: number) => { // it begins and ends softly, so every step is the player's
+      const n = secs * 8000, x = new Float32Array(n).map((_, i) => 0.25 - 0.25 * Math.cos(Math.PI * Math.min(1, i / 160, (n - 1 - i) / 160)));
+      for (let i = 0; i < n; i += 160) p.push(x.subarray(i, i + 160));
+    };
+    const steady = (what: string) => { assert.ok(jump(all) < 0.5 / (0.005 * rate) * 1.5 + 0.005, `${what} at ${rate}, blocks of ${size}: ${jump(all)}`); all.length = 0; };
+    tone(0.4); run(0.1); steady('start');
+    p.takeCounts();
+    run(0.5); // runs dry
+    assert.equal(p.takeCounts().underruns, 1);
+    steady('underrun');
+    tone(0.5); run(0.1); tone(0.5); run(0.1); // past the 600 ms max
+    assert.equal(p.takeCounts().trims, 1);
+    steady('trim');
+    p.flush(); run(0.001); p.flush(); run(0.1); // the second one right after it
+    steady('flush');
+    assert.equal(p.buffered, 0);
+  }
+});
+
+test('player plays out the end of a call and never joins it to the next one', () => {
+  for (const size of [128, 1024]) {
+    const p = new Player(8000), block = new Float32Array(size);
+    const run = (secs: number) => { let peak = 0; for (let i = 0; i < secs * 8000; i += size) { p.pull(block); peak = Math.max(peak, ...block); } return peak; };
+    p.push(new Float32Array(800).fill(0.5)); // 100 ms, and nothing more
+    assert.equal(run(0.1), 0); // more may still come
+    assert.equal(run(1), 0.5);
+    assert.equal(p.buffered, 0);
+    p.push(new Float32Array(2400).fill(0.25)); // the next call
+    assert.equal(run(1), 0.25);
+  }
+});
+
+test('player waits for the target while audio keeps coming', () => {
+  const p = new Player(8000), block = new Float32Array(128);
+  let first = -1;
+  for (let ms = 0; ms < 400 && first < 0; ms += 16) {
+    if (ms % 32 === 0) p.push(new Float32Array(256).fill(0.5));
+    const had = p.buffered;
+    p.pull(block);
+    if (block.some((v) => v !== 0)) first = had;
+  }
+  assert.ok(first >= 2000, `started with ${first}`);
 });
 
 test('player trims an overrun', () => {

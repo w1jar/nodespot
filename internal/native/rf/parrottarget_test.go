@@ -26,6 +26,7 @@ func TestIsParrotTarget(t *testing.T) {
 		{"m17", &mode.Target{ID: "M17-123", Name: "the PARROT"}, true},
 		{"ysf", &mode.Target{ID: "22022"}, true},
 		{"ysf", &mode.Target{ID: "22022", Name: "Test"}, true},
+		{"ysf", &mode.Target{ID: "22022#5"}, true},
 		{"nxdn", &mode.Target{ID: "10"}, true},
 		{"p25", &mode.Target{ID: "10"}, true},
 		{"ysf", &mode.Target{ID: "10"}, false},

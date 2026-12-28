@@ -359,7 +359,8 @@ func TGIFFromFile(dir, fallbackHost string, fallbackPort int) (string, int) {
 // reflector ID, an NXDN or P25 talkgroup, or an M17 reflector name. Numbers
 // compare as numbers, so "00010" finds NXDN TG 10. An M17 value may carry a
 // module ("M17-123 B"): the lookup uses the name without it, and the Item
-// returned is the list's entry (Value "M17-123"). ok is
+// returned is the list's entry (Value "M17-123"); a YSF value may carry a
+// DG-ID ("12345#22") the same way. ok is
 // false when the file is missing or unreadable, or has no such entry. The
 // node daemon uses it to resolve a reflector dialed from a DMR radio; it
 // only reads the files the web app keeps.
@@ -400,6 +401,9 @@ func LookupFile(dir, mode, value string) (Item, bool) {
 			}
 		}
 		return Item{}, false
+	}
+	if mode == "ysf" {
+		value, _ = splitDGID(value)
 	}
 	want := strings.TrimLeft(strings.TrimSpace(value), "0")
 	for _, it := range parse(mode, bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {

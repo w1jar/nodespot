@@ -66,10 +66,14 @@ func LinkWords(name string, t *mode.Target) []string {
 		}
 		kind, rest = prompts.WordTalkgroup, charWords(t.ID)
 	case mode.YSF, mode.NXDN:
-		if !allDigits(t.ID) {
+		id := t.ID
+		if mode.BaseOf(name) == mode.YSF {
+			id, _ = mode.SplitDGID(id)
+		}
+		if !allDigits(id) {
 			return nil
 		}
-		kind, rest = prompts.WordReflector, charWords(t.ID)
+		kind, rest = prompts.WordReflector, charWords(id)
 	case mode.AllStar, mode.EchoLink:
 		if !allDigits(t.ID) {
 			return nil

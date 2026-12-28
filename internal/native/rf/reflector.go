@@ -114,7 +114,13 @@ func pow10(n int) uint64 {
 	return p
 }
 
-func sameRef(a, b string) bool {
+// sameRef reports whether linked is the target a radio dialed. The number it
+// dials names no DG-ID, so it is the YSF reflector linked with any.
+func sameRef(dialed, linked string) bool {
+	a, b := dialed, linked
+	if _, n := mode.SplitDGID(a); n == 0 {
+		b, _ = mode.SplitDGID(b)
+	}
 	a, b = strings.TrimLeft(strings.TrimSpace(a), "0"), strings.TrimLeft(strings.TrimSpace(b), "0")
 	return a != "" && strings.EqualFold(a, b)
 }

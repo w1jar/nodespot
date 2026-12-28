@@ -329,6 +329,33 @@ func TestTargets(t *testing.T) {
 	}
 }
 
+// The DG-ID of a YSF target goes to the network apart from the reflector it
+// is looked up by.
+func TestYSFTargetDGID(t *testing.T) {
+	s := mode.Settings{Reflectors: []mode.Target{{ID: "12345", Name: "Example", Host: "192.0.2.7", Port: 42001}}}
+	d, _ := lookupDef(mode.YSF)
+	for id, want := range map[string]ctl.Target{
+		"12345":              {Room: "12345", Name: "Example", Host: "192.0.2.7", Port: 42001},
+		"12345#22":           {Room: "12345#22", Name: "Example", Host: "192.0.2.7", Port: 42001, DGID: 22},
+		"192.0.2.8:42000#07": {Room: "192.0.2.8:42000#7", Host: "192.0.2.8", Port: 42000, DGID: 7},
+	} {
+		if got, err := d.netTarget(s, ctl.NetConfig{}, mode.Target{ID: id}); err != nil || got != want {
+			t.Errorf("%q: %+v %v, want %+v", id, got, err, want)
+		}
+	}
+}
+
+// The DG-ID a YSF radio transmits with goes on to the network.
+func TestYSFRadioDGID(t *testing.T) {
+	m, n, _ := startFrames(t, mode.YSF, mode.Target{ID: "12345#22", Host: "192.0.2.7", Port: 42000}, network.CodecAMBE)
+	if err := m.SendHeader(network.CallHeader{Src: "N0CALL", DGID: 7}); err != nil {
+		t.Fatal(err)
+	}
+	if h := recvT(t, n.starts, "the call"); h.DGID != 7 || h.Src != "N0CALL" {
+		t.Errorf("header %+v", h)
+	}
+}
+
 // A REF target typed with or without the space, or picked as reflector and
 // module, resolves to the same link, with the reflector's own port.
 func TestDStarREFTargets(t *testing.T) {

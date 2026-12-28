@@ -298,6 +298,7 @@ func (e *Engine) Step(now time.Time) {
 	// Network side: the active mode's audio for the radio.
 	var nf audio.Frame
 	haveNet, netTalking := false, false
+	late := false // no frame in a call that goes on: the next one is late
 	if m != nil {
 		if rfActive {
 			s.netDropped += uint64(drain(m.Recv())) // the receiver has priority
@@ -311,13 +312,9 @@ func (e *Engine) Step(now time.Time) {
 				select {
 				case nf = <-m.Recv():
 					haveNet = true
-					s.fill.Good(&nf)
 				default:
-					// The next frame is late: without this the radio sends a
-					// click, 20 ms of silence and another click.
-					if ambe, builtIn := e.codedSpeechLocked(); (ambe || builtIn) && m.Talking() && !s.txLocked {
-						haveNet = s.fill.Missing(&nf)
-					}
+					ambe, builtIn := e.codedSpeechLocked()
+					late = (ambe || builtIn) && m.Talking() && !s.txLocked
 				}
 			}
 		}
@@ -347,11 +344,12 @@ func (e *Engine) Step(now time.Time) {
 	// The browser's push-to-talk: to the network only, never on the air.
 	webOn := e.stepWeb(now, rfActive, p)
 
-	// Mix what goes on the air.
-	var out audio.Frame
+	// Mix what goes on the air: out is what the node adds (a tone, a
+	// message, the ID), net the network's audio, netAir the same for the radio.
+	var out, net, netAir audio.Frame
 	netPre := false // out carries the software pre-emphasis
 	if wantNet && haveNet {
-		out = nf
+		net = nf
 		// The AGC makes up for the mode's headroom, so that a loud call does
 		// not clip before it; without the AGC the gain does.
 		gain, room := p.txGainDb, recvHeadroom(m)
@@ -360,17 +358,24 @@ func (e *Engine) Step(now time.Time) {
 		if !p.modeAGC {
 			gain += room
 		}
-		audio.ApplyGain(&out, gain)
+		audio.ApplyGain(&net, gain)
 		if p.flatAudio {
 			if room > 0 {
-				s.txEss.Process(&out)
+				s.txEss.Process(&net)
 			}
-			s.txPre.Process(&out)
+			s.txPre.Process(&net)
 			netPre = true
 		}
 		if p.modeAGC {
-			s.modeAGC.Process(&out, agc)
+			s.modeAGC.Process(&net, agc)
 		}
+		netAir = net
+		s.fill.Good(&netAir)
+	} else if wantNet && late {
+		// Without this the radio sends a click, 20 ms of silence and another
+		// click. Only the radio gets the made-up sound: it cannot wait. The
+		// browser's Listen has a buffer, and the late frame still comes in time.
+		s.fill.Missing(&netAir)
 	}
 	// The test tone: it gives way to a local station or the network.
 	toneOn := false
@@ -486,7 +491,8 @@ func (e *Engine) Step(now time.Time) {
 	// (listenpace.go), which share tag 0 on the one tile.
 	if (wantNet && haveNet || idPlaying || toneOn || annOn || tpOn) && e.listen.Active() {
 		s.lpre = netPre
-		s.lout, s.lhave = out, true // published at the end of the tick (listenFlush)
+		s.lout, s.lhave = out, true
+		mix(&s.lout, &net) // published at the end of the tick (listenFlush)
 	}
 	want := !rfActive && (content || (s.ptt && now.Before(s.hangUntil)))
 	if e.radioSetup.Load() {
@@ -498,6 +504,7 @@ func (e *Engine) Step(now time.Time) {
 		e.setPTT(want, now)
 	}
 	if s.ptt {
+		mix(&out, &netAir)
 		e.o.Radio.Play(out)
 	}
 }

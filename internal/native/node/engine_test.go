@@ -887,6 +887,49 @@ func TestLateFrameIsFilled(t *testing.T) {
 	}
 }
 
+// What fills in for a late frame is for the radio only: the browser's Listen
+// gets the caller's frames as they came, however late.
+func TestLateFramesReachListenAsTheyCame(t *testing.T) {
+	for _, late := range []int{0, 20, 40, 60, 100} {
+		g := newRig(t, quietConfig())
+		g.sel(mode.YSF, &mode.Target{ID: "1"})
+		f := g.fake(mode.YSF)
+		l, _ := g.e.Listen().Add()
+		f.Key("N1CALL")
+		// Packets of 5 frames, 100 ms apart, the tenth late; decoding takes
+		// 6 ms a frame.
+		var at []int
+		free := 0
+		for p := range 20 {
+			arr := 100 + p*100
+			if p == 10 {
+				arr += late
+			}
+			for range 5 {
+				free = max(free, arr) + 6
+				at = append(at, free)
+			}
+		}
+		k, n := 0, 0
+		for ms := 20; ms < 2600; ms += 20 {
+			for k < len(at) && at[k] <= ms {
+				f.Deliver(sineFrame(200, 8000, k))
+				k++
+			}
+			g.step(1)
+			for len(l.C) > 0 {
+				if (<-l.C).PCM != sineFrame(200, 8000, n) {
+					t.Fatalf("%d ms late: frame %d is not the caller's", late, n)
+				}
+				n++
+			}
+		}
+		if n != len(at) {
+			t.Errorf("%d ms late: Listen got %d of %d frames", late, n, len(at))
+		}
+	}
+}
+
 func TestRadioWiringChangeAsksForRestart(t *testing.T) {
 	tests := []struct {
 		name string

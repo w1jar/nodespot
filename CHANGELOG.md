@@ -14,6 +14,7 @@ Release notes are taken from the section of the tag being released
 - DVstick 33: all three channels
 - A vocoder for each DMR timeslot, also with sticks or an AMBE server on another computer
 - D-Star: talk from the browser without an AMBE stick
+- YSF: DG-ID, to pick a room on reflectors that have several
 - "Only an AMBE server": use a computer without a radio just for its vocoders (asked by the installer, or later in Settings)
 
 ### Changed
@@ -29,6 +30,7 @@ Release notes are taken from the section of the tag being released
 - AMBE server over the network: fewer dropouts and no pops when an answer is late or lost
 - D-Star with an AMBE stick or server: the built-in decoder takes over while the connection is being restored
 - Vocoders page: no longer stays on "Not answering" after the vocoder is back
+- Listen in the browser: fewer clicks, and the end of a call is no longer cut off or heard in the next one
 
 ## [1.8.12] - 2026-12-27
 

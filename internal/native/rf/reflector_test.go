@@ -128,6 +128,15 @@ func TestReflectorDialAndUnlink(t *testing.T) {
 		t.Fatalf("same reflector: %v", err)
 	}
 	recv(t, m.hdrs, "header")
+	// Nor when it is linked with a DG-ID, which the radio cannot dial.
+	m.fail = false
+	_ = m.set("10#22")
+	if err := rfCall(t, r, 10, false); err != nil || m.ref() != "10#22" {
+		t.Fatalf("same reflector with a DG-ID: %v, now %q", err, m.ref())
+	}
+	recv(t, m.hdrs, "header")
+	_ = m.set("10")
+	m.fail = true
 	// A reflector that cannot be linked: the call is refused and nothing goes out.
 	if err := rfCall(t, r, 99999, false); err == nil {
 		t.Fatal("link failure not reported")

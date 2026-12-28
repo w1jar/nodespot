@@ -346,7 +346,12 @@ test('the D-Star target joins the reflector and the module; junk gives nothing',
   assert.equal(reflectorPick('ysf', 'YSF-TEST', 'C'), null);
   assert.equal(hasModule('dstar') && hasModule('m17') && !hasModule('ysf'), true);
   assert.equal(favoriteActive({ mode: 'dstar', target: 'XRF757 A' }, 'dstar', { id: 'XRF757' }), true);
-  assert.equal(targetValue('bm', ' 91 ', 'D'), '91');
+  assert.equal(targetValue('bm', ' 91 ', 'D', 22), '91');
+  assert.equal(targetValue('ysf', ' 12345 ', 'D', 22), '12345#22');
+  assert.equal(targetValue('ysf', '12345#7', 'D', 22), '12345#7'); // typed with it
+  assert.equal(targetValue('ysf', 'ref.example.com:42000', 'D', 7), 'ref.example.com:42000#7');
+  for (const no of [null, undefined, '', 0, 100, 1.5]) assert.equal(targetValue('ysf', '12345', 'D', no), '12345');
+  assert.equal(targetValue('ysf', '', 'D', 22), '');
 });
 
 test('a mode button shows not set up, ready, or the link state of the active mode', () => {

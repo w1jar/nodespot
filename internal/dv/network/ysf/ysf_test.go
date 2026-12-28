@@ -511,3 +511,63 @@ func TestNoLinkAtStart(t *testing.T) {
 	}
 	ref.next("YSFP", waitLong)
 }
+
+// The DG-ID of the target is told to the reflector and is in what the node
+// sends; the DG-ID of a radio goes in its place.
+func TestDGID(t *testing.T) {
+	n, ref, s := start(t)
+	s.wait(t, loginIs(ctl.LoginOK, ""), waitLong)
+	dgids := func(h network.CallHeader) (got []uint8) {
+		t.Helper()
+		if err := n.StartTX(h); err != nil {
+			t.Fatal(err)
+		}
+		for range voicePer {
+			a := ambe(1)
+			n.WriteVoice(network.VoiceFrame{Call: h.Call, Data: a[:]})
+		}
+		n.EndTX(h.Call)
+		for range 3 { // header, voice, terminator
+			f, ok := air.DecodeFICH(ref.next("YSFD", waitLong)[hdrLen:])
+			if !ok {
+				t.Fatal("no FICH")
+			}
+			got = append(got, f.DGID)
+		}
+		return got
+	}
+	if got := dgids(network.CallHeader{Call: 1}); !bytes.Equal(got, []byte{0, 0, 0}) {
+		t.Fatalf("without a DG-ID: %v", got)
+	}
+	for len(ref.got) > 0 {
+		if p := <-ref.got; string(p[:4]) == "YSFO" {
+			t.Fatalf("options without a DG-ID: %q", p)
+		}
+	}
+	if err := n.Tune(context.Background(), ctl.Target{Host: "127.0.0.1", Port: ref.port(), Room: "12345#22", DGID: 22}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // when linked, and with a poll
+		if p := ref.next("YSFO", waitLong); string(p) != "YSFON0CALL    22"+strings.Repeat(" ", 34) {
+			t.Fatalf("options %q", p)
+		}
+	}
+	if got := dgids(network.CallHeader{Call: 2}); !bytes.Equal(got, []byte{22, 22, 22}) {
+		t.Fatalf("the target's DG-ID: %v", got)
+	}
+	if got := dgids(network.CallHeader{Call: 3, DGID: 7}); !bytes.Equal(got, []byte{7, 7, 7}) {
+		t.Fatalf("the radio's DG-ID: %v", got)
+	}
+	if got := dgids(network.CallHeader{Call: 4, DGID: 127}); !bytes.Equal(got, []byte{22, 22, 22}) {
+		t.Fatalf("a DG-ID no radio can set: %v", got)
+	}
+}
+
+func TestCallerWithoutTheRoom(t *testing.T) {
+	for in, want := range map[string]string{"22/N0CALL": "N0CALL", "7/N0CALL": "N0CALL", "N0CALL/P": "N0CALL/P", "9A/N0CALL": "9A/N0CALL",
+		"N0CALL": "N0CALL", "22/": "22/", "/N0CALL": "/N0CALL", "": ""} {
+		if got := caller(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}

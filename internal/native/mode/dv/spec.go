@@ -970,6 +970,11 @@ func TGIFDeviceID(env mode.Env, s mode.Settings) (uint32, error) {
 func (d def) netTarget(s mode.Settings, cfg ctl.NetConfig, t mode.Target) (ctl.Target, error) {
 	id := strings.TrimSpace(t.ID)
 	nt := ctl.Target{Name: t.Name, Host: t.Host, Port: t.Port, Slot: t.Slot, Private: t.Private}
+	room := id
+	if d.name == mode.YSF {
+		id, nt.DGID = mode.SplitDGID(id)
+		room = mode.JoinDGID(id, nt.DGID)
+	}
 	if nt.Host == "" {
 		if r, ok := s.Reflector(id); ok {
 			nt.Host, nt.Port = r.Host, r.Port
@@ -1015,7 +1020,7 @@ func (d def) netTarget(s mode.Settings, cfg ctl.NetConfig, t mode.Target) (ctl.T
 			}
 			nt.Host, nt.Port = h, p
 		}
-		nt.Room = id
+		nt.Room = room
 	case targetM17:
 		f := strings.Fields(strings.ToUpper(id))
 		if len(f) != 2 || len(f[1]) != 1 || f[1][0] < 'A' || f[1][0] > 'Z' {

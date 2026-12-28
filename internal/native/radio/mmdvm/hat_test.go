@@ -296,6 +296,32 @@ func testYSFRX(t *testing.T, l rxLayout) {
 	}
 }
 
+// The DG-ID the radio transmits with is in the header, also of a call that is
+// joined late.
+func TestYSFRXDGID(t *testing.T) {
+	h, _ := hatStart(t, mmdvm.ModeYSF, true)
+	head, voice := ysfHeader(ysf.FIHeader, "N0CALL    "), ysfDN(0, 0)
+	for _, fr := range [][]byte{head, voice} {
+		f, _ := ysf.DecodeFICH(fr)
+		f.DGID = 22
+		f.Encode(fr)
+	}
+	for _, frames := range [][][]byte{{head, voice}, {voice}} {
+		for _, fr := range append(frames, ysfHeader(ysf.FITerminator, "N0CALL    ")) {
+			if err := h.m.InjectYSF(fr); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if hd := h.s.expect(t, h.ctx, "header"); hd.h.DGID != 22 {
+			t.Errorf("DG-ID %d", hd.h.DGID)
+		}
+		for range 5 {
+			h.s.expect(t, h.ctx, "voice")
+		}
+		h.s.expect(t, h.ctx, "end")
+	}
+}
+
 func TestYSFRXVoiceFRDropped(t *testing.T) {
 	h, lb := hatStart(t, mmdvm.ModeYSF, true)
 	for _, fr := range [][]byte{ysfHeader(ysf.FIHeader, "N0CALL    "), ysfVW(1), ysfVW(2), ysfDN(3, 20)} {

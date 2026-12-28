@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/w1jar/nodespot/internal/favfile"
+	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/store"
 )
 
@@ -73,6 +74,8 @@ func cleanTarget(m, t string) (string, string) {
 		return "", "target must be 1 to 64 characters without control characters"
 	}
 	switch m {
+	case mode.YSF:
+		t = mode.JoinDGID(mode.SplitDGID(t)) // "12345#07" is "12345#7"
 	case modeAllStar:
 		if !isDigits(t) {
 			return "", "target must be a node number"

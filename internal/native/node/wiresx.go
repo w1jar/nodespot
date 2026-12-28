@@ -201,6 +201,9 @@ type wxRoom struct {
 	id   string // the target ID, "" for a mode
 	name string
 	desc string
+	// dgid is set for a YSF reflector with a DG-ID: own is then the number of
+	// the reflector without it, another target.
+	dgid bool
 }
 
 func (r wxRoom) room() wiresx.Room {
@@ -216,7 +219,8 @@ func (r wxRoom) matches(text string) bool {
 	return false
 }
 
-// wxNumber is the number of target id of mode name, 0 when it has none.
+// wxNumber is the number of target id of mode name, 0 when it has none. That
+// of a YSF reflector with a DG-ID is the reflector's (see wxFavorites).
 func wxNumber(name, id string) uint32 {
 	if IsDMRNet(name) {
 		n, err := strconv.ParseUint(strings.TrimSpace(id), 10, 32)
@@ -249,7 +253,8 @@ func wxCode(p mode.DialPlan, n uint32) bool {
 // wxFavorites are the favorites of mode name that have a number. One whose
 // number is longer than a room number, or a code of the dial plan p, gets
 // another: 80000 plus its last four digits (talkgroup 310997 is room 80997),
-// or the next free one. The numbers depend on the set of favorites only, not
+// or the next free one. So does a YSF reflector with a DG-ID, whose own number
+// is the reflector without it. The numbers depend on the set of favorites only, not
 // on their order, so a radio can keep one in a channel.
 func (e *Engine) wxFavorites(p mode.DialPlan, name string) []wxRoom {
 	if e.o.Favorites == nil {
@@ -257,18 +262,24 @@ func (e *Engine) wxFavorites(p mode.DialPlan, name string) []wxRoom {
 	}
 	var out []wxRoom
 	used := map[uint32]bool{}
-	seen := map[uint32]bool{}
+	seen := map[string]bool{}
 	for _, f := range e.o.Favorites(name) {
 		n := wxNumber(name, f.ID)
-		if n == 0 || seen[n] {
+		key := strconv.FormatUint(uint64(n), 10)
+		dgid := 0
+		if name == mode.YSF {
+			_, dgid = mode.SplitDGID(f.ID)
+			key = mode.JoinDGID(key, dgid)
+		}
+		if n == 0 || seen[key] {
 			continue
 		}
-		seen[n] = true
-		r := wxRoom{own: n, id: f.ID, name: f.Name, desc: "Favorite"}
+		seen[key] = true
+		r := wxRoom{own: n, id: f.ID, name: f.Name, desc: "Favorite", dgid: dgid != 0}
 		if r.name == "" {
 			r.name = wxLabel(name, f.ID)
 		}
-		if n <= wxMaxRoom && !wxCode(p, n) {
+		if n <= wxMaxRoom && !wxCode(p, n) && !r.dgid {
 			r.num, used[n] = n, true
 		}
 		out = append(out, r)
@@ -279,7 +290,7 @@ func (e *Engine) wxFavorites(p mode.DialPlan, name string) []wxRoom {
 			need = append(need, &out[i])
 		}
 	}
-	slices.SortFunc(need, func(a, b *wxRoom) int { return cmp.Compare(a.own, b.own) })
+	slices.SortFunc(need, func(a, b *wxRoom) int { return cmp.Or(cmp.Compare(a.own, b.own), cmp.Compare(a.id, b.id)) })
 	for _, r := range need {
 		for i := uint32(0); i < wxStandIns; i++ {
 			if n := wxStandIn + (r.own+i)%wxStandIns; !used[n] && !wxCode(p, n) {
@@ -323,7 +334,10 @@ func (e *Engine) wxRooms(in *instance, maySwitch bool) []wxRoom {
 	}
 	taken := map[uint32]bool{}
 	for _, r := range out {
-		taken[r.num], taken[r.own] = true, true
+		taken[r.num] = true
+		if !r.dgid {
+			taken[r.own] = true
+		}
 	}
 	if maySwitch {
 		out = append(out, e.wxModes(p)...)
@@ -416,10 +430,13 @@ func (e *Engine) wxModeRoom(p mode.DialPlan, name string) wiresx.Room {
 func (e *Engine) wxTargetRoom(name string, t *mode.Target) wiresx.Room {
 	p := e.DialPlan()
 	title := e.wxTitle(name)
-	n := wxNumber(name, t.ID)
+	n, dgid := wxNumber(name, t.ID), 0
+	if name == mode.YSF {
+		_, dgid = mode.SplitDGID(t.ID)
+	}
 	if n != 0 {
 		for _, f := range e.wxFavorites(p, name) {
-			if f.own == n {
+			if f.own == n && f.dgid == (dgid != 0) && (!f.dgid || f.id == t.ID) {
 				f.desc = title
 				return f.room()
 			}
@@ -544,12 +561,12 @@ func (e *Engine) wxTarget(p mode.DialPlan, in *instance, n uint32) (mode.Target,
 		if f.num != n {
 			continue
 		}
-		if in.name != mode.M17 {
+		if in.name != mode.M17 && !f.dgid {
 			n = f.own
 			break
 		}
-		// The number of an M17 module can stand for several reflectors; the
-		// favorite says which.
+		// The number of an M17 module can stand for several reflectors, and
+		// a DG-ID is not in the number; the favorite says which.
 		if t, ok := in.settings.Reflector(f.id); ok {
 			return t, nil
 		}

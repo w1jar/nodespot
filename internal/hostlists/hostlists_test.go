@@ -124,6 +124,19 @@ func TestRefreshResolveAndKeep(t *testing.T) {
 	if tg, ok := m.Resolve("ysf", "192.0.2.99:42000"); !ok || tg.Host != "192.0.2.99" || tg.Port != 42000 {
 		t.Fatalf("%+v", tg)
 	}
+	for v, room := range map[string]string{"00001#22": "00001#22", "Test Room#7": "00001#7", "00001#0": "00001"} {
+		if tg, ok := m.Resolve("ysf", v); !ok || tg.Room != room || tg.Host != "192.0.2.20" || tg.Port != 42000 {
+			t.Errorf("%s: %+v %v", v, tg, ok)
+		}
+	}
+	if tg, ok := m.Resolve("ysf", "192.0.2.99:42000#22"); !ok || tg.Host != "192.0.2.99" || tg.Port != 42000 || tg.Room != "" {
+		t.Errorf("host and DG-ID: %+v %v", tg, ok)
+	}
+	for _, v := range []string{"99999#22", "00001#100"} {
+		if _, ok := m.Resolve("ysf", v); ok {
+			t.Errorf("%s resolved", v)
+		}
+	}
 	if _, ok := m.Resolve("ysf", "192.0.2.99:042"); ok {
 		t.Fatal("leading zero port accepted")
 	}

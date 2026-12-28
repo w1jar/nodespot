@@ -2206,7 +2206,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	if h.SrcID != 0 {
 		hdr.SrcID = h.SrcID
 	}
-	hdr.Suffix = h.Suffix
+	hdr.Suffix, hdr.DGID = h.Suffix, h.DGID
 	if h.TG != 0 && m.d.login {
 		hdr.TG, hdr.Private = h.TG, h.Private
 	}
