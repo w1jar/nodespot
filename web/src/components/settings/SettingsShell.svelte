@@ -68,7 +68,7 @@
 
   let q = $state(''), missing = $state(''), root = $state<HTMLElement>();
   const hits = $derived(searchSettings(q, ambeOnly));
-  const name = (path: string) => { const [g, t] = path.split('/'), gr = groups.find((x) => x.id === g); const tab = gr?.tabs.find((x) => x.id === t)?.label; return tab === gr?.label ? `${tab}` : `${gr?.label} › ${tab}`; };
+  const name = (path: string) => { const [g, t] = path.split('/'), gr = groups.find((x) => x.id === g); return `${gr?.label} › ${gr?.tabs.find((x) => x.id === t)?.label}`; };
   const href = (h: { page: string; label: string }) => '/settings/' + h.page + '?find=' + encodeURIComponent(h.label);
   function openFirst(e: Event) { e.preventDefault(); if (hits.length) { location.hash = href(hits[0]); q = ''; } }
 
@@ -123,17 +123,15 @@
       <nav aria-label="Settings pages">
         {#each groups as g (g.id)}
           {@const Icon = icons[g.id]}
-          <!-- A group with one page of the same name is one line, with the group's icon. -->
-          {@const single = g.tabs.length === 1 && g.tabs[0].label === g.label}
-          {#if !single}<h2 class="mt-3 flex items-center gap-2 px-2.5 pb-0.5 text-[13px] font-semibold"><Icon size={15} />{g.label}</h2>{/if}
-          <ul class="{single ? 'mt-3' : ''} max-md:divide-y max-md:divide-line max-md:rounded-md max-md:border max-md:border-line max-md:bg-surface">
+          <h2 class="mt-3 flex items-center gap-2 px-2.5 pb-0.5 text-[13px] font-semibold"><Icon size={15} />{g.label}</h2>
+          <ul class="max-md:divide-y max-md:divide-line max-md:rounded-md max-md:border max-md:border-line max-md:bg-surface">
             {#each g.tabs as t (t.id)}
               {@const on = g.id === grp.id && t.id === page.id}
               {@const dirty = pageDirty(t.id, t.units.map((u) => u.key))}
               {@const value = values[g.id + '/' + t.id]}
               <li><a href={'#/settings/' + g.id + '/' + t.id} aria-current={on && !listOnly ? 'page' : undefined}
                 class="flex min-h-[1.8rem] items-center gap-2 rounded px-2.5 py-0.5 text-sm pointer-coarse:min-h-11 {on ? 'md:bg-surface-2 md:font-semibold md:shadow-[inset_3px_0_0_var(--accent)]' : 'hover:bg-surface-2'}">
-                {#if single}<span class="flex shrink-0 items-center gap-2 text-[13px] font-semibold"><Icon size={15} />{t.label}</span>{:else}<span class="shrink-0">{t.label}</span>{/if}
+                <span class="shrink-0">{t.label}</span>
                 {#if dirty}<span class="ml-auto text-xs font-medium text-warn">Not saved</span>
                 {:else if value}<span class="ml-auto truncate text-xs {(t.id === 'updates' && updWarn) || (t.id === 'vocoders' && !app.node?.vocoder?.noVocoder) ? 'font-medium text-warn' : 'font-normal text-muted'}" title={value}>{value}</span>{/if}
                 <ChevronRight size={15} class="shrink-0 text-muted md:hidden {dirty || value ? '' : 'ml-auto'}" />

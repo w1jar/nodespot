@@ -44,8 +44,8 @@ export const groups: SettingsGroup[] = [
     { id: 'dial-plan', label: 'Dial plan', units: [{ key: 'dial-plan', load: () => import('./DialPlanCard.svelte') }] },
     { id: 'display', label: 'Display', units: [{ key: 'display', load: () => import('./DisplayTune.svelte') }] },
   ] },
-  // The one page of its group: the sidebar shows it as one line. Also on a machine that is only an AMBE server.
-  { id: 'vocoders', label: 'Vocoders', tabs: [{ id: 'vocoders', label: 'Vocoders', units: [{ key: 'vocoders', load: () => import('./Vocoders.svelte') }] }] },
+  // Also on a machine that is only an AMBE server.
+  { id: 'vocoders', label: 'AMBE', tabs: [{ id: 'vocoders', label: 'Vocoders', units: [{ key: 'vocoders', load: () => import('./Vocoders.svelte') }] }] },
   { id: 'sound', label: 'Sound', tabs: [
     { id: 'levels', label: 'Levels', units: [
       { key: 'levels', load: () => import('./AudioTune.svelte') },

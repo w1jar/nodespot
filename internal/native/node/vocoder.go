@@ -328,6 +328,7 @@ func (e *Engine) followLocked(c *ambe3000.Client, place string) *ambe3000.Client
 			}
 			e.hub.publish(Event{Kind: EventVocoder, At: e.now()})
 		}
+		c.OnReady = func() { e.hub.publish(Event{Kind: EventVocoder, At: e.now()}) }
 	case c.Config().Where() != place:
 		c.Reconfigure(ambe3000.Config{Server: place})
 		e.pin = vocPin{}

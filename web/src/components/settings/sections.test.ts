@@ -6,7 +6,7 @@ import { MOVED, OLD_IDS, modesMoved } from '../../lib/sysnav.ts';
 const tabIds = (id: string) => groups.find((g) => g.id === id)?.tabs.map((t) => t.id);
 
 test('six groups in the sidebar order; the modes live on the Dashboard', () => {
-  assert.deepEqual(groups.map((g) => g.label), ['Station', 'Radio', 'Vocoders', 'Sound', 'Network', 'System']);
+  assert.deepEqual(groups.map((g) => g.label), ['Station', 'Radio', 'AMBE', 'Sound', 'Network', 'System']);
   assert.deepEqual(groups.map((g) => g.id), ['station', 'radio', 'vocoders', 'sound', 'network', 'system']);
 });
 
@@ -62,7 +62,7 @@ test('every redirect and old id lands on a real group and tab', () => {
 
 test('a machine that is only an AMBE server shows Vocoders, Network and System', () => {
   const only = groupsFor(true);
-  assert.deepEqual(only.map((g) => g.label), ['Vocoders', 'Network', 'System']);
+  assert.deepEqual(only.map((g) => g.label), ['AMBE', 'Network', 'System']);
   assert.equal(defaultGroupFor(true), only[0]!.id);
   const keys = only.flatMap((g) => g.tabs.flatMap((t) => t.units.map((u) => u.key)));
   assert.ok(keys.includes('vocoders') && !keys.includes('radio-tune') && !keys.includes('node-service'));

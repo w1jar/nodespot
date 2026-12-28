@@ -114,6 +114,9 @@ type Client struct {
 	// OnChange, if set before first use, is called when the down state
 	// flips (from a request's goroutine or the one opening the link).
 	OnChange func(down bool)
+	// OnReady, if set before first use, is called when the chip was set up on
+	// a new link: Info is new. The first time there is no OnChange.
+	OnReady func()
 	// Log, if set before first use, gets one line per link change (opened
 	// with the chip's product ID, failed, closed), a summary per call and
 	// the problems as they happen, at most one line of a kind every
@@ -781,6 +784,9 @@ func (c *Client) openBackground(cfg Config, gen int, at *net.UDPAddr) {
 		// nextGap allows.
 		if c.down.CompareAndSwap(true, false) && c.OnChange != nil {
 			c.OnChange(false)
+		}
+		if c.OnReady != nil {
+			c.OnReady()
 		}
 	}
 }

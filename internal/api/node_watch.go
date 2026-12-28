@@ -491,8 +491,8 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 			s.nw.mu.Unlock()
 			s.broadcastNodeStatus()
 		}
-	case node.EventModem:
-		// The hat opens on its own time (and may come back): read the
+	case node.EventModem, node.EventVocoder:
+		// The hat and the vocoder open on their own time (and may come back): read the
 		// status again so the Dashboard follows without a command.
 		s.nodeChanged()
 	case node.EventMode:

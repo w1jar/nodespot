@@ -243,8 +243,15 @@ func TestDownAndBack(t *testing.T) {
 			ups.Add(1)
 		}
 	}
+	ready := make(chan struct{}, 8)
+	c.OnReady = func() { ready <- struct{}{} }
 	defer c.Close()
 	checkFrames(t, c, 1)
+	select {
+	case <-ready: // the first link too, which was never down
+	case <-time.After(time.Second):
+		t.Fatal("OnReady not called")
+	}
 	chip.Silent.Store(true)
 	for i := 0; i < reopenAfter+1; i++ {
 		_, _ = c.Decode(context.Background(), frameOf(i))
