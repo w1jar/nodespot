@@ -2,10 +2,11 @@
 # CI on main and release/**: is this push a merge that brings in code CI has
 # already tested? It is when the commit is a merge whose files are exactly
 # those of the branch it merged (its second parent: the PR's head, which was
-# up to date with the base) and a CI run of a push (or a manual run) passed on
-# that head. The build job then stops after this check and reports success,
-# so the merge costs no second run; dev-build.yml builds the debs itself when
-# the run has none.
+# up to date with the base) and CI's run for the pull request (or a manual run)
+# passed on that head. A push to try/** does not count: it builds no debs. Nor
+# does a fork's pull request, which can change what CI does. The build job then
+# stops after this check and reports success, so the merge costs no second run;
+# dev-build.yml builds the debs itself when the run has none.
 # Writes same=true or same=false to $GITHUB_OUTPUT. Needs GH_TOKEN with
 # actions: read, and the history checked out (both parents).
 set -euo pipefail
@@ -27,7 +28,7 @@ head=$(git rev-parse -q --verify 'HEAD^2^{commit}') ||
   out false "The merge differs from the merged branch's head $head (the base had moved): running everything."
 
 passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&status=success&per_page=50" \
-  --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | .html_url] | first // empty') || passed=""
+  --jq '[.workflow_runs[] | select(.event == "pull_request" or .event == "workflow_dispatch") | select(.head_repository.full_name == env.GITHUB_REPOSITORY) | .html_url] | first // empty') || passed=""
 [ -n "$passed" ] ||
   out false "No passed CI run on the merged branch's head $head: running everything."
 

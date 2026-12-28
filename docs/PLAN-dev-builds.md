@@ -14,7 +14,7 @@ An untagged build gets `NEXT~dev.N.g<sha>`, N commits after the last release tag
 
 ## Publishing
 
-The owner runs the "Publish dev build" workflow (`.github/workflows/dev-build.yml`) on a branch, with an optional note. It takes the three debs from the passing CI run of that commit (waiting for a running one; a failed one stops the workflow), or builds and tests them itself when there is no CI run or its debs expired. Then `packaging/publish-dev.sh` uploads them, updates and signs the index, and the workflow pushes `gh-pages`. The job summary names the short commit hash to give to testers.
+The owner runs the "Publish dev build" workflow (`.github/workflows/dev-build.yml`) on a branch, with an optional note. It takes the three debs from the passing CI run of that commit (waiting for a running one; a failed one stops the workflow), or builds and tests them itself when no CI run has them (a push to a `try/` branch without a pull request builds none, and debs expire after 7 days). Then `packaging/publish-dev.sh` uploads them, updates and signs the index, and the workflow pushes `gh-pages`. The job summary names the short commit hash to give to testers.
 
 ## Node
 
