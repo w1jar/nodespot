@@ -657,6 +657,7 @@ func (e *Engine) stopMode(in *instance) {
 	case <-time.After(e.o.StopTimeout):
 		e.log.Warn("mode did not stop in time", "mode", in.name)
 	}
+	e.air.stopped(in.name, e.now())
 }
 
 // pump forwards in's events to the last-heard list (when it is the active

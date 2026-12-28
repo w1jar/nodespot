@@ -263,6 +263,24 @@ func (v *airView) retarget(m, id string, now time.Time) {
 	}
 }
 
+// stopped records that mode m was stopped: its calls are over, and neither
+// the network's end of them nor, for one that has not played, an air report
+// comes any more. One on the air ends, one that waits is only listed.
+func (v *airView) stopped(m string, now time.Time) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for _, c := range v.calls {
+		switch {
+		case c.mode != m || c.done:
+		case c.aired:
+			v.end(c, now)
+		default:
+			v.heard(c, false, now)
+		}
+	}
+	v.calls = slices.DeleteFunc(v.calls, func(c *airCall) bool { return c.mode == m })
+}
+
 // matchHdr reports whether the talker a made from an air report is the
 // network's talker b.
 func matchHdr(a, b mode.Talker) bool {

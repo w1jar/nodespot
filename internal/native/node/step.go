@@ -771,7 +771,19 @@ func (e *Engine) setPTT(on bool, now time.Time) {
 		e.sx.netStart = time.Time{}
 	}
 	e.publishOn(EventPTT, on, now)
-	e.air.ptt(on, e.activeNameLocked(), e.airGovOfLocked(e.active), now)
+	e.airPTTLocked(on, now)
+}
+
+// airPTTLocked tells the air view that the transmitter keyed or unkeyed. An
+// unkeyed sound-chip radio carries no call, whatever mode is active: during a
+// mode switch none is, and the old mode's call would stay on the air for good.
+// Called with mu.
+func (e *Engine) airPTTLocked(on bool, now time.Time) {
+	gov := e.airGovOfLocked(e.active)
+	if !on && e.analogRadio() {
+		gov = airPTT
+	}
+	e.air.ptt(on, e.activeNameLocked(), gov, now)
 }
 
 // retryUnkey tries again to unkey a transmitter that failed to unkey.
@@ -797,7 +809,7 @@ func (e *Engine) dropPTT() {
 	if e.sx.ptt {
 		e.sx.ptt = false
 		e.publishOn(EventPTT, false, e.now())
-		e.air.ptt(false, e.activeNameLocked(), e.airGovOfLocked(e.active), e.now())
+		e.airPTTLocked(false, e.now())
 	}
 	e.sx.id, e.sx.ann, e.sx.tp = nil, nil, nil
 	if e.sx.tone != nil {

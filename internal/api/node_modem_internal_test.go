@@ -68,13 +68,22 @@ func TestModemEventRefreshesStatus(t *testing.T) {
 	n.ready.Store(true)
 	n.events <- node.Event{Kind: node.EventModem, Text: "ready"}
 	wait("ready")
+	// The broadcast follows the cache, and nothing older follows it.
 	var last string
-	for drained := false; !drained; {
+	for end := time.After(3 * time.Second); !strings.Contains(last, `"modem":"ready"`); {
 		select {
 		case m := <-c.ch:
 			last = string(m.all)
-		default:
-			drained = true
+		case <-end:
+			t.Fatalf("no broadcast says ready; the last one: %s", last)
+		}
+	}
+	for quiet := false; !quiet; {
+		select {
+		case m := <-c.ch:
+			last = string(m.all)
+		case <-time.After(50 * time.Millisecond):
+			quiet = true
 		}
 	}
 	if !strings.Contains(last, `"modem":"ready"`) {
