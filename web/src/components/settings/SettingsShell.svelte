@@ -135,7 +135,7 @@
                 class="flex min-h-[1.8rem] items-center gap-2 rounded px-2.5 py-0.5 text-sm pointer-coarse:min-h-11 {on ? 'md:bg-surface-2 md:font-semibold md:shadow-[inset_3px_0_0_var(--accent)]' : 'hover:bg-surface-2'}">
                 {#if single}<span class="flex shrink-0 items-center gap-2 text-[13px] font-semibold"><Icon size={15} />{t.label}</span>{:else}<span class="shrink-0">{t.label}</span>{/if}
                 {#if dirty}<span class="ml-auto text-xs font-medium text-warn">Not saved</span>
-                {:else if value}<span class="ml-auto truncate text-xs {(t.id === 'updates' && updWarn) || t.id === 'vocoders' ? 'font-medium text-warn' : 'font-normal text-muted'}" title={value}>{value}</span>{/if}
+                {:else if value}<span class="ml-auto truncate text-xs {(t.id === 'updates' && updWarn) || (t.id === 'vocoders' && !app.node?.vocoder?.noVocoder) ? 'font-medium text-warn' : 'font-normal text-muted'}" title={value}>{value}</span>{/if}
                 <ChevronRight size={15} class="shrink-0 text-muted md:hidden {dirty || value ? '' : 'ml-auto'}" />
               </a></li>
             {/each}

@@ -249,7 +249,9 @@ func TestEncoderPlaces(t *testing.T) {
 	stick := func(port int, split bool) ambecfg.Encoder {
 		return ambecfg.Encoder{Name: fmt.Sprint(port), Type: ambecfg.Stick, Device: "/dev/ttyUSB0", Port: port, Split: split}
 	}
+	shared := func(e ambecfg.Encoder) ambecfg.Encoder { e.Share = true; return e }
 	three := []ambecfg.Encoder{soft(2460), soft(2461), stick(2462, false)}
+	lent := []ambecfg.Encoder{shared(stick(2460, false))}
 	for i, c := range []struct {
 		a              Advanced
 		local          []ambecfg.Encoder
@@ -265,7 +267,14 @@ func TestEncoderPlaces(t *testing.T) {
 		{Advanced{Vocoder: VocoderUSB}, []ambecfg.Encoder{stick(2460, false)}, "usb", "127.0.0.1:2460", ""},
 		{Advanced{}, []ambecfg.Encoder{stick(2470, true)}, "usb", "127.0.0.1:2470", "127.0.0.1:2471"},
 		{Advanced{}, []ambecfg.Encoder{stick(2460, false), soft(2461)}, "usb", "127.0.0.1:2460", "127.0.0.1:2461"},
-		{Advanced{}, nil, "", "127.0.0.1:2460", ""},
+		{Advanced{}, nil, "", "", ""},
+		// Shared ones are for other computers.
+		{Advanced{}, lent, "", "", ""},
+		{Advanced{}, append(lent, soft(2461), soft(2462)), "", "127.0.0.1:2461", "127.0.0.1:2462"},
+		{Advanced{}, append(lent, soft(2461)), "", "127.0.0.1:2461", ""},
+		{Advanced{AMBELocal: 2460}, append(lent, soft(2461)), "usb", "127.0.0.1:2460", "127.0.0.1:2461"}, // named
+		{Advanced{Vocoder2: VocoderServer, AMBEServer: "192.0.2.5"}, lent, "", "", "192.0.2.5:2460"},
+		{Advanced{Vocoder: VocoderNone, AMBELocal: 2460, Vocoder2: VocoderLocal, AMBELocal2: 2461}, three, "", "", ""},
 		// Chosen ones.
 		{Advanced{AMBELocal: 2462}, three, "usb", "127.0.0.1:2462", "127.0.0.1:2460"},
 		{Advanced{AMBELocal: 2461, Vocoder2: VocoderSame}, three, "", "127.0.0.1:2461", ""},
@@ -282,7 +291,7 @@ func TestEncoderPlaces(t *testing.T) {
 		e := &Engine{local: s, localAt: time.Now()}
 		if one, two := e.encoderPlaces(c.a); one.kind != c.kind || one.at != c.one || two.at != c.two {
 			t.Errorf("%d: %+v %+v", i, one, two)
-		} else if none := len(c.local) == 0 && c.kind != "server" || c.one == "127.0.0.1:2470" && len(c.local) == 3; one.none != none {
+		} else if none := c.one == "" || c.one == "127.0.0.1:2470" && len(c.local) == 3; one.none != none {
 			t.Errorf("%d: none %v", i, one.none)
 		}
 	}
@@ -481,6 +490,48 @@ func TestFollowsLocalSettings(t *testing.T) {
 	}
 	if p := e.Status().Vocoder.PinnedSlot; p != 0 {
 		t.Fatalf("still pinned to TS%d", p)
+	}
+}
+
+// The node leaves an encoder alone once it is for other computers, and takes
+// it again when it is not.
+func TestLeavesSharedEncoder(t *testing.T) {
+	old := localRecheck
+	localRecheck = 10 * time.Millisecond
+	t.Cleanup(func() { localRecheck = old })
+	chip, port := serveChip(t)
+	e, file := localEngine(t, true, port)
+	waitEncoders(t, e)
+	if err := chipDecode(e, 2); err != nil {
+		t.Fatal(err)
+	}
+	s, err := ambecfg.Load(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Encoders[0].Share = true
+	if err := s.Save(file); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(20 * time.Millisecond)
+	e.encoders()
+	before := chip.Decodes.Load()
+	for slot := range 3 {
+		if err := chipDecode(e, slot); err == nil {
+			t.Errorf("TS%d decoded", slot)
+		}
+	}
+	if n := chip.Decodes.Load() - before; n != 0 {
+		t.Errorf("%d frames went to the shared encoder", n)
+	}
+	if vs := e.Status().Vocoder; !vs.None || vs.Where != "" || vs.Kind != "" || vs.Second != nil {
+		t.Errorf("status %+v", vs)
+	}
+	saveLocal(t, file, port)
+	time.Sleep(20 * time.Millisecond)
+	waitEncoders(t, e)
+	if err := chipDecode(e, 1); err != nil && !errors.Is(err, vocoder.ErrPinned) {
+		t.Fatal(err)
 	}
 }
 

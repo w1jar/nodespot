@@ -92,19 +92,20 @@ func (e Encoder) ports() []int {
 
 // Channel is a UDP port that has an encoder.
 type Channel struct {
-	Port int
-	Type string // of the first encoder on it
+	Port  int
+	Type  string // of the first encoder on it
+	Share bool   // other computers may use it
 }
 
 // Channels is the ports of the encoders, each once, in the order of the
-// settings. The first two are for the timeslots of this machine's own node,
-// unless its settings name others.
+// settings. The first two that are not shared are for the timeslots of this
+// machine's own node, unless its settings name others.
 func (s Settings) Channels() []Channel {
 	var out []Channel
 	for _, e := range s.Encoders {
 		for _, n := range e.ports() {
 			if !slices.ContainsFunc(out, func(c Channel) bool { return c.Port == n }) {
-				out = append(out, Channel{n, e.Type})
+				out = append(out, Channel{n, e.Type, e.Share})
 			}
 		}
 	}
@@ -188,6 +189,14 @@ func Load(path string) (Settings, error) {
 	var s Settings
 	if err := json.Unmarshal(b, &s); err != nil {
 		return Settings{}, fmt.Errorf("%s: %w", path, err)
+	}
+	for i := range s.Encoders { // the names of the first 1.9 builds
+		if n, ok := strings.CutPrefix(s.Encoders[i].Name, "Encoder "); ok {
+			name := "Vocoder " + n
+			if !slices.ContainsFunc(s.Encoders, func(e Encoder) bool { return e.Name == name }) {
+				s.Encoders[i].Name = name
+			}
+		}
 	}
 	if err := s.Check(); err != nil {
 		return Settings{}, fmt.Errorf("%s: %w", path, err)

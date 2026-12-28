@@ -50,7 +50,8 @@ const portsOf = (e: AmbeSettings['encoders'][number]) => (e.split ? [e.port, e.p
 /** What the node of this machine uses (node.vocoder), by the station settings; as Engine.encoderPlaces. */
 export function nodeVocoder(adv: Record<string, any>, twoSlots: boolean) {
   const chip = 'AMBE3000R', version = 'V120.E100.XXXX.C106.G514.R009.B0010411.C0020208';
-  const ch = [...new Set(ambe.encoders.flatMap(portsOf))];
+  const all = ambe.encoders.flatMap(portsOf), ch = [...new Set(ambe.encoders.filter((e) => !e.share).flatMap(portsOf))]; // the shared ones are for others
+  if (adv.vocoder === 'none') return { none: true, down: true, noVocoder: true, ...(twoSlots ? { twoSlots } : {}) };
   const host = String(adv.ambeServer ?? ''), first = host.includes(':') ? host : `${host}:2460`;
   const there = (port?: number) => ({ kind: 'server', where: port ? first.replace(/:\d+$/, `:${port}`) : first, chip, version });
   const at = (p: number) => {
@@ -58,11 +59,11 @@ export function nodeVocoder(adv: Record<string, any>, twoSlots: boolean) {
     return { ...(stick ? { kind: 'usb' } : {}), where: `127.0.0.1:${p}`, ...(e && (installed || stick) ? { chip, version } : { down: true }) };
   };
   const extra = { ...(adv.noVocoder ? { noVocoder: true } : {}), ...(twoSlots ? { twoSlots } : {}) };
-  const remote = adv.vocoder === 'server', p1 = adv.ambeLocal || ch[0] || 2460, other = ch.find((p) => p !== p1);
-  const one = remote ? there() : at(p1);
+  const remote = adv.vocoder === 'server', p1 = adv.ambeLocal || ch[0] || 0, other = ch.find((p) => p !== p1);
+  const one: { where?: string; [k: string]: unknown } = remote ? there() : p1 ? at(p1) : { down: true };
   const two = adv.vocoder2 === 'same' ? undefined : adv.vocoder2 === 'server' || (!adv.vocoder2 && remote) ? there(adv.ambePort2)
     : adv.vocoder2 === 'local' ? at(adv.ambeLocal2) : other ? at(other) : undefined;
-  return { ...one, ...(twoSlots && two && two.where !== one.where ? { second: two } : {}), ...(!remote && !ch.includes(p1) ? { none: true } : {}), ...extra };
+  return { ...one, ...(twoSlots && two && two.where !== one.where ? { second: two } : {}), ...(!remote && !all.includes(p1) ? { none: true } : {}), ...extra };
 }
 
 function ambeStatus(mmdvm: boolean): AmbeStatus {

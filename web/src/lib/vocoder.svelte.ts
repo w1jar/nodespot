@@ -6,7 +6,7 @@ import { quickSetUp, toSettings, vocodersNeeded } from './ambe';
 import { VOCODER_ADV_KEYS, withKeys } from './audio';
 import { voicelessModes, vocoderBusy, vocoderLastLine } from './modes';
 import { isMMDVM } from './mmdvm';
-import type { ModeInfo, Vocoder } from './types';
+import type { AmbeSettings, ModeInfo, StationAdvanced, Vocoder } from './types';
 
 export const vocoder = $state<{ status: Vocoder | null; firstSeen: number }>({ status: null, firstSeen: 0 });
 
@@ -28,16 +28,18 @@ export function loadVocoder(): Promise<void> {
   })());
 }
 
-/** One click for a node without a vocoder: sets up as many software ones as it needs (two while both timeslots are in use), and installs the software. */
-export async function setUpVocoder() {
+/** One click for a node without a vocoder: sets up as many software ones as it needs (two while both timeslots are in use), and installs the software.
+ * `edited` is what the Vocoders page has that is not saved yet: it is saved with it. */
+export async function setUpVocoder(edited?: { settings: AmbeSettings; keys: StationAdvanced }) {
   const [st, station] = await Promise.all([api.ambe(), api.station()]);
   if (!st.running || !st.settings) throw new Error('The AMBE server is not running. See Settings, Vocoders.');
-  const had = st.settings.encoders ?? [], a = station.advanced ?? {};
+  const now = station.advanced ?? {}, was = st.settings, want = edited?.settings ?? was;
+  const had = want.encoders ?? [], a = edited ? withKeys(now, edited.keys, VOCODER_ADV_KEYS) : now;
   const q = quickSetUp(a, had, vocodersNeeded(app.node?.vocoder) > 1);
-  const list = toSettings(st.settings.idle, q.encoders), before = toSettings(st.settings.idle, had);
+  const list = toSettings(want.idle, q.encoders), before = toSettings(was.idle, was.encoders ?? []);
   if (JSON.stringify(list) !== JSON.stringify(before)) await api.saveAmbe(list);
   const advanced = withKeys(a, q.keys, VOCODER_ADV_KEYS);
-  if (JSON.stringify(advanced) !== JSON.stringify(a)) await api.saveStation({ ...station, advanced });
+  if (JSON.stringify(advanced) !== JSON.stringify(now)) await api.saveStation({ ...station, advanced });
   if (q.encoders.some((r) => r.type === 'software') && !(vocoder.status?.installed && vocoder.status.active)) await installVocoder();
   else toast('Vocoder set up');
   await refreshNode();

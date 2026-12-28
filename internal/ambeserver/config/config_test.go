@@ -22,7 +22,7 @@ func TestDefault(t *testing.T) {
 	if err := s.Check(); err != nil {
 		t.Error(err)
 	}
-	if want := []Channel{{2460, Software}, {2461, Software}}; s.Encoders[0].Share || s.Encoders[1].Share || !reflect.DeepEqual(s.Channels(), want) {
+	if want := []Channel{{Port: 2460, Type: Software}, {Port: 2461, Type: Software}}; s.Encoders[0].Share || s.Encoders[1].Share || !reflect.DeepEqual(s.Channels(), want) {
 		t.Errorf("not a software encoder for each timeslot, for this machine only: %+v", s)
 	}
 }
@@ -93,6 +93,19 @@ func TestShareFromBefore(t *testing.T) {
 	}
 }
 
+// The names of the first 1.9 builds.
+func TestOldNames(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	old := `{"idle":10,"encoders":[{"name":"Encoder 1","type":"software","port":2460},{"name":"Encoder 2","type":"software","port":2461},{"name":"Vocoder 2","type":"software","port":2462}]}`
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(path)
+	if err != nil || s.Encoders[0].Name != "Vocoder 1" || s.Encoders[1].Name != "Encoder 2" { // that name is taken
+		t.Errorf("%+v %v", s, err)
+	}
+}
+
 func TestChannels(t *testing.T) {
 	s := Settings{Encoders: []Encoder{
 		{Type: Stick, Port: 2460, Split: true},
@@ -100,7 +113,7 @@ func TestChannels(t *testing.T) {
 		{Type: Stick, Port: 2470}, // a pool
 		{Type: Software, Port: 2461},
 	}}
-	want := []Channel{{2460, Stick}, {2461, Stick}, {2462, Stick}, {2470, Software}}
+	want := []Channel{{Port: 2460, Type: Stick}, {Port: 2461, Type: Stick}, {Port: 2462, Type: Stick}, {Port: 2470, Type: Software}}
 	if got := s.Channels(); !reflect.DeepEqual(got, want) {
 		t.Errorf("%v", got)
 	}
@@ -160,7 +173,7 @@ func TestForOthers(t *testing.T) {
 	found := []devices.Port{{Path: ports[0], Stick: true}, {Path: ports[1], Stick: true}, {Path: "/dev/ttyAMA0"}}
 	s := Default().ForOthers(nil).ForOthers(found) // again, with the sticks plugged in
 	if err := s.Check(); err != nil || !s.Encoders[0].Share || !s.Encoders[1].Share ||
-		!reflect.DeepEqual(s.Channels(), []Channel{{2460, Stick}, {2461, Stick}}) {
+		!reflect.DeepEqual(s.Channels(), []Channel{{2460, Stick, true}, {2461, Stick, true}}) {
 		t.Errorf("two sticks: %+v %v", s, err)
 	}
 	mine := Settings{Idle: 5, Encoders: []Encoder{{Name: "A", Type: Software, Port: 3000}}}

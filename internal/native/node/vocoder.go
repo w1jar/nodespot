@@ -1,6 +1,7 @@
 package node
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -25,7 +26,8 @@ import (
 // channel: one coder and one decoder, and each keeps the state of the call it
 // codes. In Split and on a duplex hat the two timeslots each want their own,
 // so TS1 uses the first port and TS2 the second, unless the settings say
-// otherwise (Advanced.AMBELocal, Vocoder2). With one port for both, it is
+// otherwise (Advanced.AMBELocal, Vocoder2). An encoder that is shared with
+// other computers is theirs: the node uses it only if the settings name it. With one port for both, it is
 // pinned to the timeslot of the conversation that uses it, like the call
 // hang: the other timeslot's calls get no vocoder until the pin is released
 // by the hold (vocoderPinHold after the last frame coded on the pinned
@@ -41,8 +43,9 @@ type VocoderStatus struct {
 	// TwoSlots is set while calls on both timeslots are coded at the same
 	// time (Split, a duplex hat), so that a second encoder is of use.
 	TwoSlots bool `json:"twoSlots,omitempty"`
-	// None is set if the settings name no other machine's encoder and this
-	// one's server does not have the one to use, as a rule because it has none.
+	// None is set if there is no encoder for the node (TS1's): this machine's
+	// server does not have the one to use, as a rule because it has none that
+	// is not shared, or the settings want none.
 	None bool `json:"none,omitempty"`
 	// Second is TS2's encoder when each timeslot has its own (the fields
 	// above are then TS1's).
@@ -51,7 +54,8 @@ type VocoderStatus struct {
 	// none), until PinnedUntil unless used again.
 	PinnedSlot  int       `json:"pinnedSlot,omitempty"`
 	PinnedUntil time.Time `json:"pinnedUntil,omitzero"`
-	// NoVocoder is Advanced.NoVocoder: the web suggests no vocoder.
+	// NoVocoder is Advanced.NoVocoder, or VocoderNone: the web suggests no
+	// vocoder.
 	NoVocoder bool `json:"noVocoder,omitempty"`
 }
 
@@ -88,7 +92,7 @@ const chipShareGap = time.Second
 // checkVocoder checks the vocoder settings.
 func (a *Advanced) checkVocoder() []error {
 	switch a.Vocoder {
-	case VocoderSoftware, VocoderUSB, VocoderServer:
+	case VocoderSoftware, VocoderUSB, VocoderServer, VocoderNone:
 	default:
 		return []error{fmt.Errorf("AMBE vocoder: unknown kind %q", a.Vocoder)}
 	}
@@ -202,14 +206,15 @@ func (e *Engine) localAMBE() ambecfg.Settings {
 	return e.local
 }
 
-// encoderPlace is where an encoder is, and its kind (EncoderStatus.Kind).
+// encoderPlace is where an encoder is, and its kind (EncoderStatus.Kind). The
+// client of one that is nowhere (at is "") stays down and sends nothing.
 type encoderPlace struct {
 	kind, at string
-	none     bool // this machine's server does not have it
+	none     bool // there is none: this machine's server does not have it
 }
 
 // encoderPlaces is the encoders to use with a: the one for TS1, or for
-// everything, and TS2's, empty if it has none of its own.
+// everything, and TS2's, the zero place if it has none of its own.
 func (e *Engine) encoderPlaces(a Advanced) (first, second encoderPlace) {
 	ch := e.localAMBE().Channels()
 	// here is this machine's encoder on port, whether the server has it or
@@ -224,22 +229,28 @@ func (e *Engine) encoderPlaces(a Advanced) (first, second encoderPlace) {
 		}
 		return p
 	}
+	// own is this machine's first encoder that is for the node itself and not
+	// on port, nowhere if there is none.
+	own := func(port int) encoderPlace {
+		if i := slices.IndexFunc(ch, func(c ambecfg.Channel) bool { return !c.Share && c.Port != port }); i >= 0 {
+			return here(ch[i].Port)
+		}
+		return encoderPlace{none: true}
+	}
 	there := encoderPlace{kind: VocoderServer, at: ambe3000.Config{Server: a.AMBEServer}.Normalized().Server}
 	there2 := there
 	if host, _, err := net.SplitHostPort(there.at); err == nil && a.AMBEPort2 != 0 {
 		there2.at = net.JoinHostPort(host, strconv.Itoa(a.AMBEPort2))
 	}
-	port := a.AMBELocal
 	switch {
+	case a.Vocoder == VocoderNone:
+		return encoderPlace{none: true}, encoderPlace{}
 	case a.Vocoder == VocoderServer:
 		first = there
-	case port != 0:
-		first = here(port)
-	case len(ch) > 0:
-		port = ch[0].Port
-		first = here(port)
+	case a.AMBELocal != 0:
+		first = here(a.AMBELocal)
 	default:
-		return here(ambecfg.FirstPort), encoderPlace{} // where one would be
+		first = own(0)
 	}
 	switch {
 	case a.Vocoder2 == VocoderSame:
@@ -248,8 +259,12 @@ func (e *Engine) encoderPlaces(a Advanced) (first, second encoderPlace) {
 	case a.Vocoder2 == VocoderLocal && a.AMBELocal2 != 0:
 		second = here(a.AMBELocal2)
 	default:
-		if i := slices.IndexFunc(ch, func(c ambecfg.Channel) bool { return c.Port != port }); i >= 0 {
-			second = here(ch[i].Port)
+		port := 0
+		if _, p, err := net.SplitHostPort(first.at); err == nil && first.kind != VocoderServer {
+			port, _ = strconv.Atoi(p)
+		}
+		if second = own(port); second.none {
+			second = encoderPlace{}
 		}
 	}
 	if second.at == first.at {
@@ -275,34 +290,32 @@ func (e *Engine) encoders() (main, second *ambe3000.Client) {
 	a := e.cfg.Station.Advanced
 	e.mu.Unlock()
 	first, other := e.encoderPlaces(a)
-	mainAt, secondAt := first.at, other.at
-	if secondAt != "" && two {
-		mainAt, secondAt = secondAt, mainAt
-	} else {
-		secondAt = ""
+	if two = two && other != (encoderPlace{}); two {
+		first, other = other, first
 	}
 	e.ambeMu.Lock()
 	defer e.ambeMu.Unlock()
 	if e.ambeEnd {
 		return e.ambe1, e.ambe2
 	}
-	if had := e.ambe2 != nil; had != (secondAt != "") {
+	if had := e.ambe2 != nil; had != two {
 		e.pin = vocPin{}
 	}
-	e.ambe1 = e.followLocked(e.ambe1, mainAt)
-	e.ambe2 = e.followLocked(e.ambe2, secondAt)
+	e.ambe1 = e.followLocked(e.ambe1, first.at)
+	switch {
+	case two:
+		e.ambe2 = e.followLocked(e.ambe2, other.at)
+	case e.ambe2 != nil:
+		go e.ambe2.Close() // it waits for a frame in flight
+		e.ambe2 = nil
+	}
 	return e.ambe1, e.ambe2
 }
 
-// followLocked is c as a client of the encoder at place: a new one, the same
-// one on its new place, or, without a place, none. Called with ambeMu.
+// followLocked is c as a client of the encoder at place: a new one, or the
+// same one on its new place. Called with ambeMu.
 func (e *Engine) followLocked(c *ambe3000.Client, place string) *ambe3000.Client {
 	switch {
-	case place == "":
-		if c != nil {
-			go c.Close() // it waits for a frame in flight
-		}
-		return nil
 	case c == nil:
 		c = ambe3000.New(ambe3000.Config{Server: place})
 		c.Log = func(msg string, args ...any) { e.log.Info(msg, args...) }
@@ -371,7 +384,7 @@ func (e *Engine) vocoderFor(slot int) vocoder.AMBE {
 }
 
 // vocoderAt is the client of slot's encoder, with its key: "" for the main
-// one, else its place. The hat leveler keeps one backoff per key. It does not
+// one, else its place ("none" for one that is nowhere). The hat leveler keeps one backoff per key. It does not
 // take the pin: the leveler only measures, so it asks chipShare first.
 func (e *Engine) vocoderAt(slot int) (vocoder.AMBE, string) {
 	if e.o.AMBE != nil {
@@ -379,7 +392,7 @@ func (e *Engine) vocoderAt(slot int) (vocoder.AMBE, string) {
 	}
 	main, second := e.encoders()
 	if slot == 1 && second != nil {
-		return second, second.Config().Where()
+		return second, secondKey(second)
 	}
 	return main, ""
 }
@@ -392,8 +405,10 @@ func (e *Engine) vocoderKey(slot int) string {
 	if slot != 1 || e.ambe2 == nil {
 		return ""
 	}
-	return e.ambe2.Config().Where()
+	return secondKey(e.ambe2)
 }
+
+func secondKey(c *ambe3000.Client) string { return cmp.Or(c.Config().Where(), "none") }
 
 // pinTake reports whether slot may use the chip now, and takes the pin for
 // it (or refreshes it) when take is set. A pin that was not used for
@@ -480,7 +495,7 @@ func (e *Engine) ReleaseVocoder() {
 func (e *Engine) vocoderStatusLocked() VocoderStatus {
 	a := e.cfg.Station.Advanced
 	first, second := e.encoderPlaces(a)
-	vs := VocoderStatus{TwoSlots: e.duplexHat() || e.splitFor(e.cfg), None: first.none, NoVocoder: a.NoVocoder}
+	vs := VocoderStatus{TwoSlots: e.duplexHat() || e.splitFor(e.cfg), None: first.none, NoVocoder: a.NoVocoder || a.Vocoder == VocoderNone}
 	e.ambeMu.Lock()
 	c1, c2, p := e.ambe1, e.ambe2, e.pin
 	e.ambeMu.Unlock()

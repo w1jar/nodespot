@@ -2,19 +2,23 @@
   // The vocoders of this computer (its AMBE server): the list being edited, with the live status of each.
   import Trash from '@lucide/svelte/icons/trash-2';
   import Plus from '@lucide/svelte/icons/plus';
+  import type { Snippet } from 'svelte';
   import { AMBE_BAUDS, CHANNELS, MAX_ENCODERS, deviceOptions, freeDevice, newEncoder, statusOf, statusText, toRow, type EncoderRow } from '../../lib/ambe';
   import type { AmbeDevice, AmbeEncoderStatus } from '../../lib/types';
   import SwitchRow from './SwitchRow.svelte';
 
-  let { rows = $bindable(), onlist, status, devices, uses, mayFind, used, shareNew = false }: {
+  let { rows = $bindable(), onlist, status, devices, uses, mayFind, used, shareNew = false, offer }: {
     rows: EncoderRow[];
     /** The list gets another row, one less, or a stick with other ports. */
     onlist: (rows: EncoderRow[]) => void; status: AmbeEncoderStatus[]; devices: AmbeDevice[]; uses: Record<string, string>; mayFind: boolean;
     /** What the node of this computer uses a row for ('' for nothing). */
     used?: (r: EncoderRow) => string;
+    /** Under the switch of a vocoder that was just given to other computers, when this node has none left. */
+    offer?: Snippet;
     /** New ones are for other computers too. */
     shareNew?: boolean;
   } = $props();
+  let given = $state(0);
   const TONE = { ok: 'text-ok', warn: 'text-warn', muted: 'text-muted' } as const;
 
   const add = (type: 'software' | 'stick') => onlist([...rows, toRow(newEncoder(rows, type, type === 'stick' ? freeDevice(rows, devices, uses, mayFind) : '', shareNew), false)]);
@@ -73,7 +77,8 @@
         {:else}<span class="text-muted">{r.was === undefined ? 'Not saved yet' : 'No status'}</span>{/each}
         {#if lines[0]?.chip}<span class="text-xs text-muted">{lines[0].chip}</span>{/if}
       </div>
-      <SwitchRow label="Let other computers use it" checked={!!r.share} testid="ambe-share" onchange={(on) => (r.share = on)} help={r.share ? `On the other computer, choose "Another AMBE server": ${location.hostname}, port ${r.port}${r.type === 'stick' && r.split ? ` to ${r.port + CHANNELS - 1}` : ''}.` : ''} />
+      <SwitchRow label="Let other computers use it" checked={!!r.share} testid="ambe-share" onchange={(on) => { given = on ? r.key : 0; change(r, { share: on }); }} help={r.share ? `On the other computer, choose "Another AMBE server": ${location.hostname}, port ${r.port}${r.type === 'stick' && r.split ? ` to ${r.port + CHANNELS - 1}` : ''}.` : ''} />
+      {#if offer && r.share && r.key === given}{@render offer()}{/if}
     </div>
   {:else}<p class="text-sm font-medium text-danger" data-testid="ambe-none">No vocoders.</p>{/each}
   {#if rows.some((r) => r.share)}<p class="text-xs text-muted">Other computers need no password: use this only on your own network.</p>{/if}

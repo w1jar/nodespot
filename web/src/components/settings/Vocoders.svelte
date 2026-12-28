@@ -7,7 +7,7 @@
   import { toast, toastError } from '../../lib/toast.svelte';
   import { VOCODER_ADV_KEYS, withKeys } from '../../lib/audio';
   import {
-    channels, choiceError, choiceKeys, choiceOf, chooseOne, chooseTwo, followList, localOptions, moveChoice, parseServer, SAME, sameKeys, sameSettings, savedKeys,
+    channels, choiceError, choiceKeys, choiceOf, chooseOne, chooseTwo, followList, localOptions, moveChoice, NONE, parseServer, SAME, sameKeys, sameSettings, savedKeys,
     SERVER, serverPage, settingsError, toRow, toSettings, usedBy, vocodersNeeded, type Choice, type EncoderRow,
   } from '../../lib/ambe';
   import { AMBE_ONLY_CONFIRM } from '../../lib/ambetext';
@@ -127,12 +127,12 @@
   // ---- The quick set-up: the software vocoders this node needs, and their install (the same job as the Dashboard's banner).
   const voc = $derived(vocoder.status);
   const installing = $derived(voc?.job === 'running');
-  const need = $derived(vocodersNeeded(app.node?.vocoder));
   const v = $derived(ambeOnly ? undefined : app.node?.vocoder);
-  const none = $derived(!ambeOnly && !!st?.running && !!v?.none);
+  // As edited: also right after the only vocoder was given to other computers.
+  const none = $derived(!ambeOnly && !!st?.running && !!saved && !!adv && !choice.one);
   const notInstalled = $derived(!!st?.running && st.software === false && !!saved?.encoders?.some((r) => r.type === 'software'));
   // Both timeslots share one vocoder of this computer, and nobody said they should.
-  const oneForTwo = $derived(both && !none && !!adv && !adv.vocoder2 && adv.vocoder !== 'server' && !!saved && channels(saved.encoders ?? []).length === 1);
+  const oneForTwo = $derived(both && !none && !!adv && !adv.vocoder2 && adv.vocoder !== 'server' && !!saved && channels((saved.encoders ?? []).filter((e) => !e.share)).length === 1);
   let now = $state(Date.now()), starting = $state(false);
   $effect(() => {
     if (!installing) return;
@@ -143,7 +143,7 @@
   async function quick() {
     starting = true; generation++;
     try {
-      if (ambeOnly) await installVocoder(); else await setUpVocoder();
+      if (ambeOnly) await installVocoder(); else await setUpVocoder(dirty ? { settings: $state.snapshot(draft), keys: choiceKeys(choice, rows) } : undefined);
       take(await api.ambe(), true);
       if (!ambeOnly) await loadStation();
     } catch (e) { toastError(e); } finally { starting = false; }
@@ -162,12 +162,24 @@
     try { app.node = await api.releaseVocoder(); app.stateAt = Date.now(); } catch (e) { toastError(e); } finally { releasing = false; }
   }
 
-  const remote1 = $derived(choice.one === SERVER), remote2 = $derived(both && choice.two === SERVER);
+  const remote1 = $derived(choice.one === SERVER), two = $derived(both && choice.one !== NONE), remote2 = $derived(two && choice.two === SERVER);
   const link = $derived(serverPage(choice.host, location));
   const here = $derived(localOptions(rows));
   const used = $derived(ambeOnly || !adv ? undefined : (r: EncoderRow) => usedBy(rows, r, choice, both));
+  // This computer's vocoders do nothing: the node uses another AMBE server, or none, and nothing is shared.
+  const fold = $derived(!ambeOnly && !!adv && !!saved && !listDirty && (choice.one === NONE || (remote1 && (!both || remote2 || choice.two === SAME))) && !rows.some((r) => r.share));
+  let opened = $state(false);
   const noneText = $derived(rows.length ? 'Choose a vocoder' : 'No vocoder');
 </script>
+
+{#snippet noneLeft(id: string)}
+  <div class="flex flex-wrap items-center gap-2 rounded border border-danger/60 bg-danger/5 px-3 py-2 text-sm" role="status" data-testid={id}>
+    <span class="min-w-40 flex-1 text-danger">This node has no vocoder{rows.length ? ' of its own' : ''}.</span>
+    <button type="button" class="btn btn-primary btn-sm" disabled={starting || busy || installing || !!settingsError(idle, rows)} onclick={quick}>Use software for this node</button>
+    <button type="button" class="btn btn-sm" onclick={() => (choice = chooseOne(choice, NONE, rows, both))}>None needed</button>
+  </div>
+{/snippet}
+{#snippet offer()}{@render noneLeft('vocoder-given')}{/snippet}
 
 <div class="space-y-4" data-testid="vocoders" bind:this={root}>
   {#if !ambeOnly}
@@ -176,22 +188,18 @@
         <h3 class="text-base font-semibold">This node uses</h3>
         <p class="mt-1 text-xs text-muted">Digital voice (DMR, YSF, NXDN) needs a vocoder: software, or a USB stick with a DVSI AMBE-3000 chip.</p>
       </div>
-      {#if none && !installing}
-        <div class="flex flex-wrap items-center gap-2 rounded border border-danger/60 bg-danger/5 px-3 py-2 text-sm" role="status" data-testid="vocoder-none">
-          <span class="min-w-0 flex-1 text-danger">This node has no vocoder.</span>
-          <button type="button" class="btn btn-primary btn-sm" disabled={starting || dirty} data-testid="vocoder-setup" onclick={quick}>{need > 1 ? 'Set up 2 software vocoders' : 'Set up a software vocoder'}</button>
-        </div>
-      {/if}
-      <div class="grid gap-3 {both ? 'sm:grid-cols-2' : ''}">
+      {#if none}{@render noneLeft('vocoder-none')}{/if}
+      <div class="grid gap-3 {two ? 'sm:grid-cols-2' : ''}">
         <div>
-          <label class="label" for="voc-one">{both ? 'Vocoder for timeslot 1' : 'Vocoder'}</label>
+          <label class="label" for="voc-one">{two ? 'Vocoder for timeslot 1' : 'Vocoder'}</label>
           <select id="voc-one" class="input" disabled={!adv} value={choice.one} onchange={(e) => (choice = chooseOne(choice, e.currentTarget.value, rows, both))} data-testid="voc-one">
             {#if !choice.one}<option value="">{noneText}</option>{/if}
             {#each here as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
             <option value={SERVER}>Another AMBE server</option>
+            <option value={NONE}>None</option>
           </select>
         </div>
-        {#if both}
+        {#if two}
           <div>
             <label class="label" for="voc-two">Vocoder for timeslot 2</label>
             <select id="voc-two" class="input" disabled={!adv} value={choice.two} onchange={(e) => (choice = chooseTwo(choice, e.currentTarget.value))} data-testid="voc-two">
@@ -238,21 +246,27 @@
       {#if both}
         {#if v?.pinnedSlot}
           <p class="flex flex-wrap items-center gap-2 text-sm">The vocoder is pinned to timeslot {v.pinnedSlot}. <button type="button" class="btn btn-sm" disabled={releasing} onclick={release}>Release</button></p>
-        {:else if choice.two === SAME && choice.one}
+        {:else if two && choice.two === SAME && choice.one}
           <div class="flex flex-wrap items-center gap-2 text-sm" data-testid="vocoder-shared">
             <p class="min-w-0 flex-1 text-xs text-muted">Both timeslots share one vocoder: it stays with the timeslot in use until released (15 minutes after the last use).</p>
             {#if oneForTwo}<button type="button" class="btn btn-sm" disabled={starting || dirty || installing} data-testid="vocoder-second" onclick={quick}>Add a second vocoder</button>{/if}
           </div>
         {/if}
       {/if}
-      {#if !remote1}
+      {#if choice.one === NONE}
+        <p class="text-xs text-muted">Listen, the hat leveler and the cross-mode bridges do not work without a vocoder.</p>
+      {:else if !remote1}
         <SwitchRow label="Never suggest installing a vocoder" checked={choice.noVocoder} disabled={!adv} testid="vc-novocoder" help="Hides the install prompts. Listen, the hat leveler and the cross-mode bridges still need a vocoder." onchange={(on) => (choice.noVocoder = on)} />
       {/if}
     </section>
   {/if}
 
-  <section class="card space-y-4 p-4" aria-label="Vocoders of this computer">
-    <h3 class="text-base font-semibold">Vocoders of this computer</h3>
+  <details class="card p-4" aria-label="Vocoders of this computer" open={!fold || opened} data-testid="vocoders-here">
+    <summary class="flex list-none flex-wrap items-baseline gap-x-3 [&::-webkit-details-marker]:hidden {fold ? 'cursor-pointer' : 'pointer-events-none'}" tabindex={fold ? 0 : -1} onclick={(e) => { e.preventDefault(); if (fold) opened = !opened; }}>
+      <h3 class="text-base font-semibold">Vocoders of this computer</h3>
+      {#if fold}<span class="text-sm text-muted">Not used</span><span class="ml-auto text-sm text-accent">{opened ? 'Hide' : 'Show'}</span>{/if}
+    </summary>
+    <div class="mt-4 space-y-4">
     {#if ambeOnly}<p class="text-sm text-muted">This computer is only an AMBE server: its radio and modes are off.</p>{/if}
     {#if st && !st.running}
       <p class="rounded border border-warn/50 bg-warn/10 p-3 text-sm" role="alert" data-testid="ambe-down">The AMBE server is not running. To see why, look at <span class="font-mono">journalctl -u nodespot-ambe</span>.</p>
@@ -263,11 +277,11 @@
             <span class="min-w-0 flex-1">Installing the software vocoder. This can take a few minutes. <span class="text-xs text-muted">{elapsedText(vocoderStartMs(voc, vocoder.firstSeen), now)} · {vocoderStep(voc?.jobLog)}</span></span>
           {:else}
             <span class="min-w-0 flex-1">The software vocoder is not installed.{#if voc?.job === 'failed'} The last install failed{vocoderLastLine(voc.jobLog) ? `: ${vocoderLastLine(voc.jobLog)}` : ''}.{/if}{#if voc && !voc.supported && voc.reason} {voc.reason}{/if}</span>
-            {#if voc?.supported !== false}<button type="button" class="btn btn-primary btn-sm" disabled={starting || dirty} data-testid="ambe-install-button" onclick={quick}>Install</button>{/if}
+            {#if voc?.supported !== false}<button type="button" class="btn btn-primary btn-sm" disabled={starting || dirty} data-testid="ambe-install-button"onclick={quick}>Install</button>{/if}
           {/if}
         </div>
       {/if}
-      <VocoderList bind:rows onlist={setRows} status={st.encoders ?? []} devices={st.devices ?? []} uses={st.uses ?? {}} mayFind={!!st.mayFind} {used} shareNew={ambeOnly} />
+      <VocoderList bind:rows onlist={setRows} status={st.encoders ?? []} devices={st.devices ?? []} uses={st.uses ?? {}} mayFind={!!st.mayFind} {used} shareNew={ambeOnly} offer={none ? offer : undefined} />
       <details>
         <summary class="cursor-pointer text-xs text-muted">Advanced</summary>
         <div class="mt-2 max-w-60">
@@ -278,7 +292,8 @@
       </details>
     {:else if loadErr}<p class="text-sm text-danger" role="alert">{loadErr}</p>
     {:else}<p class="text-sm text-muted">Loading…</p>{/if}
-  </section>
+    </div>
+  </details>
 
   {#if st || ambeOnly || adv}
     <SaveBar {changed} {busy} error={error || missing} onsave={save} ondiscard={discard} testid="ambe-save" />

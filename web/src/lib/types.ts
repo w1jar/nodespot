@@ -209,7 +209,7 @@ export interface NodeVocoder {
   second?: { kind?: '' | 'usb' | 'server'; where?: string; chip?: string; version?: string; down?: boolean };
   /** Calls on both timeslots are coded at the same time (Split, a duplex hat): a second vocoder is of use. */
   twoSlots?: boolean;
-  /** The node has no vocoder: this computer does not have the one it is to use, and no other AMBE server is chosen. */
+  /** The node has no vocoder: this computer has none for it (the shared ones are for others), or "none" is chosen (then noVocoder is set too). */
   none?: boolean;
 }
 /** This machine's AMBE server (GET /api/ambe). An encoder is the software one or a USB stick; `port` is its UDP port. */
@@ -395,9 +395,9 @@ export interface StationId {
 export interface StationAdvanced {
   /** The vocoder: absent or "" this machine's AMBE server ("usb" from old versions means the same), "server" another one (ambeServer, port 2460 by
    * default; ambePort2 for timeslot 2, absent: both timeslots share the one encoder). ambeLocal is the UDP port of the vocoder of this machine to use,
-   * absent: the first. vocoder2 is timeslot 2's own choice (ambeLocal2: its port on this machine), absent: the next one, or ambePort2 with "server".
+   * absent: the first that is not shared. "none" uses none at all. vocoder2 is timeslot 2's own choice (ambeLocal2: its port on this machine), absent: the next one, or ambePort2 with "server".
    * ambeDevice and ambeBaud are from old versions. noVocoder hides the install prompts. */
-  vocoder?: '' | 'usb' | 'server'; ambeDevice?: string; ambeBaud?: number; ambeServer?: string; ambePort2?: number; noVocoder?: boolean;
+  vocoder?: '' | 'usb' | 'server' | 'none'; ambeDevice?: string; ambeBaud?: number; ambeServer?: string; ambePort2?: number; noVocoder?: boolean;
   ambeLocal?: number; vocoder2?: '' | 'same' | 'local' | 'server'; ambeLocal2?: number;
   hangMs?: number; txTimeoutS?: number;
   /** AGC: radioAgc is radio to network, modeAgc network to radio; both on by default. Targets -40 to -6 dBFS; when set, used in every mode, unset the node picks by mode. */
