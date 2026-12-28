@@ -17,7 +17,7 @@
   import ModeSettingsDialog from './components/ModeSettingsDialog.svelte';
   import { qsoState } from './lib/qso.svelte';
 
-  // A machine that is only an AMBE server: no dashboard, map, schedules or QSO log; the encoders are its main page.
+  // A machine that is only an AMBE server: no dashboard, map, schedules or QSO log; the vocoders are its main page.
   const ambeOnly = $derived(!!app.node?.ambeOnly);
   const settingsOpen = $derived(settingsRoute(router.path, groupsFor(ambeOnly).map((g) => ({ id: g.id, tabs: g.tabs.map((t) => t.id) })), defaultGroupFor(ambeOnly)) !== null);
 
@@ -55,7 +55,7 @@
   <main class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4">
     {#if ambeOnly}
       {#if settingsOpen}{#await import('./components/settings/SettingsShell.svelte') then m}<m.default />{/await}
-      {:else}{#await import('./components/settings/AmbeCard.svelte') then m}<m.default />{/await}{/if}
+      {:else}{#await import('./components/settings/Vocoders.svelte') then m}<m.default />{/await}{/if}
     {:else if router.path === '/schedules'}{#await import('./components/Schedules.svelte') then m}<m.default />{/await}
     {:else if router.path === '/qso'}{#await import('./components/QsoLog.svelte') then m}<m.default />{/await}
     {:else if settingsOpen}{#await import('./components/settings/SettingsShell.svelte') then m}<m.default />{/await}

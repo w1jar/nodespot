@@ -40,7 +40,8 @@
   import StaticsTitle from './StaticsTitle.svelte';
   import { listen, pttArmed, toggleListen } from '../lib/listen.svelte';
   import { hearText, novocPopover } from '../lib/listen';
-  import { installVocoder, listenNoVocoder, vocoder } from '../lib/vocoder.svelte';
+  import { listenNoVocoder } from '../lib/vocoder.svelte';
+  import VocoderAction from './VocoderAction.svelte';
   import { holds, loadHttps, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
   import { MIC_HREF } from '../lib/tuning';
   import { rfPct } from '../lib/mmdvm';
@@ -65,12 +66,11 @@
   const split = $derived(isSplit(node));
   const FAV_CAP = 8;
   // Hear in browser: the control in the talker row. One tile at a time.
-  // Without the software vocoder digital voice cannot be played; the control stays and explains it (same install action as the vocoder banner).
+  // Without the software vocoder digital voice cannot be played; the control stays and explains it (same action as the vocoder banner).
   const noVoc = $derived(listenNoVocoder());
-  const pop = $derived(novocPopover(node?.vocoder, vocoder.status?.supported !== false));
+  const pop = $derived(novocPopover(node?.vocoder));
   let warnOpen = $state(false);
   let pastCall = $state(''), pastOpen = $state(false); // the call whose past QSOs the dialog lists
-  async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
   onDestroy(() => pttUp()); // a transmission stops when you leave; Listen keeps playing (ListenKeeper owns its end)
   // Push-to-talk (docs/MANUAL.md): one press of the button starts and the next stops, or with Hold to Talk on it is held; Space is held unless its switch is off (holds). The node decides; this only keeps the page honest.
   const secure = secureNow();
@@ -321,9 +321,7 @@
           {#if noVoc && !hear && warnOpen}
             <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-sm shadow-lg" role="group" aria-label="Digital voice needs the vocoder" data-testid="slot-hear-novoc">
               <p>{pop.text}</p>
-              {#if pop.install}
-                <button type="button" class="btn btn-primary mt-2 min-h-11" disabled={vocoder.status?.job === 'running'} data-testid="slot-hear-install" onclick={installVoc}>{vocoder.status?.job === 'running' ? 'Installing…' : 'Install the vocoder'}</button>
-              {/if}
+              <div class="mt-2 flex flex-wrap items-center gap-2"><VocoderAction cls="btn btn-primary min-h-11" testid="slot-hear-install" onleave={() => (warnOpen = false)} /></div>
             </div>
           {/if}
         </span>

@@ -106,15 +106,8 @@ func (a *App) Change(s config.Settings) error {
 
 // apply makes the encoders those of the settings. Called with mu.
 func (a *App) apply() {
-	bind := thisMachine
-	if a.settings.Share {
-		bind = netip.Addr{}
-	}
-	if a.server == nil || a.server.Bind != bind {
-		if a.server != nil {
-			a.server.Apply(nil, time.Second) // frees its ports
-		}
-		a.server = &server.Server{Bind: bind, Retry: 2 * time.Second, Log: a.logger}
+	if a.server == nil {
+		a.server = &server.Server{Retry: 2 * time.Second, Log: a.logger}
 	}
 	var chosen []string // the ports that are not for "auto"
 	for _, e := range a.settings.Encoders {
@@ -125,7 +118,10 @@ func (a *App) apply() {
 	slices.Sort(chosen)
 	var specs []server.Spec
 	for _, e := range a.settings.Encoders {
-		spec := server.Spec{Name: e.Name, Port: e.Port, Split: e.Split}
+		spec := server.Spec{Name: e.Name, Port: e.Port, Split: e.Split, Bind: thisMachine}
+		if e.Share {
+			spec.Bind = netip.Addr{}
+		}
 		if e.Type == config.Software {
 			spec.Software, spec.Key, spec.Open = true, config.Software, a.openSoftware
 		} else {

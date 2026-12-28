@@ -1,7 +1,9 @@
 // The software AMBE vocoder install status, shared by the mode settings popup and the Dashboard: one load, one poll while an install runs.
 import { api } from './api';
-import { app, refreshModes } from './store.svelte';
+import { app, refreshModes, refreshNode } from './store.svelte';
 import { toast } from './toast.svelte';
+import { quickSetUp, toSettings, vocodersNeeded } from './ambe';
+import { VOCODER_ADV_KEYS, withKeys } from './audio';
 import { voicelessModes, vocoderBusy, vocoderLastLine } from './modes';
 import { isMMDVM } from './mmdvm';
 import type { ModeInfo, Vocoder } from './types';
@@ -24,6 +26,21 @@ export function loadVocoder(): Promise<void> {
   return (loading ??= (async () => {
     try { setVocoder(await api.vocoder()); } catch { /* the notice stays hidden when the status is unknown */ } finally { loading = null; }
   })());
+}
+
+/** One click for a node without a vocoder: sets up as many software ones as it needs (two while both timeslots are in use), and installs the software. */
+export async function setUpVocoder() {
+  const [st, station] = await Promise.all([api.ambe(), api.station()]);
+  if (!st.running || !st.settings) throw new Error('The AMBE server is not running. See Settings, Vocoders.');
+  const had = st.settings.encoders ?? [], a = station.advanced ?? {};
+  const q = quickSetUp(a, had, vocodersNeeded(app.node?.vocoder) > 1);
+  const list = toSettings(st.settings.idle, q.encoders), before = toSettings(st.settings.idle, had);
+  if (JSON.stringify(list) !== JSON.stringify(before)) await api.saveAmbe(list);
+  const advanced = withKeys(a, q.keys, VOCODER_ADV_KEYS);
+  if (JSON.stringify(advanced) !== JSON.stringify(a)) await api.saveStation({ ...station, advanced });
+  if (q.encoders.some((r) => r.type === 'software') && !(vocoder.status?.installed && vocoder.status.active)) await installVocoder();
+  else toast('Vocoder set up');
+  await refreshNode();
 }
 
 /** Start the install; the status poll picks it up from there. */

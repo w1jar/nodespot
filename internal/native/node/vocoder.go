@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +24,8 @@ import (
 // (Advanced.Vocoder). Each UDP port of a server is an encoder with one
 // channel: one coder and one decoder, and each keeps the state of the call it
 // codes. In Split and on a duplex hat the two timeslots each want their own,
-// so TS1 uses the first port and TS2 the second. With only one port, it is
+// so TS1 uses the first port and TS2 the second, unless the settings say
+// otherwise (Advanced.AMBELocal, Vocoder2). With one port for both, it is
 // pinned to the timeslot of the conversation that uses it, like the call
 // hang: the other timeslot's calls get no vocoder until the pin is released
 // by the hold (vocoderPinHold after the last frame coded on the pinned
@@ -35,10 +37,13 @@ const vocoderPinHold = 15 * time.Minute
 
 // VocoderStatus is the AMBE vocoder in Status.
 type VocoderStatus struct {
-	// Kind is what the node uses: "" a software encoder of this machine,
-	// "usb" a stick of this machine, "server" another machine's AMBE server.
-	Kind string `json:"kind,omitempty"`
 	EncoderStatus
+	// TwoSlots is set while calls on both timeslots are coded at the same
+	// time (Split, a duplex hat), so that a second encoder is of use.
+	TwoSlots bool `json:"twoSlots,omitempty"`
+	// None is set if the settings name no other machine's encoder and this
+	// one's server does not have the one to use, as a rule because it has none.
+	None bool `json:"none,omitempty"`
 	// Second is TS2's encoder when each timeslot has its own (the fields
 	// above are then TS1's).
 	Second *EncoderStatus `json:"second,omitempty"`
@@ -52,6 +57,9 @@ type VocoderStatus struct {
 
 // EncoderStatus is one encoder in Status.
 type EncoderStatus struct {
+	// Kind is "" for a software encoder of this machine, "usb" for a stick of
+	// this machine, "server" for one of another machine's AMBE server.
+	Kind string `json:"kind,omitempty"`
 	// Where is the encoder's host and port; Chip and Version are what it said
 	// at its last reset (empty until then).
 	Where   string `json:"where,omitempty"`
@@ -80,18 +88,29 @@ const chipShareGap = time.Second
 // checkVocoder checks the vocoder settings.
 func (a *Advanced) checkVocoder() []error {
 	switch a.Vocoder {
-	case VocoderSoftware, VocoderUSB:
-		return nil
-	case VocoderServer:
+	case VocoderSoftware, VocoderUSB, VocoderServer:
+	default:
+		return []error{fmt.Errorf("AMBE vocoder: unknown kind %q", a.Vocoder)}
+	}
+	switch a.Vocoder2 {
+	case "", VocoderSame, VocoderLocal, VocoderServer:
+	default:
+		return []error{fmt.Errorf("AMBE vocoder: unknown kind %q for timeslot 2", a.Vocoder2)}
+	}
+	for _, p := range []int{a.AMBELocal, a.AMBELocal2} {
+		if p < 0 || p > 65535 {
+			return []error{fmt.Errorf("AMBE vocoder: %d is not a UDP port", p)}
+		}
+	}
+	if a.Vocoder == VocoderServer || a.Vocoder2 == VocoderServer {
 		if err := checkAMBEServer(a.AMBEServer); err != nil {
 			return []error{err}
 		}
 		if a.AMBEPort2 < 0 || a.AMBEPort2 > 65535 {
 			return []error{errors.New("AMBE vocoder: the port for timeslot 2 must be 1 to 65535")}
 		}
-		return nil
 	}
-	return []error{fmt.Errorf("AMBE vocoder: unknown kind %q", a.Vocoder)}
+	return nil
 }
 
 // SerialPort is a serial port the node uses, and what for.
@@ -183,28 +202,60 @@ func (e *Engine) localAMBE() ambecfg.Settings {
 	return e.local
 }
 
-// encoderPlaces is the kind of vocoder a asks for and the encoders to use:
-// the one for TS1, or for everything, and TS2's, empty if there is none.
-func (e *Engine) encoderPlaces(a Advanced) (kind, first, second string) {
-	if a.Vocoder == VocoderServer {
-		first = ambe3000.Config{Server: a.AMBEServer}.Normalized().Server
-		if host, port, err := net.SplitHostPort(first); err == nil && a.AMBEPort2 != 0 && strconv.Itoa(a.AMBEPort2) != port {
-			second = net.JoinHostPort(host, strconv.Itoa(a.AMBEPort2))
-		}
-		return VocoderServer, first, second
-	}
-	at := func(port int) string { return net.JoinHostPort("127.0.0.1", strconv.Itoa(port)) }
+// encoderPlace is where an encoder is, and its kind (EncoderStatus.Kind).
+type encoderPlace struct {
+	kind, at string
+	none     bool // this machine's server does not have it
+}
+
+// encoderPlaces is the encoders to use with a: the one for TS1, or for
+// everything, and TS2's, empty if it has none of its own.
+func (e *Engine) encoderPlaces(a Advanced) (first, second encoderPlace) {
 	ch := e.localAMBE().Channels()
-	if len(ch) == 0 {
-		return VocoderSoftware, at(ambecfg.FirstPort), "" // where one would be
+	// here is this machine's encoder on port, whether the server has it or
+	// not: one that was chosen and is gone shows as down, and no other, which
+	// may be meant for another computer, takes its place.
+	here := func(port int) encoderPlace {
+		p := encoderPlace{at: net.JoinHostPort("127.0.0.1", strconv.Itoa(port))}
+		i := slices.IndexFunc(ch, func(c ambecfg.Channel) bool { return c.Port == port })
+		p.none = i < 0
+		if i >= 0 && ch[i].Type == ambecfg.Stick {
+			p.kind = VocoderUSB
+		}
+		return p
 	}
-	if ch[0].Type == ambecfg.Stick {
-		kind = VocoderUSB
+	there := encoderPlace{kind: VocoderServer, at: ambe3000.Config{Server: a.AMBEServer}.Normalized().Server}
+	there2 := there
+	if host, _, err := net.SplitHostPort(there.at); err == nil && a.AMBEPort2 != 0 {
+		there2.at = net.JoinHostPort(host, strconv.Itoa(a.AMBEPort2))
 	}
-	if len(ch) > 1 {
-		second = at(ch[1].Port)
+	port := a.AMBELocal
+	switch {
+	case a.Vocoder == VocoderServer:
+		first = there
+	case port != 0:
+		first = here(port)
+	case len(ch) > 0:
+		port = ch[0].Port
+		first = here(port)
+	default:
+		return here(ambecfg.FirstPort), encoderPlace{} // where one would be
 	}
-	return kind, at(ch[0].Port), second
+	switch {
+	case a.Vocoder2 == VocoderSame:
+	case a.Vocoder2 == VocoderServer, a.Vocoder2 == "" && a.Vocoder == VocoderServer:
+		second = there2
+	case a.Vocoder2 == VocoderLocal && a.AMBELocal2 != 0:
+		second = here(a.AMBELocal2)
+	default:
+		if i := slices.IndexFunc(ch, func(c ambecfg.Channel) bool { return c.Port != port }); i >= 0 {
+			second = here(ch[i].Port)
+		}
+	}
+	if second.at == first.at {
+		second = encoderPlace{}
+	}
+	return first, second
 }
 
 // twoSlots reports whether calls on both timeslots are coded at the same
@@ -223,7 +274,8 @@ func (e *Engine) encoders() (main, second *ambe3000.Client) {
 	e.mu.Lock()
 	a := e.cfg.Station.Advanced
 	e.mu.Unlock()
-	_, mainAt, secondAt := e.encoderPlaces(a)
+	first, other := e.encoderPlaces(a)
+	mainAt, secondAt := first.at, other.at
 	if secondAt != "" && two {
 		mainAt, secondAt = secondAt, mainAt
 	} else {
@@ -427,8 +479,8 @@ func (e *Engine) ReleaseVocoder() {
 // vocoderStatus is the vocoder part of Status. Called with mu (it reads cfg).
 func (e *Engine) vocoderStatusLocked() VocoderStatus {
 	a := e.cfg.Station.Advanced
-	kind, first, second := e.encoderPlaces(a)
-	vs := VocoderStatus{Kind: kind, NoVocoder: a.NoVocoder}
+	first, second := e.encoderPlaces(a)
+	vs := VocoderStatus{TwoSlots: e.duplexHat() || e.splitFor(e.cfg), None: first.none, NoVocoder: a.NoVocoder}
 	e.ambeMu.Lock()
 	c1, c2, p := e.ambe1, e.ambe2, e.pin
 	e.ambeMu.Unlock()
@@ -446,9 +498,9 @@ func (e *Engine) vocoderStatusLocked() VocoderStatus {
 
 // encoderStatus is about the encoder of c. place is where it is to be, for
 // the time until the client follows the settings.
-func encoderStatus(c *ambe3000.Client, place string) EncoderStatus {
-	st := EncoderStatus{Where: place}
-	if c != nil && c.Config().Where() == place {
+func encoderStatus(c *ambe3000.Client, place encoderPlace) EncoderStatus {
+	st := EncoderStatus{Kind: place.kind, Where: place.at}
+	if c != nil && c.Config().Where() == place.at {
 		info := c.Info()
 		st.Chip, st.Version, st.Down = info.ProdID, info.Version, c.Stats().Down
 	}

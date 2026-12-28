@@ -7,10 +7,8 @@ interface Entry extends SettingHit { words: string }
 const on = (page: string, ...rows: (string | [string, string])[]): Entry[] =>
   rows.map((r) => (typeof r === 'string' ? { page, label: r, words: '' } : { page, label: r[0], words: r[1] }));
 
-// The rows of the AMBE card: all there is of radio/interface on a machine that is only an AMBE server.
-const ambeRows: [string, string][] = [['AMBE', 'vocoder encoder ambeserver ambe-3000 chip thumbdv dv3000 dvstick md380'],
-  ['Let other computers use these encoders', 'share ambe server network'], ['Use this computer only as an AMBE server', 'node radio off']];
-const notOnAmbeOnly = (s: SettingHit) => (s.page === 'radio/interface' && !ambeRows.some((r) => r[0] === s.label)) || s.label === 'Node service';
+// On a page a machine that is only an AMBE server has, but not there.
+const notOnAmbeOnly = (s: SettingHit) => s.label === 'Node service' || s.label === 'This node uses' || s.label === 'Never suggest installing a vocoder';
 
 export const settings: Entry[] = [
   ...on('station/callsign', ['Station callsign', 'call sign'], ['DMR ID', 'radio id ccs7'], 'NXDN ID', ['ESSID', 'hotspot suffix ssid']),
@@ -19,7 +17,6 @@ export const settings: Entry[] = [
   ...on('radio/interface', ['Radio interface', 'preset hardware board hat shari usb'], ['Advanced: pins and polarity', 'gpio cos ptt ctcss invert'],
     ['Device', 'usb hid sound card'], ['SA818 serial port', 'uart tty'], ['Serial port', 'uart tty mmdvm modem'], ['Baud rate', 'speed serial'], ['Reset GPIO', 'pin'],
     ['Timeslots', 'simplex duplex split ts1 ts2'], ['Squelch (COS) input', 'carrier'], ['Invert PTT', 'polarity'], ['Keep modes running in the background', 'single mode switch']),
-  ...on('radio/interface', ...ambeRows),
   ...on('radio/channel', ['Frequency (MHz)', 'channel simplex sa818'], ['Receive frequency (MHz)', 'rx channel'], ['Transmit frequency (MHz)', 'tx channel'], ['RF power (%)', 'watt'],
     ['Color code', 'colour cc dmr'], ['CTCSS / DCS', 'pl tone subtone'], ['Squelch (0 to 8)', 'sql'], ['Narrow channel', '12.5 khz bandwidth'], ['Volume', 'sa818'], ['Tail tone', 'squelch tail'],
     ['Mode of the hat', 'dmr ysf p25 nxdn'], ['P25 NAC (hex)', 'network access code'], ['NXDN RAN', 'random access number'], 'Source ID on the air for non-DMR callers',
@@ -35,6 +32,8 @@ export const settings: Entry[] = [
   ...on('radio/display', ['Use the display', 'oled nextion screen'], ['Kind of display', 'oled nextion screen'], ['Speed (baud)', 'nextion'], ['Brightness', 'dim screen'], ['Idle brightness', 'dim nextion'],
     ['Listening hang (seconds)', 'nextion'], ['Show the date and time when idle', 'clock nextion'], ['Chip', 'ssd1306 sh1106 oled'], ['Address', 'i2c oled'], ['I2C bus', 'oled'],
     ['Idle after (minutes)', 'dim off burn-in screen saver'], ['Rotate 180 degrees', 'flip upside down'], ['Invert (dark on light)', 'oled'], ['Layout', 'nextion pages']),
+  ...on('vocoders/vocoders', ['Vocoders of this computer', 'encoder ambe ambeserver ambe-3000 chip thumbdv dv3000 dvstick md380 stick software'], ['This node uses', 'ambe encoder vocoder timeslot server'],
+    ['Let other computers use it', 'share ambe server network encoder'], ['Never suggest installing a vocoder', 'hide install'], ['Use this computer only as an AMBE server', 'node radio off']),
   ...on('sound/levels', ['Network on your radio', 'volume level loudness'], ['Your radio on the network', 'volume level loudness'], ['Sound chip', 'mixer capture playback auto-set volume microphone gain'], ['Mic boost', 'sound chip gain too loud hot rxboost'],
     ['Guided test', 'test tone wizard record'], ['Last transmission', 'meter level check'], ['Radio volume', 'hat dmr'], ['Level incoming network calls', 'leveler agc hat'], ['Target loudness', 'leveler hat'], ["Remember each station's level", 'leveler hat'], ['Outgoing level', 'hat'],
     ['AGC', 'automatic gain control level'], ['Software pre- and de-emphasis', 'flat audio filter'], ['PL filter (receive)', 'high-pass ctcss hum'], ['Brighter Listen audio (emphasis)', 'treble'],

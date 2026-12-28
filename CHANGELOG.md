@@ -3,14 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.9.0] - 2026-12-27
+## [1.9.0] - 2026-12-28
 
 ### Added
 
-- AMBE server built in: software encoders and AMBE USB sticks, several at once, each on its own port, for this node and, if you allow it, others on your network
+- AMBE server built in: software vocoders and AMBE USB sticks, several at once, each on its own port
+- Vocoders page in Settings: choose which vocoder this node uses, and which ones other computers on your network may use
+- Set up a missing vocoder with one click, wherever a mode, Listen or the leveler needs one
 - DVstick 33: all three channels
-- An encoder for each DMR timeslot, also with sticks or an AMBE server on another computer
-- "Only an AMBE server": use a computer without a radio just for its encoders (asked by the installer, or later in Settings)
+- A vocoder for each DMR timeslot, also with sticks or an AMBE server on another computer
+- "Only an AMBE server": use a computer without a radio just for its vocoders (asked by the installer, or later in Settings)
 
 ### Fixed
 

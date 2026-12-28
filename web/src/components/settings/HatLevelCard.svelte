@@ -15,7 +15,7 @@
 
 <div class="space-y-3" data-testid="hat-card" aria-label="Radio level check">
   <p class="text-sm text-muted" data-testid="hat-prompt">{HAT_PROMPT}</p>
-  {#if hat.vocoder === 'down'}<p class="text-sm text-warn" role="status" data-testid="hat-down">{HAT_VOCODER_DOWN}</p>{/if}
+  {#if hat.vocoder === 'down'}<p class="text-sm text-warn" role="status" data-testid="hat-down">{HAT_VOCODER_DOWN} <a class="text-accent underline" href="#/settings/vocoders">Vocoders</a></p>{/if}
   {#if hat.levelerError}<p class="text-sm text-warn" role="alert" data-testid="hat-leveler-error" title={hat.levelerError.reason}>{levelerErrorText(hat.levelerError, ago(hat.levelerError.at))}</p>{/if}
   {#if receiving}<p class="text-sm font-semibold text-ok" role="status">Receiving now</p>{/if}
   {#if short}

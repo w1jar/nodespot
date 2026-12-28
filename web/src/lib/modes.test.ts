@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, voicelessModes, setUpVoiceless, noVoiceText, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, parrotPassthrough, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, MODE_ORDER } from './modes.ts';
+import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, voicelessModes, setUpVoiceless, noVoiceText, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, parrotPassthrough, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, vocoderAction, MODE_ORDER } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus, ModeStatus, ModeField } from './types';
 
 const bm: ModeInfo = {
@@ -674,6 +674,10 @@ test('needsVocoder: never with an AMBE chip configured or noVocoder', () => {
   assert.equal(needsVocoder(ambe, off, undefined, { kind: '', noVocoder: true }), false);
   assert.equal(needsVocoder(ambe, off, undefined, { kind: '' }), true);
   assert.equal(needsVocoder(ambe, off, undefined, undefined), true);
+  // No vocoder in the list is as bad as one that is not installed.
+  const on = { ...off, installed: true, active: true };
+  assert.equal(needsVocoder(ambe, on, undefined, { kind: '', none: true }), true);
+  assert.equal(needsVocoder(ambe, on, undefined, { kind: '', none: true, noVocoder: true }), false);
 });
 
 test('voicelessModes and noVoiceText: the running modes that wait for the vocoder, and nothing else', () => {
@@ -697,9 +701,21 @@ test('voicelessModes and noVoiceText: the running modes that wait for the vocode
   assert.deepEqual(names(node('bm', 'mmdvm', { slots: [{ slot: 1, active: 'allstar' }, { slot: 2, active: 'bm' }] }), off, hat), ['allstar']);
   assert.equal(noVoiceText([modes[0]], off, 'shari'), 'No voice on BrandMeister: the AMBE vocoder is not installed.');
   assert.equal(noVoiceText([modes[0]], { ...off, installed: true }), 'No voice on BrandMeister: the AMBE vocoder is not running.');
+  assert.equal(noVoiceText([modes[0]], off, 'shari', true), 'No voice on BrandMeister: this node has no vocoder.');
   assert.equal(noVoiceText([hat[1]], off, 'mmdvm'), 'No voice between your radio and ASL: the AMBE vocoder is not installed.');
   assert.equal(noVoiceText([modes[0]], { ...off, supported: false, reason: 'Not here.' } as never), 'No voice on BrandMeister: the AMBE vocoder is not installed. Not here.');
   // After a restore: every mode that is set up, running or not.
   assert.deepEqual(setUpVoiceless(node('allstar')!, modes, off).map((m) => m.name), ['bm']);
   assert.deepEqual(setUpVoiceless(node('allstar')!, modes, on), []);
+});
+
+test('vocoderAction: the button where a vocoder is missing', () => {
+  const v = (installed: boolean, active = installed) => ({ installed, active, supported: true, needed: [] }) as never;
+  assert.equal(vocoderAction(v(false), undefined), 'Install');
+  assert.equal(vocoderAction(v(false), { none: true }), 'Set up');
+  assert.equal(vocoderAction(v(true), { none: true }), 'Set up');
+  assert.equal(vocoderAction(v(true, false), {}), 'Start');
+  assert.equal(vocoderAction(v(true), {}), '');
+  assert.equal(vocoderAction(v(false), { kind: 'server' }), '');
+  assert.equal(vocoderAction({ installed: false, active: false, supported: false } as never, {}), '');
 });

@@ -596,7 +596,7 @@ func TestBackupAmbe(t *testing.T) {
 	)
 	def := ambeconfig.Default()
 	shared := ambeconfig.Default()
-	shared.Share = true
+	shared.Encoders[1].Share = true
 	fromStick, err := ambeconfig.FromNode([]byte(stick))
 	if err != nil || fromStick.Encoders[0].Device != "/dev/ttyUSB3" {
 		t.Fatalf("%+v %v", fromStick, err)

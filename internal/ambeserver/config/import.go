@@ -61,8 +61,11 @@ func FromNode(b []byte) (Settings, error) {
 // can use it. If s is still the default, each stick that is plugged in gets a
 // port of its own, in place of the software encoders.
 func (s Settings) ForOthers(ports []devices.Port) Settings {
-	d := Default()
-	if slices.Equal(s.Encoders, d.Encoders) {
+	s.Encoders = slices.Clone(s.Encoders)
+	for i := range s.Encoders {
+		s.Encoders[i].Share = false // as in the default
+	}
+	if slices.Equal(s.Encoders, Default().Encoders) {
 		var sticks []Encoder
 		for _, p := range ports {
 			if n := len(sticks); p.Stick && n < MaxEncoders {
@@ -73,6 +76,8 @@ func (s Settings) ForOthers(ports []devices.Port) Settings {
 			s.Encoders = sticks
 		}
 	}
-	s.Share = true
+	for i := range s.Encoders {
+		s.Encoders[i].Share = true
+	}
 	return s
 }

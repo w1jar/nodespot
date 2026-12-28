@@ -225,6 +225,12 @@ func TestCheckVocoder(t *testing.T) {
 		{Advanced{Vocoder: VocoderServer, AMBEServer: "192.0.2.5:0"}, false},
 		{Advanced{Vocoder: VocoderServer, AMBEServer: "192.0.2.5:x"}, false},
 		{Advanced{Vocoder: "dongle"}, false},
+		{Advanced{AMBELocal: 2461, Vocoder2: VocoderLocal, AMBELocal2: 2460}, true},
+		{Advanced{Vocoder2: VocoderSame}, true},
+		{Advanced{Vocoder2: VocoderServer, AMBEServer: "192.0.2.5"}, true},
+		{Advanced{Vocoder2: VocoderServer}, false},
+		{Advanced{Vocoder2: "dongle"}, false},
+		{Advanced{AMBELocal2: 65536}, false},
 	} {
 		if errs := c.a.checkVocoder(); (len(errs) == 0) != c.ok {
 			t.Errorf("%+v: %v", c.a, errs)
@@ -243,6 +249,7 @@ func TestEncoderPlaces(t *testing.T) {
 	stick := func(port int, split bool) ambecfg.Encoder {
 		return ambecfg.Encoder{Name: fmt.Sprint(port), Type: ambecfg.Stick, Device: "/dev/ttyUSB0", Port: port, Split: split}
 	}
+	three := []ambecfg.Encoder{soft(2460), soft(2461), stick(2462, false)}
 	for i, c := range []struct {
 		a              Advanced
 		local          []ambecfg.Encoder
@@ -259,12 +266,24 @@ func TestEncoderPlaces(t *testing.T) {
 		{Advanced{}, []ambecfg.Encoder{stick(2470, true)}, "usb", "127.0.0.1:2470", "127.0.0.1:2471"},
 		{Advanced{}, []ambecfg.Encoder{stick(2460, false), soft(2461)}, "usb", "127.0.0.1:2460", "127.0.0.1:2461"},
 		{Advanced{}, nil, "", "127.0.0.1:2460", ""},
+		// Chosen ones.
+		{Advanced{AMBELocal: 2462}, three, "usb", "127.0.0.1:2462", "127.0.0.1:2460"},
+		{Advanced{AMBELocal: 2461, Vocoder2: VocoderSame}, three, "", "127.0.0.1:2461", ""},
+		{Advanced{Vocoder2: VocoderLocal, AMBELocal2: 2462}, three, "", "127.0.0.1:2460", "127.0.0.1:2462"},
+		{Advanced{Vocoder2: VocoderLocal, AMBELocal2: 2460}, three, "", "127.0.0.1:2460", ""}, // the same one
+		{Advanced{Vocoder2: VocoderServer, AMBEServer: "192.0.2.5:2470"}, three, "", "127.0.0.1:2460", "192.0.2.5:2470"},
+		{Advanced{Vocoder2: VocoderServer, AMBEServer: "192.0.2.5", AMBEPort2: 2461}, three, "", "127.0.0.1:2460", "192.0.2.5:2461"},
+		{Advanced{Vocoder: VocoderServer, AMBEServer: "192.0.2.5", Vocoder2: VocoderLocal, AMBELocal2: 2461}, three, "server", "192.0.2.5:2460", "127.0.0.1:2461"},
+		{Advanced{Vocoder: VocoderServer, AMBEServer: "192.0.2.5", AMBEPort2: 2461, Vocoder2: VocoderSame}, three, "server", "192.0.2.5:2460", ""},
+		{Advanced{AMBELocal: 2470}, three, "", "127.0.0.1:2470", "127.0.0.1:2460"}, // gone: no other takes its place
 	} {
 		s := ambecfg.Default()
 		s.Encoders = c.local
 		e := &Engine{local: s, localAt: time.Now()}
-		if kind, one, two := e.encoderPlaces(c.a); kind != c.kind || one != c.one || two != c.two {
-			t.Errorf("%d: %q %s %s", i, kind, one, two)
+		if one, two := e.encoderPlaces(c.a); one.kind != c.kind || one.at != c.one || two.at != c.two {
+			t.Errorf("%d: %+v %+v", i, one, two)
+		} else if none := len(c.local) == 0 && c.kind != "server" || c.one == "127.0.0.1:2470" && len(c.local) == 3; one.none != none {
+			t.Errorf("%d: none %v", i, one.none)
 		}
 	}
 }
@@ -422,7 +441,7 @@ func TestEncoderPerTimeslot(t *testing.T) {
 			t.Errorf("split %v: first port %d, second %d", split, a, b)
 		}
 		st := e.Status().Vocoder
-		if st.PinnedSlot != 0 || st.Kind != "" || st.Second == nil || st.Where != fmt.Sprintf("127.0.0.1:%d", p1) ||
+		if st.PinnedSlot != 0 || !st.TwoSlots || st.Kind != "" || st.Second == nil || st.Where != fmt.Sprintf("127.0.0.1:%d", p1) ||
 			st.Second.Where != fmt.Sprintf("127.0.0.1:%d", p2) || st.Chip == "" || st.Second.Chip == "" {
 			t.Errorf("split %v: status %+v %+v", split, st, st.Second)
 		}

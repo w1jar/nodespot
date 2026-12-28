@@ -27,6 +27,7 @@
   import HatDetails from './HatDetails.svelte';
   import LevelSlider from './LevelSlider.svelte';
   import SwitchRow from './SwitchRow.svelte';
+  import VocoderAction from '../VocoderAction.svelte';
   import SampleButton from './SampleButton.svelte';
 
   let lv = $state<RadioLevels | null>(null), info = $state<RadioInfo | null>(null), saved = $state<Station | null>(null);
@@ -258,7 +259,9 @@
             <div class="space-y-3 border-t border-line pt-3" data-testid="au-row-in-pass">
               <h3 class="text-sm font-semibold">{passLabel}</h3>
               {#if hat}
-                <SwitchRow label={HAT_LEVELER_LABEL} checked={hat.levelerOn && !hat.vocoderMissing} disabled={hatBusy || hat.vocoderMissing} note={hat.vocoderMissing ? HAT_LEVELER_NO_VOCODER : ''} help={p25Hat ? P25_LEVELER_HELP : HAT_LEVELER_HELP} testid="hat-leveler-toggle" onchange={toggleLeveler} />
+                <SwitchRow label={HAT_LEVELER_LABEL} checked={hat.levelerOn && !hat.vocoderMissing} disabled={hatBusy || hat.vocoderMissing} note={hat.vocoderMissing ? HAT_LEVELER_NO_VOCODER : ''} help={p25Hat ? P25_LEVELER_HELP : HAT_LEVELER_HELP} testid="hat-leveler-toggle" onchange={toggleLeveler}>
+                  {#if hat.vocoderMissing}<div class="flex flex-wrap items-center gap-2 py-1"><VocoderAction /></div>{/if}
+                </SwitchRow>
                 <!-- The leveler's target loudness: not the radio level check's target for your own transmissions, which stays at -38 dBov. -->
                 <LevelSlider id="hat-target" label={HAT_TARGET_LABEL} testid="hat-target" sliderTestid="hat-target-slider" min={LEVELER_TARGET_MIN} max={LEVELER_TARGET_MAX} step={LEVELER_TARGET_STEP} bind:value={target}
                   disabled={hatBusy || !!targetOff} valueText={levelerTargetLabel(target)} ends={['Quieter', 'Louder']} note={targetOff} help={HAT_TARGET_HELP} onchange={saveTarget}>

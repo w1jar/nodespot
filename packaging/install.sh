@@ -775,14 +775,14 @@ ambe_only() {
 		tty="${NODESPOT_TTY:-/dev/tty}"
 		# in a subshell: a failed redirection of ":" ends the shell itself
 		(: <"$tty") 2>/dev/null || return 0
-		printf '\nWhat is this computer for?\n  1) a node: a radio or hotspot (or only the web UI and the networks)\n  2) only an AMBE server: voice encoders for the nodes on your network, no radio\n[1] '
+		printf '\nWhat is this computer for?\n  1) a node: a radio or hotspot (or only the web UI and the networks)\n  2) only an AMBE server: vocoders for the nodes on your network, no radio\n[1] '
 		answer=
 		IFS= read -r answer <"$tty" || true
 		[ "$answer" = 2 ] || return 0
 	fi
 	say "making this computer an AMBE server"
 	if "$helper" ambe-only on; then
-		AMBE_RESULT="this computer is only that. Its encoders are in the web UI."
+		AMBE_RESULT="this computer is only that. Its vocoders are in the web UI."
 		HAT_WANT=0
 	else
 		AMBE_RESULT="not set up (warning: see the message above). Try again in the web UI."

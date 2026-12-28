@@ -122,6 +122,7 @@ func codes(t *testing.T, host string, port int) error {
 func TestNodeAndSharing(t *testing.T) {
 	ip := outside(t)
 	s := config.Default()
+	s.Idle = 1 // the encoder keeps its client, also when it is shared
 	s.Encoders[0].Port, s.Encoders[1].Port = freePort(t), freePort(t)
 	c := start(t, s, false)
 	ready(t, c)
@@ -133,9 +134,10 @@ func TestNodeAndSharing(t *testing.T) {
 	if err := codes(t, ip, s.Encoders[0].Port); err == nil {
 		t.Error("open to other computers without Share")
 	}
-	s.Share = true
+	s.Encoders[1].Share = true
+	time.Sleep(time.Duration(s.Idle) * time.Second)
 	st, err := c.Change(context.Background(), s)
-	if err != nil || !st.Settings.Share || len(st.Encoders) != 2 {
+	if err != nil || !st.Settings.Encoders[1].Share || len(st.Encoders) != 2 {
 		t.Fatalf("%+v %v", st, err)
 	}
 	ready(t, c)
@@ -144,11 +146,14 @@ func TestNodeAndSharing(t *testing.T) {
 			t.Errorf("shared, %s: %v", host, err)
 		}
 	}
-	s.Share = false
+	if err := codes(t, ip, s.Encoders[0].Port); err == nil {
+		t.Error("the one that is not shared is open to other computers")
+	}
+	s.Encoders[1].Share = false
 	if _, err := c.Change(context.Background(), s); err != nil {
 		t.Fatal(err)
 	}
-	if err := codes(t, ip, s.Encoders[0].Port); err == nil {
+	if err := codes(t, ip, s.Encoders[1].Port); err == nil {
 		t.Error("still open to other computers")
 	}
 }

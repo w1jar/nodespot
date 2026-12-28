@@ -132,7 +132,13 @@ func (s *Server) handleAmbePut(w http.ResponseWriter, r *http.Request, u store.U
 		s.ambeError(w, err)
 		return
 	}
-	s.audit(u, "ambe.save", map[string]any{"encoders": len(in.Encoders), "share": in.Share})
+	shared := 0
+	for _, e := range st.Settings.Encoders {
+		if e.Share {
+			shared++
+		}
+	}
+	s.audit(u, "ambe.save", map[string]any{"encoders": len(in.Encoders), "shared": shared})
 	s.writeAmbe(w, r, st)
 }
 

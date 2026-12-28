@@ -22,7 +22,7 @@ const withFlow = 921600
 
 var (
 	errNoStick = errors.New("no AMBE stick found that is free; plug one in, or choose its port in the settings")
-	errInUse   = errors.New("another encoder uses this port")
+	errInUse   = errors.New("another vocoder uses this port")
 )
 
 // Port is a serial port.

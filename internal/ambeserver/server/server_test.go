@@ -51,7 +51,7 @@ func startN(t *testing.T, idle time.Duration, n int) *rig {
 		r.sticks = append(r.sticks, &stick{})
 	}
 	r.stick = r.sticks[0]
-	r.s = &Server{Bind: netip.MustParseAddr("127.0.0.1"), Retry: 20 * time.Millisecond, Log: log.New(io.Discard, "", 0)}
+	r.s = &Server{Retry: 20 * time.Millisecond, Log: log.New(io.Discard, "", 0)}
 	r.s.Apply(r.specs(), idle)
 	t.Cleanup(func() {
 		done := make(chan bool)
@@ -69,7 +69,7 @@ func startN(t *testing.T, idle time.Duration, n int) *rig {
 func (r *rig) specs() (out []Spec) {
 	for i, k := range r.sticks {
 		name := string(rune('A' + i))
-		out = append(out, Spec{Name: name, Key: name, Port: r.addr.Port, Open: k.open})
+		out = append(out, Spec{Name: name, Key: name, Port: r.addr.Port, Bind: thisMachine, Open: k.open})
 	}
 	return out
 }
@@ -131,6 +131,8 @@ func (r *rig) until(what string, ok func() bool) {
 	}
 	r.t.Fatalf("waited in vain until %s", what)
 }
+
+var thisMachine = netip.MustParseAddr("127.0.0.1")
 
 type client struct {
 	t *testing.T
@@ -392,6 +394,36 @@ func TestApplyLeavesTheRestAlone(t *testing.T) {
 	names := []string{st[0].Name, st[1].Name}
 	if !slices.Equal(names, []string{"renamed", "C"}) {
 		t.Errorf("%q", names)
+	}
+}
+
+// A port that is opened to other computers, or closed to them, keeps its
+// encoder and its client.
+func TestBindChanges(t *testing.T) {
+	r := startN(t, time.Minute, 1)
+	c := r.client()
+	c.setRate()
+	for _, bind := range []netip.Addr{{}, thisMachine} {
+		specs := r.specs()
+		specs[0].Bind = bind
+		r.s.Apply(specs, time.Minute)
+		r.until("the port is open again", func() bool {
+			r.s.mu.Lock()
+			conn := r.s.ports[r.addr.Port].conn
+			r.s.mu.Unlock()
+			if conn == nil {
+				return false
+			}
+			at := conn.LocalAddr().(*net.UDPAddr).IP
+			return at.IsLoopback() == (bind == thisMachine)
+		})
+		r.untilReady(1)
+		if rate, ok := c.coded(); !ok || rate != 0x48 {
+			t.Fatalf("on %v: %x %v", bind, rate, ok)
+		}
+	}
+	if n := r.opened(); n != 1 {
+		t.Errorf("the chip was opened %d times", n)
 	}
 }
 

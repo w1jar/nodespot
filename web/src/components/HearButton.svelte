@@ -6,8 +6,8 @@
   import { listen, setAuto, stopListen, toggleListen } from '../lib/listen.svelte';
   import { releaseAfterPointer } from '../lib/focusmode';
   import { hearText, novocPopover } from '../lib/listen';
-  import { installVocoder, listenNoVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
-  import { toastError } from '../lib/toast.svelte';
+  import { listenNoVocoder, trackVocoder } from '../lib/vocoder.svelte';
+  import VocoderAction from './VocoderAction.svelte';
   import VolumeX from '@lucide/svelte/icons/volume-x';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
@@ -21,10 +21,9 @@
     else if (hear) stopListen();
     else setAuto(true); // ListenKeeper binds the tile
   }
-  const pop = $derived(novocPopover(app.node?.vocoder, vocoder.status?.supported !== false));
+  const pop = $derived(novocPopover(app.node?.vocoder));
   let warnOpen = $state(false);
   $effect(() => { if (!noVoc) warnOpen = false; });
-  async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
 </script>
 
 <span class="relative flex shrink-0 items-center" data-testid="bar-hear-wrap">
@@ -45,9 +44,7 @@
   {#if noVoc && !hear && warnOpen}
     <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-left text-sm text-fg shadow-lg" role="group" aria-label="Digital voice needs the vocoder" data-testid="bar-hear-novoc">
       <p>{pop.text}</p>
-      {#if pop.install}
-        <button type="button" class="btn btn-primary mt-2 min-h-11" disabled={vocoder.status?.job === 'running'} data-testid="bar-hear-install" onclick={installVoc}>{vocoder.status?.job === 'running' ? 'Installing…' : 'Install the vocoder'}</button>
-      {/if}
+      <div class="mt-2 flex flex-wrap items-center gap-2"><VocoderAction cls="btn btn-primary min-h-11" testid="bar-hear-install" onleave={() => (warnOpen = false)} /></div>
     </div>
   {/if}
 </span>

@@ -45,9 +45,9 @@ const FirstPort = 2460
 
 // Settings is everything the web page can change.
 type Settings struct {
-	// Share lets other computers use the encoders. Without it only this
-	// machine can.
-	Share bool `json:"share"`
+	// Share was Encoder.Share for all of them, in builds before 1.9.0. Check
+	// passes it on.
+	Share bool `json:"share,omitempty"`
 	// Idle is how many seconds a client must be quiet before another one gets
 	// its encoder.
 	Idle     int       `json:"idle"`
@@ -60,6 +60,9 @@ type Encoder struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
 	Port int    `json:"port"` // UDP; encoders on the same port share the clients
+	// Share lets other computers use the encoder. Without it only this
+	// machine can.
+	Share bool `json:"share,omitempty"`
 
 	// For sticks:
 	Device string `json:"device,omitempty"` // a path, or devices.Auto
@@ -73,9 +76,18 @@ type Encoder struct {
 // of the two timeslots, for this machine only.
 func Default() Settings {
 	return Settings{Idle: 10, Encoders: []Encoder{
-		{Name: "Encoder 1", Type: Software, Port: FirstPort},
-		{Name: "Encoder 2", Type: Software, Port: FirstPort + 1},
+		{Name: "Vocoder 1", Type: Software, Port: FirstPort},
+		{Name: "Vocoder 2", Type: Software, Port: FirstPort + 1},
 	}}
+}
+
+// ports is the UDP ports of e.
+func (e Encoder) ports() []int {
+	out := []int{e.Port}
+	for n := 1; e.Split && n < server.Channels; n++ {
+		out = append(out, e.Port+n)
+	}
+	return out
 }
 
 // Channel is a UDP port that has an encoder.
@@ -85,13 +97,14 @@ type Channel struct {
 }
 
 // Channels is the ports of the encoders, each once, in the order of the
-// settings. The first two are for the timeslots of this machine's own node.
+// settings. The first two are for the timeslots of this machine's own node,
+// unless its settings name others.
 func (s Settings) Channels() []Channel {
 	var out []Channel
 	for _, e := range s.Encoders {
-		for n := 0; n == 0 || e.Split && n < server.Channels; n++ {
-			if !slices.ContainsFunc(out, func(c Channel) bool { return c.Port == e.Port+n }) {
-				out = append(out, Channel{e.Port + n, e.Type})
+		for _, n := range e.ports() {
+			if !slices.ContainsFunc(out, func(c Channel) bool { return c.Port == n }) {
+				out = append(out, Channel{n, e.Type})
 			}
 		}
 	}
@@ -107,21 +120,22 @@ func (s *Settings) Check() error {
 		s.Encoders = []Encoder{} // none: this machine uses another one's
 	}
 	if len(s.Encoders) > MaxEncoders {
-		return fmt.Errorf("there can be at most %d encoders", MaxEncoders)
+		return fmt.Errorf("there can be at most %d vocoders", MaxEncoders)
 	}
-	names, paths := map[string]bool{}, map[string]string{}
+	names, paths, onPort := map[string]bool{}, map[string]string{}, map[int]Encoder{}
 	for i := range s.Encoders {
 		e := &s.Encoders[i]
+		e.Share = e.Share || s.Share
 		e.Name = strings.TrimSpace(e.Name)
 		switch {
 		case e.Name == "":
-			return fmt.Errorf("encoder %d has no name", i+1)
+			return fmt.Errorf("vocoder %d has no name", i+1)
 		case utf8.RuneCountInString(e.Name) > maxName:
-			return fmt.Errorf("the name of encoder %d is longer than %d characters", i+1, maxName)
+			return fmt.Errorf("the name of vocoder %d is longer than %d characters", i+1, maxName)
 		case strings.ContainsFunc(e.Name, func(r rune) bool { return !unicode.IsPrint(r) }):
-			return fmt.Errorf("the name of encoder %d has characters that cannot be shown", i+1)
+			return fmt.Errorf("the name of vocoder %d has characters that cannot be shown", i+1)
 		case names[e.Name]:
-			return fmt.Errorf("two encoders are called %q", e.Name)
+			return fmt.Errorf("two vocoders are called %q", e.Name)
 		case e.Port < minPort || e.Port > 65535:
 			return fmt.Errorf("%s: the UDP port must be %d to 65535", e.Name, minPort)
 		}
@@ -151,7 +165,15 @@ func (s *Settings) Check() error {
 		default:
 			return fmt.Errorf("%s: unknown type %q", e.Name, e.Type)
 		}
+		// A port is open to other computers or it is not.
+		for _, n := range e.ports() {
+			if other, ok := onPort[n]; ok && other.Share != e.Share {
+				return fmt.Errorf("%s and %s have the same UDP port: other computers can use both or neither", other.Name, e.Name)
+			}
+			onPort[n] = *e
+		}
 	}
+	s.Share = false
 	return nil
 }
 

@@ -206,15 +206,21 @@ export interface NodeVocoder {
   /** The owner never installs a vocoder: the install prompts stay hidden. */
   noVocoder?: boolean;
   /** Timeslot 2's encoder, when each timeslot has its own (the fields above are then timeslot 1's). */
-  second?: { where?: string; chip?: string; version?: string; down?: boolean };
+  second?: { kind?: '' | 'usb' | 'server'; where?: string; chip?: string; version?: string; down?: boolean };
+  /** Calls on both timeslots are coded at the same time (Split, a duplex hat): a second vocoder is of use. */
+  twoSlots?: boolean;
+  /** The node has no vocoder: this computer does not have the one it is to use, and no other AMBE server is chosen. */
+  none?: boolean;
 }
 /** This machine's AMBE server (GET /api/ambe). An encoder is the software one or a USB stick; `port` is its UDP port. */
 export interface AmbeEncoder {
   name: string; type: 'software' | 'stick'; port: number;
+  /** Other computers may use it. */
+  share?: boolean;
   /** Sticks: the serial port (or "auto"), the speed (0 or absent: found out), and a port per channel. */
   device?: string; baud?: number; split?: boolean;
 }
-export interface AmbeSettings { /** Other computers may use the encoders. */ share: boolean; /** Seconds. */ idle: number; encoders: AmbeEncoder[] }
+export interface AmbeSettings { /** Seconds. */ idle: number; encoders: AmbeEncoder[] }
 export interface AmbeEncoderStatus {
   name: string; channel: number; channels: number; port: number; software: boolean; ready: boolean; problem: string; device: string; chip: string;
   client: string; since: number; quiet: number; inUse: boolean; rate: string; refused: boolean; encoded: number; decoded: number;
@@ -388,9 +394,11 @@ export interface StationId {
 /** station.advanced: timers and AGC. Unset or 0 is the node's default. Unknown keys (such as `md380`, and others) survive a save. */
 export interface StationAdvanced {
   /** The vocoder: absent or "" this machine's AMBE server ("usb" from old versions means the same), "server" another one (ambeServer, port 2460 by
-   * default; ambePort2 for timeslot 2, absent: both timeslots share the one encoder). ambeDevice and ambeBaud are from old versions. noVocoder hides
-   * the install prompts. */
+   * default; ambePort2 for timeslot 2, absent: both timeslots share the one encoder). ambeLocal is the UDP port of the vocoder of this machine to use,
+   * absent: the first. vocoder2 is timeslot 2's own choice (ambeLocal2: its port on this machine), absent: the next one, or ambePort2 with "server".
+   * ambeDevice and ambeBaud are from old versions. noVocoder hides the install prompts. */
   vocoder?: '' | 'usb' | 'server'; ambeDevice?: string; ambeBaud?: number; ambeServer?: string; ambePort2?: number; noVocoder?: boolean;
+  ambeLocal?: number; vocoder2?: '' | 'same' | 'local' | 'server'; ambeLocal2?: number;
   hangMs?: number; txTimeoutS?: number;
   /** AGC: radioAgc is radio to network, modeAgc network to radio; both on by default. Targets -40 to -6 dBFS; when set, used in every mode, unset the node picks by mode. */
   modeAgc?: boolean; radioAgc?: boolean; rxAgcTargetDb?: number; txAgcTargetDb?: number; agcMaxDb?: number;

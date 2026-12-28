@@ -36,6 +36,9 @@ const (
 type Spec struct {
 	Name string
 	Port int // UDP
+	// Bind is the address its ports listen on; the zero value is all of them.
+	// Encoders on the same port have the same.
+	Bind netip.Addr
 	// Split gives each channel of a chip with several its own port: Port and
 	// the ones after it.
 	Split bool
@@ -60,8 +63,6 @@ func (s Spec) ports() []int {
 
 // Server runs encoders. Set the fields before the first Apply.
 type Server struct {
-	// Bind is the address to listen on; the zero value is all of them.
-	Bind netip.Addr
 	// Retry is the gap between attempts to get an encoder or a port to work.
 	Retry time.Duration
 	Log   *log.Logger
@@ -97,6 +98,7 @@ func (t task) stop() { t.cancel(); <-t.done }
 type port struct {
 	task
 	number int
+	bind   netip.Addr
 	conn   *net.UDPConn // nil while it cannot be opened
 	err    string       // then: why
 }
@@ -170,9 +172,14 @@ func (s *Server) Apply(specs []Spec, idle time.Duration) {
 		for _, n := range spec.ports() {
 			p := s.ports[n]
 			if p == nil {
-				p = &port{number: n}
+				p = &port{number: n, bind: spec.Bind}
 				s.ports[n] = p
 				p.task = start(func(ctx context.Context) { s.serve(ctx, p) })
+			} else if p.bind != spec.Bind {
+				p.bind = spec.Bind
+				if p.conn != nil {
+					p.conn.Close() // serve opens it again
+				}
 			}
 			ports = append(ports, p)
 		}
@@ -189,9 +196,15 @@ func (s *Server) Apply(specs []Spec, idle time.Duration) {
 // serve opens the port and hands out what comes in, until ctx ends.
 func (s *Server) serve(ctx context.Context, p *port) {
 	for ctx.Err() == nil {
-		conn, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(s.Bind, uint16(p.number))))
+		s.mu.Lock()
+		bind := p.bind
+		s.mu.Unlock()
+		conn, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(bind, uint16(p.number))))
 		if err == nil {
-			s.portState(p, conn, "")
+			if !s.portOpen(p, conn, bind) {
+				conn.Close()
+				continue
+			}
 			stop := context.AfterFunc(ctx, func() { conn.Close() })
 			err = s.receive(p, conn)
 			stop()
@@ -200,18 +213,38 @@ func (s *Server) serve(ctx context.Context, p *port) {
 		if ctx.Err() != nil {
 			return
 		}
-		s.portState(p, nil, fmt.Sprintf("UDP port %d: %v", p.number, err))
-		pause(ctx, s.Retry)
+		if s.portClosed(p, bind, fmt.Sprintf("UDP port %d: %v", p.number, err)) {
+			pause(ctx, s.Retry)
+		}
 	}
 }
 
-func (s *Server) portState(p *port, conn *net.UDPConn, problem string) {
+// portOpen has p use conn, unless p is to listen on another address by now.
+func (s *Server) portOpen(p *port, conn *net.UDPConn, bind netip.Addr) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if problem != "" && problem != p.err {
+	if p.bind != bind {
+		return false
+	}
+	p.conn, p.err = conn, ""
+	return true
+}
+
+// portClosed says that p is not open, and reports whether that is a problem:
+// it is not if p was closed to listen on another address.
+func (s *Server) portClosed(p *port, bind netip.Addr, problem string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p.conn = nil
+	if p.bind != bind {
+		p.err = ""
+		return false
+	}
+	if problem != p.err {
 		s.Log.Printf("%s; trying again every %s", problem, s.Retry)
 	}
-	p.conn, p.err = conn, problem
+	p.err = problem
+	return true
 }
 
 func (s *Server) receive(p *port, conn *net.UDPConn) error {

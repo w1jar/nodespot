@@ -366,6 +366,17 @@ type Advanced struct {
 	AMBEBaud   int    `json:"ambeBaud,omitempty"`
 	AMBEServer string `json:"ambeServer,omitempty"`
 	AMBEPort2  int    `json:"ambePort2,omitempty"`
+	// AMBELocal is which of this machine's encoders codes, by its UDP port,
+	// when Vocoder is not VocoderServer; 0 is the first one.
+	AMBELocal int `json:"ambeLocal,omitempty"`
+	// Vocoder2 is what codes timeslot 2 when both timeslots are in use:
+	// VocoderServer the encoder at AMBEServer with AMBEPort2 (0: its own
+	// port), VocoderLocal this machine's at AMBELocal2, VocoderSame the one of
+	// timeslot 1. "" is AMBEPort2 with VocoderServer, and else the first of
+	// this machine's encoders that timeslot 1 does not have. Versions before
+	// 1.9 refuse these three, so they are only there when they are needed.
+	Vocoder2   string `json:"vocoder2,omitempty"`
+	AMBELocal2 int    `json:"ambeLocal2,omitempty"`
 	// NoVocoder is the owner's word that no vocoder will be installed: the
 	// web stops suggesting one. What needs a vocoder still does not work.
 	NoVocoder bool `json:"noVocoder,omitempty"`
@@ -376,6 +387,9 @@ const (
 	VocoderSoftware = ""
 	VocoderUSB      = "usb"
 	VocoderServer   = "server"
+	// For Advanced.Vocoder2 only:
+	VocoderLocal = "local"
+	VocoderSame  = "same"
 )
 
 // AMBEBauds are the serial speeds an AMBE-3000 stick may be set to.
