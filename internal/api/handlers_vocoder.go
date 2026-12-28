@@ -57,7 +57,8 @@ func (s *Server) handleVocoderRelease(w http.ResponseWriter, r *http.Request, u 
 		return
 	}
 	s.audit(u, "vocoder.release", nil)
-	writeJSON(w, 200, st)
+	s.adopt(st)
+	writeJSON(w, 200, s.nodeJSON())
 }
 
 // vocoderHost returns the helper as a VocoderHost or answers 503.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, escStopsListen, spaceAct, spaceIgnored, spaceTarget, talkFace, talkKeys, unkeyMsg } from './ptt.ts';
+import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, pressText, escStopsListen, spaceAct, spaceIgnored, spaceTarget, talkFace, talkKeys, unkeyMsg } from './ptt.ts';
 
 const sine = (hz: number, rate: number, secs: number) => Float32Array.from({ length: Math.round(rate * secs) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
 const rms = (a: Float32Array, skip = 200) => { let s = 0; for (let i = skip; i < a.length - skip; i++) s += a[i] * a[i]; return Math.sqrt(s / (a.length - 2 * skip)); };
@@ -189,6 +189,15 @@ test('the map talk button: arming comes first, whatever armed the Dashboard', ()
   assert.equal(face({ server: { ptt: 'denied', slot: 0, why: 'target' } }).face, 'refused');
   assert.equal(face({ server: { ptt: 'timeout', slot: 0 } }).face, 'refused');
   assert.equal(face({ micDenied: true }).face, 'refused');
+});
+
+test('a press that cannot talk says why, unless the button has a note for it', () => {
+  assert.equal(pressText(availability(ok)), '');
+  assert.equal(pressText(availability({ ...ok, keyed: true })), '');
+  assert.equal(pressText(availability({ ...ok, busy: 'N0CALL' })), 'Busy: N0CALL is talking');
+  assert.equal(pressText(availability({ ...ok, listening: false })), 'Turn on Listen first');
+  assert.equal(pressText(availability({ ...ok, armed: false })), 'Enable PTT in the header first');
+  assert.equal(pressText(availability({ ...ok, micDenied: true })), ''); // its note opens
 });
 
 test('Hold to Talk and SPACE always holds', () => {

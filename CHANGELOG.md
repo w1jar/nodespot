@@ -3,6 +3,15 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.1] - 2026-12-28
+
+### Fixed
+- Talking from the browser on DMR, YSF or NXDN no longer freezes the node
+- Voice comes back by itself after an AMBE server restarts
+- The Dashboard no longer gets stuck on an old status
+- A mode no longer shows TX after you switch away during a call and come back
+- Push-to-talk in the browser says why when it cannot talk
+
 ## [1.9.0] - 2026-12-28
 
 ### Added

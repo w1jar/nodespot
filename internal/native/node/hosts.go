@@ -75,6 +75,9 @@ func (e *Engine) hostSlotLocked(name string) int {
 	return 0
 }
 
+// hostsChangedLocked follows a change of active1 in ts1. Called with mu.
+func (e *Engine) hostsChangedLocked() { e.ts1.Store(e.active1) }
+
 // hostFor is the mode selected on slot: in Duplex (or slot 0) the active
 // mode.
 func (e *Engine) hostFor(slot int) *instance {
@@ -168,6 +171,7 @@ func (e *Engine) stopAllLocked() {
 	e.mu.Lock()
 	hosts := []*instance{e.active, e.active1}
 	e.active, e.active1 = nil, nil
+	e.hostsChangedLocked()
 	e.resetRadioLocked()
 	e.since, e.since1 = e.now(), e.now()
 	e.mu.Unlock()

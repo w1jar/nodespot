@@ -111,6 +111,7 @@ type NodeJSON struct {
 type nodeWatch struct {
 	mu      sync.RWMutex
 	st      node.Status
+	folded  uint64 // counts the events folded into st (fold)
 	running bool
 	err     string
 	modes   []string // every mode name the node knows
@@ -141,6 +142,36 @@ func (n *nodeWatch) set(st node.Status) {
 	n.mu.Lock()
 	n.st, n.running, n.err = st, true, ""
 	n.mu.Unlock()
+}
+
+// fold puts an event into the status without reading it again.
+func (n *nodeWatch) fold(f func(*node.RadioStatus)) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	f(&n.st.Radio)
+	n.folded++
+}
+
+func (n *nodeWatch) foldedSoFar() uint64 {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.folded
+}
+
+// setRead is set for a status asked for when foldedSoFar was at. It returns
+// false if events were folded in since: st may be from before them, so what
+// they changed stays as they left it, and the status must be read again.
+func (n *nodeWatch) setRead(st node.Status, at uint64) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	same := n.folded == at
+	if !same {
+		was := n.st.Radio
+		st.Radio.PTT, st.Radio.COS, st.Radio.TestTone = was.PTT, was.COS, was.TestTone
+		st.Radio.RxActive, st.Radio.RxNotLinked = was.RxActive, was.RxNotLinked
+	}
+	n.st, n.running, n.err = st, true, ""
+	return same
 }
 
 func (n *nodeWatch) down(err error) {
@@ -328,8 +359,11 @@ func linkedTo(st node.Status, m, target string) bool {
 	return target == "" || strings.EqualFold(st.Mode.Target.ID, target)
 }
 
-// broadcastNodeStatus sends the cached status as the SSE event "node".
+// broadcastNodeStatus sends the cached status as the SSE event "node". One at
+// a time: an older status sent after a newer one would stay on the pages.
 func (s *Server) broadcastNodeStatus() {
+	s.nodeSend.Lock()
+	defer s.nodeSend.Unlock()
 	f := frame("node", s.nodeJSON())
 	s.hub.broadcast(sseMsg{all: f})
 }
@@ -349,7 +383,7 @@ func (s *Server) nodeChanged() {
 // folded in since (a refresh that ran first), and this would put the older
 // state back ("Connecting…" for good). The kick reads the node's current
 // state again, so the cache ends up there whatever the order. refreshLoop
-// adopts its own reads with setAndBroadcast, which does not kick (a loop).
+// adopts its own reads with setRead, and kicks only if an event came meanwhile.
 func (s *Server) adopt(st node.Status) {
 	s.setAndBroadcast(st)
 	s.nodeChanged()
@@ -415,6 +449,7 @@ func (s *Server) watchNode(ctx context.Context) {
 			s.nc.tr.Seed(h)
 		}
 		s.broadcastNodeStatus()
+		s.nodeChanged() // st is from before the reads above; a command may have changed the node since
 		for ev := range ch {
 			s.nodeEvent(ctx, ev)
 		}
@@ -438,11 +473,15 @@ func (s *Server) refreshLoop(ctx context.Context) {
 		case <-s.nwKick:
 		}
 		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		folded := s.nw.foldedSoFar()
 		st, err := s.d.Node.Status(cctx)
 		cancel()
 		if err == nil {
 			failed = 0
-			s.setAndBroadcast(st)
+			if !s.nw.setRead(st, folded) {
+				s.nodeChanged()
+			}
+			s.broadcastNodeStatus()
 		} else if failed++; failed <= 3 {
 			// A failed read must not drop the request: with no further
 			// event the cache would keep the status from before the change
@@ -473,22 +512,22 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 	switch ev.Kind {
 	case node.EventPTT, node.EventCOS, node.EventRx, node.EventNotLinked, node.EventTone:
 		if ev.On != nil {
-			s.nw.mu.Lock()
-			switch ev.Kind {
-			case node.EventPTT:
-				s.nw.st.Radio.PTT = *ev.On
-			case node.EventCOS:
-				s.nw.st.Radio.COS = *ev.On
-			case node.EventTone:
-				s.nw.st.Radio.TestTone = *ev.On
-			case node.EventNotLinked:
-				s.nw.st.Radio.RxNotLinked = *ev.On
-			default:
-				// A local station's audio started or stopped going to
-				// the active mode: the Dashboard's own-transmission tile.
-				s.nw.st.Radio.RxActive = *ev.On
-			}
-			s.nw.mu.Unlock()
+			s.nw.fold(func(r *node.RadioStatus) {
+				switch ev.Kind {
+				case node.EventPTT:
+					r.PTT = *ev.On
+				case node.EventCOS:
+					r.COS = *ev.On
+				case node.EventTone:
+					r.TestTone = *ev.On
+				case node.EventNotLinked:
+					r.RxNotLinked = *ev.On
+				default:
+					// A local station's audio started or stopped going to
+					// the active mode: the Dashboard's own-transmission tile.
+					r.RxActive = *ev.On
+				}
+			})
 			s.broadcastNodeStatus()
 		}
 	case node.EventModem, node.EventVocoder:

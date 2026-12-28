@@ -50,8 +50,14 @@ let es: EventSource | null = null;
 let retry = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
+let nodeEvents = 0; // counts the SSE events "node"
 function setNode(n: NodeJSON) {
   app.node = n; app.stateAt = Date.now();
+}
+/** Takes the node's status from a request, unless an event brought one meanwhile: the answer may be the older of the two, and would stay until the next event. */
+export async function readNode(get: () => Promise<NodeJSON>) {
+  const before = nodeEvents, n = await get();
+  if (before === nodeEvents || !app.node) setNode(n);
 }
 
 /** Re-read the Last heard rows (after a call ends) at most once a second. A pending re-read is not pushed back by later calls, so a busy node still gets one. */
@@ -66,7 +72,7 @@ let lastRecent = '';
 /** The mode list with its settings. */
 export async function refreshModes() { const l = (await api.modes()) ?? []; setModeTitles(l); app.modes = l; }
 trackModeTitles(() => { void app.modes; });
-export async function refreshNode() { setNode(await api.node()); }
+export async function refreshNode() { await readNode(api.node); }
 
 /**
  * The panel or the node restarts. Poll the session until the server answers
@@ -135,6 +141,7 @@ export function startEvents() {
   es.addEventListener('node', (e) => {
     app.conn = 'live';
     const before = app.node;
+    nodeEvents++;
     setNode(parse<NodeJSON>(e));
     if (app.node && needsModesRefresh(before, app.node, app.modes.length > 0)) void refreshModes().catch(() => {});
   });
@@ -198,7 +205,7 @@ export function onLoggedIn(u: User) {
   api.favorites().then((f) => { app.favorites = f ?? []; app.haveFavorites = true; }).catch(() => {});
   api.schedules().then((s) => { app.schedules = s; }).catch(() => {});
   api.nowcalling().then((n) => { app.nowcalling = n; }).catch(() => {});
-  api.node().then(setNode).catch(() => {});
+  refreshNode().catch(() => {});
   refreshModes().catch(() => {});
   refreshHeard(true);
   api.settings().then(applySettings).catch(() => {});

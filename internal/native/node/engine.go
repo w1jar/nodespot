@@ -207,6 +207,7 @@ type Engine struct {
 	autoStat     AutosetStatus              // the last receive auto-set outcome
 	active       *instance                  // the selected mode; in Split the mode on TS2
 	active1      *instance                  // in Split the mode on TS1, else nil
+	ts1          atomic.Pointer[instance]   // active1, for what must not take mu (hostsChangedLocked)
 	since1       time.Time                  // when active1 was selected
 	rfNote       string                     // why RF calls are not passed to the active mode ("" when they are)
 	rfKey        string                     // how the RF endpoint slots are linked now (see syncRF)
@@ -425,6 +426,7 @@ func (e *Engine) Close() error {
 	e.webEndLocked(e.now(), WebEnded, WebWhyMode)
 	e.modes = map[string]*instance{}
 	e.active, e.active1 = nil, nil
+	e.hostsChangedLocked()
 	e.mu.Unlock()
 	e.syncRF(nil)
 	for _, in := range all {
@@ -655,6 +657,7 @@ func (e *Engine) stopMode(in *instance) {
 	case <-time.After(e.o.StopTimeout):
 		e.log.Warn("mode did not stop in time", "mode", in.name)
 	}
+	e.air.stopped(in.name, e.now())
 }
 
 // pump forwards in's events to the last-heard list (when it is the active
@@ -857,6 +860,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 	if old != in {
 		e.webEndForLocked(old)
 		*ref = nil
+		e.hostsChangedLocked()
 		e.resetRadioLocked()
 	}
 	e.mu.Unlock()
@@ -921,6 +925,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 	e.mu.Lock()
 	if *ref != in {
 		*ref = in
+		e.hostsChangedLocked()
 		e.setSinceLocked(slot)
 	}
 	e.mu.Unlock()
