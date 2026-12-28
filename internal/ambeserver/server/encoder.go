@@ -33,7 +33,8 @@ type unit struct {
 	problem  string
 	device   string
 	chip     string
-	encoders []*encoder // one, or one for each channel of the chip
+	has      int        // the channels of the chip that work, 0 if it did not say what it is
+	encoders []*encoder // one, or one for each of those channels
 }
 
 // encoder is a chip, or a channel of a chip that has several.
@@ -114,14 +115,17 @@ func (u *unit) session(ctx context.Context, attempt int, up func()) error {
 	}
 	info := map[byte][]byte{}
 	c.about(ctx, info, dv3k.FieldProductID, dv3k.FieldVersion)
-	channels := 1
+	channels, has := 1, 0
+	if _, ok := info[dv3k.FieldProductID]; ok {
+		has = 1
+	}
 	if strings.Contains(string(info[dv3k.FieldProductID]), "3003") {
-		channels = Channels
+		channels, has = Channels, Channels
 		c.about(ctx, info, dv3k.FieldGetCfg, dv3k.FieldReadCfg)
 		if err := c.channels(ctx); err != nil {
 			// It still works like a chip that has one.
 			s.Log.Printf("%s: only one channel of the chip is used: %v", u.spec.Name, err)
-			channels = 1
+			channels, has = 1, 1
 			if err := c.setup(ctx); err != nil {
 				return err
 			}
@@ -145,6 +149,10 @@ func (u *unit) session(ctx context.Context, attempt int, up func()) error {
 		u.device = n.Name()
 	}
 	s.Log.Printf("%s: ready: %s", u.spec.Name, u.chip)
+	if has != u.has && s.Found != nil {
+		go s.Found()
+	}
+	u.has = has
 	s.mu.Unlock()
 
 	if channels > 1 {

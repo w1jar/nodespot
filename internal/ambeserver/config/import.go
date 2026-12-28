@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"reflect"
 	"slices"
 
 	"github.com/w1jar/nodespot/internal/ambeserver/devices"
@@ -65,7 +66,7 @@ func (s Settings) ForOthers(ports []devices.Port) Settings {
 	for i := range s.Encoders {
 		s.Encoders[i].Share = false // as in the default
 	}
-	if slices.Equal(s.Encoders, Default().Encoders) {
+	if reflect.DeepEqual(s.Encoders, Default().Encoders) {
 		var sticks []Encoder
 		for _, p := range ports {
 			if n := len(sticks); p.Stick && n < MaxEncoders {

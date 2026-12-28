@@ -67,9 +67,9 @@ type Encoder struct {
 	// For sticks:
 	Device string `json:"device,omitempty"` // a path, or devices.Auto
 	Baud   int    `json:"baud,omitempty"`   // 0 finds it out
-	// Split gives each channel of a stick with several a port of its own:
-	// Port and the ones after it.
-	Split bool `json:"split,omitempty"`
+	// More is the UDP ports of the other channels of a stick with several.
+	// The server sets it when it knows the chip (Fit).
+	More []int `json:"more,omitempty"`
 }
 
 // Default is what a machine without settings has: a software encoder for each
@@ -82,12 +82,55 @@ func Default() Settings {
 }
 
 // ports is the UDP ports of e.
-func (e Encoder) ports() []int {
-	out := []int{e.Port}
-	for n := 1; e.Split && n < server.Channels; n++ {
-		out = append(out, e.Port+n)
+func (e Encoder) ports() []int { return append([]int{e.Port}, e.More...) }
+
+// Fit gives each channel of a stick after the first a UDP port that no other
+// encoder has, near the first one's. Those that have one keep it. channels is
+// how many channels the sticks have, by name: a stick that is not in it keeps
+// as many as it has. Fit reports whether it changed anything.
+func (s *Settings) Fit(channels map[string]int) bool {
+	used := map[int]bool{}
+	for _, e := range s.Encoders {
+		used[e.Port] = true
 	}
-	return out
+	var again []int
+	want := make([]int, len(s.Encoders))
+	for i, e := range s.Encoders {
+		want[i] = min(len(e.More), server.Channels-1)
+		if n := channels[e.Name]; n > 0 {
+			want[i] = n - 1
+		}
+		if e.Type != Stick {
+			want[i] = 0
+		}
+		good := len(e.More) == want[i]
+		for k, p := range e.More {
+			good = good && p >= minPort && p <= 65535 && !used[p] && !slices.Contains(e.More[:k], p)
+		}
+		if !good {
+			again = append(again, i)
+			continue
+		}
+		for _, p := range e.More {
+			used[p] = true
+		}
+	}
+	for _, i := range again {
+		e := &s.Encoders[i]
+		e.More = nil
+		take := func(p int) {
+			if len(e.More) < want[i] && !used[p] {
+				e.More, used[p] = append(e.More, p), true
+			}
+		}
+		for p := e.Port + 1; p <= 65535; p++ {
+			take(p)
+		}
+		for p := e.Port - 1; p >= minPort; p-- {
+			take(p)
+		}
+	}
+	return len(again) > 0
 }
 
 // Channel is a UDP port that has an encoder.
@@ -143,13 +186,10 @@ func (s *Settings) Check() error {
 		names[e.Name] = true
 		switch e.Type {
 		case Software:
-			e.Device, e.Baud, e.Split = "", 0, false
+			e.Device, e.Baud, e.More = "", 0, nil
 		case Stick:
 			if e.Baud != 0 && !slices.Contains(devices.Speeds, e.Baud) {
 				return fmt.Errorf("%s: sticks do not work at %d baud", e.Name, e.Baud)
-			}
-			if last := e.Port + server.Channels - 1; e.Split && last > 65535 {
-				return fmt.Errorf("%s: the UDP ports of its channels would go up to %d, beyond 65535", e.Name, last)
 			}
 			if e.Device == devices.Auto {
 				break
@@ -167,14 +207,13 @@ func (s *Settings) Check() error {
 			return fmt.Errorf("%s: unknown type %q", e.Name, e.Type)
 		}
 		// A port is open to other computers or it is not.
-		for _, n := range e.ports() {
-			if other, ok := onPort[n]; ok && other.Share != e.Share {
-				return fmt.Errorf("%s and %s have the same UDP port: other computers can use both or neither", other.Name, e.Name)
-			}
-			onPort[n] = *e
+		if other, ok := onPort[e.Port]; ok && other.Share != e.Share {
+			return fmt.Errorf("%s and %s have the same UDP port: other computers can use both or neither", other.Name, e.Name)
 		}
+		onPort[e.Port] = *e
 	}
 	s.Share = false
+	s.Fit(nil)
 	return nil
 }
 

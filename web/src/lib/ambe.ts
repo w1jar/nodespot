@@ -2,7 +2,7 @@
 // each timeslot of the node uses, and what the quick set-up makes.
 import type { AmbeDevice, AmbeEncoder, AmbeEncoderStatus, AmbeSettings, NodeVocoder, StationAdvanced } from './types';
 
-export const FIRST_PORT = 2460, MIN_PORT = 1024, MAX_ENCODERS = 16, MAX_IDLE = 3600, CHANNELS = 3;
+export const FIRST_PORT = 2460, MIN_PORT = 1024, MAX_ENCODERS = 16, MAX_IDLE = 3600;
 export const AMBE_BAUDS = [230400, 460800, 921600];
 export const AUTO_DEVICE = 'auto';
 
@@ -18,16 +18,47 @@ export function toSettings(idle: number, rows: readonly AmbeEncoder[]): AmbeSett
     idle,
     encoders: rows.map((r) => ({
       name: r.name.trim(), type: r.type, port: r.port, ...(r.share ? { share: true } : {}),
-      ...(r.type === 'stick' ? { device: r.device ?? '', ...(r.baud ? { baud: r.baud } : {}), ...(r.split ? { split: true } : {}) } : {}),
+      ...(r.type === 'stick' ? { device: r.device ?? '', ...(r.baud ? { baud: r.baud } : {}), ...(r.more?.length ? { more: [...r.more] } : {}) } : {}),
     })),
   };
 }
 const same = (a: AmbeSettings) => JSON.stringify(toSettings(a.idle, a.encoders ?? []));
 export const sameSettings = (a: AmbeSettings, b: AmbeSettings) => same(a) === same(b);
 
-/** The UDP ports of one encoder: a split stick takes three. */
-export const portsOf = (e: Pick<AmbeEncoder, 'port' | 'split' | 'type'>): number[] =>
-  e.type === 'stick' && e.split ? Array.from({ length: CHANNELS }, (_, i) => e.port + i) : [e.port];
+/** The UDP ports of one encoder: one per channel of a stick. The AMBE server gives a stick with several the ports in `more`, once it knows the chip. */
+export const portsOf = (e: Pick<AmbeEncoder, 'port' | 'more' | 'type'>): number[] => (e.type === 'stick' && e.more ? [e.port, ...e.more] : [e.port]);
+
+/** Ports in words: "2460", "2460 to 2462", "2460, 2463 and 2464". */
+export function portText(ports: readonly number[]): string {
+  if (ports.length > 2 && ports.every((p, i) => p === ports[0]! + i)) return `${ports[0]} to ${ports.at(-1)}`;
+  return ports.length > 1 ? `${ports.slice(0, -1).join(', ')} and ${ports.at(-1)}` : `${ports[0]}`;
+}
+
+/** The list with a port of its own for each channel of a stick after the first, near the first one's, as the server gives them (config.Settings.Fit).
+ * Those that have one keep it, but not those of `moved`. `channels` is how many a stick has, if that is known better than by its ports. */
+export function fitPorts<T extends AmbeEncoder>(list: readonly T[], moved?: T, channels?: (e: T) => number): T[] {
+  const used = new Set(list.map((e) => e.port)), again: number[] = [];
+  const want = list.map((e) => (e.type === 'stick' ? (channels ? channels(e) - 1 : e.more?.length ?? 0) : 0));
+  for (const [i, e] of list.entries()) {
+    const more = e.type === 'stick' ? e.more ?? [] : [];
+    if (e === moved || more.length !== want[i] || more.some((p) => used.has(p))) again.push(i); else more.forEach((p) => used.add(p));
+  }
+  const out = [...list];
+  for (const i of again) {
+    const { more: _, ...e } = out[i]!, more: number[] = [];
+    const take = (p: number) => { if (more.length < want[i]! && !used.has(p)) { more.push(p); used.add(p); } };
+    for (let p = Math.max(e.port + 1, MIN_PORT); p <= 65535 && more.length < want[i]!; p++) take(p);
+    for (let p = Math.min(e.port - 1, 65535); p >= MIN_PORT && more.length < want[i]!; p--) take(p);
+    out[i] = { ...e, ...(more.length ? { more } : {}) } as T;
+  }
+  return out;
+}
+
+/** Edited rows with the channels that the server found meanwhile in sticks that were saved: the same list if there are none. */
+export function withChannels(rows: EncoderRow[], saved: readonly AmbeEncoder[]): EncoderRow[] {
+  const found = (r: EncoderRow) => saved.find((e) => e.name === r.was && e.type === 'stick' && r.type === 'stick' && e.device === r.device) ?? r;
+  return rows.every((r) => portsOf(found(r)).length === portsOf(r).length) ? rows : fitPorts(rows, undefined, (r) => portsOf(found(r)).length);
+}
 
 /** The ports of all encoders, each once, in the order of the list (as the node takes them: by itself, the first two for its timeslots). */
 export const channels = (list: readonly AmbeEncoder[]): number[] => [...new Set(list.flatMap(portsOf))];
@@ -79,13 +110,11 @@ export function settingsError(idle: number, rows: readonly EncoderRow[]): string
     if (!name) return `Vocoder ${i + 1} needs a name.`;
     if (names.has(name)) return `Two vocoders are called "${name}".`;
     names.add(name);
-    if (!Number.isInteger(r.port) || r.port < MIN_PORT || portsOf(r).some((p) => p > 65535)) return `${name}: the port must be ${MIN_PORT} to 65535.`;
+    if (!Number.isInteger(r.port) || r.port < MIN_PORT || r.port > 65535) return `${name}: the port must be ${MIN_PORT} to 65535.`;
     if (r.type === 'stick' && !r.device) return `Choose the serial port of ${name}.`;
-    for (const p of portsOf(r)) {
-      const other = shared.get(p);
-      if (other && !!other.share !== !!r.share) return `${other.name.trim()} and ${name} have the same UDP port: other computers can use both or neither.`;
-      shared.set(p, r);
-    }
+    const other = shared.get(r.port);
+    if (other && !!other.share !== !!r.share) return `${other.name.trim()} and ${name} have the same UDP port: other computers can use both or neither.`;
+    shared.set(r.port, r);
   }
   return '';
 }
@@ -138,7 +167,7 @@ export interface Choice { one: string; two: string; host: string; port: string; 
 /** Channel `n` of a row, as a menu's value. It stays the same while the row's port is edited. */
 export const slotValue = (row: Pick<EncoderRow, 'key'>, n = 0): string => `${row.key}:${n}`;
 export interface SlotOption { value: string; label: string }
-/** This computer's vocoders as menu options: one per channel of a stick with a port for each. */
+/** This computer's vocoders as menu options: one per channel of a stick. */
 export const localOptions = (rows: readonly EncoderRow[]): SlotOption[] => rows.flatMap((r, i) => {
   const name = r.name.trim() || `Vocoder ${i + 1}`, ports = portsOf(r);
   return ports.map((_, n) => ({ value: slotValue(r, n), label: ports.length > 1 ? `${name}, channel ${n + 1}` : name }));
@@ -218,7 +247,7 @@ export function chooseOne(c: Choice, value: string, rows: readonly EncoderRow[],
 }
 export const chooseTwo = (c: Choice, value: string): Choice => twoPorts({ ...c, two: value === c.one && value !== SERVER ? SAME : value });
 
-/** The list changed from `before` to `after` (one was added or removed, a stick split, one shared or not): a timeslot whose vocoder is gone, or is now
+/** The list changed from `before` to `after` (one was added or removed, a stick got more ports, one shared or not): a timeslot whose vocoder is gone, or is now
  * for other computers, takes another that is this node's own, and timeslot 2 takes the second one of a list that had only one. */
 export function followList(c: Choice, before: readonly EncoderRow[], after: readonly EncoderRow[], both = true): Choice {
   // What the node does by itself it goes on doing by itself.

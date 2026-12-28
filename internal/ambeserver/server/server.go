@@ -39,9 +39,9 @@ type Spec struct {
 	// Bind is the address its ports listen on; the zero value is all of them.
 	// Encoders on the same port have the same.
 	Bind netip.Addr
-	// Split gives each channel of a chip with several its own port: Port and
-	// the ones after it.
-	Split bool
+	// More is the ports of the other channels of a chip with several. Without
+	// it all channels are on Port, and a client gets one that is free.
+	More []int
 	// Software is set for an encoder that is a program and not a chip.
 	Software bool
 	// Open opens the byte stream to the chip. It is called again whenever the
@@ -53,19 +53,16 @@ type Spec struct {
 	Key string
 }
 
-func (s Spec) ports() []int {
-	out := []int{s.Port}
-	for n := 1; s.Split && n < Channels; n++ {
-		out = append(out, s.Port+n)
-	}
-	return out
-}
+func (s Spec) ports() []int { return append([]int{s.Port}, s.More...) }
 
 // Server runs encoders. Set the fields before the first Apply.
 type Server struct {
 	// Retry is the gap between attempts to get an encoder or a port to work.
 	Retry time.Duration
 	Log   *log.Logger
+	// Found, if set, is called, on a goroutine of its own, when an encoder's
+	// chip has said how many channels it has (Has).
+	Found func()
 
 	applying sync.Mutex // held for the whole of Apply
 
@@ -132,7 +129,7 @@ func (s *Server) Apply(specs []Spec, idle time.Duration) {
 				continue
 			}
 			at := slices.IndexFunc(old, func(u *unit) bool {
-				return u.spec.Key == spec.Key && u.spec.Port == spec.Port && u.spec.Split == spec.Split && (!sameName || u.spec.Name == spec.Name)
+				return u.spec.Key == spec.Key && u.spec.Port == spec.Port && (!sameName || u.spec.Name == spec.Name)
 			})
 			if at >= 0 {
 				keep[i] = old[at]
@@ -183,7 +180,18 @@ func (s *Server) Apply(specs []Spec, idle time.Duration) {
 			}
 			ports = append(ports, p)
 		}
-		if keep[i] == nil {
+		if u := keep[i]; u != nil {
+			was := make([]*port, len(u.encoders))
+			for n, e := range u.encoders {
+				was[n] = e.port()
+			}
+			u.ports, u.spec.More = ports, spec.More
+			for n, e := range u.encoders {
+				if e.port() != was[n] {
+					e.client = netip.AddrPort{} // it is on another port
+				}
+			}
+		} else {
 			u := &unit{server: s, ports: ports, spec: spec, in: make(chan datagram, 64*Channels)}
 			u.resize(1)
 			keep[i] = u
@@ -373,6 +381,20 @@ func pause(ctx context.Context, d time.Duration) {
 	case <-ctx.Done():
 	case <-time.After(d):
 	}
+}
+
+// Has is how many channels of the encoders' chips work, by the encoders'
+// names, for the chips that have said what they are.
+func (s *Server) Has() map[string]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]int{}
+	for _, u := range s.units {
+		if u.has > 0 {
+			out[u.spec.Name] = u.has
+		}
+	}
+	return out
 }
 
 // Status is how an encoder is doing.

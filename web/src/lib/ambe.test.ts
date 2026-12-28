@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  channels, choiceError, choiceKeys, choiceOf, chooseOne, chooseTwo, deviceOptions, formatServer, followList, freeDevice, localOptions, moveChoice, newEncoder, nextName, nextPort, NONE, parseServer,
-  quickRows, quickSetUp, SAME, sameKeys, sameSettings, savedKeys, SERVER, serverPage, settingsError, slotValue, statusOf, statusText, toRow, toSettings, usedBy, vocodersNeeded,
+  channels, choiceError, choiceKeys, choiceOf, chooseOne, chooseTwo, deviceOptions, fitPorts, formatServer, followList, freeDevice, localOptions, moveChoice, newEncoder, nextName, nextPort, NONE, parseServer, portText,
+  quickRows, quickSetUp, SAME, sameKeys, sameSettings, savedKeys, SERVER, serverPage, settingsError, slotValue, statusOf, statusText, toRow, toSettings, usedBy, vocodersNeeded, withChannels,
 } from './ambe.ts';
 import type { AmbeDevice, AmbeEncoder, AmbeEncoderStatus, StationAdvanced } from './types';
 import type { EncoderRow } from './ambe';
@@ -11,21 +11,21 @@ const sw = (name: string, port: number): AmbeEncoder => ({ name, type: 'software
 const stick = (name: string, port: number, extra: Partial<AmbeEncoder> = {}): AmbeEncoder => ({ name, type: 'stick', port, device: '/dev/ttyUSB0', ...extra });
 const devices: AmbeDevice[] = [{ path: '/dev/ttyAMA0', name: 'Built in', stick: false }, { path: '/dev/ttyUSB0', name: 'Demo stick', stick: true }];
 
-test('next free port and name; a split stick takes three ports', () => {
+test('next free port and name; a stick with three channels takes three ports', () => {
   assert.equal(nextPort([]), 2460);
-  assert.equal(nextPort([sw('a', 2460), stick('b', 2461, { split: true })]), 2464);
+  assert.equal(nextPort([sw('a', 2460), stick('b', 2461, { more: [2462, 2463] })]), 2464);
   assert.equal(nextName([sw('Vocoder 1', 2460), sw('Vocoder 3', 2461)], 'software'), 'Vocoder 2');
   assert.equal(nextName([sw('Vocoder 1', 2460)], 'stick'), 'Stick 1');
   assert.deepEqual(newEncoder([sw('Vocoder 1', 2460)], 'stick', '/dev/ttyUSB0'), { name: 'Stick 1', type: 'stick', port: 2461, device: '/dev/ttyUSB0' });
 });
 
 test('settings keep only what the type uses; the comparison ignores empty values', () => {
-  const s = toSettings(10, [{ ...sw(' a ', 2460), device: '/dev/ttyUSB0', baud: 460800, split: true }, stick('s', 2461, { baud: 0, split: false })]);
+  const s = toSettings(10, [{ ...sw(' a ', 2460), device: '/dev/ttyUSB0', baud: 460800, more: [2470] }, stick('s', 2461, { baud: 0, more: [] })]);
   assert.deepEqual(s.encoders, [{ name: 'a', type: 'software', port: 2460 }, { name: 's', type: 'stick', port: 2461, device: '/dev/ttyUSB0' }]);
   assert.ok(sameSettings(s, { idle: 10, encoders: [toRow(sw('a', 2460)), stick('s', 2461)] }));
   assert.ok(!sameSettings(s, { ...s, encoders: s.encoders.map((e) => ({ ...e, share: true })) }));
   assert.deepEqual(toSettings(10, [{ ...sw('a', 2460), share: false }, { ...sw('b', 2461), share: true }]).encoders.map((e) => e.share), [undefined, true]);
-  assert.deepEqual(channels([sw('a', 2470), stick('s', 2460, { split: true })]), [2470, 2460, 2461, 2462]);
+  assert.deepEqual(channels([sw('a', 2470), stick('s', 2460, { more: [2461, 2463] })]), [2470, 2460, 2461, 2463]);
 });
 
 test('what keeps the list from being saved', () => {
@@ -34,10 +34,33 @@ test('what keeps the list from being saved', () => {
   assert.match(settingsError(10, [sw(' ', 2460)].map((e) => toRow(e))), /name/);
   assert.match(settingsError(10, [sw('a', 2460), sw('a', 2461)].map((e) => toRow(e))), /Two/);
   assert.match(settingsError(10, [sw('a', 80)].map((e) => toRow(e))), /port/);
-  assert.match(settingsError(10, [stick('s', 65534, { split: true })].map((e) => toRow(e))), /port/);
+  assert.match(settingsError(10, [stick('s', 65536)].map((e) => toRow(e))), /port/);
   assert.match(settingsError(10, [stick('s', 2460, { device: '' })].map((e) => toRow(e))), /serial port/);
   assert.match(settingsError(10, [toRow({ ...sw('a', 2460), share: true }), toRow(sw('b', 2460))]), /both or neither/);
-  assert.match(settingsError(10, [toRow(stick('a', 2460, { split: true })), toRow({ ...sw('b', 2462), share: true })]), /both or neither/);
+});
+
+test('the channels of a stick get free ports, and keep them while they can', () => {
+  const more = (l: AmbeEncoder[]) => l.map((e) => e.more), three = (e: AmbeEncoder) => (e.device ? 3 : 1), s = stick('s', 2460);
+  assert.deepEqual(more(fitPorts([sw('a', 2461), s], undefined, three)), [undefined, [2462, 2463]]);
+  assert.deepEqual(more(fitPorts([stick('s', 65535), sw('a', 65534)], undefined, three)), [[65533, 65532], undefined]);
+  assert.deepEqual(more(fitPorts([{ ...s, more: [2470, 2480] }], undefined, three)), [[2470, 2480]]);
+  assert.deepEqual(more(fitPorts([{ ...s, more: [2461, 2462] }], undefined, () => 1)), [undefined]);
+  assert.deepEqual(more(fitPorts([{ ...s, more: [2461, 2462] }, sw('a', 2462)])), [[2461, 2463], undefined]);
+  const moved = stick('s', 2500, { more: [2461, 2462] });
+  assert.deepEqual(more(fitPorts([moved])), [[2461, 2462]]);
+  assert.deepEqual(more(fitPorts([moved, sw('a', 2501)], moved)), [[2502, 2503], undefined]);
+  assert.deepEqual([[2460], [2460, 2461], [2460, 2461, 2462], [2460, 2463, 2464]].map(portText), ['2460', '2460 and 2461', '2460 to 2462', '2460, 2463 and 2464']);
+});
+
+test('channels found in a stick while the list is being edited', () => {
+  const saved = [stick('S', 2460)], rows = [{ ...toRow(saved[0]!), name: 'renamed' }, toRow(sw('new', 2461), false)];
+  assert.equal(withChannels(rows, saved), rows);
+  const found = [stick('S', 2460, { more: [2461, 2462] })], got = withChannels(rows, found);
+  assert.deepEqual(got.map((r) => [r.name, r.key, r.more]), [['renamed', rows[0]!.key, [2462, 2463]], ['new', rows[1]!.key, undefined]]);
+  assert.equal(withChannels(got, found), got);
+  // Another serial port is another stick.
+  const other = [{ ...rows[0]!, device: '/dev/ttyUSB9' }];
+  assert.equal(withChannels(other, found), other);
 });
 
 test('serial ports: sticks first, taken ones disabled, a missing saved one stays', () => {
@@ -80,7 +103,7 @@ test('server address: parse, format and the link', () => {
 
 
 // Two software vocoders and a stick with a port per channel, as the rows of the list.
-const rows3 = () => [toRow(sw('A', 2460)), toRow(sw('B', 2461)), toRow(stick('S', 2470, { split: true }))];
+const rows3 = () => [toRow(sw('A', 2460)), toRow(sw('B', 2461)), toRow(stick('S', 2470, { more: [2471, 2472] }))];
 
 test('the menus: this computer, another server, the same one; what is saved comes back', () => {
   const rows = rows3(), [a, b, s] = rows as [typeof rows[0], typeof rows[0], typeof rows[0]];

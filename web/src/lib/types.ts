@@ -218,7 +218,7 @@ export interface AmbeEncoder {
   /** Other computers may use it. */
   share?: boolean;
   /** Sticks: the serial port (or "auto"), the speed (0 or absent: found out), and a port per channel. */
-  device?: string; baud?: number; split?: boolean;
+  device?: string; baud?: number; more?: number[];
 }
 export interface AmbeSettings { /** Seconds. */ idle: number; encoders: AmbeEncoder[] }
 export interface AmbeEncoderStatus {

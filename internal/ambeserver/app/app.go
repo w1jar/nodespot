@@ -45,6 +45,7 @@ type App struct {
 	mu       sync.Mutex
 	settings config.Settings
 	server   *server.Server
+	closed   bool
 }
 
 var thisMachine = netip.MustParseAddr("127.0.0.1")
@@ -54,7 +55,14 @@ var errFind = errors.New("choose the port of the stick: the node on this machine
 
 // Start starts the encoders in the settings file.
 func Start(opt Options) *App {
-	a := &App{opt: opt, log: &Lines{out: opt.Output}, started: time.Now()}
+	a := &App{opt: opt}
+	a.start()
+	return a
+}
+
+func (a *App) start() {
+	opt := a.opt
+	a.log, a.started = &Lines{out: opt.Output}, time.Now()
 	a.logger = log.New(a.log, "", 0)
 	a.logger.Printf("AMBE server of nodespot %s", opt.Version)
 	s, err := config.Load(opt.File)
@@ -63,15 +71,17 @@ func Start(opt Options) *App {
 		a.logger.Printf("the settings cannot be used, so the default ones are: %v", err)
 		s = config.Default()
 	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	a.settings = s
 	a.apply()
-	return a
 }
 
 // Close stops the encoders.
 func (a *App) Close() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.closed = true
 	a.server.Apply(nil, time.Second)
 }
 
@@ -101,13 +111,40 @@ func (a *App) Change(s config.Settings) error {
 	a.settings = s
 	a.logger.Printf("new settings")
 	a.apply()
+	a.fit()
 	return nil
+}
+
+// found is told that a chip has said how many channels it has.
+func (a *App) found() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.closed {
+		a.fit()
+	}
+}
+
+// fit gives each channel of the sticks a UDP port, and keeps it in the
+// settings, where the node finds it. Called with mu.
+func (a *App) fit() {
+	s := a.settings
+	s.Encoders = slices.Clone(s.Encoders)
+	if !s.Fit(a.server.Has()) {
+		return
+	}
+	if err := s.Save(a.opt.File); err != nil {
+		a.logger.Printf("the ports of a stick's channels cannot be saved: %v", err)
+		return
+	}
+	a.settings = s
+	a.logger.Printf("new ports for the channels of a stick")
+	a.apply()
 }
 
 // apply makes the encoders those of the settings. Called with mu.
 func (a *App) apply() {
 	if a.server == nil {
-		a.server = &server.Server{Retry: 2 * time.Second, Log: a.logger}
+		a.server = &server.Server{Retry: 2 * time.Second, Log: a.logger, Found: a.found}
 	}
 	var chosen []string // the ports that are not for "auto"
 	for _, e := range a.settings.Encoders {
@@ -118,7 +155,7 @@ func (a *App) apply() {
 	slices.Sort(chosen)
 	var specs []server.Spec
 	for _, e := range a.settings.Encoders {
-		spec := server.Spec{Name: e.Name, Port: e.Port, Split: e.Split, Bind: thisMachine}
+		spec := server.Spec{Name: e.Name, Port: e.Port, More: e.More, Bind: thisMachine}
 		if e.Share {
 			spec.Bind = netip.Addr{}
 		}

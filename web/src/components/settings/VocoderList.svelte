@@ -3,7 +3,7 @@
   import Trash from '@lucide/svelte/icons/trash-2';
   import Plus from '@lucide/svelte/icons/plus';
   import type { Snippet } from 'svelte';
-  import { AMBE_BAUDS, CHANNELS, MAX_ENCODERS, deviceOptions, freeDevice, newEncoder, statusOf, statusText, toRow, type EncoderRow } from '../../lib/ambe';
+  import { AMBE_BAUDS, MAX_ENCODERS, deviceOptions, fitPorts, freeDevice, newEncoder, portsOf, portText, statusOf, statusText, toRow, type EncoderRow } from '../../lib/ambe';
   import type { AmbeDevice, AmbeEncoderStatus } from '../../lib/types';
   import SwitchRow from './SwitchRow.svelte';
 
@@ -24,13 +24,16 @@
   const add = (type: 'software' | 'stick') => onlist([...rows, toRow(newEncoder(rows, type, type === 'stick' ? freeDevice(rows, devices, uses, mayFind) : '', shareNew), false)]);
   /** A change of the ports a row has. */
   const change = (r: EncoderRow, to: Partial<EncoderRow>) => onlist(rows.map((x) => (x.key === r.key ? { ...x, ...to } : x)));
-  const setType = (r: EncoderRow, type: 'software' | 'stick') => change(r, { type, ...(type === 'stick' && !r.device ? { device: freeDevice(rows, devices, uses, mayFind) } : {}) });
+  /** The port of a row was typed: the other channels of a stick get ports next to it, and no two have the same. */
+  const moved = (r: EncoderRow) => { if (rows.some((x) => x.more)) onlist(fitPorts(rows, r)); };
+  const setType = (r: EncoderRow, type: 'software' | 'stick') => change(r, { type, more: undefined, ...(type === 'stick' && !r.device ? { device: freeDevice(rows, devices, uses, mayFind) } : {}) });
 </script>
 
 <div class="space-y-2" data-testid="ambe-encoders">
   {#each rows as r, i (r.key)}
     {@const mine = used?.(r) ?? ''}
     {@const lines = statusOf(r, status)}
+    {@const ports = portsOf(r)}
     <div class="space-y-2 rounded-md border border-line p-3" role="group" aria-label={r.name || `Vocoder ${i + 1}`} data-testid="ambe-encoder">
       <div class="flex flex-wrap items-end gap-2">
         <div class="min-w-40 flex-1">
@@ -45,19 +48,19 @@
         </div>
         <div class="w-24">
           <label class="label" for="amb-port-{r.key}">UDP port</label>
-          <input id="amb-port-{r.key}" class="input font-mono" type="number" min="1024" max="65535" bind:value={r.port} />
+          <input id="amb-port-{r.key}" class="input font-mono" type="number" min="1024" max="65535" bind:value={r.port} onchange={() => moved(r)} />
         </div>
         <button type="button" class="btn btn-icon" aria-label="Remove {r.name}" title="Remove {r.name}" onclick={() => onlist(rows.filter((x) => x.key !== r.key))}><Trash size={15} /></button>
       </div>
       {#if r.type === 'stick'}
         <div>
           <label class="label" for="amb-dev-{r.key}">Serial port</label>
-          <select id="amb-dev-{r.key}" class="input" value={r.device ?? ''} onchange={(e) => (r.device = e.currentTarget.value)}>
+          <select id="amb-dev-{r.key}" class="input" value={r.device ?? ''} onchange={(e) => change(r, { device: e.currentTarget.value, more: undefined })}>
             {#if !r.device}<option value="">Choose a port</option>{/if}
             {#each deviceOptions(rows, r, devices, uses, mayFind) as o (o.value)}<option value={o.value} disabled={o.disabled}>{o.label}</option>{/each}
           </select>
         </div>
-        <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" checked={!!r.split} onchange={(e) => change(r, { split: e.currentTarget.checked })} />3 channels, each with its own port{r.split ? ` (${r.port} to ${r.port + CHANNELS - 1})` : ''}</label>
+        {#if ports.length > 1}<p class="text-xs text-muted" data-testid="ambe-ports">{ports.length} channels, on UDP ports {portText(ports)}</p>{/if}
         <details>
           <summary class="cursor-pointer text-xs text-muted">Advanced</summary>
           <div class="mt-2 max-w-48">
@@ -77,7 +80,7 @@
         {:else}<span class="text-muted">{r.was === undefined ? 'Not saved yet' : 'No status'}</span>{/each}
         {#if lines[0]?.chip}<span class="text-xs text-muted">{lines[0].chip}</span>{/if}
       </div>
-      <SwitchRow label="Let other computers use it" checked={!!r.share} testid="ambe-share" onchange={(on) => { given = on ? r.key : 0; change(r, { share: on }); }} help={r.share ? `On the other computer, choose "Another AMBE server": ${location.hostname}, port ${r.port}${r.type === 'stick' && r.split ? ` to ${r.port + CHANNELS - 1}` : ''}.` : ''} />
+      <SwitchRow label="Let other computers use it" checked={!!r.share} testid="ambe-share" onchange={(on) => { given = on ? r.key : 0; change(r, { share: on }); }} help={r.share ? `On the other computer, choose "Another AMBE server": ${location.hostname}, ${ports.length > 1 ? 'ports' : 'port'} ${portText(ports)}.` : ''} />
       {#if offer && r.share && r.key === given}{@render offer()}{/if}
     </div>
   {:else}<p class="text-sm font-medium text-danger" data-testid="ambe-none">No vocoders.</p>{/each}

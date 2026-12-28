@@ -16,7 +16,10 @@ func start3(t *testing.T, split bool) *rig {
 	r.sticks = []*stick{{chip: emu.Chip{Three: true}}}
 	r.stick = r.sticks[0]
 	specs := r.specs()
-	specs[0].Key, specs[0].Split = "three", split
+	specs[0].Key = "three"
+	if split {
+		specs[0].More = []int{r.addr.Port + 1, r.addr.Port + 2}
+	}
 	r.s.Apply(specs, time.Minute)
 	r.untilReady(Channels)
 	return r
@@ -88,6 +91,34 @@ func TestPortForEachChannel(t *testing.T) {
 		if st, _ := r.s.Status(); st[n].Port != r.addr.Port || !st[n].InUse {
 			t.Errorf("channel %d: %+v", n+1, st[n])
 		}
+	}
+}
+
+// The channels get ports of their own while the chip works: who has the first
+// one keeps it, and the others are free for the clients of their ports.
+func TestPortsLater(t *testing.T) {
+	r := start3(t, false)
+	if has := r.s.Has(); has["A"] != Channels {
+		t.Fatalf("has %v", has)
+	}
+	a, b := r.client(), r.client()
+	a.setRate()
+	b.setRate()
+	specs := r.specs()
+	specs[0].Key, specs[0].More = "three", []int{freePort(t), freePort(t)}
+	r.s.Apply(specs, time.Minute)
+	if _, ok := a.coded(); !ok || r.stick.opened() != 1 {
+		t.Errorf("the first client was disturbed: %v, opened %d times", ok, r.stick.opened())
+	}
+	if _, ok := b.coded(); ok {
+		t.Error("a second client on the first channel's port was served")
+	}
+	r.addr.Port = specs[0].More[1]
+	r.until("the third channel's port works", func() bool {
+		return r.client().ask(dv3k.New(dv3k.Control, dv3k.FieldProductID)) != nil
+	})
+	if st, _ := r.s.Status(); st[0].Port != specs[0].Port || st[1].Port != specs[0].More[0] || st[2].Port != specs[0].More[1] || st[1].InUse || !st[2].InUse {
+		t.Errorf("%+v", st)
 	}
 }
 

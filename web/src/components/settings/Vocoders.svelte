@@ -9,7 +9,7 @@
   import { VOCODER_ADV_KEYS, withKeys } from '../../lib/audio';
   import {
     channels, choiceError, choiceKeys, choiceOf, chooseOne, chooseTwo, followList, localOptions, moveChoice, NONE, parseServer, SAME, sameKeys, sameSettings, savedKeys,
-    SERVER, serverPage, settingsError, toRow, toSettings, usedBy, vocodersNeeded, type Choice, type EncoderRow,
+    SERVER, serverPage, settingsError, toRow, toSettings, usedBy, vocodersNeeded, withChannels, type Choice, type EncoderRow,
   } from '../../lib/ambe';
   import { AMBE_ONLY_CONFIRM } from '../../lib/ambetext';
   import { installVocoder, setUpVocoder, trackVocoder, vocoder } from '../../lib/vocoder.svelte';
@@ -71,6 +71,7 @@
     if (!next.settings) return;
     const differs = !saved || !sameSettings(next.settings, saved);
     if (force || (!edited && differs)) fill(next.settings);
+    else if (edited) { const found = withChannels(rows, next.settings.encoders ?? []); if (found !== rows) setRows(found); }
     saved = next.settings;
   }
   async function poll() {

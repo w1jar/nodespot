@@ -1,6 +1,7 @@
 // The AMBE server and the vocoder install for `npm run dev:mock`: the /api/ambe routes, GET /api/vocoder and POST /api/vocoder/install. Dev only.
 // MOCK_AMBE_ONLY=1 starts as a machine that is only an AMBE server; MOCK_AMBE=usb has two sticks, MOCK_AMBE=none no vocoder; MOCK_AMBE_DOWN=1: the server does not run.
 import type { AmbeSettings, AmbeStatus } from '../src/lib/types.ts';
+import { fitPorts, portsOf } from '../src/lib/ambe.ts';
 type Ctx = {
   extra?: () => string[]; m: string; p: string; user: { username: string } | undefined;
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void;
@@ -45,7 +46,8 @@ let ambe: AmbeSettings = process.env.MOCK_AMBE === 'usb'
   ? { idle: 10, encoders: [{ name: 'Stick 1', type: 'stick', port: 2460, share: true, device: STICK1 }, { name: 'Stick 2', type: 'stick', port: 2461, device: STICK3, baud: 921600 }] }
   : { idle: 10, encoders: process.env.MOCK_AMBE === 'none' ? [] : [1, 2].map((n) => ({ name: `Vocoder ${n}`, type: 'software', port: 2459 + n, ...(ambeMachine.only ? { share: true } : {}) })) };
 
-const portsOf = (e: AmbeSettings['encoders'][number]) => (e.split ? [e.port, e.port + 1, e.port + 2] : [e.port]);
+const fit = (s: AmbeSettings): AmbeSettings => ({ ...s, encoders: fitPorts(s.encoders, undefined, (e) => (e.device === STICK3 ? 3 : 1)) });
+ambe = fit(ambe);
 
 /** What the node of this machine uses (node.vocoder), by the station settings; as Engine.encoderPlaces. */
 export function nodeVocoder(adv: Record<string, any>, twoSlots: boolean) {
@@ -70,10 +72,10 @@ function ambeStatus(mmdvm: boolean): AmbeStatus {
   const uses: Record<string, string> = mmdvm && !ambeMachine.only ? { '/dev/ttyAMA0': 'the MMDVM modem' } : {};
   if (process.env.MOCK_AMBE_DOWN === '1') return { running: false, ambeOnly: ambeMachine.only, uses: {} };
   const encoders = ambe.encoders.flatMap((e) => {
-    const software = e.type === 'software', channels = e.device === STICK3 ? 3 : 1;
+    const software = e.type === 'software', ports = portsOf(e), channels = ports.length;
     const problem = software && !installed ? 'the software vocoder is not installed' : !software && !devices.some((d) => d.path === e.device && d.stick) && e.device !== 'auto' ? 'no AMBE stick answers on this port' : '';
     return Array.from({ length: channels }, (_, i) => {
-      const port = e.split ? e.port + i : e.port, inUse = !problem && !ambeMachine.only && i === 0 && port === 2460;
+      const port = ports[i]!, inUse = !problem && !ambeMachine.only && i === 0 && port === 2460;
       return { name: e.name, channel: i + 1, channels, port, software, ready: !problem, problem, device: e.device ?? '', chip: problem ? '' : 'AMBE3000R',
         client: inUse ? '127.0.0.1:40123' : '', since: inUse ? 60000 : 0, quiet: inUse ? 500 : 0, inUse, rate: 'DMR', refused: false, encoded: 0, decoded: 0 };
     });
@@ -95,7 +97,7 @@ export function handleAmbe(c: Ctx & { body: any; mmdvm: boolean; changed: () => 
           : s.encoders.find((e) => e.port < 1024 || e.port > 65535) ? 'the UDP port must be 1024 to 65535'
             : s.encoders.find((e) => e.type === 'stick' && !e.device) ? '"" is not a serial port' : '';
     if (bad) { c.err(400, bad, 'bad_request'); return true; }
-    ambe = s; c.changed(); answer(); return true;
+    ambe = fit(s); c.changed(); answer(); return true;
   }
   if (p === '/ambe/only' && m === 'PUT') {
     ambeMachine.only = !!c.body.on;

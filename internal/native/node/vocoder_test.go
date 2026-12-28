@@ -247,7 +247,11 @@ func TestEncoderPlaces(t *testing.T) {
 		return ambecfg.Encoder{Name: fmt.Sprint(port), Type: ambecfg.Software, Port: port}
 	}
 	stick := func(port int, split bool) ambecfg.Encoder {
-		return ambecfg.Encoder{Name: fmt.Sprint(port), Type: ambecfg.Stick, Device: "/dev/ttyUSB0", Port: port, Split: split}
+		e := ambecfg.Encoder{Name: fmt.Sprint(port), Type: ambecfg.Stick, Device: "/dev/ttyUSB0", Port: port}
+		if split {
+			e.More = []int{port + 1, port + 2}
+		}
+		return e
 	}
 	shared := func(e ambecfg.Encoder) ambecfg.Encoder { e.Share = true; return e }
 	three := []ambecfg.Encoder{soft(2460), soft(2461), stick(2462, false)}
