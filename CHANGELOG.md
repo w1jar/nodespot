@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.1] - 2026-12-28
+
+### Fixed
+- Talking from the browser on DMR, YSF or NXDN no longer freezes the node
+
 ## [1.9.0] - 2026-12-28
 
 ### Added

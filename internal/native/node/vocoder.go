@@ -399,6 +399,7 @@ func (e *Engine) closeAMBE() {
 // refused for it: a stick may have been plugged back in). It does not wait;
 // a client tries at most once per second.
 func (e *Engine) kickChip() {
+	go e.encoders() // the settings may name another encoder by now; it takes mu, which the caller may hold
 	e.ambeMu.Lock()
 	c1, c2 := e.ambe1, e.ambe2
 	e.ambeMu.Unlock()
@@ -675,7 +676,21 @@ func (v slotAMBE) dstar(code func(*ambe3000.Client) error) error {
 	return err
 }
 
-func (v slotAMBE) Stats() vocoder.Stats { c, _ := v.client(); return c.Stats() }
+// Stats is that of the client in use now (none yet: not down). It must not
+// take the engine's mu, as client does: the browser's push-to-talk asks
+// whether the vocoder is down (dv.Mode.VocoderDown) while it holds mu.
+func (v slotAMBE) Stats() vocoder.Stats {
+	v.e.ambeMu.Lock()
+	c := v.e.ambe1
+	if v.slot == 1 && v.e.ambe2 != nil {
+		c = v.e.ambe2
+	}
+	v.e.ambeMu.Unlock()
+	if c == nil {
+		return vocoder.Stats{}
+	}
+	return c.Stats()
+}
 
 // RecoversItself implements vocoder.SelfRecovering, as the client does:
 // nothing needs to try it with frames (which would take the pin).
@@ -738,7 +753,15 @@ func (m modeAMBE) DStarRefused() error {
 	return c.DStarRefused()
 }
 
-func (m modeAMBE) Stats() vocoder.Stats { return m.at(context.Background()).Stats() }
+// Stats is that of the timeslot's encoder. Like slotAMBE's it does not take
+// the engine's mu.
+func (m modeAMBE) Stats() vocoder.Stats {
+	slot := 0 // TS2 has the same encoder as no timeslot
+	if in := m.e.ts1.Load(); in != nil && in.name == m.name {
+		slot = 1
+	}
+	return slotAMBE{m.e, slot}.Stats()
+}
 
 // RecoversItself implements vocoder.SelfRecovering (see slotAMBE).
 func (m modeAMBE) RecoversItself() {}
