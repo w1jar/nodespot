@@ -18,17 +18,21 @@ Fixes for an older version go on a release line `release/X.Y`: see "Release line
 
 ## Tests
 
-CI and the release workflow do not run the unit tests (owner, 2026-12-21): they run only gofmt, go vet, svelte-check and the deb build. So before every push of code, run `go vet ./...` and `go test ./...` (`make test`), and for web changes `npm test` and `npm run check` in `web/`, and say in the report that they passed. Run Go tests without `-race`; use `-race` (`make test-race`) only when the owner asks for it.
+CI and the release workflow do not run the unit tests (owner, 2026-12-21): they run only gofmt, go vet, svelte-check and the deb build (a push to `try/` skips the deb build, see "Test builds"). So before every push of code, run `go vet ./...` and `go test ./...` (`make test`), and for web changes `npm test` and `npm run check` in `web/`, and say in the report that they passed. Run Go tests without `-race`; use `-race` (`make test-race`) only when the owner asks for it.
 
-CI on a merge into `main` or `release/X.Y` runs nothing again when the merge has the same files as the PR's head and CI passed on that head (`.github/ci-already-tested.sh`). So before opening a PR, merge the base into the `try/` branch if the base has moved, and let that run pass.
+CI on a merge into `main` or `release/X.Y` runs nothing again when the merge has the same files as the PR's head and the PR's CI run passed on that head (`.github/ci-already-tested.sh`). So before opening a PR, merge the base into the `try/` branch if the base has moved, and let that run pass.
+
+## Tests
+
+Run Go tests without `-race` (`go test ./...`, `make test`), here and in CI. Use `-race` (`make test-race`) only when the owner asks for it.
 
 ## Tests
 
 Run Go tests without `-race` (`go test ./...`, `make test`), here and in CI. Use `-race` (`make test-race`) only when the owner asks for it.
 
-## Tests
+## Test builds
 
-Run Go tests without `-race` (`go test ./...`, `make test`), here and in CI. Use `-race` (`make test-race`) only when the owner asks for it.
+GitHub builds the debs only for pull requests, `main`, release lines, release tags and runs started by hand, not for a push to `try/` (owner, 2026-12-28). For a test build, run `make deb ARCH=arm64` in the session and send the owner the file from `dist/` in the chat, at the end of the message and without install instructions. For amd64 or armhf without a PR, start the CI workflow by hand on the branch, or build it here the same way.
 
 ## Session start
 
