@@ -123,8 +123,12 @@ type Client struct {
 	// problem, with its timings: for a node run with -debug.
 	Debug func(msg string, args ...any)
 
-	mu         sync.Mutex // guards cfg, cur, opening, gen, lastTry, info, tries, lastErr, closed, recovering, quit
-	cfg        Config
+	mu  sync.Mutex // guards cfg, cur, opening, gen, lastTry, info, tries, lastErr, closed, recovering, quit, addr
+	cfg Config
+	// addr is where cfg.Server answered last, nil after it did not or the
+	// place changed: a link opened again in a call does not wait for a name
+	// lookup, which can take seconds.
+	addr       *net.UDPAddr
 	cur        *session
 	opening    bool
 	gen        int // changed by Reconfigure and Close: an open under an older one is dropped
@@ -212,7 +216,7 @@ func (c *Client) Reconfigure(cfg Config) {
 	c.cfg = cfg
 	s := c.cur
 	if moved {
-		c.cur = nil
+		c.cur, c.addr = nil, nil
 		c.info = Info{}
 		c.gen++
 		c.lastTry = time.Time{}
@@ -647,7 +651,7 @@ func (c *Client) recover(quit chan struct{}) {
 			stale, c.cur = c.cur, nil
 			c.opening = true
 			c.lastTry = time.Now()
-			go c.openBackground(c.cfg, c.gen)
+			go c.openBackground(c.cfg, c.gen, c.addr)
 			c.tried()
 			next = recoverPoll
 		}
@@ -660,19 +664,14 @@ func (c *Client) recover(quit chan struct{}) {
 }
 
 // failedOn counts a failed frame on s, as part of a wholeFrame, and closes s
-// after reopenAfter in a row, so the next frame starts again from a reset.
+// after reopenAfter in a row. A new link, which starts with a reset, is opened
+// at once, so it is ready for the next frame if there is a pause first.
 func (c *Client) failedOn(s *session, part int64) {
 	c.failed(part)
 	if s.fails.Add(part) < reopenAfter*wholeFrame {
 		return
 	}
-	c.mu.Lock()
-	if c.cur == s {
-		c.cur = nil
-	}
-	c.mu.Unlock()
-	s.close()
-	c.logf("AMBE vocoder not answering, reopening", "at", s.where)
+	c.reopen(s, "AMBE vocoder not answering, reopening")
 }
 
 // drop closes s at once, so the next frame opens the link again.
@@ -728,7 +727,7 @@ func (c *Client) session() (*session, error) {
 		if down {
 			c.tried()
 		}
-		go c.openBackground(c.cfg, c.gen)
+		go c.openBackground(c.cfg, c.gen, c.addr)
 	}
 	if down {
 		return nil, ErrDown
@@ -736,10 +735,11 @@ func (c *Client) session() (*session, error) {
 	return nil, ErrStarting
 }
 
-// openBackground opens the link of cfg and sets the chip up; a failure puts
-// the vocoder down.
-func (c *Client) openBackground(cfg Config, gen int) {
-	s, info, err := open(cfg, func(why string, p []byte) {
+// openBackground opens the link of cfg (at, if not nil, is the address of its
+// server) and sets the chip up; a failure puts the vocoder down.
+func (c *Client) openBackground(cfg Config, gen int, at *net.UDPAddr) {
+	began := time.Now()
+	s, info, err := open(cfg, at, func(why string, p []byte) {
 		c.problem(cfg.Where(), probLate, "why", why, "head", hexHead(p), "len", len(p))
 	})
 	c.mu.Lock()
@@ -750,8 +750,12 @@ func (c *Client) openBackground(cfg Config, gen int) {
 	if !stale {
 		c.tries++
 		c.lastErr = err
+		c.addr = nil // after a failure the name is looked up again
 		if err == nil {
 			c.cur, c.info = s, info
+			if u, ok := s.l.(*udpLink); ok {
+				c.addr = u.to
+			}
 		}
 	}
 	c.mu.Unlock()
@@ -769,7 +773,7 @@ func (c *Client) openBackground(cfg Config, gen int) {
 		c.setDown()
 	default:
 		go c.watch(s)
-		c.logf("AMBE vocoder ready", "at", cfg.Where(), "transport", transport(cfg), "chip", info.ProdID, "version", info.Version, "reset_ms", ms(s.resetTook))
+		c.logf("AMBE vocoder ready", "at", cfg.Where(), "transport", transport(cfg), "chip", info.ProdID, "version", info.Version, "reset_ms", ms(s.resetTook), "open_ms", ms(time.Since(began)))
 		// Up, so that a frame (a PTT refused while down among them) tries
 		// the chip; the failed frames are not forgotten until one works,
 		// so a chip that answers its reset but keeps failing frames goes
@@ -982,14 +986,15 @@ func (s *session) waiter(typ byte) *waiter {
 
 // open opens the link of cfg, starts its reader and sets the chip up:
 // reset, product ID, version, the DMR rate (D-Star frames switch it).
+// at, if not nil, is the address of cfg.Server, which is then not looked up.
 // stray, if not nil, is told of every encode or decode answer thrown away.
-func open(cfg Config, stray func(why string, p []byte)) (*session, Info, error) {
+func open(cfg Config, at *net.UDPAddr, stray func(why string, p []byte)) (*session, Info, error) {
 	var l link
 	var err error
 	if cfg.Device != "" {
 		l, err = openSerial(cfg.Device, cfg.Baud)
 	} else if cfg.Server != "" {
-		l, err = dialUDP(cfg.Server)
+		l, err = dialUDP(cfg.Server, at)
 	} else {
 		err = errors.New("no AMBE device or server set")
 	}
