@@ -12,6 +12,7 @@ Release notes are taken from the section of the tag being released
 - Set up a missing vocoder with one click, wherever a mode, Listen or the leveler needs one
 - DVstick 33: all three channels
 - A vocoder for each DMR timeslot, also with sticks or an AMBE server on another computer
+- D-Star: talk from the browser without an AMBE stick
 - "Only an AMBE server": use a computer without a radio just for its vocoders (asked by the installer, or later in Settings)
 
 ### Changed

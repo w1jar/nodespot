@@ -50,14 +50,10 @@ type Options struct {
 	AMBE      vocoder.AMBE
 	NewIMBE   func() vocoder.IMBE
 	NewCodec2 func() vocoder.Codec2
-	NewDStar  func() vocoder.DStarCodec // used without an AMBE-3000 chip
-	// SoftDStarTx lets the software D-Star vocoder code what is transmitted.
-	// Off (owner, 2026-12-23: not to the network for now): without an
-	// AMBE-3000 chip D-Star listens only (ErrNoDStarChip).
-	SoftDStarTx bool
-	RxSilence   time.Duration
-	TxTimeout   time.Duration
-	LoginWait   time.Duration
+	NewDStar  func() vocoder.DStarCodec // used when no AMBE-3000 chip codes D-Star
+	RxSilence time.Duration
+	TxTimeout time.Duration
+	LoginWait time.Duration
 	// Tick is the housekeeping interval (20 ms).
 	Tick time.Duration
 	// TuneHold is how long a dynamic tune of a mode with timeslot
@@ -892,8 +888,7 @@ func (m *Mode) ReceiveOnly() bool {
 // TxReady is the network's answer to whether a transmission could start
 // now (network.TxReady: D-Star): network.ErrReceiveOnly on a receive-only
 // link, network.ErrNotLinked while the link is not up (linking, logging
-// in, refused, dropped). ErrNoDStarChip on D-Star without an AMBE-3000
-// chip. Nil for a network that does not tell. The
+// in, refused, dropped). Nil for a network that does not tell. The
 // browser's push-to-talk is refused at the key-up on an error, before any
 // audio is coded.
 func (m *Mode) TxReady() error {
@@ -901,22 +896,10 @@ func (m *Mode) TxReady() error {
 	n := m.n
 	m.mu.Unlock()
 	if r, ok := n.(network.TxReady); ok {
-		if err := r.TxReady(); err != nil {
-			return err
-		}
-	}
-	if n != nil && n.Codec() == network.CodecDStar && !m.opt.SoftDStarTx {
-		if v := m.dstarVocoder(); v == nil || dstarRefused(v) {
-			return ErrNoDStarChip
-		}
+		return r.TxReady()
 	}
 	return nil
 }
-
-// ErrNoDStarChip refuses a coded D-Star transmission on a node without an
-// AMBE-3000 chip: the software vocoder only decodes D-Star
-// (Options.SoftDStarTx).
-var ErrNoDStarChip = errors.New("dv: talking on D-Star needs an AMBE-3000 chip")
 
 // SendSlot is Send for the browser's push-to-talk (docs/NATIVE_NODE.md
 // "webtx"): on a mode with a tune per slot, slot 1 or 2 sends on that slot's
@@ -990,14 +973,14 @@ func (m *Mode) EndSlotTx() {
 	m.endCall(n, id)
 }
 
-// VocoderDown reports whether the mode codes AMBE (or D-Star on a chip) and
-// its vocoder is down (it stopped answering): a transmission would carry no
-// speech. The software D-Star vocoder is never down.
+// VocoderDown reports whether the mode codes AMBE and its vocoder is down (it
+// stopped answering): a transmission would carry no speech. Never on D-Star:
+// the software vocoder codes when the chip does not.
 func (m *Mode) VocoderDown() bool {
 	m.mu.Lock()
 	n, ambe := m.n, m.ambe
 	m.mu.Unlock()
-	if n == nil || n.Codec() != network.CodecAMBE && (n.Codec() != network.CodecDStar || ambe == nil || dstarRefused(ambe)) {
+	if n == nil || n.Codec() != network.CodecAMBE {
 		return false
 	}
 	return ambe == nil || vocoderDown(ambe)
@@ -1158,9 +1141,11 @@ func (m *Mode) endCall(n network.Network, id uint64) {
 // vocoder that refuses the call's first frame (pinned to the other timeslot,
 // a rate the chip does not code) sends nothing at all, rather than a header
 // and an end with no voice between them. On D-Star that first frame is the
-// first one the chip coded: a frame that failed is not sent ahead of the
-// header as silence. Once started, a D-Star call rides out a frame that
-// failed (silence in its place), and ends when the chip is down.
+// first one coded: a frame the chip failed is not sent ahead of the header as
+// silence. Once started, a D-Star call rides out a frame that failed (silence
+// in its place). The software vocoder codes D-Star without a chip, and takes
+// over a call for good when the chip cannot code it: it is down, pinned to the
+// other timeslot, or does not take the D-Star rate.
 //
 // On a network with link sessions (network.SessionTX: D-Star, NXDN, P25) every call,
 // coded here or the radio's own coded frames (SendHeader), goes only to the
@@ -1172,6 +1157,7 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 	im := &imbeState{newf: m.opt.NewIMBE}
 	c2 := &c2State{newf: m.opt.NewCodec2}
 	soft := &dstarState{newf: m.opt.NewDStar}
+	var softCall uint64          // the D-Star call the software vocoder codes
 	var failed uint64            // a call that failed to start, was refused or lost its vocoder: its frames are dropped
 	var held *network.CallHeader // the header of a call that has no frame coded yet
 	var keyed keyedOn            // the call's link session
@@ -1247,29 +1233,23 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 				f.Data = j.data
 			case j.codec == network.CodecDStar:
 				ds, ok := ambe.(vocoder.DStar)
-				ok = ok && !dstarRefused(ambe)
-				if !ok && !m.opt.SoftDStarTx {
-					m.refusedOut(n, j.call, held == nil, ErrNoDStarChip)
-					failed, held = j.call, nil
-					continue
+				if !ok || dstarRefused(ambe) || vocoderDown(ambe) {
+					softCall = j.call
 				}
-				if !ok {
-					f.Data = dstarFrame(soft.encode(j.call, &pcm), nil)
-					break
+				var b [vocoder.DStarBytes]byte
+				var err error
+				if softCall != j.call {
+					b, err = ds.EncodeDStar(ctx, &pcm)
+					if ctx.Err() != nil {
+						return
+					}
+					if refusal(err) || err != nil && vocoderDown(ambe) {
+						m.env.Logger().Info(m.d.name+": the software vocoder codes this call", "err", err)
+						softCall = j.call
+					}
 				}
-				b, err := ds.EncodeDStar(ctx, &pcm)
-				if errors.Is(err, vocoder.ErrUnsupported) {
-					err = fmt.Errorf("%w: %w", ErrNoDStarChip, err)
-				}
-				if refusal(err) {
-					m.refusedOut(n, j.call, held == nil, err)
-					failed, held = j.call, nil
-					continue
-				}
-				if err != nil && vocoderDown(ambe) {
-					m.refusedOut(n, j.call, held == nil, errVocoderDown)
-					failed, held = j.call, nil
-					continue
+				if softCall == j.call {
+					b, err = soft.encode(j.call, &pcm), nil
 				}
 				if err != nil && held != nil {
 					continue // nothing coded yet: the call starts with a coded frame, not silence
@@ -1338,8 +1318,8 @@ type keyedOn struct {
 	slot          int
 }
 
-// errVocoderDown ends a coded transmission (AMBE, or D-Star on a chip) when
-// its vocoder is down (vocoderDown): its frames would all go out as silence.
+// errVocoderDown ends a coded AMBE transmission when its vocoder is down
+// (vocoderDown): its frames would all go out as silence.
 var errVocoderDown = errors.New("dv: the AMBE vocoder is down")
 
 // vocoderDown reports whether ambe says it is down (its Stats).

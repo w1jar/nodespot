@@ -16,7 +16,6 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
 	"github.com/w1jar/nodespot/internal/native/display"
-	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
@@ -680,10 +679,11 @@ func (m modeAMBE) RecoversItself() {}
 // while the encoder that both share is pinned to the other timeslot than the
 // one in is selected on; on a mode with a call per slot in Duplex (on, 1 or
 // 2, the browser's timeslot), while it is pinned to the other one than on.
-// The browser's push-to-talk is refused then, rather than sending silence. It
-// only looks: it takes no pin. Called with mu.
+// The browser's push-to-talk is refused then, rather than sending silence; not
+// on D-Star, which the software vocoder codes then. It only looks: it takes no
+// pin. Called with mu.
 func (e *Engine) chipPinnedAwayLocked(in *instance, on int) bool {
-	if _, ok := in.env.AMBE.(modeAMBE); !ok || !(ambeMode(in.name) || in.name == mode.DStar) {
+	if _, ok := in.env.AMBE.(modeAMBE); !ok || !ambeMode(in.name) {
 		return false
 	}
 	slot := e.hostSlotLocked(in.name)

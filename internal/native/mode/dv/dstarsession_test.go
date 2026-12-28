@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"strconv"
 	"sync"
@@ -287,56 +288,37 @@ func talk(m *Mode, stop <-chan struct{}) (done chan struct{}) {
 	return done
 }
 
-// Codex finding (fd4a8924): a chip that stopped answering kept the
-// browser transmitting: D-Star's silent frame for every frame, before the
-// first coded one and in the middle of a call, the chip down. With the
-// emulated chip silent: before the first coded frame nothing reaches the
-// reflector; in the middle of a call the frames that fail go out as
-// silence until the chip is down, and then the call ends. Either way the
-// browser's push-to-talk ends (TxRefused, "vocoder" for the browser).
+// The emulated chip stops answering, before the first coded frame and in the
+// middle of a call: once it is down the software vocoder codes the call, which
+// goes on until the browser ends it. In the middle of a call the frames that
+// fail until then go out as silence.
 func TestDStarChipGoesSilent(t *testing.T) {
-	t.Run("before the first frame", func(t *testing.T) {
-		chip, c := startChip(t, 20*time.Millisecond)
-		m, r := startDStarXRF(t, c)
-		chip.Silent.Store(true)
-		stop := make(chan struct{})
-		done := talk(m, stop)
-		waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), errVocoderDown) })
-		close(stop)
-		<-done
-		m.EndSlotTx()
-		time.Sleep(100 * time.Millisecond)
-		if !c.Stats().Down {
-			t.Fatal("chip not down")
-		}
-		if h, fr, e := r.sent('A'); len(h)+len(fr)+e != 0 {
-			t.Fatalf("chip silent: %d headers, %d frames, %d ends", len(h), len(fr), e)
-		}
-	})
-	t.Run("mid-call", func(t *testing.T) {
-		chip, c := startChip(t, 20*time.Millisecond)
-		m, r := startDStarXRF(t, c)
-		stop := make(chan struct{})
-		done := talk(m, stop)
-		waitFor(t, "A's frames", func() bool { _, fr, _ := r.sent('A'); return len(fr) >= 5 })
-		chip.Silent.Store(true)
-		waitFor(t, "the end", func() bool { _, _, e := r.sent('A'); return e == 1 })
-		waitFor(t, "refused", func() bool { return errors.Is(m.TxRefused(), errVocoderDown) })
-		time.Sleep(100 * time.Millisecond)
-		_, before, _ := r.sent('A')
-		time.Sleep(200 * time.Millisecond) // still talking: nothing more goes out
-		close(stop)
-		<-done
-		m.EndSlotTx()
-		time.Sleep(100 * time.Millisecond)
-		h, fr, e := r.sent('A')
-		if len(h) == 0 || e != 1 || len(fr) != len(before) {
-			t.Fatalf("chip silent mid-call: %d headers, %d frames (%d at the end), %d ends", len(h), len(fr), len(before), e)
-		}
-		if !c.Stats().Down {
-			t.Fatal("chip not down")
-		}
-	})
+	for _, mid := range []bool{false, true} {
+		t.Run(fmt.Sprintf("mid-call %v", mid), func(t *testing.T) {
+			chip, c := startChip(t, 20*time.Millisecond)
+			m, r := startDStarXRF(t, c)
+			stop := make(chan struct{})
+			chip.Silent.Store(!mid)
+			done := talk(m, stop)
+			if mid {
+				waitFor(t, "A's frames", func() bool { _, fr, _ := r.sent('A'); return len(fr) >= 5 })
+				chip.Silent.Store(true)
+			}
+			waitFor(t, "chip down", func() bool { return c.Stats().Down })
+			_, before, _ := r.sent('A')
+			waitFor(t, "software frames", func() bool { _, fr, _ := r.sent('A'); return len(fr) >= len(before)+10 })
+			if err := m.TxRefused(); err != nil {
+				t.Fatalf("refused: %v", err)
+			}
+			close(stop)
+			<-done
+			m.EndSlotTx()
+			waitFor(t, "the end", func() bool { _, _, e := r.sent('A'); return e == 1 })
+			if h, _, _ := r.sent('A'); len(h) == 0 {
+				t.Fatal("no header")
+			}
+		})
+	}
 }
 
 // Codex finding 1 on 241d745d: the chip finished the first frame of a
