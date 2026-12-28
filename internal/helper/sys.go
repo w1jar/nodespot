@@ -28,6 +28,8 @@ type SysRequest struct {
 	SvcScope    string `json:"svcScope,omitempty"`
 	SvcAction   string `json:"svcAction,omitempty"`
 	SvcFirewall bool   `json:"svcFirewall,omitempty"`
+	// ambe-only (sys_ambeonly.go).
+	AmbeOnly bool `json:"ambeOnly,omitempty"`
 	// web-port-set (sys_webport.go): one of the WebPortAction* constants.
 	WebPortAction string `json:"webPortAction,omitempty"`
 	// wifi-* (sys_wifi.go).

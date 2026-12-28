@@ -51,7 +51,7 @@ func TestSplitDefaultDuplex(t *testing.T) {
 	if got := keysOf(t, c.Station); slices.Contains(got, "activeTs1") {
 		t.Errorf("station keys %v", got)
 	}
-	wantStatus := []string{"active", "callsign", "configured", "id", "mode", "radio", "since", "started"}
+	wantStatus := []string{"active", "callsign", "configured", "id", "mode", "radio", "since", "started", "vocoder"}
 	if got := keysOf(t, e.Status()); !reflect.DeepEqual(got, wantStatus) {
 		t.Errorf("status keys %v, want %v", got, wantStatus)
 	}

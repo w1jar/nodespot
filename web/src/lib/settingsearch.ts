@@ -1,11 +1,14 @@
 // The "Find a setting" box: every setting by the name it has on its page, the page it is on, and other words people look for.
 // The label is what findSetting looks for on the page: the start of a row's name, a heading or a data-find.
-import { groups } from '../components/settings/sections.ts';
+import { groups, groupsFor } from '../components/settings/sections.ts';
 
 export interface SettingHit { page: string; label: string }
 interface Entry extends SettingHit { words: string }
 const on = (page: string, ...rows: (string | [string, string])[]): Entry[] =>
   rows.map((r) => (typeof r === 'string' ? { page, label: r, words: '' } : { page, label: r[0], words: r[1] }));
+
+// On a page a machine that is only an AMBE server has, but not there.
+const notOnAmbeOnly = (s: SettingHit) => s.label === 'Node service' || s.label === 'Vocoder';
 
 export const settings: Entry[] = [
   ...on('station/callsign', ['Station callsign', 'call sign'], ['DMR ID', 'radio id ccs7'], 'NXDN ID', ['ESSID', 'hotspot suffix ssid']),
@@ -29,6 +32,8 @@ export const settings: Entry[] = [
   ...on('radio/display', ['Use the display', 'oled nextion screen'], ['Kind of display', 'oled nextion screen'], ['Speed (baud)', 'nextion'], ['Brightness', 'dim screen'], ['Idle brightness', 'dim nextion'],
     ['Listening hang (seconds)', 'nextion'], ['Show the date and time when idle', 'clock nextion'], ['Chip', 'ssd1306 sh1106 oled'], ['Address', 'i2c oled'], ['I2C bus', 'oled'],
     ['Idle after (minutes)', 'dim off burn-in screen saver'], ['Rotate 180 degrees', 'flip upside down'], ['Invert (dark on light)', 'oled'], ['Layout', 'nextion pages']),
+  ...on('vocoders/vocoders', ['Vocoder', 'ambe encoder software stick ambeserver ambe-3000 chip thumbdv dv3000 dvstick md380 timeslot none install'],
+    ['AMBE server', 'encoder ambeserver ambe-3000 chip thumbdv dv3000 dvstick md380 stick software network address share'], ['Use this computer only as an AMBE server', 'node radio off']),
   ...on('sound/levels', ['Network on your radio', 'volume level loudness'], ['Your radio on the network', 'volume level loudness'], ['Sound chip', 'mixer capture playback auto-set volume microphone gain'], ['Mic boost', 'sound chip gain too loud hot rxboost'],
     ['Guided test', 'test tone wizard record'], ['Last transmission', 'meter level check'], ['Radio volume', 'hat dmr'], ['Level incoming network calls', 'leveler agc hat'], ['Target loudness', 'leveler hat'], ["Remember each station's level", 'leveler hat'], ['Outgoing level', 'hat'],
     ['AGC', 'automatic gain control level'], ['Software pre- and de-emphasis', 'flat audio filter'], ['PL filter (receive)', 'high-pass ctcss hum'], ['Brighter Listen audio (emphasis)', 'treble'],
@@ -50,13 +55,15 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9.]+/g, ' ').trim();
 const title = (page: string) => { const [g, t] = page.split('/'), group = groups.find((x) => x.id === g); return `${group?.label} ${group?.tabs.find((x) => x.id === t)?.label}`; };
 const index = settings.map((s) => ({ s, label: norm(s.label), all: ` ${norm(`${s.label} ${s.words} ${title(s.page)}`)}` }));
 
+const onlyPages = new Set(groupsFor(true).flatMap((g) => g.tabs.map((t) => `${g.id}/${t.id}`)));
+
 /** The settings that match every word of the query (each word the start of one of theirs), names that match first, short names before long ones. At most 12. */
-export function searchSettings(query: string): SettingHit[] {
+export function searchSettings(query: string, ambeOnly = false): SettingHit[] {
   const q = norm(query);
   if (!q) return [];
   const words = q.split(' ');
   const rank = (label: string) => (label.startsWith(q) ? 0 : words.every((w) => ` ${label}`.includes(' ' + w)) ? 1 : 2);
-  return index.filter((e) => words.every((w) => e.all.includes(' ' + w)))
+  return index.filter((e) => !ambeOnly || (onlyPages.has(e.s.page) && !notOnAmbeOnly(e.s))).filter((e) => words.every((w) => e.all.includes(' ' + w)))
     .map((e, i) => ({ e, i, r: rank(e.label) })).sort((a, b) => a.r - b.r || a.e.label.length - b.e.label.length || a.i - b.i)
     .slice(0, 12).map(({ e }) => ({ page: e.s.page, label: e.s.label }));
 }

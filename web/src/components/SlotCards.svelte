@@ -40,7 +40,8 @@
   import StaticsTitle from './StaticsTitle.svelte';
   import { listen, pttArmed, toggleListen } from '../lib/listen.svelte';
   import { hearText, novocPopover } from '../lib/listen';
-  import { installVocoder, listenNoVocoder, vocoder } from '../lib/vocoder.svelte';
+  import { listenNoVocoder } from '../lib/vocoder.svelte';
+  import VocoderAction from './VocoderAction.svelte';
   import { holds, loadHttps, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
   import { MIC_HREF } from '../lib/tuning';
   import { rfPct } from '../lib/mmdvm';
@@ -57,6 +58,8 @@
   import Power from '@lucide/svelte/icons/power';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import SettingsIcon from '@lucide/svelte/icons/settings';
+  import UsbStick from './UsbStick.svelte';
+  import { chipOn } from '../lib/ambe';
   import { openModeSettings } from '../lib/modesettings.svelte';
   import { added } from '../lib/modeset.svelte';
   import type { Favorite, ModeInfo, ModeState, NowCall, RFQuality, Talker, Target } from '../lib/types';
@@ -65,12 +68,11 @@
   const split = $derived(isSplit(node));
   const FAV_CAP = 8;
   // Hear in browser: the control in the talker row. One tile at a time.
-  // Without the software vocoder digital voice cannot be played; the control stays and explains it (same install action as the vocoder banner).
+  // Without the software vocoder digital voice cannot be played; the control stays and explains it (same action as the vocoder banner).
   const noVoc = $derived(listenNoVocoder());
-  const pop = $derived(novocPopover(node?.vocoder, vocoder.status?.supported !== false));
+  const pop = $derived(novocPopover(node?.vocoder));
   let warnOpen = $state(false);
   let pastCall = $state(''), pastOpen = $state(false); // the call whose past QSOs the dialog lists
-  async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
   onDestroy(() => pttUp()); // a transmission stops when you leave; Listen keeps playing (ListenKeeper owns its end)
   // Push-to-talk (docs/MANUAL.md): one press of the button starts and the next stops, or with Hold to Talk on it is held; Space is held unless its switch is off (holds). The node decides; this only keeps the page honest.
   const secure = secureNow();
@@ -279,6 +281,7 @@
         {#if timer}<span class="shrink-0 tabular-nums" data-testid="slot-utc" aria-label="UTC time {utcClock(clock.now)}"><span aria-hidden="true">·</span> <span class="max-sm:hidden">UTC&nbsp;</span><span class="font-mono text-fg/80">{utcClock(clock.now).slice(0, 5)}<span class="max-sm:hidden">{utcClock(clock.now).slice(5)}</span></span><span class="sm:hidden">Z</span></span>{/if}
       </span>
       <span class="ml-auto flex shrink-0 items-center gap-1">
+        {#if c.mode && chipOn(node?.vocoder, c.slot)}<span class="grid size-9 shrink-0 place-items-center text-ok" role="img" aria-label="AMBE chip in use" title="An AMBE chip codes this call" data-testid="slot-chip"><UsbStick size={16} /></span>{/if}
         {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted {tone === 'tx' ? 'hover:bg-danger/10 hover:text-danger' : tone === 'rx' ? 'hover:bg-accent/10 hover:text-accent' : 'hover:bg-fg/10 hover:text-fg'}" data-testid="slot-settings" aria-label="{title} settings" title="{title} settings" onclick={() => openModeSettings(c.mode)}><SettingsIcon size={16} aria-hidden="true" /></button>{/if}
         {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
       </span>
@@ -321,9 +324,7 @@
           {#if noVoc && !hear && warnOpen}
             <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-sm shadow-lg" role="group" aria-label="Digital voice needs the vocoder" data-testid="slot-hear-novoc">
               <p>{pop.text}</p>
-              {#if pop.install}
-                <button type="button" class="btn btn-primary mt-2 min-h-11" disabled={vocoder.status?.job === 'running'} data-testid="slot-hear-install" onclick={installVoc}>{vocoder.status?.job === 'running' ? 'Installing…' : 'Install the vocoder'}</button>
-              {/if}
+              <div class="mt-2 flex flex-wrap items-center gap-2"><VocoderAction cls="btn btn-primary min-h-11" testid="slot-hear-install" onleave={() => (warnOpen = false)} /></div>
             </div>
           {/if}
         </span>

@@ -20,6 +20,24 @@ In the web app: **Settings, Radio, Channel**, Hat mode card, choose
 "mmdvm": { "hatMode": "ysf", "rxFreqHz": 441000000 }
 ```
 
+## DG-ID
+
+Some reflectors have several rooms, each a DG-ID from 1 to 99. A YSF target
+may name one with `#`: `12345#22`, `ysf.example.net:42000#22` or `Name#22`, in
+a favorite, a schedule or typed in the tune box. Without `#` there is none.
+
+- The node sends the DG-ID to the reflector when the link comes up and with
+  every poll, so it hears that room without transmitting, and puts it in the
+  FICH of what it sends.
+- A radio on the hat that sends its own DG-ID (1 to 99) has that one used in
+  place of the target's.
+- The hat always transmits to the radio with DG-ID 0.
+- A caller shown by the reflector as `22/N0CALL` appears as `N0CALL`.
+- From the radio with Wires-X, a favorite with a DG-ID whose reflector has a
+  number is listed under a stand-in room number from 80000 up (80000 plus the
+  last four digits of the reflector number, or the next free one). Its
+  description is the target, such as `12345#22`.
+
 ## What was built
 
 | Piece | Where |
@@ -159,9 +177,10 @@ with each other.
   MMDVMHost's table and was not checked by itself.
 - Any other radio than the DM-32UV, and any Yaesu radio.
 - The RX offset and deviation needed for a clean decode.
-- DG-ID: the FICH carries it; the driver passes frames whatever the DG-ID is and
-  writes DG-ID 0 on transmit. Radios set to a DG-ID other than 0 may not open
-  their squelch on our transmit.
+- DG-ID on a real reflector: it was built from the source of pYSFReflector3
+  and YSFGateway and has not been tried on a DG-ID reflector.
+- The hat writes DG-ID 0 on transmit, so radios set to another DG-ID may not
+  open their squelch.
 - Voice quality of DN through the node (frame boundaries, silence padding).
 
 ## On-air test plan
@@ -195,7 +214,7 @@ failure and record the log.
    confirm the next call passes.
 6. **FICH and DG-ID handling.** Set the handheld DG-ID to 0, then to 5, then to
    99. Record whether the node still receives each. Expected: all pass (the node
-   ignores DG-ID). Check the FICH fields in a debug log: FI, CS, FN and FT should
+   receives any DG-ID, and sends 1 to 99 on to the reflector). Check the FICH fields in a debug log: FI, CS, FN and FT should
    count 0 to 6 in a long call.
 7. **TX.** Into a dummy load, at the lowest RF power and with `txLevel` at 50,
    send a call from the reflector side. Watch the handheld: it must open

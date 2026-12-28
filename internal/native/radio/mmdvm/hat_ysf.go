@@ -193,7 +193,7 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 		}
 		// After nothing but headers the next one restarts the call, but it
 		// is the same transmission.
-		y.open(network.CallHeader{Src: src, Data: f.DT == air.DTDataFRMode}, y.stat.headers == y.stat.frames, o)
+		y.open(network.CallHeader{Src: src, DGID: f.DGID, Data: f.DT == air.DTDataFRMode}, y.stat.headers == y.stat.frames, o)
 		y.stat.src = src
 		y.count(data, f, ok, false)
 		y.wx.Frame(f, data) // the callsign
@@ -205,10 +205,10 @@ func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
 	}
 	switch isData := f.DT == air.DTDataFRMode; {
 	case !y.rxOn:
-		y.open(network.CallHeader{Data: isData}, false, o)
+		y.open(network.CallHeader{DGID: f.DGID, Data: isData}, false, o)
 	case y.rxData && !isData:
 		// Voice after all: a call like any other from here on.
-		y.open(network.CallHeader{Src: y.stat.src}, true, o)
+		y.open(network.CallHeader{Src: y.stat.src, DGID: f.DGID}, true, o)
 	}
 	y.rxDT, y.rxDTOK = f.DT, true
 	y.count(data, f, ok, true)

@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
 	"runtime"
 	"strings"
 	"time"
 
+	ambeconfig "github.com/w1jar/nodespot/internal/ambeserver/config"
 	"github.com/w1jar/nodespot/internal/backup"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	_ "github.com/w1jar/nodespot/internal/native/mode/all" // the mode specs name the secrets
@@ -131,6 +133,33 @@ func validSA818(b []byte) error {
 	return nil
 }
 
+func (o *Ops) ambeSettings() string { return orDefault(o.AmbeSettings, ambeconfig.DefaultPath) }
+
+// parseAmbe reads and checks settings of the AMBE server.
+func parseAmbe(b []byte) (s ambeconfig.Settings, err error) {
+	if err := json.Unmarshal(b, &s); err != nil {
+		return s, fmt.Errorf("the AMBE server settings are not valid: %w", err)
+	}
+	if err := s.Check(); err != nil {
+		return s, fmt.Errorf("the AMBE server settings are not valid: %w", err)
+	}
+	return s, nil
+}
+
+// ambeFromNode is the AMBE server's settings that a restore makes out of an
+// archive without them: those of its node.json (nodespot before 1.9 kept them
+// there), or the default.
+func ambeFromNode(parts []nodePart) ambeconfig.Settings {
+	for _, p := range parts {
+		if p.e.Path == backup.PathNodeConfig {
+			if s, err := ambeconfig.FromNode(p.data); err == nil {
+				return s
+			}
+		}
+	}
+	return ambeconfig.Default()
+}
+
 // ---------------------------------------------------------------- info
 
 // BackupInfo reports what this node has to back up.
@@ -207,6 +236,16 @@ func (o *Ops) BackupCreate(ctx context.Context, req *BackupRequest, w io.Writer)
 		hdr.Parts.SA818 = true
 	} else if !errors.Is(err, os.ErrNotExist) {
 		hdr.Skipped = append(hdr.Skipped, "sa818.json (unreadable)")
+	}
+	if a, fi, err := readRegular(o.ambeSettings(), maxNodeFile); err == nil {
+		s, err := parseAmbe(a)
+		if err != nil {
+			hdr.Skipped = append(hdr.Skipped, "AMBE server settings (not valid)")
+		} else if !reflect.DeepEqual(s, ambeFromNode(parts)) {
+			parts = append(parts, nodePart{o.entry(backup.PathAmbe, a, fi), a})
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		hdr.Skipped = append(hdr.Skipped, "AMBE server settings (unreadable)")
 	}
 	for _, p := range parts {
 		hdr.Entries = append(hdr.Entries, p.e)

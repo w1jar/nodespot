@@ -18,7 +18,7 @@
     <dt class="text-muted">nodespot</dt><dd class="font-mono">{about?.version || app.version || '…'}</dd>
     <dt class="text-muted">Platform</dt><dd class="break-words">{about ? platformText : '…'}</dd>
     <dt class="text-muted">OS</dt><dd class="break-words">{about ? about.platform.distro || 'n/a' : '…'}</dd>
-    <dt class="text-muted">Radio</dt><dd class="break-words">{app.node ? radioReportText(app.node.radio) : '…'}</dd>
+    {#if !app.node?.ambeOnly}<dt class="text-muted">Radio</dt><dd class="break-words">{app.node ? radioReportText(app.node.radio) : '…'}</dd>{/if}
   </dl>
   <div class="flex flex-wrap gap-2">
     <a class="btn" href={reportUrl} target="_blank" rel="noopener noreferrer">Report a bug</a>

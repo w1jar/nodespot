@@ -43,6 +43,13 @@
 # If the vocoder cannot be installed (unsupported system, no network, apt error)
 # the installer prints a warning and still finishes successfully; install it later
 # from the Modes page. Not combined with NODESPOT_TAKEOVER=undo.
+# Only an AMBE server: a computer without a radio can offer its AMBE encoders (USB
+# sticks, or software) to the nodespot nodes on the network. The first install asks
+# whether this is one; the node is then turned off. Settings in the web UI turns it
+# on again. NODESPOT_AMBE_ONLY=1 (or yes, true) does it without asking, also on a
+# later run; NODESPOT_AMBE_ONLY=0 (or no, false) does not ask. Without a terminal to
+# ask on it becomes a node.
+#   curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_AMBE_ONLY=1 sh
 # A hat on the pins of a Raspberry Pi (an MMDVM hat, a SHARI PiHat): the first
 # install on a Pi asks whether there is one (not when the serial port is set up for
 # a hat already) and then prepares the Pi for it, like
@@ -159,9 +166,22 @@ case "$HAT_VAL" in
 *) die "NODESPOT_HAT must be 1, yes or true, or 0, no or false (got '$HAT_VAL')" ;;
 esac
 [ "$TAKEOVER_UNDO" -eq 0 ] || [ "$HAT_WANT" != 1 ] || die "NODESPOT_TAKEOVER=undo cannot be combined with NODESPOT_HAT"
+
+# --- only an AMBE server (NODESPOT_AMBE_ONLY) -------------------------------------
+AMBE_VAL="${NODESPOT_AMBE_ONLY:-}"
+case "$AMBE_VAL" in
+'') AMBE_WANT=ask ;;
+1 | [Yy][Ee][Ss] | [Tt][Rr][Uu][Ee]) AMBE_WANT=1 ;;
+0 | [Nn][Oo] | [Ff][Aa][Ll][Ss][Ee]) AMBE_WANT=0 ;;
+*) die "NODESPOT_AMBE_ONLY must be 1, yes or true, or 0, no or false (got '$AMBE_VAL')" ;;
+esac
+[ "$TAKEOVER_UNDO" -eq 0 ] || [ "$AMBE_WANT" != 1 ] || die "NODESPOT_TAKEOVER=undo cannot be combined with NODESPOT_AMBE_ONLY"
+[ "$HAT_WANT" != 1 ] || [ "$AMBE_WANT" != 1 ] || die "NODESPOT_HAT is for a node; it cannot be combined with NODESPOT_AMBE_ONLY"
+[ "$HAT_WANT" != 1 ] || AMBE_WANT=0
 # Only the first install asks: later runs are upgrades.
-if [ "$HAT_WANT" = ask ] && dpkg-query -W -f '${Status}' nodespot 2>/dev/null | grep -q ' installed$'; then
-	HAT_WANT=0
+if dpkg-query -W -f '${Status}' nodespot 2>/dev/null | grep -q ' installed$'; then
+	[ "$HAT_WANT" != ask ] || HAT_WANT=0
+	[ "$AMBE_WANT" != ask ] || AMBE_WANT=0
 fi
 
 # --- architecture: 64-bit only (before anything is changed) -----------------
@@ -743,6 +763,33 @@ install_vocoder() {
 	esac
 }
 
+# ---8<--- ambe-only (exercised by the Go tests in internal/pkgscripts)
+# ambe_only: make this computer only an AMBE server, after asking unless
+# NODESPOT_AMBE_ONLY says it.
+AMBE_RESULT=
+ambe_only() {
+	[ "$AMBE_WANT" != 0 ] || return 0
+	helper="${NODESPOT_HELPER:-/usr/libexec/nodespot/nodespot-helper}"
+	[ -x "$helper" ] || return 0
+	if [ "$AMBE_WANT" = ask ]; then
+		tty="${NODESPOT_TTY:-/dev/tty}"
+		# in a subshell: a failed redirection of ":" ends the shell itself
+		(: <"$tty") 2>/dev/null || return 0
+		printf '\nWhat is this computer for?\n  1) a node: a radio or hotspot (or only the web UI and the networks)\n  2) only an AMBE server: vocoders for the nodes on your network, no radio\n[1] '
+		answer=
+		IFS= read -r answer <"$tty" || true
+		[ "$answer" = 2 ] || return 0
+	fi
+	say "making this computer an AMBE server"
+	if "$helper" ambe-only on; then
+		AMBE_RESULT="this computer is only that. Its vocoders are in the web UI."
+		HAT_WANT=0
+	else
+		AMBE_RESULT="not set up (warning: see the message above). Try again in the web UI."
+	fi
+}
+# --->8--- ambe-only
+
 # ---8<--- prepare-hat (exercised by the Go tests in internal/pkgscripts)
 # prepare_hat: prepare the Pi for a hat on its pins, after asking unless
 # NODESPOT_HAT says it. The helper does the work and knows the boards. It never
@@ -807,6 +854,7 @@ PORT_FAIL=0
 # Digital modes go first so the address stays the last thing on the screen.
 [ "$DV_WANT" -eq 0 ] || dv_note
 [ "$VOCODER_WANT" -eq 0 ] || install_vocoder
+ambe_only
 prepare_hat
 setup_admin
 if [ -n "$VOCODER_RESULT" ]; then
@@ -814,6 +862,9 @@ if [ -n "$VOCODER_RESULT" ]; then
 fi
 if [ -n "$DV_RESULT" ]; then
 	printf '\nDigital modes: %s\n' "$DV_RESULT"
+fi
+if [ -n "$AMBE_RESULT" ]; then
+	printf '\nAMBE server: %s\n' "$AMBE_RESULT"
 fi
 if [ -n "$HAT_RESULT" ]; then
 	printf '\nRadio hat: %s\n' "$HAT_RESULT"

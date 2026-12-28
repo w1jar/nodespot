@@ -13,6 +13,15 @@
   import RestoreFlow from './RestoreFlow.svelte';
   import DigitalIdFields from './DigitalIdFields.svelte';
   import Radio from '@lucide/svelte/icons/radio';
+  import Confirm from './Confirm.svelte';
+  import { navigate } from '../lib/router.svelte';
+  import { AMBE_ONLY_CONFIRM } from '../lib/ambetext';
+
+  let askAmbe = $state(false);
+  async function ambeOnly() {
+    busy = true;
+    try { await api.setAmbeOnly(true); await refreshNode(); navigate('/'); toast('This computer is now an AMBE server only'); } catch (e) { toastError(e); } finally { busy = false; }
+  }
 
   let st = $state<Station | null>(null), info = $state<RadioInfo | null>(null);
   let err = $state(''), busy = $state(false), loaded = $state(false);
@@ -56,6 +65,7 @@
     <Radio class="size-7 text-accent" aria-hidden="true" />
     <div><h1 class="text-xl font-semibold">Set up your station</h1><p class="text-sm text-muted">For a new station the callsign is required. You set up the modes later with Edit on the Dashboard. Everything here can be changed later in Settings.</p></div>
   </header>
+  <p class="text-right"><button type="button" class="text-sm text-accent underline disabled:opacity-50" disabled={busy || app.restoreHold} data-testid="setup-ambe-only" onclick={() => (askAmbe = true)}>This computer is only an AMBE server</button></p>
   <div class="grid grid-cols-2 gap-1 rounded-md border border-line bg-surface-2/40 p-1" role="tablist" aria-label="Setup choice">
     <button type="button" role="tab" aria-selected={tab === 'new'} disabled={app.restoreHold} class="btn {tab === 'new' ? 'btn-primary' : 'border-transparent bg-transparent'}" onclick={() => (tab = 'new')}>New station</button>
     <button type="button" role="tab" aria-selected={tab === 'restore'} class="btn {tab === 'restore' ? 'btn-primary' : 'border-transparent bg-transparent'}" onclick={() => { tab = 'restore'; restoreShown = true; }}>Restore from a backup</button>
@@ -104,3 +114,4 @@
   {/if}
   </div>
 </main>
+<Confirm bind:open={askAmbe} title={AMBE_ONLY_CONFIRM.title} message={AMBE_ONLY_CONFIRM.message} confirmLabel={AMBE_ONLY_CONFIRM.label} onconfirm={ambeOnly} />

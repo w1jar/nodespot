@@ -3,6 +3,27 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.0] - 2026-12-28
+
+### Added
+- AMBE server built in: other nodes can use this one's USB sticks and software vocoder
+- Vocoders page in Settings: software, a USB stick or an AMBE server
+- Use a computer without a radio only as an AMBE server
+- A vocoder for each DMR timeslot, also with sticks or an AMBE server
+- DVstick 33: all three channels
+- One-click vocoder install wherever one is missing
+- Green USB stick on a mode's card while an AMBE chip is in use
+- D-Star: talk from the browser without an AMBE stick
+- YSF: DG-ID
+
+### Changed
+- D-Star: clearer voices without an AMBE stick
+- P25 and YSF wide voice: more natural voices
+
+### Fixed
+- AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
+- Listen in the browser: fewer clicks, and the end of a call is no longer cut off
+
 ## [1.8.12] - 2026-12-27
 
 ### Added

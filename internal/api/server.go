@@ -46,6 +46,10 @@ type Deps struct {
 	// SysHost is the helper behind the System tab: hostname and time, logs
 	// and services, network status (nil: 503 system_unavailable).
 	SysHost SystemHost
+	// Ambe is this machine's AMBE server (nil: 503 ambe_unavailable), and
+	// AmbeOnlyFile the mark of a machine without a node ("": the real one).
+	Ambe         Ambe
+	AmbeOnlyFile string
 	// ImageSetup and the two directories of the first run belong to an install
 	// made from an SD card image (docs/IMAGE.md); FirstRunDir "" turns it off.
 	ImageSetup                  ImageSetup
@@ -124,12 +128,6 @@ type Server struct {
 
 	stop     chan struct{}
 	stopOnce sync.Once
-	// voc2 is the state of the second vocoder copy's worker (vocoder2.go).
-	voc2 struct {
-		sync.Mutex
-		want, busy bool
-		seen, on   bool // wantVocoder2 of the last status (seen: there was one)
-	}
 
 	// instance identifies this process (random, new at every start) so the UI
 	// can tell a restarted server from the old one.

@@ -97,6 +97,10 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == "vocoder-install" {
 		os.Exit(runVocoderInstall(os.Args[2:]))
 	}
+	// The installer (NODESPOT_AMBE_ONLY=1), or the owner by hand.
+	if len(os.Args) >= 2 && os.Args[1] == "ambe-only" {
+		os.Exit(runAmbeOnly(os.Args[2:]))
+	}
 	listen := flag.String("listen", "", "listen on this unix socket path instead of using systemd socket activation (testing)")
 	var allow uidList
 	flag.Var(&allow, "allow-uid", "additionally allow this uid (testing; repeatable)")
@@ -141,6 +145,26 @@ func runGuard() int {
 	}
 	if err := helper.NewOps().WebPortGuard(context.Background()); err != nil {
 		fmt.Fprintln(os.Stderr, "web-port-guard:", err)
+		return 1
+	}
+	return 0
+}
+
+// runAmbeOnly is `nodespot-helper ambe-only on|off`: make this machine only an
+// AMBE server, or a node again.
+func runAmbeOnly(args []string) int {
+	if len(args) != 1 || args[0] != "on" && args[0] != "off" {
+		fmt.Fprintln(os.Stderr, "usage: nodespot-helper ambe-only on|off")
+		return 2
+	}
+	if os.Geteuid() != 0 {
+		fmt.Fprintln(os.Stderr, "ambe-only must run as root")
+		return 1
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if err := helper.NewOps().AmbeOnly(ctx, args[0] == "on"); err != nil {
+		fmt.Fprintln(os.Stderr, "ambe-only:", err)
 		return 1
 	}
 	return 0

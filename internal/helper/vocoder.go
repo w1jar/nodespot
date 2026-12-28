@@ -27,6 +27,9 @@ import (
 // vocoder-install is idempotent: when the vocoder is installed and active it
 // does nothing, while its job runs it reports the job, and otherwise it
 // (re)starts the job, which repairs a half-done install.
+//
+// The package's own service (md380-emu.service) stays off: nodespot's AMBE
+// server, nodespot-ambe, runs a vocoder for each software encoder it has.
 
 // Operation names.
 const (
@@ -43,8 +46,10 @@ const (
 	DefaultVocoderKeyring    = legacy.KeyringPath
 	DefaultVocoderSourceList = legacy.SourcesPath
 
-	// DefaultVocoderDropin is the unit drop-in that keeps the vocoder, which
-	// binds every address, reachable from this machine only.
+	// DefaultVocoderDropin is the drop-in of the package's own service that
+	// keeps it, as it listens on every address, to this machine. The service
+	// is off, but nodespot before 1.9 starts it. The file also says that the
+	// service is nodespot's to turn off (also in packaging/scripts/postinst.sh).
 	DefaultVocoderDropin = "/etc/systemd/system/md380-emu.service.d/nodespot.conf"
 	vocoderDropinText    = "[Service]\nIPAddressDeny=any\nIPAddressAllow=localhost\n"
 
@@ -54,6 +59,7 @@ const (
 	vocoderMinYear    = 2026 // apt rejects a Release file from the future
 
 	vocoderUnit    = "md380-emu"
+	ambeUnit       = "nodespot-ambe"
 	vocoderPkg     = "md380-emu"
 	vocoderQemuPkg = "qemu-user-static"
 	// vocoderJobUnit is the transient unit of the install job.
@@ -75,7 +81,7 @@ type VocoderStatus struct {
 	Reason    string `json:"reason,omitempty"`
 	Arch      string `json:"arch,omitempty"`
 	Installed bool   `json:"installed"` // the vocoder package is installed
-	Active    bool   `json:"active"`    // md380-emu.service is active
+	Active    bool   `json:"active"`    // the AMBE server, which runs it, is active
 	// Job is "", running, failed or done (the install job).
 	Job    string `json:"job,omitempty"`
 	JobLog string `json:"jobLog,omitempty"`
@@ -140,7 +146,7 @@ func (o *Ops) VocoderStatus(ctx context.Context) (VocoderStatus, error) {
 		return st, fmt.Errorf("dpkg-query: %w", err)
 	}
 	st.Installed = strings.TrimSpace(out) == "installed"
-	if _, code, err := o.Run.Run(ctx, "systemctl", "is-active", "--quiet", vocoderUnit+".service"); err == nil && code == 0 {
+	if _, code, err := o.Run.Run(ctx, "systemctl", "is-active", "--quiet", ambeUnit+".service"); err == nil && code == 0 {
 		st.Active = true
 	}
 	st.Arch = o.arch(ctx)
@@ -178,20 +184,28 @@ func (o *Ops) jobStarted(ctx context.Context, unit string) string {
 
 // vocoderScript is the fixed script of the install unit. It sequences apt and
 // systemctl only; every step is safe to repeat.
-func vocoderScript(arch, dropin string) string {
+// off turns the package's own service off (see DefaultVocoderDropin).
+func vocoderScript(arch, dropin string, off bool) string {
 	apt := "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Use-Pty=0"
-	return strings.Join([]string{
+	lines := []string{
 		"set -e",
 		"rm -f " + legacy.AptListsGlob,
 		"apt-get update -q -o DPkg::Lock::Timeout=600 --allow-releaseinfo-change",
 		"apt-get install -y -q -o DPkg::Lock::Timeout=600 --no-install-recommends " + apt + " " + strings.Join(vocoderPackages(arch), " "),
-		"mkdir -p " + shQuote(filepath.Dir(dropin)),
-		"printf '%s' " + shQuote(vocoderDropinText) + " > " + shQuote(dropin),
-		"systemctl daemon-reload",
-		"systemctl enable --now " + vocoderUnit + ".service",
-		"systemctl is-active --quiet " + vocoderUnit + ".service || { echo 'the vocoder did not start'; exit 1; }",
+	}
+	if off {
+		lines = append(lines,
+			"mkdir -p "+shQuote(filepath.Dir(dropin)),
+			"printf '%s' "+shQuote(vocoderDropinText)+" > "+shQuote(dropin),
+			"systemctl daemon-reload",
+			"systemctl disable --now "+vocoderUnit+".service",
+		)
+	}
+	return strings.Join(append(lines,
+		"systemctl start "+ambeUnit+".service",
+		"systemctl is-active --quiet "+ambeUnit+".service || { echo 'the AMBE server does not run'; exit 1; }",
 		"echo 'vocoder installed'",
-	}, "\n")
+	), "\n")
 }
 
 func vocoderArgv(script string) []string {
@@ -278,7 +292,13 @@ func (o *Ops) VocoderInstall(ctx context.Context) (VocoderStatus, error) {
 	if err := writeAtomic(o.vocoderSourceList(), []byte(vocoderSourceLine(o.vocoderKeyring()))); err != nil {
 		return VocoderStatus{}, fmt.Errorf("cannot write the apt source: %w", err)
 	}
-	out, code, err := o.Run.Run(ctx, vocoderArgv(vocoderScript(st.Arch, o.vocoderDropin()))...)
+	// A service that was there before is somebody else's, unless it has our
+	// drop-in.
+	off := !st.Installed
+	if _, err := os.Stat(o.vocoderDropin()); err == nil {
+		off = true
+	}
+	out, code, err := o.Run.Run(ctx, vocoderArgv(vocoderScript(st.Arch, o.vocoderDropin(), off))...)
 	o.resetJobUnit(vocoderJobUnit)
 	if err != nil {
 		return VocoderStatus{}, fmt.Errorf("systemd-run: %w", err)

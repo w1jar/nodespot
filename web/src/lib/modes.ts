@@ -276,14 +276,14 @@ export function dirty(m: ModeInfo, draft: Record<string, string>): boolean {
 }
 
 /**
- * True when the mode needs the AMBE vocoder and it is not installed and running. v is null until GET /api/vocoder answered.
+ * True when the mode needs a vocoder and the node has none (nv.none), or the software one is not installed and running. v is null until GET /api/vocoder answered.
  * Never when a chip is configured or the owner chose noVocoder (nv is app.node.vocoder).
  * With the MMDVM hat, matching voice frames pass as they are: only the modes the radio reaches through the vocoder (hatVocoder) need it.
  */
-export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?: string, nv?: { kind?: string; noVocoder?: boolean }): boolean {
+export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?: string, nv?: { kind?: string; noVocoder?: boolean; none?: boolean }): boolean {
   if (nv?.kind || nv?.noVocoder) return false; // an AMBE chip is configured (its trouble is shown elsewhere), or the owner declined a vocoder
   if (isMMDVM(preset) && !m?.hatVocoder) return false;
-  return !!m?.needsAmbe && !!v && !(v.installed && v.active);
+  return !!m?.needsAmbe && (!!nv?.none || (!!v && !(v.installed && v.active)));
 }
 
 /** The running modes (one, or one per timeslot in Split) that have no voice because the AMBE vocoder is not running (needsVocoder). */
@@ -298,10 +298,17 @@ export const setUpVoiceless = (node: Pick<NodeJSON, 'vocoder'> & { radio: { pres
   modes.filter((m) => m.configured && needsVocoder(m, v, node.radio.preset, node.vocoder));
 
 /** What the Dashboard says about voicelessModes. On an MMDVM hat the vocoder only carries the voice between the radio and the mode. */
-export function noVoiceText(l: ModeInfo[], v: Vocoder | null, preset?: string): string {
+export function noVoiceText(l: ModeInfo[], v: Vocoder | null, preset?: string, none = false): string {
   const who = l.map((m) => modeTitle(m.name, l)).join(' and ');
-  const why = v?.installed ? 'is not running' : 'is not installed';
-  return `${isMMDVM(preset) ? `No voice between your radio and ${who}` : `No voice on ${who}`}: the AMBE vocoder ${why}.${v && !v.supported && v.reason ? ` ${v.reason}` : ''}`;
+  const why = none ? 'this node has no vocoder' : `the AMBE vocoder is not ${v?.installed ? 'running' : 'installed'}`;
+  return `${isMMDVM(preset) ? `No voice between your radio and ${who}` : `No voice on ${who}`}: ${why}.${v && !v.supported && v.reason ? ` ${v.reason}` : ''}`;
+}
+
+/** The button that gives the node its vocoder (setUpVocoder), or "" when there is nothing it can do: another AMBE server or a stick is chosen. */
+export function vocoderAction(v: Vocoder | null, nv?: { kind?: string; none?: boolean }): string {
+  if (nv?.kind || v?.supported === false) return '';
+  if (!v || !v.installed) return nv?.none ? 'Set up' : 'Install';
+  return nv?.none ? 'Set up' : v.active ? '' : 'Start';
 }
 
 /** The mode the MMDVM hat runs: "dmr" (also when unset), "dstar", "ysf", "nxdn" or "p25". */
@@ -446,9 +453,21 @@ export function reflectorPick(mode: string, value: string, module: string): { re
   return mode === 'm17' ? m17Pick(value, module) : mode === 'dstar' ? dstarPick(value, module) : null;
 }
 
-/** The target to connect to from what is typed: M17 and D-Star add the module, the others use the text as it is. */
-export function targetValue(mode: string, text: string, module = 'A'): string {
-  return mode === 'm17' ? m17Tune(text, module) : mode === 'dstar' ? dstarTune(text, module) : text.trim();
+/** The YSF target from the picked or typed reflector and the DG-ID, its room on a reflector that has several: "12345#22". A text that already ends in a DG-ID is taken as it is; no DG-ID (or one that is not 1 to 99) adds none. */
+export function ysfTune(text: string, dgid: string | number | null | undefined): string {
+  const t = text.trim(), n = Number(dgid ?? '');
+  return t && !/#\d{1,2}$/.test(t) && Number.isInteger(n) && n >= 1 && n <= 99 ? `${t}#${n}` : t;
+}
+
+/** A YSF target as its reflector and its DG-ID (null: none), the reverse of ysfTune. */
+export function ysfSplit(target: string): { text: string; dgid: number | null } {
+  const m = /^(.+)#(\d{1,2})$/.exec(target.trim()), n = Number(m?.[2] ?? 0);
+  return m && n >= 1 ? { text: m[1], dgid: n } : { text: target.trim(), dgid: null };
+}
+
+/** The target to connect to from what is typed: M17 and D-Star add the module, YSF the DG-ID, the others use the text as it is. */
+export function targetValue(mode: string, text: string, module = 'A', dgid?: string | number | null): string {
+  return mode === 'm17' ? m17Tune(text, module) : mode === 'dstar' ? dstarTune(text, module) : mode === 'ysf' ? ysfTune(text, dgid) : text.trim();
 }
 
 /** The placeholder of the target input. */

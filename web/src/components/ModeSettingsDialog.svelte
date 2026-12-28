@@ -9,7 +9,7 @@
   import { settingsModeParam } from '../lib/dashboard';
   import { firstRun, modeSettings, openModeSettings } from '../lib/modesettings.svelte';
   import { bmKey } from '../lib/bmkey.svelte';
-  import { setVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
+  import { trackVocoder, vocoder } from '../lib/vocoder.svelte';
   import { chipSwitch } from '../lib/slotactions.svelte';
   import Dialog from './Dialog.svelte';
   import ModeSettings from './ModeSettings.svelte';
@@ -53,13 +53,13 @@
     <div class="space-y-3" data-testid="settings-section" data-mode={sel}>
       <div class="flex flex-wrap items-center gap-1.5 empty:hidden">
         {#if info.experimental}<span class="badge" data-testid="experimental-badge">Experimental</span>{/if}
-        {#if !info.configured}<span class="badge text-muted">Set up</span>{:else if rfNotPassedText(info, preset, hat)}<span class="badge text-muted" data-testid="rf-badge">{rfNotPassedText(info, preset, hat)}</span>{:else if vocNeeded}<span class="badge border-warn text-warn">{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</span>{/if}
+        {#if !info.configured}<span class="badge text-muted">Set up</span>{:else if rfNotPassedText(info, preset, hat)}<span class="badge text-muted" data-testid="rf-badge">{rfNotPassedText(info, preset, hat)}</span>{:else if vocNeeded}<a class="badge border-warn text-warn" href="#/settings/vocoders" onclick={() => (modeSettings.open = false)}>{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</a>{/if}
       </div>
-      <VocoderBanner />
+      <VocoderBanner onleave={() => (modeSettings.open = false)} />
       {#if sel === 'echotest'}
         <EchoCodec id="echo-codec-settings" />
       {:else}
-        {#key sel}<ModeSettings {info} vocoder={voc} {preset} onvocoder={setVocoder} onclose={() => (modeSettings.open = false)} />{/key}
+        {#key sel}<ModeSettings {info} vocoder={voc} {preset} onclose={() => (modeSettings.open = false)} />{/key}
       {/if}
     </div>
   {:else}

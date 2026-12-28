@@ -115,12 +115,14 @@ export const TARGET_S = 0.25;
 export const MAX_S = 0.6;
 export const FADE_S = 0.005;
 
-/** The pull side of Listen: audio goes in at 8 kHz, and pull() fills the sound card's blocks at `rate`. It starts once TARGET_S is buffered; an underrun (or an overrun past MAX_S, which is trimmed back to the target) fades out over FADE_S, plays silence, and fades back in when it starts again: the output never steps. */
+/** The pull side of Listen: audio goes in at 8 kHz, and pull() fills the sound card's blocks at `rate`, of any size. It starts once TARGET_S is buffered, or with less when nothing more has come for TARGET_S (the last words of a call, or a call shorter than that: they must not wait and be joined to the next call). It fades in over FADE_S, and out over the last FADE_S of what is buffered, so it is silent when the buffer runs dry (an underrun). Past MAX_S (a trim) the audio is cut back to the target, and what was playing fades out under what follows. The output never steps. */
 export class Player {
   private ring: Ring;
   private rs: Resampler;
   private started = false;
   private gain = 0;
+  private idle = 0; // the samples pulled since the last push
+  private tail = new Float32Array(0); // the fading rest of what a flush or a trim cut off
   private fade: number;
   private target: number;
   private max: number;
@@ -145,34 +147,43 @@ export class Player {
     this.underruns = this.trims = this.playedSamples = 0;
     return c;
   }
-  /** Drop everything buffered and start over: playback waits for the target again (gain is 0 while not started, so no click). */
-  flush(): void { this.ring.discard(this.ring.length); this.rs = new Resampler(this.rate); this.started = false; }
-  push(pcm: Float32Array): void { this.ring.write(this.rs.process(pcm)); }
+  /** Drop everything buffered and start over: what was playing fades out, and playback waits for the target again. */
+  flush(): void { this.cut(0); this.rs = new Resampler(this.rate); this.started = false; }
+  push(pcm: Float32Array): void { this.idle = 0; this.ring.write(this.rs.process(pcm)); }
+  /** Cuts the buffer down to its newest `keep` samples. What was about to play goes to the tail, which fades out on top of whatever comes next. */
+  private cut(keep: number): void {
+    const t = new Float32Array(this.fade), step = 1 / this.fade;
+    this.ring.read(t, Math.min(t.length, this.ring.length));
+    for (let i = 0; i < t.length; i++) { this.gain = Math.max(0, this.gain - step); t[i] = t[i] * this.gain + (this.tail[i] ?? 0); }
+    this.tail = t;
+    this.gain = 0;
+    this.ring.discard(this.ring.length - keep);
+  }
   pull(out: Float32Array): void {
     const n = out.length;
+    out.fill(0);
     if (!this.started) {
-      if (this.ring.length < this.target) { out.fill(0); this.gain = 0; this.played.length = 0; return; }
-      this.started = true;
+      this.idle += n;
+      this.started = this.ring.length >= this.target || (this.ring.length > 0 && this.idle > this.target);
     }
-    const over = this.ring.length > this.max;
-    const ok = !over && this.ring.length >= n + this.fade;
-    const take = Math.min(n, this.ring.length);
-    this.ring.read(out, take);
-    this.playedSamples += take;
-    out.fill(0, take);
-    const step = 1 / this.fade;
-    for (let i = 0; i < n; i++) {
-      this.gain = ok ? Math.min(1, this.gain + step) : Math.max(0, this.gain - step);
-      out[i] *= this.gain;
+    if (!this.started && !this.tail.length) { this.played.length = 0; return; }
+    if (this.started) {
+      if (this.ring.length > this.max) { this.cut(this.target); this.trims++; }
+      const have = this.ring.length, take = Math.min(n, have), step = 1 / this.fade;
+      this.ring.read(out, take);
+      this.playedSamples += take;
+      for (let i = 0; i < take; i++) {
+        this.gain = Math.min(1, this.gain + step, (have - 1 - i) * step);
+        out[i] *= this.gain;
+      }
+      if (take === have) { this.started = false; this.gain = 0; this.underruns++; }
     }
+    const t = Math.min(n, this.tail.length);
+    for (let i = 0; i < t; i++) out[i] += this.tail[i];
+    this.tail = this.tail.slice(t);
     const k = Math.max(1, Math.round(0.02 * this.rate));
     for (let i = 0; i < n; i += k) this.played.push(level(out.subarray(i, Math.min(n, i + k))));
     if (this.played.length > PLAYED_KEEP) this.played.splice(0, this.played.length - PLAYED_KEEP);
-    if (!ok) {
-      this.started = false;
-      if (over) this.trims++; else this.underruns++;
-      if (over) this.ring.discard(this.ring.length - this.target);
-    }
   }
 }
 
@@ -239,13 +250,9 @@ export function hearText(f: { noVoc: boolean; hear: boolean }): string {
 /** Digital voice cannot be played without the software vocoder (listenNoVocoder); the Listen button stays and says so. */
 export const NOVOC_TEXT = "Digital voice can't be played without the vocoder";
 
-/**
- * The popover of the Listen button when the vocoder is missing or not answering: what it says and whether it offers the install.
- * With an AMBE chip (USB stick or AMBEserver) the chip is what does not answer, so there is nothing to install; with noVocoder the
- * owner declined one, so no Install button either. `supported` is the install's own flag (false: this system cannot install it).
- */
-export function novocPopover(v: { kind?: string; noVocoder?: boolean } | undefined, supported = true): { text: string; install: boolean } {
-  if (v?.kind) return { text: 'The AMBE vocoder (USB stick or AMBEserver) is not answering, so digital voice cannot be played.', install: false };
-  if (v?.noVocoder) return { text: 'Listen needs a vocoder to play digital voice. You chose not to install one.', install: false };
-  return { text: NOVOC_TEXT, install: supported };
+/** What the popover of the Listen button says when the vocoder is missing or not answering; what to do about it is VocoderAction's. */
+export function novocPopover(v: { kind?: string; noVocoder?: boolean } | undefined): { text: string } {
+  if (v?.kind) return { text: 'The vocoder (a stick or an AMBE server) is not answering, so digital voice cannot be played.' };
+  if (v?.noVocoder) return { text: 'Listen needs a vocoder to play digital voice. This node is set to do without one.' };
+  return { text: NOVOC_TEXT };
 }

@@ -75,12 +75,36 @@ func ParseUnlinkTG(v string) (uint32, error) {
 	return uint32(n), nil
 }
 
+// SplitDGID splits a YSF target into the reflector and the DG-ID, the room on
+// a reflector that has several: "12345#22" is reflector 12345, DG-ID 22. The
+// DG-ID is 1 to 99, and 0 when the target has none.
+func SplitDGID(id string) (reflector string, dgid int) {
+	id = strings.TrimSpace(id)
+	i := strings.LastIndexByte(id, '#')
+	if i < 1 || len(id)-i-1 > 2 {
+		return id, 0
+	}
+	n, err := strconv.ParseUint(id[i+1:], 10, 8)
+	if err != nil {
+		return id, 0
+	}
+	return strings.TrimSpace(id[:i]), int(n)
+}
+
+// JoinDGID is the target of a YSF reflector with a DG-ID (see SplitDGID).
+func JoinDGID(reflector string, dgid int) string {
+	if dgid < 1 {
+		return reflector
+	}
+	return reflector + "#" + strconv.Itoa(dgid)
+}
+
 // TargetTG is the talkgroup a DMR radio hears the target id of mode name on:
 // the number a group call dials to link it (see DialTarget). ok is false when
 // the target has no such number (it is not numeric, or its number does not
 // fit in 24 bits).
 //
-//	YSF, NXDN, P25, ASL, EchoLink  the number id as it is
+//	YSF, NXDN, P25, ASL, EchoLink  the number id as it is (YSF: without the DG-ID)
 //	M17                            "M17-123 B" is 12302; a reflector with
 //	                               letters is its keypad digits ("M17-XOR C"
 //	                               is 96703, see KeypadCode)
@@ -105,6 +129,9 @@ func TargetTG(name, id string) (tg uint32, ok bool) {
 	}
 	if DialDigits(name) == 0 {
 		return 0, false
+	}
+	if name == YSF {
+		id, _ = SplitDGID(id)
 	}
 	n, err := strconv.ParseUint(id, 10, 32)
 	if err != nil || n == 0 || n > DialTGMax {

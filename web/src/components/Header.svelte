@@ -22,7 +22,8 @@
 
   // The map is a display of its own: it opens in a new tab, and this one stays as it is.
   const tab = (path: string) => (path === '/map' ? { target: '_blank', rel: 'noopener' } : {});
-  const nav = $derived([['/', 'Dashboard'], ['/map', 'Map'], ['/schedules', 'Schedules'], ['/qso', 'QSO log'], ['/settings', 'Settings']] as [string, string][]);
+  const ambeOnly = $derived(!!app.node?.ambeOnly);
+  const nav = $derived((ambeOnly ? [['/', 'AMBE server'], ['/settings', 'Settings']] : [['/', 'Dashboard'], ['/map', 'Map'], ['/schedules', 'Schedules'], ['/qso', 'QSO log'], ['/settings', 'Settings']]) as [string, string][]);
   // Counts only (SSE "updates"); security updates or a reboot use the warn color.
   const updCount = $derived((app.updates.nodespot || (app.system?.updateAvailable ?? false) ? 1 : 0) + app.updates.os);
   const updWarn = $derived(app.updates.security > 0 || app.updates.reboot);
@@ -57,7 +58,7 @@
   }
   const connLabel = $derived({ live: 'Live', connecting: 'Connecting…', reconnecting: 'Reconnecting…', offline: 'Offline' }[app.conn]);
   const autoLabel = $derived(`Auto Listen: ${auto.on ? 'on' : 'off'}. Keeps listening while you change reflector or mode.`);
-  const armShown = $derived(app.pttOn); // PTT stays the Settings > Sound switch's call; always shown then, so the header does not shift
+  const armShown = $derived(app.pttOn && !app.node?.ambeOnly); // PTT stays the Settings > Sound switch's call; always shown then, so the header does not shift
   const armOff = $derived(!auto.on); // disabled until Auto Listen is on
   const armLabel = $derived(armOff ? 'Enable PTT: turn on Auto Listen first.' : `Enable PTT: ${auto.ptt ? 'on' : 'off'}. Lets the push-to-talk buttons work while Auto Listen follows the tiles.`);
 </script>
@@ -90,9 +91,11 @@
       <span class="badge {app.conn === 'live' ? 'text-ok' : 'text-warn'}" role="status" aria-label="Connection: {connLabel}">
         {#if app.conn === 'live'}<Wifi size={13} />{:else}<WifiOff size={13} />{/if}{connLabel}
       </span>
+      {#if !ambeOnly}
       <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.on ? 'btn-primary' : ''}" onclick={(e) => { setAuto(!auto.on); releaseAfterPointer(e); }} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
         <Headphones size={16} />
       </button>
+      {/if}
       {#if armShown}
         <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt && !armOff ? 'btn-bad' : ''}" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Enable PTT" title={armLabel} data-testid="header-arm">
           <Mic size={16} />
@@ -138,10 +141,12 @@
           </div>
         </nav>
         <div class="mt-2 border-t border-line pt-2 sm:ml-auto sm:max-w-xs">
+          {#if !ambeOnly}
           <button class={item(false)} onclick={(e) => { setAuto(!auto.on); releaseAfterPointer(e); }} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="menu-auto">
             <span class="flex items-center gap-2"><Headphones size={16} />Auto Listen</span>
             <span class="text-xs {auto.on ? 'rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.on ? 'On' : 'Off'}</span>
           </button>
+          {/if}
           {#if armShown}
             <button class="{item(false)} disabled:cursor-not-allowed disabled:opacity-45" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Enable PTT" title={armLabel} data-testid="menu-arm">
               <span class="flex items-center gap-2"><Mic size={16} />Enable PTT</span>
@@ -159,5 +164,5 @@
     </div>
   {/if}
   </div>
-  {#if app.user}<NowCalling />{/if}
+  {#if app.user && !ambeOnly}<NowCalling />{/if}
 </header>

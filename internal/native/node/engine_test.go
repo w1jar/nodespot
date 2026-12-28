@@ -835,6 +835,101 @@ func TestPlayoutPrebuffer(t *testing.T) {
 	}
 }
 
+// Speech from an AMBE server on another computer waits for a longer
+// prebuffer, a codec built into the node does not.
+func TestPlayoutPrebufferRemote(t *testing.T) {
+	cfg := quietConfig()
+	cfg.Station.Advanced.Vocoder, cfg.Station.Advanced.AMBEServer = VocoderServer, "192.0.2.10"
+	for name, want := range map[string]int{mode.BM: 9, mode.P25: 4} { // the step that plays one frame that waited for more
+		g := newRig(t, cfg)
+		g.sel(name, &mode.Target{ID: "91"})
+		g.fake(name).Key("N1CALL", frame(1000))
+		n := 1
+		for g.step(1); countLoud(g.r.Played()) == 0 && n < 20; g.step(1) {
+			n++
+		}
+		if n != want {
+			t.Errorf("%s: played after %d steps, want %d", name, n, want)
+		}
+	}
+}
+
+// A frame that comes late in a digital call leaves no hole on the air: the
+// sound goes on, and is silent after a while. An analog call is left as it is.
+func TestLateFrameIsFilled(t *testing.T) {
+	for name, want := range map[string]int{mode.BM: 3, mode.AllStar: 0} {
+		g := newRig(t, quietConfig())
+		tg := "91"
+		if name == mode.AllStar {
+			tg = "2000"
+		}
+		g.sel(name, &mode.Target{ID: tg})
+		f := g.fake(name)
+		f.Key("N1CALL", frame(1000), frame(1000))
+		g.step(2)
+		before := countLoud(g.r.Played())
+		g.step(1)
+		if name == mode.BM {
+			if p := g.r.Played(); p[len(p)-1][0] < 900 {
+				t.Errorf("%s: the sound steps to %d", name, p[len(p)-1][0])
+			}
+		}
+		g.step(9)
+		if n := countLoud(g.r.Played()) - before; n != want {
+			t.Errorf("%s: %d frames filled, want %d", name, n, want)
+		}
+		f.Deliver(frame(1000))
+		g.step(1)
+		if p := g.r.Played(); p[len(p)-1][159] != 1000 {
+			t.Errorf("%s: the late frame is not played", name)
+		}
+		f.Unkey()
+	}
+}
+
+// What fills in for a late frame is for the radio only: the browser's Listen
+// gets the caller's frames as they came, however late.
+func TestLateFramesReachListenAsTheyCame(t *testing.T) {
+	for _, late := range []int{0, 20, 40, 60, 100} {
+		g := newRig(t, quietConfig())
+		g.sel(mode.YSF, &mode.Target{ID: "1"})
+		f := g.fake(mode.YSF)
+		l, _ := g.e.Listen().Add()
+		f.Key("N1CALL")
+		// Packets of 5 frames, 100 ms apart, the tenth late; decoding takes
+		// 6 ms a frame.
+		var at []int
+		free := 0
+		for p := range 20 {
+			arr := 100 + p*100
+			if p == 10 {
+				arr += late
+			}
+			for range 5 {
+				free = max(free, arr) + 6
+				at = append(at, free)
+			}
+		}
+		k, n := 0, 0
+		for ms := 20; ms < 2600; ms += 20 {
+			for k < len(at) && at[k] <= ms {
+				f.Deliver(sineFrame(200, 8000, k))
+				k++
+			}
+			g.step(1)
+			for len(l.C) > 0 {
+				if (<-l.C).PCM != sineFrame(200, 8000, n) {
+					t.Fatalf("%d ms late: frame %d is not the caller's", late, n)
+				}
+				n++
+			}
+		}
+		if n != len(at) {
+			t.Errorf("%d ms late: Listen got %d of %d frames", late, n, len(at))
+		}
+	}
+}
+
 func TestRadioWiringChangeAsksForRestart(t *testing.T) {
 	tests := []struct {
 		name string
@@ -925,7 +1020,8 @@ func TestKeyUpDelay(t *testing.T) {
 			got = append(got, f[0])
 		}
 	}
-	if len(got) != 20 || got[0] != 1000 || got[19] != 1019 {
+	// The call has no end mark after its last frame, so the sound fades out.
+	if len(got) != 23 || got[0] != 1000 || got[19] != 1019 || got[22] >= got[21] || got[21] >= got[20] {
 		t.Fatalf("played %v", got)
 	}
 	// A transmission that starts while the transmitter is still keyed

@@ -6,8 +6,9 @@
   import { app, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import { ECHO_CODECS, echoCodec, echoCodecValues, needsVocoder, parrotPassthrough } from '../lib/modes';
-  import { openModeSettings } from '../lib/modesettings.svelte';
+  import { modeSettings } from '../lib/modesettings.svelte';
   import { vocoder } from '../lib/vocoder.svelte';
+  import VocoderAction from './VocoderAction.svelte';
 
   let { id = 'echo-codec' }: { id?: string } = $props();
   const info = $derived(app.modes.find((m) => m.name === 'echotest'));
@@ -38,7 +39,8 @@
       </select>
     </div>
     {#if ambeNote}
-      <p class="text-xs text-warn" role="status" data-testid="echo-ambe-note">This codec needs the software AMBE vocoder. Until it is installed the playback is not coded. Install it in the <button type="button" class="underline hover:no-underline" onclick={() => openModeSettings('dmr')}>DMR+ settings</button>.</p>
+      <p class="text-xs text-warn" role="status" data-testid="echo-ambe-note">This codec needs a vocoder. Until there is one, the playback is not coded.</p>
+      <div class="flex flex-wrap items-center gap-2"><VocoderAction onleave={() => (modeSettings.open = false)} /></div>
     {/if}
   </div>
 {/if}

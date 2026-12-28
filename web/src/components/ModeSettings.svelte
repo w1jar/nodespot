@@ -1,16 +1,17 @@
 <script lang="ts">
-  // The settings of one mode, in the mode settings popup: not-ready message, the AMBE vocoder notice with its Install button,
+  // The settings of one mode, in the mode settings popup: not-ready message, the notice that it needs a vocoder,
   // the fields as the server lists them (empty ones show the station value as placeholder), Save and Clear settings.
   import { tick } from 'svelte';
   import { api } from '../lib/api';
   import { app, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { draftOf, missingField, savePayload, dirty, modeTitle, notReadyText, needsVocoder, radioWarning, vocoderBusy, type StationValues } from '../lib/modes';
+  import { draftOf, missingField, savePayload, dirty, modeTitle, notReadyText, needsVocoder, radioWarning, type StationValues } from '../lib/modes';
   import type { ModeInfo, Vocoder } from '../lib/types';
+  import VocoderAction from './VocoderAction.svelte';
   import ModeFields from './ModeFields.svelte';
   import Confirm from './Confirm.svelte';
 
-  let { info, vocoder = null, preset, onvocoder, onclose }: { info: ModeInfo; vocoder?: Vocoder | null; preset?: string; onvocoder?: (v: Vocoder) => void; /** The popup: Save reads Close, and closes it, while nothing is changed. */ onclose?: () => void } = $props();
+  let { info, vocoder = null, preset, onclose }: { info: ModeInfo; vocoder?: Vocoder | null; preset?: string; /** The popup: Save reads Close, and closes it, while nothing is changed. */ onclose?: () => void } = $props();
   const mode = $derived(info.name);
   let draft = $state<Record<string, string>>({});
   let ids = $state<StationValues | undefined>(undefined);
@@ -85,14 +86,7 @@
     } catch (e) { toastError(e); } finally { busy = false; }
   }
 
-  // The software AMBE vocoder (AMBE modes): installing is a helper job, the page above polls until it ends.
-  let vocBusy = $state(false);
   const vocNeeded = $derived(needsVocoder(info, vocoder, preset, app.node?.vocoder));
-  async function installVocoder() {
-    if (vocBusy) return;
-    vocBusy = true;
-    try { const v = await api.installVocoder(); onvocoder?.(v); if (v.job === 'running') toast('Installing the AMBE vocoder…'); } catch (e) { toastError(e); } finally { vocBusy = false; }
-  }
 </script>
 
 <div class="space-y-3" data-testid="mode-settings" bind:this={root}>
@@ -108,10 +102,8 @@
   {#if radioWarning(info)}<p class="text-sm text-warn" role="status" data-testid="radio-warning">{radioWarning(info)}</p>{/if}
   {#if vocNeeded}
     <div class="flex flex-wrap items-center gap-2 rounded border border-warn/60 bg-warn/5 px-3 py-2 text-sm" role="status" data-testid="vocoder-notice">
-      <span class="min-w-0 flex-1">Needs the software AMBE vocoder{#if vocoder && !vocoder.supported && vocoder.reason}. {vocoder.reason}{/if}</span>
-      {#if vocoder?.supported !== false}
-        <button type="button" class="btn btn-primary btn-sm" disabled={vocBusy || vocoderBusy(vocoder)} onclick={installVocoder}>{vocBusy || vocoderBusy(vocoder) ? 'Installing…' : 'Install'}</button>
-      {/if}
+      <span class="min-w-0 flex-1">Needs a vocoder{#if vocoder && !vocoder.supported && vocoder.reason}. {vocoder.reason}{/if}</span>
+      <VocoderAction onleave={onclose} />
     </div>
   {/if}
   {#if !(info.fields ?? []).length}

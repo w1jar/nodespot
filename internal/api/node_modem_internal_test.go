@@ -83,3 +83,46 @@ func TestModemEventRefreshesStatus(t *testing.T) {
 }
 
 func (n *modemNode) LastHeard(context.Context, int) ([]mode.Heard, error) { return nil, nil }
+
+// vocoderNode is a Node whose AMBE server is not reached at the
+// subscription's first snapshot.
+type vocoderNode struct{ modemNode }
+
+func (n *vocoderNode) status() node.Status {
+	var st node.Status
+	st.Vocoder.Down = !n.ready.Load()
+	return st
+}
+
+func (n *vocoderNode) Status(context.Context) (node.Status, error) { return n.status(), nil }
+
+func (n *vocoderNode) Subscribe(context.Context) (node.Status, <-chan node.Event, error) {
+	return n.status(), n.events, nil
+}
+
+// A vocoder that comes back while the node is idle must not stay "Not
+// answering" in the web until something else happens.
+func TestVocoderEventRefreshesStatus(t *testing.T) {
+	db, err := store.Open(t.TempDir() + "/t.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	n := &vocoderNode{modemNode{events: make(chan node.Event, 4)}}
+	s := New(Deps{Store: db, Node: n, Logger: log.New(io.Discard, "", 0)})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go s.watchNode(ctx)
+	wait := func(what string, ok func(NodeJSON) bool) {
+		t.Helper()
+		for end := time.Now().Add(3 * time.Second); !ok(s.nodeJSON()); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("not %s: %+v", what, s.nodeJSON().Vocoder)
+			}
+		}
+	}
+	wait("down", func(j NodeJSON) bool { return j.Running && j.Vocoder.Down })
+	n.ready.Store(true)
+	n.events <- node.Event{Kind: node.EventVocoder}
+	wait("up", func(j NodeJSON) bool { return !j.Vocoder.Down })
+}

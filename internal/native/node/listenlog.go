@@ -16,7 +16,7 @@ import "time"
 //	    one line when a call that was listened to ends. from is the talker;
 //	    heard the frames decoded, unheard those of them decoded while nobody
 //	    listened (not given to the pacer), lost the network frames the meter
-//	    had no room for (a frame of silence keeps their place). The rest is the
+//	    had no room for (a filled or silent frame keeps their place). The rest is the
 //	    slot's pacer since the last call line of the slot: pushed the frames
 //	    handed to it, released those given to the listeners, dropped those
 //	    discarded in step with the radio side (the leveler's, the

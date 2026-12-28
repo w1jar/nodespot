@@ -401,6 +401,37 @@ func TestHatListenLogsTimeouts(t *testing.T) {
 	}
 }
 
+// oftenLateAMBE does not answer one frame in ten in time.
+type oftenLateAMBE struct {
+	toneAMBE
+	n atomic.Int32
+}
+
+func (v *oftenLateAMBE) Decode(ctx context.Context, b [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	if v.n.Add(1)%10 == 0 {
+		return [vocoder.PCMSamples]int16{}, vocoder.ErrTimeout
+	}
+	return v.toneAMBE.Decode(ctx, b)
+}
+
+// A frame that does not decode in the middle of a call is no hole in Listen.
+func TestHatListenFillsLateFrames(t *testing.T) {
+	e, r := hatMeterEngine(t, &oftenLateAMBE{}, nil)
+	hatWait(t, "the probe", func() bool { return e.HatLevelNow().Vocoder == "ok" })
+	l, _ := e.Listen().Add()
+	defer l.Close()
+	r.netCall(1, 2345678, 999, 40, 5)
+	got := drainListen(l, 40)
+	if len(got) != 40 {
+		t.Fatalf("%d frames, want 40", len(got))
+	}
+	for i := range got[1:] {
+		if got[i+1].PCM == (audio.Frame{}) {
+			t.Errorf("frame %d is silent", i+1)
+		}
+	}
+}
+
 // On a two-slot radio, a call of a mode with one timeslot (YSF over the
 // hat's DMR repack) is published as 0, the one tile's slot; a DMR call of
 // the per-slot tiles keeps its slot. The condition is the dashboard's: Split,

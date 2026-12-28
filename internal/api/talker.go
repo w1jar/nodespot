@@ -219,6 +219,7 @@ func (s *Server) enrichHeard(l []mode.Heard) {
 // talker filled in.
 func (s *Server) nodeJSON() NodeJSON {
 	out := s.nw.json()
+	out.AmbeOnly = s.ambeOnly()
 	out.Status.Mode = s.enrichStatus(out.Status.Mode)
 	if len(out.Status.Slots) > 0 {
 		// Split: each slot's mode too. The slice is copied; the cache's own

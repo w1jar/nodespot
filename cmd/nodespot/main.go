@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/ambeserver/control"
 	"github.com/w1jar/nodespot/internal/api"
 	"github.com/w1jar/nodespot/internal/auth"
 	"github.com/w1jar/nodespot/internal/backupsvc"
@@ -204,6 +205,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 	var restart func()
 	var restartReq atomic.Bool
 	var firewall func(context.Context) (helper.Firewall, error)
+	var ambe api.Ambe = control.NewClient(control.DefaultSocket)
 	if demoMode {
 		firewall = func(context.Context) (helper.Firewall, error) {
 			return helper.Firewall{Present: true, Running: true, ServiceEnabled: true}, nil
@@ -227,6 +229,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 		upd.OS.FirstCheck, upd.OS.Tick = time.Second, time.Second
 		power = dh
 		sysHost = helper.NewDemoSystem()
+		ambe = new(demo.Ambe)
 	} else {
 		hc := helper.NewClient(cfg.HelperSocket)
 		bkHelper = hc
@@ -285,7 +288,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 		Source: &tlscert.SelfSigned{Dir: filepath.Join(cfg.DataDir, "tls")},
 	}
 	srv := api.New(api.Deps{
-		Auth: as, Store: st, Node: nodeClient, Nodelist: nl, System: sys, Updates: upd, Power: power, SysHost: sysHost,
+		Auth: as, Store: st, Node: nodeClient, Nodelist: nl, System: sys, Updates: upd, Power: power, SysHost: sysHost, Ambe: ambe,
 		ImageSetup: imageSetup, FirstRunDir: firstRunDir, FirstRunRunDir: helper.DefaultFirstRunRunDir,
 		HostLists: hl, RadioID: rid, HamDB: hdb, Schedules: sched, Version: version,
 		UI: webui.Handler(), AllowedOrigins: origins, Logger: logger,

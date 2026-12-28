@@ -101,6 +101,9 @@ type NodeJSON struct {
 	Error   string `json:"error,omitempty"`
 	// SetupNeeded is true until the station has a callsign.
 	SetupNeeded bool `json:"setupNeeded"`
+	// AmbeOnly is set on a machine that is only an AMBE server: the node is
+	// turned off.
+	AmbeOnly bool `json:"ambeOnly,omitempty"`
 }
 
 // nodeWatch is the node's status as last reported, kept fresh from its
@@ -354,7 +357,6 @@ func (s *Server) adopt(st node.Status) {
 
 // setAndBroadcast caches st and sends it as the SSE event "node".
 func (s *Server) setAndBroadcast(st node.Status) {
-	s.trackVocoder2(st)
 	s.nw.set(st)
 	s.broadcastNodeStatus()
 }
@@ -404,7 +406,6 @@ func (s *Server) watchNode(ctx context.Context) {
 			continue
 		}
 		wait = s.NodeRetry
-		s.trackVocoder2(st) // the panel starts with Split or a duplex hat: bring the second copy up
 		// Modes first: once the status says running, the mode names
 		// (for validating favorites and schedules) are known.
 		s.refreshModes(ctx)
@@ -490,8 +491,8 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 			s.nw.mu.Unlock()
 			s.broadcastNodeStatus()
 		}
-	case node.EventModem:
-		// The hat opens on its own time (and may come back): read the
+	case node.EventModem, node.EventVocoder:
+		// The hat and the vocoder open on their own time (and may come back): read the
 		// status again so the Dashboard follows without a command.
 		s.nodeChanged()
 	case node.EventMode:

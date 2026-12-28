@@ -2,7 +2,7 @@
   import { api } from '../lib/api';
   import { app, refreshFavorites } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { effectiveSlot, hasSlots, modeTitle, pickerModes, targetLabel } from '../lib/modes';
+  import { effectiveSlot, hasSlots, modeTitle, pickerModes, targetLabel, targetValue, ysfSplit } from '../lib/modes';
   import { added } from '../lib/modeset.svelte';
   import { settings } from '../lib/settings.svelte';
   import { isSplit } from '../lib/hatsplit';
@@ -10,7 +10,7 @@
   import Dialog from './Dialog.svelte';
 
   let { open = $bindable(false), fav = null, initialMode = '', initialTarget = '' }: { open: boolean; fav?: Favorite | null; initialMode?: string; initialTarget?: string } = $props();
-  let mode = $state(''), target = $state(''), label = $state(''), group = $state(''), slot = $state<1 | 2>(2), busy = $state(false);
+  let mode = $state(''), target = $state(''), label = $state(''), group = $state(''), dgid = $state<number | null>(null), slot = $state<1 | 2>(2), busy = $state(false);
   // Hidden modes are not offered, except the one an edited favorite (or the page that opened the dialog) already uses.
   const usable = $derived(pickerModes(app.modes, added.names, [fav?.mode ?? '', ...[initialMode, app.node?.active ?? ''].filter((n) => app.modes.some((m) => m.name === n && m.configured))].filter(Boolean), settings.modeOrder));
   const info = $derived(app.modes.find((m) => m.name === mode));
@@ -22,7 +22,8 @@
   $effect(() => {
     if (open && !wasOpen) {
       mode = fav?.mode ?? (initialMode || app.node?.active || usable[0]?.name || '');
-      target = fav?.target ?? initialTarget; label = fav?.label ?? ''; group = fav?.group ?? '';
+      target = fav?.target ?? initialTarget; dgid = null; label = fav?.label ?? ''; group = fav?.group ?? '';
+      if (mode === 'ysf') ({ text: target, dgid } = ysfSplit(target));
       slot = effectiveSlot(fav?.slot);
     }
     wasOpen = open;
@@ -30,11 +31,13 @@
   async function save(e: Event) {
     e.preventDefault();
     if (!target.trim()) { toast('Enter a target', 'error'); return; }
+    // M17 and D-Star have their module in the text here; only the DG-ID has a box of its own.
+    const tgt = mode === 'ysf' ? targetValue(mode, target, undefined, dgid) : target.trim();
     busy = true;
     try {
       const sl = slotted ? slot : undefined;
-      if (fav) await api.updateFavorite(fav.id, { target: target.trim(), label: label.trim(), group: group.trim(), ...(sl ? { slot: sl } : {}) });
-      else await api.addFavorite({ mode, target: target.trim(), label: label.trim() || undefined, group: group.trim(), slot: sl });
+      if (fav) await api.updateFavorite(fav.id, { target: tgt, label: label.trim(), group: group.trim(), ...(sl ? { slot: sl } : {}) });
+      else await api.addFavorite({ mode, target: tgt, label: label.trim() || undefined, group: group.trim(), slot: sl });
       await refreshFavorites();
       toast(fav ? 'Favorite updated' : 'Favorite added');
       open = false;
@@ -55,6 +58,13 @@
       <input id="ftarget" class="input font-mono" bind:value={target} autocomplete="off" />
       {#if info?.targetHelp}<p class="mt-1 text-xs text-muted">{info.targetHelp}</p>{/if}
     </div>
+    {#if mode === 'ysf'}
+      <div>
+        <label class="label" for="fdgid">DG-ID <span class="font-normal">(optional)</span></label>
+        <input id="fdgid" type="number" min="1" max="99" step="1" class="input !w-24" bind:value={dgid} data-testid="fav-dgid" />
+        <p class="mt-1 text-xs text-muted">The room on a reflector that has several (1 to 99).</p>
+      </div>
+    {/if}
     {#if slotted}
       <div data-testid="fav-slot">
         <span class="label" id="fslot-l">Timeslot</span>

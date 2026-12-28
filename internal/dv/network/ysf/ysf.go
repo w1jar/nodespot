@@ -9,14 +9,15 @@
 //
 //	poll     "YSFP" + node callsign (10, space padded)          14 bytes, every 5 s
 //	unlink   "YSFU" + node callsign (10)                         14 bytes, sent 3 times
+//	options  "YSFO" + node callsign (10) + text (36)             50 bytes, see DG-ID
 //	data     "YSFD" + gateway callsign (10) + source (10) +     155 bytes
 //	         destination (10) + counter byte + 120-byte YSF frame
 //
 // The counter byte is (frame counter mod 128) << 1 with bit 0 set on the
 // last frame of a transmission (MMDVMHost CYSFNetwork::write). The reflector
 // answers polls with "YSFP" + its name; the link (login ok) is up once any
-// packet comes back from the reflector's address. "YSFO"/"YSFI" packets are
-// ignored. Wires-X commands of a radio on the hat never get here: the node
+// packet comes back from the reflector's address. "YSFO"/"YSFI" packets that
+// come in are ignored. Wires-X commands of a radio on the hat never get here: the node
 // answers them itself (internal/dv/ysf/wiresx).
 //
 // The YSF frame (sync, FICH, payload) is built and parsed by package
@@ -46,6 +47,18 @@
 // YSF_Hosts.txt, Room = reflector id). Without a host, Room may be
 // "host:port". The default port is 42000. Nothing is linked until the first
 // Tune.
+//
+// # DG-ID
+//
+// Some reflectors (pYSFReflector3, YCS) have several rooms, each a DG-ID from
+// 1 to 99. Target.DGID is the room to be in. It is sent as the options text
+// when the link comes up and with every poll, as YSFGateway does with its
+// Options line, so the node hears the room without a transmission, and it is
+// in the FICH of what the node transmits. A radio's own DG-ID
+// (CallHeader.DGID) goes in the FICH in its place; such a reflector then
+// changes the room, as it does for a radio on any hotspot. Without either
+// nothing is sent and the DG-ID in the FICH is 0. These reflectors put the
+// room before the callsign ("22/N0CALL"): it is taken off.
 //
 // # Options (ctl.NetConfig.Options)
 //
@@ -142,6 +155,7 @@ type txCall struct {
 	count uint8
 	comm  int // communications frames sent
 	buf   [][air.AMBELen]byte
+	dgid  uint8
 }
 
 // Net is the YSF network.
@@ -227,6 +241,30 @@ func (n *Net) send(b []byte) {
 }
 
 func (n *Net) ctrl(kind string) []byte { return []byte(kind + n.callsign) }
+
+// optionsLen is the length of an options packet.
+const optionsLen = 50
+
+// sendOptions (mu held) tells the reflector the DG-ID of the target, if any.
+func (n *Net) sendOptions() {
+	if n.target == nil || n.target.DGID < 1 || n.target.DGID > maxDGID {
+		return
+	}
+	s := string(n.ctrl("YSFO")) + strconv.Itoa(n.target.DGID)
+	n.send([]byte(s + strings.Repeat(" ", optionsLen-len(s))))
+}
+
+// maxDGID is the largest DG-ID a radio can set. (127 is a mark of its own.)
+const maxDGID = 99
+
+// caller is the callsign of a received call without the room some reflectors
+// put before it: "22/N0CALL". No callsign prefix is digits only.
+func caller(s string) string {
+	if i := strings.IndexByte(s, '/'); (i == 1 || i == 2) && i+1 < len(s) && strings.Trim(s[:i], "0123456789") == "" {
+		return s[i+1:]
+	}
+	return s
+}
 
 // Run opens the socket and keeps the link until ctx ends.
 func (n *Net) Run(ctx context.Context, s network.Sink) error {
@@ -416,6 +454,9 @@ func (n *Net) housekeeping(ctx context.Context, now time.Time) {
 	}
 	if n.conn != nil {
 		n.send(n.ctrl("YSFP"))
+		if n.linked {
+			n.sendOptions()
+		}
 	}
 	if now.Sub(n.since) > n.timeout {
 		if !n.lost {
@@ -456,6 +497,7 @@ func (n *Net) onPacket(from *net.UDPAddr, p []byte, now time.Time) {
 		n.backoff = n.poll
 		n.next = now.Add(n.poll)
 		n.setLogin(ctl.LoginOK, "linked to "+n.target.Name)
+		n.sendOptions()
 	}
 	if string(p[:4]) == "YSFD" && len(p) >= PacketLen {
 		n.onData(p[:PacketLen], now)
@@ -467,7 +509,7 @@ func (n *Net) startRX(src string, now time.Time) {
 	n.nextID++
 	c := &rxCall{id: n.nextID, last: now}
 	n.rx = c
-	h := network.CallHeader{Call: c.id, Src: src}
+	h := network.CallHeader{Call: c.id, Src: caller(src)}
 	if n.target != nil {
 		h.Room = n.target.Room
 		if h.Room == "" || strings.Contains(h.Room, ":") {
@@ -567,8 +609,9 @@ func (n *Net) packet(src string, end bool, count uint8) []byte {
 	return p
 }
 
+// fich (mu held) is the FICH of a frame of the transmission.
 func (n *Net) fich(fi, fn uint8) air.FICH {
-	return air.FICH{FI: fi, CS: csMode, FN: fn, FT: frameTotal, DT: air.DTVDMode2}
+	return air.FICH{FI: fi, CS: csMode, FN: fn, FT: frameTotal, DT: air.DTVDMode2, DGID: n.tx.dgid}
 }
 
 func (n *Net) sendHeaderOrTerm(fi uint8, end bool) {
@@ -624,6 +667,11 @@ func (n *Net) StartTX(h network.CallHeader) error {
 		src = n.callsign
 	}
 	n.tx = &txCall{id: h.Call, src: pad(src)}
+	if h.DGID >= 1 && h.DGID <= maxDGID {
+		n.tx.dgid = h.DGID
+	} else if d := n.target.DGID; d >= 1 && d <= maxDGID {
+		n.tx.dgid = uint8(d)
+	}
 	n.sendHeaderOrTerm(air.FIHeader, false)
 	return nil
 }

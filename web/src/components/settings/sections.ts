@@ -1,4 +1,4 @@
-// The Settings area: THE one list. Five groups, each with its pages (#/settings/<group>/<page>), as the sidebar shows them.
+// The Settings area: THE one list. Six groups, each with its pages (#/settings/<group>/<page>), as the sidebar shows them.
 // A page is one or more units (components), stacked in this order. A new page is one component plus one line here; the shell does not change.
 import type { Component } from 'svelte';
 
@@ -44,6 +44,8 @@ export const groups: SettingsGroup[] = [
     { id: 'dial-plan', label: 'Dial plan', units: [{ key: 'dial-plan', load: () => import('./DialPlanCard.svelte') }] },
     { id: 'display', label: 'Display', units: [{ key: 'display', load: () => import('./DisplayTune.svelte') }] },
   ] },
+  // Also on a machine that is only an AMBE server.
+  { id: 'vocoders', label: 'AMBE', tabs: [{ id: 'vocoders', label: 'Vocoders', units: [{ key: 'vocoders', load: () => import('./Vocoders.svelte') }] }] },
   { id: 'sound', label: 'Sound', tabs: [
     { id: 'levels', label: 'Levels', units: [
       { key: 'levels', load: () => import('./AudioTune.svelte') },
@@ -82,3 +84,15 @@ export const units: SettingsUnit[] = [...new Map(groups.flatMap((g) => g.tabs.fl
 
 /** Where "#/settings" lands. */
 export const defaultGroup = 'station';
+
+// A machine that is only an AMBE server has no station, radio, modes or audio.
+const ambeOnlyGroups: SettingsGroup[] = [
+  ...groups.filter((g) => g.id === 'vocoders'),
+  ...groups.filter((g) => g.id === 'network' || g.id === 'system').map((g) => ({
+    ...g, tabs: g.tabs.map((t) => ({ ...t, units: t.units.filter((u) => u.key !== 'node-service') })),
+  })),
+];
+
+/** The groups this machine shows, and where "#/settings" lands on it. */
+export const groupsFor = (ambeOnly: boolean): SettingsGroup[] => (ambeOnly ? ambeOnlyGroups : groups);
+export const defaultGroupFor = (ambeOnly: boolean): string => (ambeOnly ? ambeOnlyGroups[0]!.id : defaultGroup);

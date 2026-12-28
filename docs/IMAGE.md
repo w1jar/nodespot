@@ -22,6 +22,8 @@ What is different in them from Raspberry Pi OS plus the installer:
 - `/var/lib/nodespot-firstrun/image.json` marks the install as made from an image and records what was in it.
 - On the first start it updates itself and prepares the Pi for an MMDVM hat before setup opens. Bluetooth is off after that.
 
+The same image also makes a computer that is only an AMBE server: after the first sign-in, click **This computer is only an AMBE server** on the setup page. The 64-bit one is needed for the software vocoder; the 32-bit one can serve USB sticks.
+
 The host name is the one set in Imager. With `nodespot` as host name the page is `http://nodespot.local`.
 
 ## Making the images

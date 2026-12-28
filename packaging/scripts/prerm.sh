@@ -51,6 +51,8 @@ remove | deconfigure)
 	if [ -d /run/systemd/system ]; then
 		systemctl stop nodespot-node.service >/dev/null 2>&1 || true
 		systemctl disable nodespot-node.service >/dev/null 2>&1 || true
+		systemctl disable --now nodespot-ambe.service >/dev/null 2>&1 || true
+		systemctl stop nodespot-ambe-vocoder.socket >/dev/null 2>&1 || true
 		systemctl disable --now nodespot-firstrun.service >/dev/null 2>&1 || true
 		systemctl stop nodespot-dv.service >/dev/null 2>&1 || true
 		systemctl disable nodespot-dv.service >/dev/null 2>&1 || true
@@ -59,11 +61,23 @@ remove | deconfigure)
 		systemctl stop nodespot.service nodespot-helper.service nodespot-helper.socket >/dev/null 2>&1 || true
 		systemctl disable nodespot.service nodespot-helper.socket >/dev/null 2>&1 || true
 	fi
+	# So that the package enables them again when it is installed again.
+	rm -f "$DATADIR/.node-enabled" "$DATADIR/.ambe-enabled"
 	remove_hotspot
 	remove_iax_firewalld_rule
 	remove_firewalld_rule
 	;;
-upgrade | failed-upgrade) ;;
+upgrade)
+	# Back to a version without the AMBE server: it would go on running and
+	# keep the stick that the node opens itself there. The next upgrade enables
+	# it again.
+	if [ -n "${2:-}" ] && [ -d /run/systemd/system ] && dpkg --compare-versions "$2" lt 1.9.0~; then
+		systemctl disable --now nodespot-ambe.service >/dev/null 2>&1 || true
+		systemctl stop nodespot-ambe-vocoder.socket >/dev/null 2>&1 || true
+		rm -f "$DATADIR/.ambe-enabled"
+	fi
+	;;
+failed-upgrade) ;;
 *)
 	echo "prerm called with unknown argument '$1'" >&2
 	exit 1

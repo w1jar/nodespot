@@ -29,6 +29,35 @@ func TestParseUnlinkTG(t *testing.T) {
 	}
 }
 
+func TestDGID(t *testing.T) {
+	for id, want := range map[string]struct {
+		refl string
+		dgid int
+		id   string
+	}{
+		"12345":              {"12345", 0, "12345"},
+		" 12345#22 ":         {"12345", 22, "12345#22"},
+		"12345#07":           {"12345", 7, "12345#7"},
+		"12345#0":            {"12345", 0, "12345"},
+		"192.0.2.9:42000#99": {"192.0.2.9:42000", 99, "192.0.2.9:42000#99"},
+		"12345#100":          {"12345#100", 0, "12345#100"},
+		"12345#":             {"12345#", 0, "12345#"},
+		"12345#-1":           {"12345#-1", 0, "12345#-1"},
+		"#22":                {"#22", 0, "#22"},
+	} {
+		refl, dgid := SplitDGID(id)
+		if refl != want.refl || dgid != want.dgid || JoinDGID(refl, dgid) != want.id {
+			t.Errorf("%q: %q, %d, %q", id, refl, dgid, JoinDGID(refl, dgid))
+		}
+	}
+	if tg, ok := TargetTG(YSF, "12345#22"); !ok || tg != 12345 {
+		t.Errorf("YSF: %d %v", tg, ok)
+	}
+	if _, ok := TargetTG(NXDN, "12345#22"); ok {
+		t.Error("NXDN has no DG-ID")
+	}
+}
+
 func TestTargetTG(t *testing.T) {
 	ok := []struct {
 		name, id string

@@ -183,19 +183,20 @@ func dstarSpeech() audio.Frame {
 	return f
 }
 
-// With no AMBE-3000 chip the browser's push-to-talk on D-Star is refused
-// ("nochip"), and nothing it sends reaches the reflector.
+// With no AMBE-3000 chip the browser's push-to-talk on D-Star reaches the
+// reflector too, coded in software.
 func TestWebTxDStarNoChip(t *testing.T) {
 	g, r := dstarWebRigOn(t, nil)
 	o := NewWebOwner()
-	wantWeb(t, g.e.WebKey(o, 0), WebDenied, WebWhyNoChip)
+	wantWeb(t, g.e.WebKey(o, 0), WebTX, "")
 	for range 20 {
 		g.e.WebFrame(o, 0, dstarSpeech())
 		g.step(1)
 	}
-	time.Sleep(200 * time.Millisecond)
-	if h, fr, e := r.sent('A'); len(h)+fr+e != 0 {
-		t.Fatalf("sent without a chip: %d headers, %d frames, %d ends", len(h), fr, e)
+	g.e.WebUnkey(o)
+	waitFor(t, func() bool { _, _, e := r.sent('A'); return e == 1 })
+	if h, fr, _ := r.sent('A'); len(h) == 0 || fr < 10 {
+		t.Fatalf("%d headers, %d frames", len(h), fr)
 	}
 }
 

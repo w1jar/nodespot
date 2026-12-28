@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groups, units, defaultGroup } from './sections.ts';
+import { groups, units, defaultGroup, groupsFor, defaultGroupFor } from './sections.ts';
 import { MOVED, OLD_IDS, modesMoved } from '../../lib/sysnav.ts';
 
 const tabIds = (id: string) => groups.find((g) => g.id === id)?.tabs.map((t) => t.id);
 
-test('five groups in the sidebar order; the modes live on the Dashboard', () => {
-  assert.deepEqual(groups.map((g) => g.label), ['Station', 'Radio', 'Sound', 'Network', 'System']);
-  assert.deepEqual(groups.map((g) => g.id), ['station', 'radio', 'sound', 'network', 'system']);
+test('six groups in the sidebar order; the modes live on the Dashboard', () => {
+  assert.deepEqual(groups.map((g) => g.label), ['Station', 'Radio', 'AMBE', 'Sound', 'Network', 'System']);
+  assert.deepEqual(groups.map((g) => g.id), ['station', 'radio', 'vocoders', 'sound', 'network', 'system']);
 });
 
 test('group and tab ids are unique kebab-case', () => {
@@ -27,6 +27,7 @@ test('every page has a unit, and a unit key always means the same component', ()
 test('pages of each group, in order', () => {
   assert.deepEqual(tabIds('station'), ['callsign', 'lookup', 'hostlists']);
   assert.deepEqual(tabIds('radio'), ['interface', 'channel', 'timing', 'dial-plan', 'display']);
+  assert.deepEqual(tabIds('vocoders'), ['vocoders']);
   assert.deepEqual(tabIds('sound'), ['levels', 'mic']);
   assert.deepEqual(tabIds('network'), ['connection', 'wifi', 'web']);
   assert.deepEqual(tabIds('system'), ['overview', 'updates', 'backup', 'services', 'diagnostics', 'terminal', 'account']);
@@ -57,4 +58,13 @@ test('every redirect and old id lands on a real group and tab', () => {
   };
   for (const to of Object.values(MOVED)) real(to);
   for (const [g, t] of Object.values(OLD_IDS)) real('/settings/' + g + (t ? '/' + t : ''));
+});
+
+test('a machine that is only an AMBE server shows Vocoders, Network and System', () => {
+  const only = groupsFor(true);
+  assert.deepEqual(only.map((g) => g.label), ['AMBE', 'Network', 'System']);
+  assert.equal(defaultGroupFor(true), only[0]!.id);
+  const keys = only.flatMap((g) => g.tabs.flatMap((t) => t.units.map((u) => u.key)));
+  assert.ok(keys.includes('vocoders') && !keys.includes('radio-tune') && !keys.includes('node-service'));
+  assert.equal(groupsFor(false), groups);
 });

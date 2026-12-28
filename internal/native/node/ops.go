@@ -589,6 +589,9 @@ func (e *Engine) SaveStation(st Station) error {
 	if err := sa818.CheckPortChoice(c.Station.Radio.SA818Port); err != nil {
 		return fmt.Errorf("radio: %w", err)
 	}
+	if err := e.checkSticks(c.Station); err != nil {
+		return err
+	}
 	if wasSplit != e.splitFor(c) {
 		// Duplex and Split link the networks differently: every mode stops
 		// and the operator selects again.
@@ -609,7 +612,6 @@ func (e *Engine) SaveStation(st Station) error {
 		e.mu.Unlock()
 		e.quietDropBM()
 		e.stopAllLocked()
-		e.resetVocoder2()
 		c.Station.Active, c.Station.ActiveTS1 = nil, nil
 		e.hub.publish(Event{Kind: EventSelect, At: e.now()})
 		if err := e.commit(c, true); err != nil {
@@ -833,7 +835,6 @@ func (e *Engine) Reload(ctx context.Context) error {
 		// the slot it ran on), then select the new config's modes below.
 		e.quietDropBM()
 		e.stopAllLocked()
-		e.resetVocoder2()
 	}
 	e.mu.Lock()
 	cur, cur1 := "", ""

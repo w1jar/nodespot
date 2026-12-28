@@ -309,6 +309,9 @@ func (s *Server) target(m string, in targetInput) (mode.Target, string) {
 	if in.Slot < 0 || in.Slot > 2 {
 		return mode.Target{}, "slot must be 1 or 2"
 	}
+	if m == mode.YSF {
+		id = mode.JoinDGID(mode.SplitDGID(id)) // "12345#07" is "12345#7"
+	}
 	name, _ := cleanText(in.Name, maxLabel)
 	t := mode.Target{ID: id, Name: name, Host: host, Port: in.Port, Slot: in.Slot, Private: in.Private}
 	if t.Host == "" {

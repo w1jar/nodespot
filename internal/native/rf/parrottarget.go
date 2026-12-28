@@ -35,6 +35,7 @@ func IsParrotTarget(modeName string, t *mode.Target) bool {
 	id := strings.TrimLeft(strings.TrimSpace(t.ID), "0")
 	switch strings.ToLower(modeName) {
 	case mode.YSF:
+		id, _ = mode.SplitDGID(id)
 		return id == ysfParrotRef
 	case mode.NXDN, mode.P25:
 		return id == parrotTG

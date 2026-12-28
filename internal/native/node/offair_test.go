@@ -89,8 +89,9 @@ func TestPlayOnlyModeOnAnalogRadio(t *testing.T) {
 			loud++
 		}
 	}
-	if loud != 4 {
-		t.Fatalf("%d of the 4 frames of a D-Star call played on the analog radio", loud)
+	// The call has no end mark yet, so three frames of fade follow its four.
+	if loud != 4+3 {
+		t.Fatalf("%d frames of a D-Star call of 4 played on the analog radio", loud)
 	}
 	ds.Unkey()
 	g.step(200)
@@ -195,10 +196,6 @@ func TestPlayOnlyModeWithoutAnalogRadio(t *testing.T) {
 	}
 }
 
-// In Split, while the chip is pinned to the other timeslot, the browser's
-// push-to-talk on a mode coding on the chip is refused (pinned), not sent as
-// silence; it is not refused once the pin is released. Looking does not take
-// the pin.
 // chipPTTRig is a Split DMR hat with the chip, TGIF on TS1 and D-Star on
 // TS2, the leveler seeing the chip.
 func chipPTTRig(t *testing.T) (*Engine, *emu.Chip) {
@@ -229,12 +226,24 @@ func chipPTTRig(t *testing.T) (*Engine, *emu.Chip) {
 	return e, chip
 }
 
+// In Split, while the chip is pinned to the other timeslot, the browser's
+// push-to-talk on a mode coding on the chip is refused (pinned), not sent as
+// silence; it is not refused once the pin is released. Looking does not take
+// the pin.
 func TestWebTxChipPinnedAway(t *testing.T) {
 	e, _ := chipPTTRig(t)
 	if err := chipDecode(e, 1); err != nil {
 		t.Fatal(err)
 	}
 	o := NewWebOwner()
+	// D-Star is not refused: the software vocoder codes it then.
+	if st := e.WebKey(o, 2); st.PTT != WebTX {
+		t.Fatalf("D-Star with the chip pinned to TS1: %+v", st)
+	}
+	e.WebUnkey(o)
+	e.mu.Lock()
+	e.active.name = mode.BM
+	e.mu.Unlock()
 	wantWeb(t, e.WebKey(o, 2), WebDenied, WebWhyPinned)
 	if e.Status().Vocoder.PinnedSlot != 1 {
 		t.Fatal("the refused push-to-talk moved the pin")
@@ -262,14 +271,13 @@ type chipCoder struct {
 
 func newChipCoder(t *testing.T, f *modetest.Fake, ambe vocoder.AMBE) chipCoder {
 	c := chipCoder{Fake: f, q: make(chan audio.Frame, 64)}
-	ds := ambe.(vocoder.DStar)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		for fr := range c.q {
 			pcm := [vocoder.PCMSamples]int16(fr)
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-			if _, err := ds.EncodeDStar(ctx, &pcm); errors.Is(err, vocoder.ErrPinned) || errors.Is(err, vocoder.ErrUnsupported) {
+			if _, err := ambe.Encode(ctx, &pcm); errors.Is(err, vocoder.ErrPinned) || errors.Is(err, vocoder.ErrUnsupported) {
 				f.RefuseTx(err)
 			}
 			cancel()
@@ -293,6 +301,7 @@ func TestWebTxChipTakenAfterKeyUp(t *testing.T) {
 	e.mu.Lock()
 	in := e.active
 	f := in.m.(*modetest.Fake)
+	in.name, in.env.AMBE = mode.BM, modeAMBE{e, mode.BM} // D-Star would go on in software
 	in.m = newChipCoder(t, f, in.env.AMBE)
 	e.mu.Unlock()
 	o := NewWebOwner()

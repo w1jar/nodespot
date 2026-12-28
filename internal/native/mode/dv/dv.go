@@ -20,9 +20,6 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
-// DefaultMD380 is the software AMBE vocoder address used when the node gives none.
-const DefaultMD380 = "127.0.0.1:2470"
-
 // Timing defaults, the same as the DV module's.
 const (
 	DefaultRxSilence = 1500 * time.Millisecond // a received call with no voice this long ends
@@ -49,18 +46,14 @@ const (
 type Options struct {
 	// NewNetwork builds the network client; default network.New.
 	NewNetwork func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error)
-	// AMBE is the AMBE vocoder; default the software AMBE vocoder at Env.MD380.
+	// AMBE is the AMBE vocoder; default Env.AMBE.
 	AMBE      vocoder.AMBE
 	NewIMBE   func() vocoder.IMBE
 	NewCodec2 func() vocoder.Codec2
-	NewDStar  func() vocoder.DStarCodec // used without an AMBE-3000 chip
-	// SoftDStarTx lets the software D-Star vocoder code what is transmitted.
-	// Off (owner, 2026-12-23: not to the network for now): without an
-	// AMBE-3000 chip D-Star listens only (ErrNoDStarChip).
-	SoftDStarTx bool
-	RxSilence   time.Duration
-	TxTimeout   time.Duration
-	LoginWait   time.Duration
+	NewDStar  func() vocoder.DStarCodec // used when no AMBE-3000 chip codes D-Star
+	RxSilence time.Duration
+	TxTimeout time.Duration
+	LoginWait time.Duration
 	// Tick is the housekeeping interval (20 ms).
 	Tick time.Duration
 	// TuneHold is how long a dynamic tune of a mode with timeslot
@@ -136,7 +129,6 @@ type Mode struct {
 	id   ctl.Identity
 	opt  Options
 	ambe vocoder.AMBE
-	own  *vocoder.MD380 // closed on Stop when the mode made it
 
 	netEv  chan netEvent
 	enc    chan job
@@ -379,19 +371,11 @@ func (m *Mode) vocoder() vocoder.AMBE {
 	if m.env.AMBE != nil {
 		return m.env.AMBE
 	}
-	if m.ambe == nil {
-		addr := m.env.MD380
-		if addr == "" {
-			addr = DefaultMD380
-		}
-		m.own = vocoder.NewMD380(addr, m.env.MD380Timeout)
-		m.ambe = m.own
-	}
-	return m.ambe
+	return nil
 }
 
-// dstarVocoder is the mode's AMBE vocoder when it also codes D-Star (an
-// AMBE-3000 chip), else nil.
+// dstarVocoder is the mode's AMBE vocoder when it may also code D-Star (an
+// AMBE-3000 chip; see dstarRefused), else nil.
 func (m *Mode) dstarVocoder() vocoder.AMBE {
 	for _, a := range []vocoder.AMBE{m.opt.AMBE, m.env.AMBE} {
 		if _, ok := a.(vocoder.DStar); ok {
@@ -399,6 +383,12 @@ func (m *Mode) dstarVocoder() vocoder.AMBE {
 		}
 	}
 	return nil
+}
+
+// dstarRefused reports whether ambe turned out not to code D-Star.
+func dstarRefused(ambe vocoder.AMBE) bool {
+	r, ok := ambe.(vocoder.DStarRefuser)
+	return ok && r.DStarRefused() != nil
 }
 
 // Start builds a fresh network client and runs it. A DMR network logs in
@@ -822,10 +812,8 @@ func (m *Mode) Stop() error {
 	m.rx = [3]rxState{}
 	m.gen++
 	m.linked = m.Now()
-	var own *vocoder.MD380
 	if cancel != nil {
-		own = m.own
-		m.own, m.ambe = nil, nil
+		m.ambe = nil
 	}
 	m.mu.Unlock()
 	if cancel == nil {
@@ -845,10 +833,6 @@ func (m *Mode) Stop() error {
 	done := make(chan struct{})
 	go func() {
 		m.wg.Wait()
-		// Close the vocoder only once nothing can use it.
-		if own != nil {
-			_ = own.Close()
-		}
 		close(done)
 	}()
 	select {
@@ -904,8 +888,7 @@ func (m *Mode) ReceiveOnly() bool {
 // TxReady is the network's answer to whether a transmission could start
 // now (network.TxReady: D-Star): network.ErrReceiveOnly on a receive-only
 // link, network.ErrNotLinked while the link is not up (linking, logging
-// in, refused, dropped). ErrNoDStarChip on D-Star without an AMBE-3000
-// chip. Nil for a network that does not tell. The
+// in, refused, dropped). Nil for a network that does not tell. The
 // browser's push-to-talk is refused at the key-up on an error, before any
 // audio is coded.
 func (m *Mode) TxReady() error {
@@ -913,20 +896,10 @@ func (m *Mode) TxReady() error {
 	n := m.n
 	m.mu.Unlock()
 	if r, ok := n.(network.TxReady); ok {
-		if err := r.TxReady(); err != nil {
-			return err
-		}
-	}
-	if n != nil && n.Codec() == network.CodecDStar && !m.opt.SoftDStarTx && m.dstarVocoder() == nil {
-		return ErrNoDStarChip
+		return r.TxReady()
 	}
 	return nil
 }
-
-// ErrNoDStarChip refuses a coded D-Star transmission on a node without an
-// AMBE-3000 chip: the software vocoder only decodes D-Star
-// (Options.SoftDStarTx).
-var ErrNoDStarChip = errors.New("dv: talking on D-Star needs an AMBE-3000 chip")
 
 // SendSlot is Send for the browser's push-to-talk (docs/NATIVE_NODE.md
 // "webtx"): on a mode with a tune per slot, slot 1 or 2 sends on that slot's
@@ -1000,14 +973,14 @@ func (m *Mode) EndSlotTx() {
 	m.endCall(n, id)
 }
 
-// VocoderDown reports whether the mode codes AMBE (or D-Star on a chip) and
-// its vocoder is down (it stopped answering): a transmission would carry no
-// speech. The software D-Star vocoder is never down.
+// VocoderDown reports whether the mode codes AMBE and its vocoder is down (it
+// stopped answering): a transmission would carry no speech. Never on D-Star:
+// the software vocoder codes when the chip does not.
 func (m *Mode) VocoderDown() bool {
 	m.mu.Lock()
 	n, ambe := m.n, m.ambe
 	m.mu.Unlock()
-	if n == nil || n.Codec() != network.CodecAMBE && (n.Codec() != network.CodecDStar || ambe == nil) {
+	if n == nil || n.Codec() != network.CodecAMBE {
 		return false
 	}
 	return ambe == nil || vocoderDown(ambe)
@@ -1168,9 +1141,11 @@ func (m *Mode) endCall(n network.Network, id uint64) {
 // vocoder that refuses the call's first frame (pinned to the other timeslot,
 // a rate the chip does not code) sends nothing at all, rather than a header
 // and an end with no voice between them. On D-Star that first frame is the
-// first one the chip coded: a frame that failed is not sent ahead of the
-// header as silence. Once started, a D-Star call rides out a frame that
-// failed (silence in its place), and ends when the chip is down.
+// first one coded: a frame the chip failed is not sent ahead of the header as
+// silence. Once started, a D-Star call rides out a frame that failed (silence
+// in its place). The software vocoder codes D-Star without a chip, and takes
+// over a call for good when the chip cannot code it: it is down, pinned to the
+// other timeslot, or does not take the D-Star rate.
 //
 // On a network with link sessions (network.SessionTX: D-Star, NXDN, P25) every call,
 // coded here or the radio's own coded frames (SendHeader), goes only to the
@@ -1182,6 +1157,7 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 	im := &imbeState{newf: m.opt.NewIMBE}
 	c2 := &c2State{newf: m.opt.NewCodec2}
 	soft := &dstarState{newf: m.opt.NewDStar}
+	var softCall uint64          // the D-Star call the software vocoder codes
 	var failed uint64            // a call that failed to start, was refused or lost its vocoder: its frames are dropped
 	var held *network.CallHeader // the header of a call that has no frame coded yet
 	var keyed keyedOn            // the call's link session
@@ -1257,25 +1233,23 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 				f.Data = j.data
 			case j.codec == network.CodecDStar:
 				ds, ok := ambe.(vocoder.DStar)
-				if !ok && !m.opt.SoftDStarTx {
-					m.refusedOut(n, j.call, held == nil, ErrNoDStarChip)
-					failed, held = j.call, nil
-					continue
+				if !ok || dstarRefused(ambe) || vocoderDown(ambe) {
+					softCall = j.call
 				}
-				if !ok {
-					f.Data = dstarFrame(soft.encode(j.call, &pcm), nil)
-					break
+				var b [vocoder.DStarBytes]byte
+				var err error
+				if softCall != j.call {
+					b, err = ds.EncodeDStar(ctx, &pcm)
+					if ctx.Err() != nil {
+						return
+					}
+					if refusal(err) || err != nil && vocoderDown(ambe) {
+						m.env.Logger().Info(m.d.name+": the software vocoder codes this call", "err", err)
+						softCall = j.call
+					}
 				}
-				b, err := ds.EncodeDStar(ctx, &pcm)
-				if refusal(err) {
-					m.refusedOut(n, j.call, held == nil, err)
-					failed, held = j.call, nil
-					continue
-				}
-				if err != nil && vocoderDown(ambe) {
-					m.refusedOut(n, j.call, held == nil, errVocoderDown)
-					failed, held = j.call, nil
-					continue
+				if softCall == j.call {
+					b, err = soft.encode(j.call, &pcm), nil
 				}
 				if err != nil && held != nil {
 					continue // nothing coded yet: the call starts with a coded frame, not silence
@@ -1344,8 +1318,8 @@ type keyedOn struct {
 	slot          int
 }
 
-// errVocoderDown ends a coded transmission (AMBE, or D-Star on a chip) when
-// its vocoder is down (vocoderDown): its frames would all go out as silence.
+// errVocoderDown ends a coded AMBE transmission when its vocoder is down
+// (vocoderDown): its frames would all go out as silence.
 var errVocoderDown = errors.New("dv: the AMBE vocoder is down")
 
 // vocoderDown reports whether ambe says it is down (its Stats).
@@ -1462,12 +1436,19 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 	im := &imbeState{newf: m.opt.NewIMBE}
 	c2 := &c2State{newf: m.opt.NewCodec2}
 	soft := &dstarState{newf: m.opt.NewDStar}
+	var fill audio.Concealer // for the frames the vocoder did not answer in time
+	var fillCall, softCall uint64
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case j := <-m.dec:
+			if j.call != fillCall {
+				fill.Reset()
+				fillCall, softCall = j.call, 0
+			}
 			var pcm [vocoder.PCMSamples]int16
+			missing := false
 			switch j.codec {
 			case network.CodecIMBE:
 				var b [vocoder.IMBEBytes]byte
@@ -1488,8 +1469,24 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 					break
 				}
 				p, err := ds.DecodeDStar(ctx, b)
-				if err != nil && !errors.Is(err, vocoder.ErrTimeout) { // a timed out frame plays as silence
+				if ctx.Err() != nil || errors.Is(err, vocoder.ErrPinned) {
 					continue
+				}
+				// The software fills in while there is no chip to ask: it is
+				// down, its link is being opened again, or it codes no D-Star.
+				// One late or lost answer is filled below.
+				useSoft := err != nil && (!errors.Is(err, vocoder.ErrTimeout) || vocoderDown(ambe))
+				if useSoft != (softCall == j.call) {
+					fill.Cut()
+					softCall = 0
+				}
+				if useSoft {
+					softCall = j.call
+					pcm = soft.decode(j.call, &b)
+					break
+				}
+				if missing = err != nil; missing {
+					break
 				}
 				for i, v := range p { // the headroom the software has (mode.ListenHeadroomDb)
 					pcm[i] = int16(math.Round(float64(v) * chipHeadroom))
@@ -1501,13 +1498,18 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 					continue
 				}
 				p, err := ambe.Decode(ctx, b)
-				if err != nil && !errors.Is(err, vocoder.ErrTimeout) { // a timed out frame plays as silence
+				if err != nil && !errors.Is(err, vocoder.ErrTimeout) {
 					continue
 				}
-				pcm = p
+				pcm, missing = p, err != nil
 			}
 			if !m.rxCurrent(j.call) {
 				continue
+			}
+			if f := (*audio.Frame)(&pcm); missing {
+				fill.Missing(f)
+			} else {
+				fill.Good(f)
 			}
 			if j.tap {
 				m.mu.Lock()
@@ -2204,7 +2206,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	if h.SrcID != 0 {
 		hdr.SrcID = h.SrcID
 	}
-	hdr.Suffix = h.Suffix
+	hdr.Suffix, hdr.DGID = h.Suffix, h.DGID
 	if h.TG != 0 && m.d.login {
 		hdr.TG, hdr.Private = h.TG, h.Private
 	}

@@ -125,6 +125,7 @@ type Target struct {
 	Name    string `json:"name,omitempty"`
 	Host    string `json:"host,omitempty"`
 	Port    int    `json:"port,omitempty"`
+	DGID    int    `json:"dgid,omitempty"` // YSF: the room on the reflector, 1 to 99; 0 = none
 }
 
 type TuneArgs struct {

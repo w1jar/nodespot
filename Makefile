@@ -57,15 +57,18 @@ web:
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nodespot ./cmd/nodespot
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nodespot-node ./cmd/nodespot-node
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nodespot-ambe ./cmd/nodespot-ambe
 
 build-arm64:
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nodespot-linux-arm64 ./cmd/nodespot
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nodespot-node-linux-arm64 ./cmd/nodespot-node
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nodespot-ambe-linux-arm64 ./cmd/nodespot-ambe
 
 # 32-bit: GOARM=6 (ARMv6 hard-float) runs on the Raspberry Pi Zero W and on every ARMv7 armhf board.
 build-armhf:
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=6 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nodespot-linux-armhf ./cmd/nodespot
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=6 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nodespot-node-linux-armhf ./cmd/nodespot-node
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=6 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nodespot-ambe-linux-armhf ./cmd/nodespot-ambe
 
 test:
 	go test ./...
@@ -95,7 +98,7 @@ deb-pkg:
 	  *) echo "usage: make deb ARCH=arm64|amd64|armhf"; exit 2 ;; \
 	esac; \
 	d=dist/build/$(ARCH); mkdir -p $$d; \
-	for c in nodespot nodespot-helper nodespot-node; do \
+	for c in nodespot nodespot-helper nodespot-node nodespot-ambe; do \
 	  CGO_ENABLED=0 GOOS=linux GOARCH=$$goarch go build -trimpath -ldflags "$(DEB_LDFLAGS)" -o $$d/$$c ./cmd/$$c || exit 1; \
 	done; \
 	sed "s|@BUILD_DIR@|$$d|g" packaging/nfpm.yaml > $$d/nfpm.yaml; \

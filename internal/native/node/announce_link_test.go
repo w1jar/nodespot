@@ -27,6 +27,7 @@ func TestLinkWords(t *testing.T) {
 		{mode.DMR, &mode.Target{ID: "262"}, words("linked_to talkgroup 2 6 2")},
 		{mode.P25, &mode.Target{ID: "10100"}, words("linked_to talkgroup 1 0 1 0 0")},
 		{mode.YSF, &mode.Target{ID: "12345", Name: "Example"}, words("linked_to reflector 1 2 3 4 5")},
+		{mode.YSF, &mode.Target{ID: "12345#22"}, words("linked_to reflector 1 2 3 4 5")},
 		{mode.NXDN, &mode.Target{ID: "20"}, words("linked_to reflector 2 0")},
 		{mode.AllStar, &mode.Target{ID: "1997"}, words("linked_to node 1 9 9 7")},
 		{mode.EchoLink, &mode.Target{ID: "123456"}, words("linked_to node 1 2 3 4 5 6")},

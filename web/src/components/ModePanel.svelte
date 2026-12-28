@@ -97,12 +97,12 @@
   }
 
   // ---- The input row.
-  let text = $state(''), module = $state('C'), pickedName = $state('');
-  $effect(() => { void sel; text = ''; pickedName = ''; tsel = null; lockErr = ''; });
+  let text = $state(''), module = $state('C'), dgid = $state<number | null>(null), pickedName = $state('');
+  $effect(() => { void sel; text = ''; dgid = null; pickedName = ''; tsel = null; lockErr = ''; });
   // The timeslot of a mode that runs on both slots: the choice on the TS1/TS2 switch, else the slot last used on the mode (TS2 at first).
   // The TS1/TS2 switch (in the tuner's heading) shows where the rows have a slot (rowsSlot), not in Split: there the tile fixes the timeslot (the title says "Connect TS2").
   const slot = $derived(tsel ?? (!hatSplit && hatSlot ? hatSlot : defaultSlot(info)));
-  const value = $derived(targetValue(sel, text, module));
+  const value = $derived(targetValue(sel, text, module, dgid));
   let hostLists = $state<Record<string, HostList>>({});
   const tried = new Set<string>();
   $effect(() => {
@@ -128,7 +128,7 @@
   function pickNode(i: NodeInfo) { pickedName = i.callsign || ''; }
   function pickEcho(e: EchoStation) { pickedName = e.location || ''; }
   /** A warning toast when an AMBE mode was just selected and the vocoder is missing or installing. */
-  function noVoiceWarning() { if (needsVocoder(info, voc, preset, app.node?.vocoder)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); }
+  function noVoiceWarning() { if (needsVocoder(info, voc, preset, app.node?.vocoder)) toast('Connected, but no voice without a vocoder: see Settings, Vocoders.', 'info', 7000); }
   // Split: a mode not running always asks which slot to run on; one already on a slot goes there.
   let pickOpen = $state(false), pickOptions = $state<SlotOption[]>([]), pickThen = $state<((n: SlotNumber) => unknown) | null>(null);
   function inSlot(then: (n: SlotNumber) => unknown) {
@@ -141,9 +141,10 @@
   const done = (ok: boolean) => { if (ok) onconnected?.(); };
   const connect = (t = value, name = pickedName, sl: number | undefined = slot) => {
     if (!t) { toast(sel === 'm17' ? 'Enter a reflector such as M17-XXX' : sel === 'dstar' ? 'Enter a reflector such as REF001' : 'Enter a target', 'error'); return; }
-    if (hatSplit) return inSlot((n) => run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), slot: n })); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t} on ${tsName(n)}`, sel).then(done));
+    if (dgid !== null && t === value && !(Number.isInteger(dgid) && dgid >= 1 && dgid <= 99)) { toast('The DG-ID is a number from 1 to 99', 'error'); return; }
+    if (hatSplit) return inSlot((n) => run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), slot: n })); text = ''; dgid = null; noVoiceWarning(); }, `${title}: connecting to ${t} on ${tsName(n)}`, sel).then(done));
     const s = slotFor(info, sl); // a single-slot connection sends none
-    return run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), ...(s ? { slot: s } : {}) })); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t}${s ? ` on TS${s}` : ''}`, sel).then(done);
+    return run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), ...(s ? { slot: s } : {}) })); text = ''; dgid = null; noVoiceWarning(); }, `${title}: connecting to ${t}${s ? ` on TS${s}` : ''}`, sel).then(done);
   };
   const stop = () => (canStop ? run(() => api.select('', hatSplit ? { slot: stopOn } : undefined), hatSplit ? `${tsName(stopOn)} stopped` : `${title} stopped`, '') : undefined);
   // A disconnect can come back with a notice (BrandMeister would not remove a static talkgroup); the disconnect itself went through.
@@ -463,6 +464,8 @@
                     <select class="input !min-h-11 !w-auto" bind:value={module} disabled={busy} aria-label="Module" title="The module (room) of the reflector" data-testid="{sel}-module">
                       {#each (sel === 'dstar' ? DSTAR_MODULES : M17_MODULES) as x (x)}<option value={x}>Module {x}</option>{/each}
                     </select>
+                  {:else if sel === 'ysf'}
+                    <input type="number" min="1" max="99" step="1" class="input !min-h-11 !w-24" bind:value={dgid} disabled={busy} aria-label="DG-ID" placeholder="DG-ID" title="The room on a reflector that has several (1 to 99). Leave it empty for any other reflector." data-testid="ysf-dgid" />
                   {/if}
                   <button class="btn btn-primary !min-h-11 grow sm:grow-0" disabled={busy || !value}><Plug size={14} aria-hidden="true" />Connect</button>
                 </div>

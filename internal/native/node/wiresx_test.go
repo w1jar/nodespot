@@ -339,6 +339,28 @@ func TestWiresXFavorites(t *testing.T) {
 	}
 }
 
+// A radio links a room of a reflector (a DG-ID) by its favorite, which has a
+// number of its own; the reflector's number links it without one.
+func TestWiresXFavoriteDGID(t *testing.T) {
+	w := newWXEngine(t, ysfActive)
+	w.use(mode.YSF)
+	w.favs[mode.YSF] = []DialRoom{{ID: "12345#22", Name: "Room 22"}, {ID: "12345#7", Name: "Room 7"}, {ID: "12345", Name: "All"}}
+	if got := roomNumbers(w.wxFavorites(w.DialPlan(), mode.YSF)); !slices.Equal(got, []string{"82345", "82346", "12345"}) {
+		t.Fatalf("rooms %v", got)
+	}
+	for _, c := range [][2]string{{"82345", "12345#22"}, {"12345", "12345"}, {"82346", "12345#7"}} {
+		if s := w.status(connect(c[0])); !strings.HasPrefix(s, "3 "+c[0]) {
+			t.Fatalf("connect to %s: %q", c[0], s)
+		}
+		if to := w.fake(mode.YSF).Status().Target; to == nil || to.ID != c[1] {
+			t.Fatalf("room %s linked %v, want %s", c[0], to, c[1])
+		}
+		if s := w.status(wiresx.Request{Kind: wiresx.Find}); !strings.HasPrefix(s, "3 "+c[0]) {
+			t.Fatalf("find on %s: %q", c[1], s)
+		}
+	}
+}
+
 func TestWiresXRooms(t *testing.T) {
 	w := newWXEngine(t, ysfActive)
 	w.use(mode.YSF)

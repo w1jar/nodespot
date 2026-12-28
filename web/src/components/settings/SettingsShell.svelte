@@ -3,6 +3,7 @@
   import type { Component } from 'svelte';
   import Radio from '@lucide/svelte/icons/radio';
   import RadioTower from '@lucide/svelte/icons/radio-tower';
+  import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import Network from '@lucide/svelte/icons/network';
   import Server from '@lucide/svelte/icons/server';
@@ -19,10 +20,13 @@
   import { findSetting } from '../../lib/settingsfind';
   import { channelValue, displayValue, interfaceValue } from '../../lib/settingsvalues';
   import type { Station } from '../../lib/types';
-  import { groups, units, defaultGroup } from './sections';
+  import { groupsFor, defaultGroupFor, units } from './sections';
   import SettingsUnit from './SettingsUnit.svelte';
 
-  const icons: Record<string, Component<any>> = { station: RadioTower, radio: Radio, sound: Volume2, network: Network, system: Server };
+  const icons: Record<string, Component<any>> = { station: RadioTower, radio: Radio, vocoders: AudioLines, sound: Volume2, network: Network, system: Server };
+
+  const ambeOnly = $derived(!!app.node?.ambeOnly);
+  const groups = $derived(groupsFor(ambeOnly)), defaultGroup = $derived(defaultGroupFor(ambeOnly));
 
   const route = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: g.tabs.map((t) => t.id) })), defaultGroup) ?? { group: defaultGroup, tab: null });
   const grp = $derived(groups.find((g) => g.id === route.group) ?? groups[0]);
@@ -30,11 +34,13 @@
   // On a phone "#/settings" is the list of pages, and a page is on its own; from md up both are side by side.
   const listOnly = $derived(/^\/settings\/?$/.test(router.path));
   // A page left with unsaved changes stays loaded, hidden, so they are still there on the way back.
-  const shown = $derived(units.filter((u) => page.units.includes(u) || unitDirty(u.key)));
+  const here = $derived(new Set(groups.flatMap((g) => g.tabs.flatMap((t) => t.units))));
+  const shown = $derived(units.filter((u) => here.has(u) && (page.units.includes(u) || unitDirty(u.key))));
 
   let station = $state<Station | null>(null), lists = $state(''), lookup = $state('');
   $effect(() => {
     void page.id; void dirtyCount();
+    if (ambeOnly) return; // no node: no station
     untrack(() => { api.station().then((s) => { station = s; }, () => {}); });
   });
   onMount(() => {
@@ -47,20 +53,21 @@
   const updCount = $derived((app.updates.nodespot || (app.system?.updateAvailable ?? false) ? 1 : 0) + app.updates.os);
   const updWarn = $derived(app.updates.security > 0 || app.updates.reboot);
   const updText = $derived(app.updates.reboot && !updCount ? 'Reboot needed' : updCount ? `${updCount} new` : '');
-  const values = $derived<Record<string, string>>({
+  const values = $derived<Record<string, string>>(ambeOnly ? { 'system/overview': app.system?.hostname ?? '', 'system/updates': updText } : {
     'station/callsign': app.node?.callsign ?? '',
     'station/lookup': lookup,
     'station/hostlists': lists,
     'radio/interface': interfaceValue(station, app.node),
     'radio/channel': channelValue(station, app.node),
     'radio/display': displayValue(station),
+    'vocoders/vocoders': app.node?.vocoder?.none ? 'None' : app.node?.vocoder?.down ? 'Not working' : '',
     'sound/mic': app.pttOn ? 'PTT on' : 'Off',
     'system/overview': app.system?.hostname ?? '',
     'system/updates': updText,
   });
 
   let q = $state(''), missing = $state(''), root = $state<HTMLElement>();
-  const hits = $derived(searchSettings(q));
+  const hits = $derived(searchSettings(q, ambeOnly));
   const name = (path: string) => { const [g, t] = path.split('/'), gr = groups.find((x) => x.id === g); return `${gr?.label} › ${gr?.tabs.find((x) => x.id === t)?.label}`; };
   const href = (h: { page: string; label: string }) => '/settings/' + h.page + '?find=' + encodeURIComponent(h.label);
   function openFirst(e: Event) { e.preventDefault(); if (hits.length) { location.hash = href(hits[0]); q = ''; } }
@@ -126,7 +133,7 @@
                 class="flex min-h-[1.8rem] items-center gap-2 rounded px-2.5 py-0.5 text-sm pointer-coarse:min-h-11 {on ? 'md:bg-surface-2 md:font-semibold md:shadow-[inset_3px_0_0_var(--accent)]' : 'hover:bg-surface-2'}">
                 <span class="shrink-0">{t.label}</span>
                 {#if dirty}<span class="ml-auto text-xs font-medium text-warn">Not saved</span>
-                {:else if value}<span class="ml-auto truncate text-xs {t.id === 'updates' && updWarn ? 'font-medium text-warn' : 'font-normal text-muted'}" title={value}>{value}</span>{/if}
+                {:else if value}<span class="ml-auto truncate text-xs {(t.id === 'updates' && updWarn) || (t.id === 'vocoders' && !app.node?.vocoder?.noVocoder) ? 'font-medium text-warn' : 'font-normal text-muted'}" title={value}>{value}</span>{/if}
                 <ChevronRight size={15} class="shrink-0 text-muted md:hidden {dirty || value ? '' : 'ml-auto'}" />
               </a></li>
             {/each}

@@ -343,6 +343,9 @@ func TestInstallOptionParsing(t *testing.T) {
 		{"NODESPOT_HAT=maybe"},
 		{"NODESPOT_TAKEOVER=undo", "NODESPOT_HAT=1"},
 		{"NODESPOT_VOCODER=maybe"},
+		{"NODESPOT_AMBE_ONLY=maybe"},
+		{"NODESPOT_AMBE_ONLY=1", "NODESPOT_HAT=1"},
+		{"NODESPOT_AMBE_ONLY=1", "NODESPOT_TAKEOVER=undo"},
 		{"NODESPOT_TAKEOVER=undo", "NODESPOT_VOCODER=1"},
 		{"NODESPOT_PORT=443"},
 		{"NODESPOT_PORT=81"},
@@ -553,6 +556,61 @@ func TestInstallPrepareHat(t *testing.T) {
 		if err != nil || !strings.Contains(out, "RESULT="+c.result) || c.result == "" && !strings.HasSuffix(out, "RESULT=\n") ||
 			strings.Contains(out, "[y/N]") != c.asked || (statErr == nil) != c.prepared {
 			t.Errorf("%s: %v, prepared %v\n%s", c.name, err, statErr == nil, out)
+		}
+	}
+}
+
+// TestInstallAmbeOnly runs ambe_only with a fake helper: only a 2 or
+// NODESPOT_AMBE_ONLY=1 turns the node off, and then there is no question about a
+// hat.
+func TestInstallAmbeOnly(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+	s := installScript(t)
+	i := strings.Index(s, "# ---8<--- ambe-only")
+	j := strings.Index(s, "# --->8--- ambe-only")
+	if i < 0 || j < i {
+		t.Fatal("ambe-only markers not found")
+	}
+	for _, c := range []struct {
+		name, want, answer string // answer "-": no terminal
+		code               int
+		result             string
+		asked, did         bool
+	}{
+		{"a node", "ask", "1\n", 0, "", true, false},
+		{"enter", "ask", "\n", 0, "", true, false},
+		{"something else", "ask", "yes\n", 0, "", true, false},
+		{"an AMBE server", "ask", "2\n", 0, "this computer is only that", true, true},
+		{"it fails", "ask", "2\n", 1, "not set up", true, true},
+		{"no terminal", "ask", "-", 0, "", false, false},
+		{"upgrade or NODESPOT_AMBE_ONLY=0", "0", "2\n", 0, "", false, false},
+		{"NODESPOT_AMBE_ONLY=1", "1", "-", 0, "this computer is only that", false, true},
+	} {
+		dir := t.TempDir()
+		helper, tty, did := filepath.Join(dir, "helper"), filepath.Join(dir, "tty"), filepath.Join(dir, "did")
+		if err := os.WriteFile(helper, []byte(fmt.Sprintf("#!/bin/sh\n[ \"$*\" = \"ambe-only on\" ] || exit 9\n: >%s\nexit %d\n", did, c.code)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if c.answer != "-" {
+			if err := os.WriteFile(tty, []byte(c.answer), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		script := "set -eu\nsay() { :; }\nHAT_WANT=ask\nAMBE_WANT=" + c.want + "\n" + s[i:j] + "ambe_only\nprintf '\\nRESULT=%s HAT=%s\\n' \"$AMBE_RESULT\" \"$HAT_WANT\"\n"
+		cmd := exec.Command("sh", "-c", script)
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "NODESPOT_HELPER=" + helper, "NODESPOT_TTY=" + tty}
+		b, err := cmd.CombinedOutput()
+		out := string(b)
+		_, statErr := os.Stat(did)
+		hat := " HAT=ask\n"
+		if c.did && c.code == 0 {
+			hat = " HAT=0\n"
+		}
+		if err != nil || !strings.Contains(out, "RESULT="+c.result) || c.result == "" && !strings.Contains(out, "RESULT= HAT") ||
+			!strings.HasSuffix(out, hat) || strings.Contains(out, "What is this computer for?") != c.asked || (statErr == nil) != c.did {
+			t.Errorf("%s: %v, did %v\n%s", c.name, err, statErr == nil, out)
 		}
 	}
 }

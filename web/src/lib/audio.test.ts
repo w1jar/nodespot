@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, filterOn, k4h818Audio, programmedText, sa818EmphasisOn, sa818Body, sa818VolumeError, tailChoice, tailValue, TAIL_CHOICES, withKeys, AGC_DEFAULTS, AGC_FIELDS, AUDIO_ADV_KEYS, RADIO_ADV_KEYS, SA818_FILTER_DEFAULTS, DELAY_FIELDS, GAIN_FIELDS, TIMER_FIELDS, ID_FIELDS } from './audio.ts';
+import { audioBody, audioDirty, VOCODER_ADV_KEYS, audioError, effectiveFlat, effectivePL, fieldError, filterOn, k4h818Audio, programmedText, sa818EmphasisOn, sa818Body, sa818VolumeError, tailChoice, tailValue, TAIL_CHOICES, withKeys, AGC_DEFAULTS, AGC_FIELDS, AUDIO_ADV_KEYS, RADIO_ADV_KEYS, SA818_FILTER_DEFAULTS, DELAY_FIELDS, GAIN_FIELDS, TIMER_FIELDS, ID_FIELDS } from './audio.ts';
 import type { Station } from './types';
 
 const base = (): Station => ({ callsign: 'N0CALL', radio: { frequencyMHz: 146.52 }, id: { enabled: true, wpm: 20, extra: 1 }, advanced: { hangMs: 700, md380: '127.0.0.1:2470', modeAgc: false }, dmrId: 1234567 });
@@ -215,4 +215,9 @@ test('listenEmphasis: on is the default, only an explicit off is saved, and the 
   assert.ok(AUDIO_ADV_KEYS.includes('listenEmphasis') && !RADIO_ADV_KEYS.includes('listenEmphasis'));
   assert.equal(audioDirty(b, { ...b.advanced, listenEmphasis: true }, b.id), false);
   assert.equal(audioDirty(b, { ...b.advanced, listenEmphasis: false }, b.id), true);
+});
+
+test('saving the AMBE choice keeps the old stick keys and drops the second port when unset', () => {
+  const saved = { vocoder: 'server' as const, ambeServer: '192.0.2.10:2460', ambePort2: 2461, ambeDevice: '/dev/ttyUSB0', ambeBaud: 230400, hangMs: 5 };
+  assert.deepEqual(withKeys(saved, {}, VOCODER_ADV_KEYS), { ambeDevice: '/dev/ttyUSB0', ambeBaud: 230400, hangMs: 5 });
 });

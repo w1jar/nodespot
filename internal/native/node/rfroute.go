@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
-	"github.com/w1jar/nodespot/internal/dv/vocoder"
-	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
@@ -33,8 +31,11 @@ func (e *Engine) ysfHat() bool { return e.o.RF != nil && e.o.ModemConfig.HatMode
 func (e *Engine) envFor(c *Config, name string) mode.Env {
 	env := e.env(c)
 	env.Title = c.ModeTitle(name)
-	if hw, ok := env.AMBE.(*ambe3000.Client); ok {
-		env.AMBE = modeAMBE{e: e, c: hw, name: name} // takes the pin in Split
+	if env.AMBE == nil {
+		env.AMBE = modeAMBE{e: e, name: name}
+		if ambeMode(name) || name == mode.DStar {
+			go e.encoders() // so that it is ready for the first call; not here, where mu may be held
+		}
 	}
 	env.RFBothSlots = e.bothSlots(c, name, env)
 	if env.RFBothSlots {
@@ -275,51 +276,6 @@ func TranscodeWarning(hat, name string) string {
 		article = "An "
 	}
 	return article + hat + " radio reaches " + to + " through two vocoders, which loses audio quality. Use " + radio + " radio for the best audio."
-}
-
-// ambeVocoder is the AMBE vocoder the bridge uses: Options.AMBE, the AMBE
-// chip when one is configured, or one client of the software vocoder shared
-// by every bridge, at the configured address.
-func (e *Engine) ambeVocoder() vocoder.AMBE {
-	if e.o.AMBE != nil {
-		return e.o.AMBE
-	}
-	e.mu.Lock()
-	a := e.cfg.Station.Advanced
-	e.mu.Unlock()
-	if hw := e.hwVocoder(a); hw != nil {
-		return hw
-	}
-	addr := a.MD380
-	if addr == "" {
-		addr = dv.DefaultMD380
-	}
-	timeout := time.Duration(a.MD380TimeoutMS) * time.Millisecond
-	e.ambeMu.Lock()
-	defer e.ambeMu.Unlock()
-	if e.ambeOwn == nil {
-		e.ambeOwn = vocoder.NewMD380(addr, timeout)
-	} else {
-		e.ambeOwn.Reconfigure(addr, timeout)
-	}
-	return e.ambeOwn
-}
-
-// closeAMBE closes the vocoder client the engine made.
-func (e *Engine) closeAMBE() {
-	e.ambeMu.Lock()
-	own, own2, hw := e.ambeOwn, e.voc2.own, e.ambeHW
-	e.ambeOwn, e.voc2.own, e.ambeHW, e.pin = nil, nil, nil, vocPin{}
-	e.ambeMu.Unlock()
-	if hw != nil {
-		_ = hw.Close()
-	}
-	if own != nil {
-		_ = own.Close()
-	}
-	if own2 != nil {
-		_ = own2.Close()
-	}
 }
 
 // syncRF links the RF endpoint's slots to the active mode in (nil: none).

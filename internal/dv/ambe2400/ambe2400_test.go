@@ -3,6 +3,11 @@
 package ambe2400
 
 import (
+	"bytes"
+	"compress/gzip"
+	_ "embed"
+	"encoding/binary"
+	"io"
 	"math"
 	"math/rand/v2"
 	"testing"
@@ -41,25 +46,22 @@ func rms(p []int16) float64 {
 }
 
 func TestTables(t *testing.T) {
-	for b0, n := range harmonics {
-		sum := 0
+	for b0 := range pitches {
+		n, sum := harmonicsOf(b0), 0
 		for _, c := range blocks[n] {
 			if c < 1 || c > maxBlock {
 				t.Fatalf("%d harmonics: block of %d", n, c)
 			}
 			sum += int(c)
 		}
-		if sum != int(n) {
+		if sum != n {
 			t.Errorf("%d harmonics: blocks hold %d", n, sum)
 		}
 		if n < 9 || n > maxHarm {
 			t.Errorf("b0 %d: %d harmonics", b0, n)
 		}
-		if f := uint64(fundamental[b0]); f*uint64(n) >= 1<<31 {
+		if pitchOf(b0)*float64(n) >= .5 {
 			t.Errorf("b0 %d: harmonic %d is above 4 kHz", b0, n)
-		}
-		if b0 > 0 && fundamental[b0] >= fundamental[b0-1] {
-			t.Errorf("b0 %d: the pitch does not fall", b0)
 		}
 	}
 	seen := map[int]bool{}
@@ -100,8 +102,8 @@ func TestSilentFrame(t *testing.T) {
 	}
 }
 
-// Up to three wrong bits in the protected part are corrected; four in one
-// word are noticed in c0, and four in all are too many.
+// Up to three wrong bits in each protected word are corrected; four are
+// noticed in c0.
 func TestFrameErrors(t *testing.T) {
 	r := rand.New(rand.NewPCG(3, 4))
 	flip := func(f *[FrameBytes]byte, at int) { f[at/8] ^= 0x80 >> (at % 8) }
@@ -143,15 +145,14 @@ func TestFrameErrors(t *testing.T) {
 	flip(&f, 6)
 	flip(&f, 2)
 	flip(&f, 8)
-	if _, ok := unpack(&f); ok {
-		t.Fatal("two errors in each word were let through")
+	if got, ok := unpack(&f); !ok || got != b {
+		t.Fatal("two errors in each word were not corrected")
 	}
 }
 
 // A voiced sound comes back at its pitch, HeadroomDb under its level.
 func TestVoice(t *testing.T) {
-	// Not 210 Hz: the pitch estimator, P25's, takes that one for 70 Hz.
-	for _, f0 := range []float64{95, 130, 170, 250} {
+	for _, f0 := range []float64{70, 95, 130, 170, 210, 250} {
 		for _, level := range []float64{300, 3000} {
 			e, d := NewEncoder(), NewDecoder()
 			var in, out []int16
@@ -168,7 +169,7 @@ func TestVoice(t *testing.T) {
 			}
 			// The strongest lag of the autocorrelation near one period.
 			best, lag := math.Inf(-1), 0
-			for l := 20; l <= 100; l++ {
+			for l := 20; l <= 130; l++ {
 				if s := autocorr(out, l); s > best {
 					best, lag = s, l
 				}
@@ -225,14 +226,14 @@ func TestSilence(t *testing.T) {
 		d.Decode(&f)
 	}
 	var zero, q [160]int16
-	for k := range 5 {
+	for k := range 7 {
 		f := e.Encode(&zero)
-		if k > 0 && f != Silence {
+		if k > 1 && f != Silence {
 			t.Fatalf("silence %d is coded as %x", k, f)
 		}
 		q = d.Decode(&f)
 	}
-	if r := rms(q[:]); r > 1 {
+	if r := rms(q[:]); r > 2 {
 		t.Fatalf("silence plays at %.1f", r)
 	}
 	// Speech after it is whole again.
@@ -247,11 +248,11 @@ func TestSilence(t *testing.T) {
 	}
 }
 
-// Pitches 120 to 123 are speech: they play, and the frame after one goes on
-// from its gain and shape. 124 is silence.
+// Pitches 120 to 123 are speech, and 124 is unvoiced, as loud as its gain says.
+// All of them pass their shape on to the next frame.
 func TestLowestPitches(t *testing.T) {
 	speech := indexes{40, 15, 30, 100, 50, 5, 5, 5, 4}
-	for b0 := sent; b0 <= pitches; b0++ {
+	for b0 := sent; b0 <= b0Silent; b0++ {
 		d := NewDecoder()
 		for range 10 {
 			f := pack(&speech)
@@ -265,21 +266,116 @@ func TestLowestPitches(t *testing.T) {
 			q := d.Decode(&f)
 			out = append(out, q[:]...)
 		}
-		gain := d.h.gamma
-		if plays := rms(out[320:]) > 100; plays != (b0 < pitches) {
-			t.Errorf("b0 %d plays at %.0f", b0, rms(out[320:]))
+		if r := rms(out[320:]); r < 50 {
+			t.Errorf("b0 %d plays at %.0f", b0, r)
 		}
-		if b0 < pitches && gain == 0 {
-			t.Errorf("b0 %d: the gain was forgotten", b0)
+		if d.h.l != harmonicsOf(b0) {
+			t.Errorf("b0 %d: the shape was not kept", b0)
 		}
 	}
 }
 
-// The encoder leaves those pitches out: other software plays them as silence.
+// What an AMBE-3000F chip plays for a frame sent over and over (2026-12-28):
+// the amplitudes of the eight loudest harmonics.
+func TestLikeTheChip(t *testing.T) {
+	for _, c := range []struct {
+		b    indexes
+		want map[int]float64
+	}{
+		{indexes{0, 15, 52, 90, 11, 5, 1, 12, 12}, map[int]float64{2: 116, 3: 57, 4: 95, 5: 140, 6: 6318, 7: 784, 8: 41, 9: 80}},
+		{indexes{20, 15, 52, 166, 101, 11, 8, 7, 6}, map[int]float64{1: 247, 2: 234, 3: 377, 4: 337, 5: 385, 6: 915, 10: 695, 11: 766}},
+		{indexes{40, 15, 50, 160, 77, 5, 10, 5, 8}, map[int]float64{2: 181, 4: 224, 5: 1669, 7: 121, 9: 159, 14: 233, 15: 4664, 16: 605}},
+		{indexes{60, 15, 47, 160, 70, 7, 14, 7, 6}, map[int]float64{2: 100, 4: 234, 5: 287, 9: 794, 12: 105, 19: 5639, 20: 1914, 21: 131}},
+		{indexes{80, 15, 48, 155, 45, 7, 9, 3, 14}, map[int]float64{3: 223, 4: 209, 7: 814, 9: 963, 13: 379, 16: 1791, 17: 1301, 29: 1094}},
+		{indexes{100, 15, 50, 170, 63, 9, 8, 9, 10}, map[int]float64{2: 3470, 3: 5097, 19: 212, 20: 319, 21: 248, 29: 537, 30: 603, 31: 482}},
+		{indexes{0, 15, 55, 111, 41, 15, 1, 0, 10}, map[int]float64{1: 326, 2: 203, 3: 82, 5: 377, 6: 1737, 7: 1027, 8: 266, 9: 144}},
+		{indexes{62, 15, 51, 165, 61, 13, 12, 6, 10}, map[int]float64{1: 539, 3: 117, 5: 1547, 6: 116, 13: 185, 14: 1826, 16: 267, 17: 274}},
+	} {
+		d, f := NewDecoder(), pack(&c.b)
+		var out []int16
+		for k := range 30 {
+			q := d.Decode(&f)
+			if k >= 25 {
+				out = append(out, q[:]...)
+			}
+		}
+		for h, want := range c.want {
+			var re, im, sum float64
+			for i, v := range out {
+				w := 1 - math.Cos(2*math.Pi*(float64(i)+.5)/float64(len(out)))
+				sn, cs := math.Sincos(2 * math.Pi * pitchOf(c.b[0]) * float64(h*i))
+				re, im, sum = re+w*cs*float64(v), im+w*sn*float64(v), sum+w
+			}
+			got := 2 * math.Hypot(re, im) / sum * (1 << headroom)
+			if db := 20 * math.Log10(got/want); math.Abs(db) > 1.5 {
+				t.Errorf("%v: harmonic %d is %+.1f dB off", c.b, h, db)
+			}
+		}
+	}
+}
+
+//go:embed testdata/speech.gz
+var chipSpeech []byte
+
+// The encoder chooses what an AMBE-3000F chip chooses for the same speech.
+func TestEncodesLikeTheChip(t *testing.T) {
+	z, err := gzip.NewReader(bytes.NewReader(chipSpeech))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(data) / (FrameBytes + 320)
+	frames, sound := data[:n*FrameBytes], data[n*FrameBytes:]
+	e := NewEncoder()
+	var voicing, both, pitch, gain int
+	for k := range n {
+		var pcm [160]int16
+		for i := range pcm {
+			pcm[i] = int16(binary.LittleEndian.Uint16(sound[320*k+2*i:]))
+		}
+		f, chip := e.Encode(&pcm), [FrameBytes]byte(frames[k*FrameBytes:])
+		a, _ := unpack(&f)
+		b, ok := unpack(&chip)
+		if !ok {
+			t.Fatalf("frame %d of the chip is damaged", k)
+		}
+		if (a[1] == 0) != (b[1] == 0) {
+			voicing++
+		} else if a[1] != 0 {
+			both++
+			if d := a[0] - b[0]; d < -3 || d > 3 { // 4.6 %
+				pitch++
+			}
+		}
+		if d := a[2] - b[2]; k > 0 && (d < -2 || d > 2) { // 2 dB
+			gain++
+		}
+	}
+	t.Logf("%d frames: %d not alike in being voiced; %d voiced, %d at another pitch; %d at another level", n, voicing, both, pitch, gain)
+	if voicing > n/10 || both < n/3 || pitch > both/10 || gain > n/20 {
+		t.Error("too many")
+	}
+}
+
+// The encoder finds pitches over all of its range, and leaves the lowest ones
+// out: other software plays them as silence.
 func TestEncoderPitches(t *testing.T) {
-	for _, w0 := range []uint32{1, fundamental[pitches-1], fundamental[sent]} {
-		if b0 := nearestPitch(int32(w0)); b0 != sent-1 {
-			t.Errorf("w0 %d is sent as %d", w0, b0)
+	for f0 := 63.; f0 < 410; f0 *= 1.03 {
+		e := NewEncoder()
+		for k := range 12 {
+			p := voice(f0, 2000, k)
+			f := e.Encode(&p)
+			b, _ := unpack(&f)
+			if b[0] >= sent {
+				t.Fatalf("%.0f Hz is sent as %d", f0, b[0])
+			}
+			want := max(f0, pitchOf(sent-1)*8000)
+			if got := pitchOf(b[0]) * 8000; k >= 3 && (b[1] == 0 || math.Abs(got/want-1) > .025) {
+				t.Errorf("%.0f Hz, frame %d: %.0f Hz, voicing %d", f0, k, got, b[1])
+			}
 		}
 	}
 }

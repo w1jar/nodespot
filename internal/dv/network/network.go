@@ -90,6 +90,9 @@ type CallHeader struct {
 	// voice (Data FR: a Wires-X command, a picture, a position): it is no
 	// call to pass on or to show.
 	Data bool
+	// DGID is the DG-ID a YSF radio transmitted with (1 to 99), 0 for none:
+	// it goes on to the reflector in place of the target's (ctl.Target.DGID).
+	DGID uint8
 }
 
 // Callsign is the callsign of the caller to show: h.Src, or "" when Src is

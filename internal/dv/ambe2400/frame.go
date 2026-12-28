@@ -40,8 +40,14 @@ import (
 // Silence is the frame for silence, D-Star's own.
 var Silence = [FrameBytes]byte(dstar.NullAMBE)
 
-// maxErrors is how many corrected bits a frame may have to be played; with
-// more the bare bits are likely wrong too.
+// silence is what is in it.
+var silence = func() indexes {
+	b, _ := unpack(&Silence)
+	return b
+}()
+
+// maxErrors is how many wrong bits c0 may have for the frame to be played, as
+// a chip plays it: with more its data, and with it c1's mask, are not known.
 const maxErrors = 3
 
 // fields are the voice bits of b0 to b8, from the top one: numbers in the
@@ -121,10 +127,7 @@ func unpack(f *[FrameBytes]byte) (b indexes, ok bool) {
 		return b, false // four errors in c0: the mask is not known
 	}
 	// The last bit of c1 is left out: not every sender fills it.
-	u1, n := imbe.GolayDecode((c1 ^ mask(u0)) >> 1)
-	if errs+n > maxErrors {
-		return b, false
-	}
+	u1, _ := imbe.GolayDecode((c1 ^ mask(u0)) >> 1)
 	v := uint64(u0)<<36 | uint64(u1)<<24 | uint64(w[4])<<12 | uint64(w[5])
 	for i, ps := range fields {
 		for _, p := range ps {

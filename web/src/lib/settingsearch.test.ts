@@ -23,6 +23,7 @@ test('names come before other words, and every word must match', () => {
 });
 test('other words for a setting find it', () => {
   assert.ok(labels('colour').includes('Color code'));
+  assert.ok(labels('ambeserver').includes('AMBE server'));
   assert.ok(labels('reboot').includes('Power'));
   assert.ok(labels('ptt phone').includes('Push-to-talk from the browser'));
   assert.ok(labels('wireless password').includes('Add a network'));
@@ -30,4 +31,10 @@ test('other words for a setting find it', () => {
 test('an empty box finds nothing and a wide word finds at most 12', () => {
   assert.deepEqual(searchSettings('  '), []);
   assert.ok(searchSettings('s').length <= 12);
+});
+test('a machine that is only an AMBE server finds only what it shows', () => {
+  assert.deepEqual(searchSettings('color', true), []);
+  assert.deepEqual(searchSettings('node service', true), []);
+  assert.ok(searchSettings('dvstick', true).some((h) => h.label === 'AMBE server'));
+  assert.ok(searchSettings('hostname', true).length > 0);
 });

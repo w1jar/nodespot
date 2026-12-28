@@ -34,7 +34,7 @@ const (
 // client except to select one of these. The software AMBE vocoder is the vocoder the
 // DMR, YSF, P25 and NXDN modes use.
 func logUnits() []string {
-	return []string{nodeService, "nodespot", "nodespot-helper", "md380-emu", "NetworkManager", "systemd-networkd", "nodespot-wifi-watchdog"}
+	return []string{nodeService, "nodespot", "nodespot-helper", "nodespot-ambe", "NetworkManager", "systemd-networkd", "nodespot-wifi-watchdog"}
 }
 
 // LogUnits returns the units the journal viewer accepts.

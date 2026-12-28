@@ -466,7 +466,7 @@ func (m *Manager) Get(mode string) (List, error) {
 
 // Resolve turns a picked value into a tune target. mode is YSF, P25, NXDN,
 // M17 or DSTAR (any case). For YSF the value is a reflector id, a name or
-// host:port; for P25 and NXDN a talkgroup; for M17 "M17-XXX C" and for D-Star
+// host:port, each with an optional DG-ID ("12345#22"); for P25 and NXDN a talkgroup; for M17 "M17-XXX C" and for D-Star
 // "XRF757 C" or "REF001 C" (reflector and module), whose Room is that same text (a D-Star
 // target gets its protocol's port: the lists carry none). ok is false for a
 // value that is not in the list (a literal YSF host:port needs no list).
@@ -513,16 +513,28 @@ func (m *Manager) Resolve(mode, value string) (ctl.Target, bool) {
 	m.mu.Lock()
 	l := m.lists[mode]
 	m.mu.Unlock()
-	if l == nil {
-		return ctl.Target{}, false
+	if l != nil {
+		for _, it := range l.items {
+			if it.Value == value || (mode == "ysf" && it.Name == value) {
+				return ctl.Target{Room: it.Value + module, Name: it.Name, Host: it.Address, Port: it.Port}, true
+			}
+		}
 	}
-	for _, it := range l.items {
-		if it.Value == value || (mode == "ysf" && it.Name == value) {
-			return ctl.Target{Room: it.Value + module, Name: it.Name, Host: it.Address, Port: it.Port}, true
+	if mode == "ysf" {
+		// Only now, as a name may end like a DG-ID.
+		if refl, dgid := splitDGID(value); refl != strings.TrimSpace(value) {
+			t, ok := m.Resolve(mode, refl)
+			if t.Room != "" {
+				t.Room = joinDGID(t.Room, dgid)
+			}
+			return t, ok
 		}
 	}
 	return ctl.Target{}, false
 }
+
+// The parameters called mode hide the package.
+var splitDGID, joinDGID = mode.SplitDGID, mode.JoinDGID
 
 func splitHostPort(s string) (string, int, bool) {
 	i := strings.LastIndex(s, ":")

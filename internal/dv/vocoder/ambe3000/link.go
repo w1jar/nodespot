@@ -16,18 +16,27 @@ type link interface {
 }
 
 // udpLink talks to an AMBEserver: one packet per datagram.
-type udpLink struct{ c *net.UDPConn }
+type udpLink struct {
+	c  *net.UDPConn
+	to *net.UDPAddr
+}
 
-func dialUDP(addr string) (link, error) {
-	ra, err := net.ResolveUDPAddr("udp", addr)
+// lookUp finds the address of an AMBEserver; tests replace it.
+var lookUp = func(addr string) (*net.UDPAddr, error) { return net.ResolveUDPAddr("udp", addr) }
+
+// dialUDP opens the link to addr, whose address is at if that is not nil.
+func dialUDP(addr string, at *net.UDPAddr) (link, error) {
+	if at == nil {
+		var err error
+		if at, err = lookUp(addr); err != nil {
+			return nil, err
+		}
+	}
+	c, err := net.DialUDP("udp", nil, at)
 	if err != nil {
 		return nil, err
 	}
-	c, err := net.DialUDP("udp", nil, ra)
-	if err != nil {
-		return nil, err
-	}
-	return &udpLink{c: c}, nil
+	return &udpLink{c: c, to: at}, nil
 }
 
 func (u *udpLink) write(p []byte) error { _, err := u.c.Write(p); return err }
