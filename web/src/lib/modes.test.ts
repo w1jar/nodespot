@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, voicelessModes, setUpVoiceless, noVoiceText, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, parrotPassthrough, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, vocoderAction, MODE_ORDER } from './modes.ts';
+import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, voicelessModes, setUpVoiceless, noVoiceText, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, parrotPassthrough, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, vocoderAction, MODE_ORDER, ysfSplit } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus, ModeStatus, ModeField } from './types';
 
 const bm: ModeInfo = {
@@ -723,4 +723,13 @@ test('vocoderAction: the button where a vocoder is missing', () => {
   assert.equal(vocoderAction(v(true), {}), '');
   assert.equal(vocoderAction(v(false), { kind: 'server' }), '');
   assert.equal(vocoderAction({ installed: false, active: false, supported: false } as never, {}), '');
+});
+
+test('a YSF favorite opens as its reflector and DG-ID, and saves as it was', () => {
+  for (const [target, text, dgid] of [['12345#22', '12345', 22], ['12345#07', '12345', 7], ['192.0.2.9:42000#99', '192.0.2.9:42000', 99],
+    ['12345', '12345', null], ['12345#0', '12345#0', null], ['12345#100', '12345#100', null], ['#22', '#22', null], ['', '', null]] as const) {
+    assert.deepEqual(ysfSplit(target), { text, dgid });
+    assert.equal(targetValue('ysf', text, 'A', dgid), target.replace('#07', '#7'));
+  }
+  assert.equal(targetValue('ysf', ysfSplit('12345#22').text, 'A', null), '12345');
 });

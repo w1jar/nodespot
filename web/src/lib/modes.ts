@@ -459,6 +459,12 @@ export function ysfTune(text: string, dgid: string | number | null | undefined):
   return t && !/#\d{1,2}$/.test(t) && Number.isInteger(n) && n >= 1 && n <= 99 ? `${t}#${n}` : t;
 }
 
+/** A YSF target as its reflector and its DG-ID (null: none), the reverse of ysfTune. */
+export function ysfSplit(target: string): { text: string; dgid: number | null } {
+  const m = /^(.+)#(\d{1,2})$/.exec(target.trim()), n = Number(m?.[2] ?? 0);
+  return m && n >= 1 ? { text: m[1], dgid: n } : { text: target.trim(), dgid: null };
+}
+
 /** The target to connect to from what is typed: M17 and D-Star add the module, YSF the DG-ID, the others use the text as it is. */
 export function targetValue(mode: string, text: string, module = 'A', dgid?: string | number | null): string {
   return mode === 'm17' ? m17Tune(text, module) : mode === 'dstar' ? dstarTune(text, module) : mode === 'ysf' ? ysfTune(text, dgid) : text.trim();
