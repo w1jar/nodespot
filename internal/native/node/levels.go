@@ -17,7 +17,7 @@ type LevelPath string
 // The paths. EchoLink (GSM) is analog in level, but its own path so it can
 // get its own target later.
 const (
-	PathVocoder  LevelPath = "vocoder"  // DMR networks, YSF, NXDN, P25, M17
+	PathVocoder  LevelPath = "vocoder"  // DMR networks, YSF, NXDN, P25, M17, D-Star
 	PathAnalog   LevelPath = "analog"   // AllStar (ulaw or plain), and no network audio
 	PathEchoLink LevelPath = "echolink" // EchoLink (GSM)
 )
@@ -57,7 +57,9 @@ var TrimCodecs = []string{CodecAMBE, CodecIMBE, CodecCodec2, CodecGSM, CodecULaw
 
 // CodecFor is the codec of the audio a mode sends to the network ("" for
 // none: the Parrot with the plain codec, no mode). codec is the Parrot's
-// codec setting and is read only for it.
+// codec setting and is read only for it. D-Star has none here: its AMBE is
+// another one than that of DMR, YSF and NXDN, and the guided test, which finds
+// the trims, does not measure it.
 func CodecFor(modeName, codec string) string {
 	switch mode.BaseOf(modeName) {
 	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN:
@@ -104,7 +106,7 @@ func (a Advanced) P56Target(path LevelPath) float64 {
 // then goes nowhere but the level meters.
 func PathFor(modeName, codec string) LevelPath {
 	switch mode.BaseOf(modeName) {
-	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN, mode.P25, mode.M17:
+	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN, mode.P25, mode.M17, mode.DStar:
 		return PathVocoder
 	case mode.EchoLink:
 		return PathEchoLink

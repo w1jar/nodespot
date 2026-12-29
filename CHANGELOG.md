@@ -16,6 +16,9 @@ Release notes are taken from the section of the tag being released
 - Caller names from hamdb.org show up sooner when many new callers talk
 - The full menu shows in narrower windows, from 1024 pixels wide
 
+### Fixed
+- Talking from the browser on D-Star is no longer 3 dB louder than on the other digital modes
+
 ## [1.9.1] - 2026-12-28
 
 ### Fixed

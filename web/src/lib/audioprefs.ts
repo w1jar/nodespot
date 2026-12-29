@@ -67,7 +67,7 @@ export function gainKind(mode: string | undefined, parrotCodec = 'plain'): Kind 
 
 /** The levels the node aims for, dBFS, as in internal/native/node/levels.go (LevelsFor): the target of the modes, the level set in Settings and the
  *  correction the guided test found for the codec. A fixed level replaces all three. The digital modes' codecs differ a little; AMBE (DMR, YSF,
- *  NXDN, D-Star) stands for them all. */
+ *  NXDN) stands for them all. */
 export function levelTargets(adv: Pick<StationAdvanced, 'rxAgcTargetDb' | 'rxLevelDb' | 'levelTrimDb'> | undefined): Gains {
   const at = (v: number) => Math.min(-6, Math.max(-40, v));
   const one = (base: number, codec: string) => at(adv?.rxAgcTargetDb || base + (adv?.rxLevelDb ?? 0) + (adv?.levelTrimDb?.[codec] ?? 0));
