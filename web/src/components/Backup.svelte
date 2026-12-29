@@ -6,18 +6,22 @@
   import Download from '@lucide/svelte/icons/download';
 
   let binfo = $state<BackupInfo | null>(null), secrets = $state(true), bbusy = $state(false), restoring = $state(false);
-  let encrypt = $state(false), bpassword = $state(''), berr = $state('');
+  let encrypt = $state(false), bpassword = $state(''), brepeat = $state(''), berr = $state('');
   async function loadBackup() { try { binfo = await api.backupInfo(); secrets = binfo.secrets; } catch (e) { toastError(e); } }
   async function downloadBackup() {
     berr = '';
-    if (encrypt && !bpassword) { berr = 'Enter your password.'; return; }
+    if (encrypt) {
+      if (!bpassword) { berr = 'Enter an encryption password.'; return; }
+      if (bpassword.length < 8) { berr = 'The encryption password needs at least 8 characters.'; return; }
+      if (bpassword !== brepeat) { berr = 'The two passwords are not the same.'; return; }
+    }
     bbusy = true;
     try {
       const name = await api.backup({ secrets: secrets && !!binfo?.secrets, ...(encrypt ? { encrypt: true, password: bpassword } : {}) });
-      bpassword = '';
-      toast(encrypt ? `Saved ${name}, encrypted with your password.` : `Saved ${name}. Store it like a password.`, 'info');
+      bpassword = ''; brepeat = '';
+      toast(encrypt ? `Saved ${name}, encrypted.` : `Saved ${name}. Store it like a password.`, 'info');
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'bad_password') berr = 'Wrong password';
+      if (e instanceof ApiError && e.code === 'bad_encryption_password') berr = e.message;
       else toastError(e);
     } finally { bbusy = false; }
   }
@@ -30,11 +34,16 @@
     {#if binfo?.secrets}
       <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={secrets} disabled={bbusy} />Include the mode passwords</label>
     {/if}
-    <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={encrypt} disabled={bbusy} onchange={() => (berr = '')} />Encrypt with my password</label>
+    <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={encrypt} disabled={bbusy} onchange={() => (berr = '')} />Encrypt the backup</label>
     {#if encrypt}
       <div>
-        <label class="label" for="bk-pw">Your password</label>
-        <input id="bk-pw" class="input" type="password" autocomplete="current-password" bind:value={bpassword} disabled={bbusy} oninput={() => (berr = '')} />
+        <label class="label" for="bk-pw">Enter encryption password</label>
+        <input id="bk-pw" class="input" type="password" autocomplete="new-password" bind:value={bpassword} disabled={bbusy} oninput={() => (berr = '')} />
+        <p class="mt-1 text-xs text-muted">This does NOT have to be the same as your node password.</p>
+      </div>
+      <div>
+        <label class="label" for="bk-pw2">Repeat encryption password</label>
+        <input id="bk-pw2" class="input" type="password" autocomplete="new-password" bind:value={brepeat} disabled={bbusy} oninput={() => (berr = '')} />
         <p class="mt-1 text-xs text-muted">The backup can only be restored with this password. If you forget it, the backup cannot be opened.</p>
       </div>
     {:else}

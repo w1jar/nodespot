@@ -3,12 +3,14 @@ import type { ServerResponse } from 'node:http';
 
 type User = { username: string } | undefined;
 type Ctx = {
-  m: string; p: string; body: any; raw: string; res: ServerResponse; user: User; password: string; restored: () => void;
+  m: string; p: string; body: any; raw: string; res: ServerResponse; user: User; restored: () => void;
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void; restart: () => void;
 };
 
 const pending = new Map<string, true>();
 let lastResult: unknown = null;
+/** Encryption password of the last encrypted backup made; none yet: any but "wrong" opens one. */
+let encPassword = '';
 
 const preview = () => ({
   backup: { hostname: 'node-demo', created: new Date(Date.now() - 3 * 86400e3).toISOString(), createdBy: 'admin', nodespotVersion: '1.0.0', arch: 'arm64', osId: 'debian', osCodename: 'trixie', osName: 'Debian GNU/Linux 13 (trixie)', callsign: 'N0CALL', channel: 'stable' },
@@ -26,8 +28,8 @@ const preview = () => ({
   missingSecrets: ['echolink'],
 });
 
-/** Returns true when the request was handled. `password` is the signed-in user's (plugin.ts). */
-export function handleBackup({ m, p, raw, res, user, password, restored, body, json, err, restart }: Ctx): boolean {
+/** Returns true when the request was handled. */
+export function handleBackup({ m, p, raw, res, user, restored, body, json, err, restart }: Ctx): boolean {
   if (p === '/backup/info' && m === 'GET') {
     if (!user) return err(401, 'authentication required', 'unauthorized'), true;
     json(200, { node: true, secrets: true, sa818: true });
@@ -35,9 +37,12 @@ export function handleBackup({ m, p, raw, res, user, password, restored, body, j
   }
   if (p === '/backup' && m === 'POST') {
     if (!user) return err(401, 'authentication required', 'unauthorized'), true;
-    // Encrypted with the account password ; the file starts with the real magic so the restore below recognises it.
+    // The file of an encrypted one starts with the real magic so the page and the restore below recognise it.
     const enc = !!body?.encrypt;
-    if (enc && body.password !== password) return err(403, 'the password is incorrect', 'bad_password'), true;
+    if (enc) {
+      if (String(body.password ?? '').length < 8) return err(400, 'password must be at least 8 characters', 'bad_encryption_password'), true;
+      encPassword = body.password;
+    }
     const d = new Date(), z = (n: number) => String(n).padStart(2, '0');
     res.statusCode = 200; res.setHeader('Content-Type', enc ? 'application/octet-stream' : 'application/gzip');
     res.setHeader('Content-Disposition', `attachment; filename="nodespot-backup-node-demo-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.tar.gz${enc ? '.enc' : ''}"`);
@@ -47,13 +52,12 @@ export function handleBackup({ m, p, raw, res, user, password, restored, body, j
   if (p === '/restore/upload' && m === 'POST') {
     const field = (n: string) => new RegExp(`name="${n}"\\r\\n\\r\\n([^\\r]*)\\r\\n`).exec(raw)?.[1];
     if (!user) return err(401, 'authentication required', 'unauthorized'), true;
-    if (field('password') !== password) return err(403, 'wrong password', 'bad_password'), true;
     const name = /filename="([^"]*)"/.exec(raw)?.[1] ?? '';
-    // An encrypted backup (magic NSBKENC or .enc) needs the password it was made with (mock: the current one).
+    // An encrypted backup (magic NSBKENC or .enc) needs its encryption password.
     if (/\r\n\r\nNSBKENC/.test(raw) || /\.enc$/i.test(name)) {
       const bpw = field('backupPassword');
-      if (!bpw) return err(400, 'this backup is encrypted; enter the password it was made with', 'backup_password_required'), true;
-      if (bpw !== password) return err(403, 'the backup password is incorrect', 'bad_backup_password'), true;
+      if (!bpw) return err(400, 'this backup is encrypted; enter its encryption password', 'backup_password_required'), true;
+      if (encPassword ? bpw !== encPassword : bpw === 'wrong') return err(403, 'the encryption password is incorrect', 'bad_backup_password'), true;
     }
     if (/bad/i.test(name)) return err(400, 'not a valid backup', 'bad_backup'), true;
     if (/new/i.test(name)) return err(409, 'backup is from a newer nodespot; update nodespot first', 'backup_too_new'), true;
