@@ -179,13 +179,17 @@
   {@const hear = listen.slot === c.slot}
   {@const own = c.favs.slice(0, FAV_CAP)}
   <article class="tile tile-{tone} rounded-md px-3 pb-3 pt-1.5" aria-label="{c.slot ? `${tsName(c.slot)}: ` : ''}{title || 'No mode'}" data-testid="slot-card" data-slot={c.slot || undefined} data-mode={c.mode || undefined} data-live={c.live} data-tone={tone}>
-    <div class="flex min-h-11 items-center gap-2">
-      <span class="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-muted" data-testid="slot-state" data-state={c.mode ? c.state : undefined}>
+    <div class="@container/top flex min-h-11 items-center gap-2">
+      <!-- One line high: the UTC time goes to a second, unseen line where the tile is too narrow for it, before the mode's name is cut. -->
+      <span class="flex h-[1lh] min-w-0 flex-1 flex-wrap gap-x-1.5 overflow-hidden text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+      <span class="inline-flex min-w-0 max-w-full items-center gap-1.5" data-testid="slot-state" data-state={c.mode ? c.state : undefined}>
         {#if c.slot}<span class="text-fg/80">{tsName(c.slot)}</span><span aria-hidden="true">·</span>{/if}
         {#if c.mode && !c.uses}<span class="size-2 shrink-0 rounded-full {DOT[tone]}" aria-hidden="true"></span>{/if}
         <span class="truncate {c.mode && !c.uses ? CHIP[tone] : ''}" data-testid="slot-mode">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span>
         {#if c.mode && !c.uses}<span class="shrink-0 {CHIP[tone]}">{toneText(tone, c.mode, app.node?.radio.present)}</span>{/if}
-        {#if timer}<span class="shrink-0 tabular-nums" data-testid="slot-utc" aria-label="UTC time {utcClock(clock.now)}"><span aria-hidden="true">·</span> <span class="max-sm:hidden">UTC&nbsp;</span><span class="font-mono text-fg/80">{utcClock(clock.now).slice(0, 5)}<span class="max-sm:hidden">{utcClock(clock.now).slice(5)}</span></span><span class="sm:hidden">Z</span></span>{/if}
+        {#if timer && !webTx && (c.localTx || c.talker || c.now)}<span class="shrink-0 tabular-nums {CHIP[tone]}" data-testid="slot-timer" aria-label="Call time {timer}">{timer}</span>{/if}
+      </span>
+        {#if timer}<span class="shrink-0 tabular-nums" data-testid="slot-utc" aria-label="UTC time {utcClock(clock.now)}"><span aria-hidden="true">·</span> <span class="@max-md/top:hidden">UTC&nbsp;</span><span class="font-mono text-fg/80">{utcClock(clock.now).slice(0, 5)}<span class="@max-md/top:hidden">{utcClock(clock.now).slice(5)}</span></span><span class="@md/top:hidden">Z</span></span>{/if}
       </span>
       <span class="ml-auto flex shrink-0 items-center gap-1">
         {#if c.mode && chipOn(node?.vocoder, c.slot)}<span class="grid size-9 shrink-0 place-items-center text-ok" role="img" aria-label="AMBE chip in use" title="An AMBE chip codes this call" data-testid="slot-chip"><UsbStick size={16} /></span>{/if}
@@ -214,20 +218,20 @@
         {#if c.unlink}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
-      <div class="@container mt-2 flex min-h-[4.25rem] items-center gap-3 {hidden ? 'invisible' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={hidden ? 'true' : undefined} inert={hidden}>
+      <div class="@container/talker mt-2 flex min-h-[4.25rem] items-center gap-3 {hidden ? 'invisible' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={hidden ? 'true' : undefined} inert={hidden}>
         {#if webTx}
           {#snippet left()}<b>Web</b>{#if ptt.left !== null}<span class="mx-[0.35em]" aria-hidden="true">·</span><span class="font-mono tabular-nums text-danger" data-testid="ptt-left">{countdown(ptt.left)}</span> left{/if}{/snippet}
           <TileCaller call={app.node?.callsign || 'You'} live line={left} heard={hear ? heardMark : undefined} testid="web-tx" />
         {:else if c.localTx}
           {#snippet to()}<span class={c.notLinked ? 'text-sm font-semibold text-warn' : 'text-sm text-muted'} title={localTxText(c, title)} data-testid="local-tx-to">{localTxText(c, title)}</span>{/snippet}
-          <TileCaller call={app.node?.callsign || 'You'} live time={timer} line={to} heard={hear ? heardMark : undefined} testid="local-tx" timeTestid="slot-timer" />
+          <TileCaller call={app.node?.callsign || 'You'} live line={to} heard={hear ? heardMark : undefined} testid="local-tx" />
         {:else if c.talker}{@const t = c.talker}
           {#snippet badge()}{@render pastBadge(t.callsign)}{/snippet}
-          <TileCaller call={t.callsign || (t.id ? `ID ${t.id}` : 'Someone')} get={c.get} cc={t.cc} country={t.country} name={firstName(t)} place={tilePlace(t.place, t)} full={t.place} live time={timer} {badge} badged={hasPast(t.callsign)} heard={hear ? heardMark : undefined} timeTestid="slot-timer" />
+          <TileCaller call={t.callsign || (t.id ? `ID ${t.id}` : 'Someone')} get={c.get} cc={t.cc} country={t.country} name={firstName(t)} place={tilePlace(t.place, t)} full={t.place} live {badge} badged={hasPast(t.callsign)} heard={hear ? heardMark : undefined} />
         {:else if c.now}{@const n = c.now}{@const nc = followNow(n, false)}
           {#snippet badge()}{@render pastBadge(nc().call)}{/snippet}
           {#snippet note()}<span class="text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</span>{/snippet}
-          <TileCaller call={who(n)} get={nc} cc={n.cc} country={n.country} live time={timer} line={noModeNote(n) ? note : undefined} {badge} badged={hasPast(nc().call)} heard={hear ? heardMark : undefined} timeTestid="slot-timer" />
+          <TileCaller call={who(n)} get={nc} cc={n.cc} country={n.country} live line={noModeNote(n) ? note : undefined} {badge} badged={hasPast(nc().call)} heard={hear ? heardMark : undefined} />
         {:else if last}{@const lc = callerFromNow(last, !!c.slot)}{@const lp = placeFull(last) || (last.location ?? '').trim()}
           {#snippet badge()}{@render pastBadge(lc.call)}{/snippet}
           <TileCaller call={who(last)} get={hasCaller(lc) ? () => callerFromNow(last, !!c.slot) : undefined} cc={last.cc} country={last.country} name={firstName(last)} place={tilePlace(lp, last)} full={lp} time={agoShort(sinceSec(last, clock.now))} {badge} badged={hasPast(lc.call)} heard={hear ? heardMark : undefined} testid="slot-last" callTestid="slot-last-call" timeTestid="slot-last-ago" />
@@ -235,7 +239,7 @@
           <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:-my-2 sm:truncate sm:py-2"><span data-testid="slot-nothing-heard">Nothing heard yet</span></p>{#if hear}{@render heardMark()}{/if}
         {/if}
         <!-- The received quality of a call on the radio (the hat, DMR) sits at the right, where Log QSO goes, so the tile keeps its height. -->{#if (c.localTx || (c.talker && c.local)) && app.node?.radio.rfQuality}{@render rfQuality(app.node.radio.rfQuality)}{/if}
-        <!-- A narrow tile (a phone, two tiles on a tablet) has no Log QSO here; tapping the callsign opens the caller sheet, which has it. --><span class="hidden @[26rem]:contents">{#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}</span>
+        <!-- A narrow tile (a phone, two tiles on a tablet) has no Log QSO here; tapping the callsign opens the caller sheet, which has it. --><span class="hidden @[26rem]/talker:contents">{#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}</span>
       </div>
     {:else}
       <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{#if split}No mode active on {tsName(c.slot)}. Pick one in the row above.{:else if !added.names.length}No modes yet. Add one in the mode row above.{:else}No mode active. Pick one in the row above.{/if}</p>

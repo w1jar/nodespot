@@ -1,5 +1,6 @@
 <script lang="ts">
-  // The caller in a Dashboard tile, laid out as the map's Now calling card: the flag beside the callsign and the line under it, the time at the right.
+  // The caller in a Dashboard tile, laid out as the map's Now calling card: the flag beside the callsign and the line under it. At the right the
+  // mark of the tile Listen plays, and how long ago the last call was; a call's own timer is in the tile's top line.
   // The row keeps its height and its places whatever is known about the caller, so nothing moves when a name is found or Listen is turned on.
   import type { Snippet } from 'svelte';
   import type { Caller } from '../lib/nowcalling';
@@ -13,11 +14,11 @@
 </script>
 
 {#snippet sign()}<span class="font-mono">{call}</span>{/snippet}
-<div class="tc" class:live class:flagged={cc} style="--n: {call.length + (badged ? 2.8 : 0)}; --tn: {Math.max(5, time.length)}" data-testid={testid}>
+<div class="tc" class:live class:flagged={cc} style="--n: {call.length + (badged ? 2.8 : 0)}" data-testid={testid}>
   <div class="flag">{#if cc}<Flag {cc} {country} size="var(--f)" />{/if}</div>
   <p class="sign" data-testid={callTestid}>{#if get}<CallerButton {get}>{@render sign()}</CallerButton>{:else}{@render sign()}{/if}{@render badge?.()}</p>
-  {#if time}<div class="time" data-testid={timeTestid}>{time}</div>{/if}
-  <div class="who"><div class="text">{#if line}{@render line()}{:else}{#if name}<b>{name}</b>{#if place}<span class="mx-[0.35em]" aria-hidden="true">·</span>{/if}{/if}{#if place}<span title={full || place}>{place}</span>{/if}{/if}</div>{@render heard?.()}</div>
+  <div class="end"><span class="mark">{@render heard?.()}</span>{#if time}<span class="time" data-testid={timeTestid}>{time}</span>{/if}</div>
+  <div class="who"><div class="text">{#if line}{@render line()}{:else}{#if name}<b>{name}</b>{#if place}<span class="mx-[0.35em]" aria-hidden="true">·</span>{/if}{/if}{#if place}<span title={full || place}>{place}</span>{/if}{/if}</div></div>
 </div>
 
 <style>
@@ -28,17 +29,23 @@
   .tc:not(.live) { color: var(--muted); }
   .flag { grid-area: 1 / 1 / span 2; height: var(--f); }
   .flagged .flag { width: calc(var(--f) * 4 / 3); margin-right: 12px; }
-  /* A long callsign (--n characters) gets smaller, to fit between the flag and the time. The padding is room for the caller button's highlight. */
-  .sign { --room: calc(100cqw - 90px); grid-area: 1 / 2; align-self: start; font: 700 min(1.875rem, calc(var(--room) / 0.61 / var(--n)))/1cap var(--font-mono); padding: 0 0.25em; margin: var(--in) -0.25em 0; }
-  .flagged .sign { --room: calc(100cqw - var(--f) * 4 / 3 - 90px); }
-  .live .sign { --room: calc(100cqw - 24px - var(--tn) * 0.61 * 1.125rem); }
-  .live.flagged .sign { --room: calc(100cqw - var(--f) * 4 / 3 - 24px - var(--tn) * 0.61 * 1.125rem); }
-  .time { grid-area: 1 / 3; align-self: start; margin-top: var(--in); font-size: 0.9375rem; line-height: 1cap; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .live .time { font: 500 1.125rem/1cap var(--font-mono); }
-  .who { grid-area: 2 / 2 / auto / -1; align-self: end; margin-bottom: var(--in); display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; line-height: 1cap; }
-  .who :global([data-testid=slot-heard]) { margin-block: -0.5rem; }
-  .who .text { flex: 1; min-width: 0; }
+  .tc:not(.live) .flag { opacity: 0.6; } /* as the map's last call */
+  /* A long callsign (--n characters) gets smaller, to fit between the flag and what is at the right (--end). The padding is room for the caller button's highlight. */
+  .tc { --end: 96px; --room: calc(100cqw - 12px - var(--end)); --fs: min(1.875rem, calc(var(--room) / 0.61 / var(--n))); }
+  .flagged { --room: calc(100cqw - var(--f) * 4 / 3 - 24px - var(--end)); }
+  .sign { grid-area: 1 / 2; align-self: start; font: 700 var(--fs)/1cap var(--font-mono); padding: 0 0.25em; margin: var(--in) -0.25em 0; }
+  .tc.live { --end: 18px; }
+  /* The mark's place is kept while Listen is off. In a narrow tile this is level with the callsign; beside Log QSO (SlotCards) it is centered as that is. */
+  .end { grid-area: 1 / 3; align-self: start; margin-top: var(--in); height: 1cap; font: 700 var(--fs)/1 var(--font-mono); display: flex; align-items: center; gap: 8px; margin-left: 12px; }
+  .mark { flex: none; width: 18px; }
+  .mark > :global(*) { display: block; }
+  .time { font: 400 0.9375rem/1 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .who { grid-area: 2 / 2 / auto / -1; align-self: end; margin-bottom: var(--in); font-size: 1rem; line-height: 1cap; }
+  @container talker (min-width: 26rem) {
+    .end { grid-row: span 2; align-self: center; height: auto; margin-top: 0; }
+    .who { grid-column-end: 3; }
+  }
   .who b { font-weight: 600; }
   .sign, .text { white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; }
-  @supports (text-box: trim-both cap alphabetic) { .sign, .time, .live .time, .text { line-height: 1.2; text-box: trim-both cap alphabetic; } }
+  @supports (text-box: trim-both cap alphabetic) { .sign, .text { line-height: 1.2; text-box: trim-both cap alphabetic; } }
 </style>
