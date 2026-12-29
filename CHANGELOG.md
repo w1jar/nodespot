@@ -13,6 +13,9 @@ Release notes are taken from the section of the tag being released
 - AMBE server: AMBE3000F sticks work with programs that only accept an AMBE3000R (can be turned off)
 - AMBE server: works with AMBE3000 boards that start in codec mode
 
+### Fixed
+- Split: Beacon can be started from the Dashboard's mode row, and runs on TS1 or TS2 like every other mode
+
 ## [1.9.1] - 2026-12-28
 
 ### Fixed
@@ -42,6 +45,12 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
 - Listen in the browser: fewer clicks, and the end of a call is no longer cut off
+
+## [1.8.13] - 2026-12-29
+
+### Fixed
+
+- Split: Beacon can be started from the Dashboard's mode row, and runs on TS1 or TS2 like every other mode
 
 ## [1.8.12] - 2026-12-27
 
