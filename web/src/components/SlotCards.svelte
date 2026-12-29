@@ -28,11 +28,10 @@
   import History from '@lucide/svelte/icons/history';
   import PastQsos from './PastQsos.svelte';
   import type { Caller } from '../lib/nowcalling';
-  import { agoShort, callerFromNow, hasCaller, who, noModeNote, placeFull, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
+  import { firstName, agoShort, callerFromNow, hasCaller, who, noModeNote, placeFull, sinceSec, tilePlace, slotHalves, stripState } from '../lib/nowcalling';
   import { chipOnSlot, slotUi, switchMode, tap, doTap } from '../lib/slotactions.svelte';
   import { hideHeard, noteTarget, tileKey, tileLast, type TileMemory } from '../lib/tilelast';
-  import Flag from './Flag.svelte';
-  import CallerButton from './CallerButton.svelte';
+  import TileCaller from './TileCaller.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import Tuner from './Tuner.svelte';
   import Plug from '@lucide/svelte/icons/plug';
@@ -60,8 +59,7 @@
   const split = $derived(isSplit(node));
   const FAV_CAP = 8;
   let pastCall = $state(''), pastOpen = $state(false); // the call whose past QSOs the dialog lists
-  /** On a phone a call of more than 10 characters is set one size smaller so it is not cut off. */
-  const longCall = (s: string | undefined | null): string => ((s ?? '').length > 10 ? 'max-sm:text-2xl' : '');
+  const hasPast = (call: string | undefined): boolean => !!app.user && !!call?.trim() && (pastCount(call) ?? 0) > 0;
 
   const halves = $derived(slotHalves(app.nowcalling));
   const models = $derived(tiles.list);
@@ -134,21 +132,17 @@
   $effect(() => { if (!tunerOpen && untrack(() => new URLSearchParams(router.query).has('panel'))) navigate('/'); });
   const CHIP = { off: 'text-muted', idle: 'text-muted', linked: 'text-ok', busy: 'text-warn', tx: 'text-danger', rx: 'text-accent', nolink: 'text-warn', error: 'text-danger' } as const;
   const DOT = { off: 'bg-muted/50', idle: 'bg-muted/60', linked: 'bg-ok', busy: 'bg-warn animate-pulse', tx: 'bg-danger', rx: 'bg-accent', nolink: 'bg-warn', error: 'bg-danger' } as const;
-  // Room in the caller's row (truncate clips) for the caller button's hover highlight, which reaches past the text (CallerButton, PAD).
-  const HOVER_ROOM = 'padding: 0.2em 0.25em; margin: -0.2em -0.25em';
   // The past-QSO badge is 0.7 of the callsign's size. Both offsets are in cap heights of its own (mono) font, so the digit
   // and the icon centre on the callsign's capitals in any font: the badge's baseline rises by half the cap difference,
   // and the icon's middle sits half a cap above that baseline.
   const PAST_ALIGN = 'vertical-align: calc(0.5cap * (1 / 0.7 - 1))';
   const PAST_ICON_ALIGN = 'vertical-align: calc(0.5cap - 0.4em)';
-  // The " · 7s ago" after the last caller: a box one em high in the callsign's (mono) font whose middle is at half its cap
-  // height (overflow-hidden puts the box's baseline at its bottom edge); the dot and the time centre in it.
-  const AGO_ALIGN = 'vertical-align: calc(0.5cap - 0.5em)';
 </script>
 
 {#snippet pastBadge(call: string | undefined)}
-  {#if app.user && call?.trim() && (pastCount(call) ?? 0) > 0}{@const n = pastCount(call)!}<button type="button" class="relative ml-1.5 inline-block rounded px-1 font-mono text-[0.7em] font-semibold leading-none text-muted after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-[''] hover:bg-surface-2 hover:text-fg" style={PAST_ALIGN} aria-label={pastAria(n, call)} data-testid="slot-past-badge" onclick={() => { pastCall = call.trim(); pastOpen = true; }}><History size="0.8em" class="mr-0.5 inline-block" style={PAST_ICON_ALIGN} aria-hidden="true" />{n}</button>{/if}
+  {#if call && hasPast(call)}{@const n = pastCount(call)!}<button type="button" class="relative ml-1.5 inline-block rounded px-1 font-mono text-[0.7em] font-semibold leading-none text-muted after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-[''] hover:bg-surface-2 hover:text-fg" style={PAST_ALIGN} aria-label={pastAria(n, call)} data-testid="slot-past-badge" onclick={() => { pastCall = call.trim(); pastOpen = true; }}><History size="0.8em" class="mr-0.5 inline-block" style={PAST_ICON_ALIGN} aria-hidden="true" />{n}</button>{/if}
 {/snippet}
+{#snippet heardMark()}<span class="shrink-0 text-accent" role="img" aria-label="You hear this in your browser" title="You hear this in your browser" data-testid="slot-heard"><Volume2 size={18} aria-hidden="true" /></span>{/snippet}
 {#snippet rfQuality(q: RFQuality)}
   <p class="shrink-0 text-right text-sm leading-tight text-muted tabular-nums" data-testid="rf-quality" title="Received quality of the call on the radio">BER {rfPct(q.ber)}<br />loss {rfPct(q.loss)}</p>
 {/snippet}
@@ -191,7 +185,6 @@
         {#if c.mode && !c.uses}<span class="size-2 shrink-0 rounded-full {DOT[tone]}" aria-hidden="true"></span>{/if}
         <span class="truncate {c.mode && !c.uses ? CHIP[tone] : ''}" data-testid="slot-mode">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span>
         {#if c.mode && !c.uses}<span class="shrink-0 {CHIP[tone]}">{toneText(tone, c.mode, app.node?.radio.present)}</span>{/if}
-        {#if timer}<span class="shrink-0 tabular-nums {CHIP[tone]}" data-testid="slot-timer" aria-label="Call time {timer}">{timer}</span>{/if}
         {#if timer}<span class="shrink-0 tabular-nums" data-testid="slot-utc" aria-label="UTC time {utcClock(clock.now)}"><span aria-hidden="true">·</span> <span class="max-sm:hidden">UTC&nbsp;</span><span class="font-mono text-fg/80">{utcClock(clock.now).slice(0, 5)}<span class="max-sm:hidden">{utcClock(clock.now).slice(5)}</span></span><span class="sm:hidden">Z</span></span>{/if}
       </span>
       <span class="ml-auto flex shrink-0 items-center gap-1">
@@ -221,23 +214,28 @@
         {#if c.unlink}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
-      <div class="mt-2 flex min-h-[4.25rem] items-center gap-2 max-sm:flex-wrap max-sm:py-2 rounded-md {hidden ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : tone === 'nolink' ? 'bg-warn/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={hidden ? 'true' : undefined} inert={hidden}>
-        {#if hear}<span class="shrink-0 text-accent" role="img" aria-label="You hear this in your browser" title="You hear this in your browser" data-testid="slot-heard"><Volume2 size={20} aria-hidden="true" /></span>{/if}
+      <div class="@container mt-2 flex min-h-[4.25rem] items-center gap-3 rounded-md {hidden ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : tone === 'nolink' ? 'bg-warn/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={hidden ? 'true' : undefined} inert={hidden}>
         {#if webTx}
-          <div class="min-w-0 flex-1" data-testid="web-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Web{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums text-danger" data-testid="ptt-left">{countdown(ptt.left)}</span> left{/if}</p></div>
+          {#snippet left()}<b>Web</b>{#if ptt.left !== null}<span class="mx-[0.35em]" aria-hidden="true">·</span><span class="font-mono tabular-nums text-danger" data-testid="ptt-left">{countdown(ptt.left)}</span> left{/if}{/snippet}
+          <TileCaller call={app.node?.callsign || 'You'} live line={left} heard={hear ? heardMark : undefined} testid="web-tx" />
         {:else if c.localTx}
-          <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="{c.notLinked ? 'text-sm font-semibold text-warn' : 'truncate text-sm text-muted'}" data-testid="local-tx-to">{localTxText(c, title)}</p></div>
+          {#snippet to()}<span class={c.notLinked ? 'text-sm font-semibold text-warn' : 'text-sm text-muted'} title={localTxText(c, title)} data-testid="local-tx-to">{localTxText(c, title)}</span>{/snippet}
+          <TileCaller call={app.node?.callsign || 'You'} live time={timer} line={to} heard={hear ? heardMark : undefined} testid="local-tx" timeTestid="slot-timer" />
         {:else if c.talker}{@const t = c.talker}
-          <div class="min-w-0 flex-1"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span><Flag cc={t.cc} country={t.country} /></CallerButton>{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted" title={t.place}>{t.place}</span>{/if}</p>{/if}</div>
-        {:else if c.now}{@const n = c.now}
-          <div class="min-w-0 flex-1"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(who(n))}"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span><Flag cc={n.cc} country={n.country} /></CallerButton>{@render pastBadge(followNow(n, false)().call)}</p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
-        {:else if last}{@const lc = callerFromNow(last, !!c.slot)}{@const ln = (last.name || last.first || '').trim()}{@const lp = placeFull(last) || (last.location ?? '').trim()}
-          <div class="min-w-0 flex-1" data-testid="slot-last"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight text-muted {longCall(who(last))}" data-testid="slot-last-call">{#if hasCaller(lc)}<CallerButton get={() => callerFromNow(last, !!c.slot)}><span class="font-mono">{who(last)}</span><Flag cc={last.cc} country={last.country} /></CallerButton>{@render pastBadge(lc.call)}{:else}<span class="font-mono">{who(last)}</span><Flag cc={last.cc} country={last.country} />{/if}<span class="inline-block h-[1em] overflow-hidden font-mono" style={AGO_ALIGN}><span class="flex h-full items-center font-sans text-base font-normal tabular-nums" data-testid="slot-last-ago"><span class="mx-[0.6em] size-[0.25em] shrink-0 rounded-full bg-current" aria-hidden="true"></span>{agoShort(sinceSec(last, clock.now))}</span></span></p>{#if ln || lp}<p class="truncate text-base text-muted">{ln}{#if ln && lp}{' · '}{/if}{#if lp}<span title={lp}>{lp}</span>{/if}</p>{/if}</div>
+          {#snippet badge()}{@render pastBadge(t.callsign)}{/snippet}
+          <TileCaller call={t.callsign || (t.id ? `ID ${t.id}` : 'Someone')} get={c.get} cc={t.cc} country={t.country} name={firstName(t)} place={tilePlace(t.place, t)} full={t.place} live time={timer} {badge} badged={hasPast(t.callsign)} heard={hear ? heardMark : undefined} timeTestid="slot-timer" />
+        {:else if c.now}{@const n = c.now}{@const nc = followNow(n, false)}
+          {#snippet badge()}{@render pastBadge(nc().call)}{/snippet}
+          {#snippet note()}<span class="text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</span>{/snippet}
+          <TileCaller call={who(n)} get={nc} cc={n.cc} country={n.country} live time={timer} line={noModeNote(n) ? note : undefined} {badge} badged={hasPast(nc().call)} heard={hear ? heardMark : undefined} timeTestid="slot-timer" />
+        {:else if last}{@const lc = callerFromNow(last, !!c.slot)}{@const lp = placeFull(last) || (last.location ?? '').trim()}
+          {#snippet badge()}{@render pastBadge(lc.call)}{/snippet}
+          <TileCaller call={who(last)} get={hasCaller(lc) ? () => callerFromNow(last, !!c.slot) : undefined} cc={last.cc} country={last.country} name={firstName(last)} place={tilePlace(lp, last)} full={lp} time={agoShort(sinceSec(last, clock.now))} {badge} badged={hasPast(lc.call)} heard={hear ? heardMark : undefined} testid="slot-last" callTestid="slot-last-call" timeTestid="slot-last-ago" />
         {:else}
-          <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:-my-2 sm:truncate sm:py-2"><span data-testid="slot-nothing-heard">Nothing heard yet</span></p>
+          <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:-my-2 sm:truncate sm:py-2"><span data-testid="slot-nothing-heard">Nothing heard yet</span></p>{#if hear}{@render heardMark()}{/if}
         {/if}
         <!-- The received quality of a call on the radio (the hat, DMR) sits at the right, where Log QSO goes, so the tile keeps its height. -->{#if (c.localTx || (c.talker && c.local)) && app.node?.radio.rfQuality}{@render rfQuality(app.node.radio.rfQuality)}{/if}
-        <!-- Phones: no Log QSO / Past QSOs buttons here; tapping the callsign opens the caller sheet, which has both. --><span class="contents max-sm:hidden">{#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}</span>
+        <!-- A narrow tile (a phone, two tiles on a tablet) has no Log QSO here; tapping the callsign opens the caller sheet, which has it. --><span class="hidden @[26rem]:contents">{#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}</span>
       </div>
     {:else}
       <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{#if split}No mode active on {tsName(c.slot)}. Pick one in the row above.{:else if !added.names.length}No modes yet. Add one in the mode row above.{:else}No mode active. Pick one in the row above.{/if}</p>

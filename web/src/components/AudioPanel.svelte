@@ -51,7 +51,6 @@
   <div class="grid gap-x-8 gap-y-4 @xl:grid-cols-2">
     <section class="min-w-0 space-y-3" aria-labelledby="{idp}-mic-title">
       <h3 id="{idp}-mic-title" class="text-sm font-semibold">This browser's microphone</h3>
-      <p class="text-xs text-muted">Only for talking from this browser. Your radio is not affected.</p>
       {#if !app.pttOn}
         <p class="text-muted" data-testid="audio-ptt-off">Push-to-talk from the browser is off. <a class={LINK} href="#/settings/sound/mic" data-testid="audio-ptt-on">Turn it on</a></p>
       {:else if !secure}
@@ -65,6 +64,7 @@
           {#if devicesHidden(devices.all)}
             <button type="button" class="btn btn-sm mt-1.5" onclick={() => void askMic()} data-testid="audio-allow">Allow the microphone to choose devices</button>
           {/if}
+          <p class="mt-1.5 text-xs text-muted">Only for talking from this browser. Your radio is not affected.</p>
         </div>
         <LevelControls {idp} />
         <div class="space-y-1">

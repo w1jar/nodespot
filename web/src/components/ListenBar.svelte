@@ -31,12 +31,16 @@
   onDestroy(() => { document.documentElement.style.removeProperty('--listen-bar'); });
 
   const onMap = $derived(router.path === '/map');
+  // On the pages the bar is a slim strip (a phone: one row); the map, which has the room, has large buttons.
+  const slim = $derived(!onMap);
   const run = $derived(listenTiles(tiles.list));
   const two = $derived(run.length > 1 && !onMap); // the map's own switch picks the timeslot it shows and plays
   const tile = $derived(run.find((m) => m.slot === listen.slot && listenable(m)));
   const title = $derived(tile ? modeTitle(tile.mode, app.modes) : '');
   const where = $derived(tile ? [title, destText(tile, clock.now)].filter(Boolean).join(' ') : '');
   const muted = $derived(silent(audio));
+  /** A phone's one row has the words (connecting, nothing connected, or with push-to-talk off what plays) in place of the talk button. */
+  const says = $derived(!app.pttOn || !tile || listen.status === 'connecting');
   function mute(e: MouseEvent) { setMuted(!muted); applyVolume(); releaseAfterPointer(e); }
   function volume(v: number) { setVolume(v); applyVolume(); }
 
@@ -128,40 +132,43 @@
         <AudioPanel idp="bar" />
       </section>
     {/if}
-    <div class="flex items-center gap-x-3 gap-y-2 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:flex-wrap {onMap ? 'sm:px-[clamp(16px,2vw,32px)]' : 'sm:px-4'}">
+    <div class="flex items-center gap-x-3 gap-y-2 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] {onMap ? 'max-sm:flex-wrap sm:px-[clamp(16px,2vw,32px)]' : 'max-sm:gap-x-2 max-sm:px-2 sm:px-4 sm:py-1 pointer-coarse:sm:py-1.5'}">
       {#if two}
         <div class="flex shrink-0 overflow-hidden rounded border border-line" role="group" aria-label="Timeslot you hear and talk on" data-testid="listen-slots">
-          {#each run as m (m.slot)}<button type="button" class="min-h-11 px-3 font-semibold sm:min-h-10 {listen.only === m.slot ? 'bg-accent/20 text-accent' : 'text-muted hover:text-fg'}" aria-pressed={listen.only === m.slot} title="{modeTitle(m.mode, app.modes)} {destText(m, clock.now)}" onclick={() => pickSlot(m.slot)}>TS{m.slot}</button>{/each}
+          {#each run as m (m.slot)}<button type="button" class="min-h-11 px-3 font-semibold max-sm:px-2.5 sm:min-h-8 pointer-coarse:min-h-11 {listen.only === m.slot ? 'bg-accent/20 text-accent' : 'text-muted hover:text-fg'}" aria-pressed={listen.only === m.slot} title="{modeTitle(m.mode, app.modes)} {destText(m, clock.now)}" onclick={() => pickSlot(m.slot)}>TS{m.slot}</button>{/each}
         </div>
       {/if}
-      <div class="flex min-w-0 flex-1 items-center gap-2" data-testid="listen-now">
+      <div class="flex min-w-0 items-center gap-2 {!slim ? 'flex-1' : `${says ? 'max-sm:flex-1' : 'max-sm:hidden'} ${app.pttOn ? 'sm:w-40' : 'sm:flex-1'}`}" data-testid="listen-now">
         {#if listen.status === 'connecting'}<span class="truncate text-muted" role="status">Connecting…</span>
         {:else if !tile}<span class="truncate text-muted" role="status">Nothing connected</span>
         {:else}
-          {#if !app.pttOn}<span class="min-w-0 max-w-[60%] truncate font-semibold" title={where}>{where}</span>{/if}
-          {#if muted && !held}<span class="min-w-0 truncate font-semibold text-warn" role="status" data-testid="muted-notice">Listen is muted</span>
-          {:else}<AudioMeter />{/if}
+          {#if !app.pttOn}<span class="min-w-0 truncate font-semibold {slim ? 'sm:max-w-[60%]' : 'max-w-[60%]'}" title={where}>{where}</span>{/if}
+          {#if muted && !held}<span class="min-w-0 truncate font-semibold text-warn {slim ? 'max-sm:hidden' : ''}" role="status" data-testid="muted-notice">Listen is muted</span>
+          {:else}<div class="flex min-w-0 items-center {slim ? 'w-40 max-sm:hidden' : 'flex-1'}"><AudioMeter /></div>{/if}
         {/if}
       </div>
       <div class="flex shrink-0 items-center gap-1">
-        <button type="button" class="grid h-11 min-w-11 place-items-center rounded font-semibold hover:bg-fg/10 {muted ? 'px-2 text-warn' : ''}" aria-pressed={muted} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'} data-testid="listen-mute" onclick={mute}>
-          {#if muted}<span class="flex items-center gap-1.5" aria-hidden="true"><VolumeX size={20} />Unmute</span>{:else}<Volume2 size={20} aria-hidden="true" />{/if}
+        <button type="button" class="grid h-11 place-items-center rounded font-semibold hover:bg-fg/10 {slim ? 'min-w-9 sm:h-8 pointer-coarse:sm:h-11' : 'min-w-11'} {muted ? `text-warn ${slim ? 'sm:px-2' : 'px-2'}` : ''}" aria-pressed={muted} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'} data-testid="listen-mute" onclick={mute}>
+          {#if muted}<span class="flex items-center gap-1.5 {slim ? 'max-sm:flex-col max-sm:gap-0 max-sm:text-[11px] max-sm:leading-tight' : ''}" aria-hidden="true"><VolumeX size={20} />{#if slim}<span class="sm:hidden">Muted</span><span class="max-sm:hidden">Unmute</span>{:else}Unmute{/if}</span>{:else}<Volume2 size={20} aria-hidden="true" />{/if}
         </button>
+        {#if slim && !(muted && !held)}<span class="flex sm:hidden"><AudioMeter tall /></span>{/if}
         <input type="range" class="w-28 accent-accent max-md:hidden lg:w-36" min={0} max={VOLUME_MAX} step={5} value={audio.muted ? 0 : audio.volume} aria-label="Volume" aria-valuetext={muted ? 'Muted' : `${audio.volume}%`} title={muted ? 'Muted' : `Volume ${audio.volume}%`} data-testid="listen-volume" oninput={(e) => volume(e.currentTarget.valueAsNumber)} />
       </div>
       {#if app.pttOn}
-        <div class="relative max-sm:order-last max-sm:w-full sm:w-72 lg:w-[23rem]">
-          <button type="button" class="relative flex w-full select-none items-center justify-center gap-2 rounded-md border px-3 font-semibold min-h-14 sm:min-h-12 {f.face === 'tx' ? 'pulse border-danger bg-[var(--row-tx)] text-white' : f.face === 'ready' ? 'border-line bg-surface-2 hover:bg-line/60' : f.face === 'wait' ? 'border-accent bg-surface-2 text-accent' : f.face === 'refused' ? 'border-warn bg-surface-2 text-muted' : 'border-line bg-surface-2 text-muted'}"
+        <div class={slim ? `${says && !held ? 'max-sm:hidden' : ''} min-w-0 max-sm:flex-1 sm:relative sm:ml-auto sm:w-72 lg:w-80` : 'relative max-sm:order-last max-sm:w-full sm:w-72 lg:w-[23rem]'}>
+          <button type="button" class="relative flex w-full select-none items-center justify-center gap-2 rounded-md border font-semibold {slim ? 'min-h-12 px-3 max-sm:px-2 sm:min-h-8 pointer-coarse:sm:min-h-11' : 'min-h-14 px-3 sm:min-h-12'} {f.face === 'tx' ? 'pulse border-danger bg-[var(--row-tx)] text-white' : f.face === 'ready' ? 'border-line bg-surface-2 hover:bg-line/60' : f.face === 'wait' ? 'border-accent bg-surface-2 text-accent' : f.face === 'refused' ? 'border-warn bg-surface-2 text-muted' : 'border-line bg-surface-2 text-muted'}"
             style="touch-action: none; -webkit-touch-callout: none" aria-pressed={f.face === 'tx'} aria-disabled={!!f.why} aria-label={label} title={f.face === 'tx' ? undefined : label} data-testid="talk" data-state={f.face} data-why={pa.why}
             onpointerdown={down} onpointerup={up} onpointercancel={pttUp} onlostpointercapture={up} oncontextmenu={(e) => e.preventDefault()} onclick={() => { if (f.why) asked = !asked; }} onkeydown={enter}>
             {#if f.face === 'off' || f.face === 'refused'}<MicOff size={20} class="shrink-0" aria-hidden="true" />{:else}<Mic size={20} class="shrink-0" aria-hidden="true" />{/if}
-            <span class="shrink-0 {f.face === 'off' ? '!shrink truncate' : ''}" aria-hidden="true">{text}</span>
-            {#if where && f.face !== 'off'}<span class="min-w-0 truncate {f.face === 'wait' ? '' : 'font-normal opacity-80'}" aria-hidden="true" data-testid="talk-where">{where}</span>{/if}
-            {#if f.face === 'tx' && ptt.left !== null}<span class="shrink-0 font-mono tabular-nums" aria-hidden="true" data-testid="talk-left">{countdown(ptt.left)}</span>
+            <span class="flex min-w-0 {slim ? 'max-sm:flex-col max-sm:text-left max-sm:text-[13px] max-sm:leading-tight' : ''} sm:gap-2 {slim ? '' : 'gap-2'}" aria-hidden="true">
+              <span class="shrink-0 {f.face === 'off' ? `!shrink ${slim ? 'max-sm:line-clamp-2 sm:truncate' : 'truncate'}` : ''}">{text}{#if slim && f.face === 'tx' && ptt.left !== null}<span class="ml-2 font-mono tabular-nums sm:hidden">{countdown(ptt.left)}</span>{/if}</span>
+              {#if where && f.face !== 'off'}<span class="min-w-0 truncate {f.face === 'wait' ? '' : 'font-normal opacity-80'}" data-testid="talk-where">{where}</span>{/if}
+            </span>
+            {#if f.face === 'tx' && ptt.left !== null}<span class="shrink-0 font-mono tabular-nums {slim ? 'max-sm:hidden' : ''}" aria-hidden="true" data-testid="talk-left">{countdown(ptt.left)}</span>
             {:else if f.face === 'ready' && !coarse}<kbd class="shrink-0 rounded border border-line px-1.5 text-xs font-normal text-muted max-lg:hidden" aria-hidden="true">Space</kbd>{/if}
           </button>
           {#if note}
-            <div class="absolute inset-x-0 bottom-full mb-3 rounded-md border border-line bg-surface p-3 shadow-lg" role="status" data-testid="talk-note">
+            <div class="absolute inset-x-0 bottom-full mb-3 {slim ? 'max-sm:mx-2' : ''} rounded-md border border-line bg-surface p-3 shadow-lg" role="status" data-testid="talk-note">
               <p>{note}</p>
               {#if pa.why === 'https'}<p class="mt-1 text-xs text-muted">The microphone works only on the secure page.</p><a class="btn btn-primary mt-2 min-h-11" href={secureUrl || '#/settings/network/web'}>{secureUrl ? 'Open the secure page' : 'Set up the secure page'}</a>{/if}
               {#if pa.why === 'mic' || pa.why === 'timeout' || pa.why === 'other'}<a class="mt-2 inline-block text-xs text-accent underline" href={MIC_HREF}>Tune your mic</a>{/if}
@@ -169,7 +176,7 @@
           {/if}
         </div>
       {/if}
-      <button type="button" class="grid size-11 shrink-0 place-items-center rounded text-muted hover:bg-fg/10 hover:text-fg max-sm:-ml-2" bind:this={arrow} aria-expanded={open} aria-controls={open ? 'listen-panel' : undefined} aria-label="Audio levels and devices" title="Audio levels and devices" data-testid="listen-more"
+      <button type="button" class="grid size-11 shrink-0 place-items-center rounded text-muted hover:bg-fg/10 hover:text-fg {slim ? 'max-sm:w-9 sm:size-8 pointer-coarse:sm:size-11' : 'max-sm:-ml-2'}" bind:this={arrow} aria-expanded={open} aria-controls={open ? 'listen-panel' : undefined} aria-label="Audio levels and devices" title="Audio levels and devices" data-testid="listen-more"
         onclick={(e) => { open = !open; releaseAfterPointer(e); }}>{#if open}<ChevronDown size={22} aria-hidden="true" />{:else}<ChevronUp size={22} aria-hidden="true" />{/if}</button>
     </div>
   </div>

@@ -32,6 +32,12 @@ export function placeFull(c: Pick<NowCall, 'city' | 'state' | 'country'>): strin
   return [c.city, c.state, c.country].map((x) => (x ?? '').trim()).filter(Boolean).join(', ');
 }
 
+/** A caller's place in a Dashboard tile: without the country after a US state or a Canadian province, as on the map's card (the flag shows it). */
+export function tilePlace(place: string | undefined, c: { cc?: string; country?: string }): string {
+  const p = (place ?? '').trim(), cc = (c.cc ?? '').toLowerCase(), end = `, ${(c.country ?? '').trim()}`;
+  return (cc === 'us' || cc === 'ca') && end.length > 2 && p.endsWith(end) && p.slice(0, -end.length).includes(',') ? p.slice(0, -end.length) : p;
+}
+
 /** The talker's name for the strip: the first name, else the full name's first word. */
 export function firstName(c: Pick<NowCall, 'first' | 'name'>): string {
   return (c.first ?? '').trim() || (c.name ?? '').trim().split(/\s+/)[0] || '';
