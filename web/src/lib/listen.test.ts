@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { oneListener, type TabChannel } from './listentabs.ts';
-import { backoff, SlowStep, stepLimit, within, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted, hearText, NOVOC_TEXT } from './listen.ts';
+import { backoff, SlowStep, within, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted, hearText, NOVOC_TEXT } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
   const b = new ArrayBuffer(322), v = new DataView(b);
@@ -201,7 +201,6 @@ test('backoff', () => {
 });
 
 test('a step of starting Listen has a time limit', async () => {
-  assert.deepEqual([0, 1, 2, 3, 9].map(stepLimit), [2500, 5000, 7500, 10000, 10000]);
   assert.equal(await within(Promise.resolve(7), 20, 'x'), 7);
   await assert.rejects(within(Promise.reject(new Error('no')), 20, 'x'), /^Error: no$/);
   await assert.rejects(within(new Promise(() => {}), 20, 'the ticket'), (e) => e instanceof SlowStep && /the ticket/.test(e.message));

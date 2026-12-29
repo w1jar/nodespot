@@ -218,9 +218,13 @@ export function backoff(n: number): number {
   return [300, 800, 1500, 3000][Math.max(1, n) - 1] ?? 5000;
 }
 
-/** How long one step of starting Listen may take (the worklet, the ticket, the socket) before it is given up and tried again, ms: short at first, as a step that hangs
- *  is mostly lost, and longer with each retry, so a slow link gets through too. */
-export const stepLimit = (tries: number): number => 2500 * (1 + Math.min(3, Math.max(0, tries)));
+/** Starting Listen: a try that has not connected after HEDGE_MS gets another next to it, up to MAX_TRIES at once, and the first to connect is
+ *  used. The slow one is kept: it may only be slow (a name that takes 5 s to look up), and starting over would wait for all of it again. */
+export const HEDGE_MS = 2500, MAX_TRIES = 3;
+/** A try that has not connected after this is given up, ms. */
+export const TRY_MS = 15000;
+/** How long the audio worklet may take to load before the other player is used, ms. */
+export const WORKLET_MS = 5000;
 /** p, or a rejection once it has taken longer than ms. */
 export function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   return new Promise((ok, no) => {

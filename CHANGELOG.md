@@ -6,7 +6,7 @@ Release notes are taken from the section of the tag being released
 ## [1.9.2] - 2026-12-29
 
 ### Added
-- Audio panel on the Dashboard and the map: microphone, speaker and Listen volume
+- Audio panel on the Dashboard and the map: microphone, speaker, Listen volume and a sound meter
 - Set your browser mic level by hand: one gain for digital modes, one for analog
 - A warning when Listen is on but muted
 

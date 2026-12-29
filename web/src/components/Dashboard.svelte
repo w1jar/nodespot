@@ -16,9 +16,9 @@
   import ModeChips from './ModeChips.svelte';
   import SlotCards from './SlotCards.svelte';
   import StatusBar from './StatusBar.svelte';
+  import AudioHeader from './AudioHeader.svelte';
   import AudioPanel from './AudioPanel.svelte';
   import { releaseAfterPointer } from '../lib/focusmode';
-  import X from '@lucide/svelte/icons/x';
   import Notice from './Notice.svelte';
   import Pin from '@lucide/svelte/icons/pin';
   import VocoderBanner from './VocoderBanner.svelte';
@@ -100,8 +100,7 @@
     <StatusBar {audioOpen} onaudio={(e) => { audioOpen = !audioOpen; releaseAfterPointer(e); }} />
     {#if audioOpen}
       <section id="dash-audio-panel" class="card p-3" aria-label="Audio levels and devices" data-testid="audio-pane">
-        <div class="mb-1 flex items-center justify-between"><h2 class="text-base font-semibold">Audio</h2>
-          <button type="button" class="-my-2 -mr-2 grid size-11 place-items-center rounded text-muted hover:text-fg" aria-label="Close the audio panel" title="Close" data-testid="audio-close" onclick={() => (audioOpen = false)}><X size={20} aria-hidden="true" /></button></div>
+        <AudioHeader onclose={() => (audioOpen = false)} closeTestid="audio-close" />
         <AudioPanel idp="dash" />
       </section>
     {/if}
