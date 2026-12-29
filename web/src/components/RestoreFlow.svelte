@@ -2,6 +2,7 @@
   import { api, ApiError, MAX_BACKUP_BYTES } from '../lib/api';
   import type { RestorePreview, RestoreResult, RestoreStep } from '../lib/types';
   import { modeTitle, setUpVoiceless } from '../lib/modes';
+  import { isEncryptedBackup } from '../lib/backupfile';
   import { app } from '../lib/store.svelte';
   import VocoderAction from './VocoderAction.svelte';
   import { setVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
@@ -17,8 +18,8 @@
 
   type Stage = 'pick' | 'uploading' | 'preview' | 'applying' | 'waiting' | 'done';
   let stage = $state<Stage>('pick');
-  let file = $state<File | null>(null), password = $state(''), err = $state('');
-  /** Shown once the server answers that the upload is an encrypted backup. */
+  let file = $state<File | null>(null), err = $state('');
+  /** Shown once the picked file, or the server's answer, says the backup is encrypted. */
   let needBackupPw = $state(false), backupPassword = $state('');
   let progress = $state(0), id = $state(''), preview = $state<RestorePreview | null>(null);
   let confirmOpen = $state(false), steps = $state<RestoreStep[]>([]), result = $state<RestoreResult | null>(null);
@@ -26,18 +27,19 @@
 
   const mb = (n: number) => (n / 1048576).toFixed(1);
 
-  function pick(e: Event) {
+  async function pick(e: Event) {
     err = ''; const f = (e.currentTarget as HTMLInputElement).files?.[0] ?? null;
     if (f && f.size > MAX_BACKUP_BYTES) { err = `That file is ${mb(f.size)} MiB; the limit is 256 MiB.`; file = null; return; }
     file = f; needBackupPw = false; backupPassword = '';
+    // Another file may be picked while this one is read.
+    if (f && (await isEncryptedBackup(f)) && file === f) needBackupPw = true;
   }
   const UPLOAD_ERR: Record<string, string> = {
     bad_backup: 'This is not a valid nodespot backup (or it is damaged).',
     backup_too_new: 'This backup was made by a newer nodespot. Update nodespot first, then try again.',
     too_large: 'The file is too large (limit 256 MiB).',
-    bad_password: 'Wrong password.',
-    bad_backup_password: 'Wrong password',
-    backup_password_required: 'This backup is encrypted. Enter the password it was made with.',
+    bad_backup_password: 'Wrong encryption password.',
+    backup_password_required: 'This backup is encrypted. Enter its encryption password.',
     helper_unavailable: 'The privileged helper is not available.',
     busy: 'Another backup or restore is running.',
   };
@@ -52,12 +54,11 @@
   async function upload(e: Event) {
     e.preventDefault(); err = '';
     if (!file) { err = 'Choose a backup file.'; return; }
-    if (!password) { err = 'Enter your password.'; return; }
-    if (needBackupPw && !backupPassword) { err = 'Enter the password the backup was made with.'; return; }
+    if (needBackupPw && !backupPassword) { err = 'Enter the encryption password of this backup.'; return; }
     stage = 'uploading'; progress = 0;
     try {
-      const r = await api.restoreUpload(file, needBackupPw ? { password, backupPassword } : { password }, (f) => (progress = f));
-      id = r.id; preview = r.preview; password = ''; backupPassword = ''; stage = 'preview';
+      const r = await api.restoreUpload(file, needBackupPw ? backupPassword : undefined, (f) => (progress = f));
+      id = r.id; preview = r.preview; backupPassword = ''; stage = 'preview';
     } catch (x) {
       stage = 'pick';
       if (x instanceof ApiError && (x.code === 'backup_password_required' || x.code === 'bad_backup_password')) needBackupPw = true;
@@ -66,7 +67,7 @@
   }
   async function cancel() {
     if (id) { try { await api.restoreCancel(id); } catch { /* already gone */ } }
-    id = ''; preview = null; file = null; needBackupPw = false; stage = 'pick'; oncancel?.();
+    id = ''; preview = null; file = null; needBackupPw = false; backupPassword = ''; stage = 'pick'; oncancel?.();
   }
 
   async function apply() {
@@ -137,16 +138,11 @@
         <input id="rf-file" class="input" type="file" accept=".gz,.tgz,.enc,application/gzip,application/octet-stream" disabled={stage === 'uploading'} onchange={pick} />
         {#if file}<p class="mt-1 text-xs text-muted">{file.name}, {mb(file.size)} MiB</p>{/if}
       </div>
-      <div>
-        <label class="label" for="rf-pw">Your password</label>
-        <input id="rf-pw" class="input" type="password" autocomplete="current-password" bind:value={password} disabled={stage === 'uploading'} />
-        <p class="mt-1 text-xs text-muted">Re-enter your password to confirm.</p>
-      </div>
       {#if needBackupPw}
         <div>
-          <label class="label" for="rf-bpw">Password the backup was made with</label>
-          <input id="rf-bpw" class="input" type="password" autocomplete="off" bind:value={backupPassword} disabled={stage === 'uploading'} />
-          <p class="mt-1 text-xs text-muted">This backup is encrypted. Without its password it cannot be opened.</p>
+          <label class="label" for="rf-bpw">Enter encryption password</label>
+          <input id="rf-bpw" class="input" type="password" autocomplete="new-password" bind:value={backupPassword} disabled={stage === 'uploading'} />
+          <p class="mt-1 text-xs text-muted">The password this backup was encrypted with. This does NOT have to be the same as your node password. Backups made before nodespot 1.9.2 were encrypted with the password you signed in to that node with.</p>
         </div>
       {/if}
       {#if stage === 'uploading'}
