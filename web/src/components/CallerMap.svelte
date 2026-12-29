@@ -570,7 +570,7 @@
   .sign.flagged { --room: calc(100cqw - var(--flag) * 4 / 3 - var(--gap) * 2 - max(var(--clock) * 0.58 * var(--tn, 5), var(--ago))); }
   .sign.none { font-size: var(--t); }
   .sign b { display: block; padding-right: 0.06em; font: 700 min(var(--s), calc(var(--room) / 0.58 / var(--n)))/1cap var(--font-mono); letter-spacing: -0.03em; } /* the padding: the last letter reaches past the tight spacing */
-  .time { grid-area: 2 / 3 / span 2; align-self: center; margin-top: 0.5rem; /* centered on the flag, so on both lines */ font: 500 var(--small)/1cap var(--font-sans); text-align: right; color: var(--sub); }
+  .time { grid-area: 2 / 3; align-self: center; margin-top: calc(0.5rem + var(--in)); /* centered on the callsign */ font: 500 var(--small)/1cap var(--font-sans); text-align: right; color: var(--sub); }
   .on .time { font: 500 var(--clock)/1cap var(--font-mono); letter-spacing: -0.03em; }
   .who { grid-area: 3 / 2 / auto / -1; /* runs on below the time */ align-self: end; margin-bottom: var(--in); display: flex; gap: 0.4em; font-size: var(--t); line-height: 1cap; white-space: nowrap; }
   .who b { font-weight: 600; flex: none; }
