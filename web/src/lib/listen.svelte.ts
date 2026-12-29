@@ -4,7 +4,7 @@
 // itself: the AudioContext is created in the click (autoplay rules), and a
 // page reload starts with Listen off.
 import { api } from './api';
-import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, Player, RATE, STATS_EVERY_MS, wanted } from './listen';
+import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, Player, RATE, SlowStep, STATS_EVERY_MS, stepLimit, wanted, within } from './listen';
 import listenWorkletUrl from './listenworklet.ts?worker&url';
 import { oneListener, openTabChannel } from './listentabs';
 import { playGain } from './audioprefs';
@@ -39,6 +39,9 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let raf = 0;
 let lastTick = 0;
 let tries = 0, gen = 0;
+let pathUp = false; // the audio path is built: with the socket open, Listen is on
+let slowTickets = 0; // tickets in a row that did not come in time
+let refused = 0; // connections in a row that the node closed at once: every place is taken
 let mock: ReturnType<typeof setInterval> | undefined;
 let statsTimer: ReturnType<typeof setInterval> | undefined;
 let stats = new ListenStats();
@@ -113,6 +116,9 @@ async function start(slot: number): Promise<void> {
   announceListen();
   listen.slot = slot; // -1 under Auto Listen: the path opens with no tile bound
   listen.status = 'connecting';
+  pathUp = false; slowTickets = refused = 0;
+  // The connection does not wait for the audio path: whichever is slower decides when the sound starts, not the sum.
+  if (!isMock) void connect(my);
   try {
     // Two paths. On a secure context (https, localhost) an AudioWorkletNode runs the jitter buffer on the audio
     // thread. On plain http (the node is often served that way) AudioWorklet does not exist, so a ScriptProcessorNode
@@ -130,7 +136,7 @@ async function start(slot: number): Promise<void> {
     let worklet = false;
     if (window.isSecureContext && c.audioWorklet) {
       try {
-        await c.audioWorklet.addModule(listenWorkletUrl);
+        await within(c.audioWorklet.addModule(listenWorkletUrl), stepLimit(1), 'the audio worklet');
         if (my !== gen) return; // stopped or restarted meanwhile: stopListen has closed this context
         node = new AudioWorkletNode(c, 'listen-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { rate: c.sampleRate } });
         node.port.onmessage = (e: MessageEvent) => {
@@ -185,32 +191,55 @@ async function start(slot: number): Promise<void> {
     }, STATS_EVERY_MS);
   }
   if (isMock) { startMock(); return; }
-  void connect(my);
+  pathUp = true;
+  if (ws?.readyState === WebSocket.OPEN) listen.status = 'on';
 }
 
+/** Opens the socket. Each step has a time limit: one that hangs is dropped and tried again, as turning Listen off and on would. */
 async function connect(my: number): Promise<void> {
   let ticket: string;
-  try { ticket = (await api.audioTicket()).ticket; } catch (e) {
+  const limit = stepLimit(tries);
+  const stop = new AbortController();
+  try { ticket = (await within(api.audioTicket(stop.signal), limit, 'the ticket')).ticket; slowTickets = 0; } catch (e) {
+    stop.abort(); // the request must not keep one of the browser's few connections
     if (my !== gen) return;
+    if (e instanceof SlowStep && ++slowTickets === 2) toast('Listen cannot get through. With many nodespot tabs open, close some of them.', 'error');
     return retry(my, e);
   }
   if (my !== gen) return;
   const sock = new WebSocket(listenURL(location, ticket));
   sock.binaryType = 'arraybuffer';
   ws = sock;
-  sock.onopen = () => { if (my === gen) { tries = 0; listen.status = 'on'; } };
+  let openedAt = 0;
+  const slow = setTimeout(() => {
+    if (my !== gen || ws !== sock || openedAt) return;
+    sock.onclose = null; sock.close();
+    retry(my, new SlowStep(`the audio connection: no answer after ${limit / 1000} s`));
+  }, limit);
+  sock.onopen = () => { clearTimeout(slow); if (my === gen) { openedAt = performance.now(); if (pathUp) listen.status = 'on'; } };
   sock.onmessage = (ev) => {
     if (my !== gen) return;
     if (ev.data instanceof ArrayBuffer) play(ev.data); else if (typeof ev.data === 'string') hooks.text?.(ev.data);
   };
-  sock.onclose = () => { if (my === gen) { hooks.closed?.(); retry(my, null); } };
+  sock.onclose = (ev) => {
+    clearTimeout(slow);
+    if (my !== gen) return;
+    // A connection that is refused as soon as it opens (too many listeners) keeps the waits growing.
+    const lasted = openedAt ? performance.now() - openedAt : 0;
+    if (lasted > 5000) tries = refused = 0;
+    else if (openedAt && ev.code === 1013 && ++refused === 2) toast('Listen is full: four browsers are listening. Turn Listen off in one of them.', 'error');
+    hooks.closed?.();
+    retry(my, null, `closed (${ev.code}${ev.reason ? ' ' + ev.reason : ''})`);
+  };
 }
 
-function retry(my: number, err: unknown): void {
+function retry(my: number, err: unknown, why = ''): void {
   ws = null;
   listen.status = 'connecting';
-  if (err && tries === 0) toastError(err);
-  timer = setTimeout(() => { if (my === gen) void connect(my); }, backoff(++tries));
+  if (err && !(err instanceof SlowStep) && tries === 0) toastError(err);
+  const ms = backoff(++tries);
+  console.warn(`Listen: ${why || (err instanceof Error ? err.message : String(err))}; trying again in ${ms} ms`);
+  timer = setTimeout(() => { if (my === gen) void connect(my); }, ms);
 }
 
 function play(buf: ArrayBuffer): void {
@@ -254,7 +283,7 @@ export function stopListen(): void {
   clearInterval(statsTimer);
   const w = ws;
   ws = null;
-  if (w) { w.onclose = null; w.close(); }
+  if (w) { w.onopen = w.onclose = null; w.close(); }
   if (proc) proc.onaudioprocess = null;
   proc?.disconnect();
   proc = null;

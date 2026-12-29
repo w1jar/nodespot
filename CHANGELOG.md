@@ -18,6 +18,7 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 - Talking from the browser on D-Star is no longer 3 dB louder than on the other digital modes
+- Listen no longer stays stuck while connecting after a page load
 
 ## [1.9.1] - 2026-12-28
 

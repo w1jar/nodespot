@@ -92,7 +92,34 @@ func (s *Server) handleAudioListen(w http.ResponseWriter, r *http.Request, u sto
 	s.ptt.add(pc)
 	defer s.ptt.remove(pc)
 	go func() { defer cancel(); s.readPTT(ctx, pc) }()
+	go func() { defer cancel(); keepListener(ctx, ws, listenPing) }()
 	relayAudio(ctx, ws, stream)
+}
+
+// listenPing is how often a listener's browser is asked whether it is still
+// there, and how long it may take to answer.
+var listenPing = 10 * time.Second
+
+// keepListener returns once the browser no longer answers. Without it, one
+// that vanished (a sleeping phone, a lost network) keeps one of the few places
+// for listeners until something is played. The browser answers by itself;
+// readPTT must be reading for the answer to be seen.
+func keepListener(ctx context.Context, ws *websocket.Conn, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		pctx, cancel := context.WithTimeout(ctx, every)
+		err := ws.Ping(pctx)
+		cancel()
+		if err != nil {
+			return
+		}
+	}
 }
 
 // webReadLimit bounds a message from the browser.

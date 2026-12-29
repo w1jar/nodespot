@@ -15,8 +15,14 @@
   import SchedulesCard from './SchedulesCard.svelte';
   import Footer from './Footer.svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import { silent } from '../lib/audioprefs';
+  import { audio } from '../lib/audioprefs.svelte';
 
+  let { audioOpen = false, onaudio }: { /** The audio panel under the bar is open. */ audioOpen?: boolean; onaudio: (e: MouseEvent) => void } = $props();
   const node = $derived(app.node!);
+  const quiet = $derived(silent(audio));
+  const audioLabel = $derived(`Audio levels and devices${quiet ? ': Listen is muted' : ''}`);
   const sched = $derived(scheduleBrief(app.schedules));
   const glyphs = $derived(statusGlyphs(node, sched, clock.now));
   const attention = $derived(statusOpen({ snap: app.schedules, nodeDown: !node.running }));
@@ -80,6 +86,9 @@
       <a href="#/schedules" class="inline-flex min-h-10 items-center gap-0.5 rounded px-2 text-[13px] font-semibold text-accent hover:underline">Add one<ChevronRight size={14} aria-hidden="true" /></a>
     </div>
   {/if}
+  <!-- aria-pressed, not aria-expanded: with that Esc would not end Listen (ListenKeeper). -->
+  <button type="button" class="relative z-10 order-2 grid size-11 shrink-0 sm:size-9 place-items-center rounded-md border sm:order-3 {audioOpen ? 'border-accent bg-accent/15 text-accent' : quiet ? 'border-warn text-warn' : 'border-line text-fg hover:bg-surface-2'}"
+    aria-pressed={audioOpen} aria-controls={audioOpen ? 'dash-audio-panel' : undefined} aria-label={audioLabel} title={audioLabel} data-testid="dash-audio" onclick={onaudio}><SlidersHorizontal size={20} aria-hidden="true" /></button>
   <span class="pointer-events-none order-2 flex shrink-0 items-center gap-2.5 max-sm:ml-auto sm:order-3">
     {#if attention}<span class="size-2 rounded-full bg-warn" data-testid="status-attention" title="Something needs a look" aria-hidden="true"></span>{/if}
     <ChevronDown size={16} class="text-muted" aria-hidden="true" />

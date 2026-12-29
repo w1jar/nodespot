@@ -213,10 +213,22 @@ export function meterStep(cur: number, frame: number, fall = 0.88): number {
   return frame > cur ? frame : cur * fall;
 }
 
-/** Reconnect wait after the nth failed try (1-based), in ms: 1 s doubling to 15 s. */
+/** The wait before attempt n (1: the first retry), ms. Someone is waiting for the sound: soon at first, and never long. */
 export function backoff(n: number): number {
-  return Math.min(15000, 1000 * 2 ** Math.max(0, n - 1));
+  return [300, 800, 1500, 3000][Math.max(1, n) - 1] ?? 5000;
 }
+
+/** How long one step of starting Listen may take (the worklet, the ticket, the socket) before it is given up and tried again, ms: short at first, as a step that hangs
+ *  is mostly lost, and longer with each retry, so a slow link gets through too. */
+export const stepLimit = (tries: number): number => 2500 * (1 + Math.min(3, Math.max(0, tries)));
+/** p, or a rejection once it has taken longer than ms. */
+export function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise((ok, no) => {
+    const t = setTimeout(() => no(new SlowStep(`${what}: no answer after ${ms / 1000} s`)), ms);
+    p.then((v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); no(e); });
+  });
+}
+export class SlowStep extends Error {}
 
 export const STATS_EVERY_MS = 5000;
 
