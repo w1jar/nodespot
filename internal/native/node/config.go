@@ -674,7 +674,7 @@ func (c *Config) Normalize() {
 	}
 	if a := c.Station.ActiveTS1; a != nil {
 		a.Mode = strings.ToLower(strings.TrimSpace(a.Mode))
-		if a.Mode == "" || a.Mode == mode.Beacon || !r.splitSet() { // Beacon is timeslot 2 only
+		if a.Mode == "" || !r.splitSet() {
 			c.Station.ActiveTS1 = nil
 		}
 	}

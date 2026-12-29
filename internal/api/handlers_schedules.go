@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
-	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/schedules"
 	"github.com/w1jar/nodespot/internal/store"
 )
@@ -182,10 +181,6 @@ func (s *Server) parseSchedule(w http.ResponseWriter, r *http.Request) (schedule
 	}
 	if x.Mode == mode.YSF {
 		x.Target = mode.JoinDGID(mode.SplitDGID(x.Target)) // "12345#07" is "12345#7", as the link's target is
-	}
-	if x.Mode == mode.Beacon && x.Slot == 1 {
-		writeErr(w, 400, "beacon_slot", node.ErrBeaconSlot.Error())
-		return x, false
 	}
 	if ms := s.nw.modeNames(); len(ms) > 0 && !contains(ms, x.Mode) {
 		writeErr(w, 400, "unknown_mode", "the node has no mode "+x.Mode)
