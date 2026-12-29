@@ -148,7 +148,11 @@ func (u *unit) session(ctx context.Context, attempt int, up func()) error {
 	if n, ok := stream.(interface{ Name() string }); ok {
 		u.device = n.Name()
 	}
-	s.Log.Printf("%s: ready: %s", u.spec.Name, u.chip)
+	told := ""
+	if u.renamed() {
+		told = " (clients are told " + nameR + ")"
+	}
+	s.Log.Printf("%s: ready: %s%s", u.spec.Name, u.chip, told)
 	if has != u.has && s.Found != nil {
 		go s.Found()
 	}
@@ -287,6 +291,9 @@ func (u *unit) answer(channel int, client netip.AddrPort, p []byte) {
 			if !ok {
 				s.Log.Printf("%s: cannot work at the rate %s asked for: %s", e.name(), addr(client), e.asked)
 			}
+		}
+		if u.renamed() {
+			p = asR(p)
 		}
 	}
 	conn := e.port().conn

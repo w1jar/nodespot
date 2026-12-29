@@ -44,12 +44,17 @@ func start1(t *testing.T, idle time.Duration) *rig { return startN(t, idle, 1) }
 
 func startN(t *testing.T, idle time.Duration, n int) *rig {
 	t.Helper()
-	t.Parallel()
-	r := &rig{t: t, addr: &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: freePort(t)}}
-	for range n {
-		r.sticks = append(r.sticks, &stick{})
+	sticks := make([]*stick, n)
+	for i := range sticks {
+		sticks[i] = &stick{}
 	}
-	r.stick = r.sticks[0]
+	return startSticks(t, idle, sticks...)
+}
+
+func startSticks(t *testing.T, idle time.Duration, sticks ...*stick) *rig {
+	t.Helper()
+	t.Parallel()
+	r := &rig{t: t, addr: &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: freePort(t)}, sticks: sticks, stick: sticks[0]}
 	r.s = &Server{Retry: 20 * time.Millisecond, Log: log.New(io.Discard, "", 0)}
 	r.s.Apply(r.specs(), idle)
 	t.Cleanup(func() {
@@ -61,7 +66,7 @@ func startN(t *testing.T, idle time.Duration, n int) *rig {
 			t.Error("the server does not end")
 		}
 	})
-	r.untilReady(n)
+	r.untilReady(len(sticks))
 	return r
 }
 

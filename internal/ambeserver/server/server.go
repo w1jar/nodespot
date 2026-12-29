@@ -41,6 +41,9 @@ type Spec struct {
 	More []int
 	// Software is set for an encoder that is a program and not a chip.
 	Software bool
+	// OwnName makes a chip that calls itself an AMBE3000F do so to clients
+	// too. Otherwise they are told that it is an AMBE3000R (asR).
+	OwnName bool
 	// Open opens the byte stream to the chip. It is called again whenever the
 	// stream or the chip has failed; attempt counts the calls since the chip
 	// last worked. If the stream has a Name method, the status shows it.
@@ -129,7 +132,7 @@ func (s *Server) Apply(specs []Spec, idle time.Duration) {
 			})
 			if at >= 0 {
 				keep[i] = old[at]
-				keep[i].spec.Name = spec.Name
+				keep[i].spec.Name, keep[i].spec.OwnName = spec.Name, spec.OwnName
 				old = slices.Delete(old, at, at+1)
 			}
 		}
