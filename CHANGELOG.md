@@ -11,6 +11,7 @@ Release notes are taken from the section of the tag being released
 - Caller names from hamdb.org show up sooner when many new callers talk
 - The full menu shows in narrower windows, from 1024 pixels wide
 - AMBE server: AMBE3000F sticks work with programs that only accept an AMBE3000R (can be turned off)
+- AMBE server: works with AMBE3000 boards that start in codec mode
 
 ## [1.9.1] - 2026-12-28
 

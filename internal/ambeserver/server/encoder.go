@@ -115,6 +115,16 @@ func (u *unit) session(ctx context.Context, attempt int, up func()) error {
 	}
 	info := map[byte][]byte{}
 	c.about(ctx, info, dv3k.FieldProductID, dv3k.FieldVersion)
+	// Only for the chips it is known for: an AMBE-3003 may have other bits.
+	if !u.spec.Software && strings.HasPrefix(string(info[dv3k.FieldProductID]), "AMBE3000") {
+		why, err := c.setPacketMode(ctx)
+		if err != nil {
+			return err
+		}
+		if why != nil {
+			s.Log.Printf("%s: the chip keeps the mode its pins set: %v", u.spec.Name, why)
+		}
+	}
 	channels, has := 1, 0
 	if _, ok := info[dv3k.FieldProductID]; ok {
 		has = 1
@@ -204,7 +214,11 @@ func (u *unit) one(ctx context.Context, c *chip) error {
 			if !u.spec.Software && unanswered > maxUnanswered && time.Since(waiting) > unansweredAfter {
 				return errStopped
 			}
-			if err := c.write(d.data); err != nil {
+			data := d.data
+			if c.soft {
+				data = softResets(data)
+			}
+			if err := c.write(data); err != nil {
 				return err
 			}
 		}
