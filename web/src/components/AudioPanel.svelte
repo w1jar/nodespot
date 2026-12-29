@@ -2,14 +2,12 @@
   // The most used audio controls: the microphone (which one, the level, a test) and Listen (the speaker, the volume, mute). The contents of the
   // Dashboard's Audio pane and of the map's audio panel; `idp` keeps the ids apart. Side by side where there is room, else stacked.
   import { onDestroy, onMount } from 'svelte';
-  import { api } from '../lib/api';
-  import { AGC_DEFAULTS } from '../lib/audio';
-  import { deviceChoices, devicesHidden, silent, VOLUME_MAX } from '../lib/audioprefs';
-  import { audio, canPickSpeaker, devices, loadDevices, setMicDevice, setMuted, setOutDevice, setVolume, watchDevices } from '../lib/audioprefs.svelte';
+  import { deviceChoices, devicesHidden, gainsText, handVerdict, silent, VOLUME_MAX } from '../lib/audioprefs';
+  import { audio, canPickSpeaker, devices, leveling, loadDevices, loadLeveling, setManualGains, setMicDevice, setMuted, setOutDevice, setVolume, watchDevices } from '../lib/audioprefs.svelte';
   import { releasePointerFocus } from '../lib/focusmode';
   import { applyOutput, applyVolume } from '../lib/listen.svelte';
-  import { CHECK_TARGET_DB, gainText, takeVerdict } from '../lib/micCheck';
-  import { applyCheck, askMic, check, gainNow, loadHttps, ptt, secureNow, startMicCheck, stopMicCheck, talkMode } from '../lib/ptt.svelte';
+  import { gainText, takeVerdict } from '../lib/micCheck';
+  import { applyCheck, askMic, check, gainNow, loadHttps, ptt, secureNow, startMicCheck, stopMicCheck, talkKind } from '../lib/ptt.svelte';
   import { app } from '../lib/store.svelte';
   import LevelControls from './LevelControls.svelte';
   import LevelSlider from './settings/LevelSlider.svelte';
@@ -23,25 +21,20 @@
   const secureUrl = $derived(ptt.https?.enabled && ptt.https.running && ptt.https.url ? ptt.https.url : '');
 
   onMount(watchDevices);
+  onMount(() => { void loadLeveling(); });
   onDestroy(() => stopMicCheck(false));
   // The browser names the devices once the microphone was used.
   $effect(() => { if (ptt.keyed || check.result) void loadDevices(); });
 
-  // The node's leveling target on the network in use, and whether it levels each transmission.
-  let targetDb = $state<number | undefined>(undefined), agcOn = $state<boolean>(AGC_DEFAULTS.radioAgc);
-  const mode = $derived(talkMode());
-  $effect(() => {
-    void mode;
-    api.radioInput().then((i) => { targetDb = i.levels?.rxTargetDb; }, () => {});
-    api.station().then((s) => { agcOn = s.advanced?.radioAgc ?? AGC_DEFAULTS.radioAgc; }, () => {});
-  });
-  const known = $derived(targetDb !== undefined && Number.isFinite(targetDb));
-  const target = $derived(known ? Math.round(targetDb!) : CHECK_TARGET_DB);
+  // The level the node aims for in the mode you would talk on.
+  const target = $derived(Math.round(leveling.targets[talkKind() || 'digital']));
   /** Where the target is on the meter: the scale of micLevel() in lib/ptt.ts. */
   const tick = $derived(Math.min(1, Math.max(0, (target + 50) / 40)));
 
   const level = $derived(Math.round((ptt.slot >= 0 ? ptt.level : check.level) * 100));
-  const verdict = $derived(takeVerdict(check.result, target, agcOn, audio.manual));
+  const verdict = $derived(audio.manual ? null : takeVerdict(check.result, target, leveling.agcOn));
+  const hand = $derived(audio.manual ? handVerdict(check.result, leveling.targets, audio.gains) : null);
+  const said = $derived(verdict ?? hand);
   const canApply = $derived(!!verdict && verdict.kind !== 'good' && verdict.gainDb !== gainNow());
 
   const mics = $derived(deviceChoices(devices.all, 'audioinput', { id: audio.micId, name: audio.micName }));
@@ -57,7 +50,8 @@
 <div class="@container text-sm" data-testid="audio-panel" {@attach releasePointerFocus}>
   <div class="grid gap-x-8 gap-y-4 @xl:grid-cols-2">
     <section class="min-w-0 space-y-3" aria-labelledby="{idp}-mic-title">
-      <h3 id="{idp}-mic-title" class="text-sm font-semibold">Microphone</h3>
+      <h3 id="{idp}-mic-title" class="text-sm font-semibold">This browser's microphone</h3>
+      <p class="text-xs text-muted">Only for talking from this browser. Your radio is not affected.</p>
       {#if !app.pttOn}
         <p class="text-muted" data-testid="audio-ptt-off">Push-to-talk from the browser is off. <a class={LINK} href="#/settings/sound/mic" data-testid="audio-ptt-on">Turn it on</a></p>
       {:else if !secure}
@@ -72,11 +66,11 @@
             <button type="button" class="btn btn-sm mt-1.5" onclick={() => void askMic()} data-testid="audio-allow">Allow the microphone to choose devices</button>
           {/if}
         </div>
-        <LevelControls {idp} {agcOn} />
+        <LevelControls {idp} />
         <div class="space-y-1">
           <div class="relative h-3 overflow-hidden rounded bg-black/10 dark:bg-white/10" role="meter" aria-label="Microphone level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={level} data-testid="audio-meter">
             <div class="h-full bg-accent" style="width: {level}%"></div>
-            {#if known}<div class="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-fg/70" style="left: {tick * 100}%" title="The node's level target: {target} dBFS" data-testid="audio-target"></div>{/if}
+            {#if leveling.known}<div class="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-fg/70" style="left: {tick * 100}%" title="The node's level target: {target} dBFS" data-testid="audio-target"></div>{/if}
           </div>
           <p class="min-h-4 text-xs leading-4 text-warn" role="status" data-testid="audio-hot">{ptt.hot ? 'Too loud: peaks are being limited' : ''}</p>
         </div>
@@ -87,8 +81,9 @@
           {:else}
             <button type="button" class="btn" disabled={ptt.slot >= 0} onclick={() => void startMicCheck()} data-testid="audio-test">Test mic</button>
             {#if check.result && !check.error}
-              <span class="min-w-0 {verdict?.kind === 'good' ? 'text-ok' : 'text-warn'}" role="status" data-testid="audio-verdict">{verdict ? verdict.text : 'No speech heard. Check the microphone and try again.'}</span>
+              <span class="min-w-0 {said?.kind === 'good' ? 'text-ok' : said?.kind === 'set' ? '' : 'text-warn'}" role="status" data-testid="audio-verdict">{said ? said.text : 'No speech heard. Check the microphone and try again.'}</span>
               {#if canApply && verdict}<button type="button" class="btn btn-sm btn-accent-outline" onclick={() => applyCheck(verdict)} data-testid="audio-apply">Apply: {gainText(verdict.gainDb)}</button>{/if}
+              {#if hand?.change}<button type="button" class="btn btn-sm btn-accent-outline" aria-label="Apply both gains: {gainsText(hand.gains)}" onclick={() => setManualGains(hand.gains)} data-testid="audio-apply">Apply both</button>{/if}
             {/if}
           {/if}
         </div>
@@ -97,7 +92,7 @@
     </section>
 
     <section class="min-w-0 space-y-3 border-t border-line pt-3 @xl:border-t-0 @xl:pt-0" aria-labelledby="{idp}-listen-title">
-      <h3 id="{idp}-listen-title" class="text-sm font-semibold">Listen</h3>
+      <h3 id="{idp}-listen-title" class="text-sm font-semibold">Listen in this browser</h3>
       {#if canPickSpeaker()}
         <div>
           <label class="sr-only" for="{idp}-speaker">Speaker device</label>

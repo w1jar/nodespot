@@ -123,12 +123,11 @@ test('check blocked: the push-to-talk messages', () => {
   assert.match(checkBlocked({ secure: true, hasMedia: true, micDenied: true }), /Microphone blocked/);
 });
 
-test('the take verdict: with the level set by hand the node does not level, and the fix reaches further', () => {
+test('the take verdict: the node levels it or not', () => {
   const take = { speech: { dbov: -46, activity: 0.6, seconds: 3 }, clip: false, gainDb: 6 };
-  assert.equal(takeVerdict(take, -22, true, false)?.gainDb, GAIN_MAX);
-  assert.equal(takeVerdict(take, -22, true, true)?.gainDb, 30);
-  assert.equal(takeVerdict({ ...take, speech: { ...take.speech, dbov: -30 } }, -22, true, false)?.kind, 'good');
-  assert.equal(takeVerdict({ ...take, speech: { ...take.speech, dbov: -30 } }, -22, true, true)?.kind, 'quiet');
-  assert.equal(takeVerdict({ ...take, speech: null }, -22, true, true), null);
-  assert.equal(takeVerdict(null, -22, true, true), null);
+  assert.equal(takeVerdict(take, -22, true)?.gainDb, GAIN_MAX);
+  assert.equal(takeVerdict({ ...take, speech: { ...take.speech, dbov: -30 } }, -22, true)?.kind, 'good');
+  assert.equal(takeVerdict({ ...take, speech: { ...take.speech, dbov: -30 } }, -22, false)?.kind, 'quiet');
+  assert.equal(takeVerdict({ ...take, speech: null }, -22, true), null);
+  assert.equal(takeVerdict(null, -22, true), null);
 });

@@ -1,8 +1,9 @@
 // The audio panel's settings (Dashboard and Now Calling map): how this browser sends and plays sound. Pure; the state is in
 // audioprefs.svelte.ts. Kept in this browser only, as every device has its own microphone and speaker. The browser auto-gain switch and the
 // small mic gain that are used with Auto level on are older and stay in micCheck.ts.
-import { baseMode, modeTitle } from './modes.ts';
-import type { ModeInfo } from './types';
+import { baseMode } from './modes.ts';
+import { gainText, type Speech } from './micCheck.ts';
+import type { StationAdvanced } from './types';
 
 export const AUDIO_KEY = 'nodespot-audio';
 /** The gain set by hand, dB. It reaches further than the mic gain used with Auto level: nothing else raises a quiet microphone. */
@@ -11,16 +12,24 @@ export const MANUAL_MAX = 30;
 /** Listen volume, percent: 100 plays the audio as it comes. */
 export const VOLUME_MAX = 200;
 
+/** The gain set by hand is one for the digital modes and one for the analog ones, the split the node makes for its own level targets. */
+export type Kind = 'digital' | 'analog';
+export type Gains = Record<Kind, number>;
+export const KINDS: { kind: Kind; label: string }[] = [
+  { kind: 'digital', label: 'Digital (DMR, YSF, P25 and others)' },
+  { kind: 'analog', label: 'Analog (ASL, EchoLink)' },
+];
+
 export interface AudioPrefs {
   /** Auto level is off: no browser auto-gain, no AGC on the node, only `gains`. */
   manual: boolean;
-  /** The gain by network (netKey), dB; one that is missing is 0. */
-  gains: Record<string, number>;
+  /** The gains set by hand, dB. */
+  gains: Gains;
   /** The microphone and the speaker: '' is the system's default. The name is kept to say which one is missing. */
   micId: string; micName: string; outId: string; outName: string;
   volume: number; muted: boolean;
 }
-export const defaultAudioPrefs = (): AudioPrefs => ({ manual: false, gains: {}, micId: '', micName: '', outId: '', outName: '', volume: 100, muted: false });
+export const defaultAudioPrefs = (): AudioPrefs => ({ manual: false, gains: { digital: 0, analog: 0 }, micId: '', micName: '', outId: '', outName: '', volume: 100, muted: false });
 
 const within = (v: unknown, lo: number, hi: number, def: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : def);
 export const clampManual = (db: number): number => within(db, MANUAL_MIN, MANUAL_MAX, 0);
@@ -34,7 +43,8 @@ export function parseAudioPrefs(raw: string | null | undefined): AudioPrefs {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return p;
   const text = (x: unknown) => (typeof x === 'string' ? x : '');
   p.manual = v.manual === true;
-  if (v.gains && typeof v.gains === 'object' && !Array.isArray(v.gains)) for (const [k, db] of Object.entries(v.gains)) if (typeof db === 'number' && clampManual(db)) p.gains[k] = clampManual(db);
+  const g = (v.gains && typeof v.gains === 'object' ? v.gains : {}) as Record<string, unknown>;
+  for (const { kind } of KINDS) p.gains[kind] = within(g[kind], MANUAL_MIN, MANUAL_MAX, 0);
   p.micId = text(v.micId); p.micName = text(v.micName); p.outId = text(v.outId); p.outName = text(v.outName);
   p.volume = within(v.volume, 0, VOLUME_MAX, 100);
   p.muted = v.muted === true;
@@ -47,14 +57,37 @@ export function saveAudioPrefs(p: AudioPrefs): void {
   try { localStorage.setItem(AUDIO_KEY, JSON.stringify(p)); } catch { /* storage may be blocked */ }
 }
 
-const DMR_NETS = ['bm', 'dmr', 'tgif', 'beacon'];
-/** The network a gain is kept for: every DMR network shares one, each other mode has its own ('' without a mode). */
-export function netKey(mode: string | undefined): string {
+const ANALOG = ['allstar', 'echolink'], ANALOG_CODECS = ['plain', 'gsm', 'ulaw'];
+/** Which gain a mode is sent with ('' without a mode). The Parrot goes by its codec. */
+export function gainKind(mode: string | undefined, parrotCodec = 'plain'): Kind | '' {
   const m = baseMode(mode);
-  return DMR_NETS.includes(m) ? 'dmr' : m;
+  if (!m || m === 'rf') return '';
+  return (m === 'echotest' ? ANALOG_CODECS.includes(parrotCodec) : ANALOG.includes(m)) ? 'analog' : 'digital';
 }
-/** What that gain is called: "DMR", "ASL", "D-Star". */
-export const netLabel = (mode: string | undefined, modes: ModeInfo[] = []): string => (netKey(mode) === 'dmr' ? 'DMR' : mode ? modeTitle(mode, modes) : '');
+
+/** The levels the node aims for, dBFS, as in internal/native/node/levels.go (LevelsFor): the target of the modes, the level set in Settings and the
+ *  correction the guided test found for the codec. A fixed level replaces all three. The digital modes' codecs differ a little; AMBE (DMR, YSF,
+ *  NXDN, D-Star) stands for them all. */
+export function levelTargets(adv: Pick<StationAdvanced, 'rxAgcTargetDb' | 'rxLevelDb' | 'levelTrimDb'> | undefined): Gains {
+  const at = (v: number) => Math.min(-6, Math.max(-40, v));
+  const one = (base: number, codec: string) => at(adv?.rxAgcTargetDb || base + (adv?.rxLevelDb ?? 0) + (adv?.levelTrimDb?.[codec] ?? 0));
+  return { digital: one(-25, 'ambe'), analog: one(-22, 'ulaw') };
+}
+
+/** What a mic test says with the level set by hand: the gain for each kind of mode. The take is the microphone as it is, without a gain. */
+export interface HandVerdict { kind: 'good' | 'set' | 'clip'; text: string; gains: Gains; /** The gains differ from the ones in use. */ change: boolean; /** A gain does not fit the slider. */ limited: boolean }
+const HAND_TOLERANCE_DB = 3;
+export function handVerdict(res: { speech: Speech | null; clip: boolean } | null, targets: Gains, now: Gains): HandVerdict | null {
+  if (!res?.speech) return null;
+  const db = res.speech.dbov, want = { digital: Math.round(targets.digital - db), analog: Math.round(targets.analog - db) };
+  const gains = { digital: clampManual(want.digital), analog: clampManual(want.analog) };
+  const limited = KINDS.some(({ kind }) => gains[kind] !== want[kind]);
+  const near = KINDS.every(({ kind }) => Math.abs(gains[kind] - now[kind]) <= HAND_TOLERANCE_DB);
+  if (res.clip) return { kind: 'clip', text: "The microphone itself is too loud: lower it in your system's sound settings and test again", gains, change: false, limited };
+  if (near) return { kind: 'good', text: 'Good', gains, change: false, limited };
+  return { kind: 'set', text: `Your voice needs ${gainsText(gains)}`, gains, change: true, limited };
+}
+export const gainsText = (g: Gains): string => `digital ${gainText(g.digital)}, analog ${gainText(g.analog)}`;
 
 /** Listen plays nothing whatever arrives: muted, or the volume at 0. */
 export const silent = (p: Pick<AudioPrefs, 'muted' | 'volume'>): boolean => p.muted || p.volume <= 0;

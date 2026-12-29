@@ -2,7 +2,7 @@
   // Sound > Browser mic and PTT: push-to-talk from the browser, and how this browser's microphone sounds.
   import { onMount } from 'svelte';
   import { api } from '../../lib/api';
-  import { AGC_DEFAULTS } from '../../lib/audio';
+  import { loadLeveling } from '../../lib/audioprefs.svelte';
   import { refreshPtt, app } from '../../lib/store.svelte';
   import { applySettings } from '../../lib/settings.svelte';
   import { toastError } from '../../lib/toast.svelte';
@@ -24,12 +24,8 @@
     try { applySettings(await api.setTalkKeys(k)); } catch (e) { toastError(e); box.checked = !box.checked; } finally { keysBusy = false; }
   }
 
-  // The node's leveling target and whether it levels each transmission, for the verdict of the mic check. Without them the check uses its defaults.
-  let targetDb = $state<number | undefined>(undefined), agcOn = $state<boolean>(AGC_DEFAULTS.radioAgc);
-  onMount(() => {
-    api.radioInput().then((i) => { targetDb = i.levels?.rxTargetDb; }, () => {});
-    api.station().then((s) => { agcOn = s.advanced?.radioAgc ?? AGC_DEFAULTS.radioAgc; }, () => {});
-  });
+  // The node's leveling targets and whether it levels each transmission, for the verdict of the mic check. Without them the check uses its defaults.
+  onMount(() => { void loadLeveling(); });
 </script>
 
 <section class="card space-y-3 p-4" aria-label="Push-to-talk from the browser" data-testid="ptt-card">
@@ -47,4 +43,4 @@
   </div>
 </section>
 
-<BrowserMic {targetDb} {agcOn} />
+<BrowserMic />

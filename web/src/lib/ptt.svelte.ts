@@ -2,13 +2,15 @@
 // while the key is held. The browser is the safety net as well as the node: UNKEY is sent on release, pointer cancel, window
 // blur, a hidden page and a closed socket; no TX frame goes out when unkeyed; the mic is released when the page is hidden.
 import { api } from './api';
-import { netKey } from './audioprefs';
-import { audio, loadDevices, manualGain, setManual, setManualGain } from './audioprefs.svelte';
+import { gainKind, type Kind } from './audioprefs';
+import { audio, loadDevices, setManual } from './audioprefs.svelte';
 import { decay } from './listen';
 import { auto, hooks, listen, pttArmed, sendBinary } from './listen.svelte';
 import { applyMicGain, checkBlocked, CHECK_SECONDS, clampGain, clipped, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
 import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, talkKeys, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
+import { echoCodec } from './modes';
 import { settings } from './settings.svelte';
+import { app } from './store.svelte';
 import type { HttpsStatus } from './svcweb';
 import { tiles } from './tiles.svelte';
 import { toast } from './toast.svelte';
@@ -46,13 +48,15 @@ export function setMicGain(db: number): void { mic.gainDb = clampGain(db); saveM
 
 /** The timeslot the Now Calling map shows (0: no choice of timeslots, or another page). */
 export const mapSlot = $state({ slot: 0 });
-/** The mode of the tile that is on the air, else of the one Listen plays, else of the timeslot the map shows, else of the first with a mode: the one the gain set by hand is for. */
-export function talkMode(): string {
+/** The mode of the tile that is on the air, else of the one Listen plays, else of the timeslot the map shows, else of the first with a mode: the one you talk on, or would. */
+function talkMode(): string {
   const l = tiles.list, on = (slot: number) => (slot < 0 ? undefined : l.find((m) => m.slot === slot && m.mode && !m.uses));
   return (on(ptt.slot) ?? on(listen.slot) ?? on(mapSlot.slot || -1) ?? l.find((m) => m.mode && !m.uses))?.mode ?? '';
 }
-/** The gain in use: the one set by hand for that network, or with Auto level on the small one of the Browser mic card. */
-export const gainNow = (): number => (audio.manual ? manualGain(netKey(talkMode())) : mic.gainDb);
+/** Which of the two gains set by hand that mode is sent with ('' without a mode). */
+export const talkKind = (): Kind | '' => gainKind(talkMode(), echoCodec(app.modes.find((m) => m.name === 'echotest')));
+/** The gain in use: the one set by hand, or with Auto level on the small one of the Browser mic card. */
+export const gainNow = (): number => (audio.manual ? audio.gains[talkKind() || 'digital'] : mic.gainDb);
 /** The browser's auto-gain: never with the level set by hand. */
 const browserGain = (): boolean => !audio.manual && mic.autoGain;
 /** Auto level on or off. Not on the air: the node was told at the key-up how to level that transmission. Returns whether it changed. */
@@ -71,7 +75,7 @@ export const check = $state({
   left: 0,
   /** The mic level, 0..1. */
   level: 0,
-  /** The take's result: null until one is done (or after an error). */
+  /** The take's result: null until one is done (or after an error). With the level set by hand it is the microphone without a gain. */
   result: null as { speech: Speech | null; clip: boolean; gainDb: number; auto: boolean } | null,
   error: '',
 });
@@ -191,10 +195,12 @@ function onAudio(x: Float32Array): void {
   }
 }
 
-// ---- The mic check: the same capture, kept in the page for CHECK_SECONDS. The gain of the slider is in it, so the result is what would be sent.
+// ---- The mic check: the same capture, kept in the page for CHECK_SECONDS. With Auto level on the gain of the
+// slider is in it, so the result is what would be sent; off, the take is the bare microphone, and the gains of both kinds follow from it.
 function onCheckAudio(x: Float32Array): void {
+  if (audio.manual) checkBlocks.push(x.slice());
   applyMicGain(x, gainNow());
-  checkBlocks.push(x.slice());
+  if (!audio.manual) checkBlocks.push(x.slice());
   check.level = decay(check.level, micLevel(x), 50);
 }
 
@@ -235,16 +241,16 @@ export function stopMicCheck(finish = false): void {
   check.running = false; check.level = 0; check.left = 0;
   if (finish) {
     const speech = speechLevel(checkBlocks, checkRate);
-    check.result = { speech, clip: clipped(checkBlocks), gainDb: gainNow(), auto: browserGain() };
+    check.result = { speech, clip: clipped(checkBlocks), gainDb: audio.manual ? 0 : gainNow(), auto: browserGain() };
   }
   checkBlocks = [];
   if (ptt.slot < 0) releaseMic();
 }
 
-/** Moves the slider to what the last check's verdict (judged by the card against the node's target) asked for. Returns whether it moved. */
+/** With Auto level on: moves the slider to what the last check's verdict (judged by the card against the node's target) asked for. Returns whether it moved. */
 export function applyCheck(v: Verdict | null): boolean {
-  if (!v || v.kind === 'good' || v.gainDb === gainNow()) return false;
-  if (audio.manual) setManualGain(netKey(talkMode()), v.gainDb); else setMicGain(v.gainDb);
+  if (!v || audio.manual || v.kind === 'good' || v.gainDb === mic.gainDb) return false;
+  setMicGain(v.gainDb);
   check.result = null; // the take no longer matches the gain: check again
   return true;
 }

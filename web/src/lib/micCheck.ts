@@ -1,7 +1,6 @@
 // Browser microphone tuning for push-to-talk (docs/MANUAL.md "Browser mic"): the per-browser settings, the gain applied to the
 // mic samples, and the mic check (the active speech level of a few seconds of talking against a target). All pure; the capture is in
 // ptt.svelte.ts.
-import { clampManual } from './audioprefs.ts';
 import { availability } from './ptt.ts';
 
 /** Where the settings are kept: this browser only, as every device has its own microphone. */
@@ -94,8 +93,8 @@ export function clipped(blocks: Float32Array[]): boolean {
 }
 
 /** How the take compares with the node's leveling target. `agcOn`: the node levels each transmission, so anything within CHECK_AGC_WINDOW_DB of the target is Good, only too quiet (below the window) or clipping is a problem, and never "too loud". Off: the level is sent as is, so it is judged against the target within CHECK_TOLERANCE_DB. `gainDb` is the slider now. */
-export function judge(level: number, gainDb: number, target = CHECK_TARGET_DB, agcOn = true, clip = false, clamp: (db: number) => number = clampGain): Verdict {
-  const fix = (delta: number) => { const want = gainDb + delta, gain = clamp(want); return { gainDb: gain, limited: gain !== want }; };
+export function judge(level: number, gainDb: number, target = CHECK_TARGET_DB, agcOn = true, clip = false): Verdict {
+  const fix = (delta: number) => { const want = gainDb + delta, gain = clampGain(want); return { gainDb: gain, limited: gain !== want }; };
   if (clip) return { kind: 'clip', deltaDb: -CLIP_LOWER_DB, text: `Peaks are clipping: lower by ${CLIP_LOWER_DB} dB`, ...fix(-CLIP_LOWER_DB) };
   const diff = target - level, delta = Math.round(diff);
   if (Math.abs(diff) <= (agcOn ? CHECK_AGC_WINDOW_DB : CHECK_TOLERANCE_DB) || (agcOn && diff < 0)) return { kind: 'good', deltaDb: 0, text: 'Good', gainDb, limited: false };
@@ -104,11 +103,9 @@ export function judge(level: number, gainDb: number, target = CHECK_TARGET_DB, a
     : { kind: 'loud', deltaDb: delta, text: `Too loud: lower by ${-delta} dB`, ...fix(delta) };
 }
 
-/** The verdict on a mic check's take, the same for every place that shows it; null without speech. With the level set by hand (`manual`) the node
- *  does not level the transmission, so it is judged as sent, and the fix is for the gain set by hand. */
-export function takeVerdict(res: { speech: Speech | null; clip: boolean; gainDb: number } | null, target: number, agcOn: boolean, manual: boolean): Verdict | null {
-  return res?.speech ? judge(res.speech.dbov, res.gainDb, target, agcOn && !manual, res.clip, manual ? clampManual : clampGain) : null;
-}
+/** The verdict on a mic check's take with Auto level on, the same for every place that shows it; null without speech. By hand: handVerdict in audioprefs.ts. */
+export const takeVerdict = (res: { speech: Speech | null; clip: boolean; gainDb: number } | null, target: number, agcOn: boolean): Verdict | null =>
+  (res?.speech ? judge(res.speech.dbov, res.gainDb, target, agcOn, res.clip) : null);
 
 /** Why the mic check cannot start now (the push-to-talk messages for no secure page, no mic API and a blocked mic), or '' when it can. */
 export function checkBlocked(a: { secure: boolean; hasMedia: boolean; micDenied: boolean }): string {
