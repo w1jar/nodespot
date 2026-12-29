@@ -8,9 +8,8 @@ import (
 	"time"
 )
 
-// ReaderRecheck is how often a Reader looks at the file for new answers. The
-// Manager asks hamdb.org at most once every MinInterval, so an answer is on
-// the display a few seconds after it came.
+// ReaderRecheck is how often a Reader looks at the file for new answers, which
+// the Manager writes when no lookup waits, or every SaveEvery.
 const ReaderRecheck = 10 * time.Second
 
 // Reader serves lookups from the cache file of a Manager in another process

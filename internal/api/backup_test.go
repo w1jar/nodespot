@@ -153,27 +153,18 @@ func TestBackupRoundTripDemo(t *testing.T) {
 	e := newBk(t, opts{}, "1.0.0", true)
 	arc := e.backupBytes("admin")
 
-	// wrong and missing password
-	st, out := e.upload("admin", map[string]string{"password": "nope"}, arc)
-	if st != 403 || code(out) != "bad_password" {
-		t.Fatalf("bad password: %d %v", st, out)
-	}
-	st, out = e.upload("admin", nil, arc)
-	if st != 403 || code(out) != "bad_password" {
-		t.Fatalf("no password: %d %v", st, out)
-	}
 	// not a backup
-	st, out = e.upload("admin", map[string]string{"password": "password-admin"}, []byte("this is not a backup"))
+	st, out := e.upload("admin", nil, []byte("this is not a backup"))
 	if st != 400 || code(out) != "bad_backup" {
 		t.Fatalf("garbage: %d %v", st, out)
 	}
 	// missing file
-	st, out = e.upload("admin", map[string]string{"password": "password-admin"}, nil)
+	st, out = e.upload("admin", nil, nil)
 	if st != 400 {
 		t.Fatalf("no file: %d %v", st, out)
 	}
 
-	st, out = e.upload("admin", map[string]string{"password": "password-admin"}, arc)
+	st, out = e.upload("admin", nil, arc)
 	if st != 200 {
 		t.Fatalf("upload: %d %v", st, out)
 	}
@@ -210,7 +201,7 @@ func TestBackupRoundTripDemo(t *testing.T) {
 		t.Fatal("cancel")
 	}
 	expectErr(t, e.env, "admin", "POST", "/api/restore/"+id+"/apply", map[string]any{}, 404, "not_found")
-	_, out = e.upload("admin", map[string]string{"password": "password-admin"}, arc)
+	_, out = e.upload("admin", nil, arc)
 	id = out["id"].(string)
 
 	var res struct {
@@ -294,13 +285,13 @@ func TestRestoreTooLargeAndTooNew(t *testing.T) {
 	arc := newer.backupBytes("admin")
 
 	e := newBk(t, opts{}, "1.0.0", true)
-	st, out := e.upload("admin", map[string]string{"password": "password-admin"}, arc)
+	st, out := e.upload("admin", nil, arc)
 	if st != 409 || code(out) != "backup_too_new" {
 		t.Fatalf("too new: %d %v", st, out)
 	}
 	// an older or equal backup is fine
 	older := newBk(t, opts{}, "0.9.0", true)
-	if st, out := e.upload("admin", map[string]string{"password": "password-admin"}, older.backupBytes("admin")); st != 200 {
+	if st, out := e.upload("admin", nil, older.backupBytes("admin")); st != 200 {
 		t.Fatalf("older: %d %v", st, out)
 	}
 
@@ -308,7 +299,7 @@ func TestRestoreTooLargeAndTooNew(t *testing.T) {
 		t.Skip("large upload")
 	}
 	big := make([]byte, 256<<20+1)
-	st, out = e.upload("admin", map[string]string{"password": "password-admin"}, big)
+	st, out = e.upload("admin", nil, big)
 	if st != 413 || code(out) != "too_large" {
 		t.Fatalf("too large: %d %v", st, out)
 	}
@@ -331,7 +322,7 @@ func TestRestoreVersionWarnings(t *testing.T) {
 	arc := src.backupBytes("admin")
 	e := newBk(t, opts{}, "1.0.0", true)
 	e.ops.Run = &archRunner{next: e.ops.Run}
-	st, out := e.upload("admin", map[string]string{"password": "password-admin"}, arc)
+	st, out := e.upload("admin", nil, arc)
 	if st != 200 {
 		t.Fatalf("upload: %d %v", st, out)
 	}
@@ -347,18 +338,17 @@ func TestRestoreVersionWarnings(t *testing.T) {
 func TestBackupEncrypted(t *testing.T) {
 	t.Parallel()
 	e := newBk(t, opts{}, "1.0.0", true)
+	const pw = "the-backup-password" // not the account's
 
-	// wrong account password: refused before anything is built
-	st, b, _ := e.create("admin", map[string]any{"secrets": true, "encrypt": true, "password": "nope"})
-	if st != 403 || !strings.Contains(string(b), `"bad_password"`) {
-		t.Fatalf("wrong password: %d %s", st, b)
-	}
-	st, b, _ = e.create("admin", map[string]any{"secrets": true, "encrypt": true})
-	if st != 403 || !strings.Contains(string(b), `"bad_password"`) {
-		t.Fatalf("no password: %d %s", st, b)
+	// no or too short encryption password: refused before anything is built
+	for _, bad := range []string{"", "short"} {
+		st, b, _ := e.create("admin", map[string]any{"secrets": true, "encrypt": true, "password": bad})
+		if st != 400 || !strings.Contains(string(b), `"bad_encryption_password"`) {
+			t.Fatalf("password %q: %d %s", bad, st, b)
+		}
 	}
 
-	st, enc, h := e.create("admin", map[string]any{"secrets": true, "encrypt": true, "password": "password-admin"})
+	st, enc, h := e.create("admin", map[string]any{"secrets": true, "encrypt": true, "password": pw})
 	if st != 200 {
 		t.Fatalf("create: %d %s", st, enc)
 	}
@@ -368,7 +358,7 @@ func TestBackupEncrypted(t *testing.T) {
 	if !backupcrypt.IsEncrypted(enc) || h.Get("Content-Length") != strconv.Itoa(len(enc)) {
 		t.Fatalf("not encrypted or bad length: %q %d", h.Get("Content-Length"), len(enc))
 	}
-	r, err := backupcrypt.Decrypt(bytes.NewReader(enc), "password-admin")
+	r, err := backupcrypt.Decrypt(bytes.NewReader(enc), pw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,44 +367,27 @@ func TestBackupEncrypted(t *testing.T) {
 		t.Fatalf("decrypted archive is not gzip: %v", err)
 	}
 
-	// restore: the account password is still required first
-	st, out := e.upload("admin", map[string]string{"password": "nope", "backupPassword": "password-admin"}, enc)
-	if st != 403 || code(out) != "bad_password" {
-		t.Fatalf("account password: %d %v", st, out)
-	}
-	st, out = e.upload("admin", map[string]string{"password": "password-admin"}, enc)
+	// restore: only backupPassword counts, the old field "password" is ignored
+	st, out := e.upload("admin", map[string]string{"password": "password-admin"}, enc)
 	if st != 400 || code(out) != "backup_password_required" {
 		t.Fatalf("no backup password: %d %v", st, out)
 	}
-	st, out = e.upload("admin", map[string]string{"password": "password-admin", "backupPassword": "wrong"}, enc)
+	st, out = e.upload("admin", map[string]string{"backupPassword": "wrong"}, enc)
 	if st != 403 || code(out) != "bad_backup_password" {
 		t.Fatalf("wrong backup password: %d %v", st, out)
 	}
 	// damaged
 	bad := bytes.Clone(enc)
 	bad[len(bad)-3] ^= 1
-	st, out = e.upload("admin", map[string]string{"password": "password-admin", "backupPassword": "password-admin"}, bad)
+	st, out = e.upload("admin", map[string]string{"backupPassword": pw}, bad)
 	if st != 400 || code(out) != "bad_backup" {
 		t.Fatalf("damaged: %d %v", st, out)
 	}
-	st, out = e.upload("admin", map[string]string{"password": "password-admin", "backupPassword": "password-admin"}, enc[:len(enc)-100])
+	st, out = e.upload("admin", map[string]string{"backupPassword": pw}, enc[:len(enc)-100])
 	if st != 400 || code(out) != "bad_backup" {
 		t.Fatalf("truncated: %d %v", st, out)
 	}
-	// the backup password is not the account's: change the account password
-	// and the backup still opens with the one it was made with
-	hash, err := auth.HashPassword("a-new-password")
-	if err != nil {
-		t.Fatal(err)
-	}
-	u, err := e.st.UserByName("admin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := e.st.UpdateUserPassword(u.ID, hash); err != nil {
-		t.Fatal(err)
-	}
-	st, out = e.upload("admin", map[string]string{"password": "a-new-password", "backupPassword": "password-admin"}, enc)
+	st, out = e.upload("admin", map[string]string{"password": "nope", "backupPassword": pw}, enc)
 	if st != 200 {
 		t.Fatalf("upload: %d %v", st, out)
 	}
@@ -430,16 +403,33 @@ func TestBackupEncrypted(t *testing.T) {
 	// unencrypted backups still work, a backup password is ignored for them
 	e2 := newBk(t, opts{}, "1.0.0", true)
 	arc := e2.backupBytes("admin")
-	st, out = e2.upload("admin", map[string]string{"password": "password-admin", "backupPassword": "whatever"}, arc)
+	st, out = e2.upload("admin", map[string]string{"backupPassword": "whatever"}, arc)
 	if st != 200 {
 		t.Fatalf("plain upload: %d %v", st, out)
+	}
+
+	// an older node encrypted with the account password, which could be short
+	var old bytes.Buffer
+	w, err := backupcrypt.Encrypt(&old, "abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(arc); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	st, out = e2.upload("admin", map[string]string{"backupPassword": "abc"}, old.Bytes())
+	if st != 200 {
+		t.Fatalf("short password upload: %d %v", st, out)
 	}
 
 	// audit: encrypted flag, never the password
 	aud, _ := e.st.ListAudit(50)
 	var seen bool
 	for _, a := range aud {
-		if strings.Contains(a.Detail, "password-admin") || strings.Contains(a.Detail, "nope") {
+		if strings.Contains(a.Detail, pw) || strings.Contains(a.Detail, "nope") {
 			t.Errorf("secret in audit: %v", a)
 		}
 		if a.Action == "backup.create" && strings.Contains(a.Detail, `"encrypted":true`) {
