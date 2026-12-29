@@ -636,7 +636,7 @@ const level = (on: boolean) => ({ RMSDb: on ? -24 + Math.random() * 6 : -60, Pea
 // The mock's sound chip has a microphone boost control.
 const radioLevels = () => ({ CaptureVolume: station.radio.rxVolume, PlaybackVolume: station.radio.txVolume, CaptureSteps: CAP_STEPS, CaptureStep: capStep(), CaptureDb: capDb(capStep()), PlaybackSteps: PLAY_STEPS, PlaybackStep: playStep(), PlaybackDb: playDb(playStep()), BoostAvailable: true, Boost: !!station.radio.rxBoost, Rx: level(cos), Tx: level(ptt), DroppedRx: 0, DroppedTx: 0, Xruns: 0 });
 let userList = { enabled: true, entries: 183204, nxdnEntries: 4812, updated: iso(now() - 86400e3), checked: iso(now() - 3600e3), size: 9.4e6, busy: false };
-let hamdb = { enabled: true, cached: 0, today: 0, dailyMax: 500 };
+let hamdb = { enabled: true, cached: 0, today: 0, dailyMax: 5000 };
 
 // Sign-in. Default: nodespot's own account, admin / pass. MOCK_LINUX=1 (also with MOCK_FIRSTRUN and MOCK_SETUP): the Linux user
 // nodespot / raspberry1. MOCK_SETUP=1: nobody has signed in yet (needed). Five wrong passwords are rate limited.

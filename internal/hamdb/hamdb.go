@@ -2,19 +2,17 @@
 // fallback for the callsign-only digital modes (YSF, P25, NXDN, M17) when the
 // radioid.net list has no entry.
 //
-// The service is a free public one that many nodes may use, so the lookup is
-// deliberately gentle:
+// The service is a free public one that sets no quota for normal use, and
+// Cloudflare keeps its answers for 24 h, so most requests never reach its
+// servers. Its terms forbid bulk scraping. The lookup keeps to that:
 //
-//   - it is on by default (requests are few and cached)
-//     and can be turned off on the digital voice page. hamdb.org caches its
-//     answers for 24 h on Cloudflare in front of its servers, and our own disk
-//     cache is below;
+//   - it is on by default and can be turned off on the digital voice page;
 //   - it only asks for a callsign that was actually heard, that looks like an
 //     amateur callsign, and that is neither cached nor already queued;
 //   - answers are kept on disk (found 30 days, not found 7 days, at most 5000
 //     entries, oldest dropped) and survive a restart;
-//   - one request at a time, at least 10 s apart, at most 500 a day, and a
-//     queue of 20 that drops what does not fit;
+//   - one request at a time, at least 1 s apart, a queue of 100 that drops
+//     what does not fit, and at most 5000 a day, which only a fault would reach;
 //   - 429 and 503 are waited out (Retry-After, else exponential back-off with
 //     jitter, at most 1 h), and 5 failures in a row pause everything for 1 h.
 //
@@ -57,10 +55,13 @@ const (
 	FoundTTL    = 30 * 24 * time.Hour
 	NotFoundTTL = 7 * 24 * time.Hour
 	MaxEntries  = 5000
-	QueueMax    = 20
-	DailyMax    = 500
-	MinInterval = 10 * time.Second
-	Timeout     = 5 * time.Second
+	QueueMax    = 100
+	DailyMax    = 5000
+	MinInterval = time.Second
+	// SaveEvery is how often the cache file is written while lookups wait: each
+	// write is the whole file, on an SD card.
+	SaveEvery = 10 * time.Second
+	Timeout   = 5 * time.Second
 	// MaxPause caps the exponential back-off and is the circuit breaker's pause.
 	MaxPause = time.Hour
 	// MaxRetryAfter caps a server's Retry-After.
@@ -171,9 +172,10 @@ type Manager struct {
 	// fileOff is the Off of the file as it was read.
 	fileOff bool
 
-	saveMu sync.Mutex
-	liveMu sync.Mutex // one LookupLive at a time
-	wake   chan struct{}
+	saveMu  sync.Mutex
+	savedAt time.Time  // when pump last wrote the file (under mu)
+	liveMu  sync.Mutex // one LookupLive at a time
+	wake    chan struct{}
 }
 
 // New returns a Manager and reads the cache file; Run does the lookups.
@@ -499,8 +501,15 @@ func (m *Manager) pump(ctx context.Context) time.Duration {
 	onChange := m.onChange
 	delete(m.pending, call)
 	changed := m.recordLocked(call, res, err, true)
+	now = m.o.Now()
+	save := err != nil || len(m.queue) == 0 || now.Sub(m.savedAt) >= SaveEvery
+	if save {
+		m.savedAt = now
+	}
 	m.mu.Unlock()
-	m.save()
+	if save {
+		m.save()
+	}
 	if changed && onChange != nil {
 		onChange()
 	}
