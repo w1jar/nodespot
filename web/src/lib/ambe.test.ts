@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addressForOthers, addSoftware, addStick, channels, chipOn, choiceError, choiceKeys, choiceOf, fitPorts, formatServer, kindOf, moveChoice, nextName, nextPort, NONE, otherDevices, parseServer, pick, pickTwo, portText,
+  addressForOthers, addSoftware, addStick, channels, chipOn, choiceError, choiceKeys, choiceOf, fitPorts, isF, formatServer, kindOf, moveChoice, nextName, nextPort, NONE, otherDevices, parseServer, pick, pickTwo, portText,
   quickSetUp, removeRow, SAME, sameKeys, sameSettings, savedKeys, SERVER, settingsError, shortServer, shownStation, slotValue, SOFTWARE, statusOf, statusOfAll, statusText, stickKind, stickOptions, toRow, toSettings, twoByItself, undo,
   vocodersNeeded, withChannels,
 } from './ambe.ts';
@@ -20,11 +20,21 @@ test('next free port and name; a stick with three channels takes three ports', (
 });
 
 test('settings keep only what the type uses; the comparison ignores empty values', () => {
-  const s = toSettings(10, [{ ...sw(' a ', 2460), device: '/dev/ttyUSB0', baud: 460800, more: [2470] }, stick('s', 2461, { baud: 0, more: [] })]);
+  const s = toSettings(10, [{ ...sw(' a ', 2460), device: '/dev/ttyUSB0', baud: 460800, more: [2470] }, stick('s', 2461, { baud: 0, more: [], ownName: false })]);
   assert.deepEqual(s.encoders, [{ name: 'a', type: 'software', port: 2460 }, { name: 's', type: 'stick', port: 2461, device: '/dev/ttyUSB0' }]);
   assert.ok(sameSettings(s, { idle: 10, encoders: [toRow(sw('a', 2460)), stick('s', 2461)] }));
   assert.ok(!sameSettings(s, { ...s, idle: 11 }));
   assert.deepEqual(channels([sw('a', 2470), stick('s', 2460, { more: [2461, 2463] })]), [2470, 2460, 2461, 2463]);
+});
+
+test('an AMBE3000F is reported as an AMBE3000R unless its row says otherwise', () => {
+  const f = [{ name: 's', channel: 1, chip: 'AMBE3000F V121' }, { name: 'r', channel: 1, chip: 'AMBE3000R V120' }] as AmbeEncoderStatus[];
+  assert.deepEqual([stick('s', 2460), stick('r', 2461), stick('s', 2460, { type: 'software' })].map((e) => isF(toRow(e), f)), [true, false, false]);
+  assert.equal(isF(toRow(stick('s', 2460)), []), false);
+  assert.equal(isF(toRow(stick('s', 2460, { ownName: true })), []), true); // not plugged in: it can still be turned back on
+  const own = { idle: 10, encoders: [stick('s', 2460, { ownName: true })] };
+  assert.equal(toSettings(10, own.encoders).encoders[0]!.ownName, true);
+  assert.ok(!sameSettings(own, { idle: 10, encoders: [stick('s', 2460)] }));
 });
 
 test('the channels of a stick get free ports, and keep them while they can', () => {

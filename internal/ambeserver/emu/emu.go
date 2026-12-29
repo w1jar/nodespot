@@ -21,6 +21,8 @@ const (
 type Chip struct {
 	// Three makes it a chip with three channels.
 	Three bool
+	// Name is what the chip calls itself, if not Product or Product3.
+	Name string
 
 	mu     sync.Mutex
 	resets int
@@ -90,6 +92,9 @@ func (c *Chip) answer(p []byte) []byte {
 				name := Product
 				if c.Three {
 					name = Product3
+				}
+				if c.Name != "" {
+					name = c.Name
 				}
 				out = append(append(out, f.ID), name+"\x00"...)
 				continue

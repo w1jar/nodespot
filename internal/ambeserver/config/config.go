@@ -64,6 +64,10 @@ type Encoder struct {
 	// More is the UDP ports of the other channels of a stick with several.
 	// The server sets it when it knows the chip (Fit).
 	More []int `json:"more,omitempty"`
+	// OwnName is set if clients are to see that the chip is an AMBE3000F.
+	// Without it they are told that it is an AMBE3000R: some programs take
+	// no other.
+	OwnName bool `json:"ownName,omitempty"`
 }
 
 // Default is what a machine without settings has: a software encoder for each
@@ -178,7 +182,7 @@ func (s *Settings) Check() error {
 		names[e.Name] = true
 		switch e.Type {
 		case Software:
-			e.Device, e.Baud, e.More = "", 0, nil
+			e.Device, e.Baud, e.More, e.OwnName = "", 0, nil, false
 		case Stick:
 			if e.Baud != 0 && !slices.Contains(devices.Speeds, e.Baud) {
 				return fmt.Errorf("%s: sticks do not work at %d baud", e.Name, e.Baud)

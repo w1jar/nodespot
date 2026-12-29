@@ -3,7 +3,8 @@
 import type { AmbeDevice, AmbeEncoder, AmbeEncoderStatus, AmbeSettings, NodeVocoder, StationAdvanced } from './types';
 
 export const FIRST_PORT = 2460, MIN_PORT = 1024, MAX_ENCODERS = 16, MAX_IDLE = 3600;
-export const AMBE_BAUDS = [230400, 460800, 921600];
+/** The speeds of sticks, in the order in which Automatic tries them (devices.Speeds). */
+export const AMBE_BAUDS = [460800, 230400, 921600];
 export const AUTO_DEVICE = 'auto';
 
 /** A row of the list being edited. `key` keeps the row apart from the others and `was` is its saved name (its status is found by it). `auto` is set on a row that
@@ -19,7 +20,7 @@ export function toSettings(idle: number, rows: readonly AmbeEncoder[]): AmbeSett
     idle,
     encoders: rows.map((r) => ({
       name: r.name.trim(), type: r.type, port: r.port,
-      ...(r.type === 'stick' ? { device: r.device ?? '', ...(r.baud ? { baud: r.baud } : {}), ...(r.more?.length ? { more: [...r.more] } : {}) } : {}),
+      ...(r.type === 'stick' ? { device: r.device ?? '', ...(r.baud ? { baud: r.baud } : {}), ...(r.more?.length ? { more: [...r.more] } : {}), ...(r.ownName ? { ownName: true } : {}) } : {}),
     })),
   };
 }
@@ -87,6 +88,10 @@ export function settingsError(idle: number, rows: readonly EncoderRow[]): string
 /** The status lines of a row: one, or one per channel of a stick. */
 export const statusOf = (row: Pick<EncoderRow, 'was'>, status: readonly AmbeEncoderStatus[]): AmbeEncoderStatus[] =>
   row.was === undefined ? [] : status.filter((s) => s.name === row.was).sort((a, b) => a.channel - b.channel);
+
+/** The stick's chip is an AMBE3000F, which clients are told is an AMBE3000R unless the row says otherwise. */
+export const isF = (row: Pick<EncoderRow, 'was' | 'type' | 'ownName'>, status: readonly AmbeEncoderStatus[]): boolean =>
+  row.type === 'stick' && (!!row.ownName || statusOf(row, status).some((s) => s.chip.startsWith('AMBE3000F')));
 
 const thisComputer = (client: string) => /^(127\.|\[::1\]|::1)/.test(client);
 
