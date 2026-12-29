@@ -560,19 +560,19 @@
   .call.on .top span { color: var(--fg); font-weight: 600; }
   .top i { width: 0.65em; height: 0.65em; border-radius: 50%; background: var(--ring); }
   /* --s: the largest callsign, --t: the text under it; the flag is as tall as both. A long callsign (--n characters) gets smaller, to fit between the flag and the time (--tn characters). */
-  .call { --s: min(6.8vh, 14cqw, 88px); --t: clamp(15px, min(2.15vh, 4.4cqw), 25px); --flag: calc(var(--s) * 1.02 + var(--t) * 1.35); --clock: max(17px, min(3.7vh, 14cqw - 28px, 46px)); --gap: 16px; --ago: 0px; --small: clamp(15px, 2vh, 22px); }
+  .call { --in: calc(var(--flag) * 0.06); --s: min(6.8vh, 14cqw, 88px); --t: clamp(15px, min(2.15vh, 4.4cqw), 25px); --flag: calc(var(--s) * 1.02 + var(--t) * 1.35); --clock: max(17px, min(3.7vh, 14cqw - 28px, 46px)); --gap: 16px; --ago: 0px; --small: clamp(15px, 2vh, 22px); }
   .call.last { --ago: calc(var(--small) * 4); } /* "just now" */
-  /* The top of the callsign's capitals is level with the top of the flag, and the baseline of the line under it with the bottom (text-box, else a line one
-     cap high). Without a flag its box stays, with no width. The text clips only sideways, so the tails show. */
+  /* The callsign's capitals start just under the top of the flag, and the baseline of the line under it is as far above the bottom (--in), so the tails do not
+     hang below the flag (text-box, else a line one cap high). Without a flag its box stays, with no width. The text clips only sideways, so the tails show. */
   .flag { grid-area: 2 / 1 / span 2; width: calc(var(--flag) * 4 / 3); height: var(--flag); margin-top: 0.5rem; }
   .flag.none { width: 0; margin-right: calc(var(--gap) * -1); }
-  .sign { --room: 70cqw; grid-area: 2 / 2; align-self: start; margin-top: 0.5rem; }
+  .sign { --room: 70cqw; grid-area: 2 / 2; align-self: start; margin-top: calc(0.5rem + var(--in)); }
   .sign.flagged { --room: calc(100cqw - var(--flag) * 4 / 3 - var(--gap) * 2 - max(var(--clock) * 0.58 * var(--tn, 5), var(--ago))); }
   .sign.none { font-size: var(--t); }
   .sign b { display: block; padding-right: 0.06em; font: 700 min(var(--s), calc(var(--room) / 0.58 / var(--n)))/1cap var(--font-mono); letter-spacing: -0.03em; } /* the padding: the last letter reaches past the tight spacing */
-  .time { grid-area: 2 / 3; align-self: start; margin-top: 0.5rem; font: 500 var(--small)/1cap var(--font-sans); text-align: right; color: var(--sub); }
+  .time { grid-area: 2 / 3; align-self: start; margin-top: calc(0.5rem + var(--in)); font: 500 var(--small)/1cap var(--font-sans); text-align: right; color: var(--sub); }
   .on .time { font: 500 var(--clock)/1cap var(--font-mono); letter-spacing: -0.03em; }
-  .who { grid-area: 3 / 2 / auto / -1; align-self: end; display: flex; gap: 0.4em; font-size: var(--t); line-height: 1cap; white-space: nowrap; }
+  .who { grid-area: 3 / 2 / auto / -1; align-self: end; margin-bottom: var(--in); display: flex; gap: 0.4em; font-size: var(--t); line-height: 1cap; white-space: nowrap; }
   .who b { font-weight: 600; flex: none; }
   .sign b, .pl { white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; }
   @supports (text-box: trim-both cap alphabetic) { .sign b, .sign.none, .time, .on .time, .who > * { line-height: 1.2; text-box: trim-both cap alphabetic; } }
