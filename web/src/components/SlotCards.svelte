@@ -1,6 +1,6 @@
 <script lang="ts">
   // The Dashboard's radio tiles, the front panel of the radio. A Split or Duplex hat has one tile per timeslot; every other radio one tile for the
-  // active mode. A tile: the status ("● BrandMeister Linked", with "TS2 ·" in front on a hat; plain text), the call timer in small type after it, and at the right the mode's settings gear and the power button, the target (TG number and
+  // active mode. A tile: the status ("● BrandMeister Linked", with "TS2 ·" in front on a hat; plain text), the UTC time during a call, and at the right the mode's settings gear and the power button, the target (TG number and
   // name) in a medium size with a quiet × to disconnect or Reconnect, the live talker as the largest line with activity bars and TX/RX (or "Last heard …" when idle), and the
   // channel strip: on a computer the mode's favorites as wrapping pills (hidden on a phone), one tap connects, then "Connect" (the tuner; full width on a phone). Every pinned favorite, the
   // running mode's too, sits in one PINNED row under the tiles; a tap connects it (or switches the mode first; Split asks which timeslot unless the mode runs on one).
@@ -187,7 +187,6 @@
         {#if c.mode && !c.uses}<span class="size-2 shrink-0 rounded-full {DOT[tone]}" aria-hidden="true"></span>{/if}
         <span class="truncate {c.mode && !c.uses ? CHIP[tone] : ''}" data-testid="slot-mode">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span>
         {#if c.mode && !c.uses}<span class="shrink-0 {CHIP[tone]}">{toneText(tone, c.mode, app.node?.radio.present)}</span>{/if}
-        {#if timer && !webTx && (c.localTx || c.talker || c.now)}<span class="shrink-0 tabular-nums {CHIP[tone]}" data-testid="slot-timer" aria-label="Call time {timer}">{timer}</span>{/if}
       </span>
         {#if timer}<span class="shrink-0 tabular-nums" data-testid="slot-utc" aria-label="UTC time {utcClock(clock.now)}"><span aria-hidden="true">·</span> <span class="@max-md/top:hidden">UTC&nbsp;</span><span class="font-mono text-fg/80">{utcClock(clock.now).slice(0, 5)}<span class="@max-md/top:hidden">{utcClock(clock.now).slice(5)}</span></span><span class="@md/top:hidden">Z</span></span>{/if}
       </span>
@@ -224,14 +223,14 @@
           <TileCaller call={app.node?.callsign || 'You'} live line={left} heard={hear ? heardMark : undefined} testid="web-tx" />
         {:else if c.localTx}
           {#snippet to()}<span class={c.notLinked ? 'text-sm font-semibold text-warn' : 'text-sm text-muted'} title={localTxText(c, title)} data-testid="local-tx-to">{localTxText(c, title)}</span>{/snippet}
-          <TileCaller call={app.node?.callsign || 'You'} live line={to} heard={hear ? heardMark : undefined} testid="local-tx" />
+          <TileCaller call={app.node?.callsign || 'You'} live time={timer} timeTestid="slot-timer" line={to} heard={hear ? heardMark : undefined} testid="local-tx" />
         {:else if c.talker}{@const t = c.talker}
           {#snippet badge()}{@render pastBadge(t.callsign)}{/snippet}
-          <TileCaller call={t.callsign || (t.id ? `ID ${t.id}` : 'Someone')} get={c.get} cc={t.cc} country={t.country} name={firstName(t)} place={tilePlace(t.place, t)} full={t.place} live {badge} badged={hasPast(t.callsign)} heard={hear ? heardMark : undefined} />
+          <TileCaller call={t.callsign || (t.id ? `ID ${t.id}` : 'Someone')} get={c.get} cc={t.cc} country={t.country} name={firstName(t)} place={tilePlace(t.place, t)} full={t.place} live time={timer} timeTestid="slot-timer" {badge} badged={hasPast(t.callsign)} heard={hear ? heardMark : undefined} />
         {:else if c.now}{@const n = c.now}{@const nc = followNow(n, false)}
           {#snippet badge()}{@render pastBadge(nc().call)}{/snippet}
           {#snippet note()}<span class="text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</span>{/snippet}
-          <TileCaller call={who(n)} get={nc} cc={n.cc} country={n.country} live line={noModeNote(n) ? note : undefined} {badge} badged={hasPast(nc().call)} heard={hear ? heardMark : undefined} />
+          <TileCaller call={who(n)} get={nc} cc={n.cc} country={n.country} live time={timer} timeTestid="slot-timer" line={noModeNote(n) ? note : undefined} {badge} badged={hasPast(nc().call)} heard={hear ? heardMark : undefined} />
         {:else if last}{@const lc = callerFromNow(last, !!c.slot)}{@const lp = placeFull(last) || (last.location ?? '').trim()}
           {#snippet badge()}{@render pastBadge(lc.call)}{/snippet}
           <TileCaller call={who(last)} get={hasCaller(lc) ? () => callerFromNow(last, !!c.slot) : undefined} cc={last.cc} country={last.country} name={firstName(last)} place={tilePlace(lp, last)} full={lp} time={agoShort(sinceSec(last, clock.now))} {badge} badged={hasPast(lc.call)} heard={hear ? heardMark : undefined} testid="slot-last" callTestid="slot-last-call" timeTestid="slot-last-ago" />

@@ -16,6 +16,7 @@ Release notes are taken from the section of the tag being released
 - Now calling on the map: larger flag, name and place under the callsign, no Google Maps link
 - The caller in the Dashboard tiles has the same layout as on the map
 - During a call only the border of a Dashboard tile lights up, not its background
+- The Dashboard tiles have the darker background of the map's Now calling card
 - Encrypted backups have their own password; it does not have to be your node password
 - Backup and restore no longer ask for your node password
 - Caller names from hamdb.org show up sooner when many new callers talk

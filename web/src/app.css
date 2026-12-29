@@ -61,7 +61,7 @@ html.mouse *:focus-visible:not(input, textarea, select, [contenteditable="true"]
 .talk-mic { animation: talk-mic 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .talk-mic { animation: none; } }
 /* The Dashboard's radio tiles: a quiet panel whose border lights up with what the radio does (tone from lib/dashboard.ts tileTone). */
-.tile { --tile-bg: var(--surface); background: var(--tile-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 55%, transparent); transition: box-shadow .25s, background-color .25s; }
+.tile { --tile-bg: color-mix(in srgb, var(--surface) 62%, var(--bg)); /* as the map's Now calling card; opaque, as the glow lies behind */ background: var(--tile-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 55%, transparent); transition: box-shadow .25s, background-color .25s; }
 .tile-linked { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 28%, transparent); }
 .tile-busy { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
 .tile-error { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent); }
