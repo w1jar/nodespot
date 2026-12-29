@@ -27,6 +27,7 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - Talking from the browser on D-Star is no longer 3 dB louder than on the other digital modes
 - Listen no longer stays stuck while connecting after a page load
+- Split: Beacon can be started from the Dashboard's mode row, and runs on TS1 or TS2 like every other mode
 
 ## [1.9.1] - 2026-12-28
 
@@ -57,6 +58,12 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
 - Listen in the browser: fewer clicks, and the end of a call is no longer cut off
+
+## [1.8.13] - 2026-12-29
+
+### Fixed
+
+- Split: Beacon can be started from the Dashboard's mode row, and runs on TS1 or TS2 like every other mode
 
 ## [1.8.12] - 2026-12-27
 

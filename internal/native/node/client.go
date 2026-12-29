@@ -30,10 +30,9 @@ type RemoteError struct {
 
 func (e *RemoteError) Error() string { return e.Msg }
 
-// Is matches ErrBeaconSlot for a refusal with CodeBeaconSlot, and
-// ErrOtherSlot for a refusal with CodeOtherSlot.
+// Is matches ErrOtherSlot for a refusal with CodeOtherSlot.
 func (e *RemoteError) Is(target error) bool {
-	return target == ErrOtherSlot && e.Code == CodeOtherSlot || target == ErrBeaconSlot && e.Code == CodeBeaconSlot
+	return target == ErrOtherSlot && e.Code == CodeOtherSlot
 }
 
 // Client talks to the node's control socket. Each call opens its own
