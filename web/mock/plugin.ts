@@ -776,7 +776,7 @@ export function mockApi(): Plugin {
           wrongLogins = 0; setupNeeded = false; login(account); return json(res, 200, account);
         }
         if (p === '/logout') { if (cookie) sessions.delete(cookie); return json(res, 204); }
-        if (handleBackup({ m, p, body, raw: rawBody, res, user, password: accountPassword, restored: () => { if (!stationSet) { stationSet = true; station.callsign = 'N0CALL'; } }, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), restart: () => restartClients() })) return;
+        if (handleBackup({ m, p, body, raw: rawBody, res, user, restored: () => { if (!stationSet) { stationSet = true; station.callsign = 'N0CALL'; } }, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), restart: () => restartClients() })) return;
         if (!user) return err(res, 401, 'authentication required', 'unauthorized');
         let mm: RegExpExecArray | null;
         if (handleVocoder({ extra: () => (ambeNeeded(defOf('echotest')!) ? ['echotest'] : []), m, p, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;

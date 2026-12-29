@@ -89,7 +89,7 @@ async function saveDownload(res: Response, fallback: string): Promise<string> {
   return name;
 }
 
-/** POST /api/backup: fetch as a blob and save it through an object URL, named by Content-Disposition. `secrets` keeps the network passwords in the file; `encrypt` with the account `password` makes a `.tar.gz.enc` (a wrong password is `403 bad_password`). */
+/** POST /api/backup: fetch as a blob and save it through an object URL, named by Content-Disposition. `secrets` keeps the network passwords in the file; `encrypt` with an encryption `password` of its own makes a `.tar.gz.enc` (too short is `400 bad_encryption_password`). */
 async function downloadBackup(sel: BackupSelection): Promise<string> {
   let res: Response;
   try {
@@ -117,12 +117,11 @@ async function downloadDStarRec(): Promise<string> {
 }
 
 /** POST /api/restore/upload with progress (fetch cannot report upload progress). `backupPassword` opens an encrypted backup (`400 backup_password_required` without it, `403 bad_backup_password` when wrong). */
-function restoreUpload(file: File, auth: { password: string; backupPassword?: string }, onProgress: (frac: number) => void): Promise<RestoreUpload> {
+function restoreUpload(file: File, backupPassword: string | undefined, onProgress: (frac: number) => void): Promise<RestoreUpload> {
   return new Promise((resolve, reject) => {
     const fd = new FormData();
     fd.append('file', file, file.name);
-    fd.append('password', auth.password);
-    if (auth.backupPassword) fd.append('backupPassword', auth.backupPassword);
+    if (backupPassword) fd.append('backupPassword', backupPassword);
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/restore/upload');
     xhr.setRequestHeader('X-nodespot', '1');
