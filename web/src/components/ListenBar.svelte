@@ -138,13 +138,13 @@
           {#each run as m (m.slot)}<button type="button" class="min-h-11 px-3 font-semibold max-sm:px-2.5 sm:min-h-8 pointer-coarse:min-h-11 {listen.only === m.slot ? 'bg-accent/20 text-accent' : 'text-muted hover:text-fg'}" aria-pressed={listen.only === m.slot} title="{modeTitle(m.mode, app.modes)} {destText(m, clock.now)}" onclick={() => pickSlot(m.slot)}>TS{m.slot}</button>{/each}
         </div>
       {/if}
-      <div class="flex min-w-0 items-center gap-2 {!slim ? 'flex-1' : `${says ? 'max-sm:flex-1' : 'max-sm:hidden'} ${app.pttOn ? 'sm:w-40' : 'sm:flex-1'}`}" data-testid="listen-now">
+      <div class="flex min-w-0 items-center gap-2 {!slim ? 'flex-1' : `${says ? 'max-sm:flex-1' : 'max-sm:hidden'} sm:flex-1`}" data-testid="listen-now">
         {#if listen.status === 'connecting'}<span class="truncate text-muted" role="status">Connecting…</span>
         {:else if !tile}<span class="truncate text-muted" role="status">Nothing connected</span>
         {:else}
           {#if !app.pttOn}<span class="min-w-0 truncate font-semibold {slim ? 'sm:max-w-[60%]' : 'max-w-[60%]'}" title={where}>{where}</span>{/if}
           {#if muted && !held}<span class="min-w-0 truncate font-semibold text-warn {slim ? 'max-sm:hidden' : ''}" role="status" data-testid="muted-notice">Listen is muted</span>
-          {:else}<div class="flex min-w-0 items-center {slim ? 'w-40 max-sm:hidden' : 'flex-1'}"><AudioMeter /></div>{/if}
+          {:else}<div class="flex min-w-0 items-center flex-1 {slim ? 'max-sm:hidden' : ''}"><AudioMeter /></div>{/if}
         {/if}
       </div>
       <div class="flex shrink-0 items-center gap-1">
@@ -152,10 +152,10 @@
           {#if muted}<span class="flex items-center gap-1.5 {slim ? 'max-sm:flex-col max-sm:gap-0 max-sm:text-[11px] max-sm:leading-tight' : ''}" aria-hidden="true"><VolumeX size={20} />{#if slim}<span class="sm:hidden">Muted</span><span class="max-sm:hidden">Unmute</span>{:else}Unmute{/if}</span>{:else}<Volume2 size={20} aria-hidden="true" />{/if}
         </button>
         {#if slim && !(muted && !held)}<span class="flex sm:hidden"><AudioMeter tall /></span>{/if}
-        <input type="range" class="w-28 accent-accent max-md:hidden lg:w-36" min={0} max={VOLUME_MAX} step={5} value={audio.muted ? 0 : audio.volume} aria-label="Volume" aria-valuetext={muted ? 'Muted' : `${audio.volume}%`} title={muted ? 'Muted' : `Volume ${audio.volume}%`} data-testid="listen-volume" oninput={(e) => volume(e.currentTarget.valueAsNumber)} />
+        <input type="range" class="w-28 accent-accent max-md:hidden {slim ? 'lg:w-52' : 'lg:w-36'}" min={0} max={VOLUME_MAX} step={5} value={audio.muted ? 0 : audio.volume} aria-label="Volume" aria-valuetext={muted ? 'Muted' : `${audio.volume}%`} title={muted ? 'Muted' : `Volume ${audio.volume}%`} data-testid="listen-volume" oninput={(e) => volume(e.currentTarget.valueAsNumber)} />
       </div>
       {#if app.pttOn}
-        <div class={slim ? `${says && !held ? 'max-sm:hidden' : ''} min-w-0 max-sm:flex-1 sm:relative sm:ml-auto sm:w-72 lg:w-80` : 'relative max-sm:order-last max-sm:w-full sm:w-72 lg:w-[23rem]'}>
+        <div class={slim ? `${says && !held ? 'max-sm:hidden' : ''} min-w-0 max-sm:flex-1 sm:relative sm:w-72 lg:w-80` : 'relative max-sm:order-last max-sm:w-full sm:w-72 lg:w-[23rem]'}>
           <button type="button" class="relative flex w-full select-none items-center justify-center gap-2 rounded-md border font-semibold {slim ? 'min-h-12 px-3 max-sm:px-2 sm:min-h-8 pointer-coarse:sm:min-h-11' : 'min-h-14 px-3 sm:min-h-12'} {f.face === 'tx' ? 'pulse border-danger bg-[var(--row-tx)] text-white' : f.face === 'ready' ? 'border-line bg-surface-2 hover:bg-line/60' : f.face === 'wait' ? 'border-accent bg-surface-2 text-accent' : f.face === 'refused' ? 'border-warn bg-surface-2 text-muted' : 'border-line bg-surface-2 text-muted'}"
             style="touch-action: none; -webkit-touch-callout: none" aria-pressed={f.face === 'tx'} aria-disabled={!!f.why} aria-label={label} title={f.face === 'tx' ? undefined : label} data-testid="talk" data-state={f.face} data-why={pa.why}
             onpointerdown={down} onpointerup={up} onpointercancel={pttUp} onlostpointercapture={up} oncontextmenu={(e) => e.preventDefault()} onclick={() => { if (f.why) asked = !asked; }} onkeydown={enter}>

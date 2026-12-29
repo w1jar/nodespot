@@ -15,6 +15,7 @@ Release notes are taken from the section of the tag being released
 - The talk button waits 2 seconds after the destination changes, so you see where you will talk first
 - Now calling on the map: larger flag, name and place under the callsign, no Google Maps link
 - The caller in the Dashboard tiles has the same layout as on the map, with the call time at the right
+- During a call only the border of a Dashboard tile lights up, not its background
 - Encrypted backups have their own password; it does not have to be your node password
 - Backup and restore no longer ask for your node password
 - Caller names from hamdb.org show up sooner when many new callers talk

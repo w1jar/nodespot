@@ -60,13 +60,16 @@ html.mouse *:focus-visible:not(input, textarea, select, [contenteditable="true"]
 @keyframes talk-mic { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(1.15); } }
 .talk-mic { animation: talk-mic 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .talk-mic { animation: none; } }
-/* The Dashboard's radio tiles: a quiet panel that lights up with what the radio does (tone from lib/dashboard.ts tileTone). */
+/* The Dashboard's radio tiles: a quiet panel whose border lights up with what the radio does (tone from lib/dashboard.ts tileTone). */
 .tile { --tile-bg: var(--surface); background: var(--tile-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 55%, transparent); transition: box-shadow .25s, background-color .25s; }
 .tile-linked { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 28%, transparent); }
 .tile-busy { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
 .tile-error { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent); }
-.tile-tx { --tile-bg: color-mix(in srgb, var(--danger) 9%, var(--surface)); background: var(--tile-bg); box-shadow: inset 0 0 0 1.5px var(--danger), 0 0 28px -6px color-mix(in srgb, var(--danger) 60%, transparent); }
-.tile-rx { --tile-bg: color-mix(in srgb, var(--accent) 9%, var(--surface)); background: var(--tile-bg); box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 28px -6px color-mix(in srgb, var(--accent) 60%, transparent); }
+.tile-tx { --glow: var(--danger); box-shadow: inset 0 0 0 1.5px var(--danger); }
+.tile-rx { --glow: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+/* The glow lies behind all the tiles, so it does not tint the one beside it. */
+.tile { position: relative; }
+.tile-tx::before, .tile-rx::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; box-shadow: 0 0 28px -6px color-mix(in srgb, var(--glow) 60%, transparent); }
 /* The local station transmits with nothing linked: the tile flashes, once a second (well under the 3 a second that can harm). */
 .tile-nolink { --tile-bg: color-mix(in srgb, var(--warn) 14%, var(--surface)); background: var(--tile-bg); box-shadow: inset 0 0 0 2px var(--warn), 0 0 28px -6px color-mix(in srgb, var(--warn) 60%, transparent); animation: tile-nolink 1s ease-in-out infinite; }
 @keyframes tile-nolink { 50% { background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 25%, transparent); } }

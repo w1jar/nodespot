@@ -404,7 +404,7 @@
 {#snippet card(c: NowCall)}
   <button type="button" class="open" aria-label={callerAria(caller(c)())} data-testid="map-card" onclick={() => openCaller(caller(c))}></button>
   <div class="top"><span>{#if c.active}<i></i>Now calling{:else}Last call{/if}</span><div>{sourceLabel(c, slots(c))}</div></div>
-  {#if c.cc}<div class="flag"><Flag cc={c.cc} country={c.country} size="var(--flag)" /></div>{/if}
+  <div class="flag" class:none={!c.cc}>{#if c.cc}<Flag cc={c.cc} country={c.country} size="var(--flag)" />{/if}</div>
   {@const time = c.active ? mmss(durationSec(c, clock.now) ?? 0) : agoShort(sinceSec(c, clock.now))}
   <div class="sign" class:flagged={c.cc} style="--n: {who(c).length}; --tn: {c.active ? Math.max(5, time.length) : 5}"><b>{who(c)}</b></div>
   <div class="time">{time}</div>
@@ -442,11 +442,11 @@
       <section class="band" aria-label="Now calling">
         {#if talking}<div class="call on me" data-over-map data-testid="map-talking">
           <div class="top"><span><i></i>You are talking</span><div>{sourceLabel({ kind: talking.mode, target: talking.cur, slot: talking.slot } as NowCall, !!talking.slot)}</div></div>
-          <div class="sign" style="--n: {(app.node?.callsign || 'You').length}"><b>{app.node?.callsign || 'You'}</b></div>
+          <div class="flag none"></div><div class="sign" style="--n: {(app.node?.callsign || 'You').length}"><b>{app.node?.callsign || 'You'}</b></div>
           <div class="time">{mmss(Math.max(0, Math.floor((clock.now - talkFrom) / 1000)))}</div>
           <div class="who">{@render line('Web', ptt.left !== null ? `${countdown(ptt.left)} left` : '')}</div></div>
         {:else if top}<div class="call {top.active ? 'on' : 'last'}" data-over-map>{@render card(top)}</div>
-        {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="sign none">Nobody heard yet</div><div class="who" aria-hidden="true">&nbsp;</div></div>{/if}
+        {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="flag none"></div><div class="sign none">Nobody heard yet</div><div class="who" aria-hidden="true">&nbsp;</div></div>{/if}
       </section>
       <div class="side">
         <div class="credit" data-over-map>{failed ? 'The map did not load' : 'Natural Earth, GeoNames'}</div>
@@ -541,7 +541,7 @@
   .favs em { font-style: normal; }
   .favs i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
   .credit { font-size: 11px; line-height: 1; color: var(--place); white-space: nowrap; }
-  .call { position: relative; container-type: inline-size; width: clamp(340px, 37vw, 660px); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--gap); padding: clamp(12px, 1.7vh, 20px) clamp(16px, 1.6vw, 28px); border-radius: 14px;
+  .call { position: relative; container-type: inline-size; width: clamp(340px, 37vw, 660px); display: grid; grid-template: auto auto 1fr / auto minmax(0, 1fr) auto; column-gap: var(--gap); padding: clamp(12px, 1.7vh, 20px) clamp(16px, 1.6vw, 28px); border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
   /* The card's button lies under its text, which lets every press through. */
   .open { position: absolute; inset: 0; border-radius: 13px; }
@@ -562,17 +562,20 @@
   /* --s: the largest callsign, --t: the text under it; the flag is as tall as both. A long callsign (--n characters) gets smaller, to fit between the flag and the time (--tn characters). */
   .call { --s: min(6.8vh, 14cqw, 88px); --t: clamp(15px, min(2.15vh, 4.4cqw), 25px); --flag: calc(var(--s) * 1.02 + var(--t) * 1.35); --clock: max(17px, min(3.7vh, 14cqw - 28px, 46px)); --gap: 16px; --ago: 0px; --small: clamp(15px, 2vh, 22px); }
   .call.last { --ago: calc(var(--small) * 4); } /* "just now" */
-  .flag { grid-area: 2 / 1 / span 2; }
-  .sign { --room: 70cqw; grid-area: 2 / 1 / auto / span 2; height: calc(var(--s) * 1.2); display: flex; align-items: center; }
-  .sign.flagged { --room: calc(100cqw - var(--flag) * 4 / 3 - var(--gap) * 2 - max(var(--clock) * 0.58 * var(--tn, 5), var(--ago))); grid-column: 2; }
+  /* The top of the callsign's capitals is level with the top of the flag, and the baseline of the line under it with the bottom (text-box, else a line one
+     cap high). Without a flag its box stays, with no width. The text clips only sideways, so the tails show. */
+  .flag { grid-area: 2 / 1 / span 2; width: calc(var(--flag) * 4 / 3); height: var(--flag); margin-top: 0.5rem; }
+  .flag.none { width: 0; margin-right: calc(var(--gap) * -1); }
+  .sign { --room: 70cqw; grid-area: 2 / 2; align-self: start; margin-top: 0.5rem; }
+  .sign.flagged { --room: calc(100cqw - var(--flag) * 4 / 3 - var(--gap) * 2 - max(var(--clock) * 0.58 * var(--tn, 5), var(--ago))); }
   .sign.none { font-size: var(--t); }
-  .sign b { font: 700 min(var(--s), calc(var(--room) / 0.58 / var(--n)))/1.2 var(--font-mono); letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .time { grid-area: 2 / 3; font: 500 var(--small)/1 var(--font-sans); text-align: right; color: var(--sub); }
-  .on .time { font: 500 var(--clock)/1 var(--font-mono); letter-spacing: -0.03em; }
-  .who { grid-area: 3 / 1 / auto / -1; display: flex; align-items: center; gap: 0.4em; font-size: var(--t); line-height: 1.35; white-space: nowrap; }
-  .flag ~ .who { grid-column-start: 2; }
+  .sign b { display: block; padding-right: 0.06em; font: 700 min(var(--s), calc(var(--room) / 0.58 / var(--n)))/1cap var(--font-mono); letter-spacing: -0.03em; } /* the padding: the last letter reaches past the tight spacing */
+  .time { grid-area: 2 / 3; align-self: start; margin-top: 0.5rem; font: 500 var(--small)/1cap var(--font-sans); text-align: right; color: var(--sub); }
+  .on .time { font: 500 var(--clock)/1cap var(--font-mono); letter-spacing: -0.03em; }
+  .who { grid-area: 3 / 2 / auto / -1; align-self: end; display: flex; gap: 0.4em; font-size: var(--t); line-height: 1cap; white-space: nowrap; }
   .who b { font-weight: 600; flex: none; }
-  .pl { overflow: hidden; text-overflow: ellipsis; }
+  .sign b, .pl { white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; }
+  @supports (text-box: trim-both cap alphabetic) { .sign b, .sign.none, .time, .on .time, .who > * { line-height: 1.2; text-box: trim-both cap alphabetic; } }
 
   @media (max-width: 780px) {
     .clock span { display: none; }
