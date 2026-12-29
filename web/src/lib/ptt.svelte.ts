@@ -2,12 +2,15 @@
 // while the key is held. The browser is the safety net as well as the node: UNKEY is sent on release, pointer cancel, window
 // blur, a hidden page and a closed socket; no TX frame goes out when unkeyed; the mic is released when the page is hidden.
 import { api } from './api';
+import { netKey } from './audioprefs';
+import { audio, loadDevices, manualGain, setManual, setManualGain } from './audioprefs.svelte';
 import { decay } from './listen';
 import { auto, hooks, listen, pttArmed, sendBinary } from './listen.svelte';
 import { applyMicGain, checkBlocked, CHECK_SECONDS, clampGain, clipped, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
 import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, talkKeys, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
 import { settings } from './settings.svelte';
 import type { HttpsStatus } from './svcweb';
+import { tiles } from './tiles.svelte';
 import { toast } from './toast.svelte';
 // no-inline: a data: URL would be blocked by the page's Content-Security-Policy.
 import workletUrl from './pttworklet.js?url&no-inline';
@@ -23,6 +26,8 @@ export const ptt = $state({
   keyed: false,
   /** The mic level while keyed, 0..1. */
   level: 0,
+  /** The voice is so loud, after the gain, that its peaks are being limited (stays on for a second). */
+  hot: false,
   /** Seconds to the node's transmit time-out, from its state messages. */
   left: null as number | null,
   /** The node's last state message for the held key. */
@@ -38,6 +43,26 @@ export function setAutoGain(on: boolean): void { mic.autoGain = on; saveMicPrefs
 /** How the button and Space are pressed, for every browser of this node. */
 export const holds = () => talkKeys(settings);
 export function setMicGain(db: number): void { mic.gainDb = clampGain(db); saveMicPrefs(mic); }
+
+/** The timeslot the Now Calling map shows (0: no choice of timeslots, or another page). */
+export const mapSlot = $state({ slot: 0 });
+/** The mode of the tile that is on the air, else of the one Listen plays, else of the timeslot the map shows, else of the first with a mode: the one the gain set by hand is for. */
+export function talkMode(): string {
+  const l = tiles.list, on = (slot: number) => (slot < 0 ? undefined : l.find((m) => m.slot === slot && m.mode && !m.uses));
+  return (on(ptt.slot) ?? on(listen.slot) ?? on(mapSlot.slot || -1) ?? l.find((m) => m.mode && !m.uses))?.mode ?? '';
+}
+/** The gain in use: the one set by hand for that network, or with Auto level on the small one of the Browser mic card. */
+export const gainNow = (): number => (audio.manual ? manualGain(netKey(talkMode())) : mic.gainDb);
+/** The browser's auto-gain: never with the level set by hand. */
+const browserGain = (): boolean => !audio.manual && mic.autoGain;
+/** Auto level on or off. Not on the air: the node was told at the key-up how to level that transmission. Returns whether it changed. */
+export function setAutoLevel(on: boolean): boolean {
+  if (ptt.slot >= 0) return false;
+  setManual(!on);
+  check.result = null; // it was judged with the other gain
+  if (!check.running) releaseMic(); // reopened with the browser's auto-gain as it is now
+  return true;
+}
 
 /** The mic check: the mic is opened locally and nothing is sent. */
 export const check = $state({
@@ -72,6 +97,8 @@ let lastLevel = 0;
 let meter: ReturnType<typeof setInterval> | undefined;
 let mockTick: ReturnType<typeof setInterval> | undefined;
 let openAuto = true; // autoGainControl the open stream was asked for
+let openMic = ''; // the microphone it was asked for
+let hotUntil = 0;
 let checkGen = 0;
 let checkBlocks: Float32Array[] = [];
 let checkRate = 8000;
@@ -83,15 +110,28 @@ export async function loadHttps(): Promise<void> {
   try { ptt.https = await api.https(); } catch { /* not allowed or not there: the link goes to Settings */ }
 }
 
+/** The microphone's stream. When the chosen one is not connected the default is used, and the operator is told: it may be one across the room. */
+async function openStream(id: string, auto: boolean): Promise<MediaStream> {
+  const want: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: auto, channelCount: 1 };
+  if (!id) return navigator.mediaDevices.getUserMedia({ audio: want });
+  try { return await navigator.mediaDevices.getUserMedia({ audio: { ...want, deviceId: { exact: id } } }); } catch (e) {
+    const name = (e as { name?: string })?.name;
+    if (name !== 'OverconstrainedError' && name !== 'NotFoundError') throw e;
+    const s = await navigator.mediaDevices.getUserMedia({ audio: want });
+    toast(`${audio.micName || 'The chosen microphone'} is not connected: using the system default`, 'error');
+    return s;
+  }
+}
+
 /** Opens the microphone and the capture worklet (once; it stays warm briefly after a release). */
 async function ensureMic(): Promise<void> {
   clearTimeout(warm);
   if (isMock) return;
-  if (stream && openAuto !== mic.autoGain) releaseMic(); // the switch changed: reopen with it
+  if (stream && (openAuto !== browserGain() || openMic !== audio.micId)) releaseMic(); // the switch or the microphone changed: reopen with it
   if (stream && actx && node) return;
   try {
-    openAuto = mic.autoGain;
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: openAuto, channelCount: 1 } });
+    openAuto = browserGain(); openMic = audio.micId;
+    stream = await openStream(openMic, openAuto);
   } catch (e) {
     if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) ptt.micDenied = true;
     throw e;
@@ -113,6 +153,7 @@ export async function askMic(): Promise<void> {
     const s = await navigator.mediaDevices.getUserMedia({ audio: true });
     s.getTracks().forEach((t) => t.stop());
     ptt.micDenied = false;
+    void loadDevices(); // the browser names the devices from now on
   } catch (e) {
     if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) { ptt.micDenied = true; toast('Microphone blocked: allow it in the browser settings', 'error'); }
   }
@@ -142,7 +183,8 @@ function releaseMic(): void {
 function onAudio(x: Float32Array): void {
   if (check.running) { onCheckAudio(x); return; } // the mic check: measured here, never sent
   if (!ptt.keyed || !ds) return; // never send while unkeyed
-  applyMicGain(x, mic.gainDb);
+  applyMicGain(x, gainNow());
+  if (clipped([x])) hotUntil = performance.now() + 1000;
   lastLevel = Math.max(lastLevel, micLevel(x));
   for (const f of framer.push(ds.process(x))) {
     if (!sendBinary(f)) { release(false); return; }
@@ -151,7 +193,7 @@ function onAudio(x: Float32Array): void {
 
 // ---- The mic check: the same capture, kept in the page for CHECK_SECONDS. The gain of the slider is in it, so the result is what would be sent.
 function onCheckAudio(x: Float32Array): void {
-  applyMicGain(x, mic.gainDb);
+  applyMicGain(x, gainNow());
   checkBlocks.push(x.slice());
   check.level = decay(check.level, micLevel(x), 50);
 }
@@ -193,7 +235,7 @@ export function stopMicCheck(finish = false): void {
   check.running = false; check.level = 0; check.left = 0;
   if (finish) {
     const speech = speechLevel(checkBlocks, checkRate);
-    check.result = { speech, clip: clipped(checkBlocks), gainDb: mic.gainDb, auto: mic.autoGain };
+    check.result = { speech, clip: clipped(checkBlocks), gainDb: gainNow(), auto: browserGain() };
   }
   checkBlocks = [];
   if (ptt.slot < 0) releaseMic();
@@ -201,8 +243,8 @@ export function stopMicCheck(finish = false): void {
 
 /** Moves the slider to what the last check's verdict (judged by the card against the node's target) asked for. Returns whether it moved. */
 export function applyCheck(v: Verdict | null): boolean {
-  if (!v || v.kind === 'good' || v.gainDb === mic.gainDb) return false;
-  setMicGain(v.gainDb);
+  if (!v || v.kind === 'good' || v.gainDb === gainNow()) return false;
+  if (audio.manual) setManualGain(netKey(talkMode()), v.gainDb); else setMicGain(v.gainDb);
   check.result = null; // the take no longer matches the gain: check again
   return true;
 }
@@ -223,7 +265,9 @@ function mockCheckAudio(my: number): void {
 function stopFrames(): void {
   ptt.keyed = false;
   ptt.level = 0;
+  ptt.hot = false;
   lastLevel = 0;
+  hotUntil = 0;
   clearInterval(meter);
   clearInterval(mockTick);
   framer.reset();
@@ -243,12 +287,12 @@ export function pttDown(slot: number): void {
       await ensureMic();
       for (let i = 0; i < 100 && my === gen && listen.status !== 'on'; i++) await new Promise((r) => setTimeout(r, 50));
       if (my !== gen) return;
-      if (listen.status !== 'on' || !sendBinary(keyMsg(slot))) throw new Error('The audio connection is not up');
+      if (listen.status !== 'on' || !sendBinary(keyMsg(slot, audio.manual))) throw new Error('The audio connection is not up');
       sentKey = true;
       framer = new Framer(slot);
       if (actx) ds = new Downsampler(actx.sampleRate); // a fresh filter: no tail of the last transmission
       ptt.keyed = true;
-      meter = setInterval(() => { ptt.level = decay(ptt.level, lastLevel, 50); lastLevel = 0; }, 50);
+      meter = setInterval(() => { ptt.level = decay(ptt.level, lastLevel, 50); lastLevel = 0; ptt.hot = performance.now() < hotUntil; }, 50);
       if (isMock) mockServer(slot);
     } catch (e) {
       if (my !== gen) return;

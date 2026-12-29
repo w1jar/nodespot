@@ -104,6 +104,9 @@ type webTx struct {
 	// agc levels the browser's audio to the mode's network target, as the
 	// radio's audio is (radioAGC); fresh for every transmission.
 	agc audio.AGC
+	// noLevel: the operator sets the level by hand (KeyNoLevel), so agc is
+	// not used.
+	noLevel bool
 	// dest is the target the transmission keyed up on, for a mode that
 	// sends only there (webDestSender); nil for another mode.
 	dest *mode.Target
@@ -391,11 +394,22 @@ func ambeMode(name string) bool {
 // someone else talks on that slot (a network caller, a local station on the
 // radio, another browser) or a test runs; denied with no linked mode, or with
 // the vocoder missing; timeout until o unkeys after a timeout.
-func (e *Engine) WebKey(o *WebOwner, slot int) WebState {
+func (e *Engine) WebKey(o *WebOwner, slot int) WebState { return e.webKey(o, slot, false) }
+
+// WebKeyNoLevel is WebKey for audio whose level the operator set by hand: it
+// goes out as it comes, also with the radio AGC on. A key repeated during a
+// transmission does not change how that one is leveled.
+func (e *Engine) WebKeyNoLevel(o *WebOwner, slot int) WebState { return e.webKey(o, slot, true) }
+
+func (e *Engine) webKey(o *WebOwner, slot int, noLevel bool) WebState {
 	hat := e.webHatSnap()
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	had := e.web.owner == o
 	st := e.webKeyLocked(o, slot, hat, e.now())
+	if !had && e.web.owner == o {
+		e.web.noLevel = noLevel
+	}
 	webNotify(o, st)
 	return st
 }
@@ -681,7 +695,7 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 			return true // nothing sent yet: the call starts with audio
 		}
 	}
-	if sound && p.radioAGC {
+	if sound && p.radioAGC && !w.noLevel {
 		// The same leveling as the radio's audio before the network: the AGC
 		// to the target of the mode's path and codec.
 		rx, _ := p.agcFor(e.levelPathOf(w.in.name), e.levelCodecOf(w.in.name))

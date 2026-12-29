@@ -15,6 +15,7 @@
   import QsoWindow from './components/QsoWindow.svelte';
   import ListenKeeper from './components/ListenKeeper.svelte';
   import ModeSettingsDialog from './components/ModeSettingsDialog.svelte';
+  import MutedNotice from './components/MutedNotice.svelte';
   import { qsoState } from './lib/qso.svelte';
 
   // A machine that is only an AMBE server: no dashboard, map, schedules or QSO log; the vocoders are its main page.
@@ -47,12 +48,13 @@
   <Login />
 {:else if stationSetupOpen()}
   <Header />
-  <main class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4"><NodeSetup /></main>
+  <main class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4"><MutedNotice cls="mb-2" /><NodeSetup /></main>
 {:else if onMap}
   {#await import('./components/CallerMap.svelte') then m}<m.default />{/await}
 {:else}
   <Header />
   <main class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4">
+    <MutedNotice cls="mb-2" />
     {#if ambeOnly}
       {#if settingsOpen}{#await import('./components/settings/SettingsShell.svelte') then m}<m.default />{/await}
       {:else}{#await import('./components/settings/Vocoders.svelte') then m}<m.default />{/await}{/if}

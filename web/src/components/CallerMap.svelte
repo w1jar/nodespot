@@ -16,7 +16,7 @@
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
   import { auto, bindTile, listen, setArmPtt } from '../lib/listen.svelte';
   import { countdown } from '../lib/ptt';
-  import { ptt } from '../lib/ptt.svelte';
+  import { mapSlot, ptt } from '../lib/ptt.svelte';
   import { tiles } from '../lib/tiles.svelte';
   import { followNow, openCaller } from '../lib/callsheet.svelte';
   import type { Caller } from '../lib/nowcalling';
@@ -27,6 +27,12 @@
   import Moon from '@lucide/svelte/icons/moon';
   import Sun from '@lucide/svelte/icons/sun';
   import { theme, themeLabel, toggleTheme } from '../lib/theme.svelte';
+  import AudioPanel from './AudioPanel.svelte';
+  import MutedNotice from './MutedNotice.svelte';
+  import { audio } from '../lib/audioprefs.svelte';
+  import { releaseAfterPointer } from '../lib/focusmode';
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import X from '@lucide/svelte/icons/x';
   import Flag from './Flag.svelte';
   import HearButton from './HearButton.svelte';
   import Logo from './Logo.svelte';
@@ -394,11 +400,29 @@
     return () => { gone = true; ro.disconnect(); mo.disconnect(); mapEl?.removeEventListener('wheel', wheel); document.removeEventListener('visibilitychange', awake); void lock?.release(); cancelAnimationFrame(frameId); };
   });
 
+  // The audio panel sets the gain of the timeslot shown, also before Listen is on.
+  $effect(() => { mapSlot.slot = slot; return () => { mapSlot.slot = 0; }; });
+
+  // ---- The audio panel, under the header at the left. It closes with its buttons and Esc, not with a press elsewhere: the gain is adjusted while
+  // talking with the map's button. Not a <dialog>, which would take Space from push-to-talk.
+  let audioOpen = $state(false), headH = $state(76), audioBtn = $state<HTMLButtonElement>();
+  function closeAudio() {
+    if (document.activeElement?.closest('#map-audio-panel')) audioBtn?.focus({ preventScroll: true }); // keyboard users come back to the button
+    audioOpen = false;
+  }
+  // Esc closes the panel and only that: preventDefault keeps Listen on (ListenKeeper).
+  function audioEsc(e: KeyboardEvent) {
+    if (!audioOpen || e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    e.preventDefault(); e.stopPropagation(); closeAudio();
+  }
+  // The map's names keep clear of the panel and of the muted warning.
+  $effect(() => { void [audioOpen, listen.status, audio.muted, audio.volume]; void tick().then(redraw); });
+
   const time = $derived(new Date(clock.now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
   const utc = $derived(new Date(clock.now).toISOString().slice(11, 16));
 </script>
 
-<svelte:window onpointermove={(e) => { move(e); rowMove(e); }} onpointerup={(e) => { up(e); rowDrag = null; }} onpointercancel={(e) => { up(e); rowDrag = null; }} />
+<svelte:window onkeydown={audioEsc} onpointermove={(e) => { move(e); rowMove(e); }} onpointerup={(e) => { up(e); rowDrag = null; }} onpointercancel={(e) => { up(e); rowDrag = null; }} />
 
 <!-- The whole card opens the details sheet; only its Google Maps link goes elsewhere. -->
 {#snippet card(c: NowCall)}
@@ -429,15 +453,28 @@
       {/each}
     </div>
   </div>
-  <header>
-    <div class="left"><a class="plate" href="#/" data-over-map aria-label="nodespot: back to the Dashboard" title="Dashboard"><Logo size={24} /></a>
+  <header bind:offsetHeight={headH}>
+    <div class="left"><a class="plate logo" href="#/" data-over-map aria-label="nodespot: back to the Dashboard" title="Dashboard"><Logo size={24} /></a>
       <div class="hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
+      <button type="button" class="levels" bind:this={audioBtn} aria-expanded={audioOpen} aria-controls={audioOpen ? 'map-audio-panel' : undefined} aria-label="Audio levels and devices" title="Audio levels and devices" data-over-map data-testid="map-audio"
+        onclick={(e) => { audioOpen = !audioOpen; releaseAfterPointer(e); }}><SlidersHorizontal size={22} aria-hidden="true" /></button>
       {#if two}<div class="slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button class:busy={busy[s]} aria-pressed={slot === s} aria-label={busy[s] ? `TS${s}, call in progress` : `TS${s}`} onclick={() => pick(s)}><i class={favStatusDot(busy[s], busy[s]).cls}></i>TS{s}</button>{/each}</div>{/if}</div>
     {#if app.conn !== 'live'}<div class="plate conn" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
     <div class="plate clock" data-over-map><div>{time} <span>{utc} UTC</span></div>
       <div class="tools"><button onclick={toggleTheme} data-over-map aria-label={themeLabel()} title={themeLabel()}>{#if theme.value === 'dark'}<Moon size={20} />{:else}<Sun size={20} />{/if}</button>
         {#if canFull}<button onclick={full} data-over-map aria-label="Full screen" title="Full screen"><Maximize size={20} /></button>{/if}</div></div>
   </header>
+  <!-- Under the header: the muted warning, and below it the audio panel, so neither covers the other or the Listen button. -->
+  <div class="under" class:ptt={app.pttOn} style="--top: {headH - 8}px">
+    <MutedNotice plate />
+    {#if audioOpen}
+      <section id="map-audio-panel" class="audio" aria-label="Audio levels and devices" data-over-map data-testid="map-audio-panel">
+        <div class="mb-2 flex items-center justify-between"><h2 class="text-base font-semibold">Audio</h2>
+          <button type="button" class="-my-2 -mr-2 grid size-11 place-items-center rounded text-muted hover:text-fg" aria-label="Close the audio panel" title="Close" data-testid="map-audio-close" onclick={closeAudio}><X size={20} aria-hidden="true" /></button></div>
+        <AudioPanel idp="map" />
+      </section>
+    {/if}
+  </div>
   {#if held}<button class="follow" onclick={follow} data-over-map>Show all callers</button>{/if}
   <div class="dock" bind:this={dock}>
     <div class="row">
@@ -512,7 +549,13 @@
   .clock span { color: var(--muted); font-weight: 500; }
   .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; white-space: nowrap; }
   /* Listen and the timeslots look like buttons: an edge and a lighter fill than the map. The timeslot shown has the blue outline, one with a call turns red. */
-  .hear, .slots button { --edge: color-mix(in srgb, var(--fg) 34%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--fg) 13%, var(--surface)); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 4px rgb(0 0 0 / 0.35); }
+  .hear, .slots button, .levels { --edge: color-mix(in srgb, var(--fg) 34%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--fg) 13%, var(--surface)); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 4px rgb(0 0 0 / 0.35); }
+  .levels { width: 44px; height: 44px; display: grid; place-items: center; }
+  .levels:hover { background: color-mix(in srgb, var(--fg) 21%, var(--surface)); }
+  .levels[aria-expanded='true'] { --edge: var(--accent); color: var(--accent); }
+  .under { position: absolute; z-index: 10; top: var(--top); left: clamp(16px, 2vw, 32px); width: min(360px, 100vw - 32px); max-height: calc(100% - var(--top) - var(--foot, 12px)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+  .under > :global(*) { flex: none; max-width: 100%; pointer-events: auto; }
+  .under > .audio { flex: 0 1 auto; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 6px 22px rgb(0 0 0 / 0.35); }
   .slots { display: flex; gap: 8px; }
   .slots button { height: 44px; padding: 0 13px; display: flex; align-items: center; gap: 7px; font-weight: 600; }
   .slots button:hover { background: color-mix(in srgb, var(--fg) 21%, var(--surface)); }
@@ -585,6 +628,7 @@
     .favs { order: 2; } .talkbar { order: 3; width: auto; }
     .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
     .call { width: min(100%, 460px); }
+    .under.ptt { --foot: calc(max(16px, env(safe-area-inset-bottom)) + 64px); } /* the talk button stays in reach: the gain is set while talking */
   }
   /* A phone held upright: the time stays in the top row, the theme and full screen buttons are plates of their own under it, then "Show all callers"; the connection's state goes to the second row. */
   @media (max-width: 600px) {
@@ -593,16 +637,20 @@
     .tools { position: absolute; right: 0; top: calc(100% + 8px); margin: 0; gap: 8px; }
     .tools button { border-radius: 10px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
     .follow { top: 120px; }
+    /* The muted warning keeps clear of the theme and full screen buttons at the right. */
+    .under > :global(.muted-plate) { max-width: calc(100% - 100px); }
   }
   /* On its side the pinned favorites are one row beside the card, that scrolls sideways; upright they are one below it. */
   @media (max-height: 500px) and (min-width: 601px) {
     .row { flex-direction: row; align-items: flex-end; gap: 12px; }
     .band { order: 0; }
+    .under.ptt { --foot: 12px; }
     .side { display: flex; } .talkbar { order: 0; width: min(340px, 100%); }
     .call { width: clamp(300px, 37vw, 660px); }
   }
-  /* A narrow phone: the time stays beside the timeslots. */
-  @media (max-width: 400px) { .slots { gap: 6px; } .slots button { padding: 0 9px; gap: 5px; } }
+  /* A phone: Listen, the audio button, two timeslots and the time stay in one row down to 360px. */
+  @media (max-width: 430px) { header { padding-left: 10px; padding-right: 10px; gap: 6px; } .plate.logo { padding: 0 8px; } .clock { font-size: 15px; padding: 8px 6px; } .under { left: 10px; width: min(360px, 100% - 20px); } }
+  @media (max-width: 400px) { .slots { gap: 4px; } .slots button { padding: 0 9px; gap: 5px; } }
   @media (max-width: 379px) { .slots { gap: 4px; } .slots button { padding: 0 6px; gap: 4px; } .slots i { width: 8px; height: 8px; } }
   @media (prefers-reduced-motion: reduce) { .live .ring { animation: none; transform: scale(0.55); opacity: 0.55; } .live .ring + .ring { transform: scale(0.9); opacity: 0.35; } }
 </style>

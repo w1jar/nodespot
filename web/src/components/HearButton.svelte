@@ -7,6 +7,8 @@
   import { releaseAfterPointer } from '../lib/focusmode';
   import { hearText, novocPopover } from '../lib/listen';
   import { listenNoVocoder, trackVocoder } from '../lib/vocoder.svelte';
+  import { silent } from '../lib/audioprefs';
+  import { audio } from '../lib/audioprefs.svelte';
   import VocoderAction from './VocoderAction.svelte';
   import VolumeX from '@lucide/svelte/icons/volume-x';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -15,7 +17,8 @@
   const noVoc = $derived(listenNoVocoder());
   $effect(() => trackVocoder());
   const hear = $derived(follow ? listen.status !== 'off' : listen.slot === slot);
-  const text = $derived((label ? `${label}: ` : '') + hearText({ noVoc, hear }));
+  const muted = $derived(hear && silent(audio));
+  const text = $derived((label ? `${label}: ` : '') + hearText({ noVoc, hear }) + (muted ? ', muted' : ''));
   function toggle() {
     if (!follow) toggleListen(slot);
     else if (hear) stopListen();
@@ -31,7 +34,7 @@
     aria-pressed={hear} aria-label={text} title={text} data-testid="bar-hear" data-slot={slot} data-status={hear ? listen.status : noVoc ? 'novocoder' : 'off'}
     onclick={(e) => { if (noVoc && !hear) warnOpen = !warnOpen; else { toggle(); releaseAfterPointer(e); } }}>
     {#if hear}
-      <svg aria-hidden="true" class="listen-on" class:pulse={listen.status === 'connecting'} xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path class="arc1" d="M16 9a5 5 0 0 1 0 6" /><path class="arc2" d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg>
+      <span class="relative flex" aria-hidden="true"><svg aria-hidden="true" class="listen-on" class:pulse={listen.status === 'connecting'} xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path class="arc1" d="M16 9a5 5 0 0 1 0 6" /><path class="arc2" d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg>{#if muted}<span data-testid="hear-muted"><TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" /></span>{/if}</span>
       <!-- With the map's label the button has an edge: the meter keeps clear of it, as wide as the icon and the text. -->
       <span class="absolute flex items-center justify-center {label ? 'inset-x-3.5 bottom-1.5 max-[600px]:inset-x-[11px]' : 'inset-x-[7px] bottom-0 h-[9px]'}" aria-hidden="true"><span class="h-[3px] w-full overflow-hidden rounded-full bg-accent/25"><span class="block h-full rounded-full bg-accent" style="width: {Math.round(listen.level * 100)}%"></span></span></span>
     {:else if noVoc}

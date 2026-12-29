@@ -100,7 +100,7 @@ const webReadLimit = 512
 
 // readPTT copies the browser's push-to-talk to the node until the socket
 // closes, while the push-to-talk switch is on (forwardPTT): KEY and UNKEY are
-// 2 bytes (type, slot), TX is 2 + 320 bytes of little-endian int16 PCM.
+// 2 bytes (type, slot; a KEY may have a third, its flags), TX is 2 + 320 bytes of little-endian int16 PCM.
 // Anything else is dropped.
 func (s *Server) readPTT(ctx context.Context, c *pttConn) {
 	for {
@@ -113,6 +113,7 @@ func (s *Server) readPTT(ctx context.Context, c *pttConn) {
 		}
 		switch {
 		case (msg[0] == node.AudioKey || msg[0] == node.AudioUnkey) && len(msg) == 2,
+			msg[0] == node.AudioKey && len(msg) == 3,
 			msg[0] == node.AudioTX && len(msg) == 2+node.AudioFrameLen:
 			if !s.forwardPTT(ctx, c, msg[0], msg[1], msg[2:]) {
 				return

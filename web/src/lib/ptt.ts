@@ -1,5 +1,5 @@
 // Pure helpers for push-to-talk from the browser (docs/API.md "Push-to-talk"). The browser sends over the Listen
-// WebSocket: binary 0x02 TX [slot][160 samples of int16 LE, 8 kHz, 20 ms] (also the heartbeat), 0x03 KEY [slot] and
+// WebSocket: binary 0x02 TX [slot][160 samples of int16 LE, 8 kHz, 20 ms] (also the heartbeat), 0x03 KEY [slot][flags] and
 // 0x04 UNKEY [slot]. The node answers with TEXT JSON state messages (parseState).
 import { FRAME, RATE } from './listen.ts';
 
@@ -7,7 +7,11 @@ export const TYPE_TX = 2;
 export const TYPE_KEY = 3;
 export const TYPE_UNKEY = 4;
 
-export const keyMsg = (slot: number): Uint8Array => new Uint8Array([TYPE_KEY, slot]);
+/** KEY flag: the level is set by hand, so the node's AGC leaves this transmission alone. */
+export const KEY_NO_LEVEL = 1;
+
+/** KEY; `manual` adds the flags byte (without it the message is the one every server knows). */
+export const keyMsg = (slot: number, manual = false): Uint8Array => new Uint8Array(manual ? [TYPE_KEY, slot, KEY_NO_LEVEL] : [TYPE_KEY, slot]);
 export const unkeyMsg = (slot: number): Uint8Array => new Uint8Array([TYPE_UNKEY, slot]);
 
 /** Cut-off of the low-pass in front of the decimation, Hz (telephone band, with room below 4 kHz). */

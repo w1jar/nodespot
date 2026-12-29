@@ -16,6 +16,12 @@
   import ModeChips from './ModeChips.svelte';
   import SlotCards from './SlotCards.svelte';
   import StatusBar from './StatusBar.svelte';
+  import AudioPanel from './AudioPanel.svelte';
+  import { silent } from '../lib/audioprefs';
+  import { audio } from '../lib/audioprefs.svelte';
+  import { releaseAfterPointer } from '../lib/focusmode';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Notice from './Notice.svelte';
   import Pin from '@lucide/svelte/icons/pin';
   import VocoderBanner from './VocoderBanner.svelte';
@@ -85,6 +91,13 @@
     slotUi.busy = 'vocrelease';
     try { await readNode(api.releaseVocoder); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
+  // The Audio pane: open or closed is remembered in this browser; its controls (and the mic) are there only while it is open.
+  // A <details>, not a button with aria-expanded: that would stop Esc from ending Listen (ListenKeeper).
+  const AUDIO_PANE_KEY = 'nodespot-audio-pane';
+  const loadAudioOpen = (): boolean => { try { return localStorage.getItem(AUDIO_PANE_KEY) === '1'; } catch { return false; } };
+  let audioOpen = $state(loadAudioOpen());
+  function paneToggled(open: boolean) { audioOpen = open; try { localStorage.setItem(AUDIO_PANE_KEY, open ? '1' : '0'); } catch { /* storage may be blocked */ } }
+  const audioState = $derived(`${audio.manual ? 'Manual level' : 'Auto level'} · ${silent(audio) ? 'Muted' : `Volume ${audio.volume}%`}`);
   const ACT = 'inline-flex min-h-11 items-center px-2 font-semibold underline-offset-2 hover:underline';
 </script>
 
@@ -133,6 +146,16 @@
     <section aria-label="Radio">
       <SlotCards />
     </section>
+
+    <details class="group card" data-testid="audio-pane" open={audioOpen} ontoggle={(e) => paneToggled(e.currentTarget.open)}>
+      <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm [&::-webkit-details-marker]:hidden" data-testid="audio-summary" onclick={releaseAfterPointer}>
+        <AudioLines size={16} class="shrink-0 text-muted" aria-hidden="true" />
+        <span class="font-semibold">Audio</span>
+        <span class="ml-auto min-w-0 truncate text-xs tabular-nums {silent(audio) ? 'text-warn' : 'text-muted'}" data-testid="audio-state">{audioState}</span>
+        <ChevronDown size={16} class="shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      {#if audioOpen}<div class="border-t border-line p-3"><AudioPanel idp="dash" /></div>{/if}
+    </details>
 
     <section aria-label="Last heard" class="pt-1">
       <div class="mb-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">

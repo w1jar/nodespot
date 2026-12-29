@@ -7,6 +7,8 @@ import { api } from './api';
 import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, Player, RATE, STATS_EVERY_MS, wanted } from './listen';
 import listenWorkletUrl from './listenworklet.ts?worker&url';
 import { oneListener, openTabChannel } from './listentabs';
+import { playGain } from './audioprefs';
+import { audio } from './audioprefs.svelte';
 import { app } from './store.svelte';
 import { toast, toastError } from './toast.svelte';
 
@@ -86,6 +88,23 @@ export function flushAudio(): void {
 /** Binds the heard tile under Auto Listen (-1 unbinds); the audio path stays open. */
 export function bindTile(slot: number): void { listen.slot = slot; }
 
+/** The volume and the mute of the audio panel, on what plays now. */
+export function applyVolume(): void {
+  if (ctx && gain) gain.gain.setTargetAtTime(playGain(audio), ctx.currentTime, 0.02); // no click
+}
+
+type SinkContext = AudioContext & { setSinkId?: (id: string) => Promise<void>; sinkId?: unknown };
+/** Plays Listen on the chosen speaker. One that is gone plays on the default instead, and says so; the choice stays for when it is back. */
+export async function applyOutput(): Promise<void> {
+  const c = ctx as SinkContext | null, id = audio.outId;
+  if (!c?.setSinkId || (!id && !c.sinkId)) return;
+  try { await c.setSinkId(id); } catch {
+    if (ctx !== c || audio.outId !== id) return; // stopped or chosen again meanwhile
+    toast(`${audio.outName || 'The chosen speaker'} is not available: playing on the system default`, 'error');
+    if (c.sinkId) await c.setSinkId('').catch(() => {});
+  }
+}
+
 /** The "PTT is off" notice is shown once per page load. */
 let pttNoticeShown = false;
 
@@ -104,7 +123,8 @@ async function start(slot: number): Promise<void> {
     ctx = c;
     void c.resume();
     gain = c.createGain();
-    gain.gain.value = 1;
+    gain.gain.value = playGain(audio);
+    void applyOutput();
     gain.connect(c.destination);
     remote = { played: [], buffered: 0 };
     let worklet = false;

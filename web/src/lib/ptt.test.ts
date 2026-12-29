@@ -51,6 +51,7 @@ test('the framer clips and writes little endian', () => {
 
 test('key and unkey messages', () => {
   assert.deepEqual([...keyMsg(2)], [3, 2]);
+  assert.deepEqual([...keyMsg(1, true)], [3, 1, 1], 'the level set by hand: the flags byte');
   assert.deepEqual([...unkeyMsg(0)], [4, 0]);
 });
 

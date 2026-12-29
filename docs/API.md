@@ -561,7 +561,7 @@ With the switch on (`PUT /api/audio/ptt`, off by default), the operator can talk
 
 | Message | Bytes | Meaning |
 |---|---|---|
-| KEY | `0x03`, slot | Ask to transmit from the tile of slot (`0` the one tile, `1` or `2` a timeslot's tile). Answered with a state. |
+| KEY | `0x03`, slot, [flags] | Ask to transmit from the tile of slot (`0` the one tile, `1` or `2` a timeslot's tile). Answered with a state. The flags byte may be left out (none). Bit 0 (`0x01`): the level is set by hand, so the node's AGC (`advanced.radioAgc`) leaves this transmission alone; other bits are ignored. |
 | TX | `0x02`, slot, 320 bytes | 20 ms of audio (160 samples, signed 16-bit little-endian, mono, 8 kHz), one every 20 ms while transmitting. It also keeps the transmission alive. Exactly 322 bytes; anything else is dropped. |
 | UNKEY | `0x04`, slot | End the transmission (also clears the timeout lock). |
 
@@ -580,7 +580,7 @@ States come as text messages, JSON `{"ptt","slot","talker","why","left"}` (`talk
 
 The transmission also ends at once when the WebSocket closes. On a duplex DMR hat a timeslot tile's transmission goes out on that slot: in Split to the mode on that slot, and a DMR network on both slots sends on that slot's own talkgroup. A bridged mode on a hat (ASL, EchoLink, P25 and M17; on a P25 hat every mode but P25 and D-Star) and every other tile take it on the active mode. While a browser transmits it shows as a talker of the mode with `via: "web"` (the node's talk events and Last heard), and the spoken mode name waits for it.
 
-Between `nodespot-node` and the web server the same frames travel on a second Unix socket, `/run/nodespot-node/audio.sock` (next to `control.sock`, same owner and mode 0660, same peer check). Messages: type byte, slot byte, payload length (uint16 little-endian), payload. Types: `0x01` RX (node to server, 320 bytes), `0x02` TX, `0x03` KEY and `0x04` UNKEY (server to node; KEY and UNKEY have no payload), `0x05` STATE (node to server, the JSON state above). The node sends frames only while a connection is open; a connection that cannot keep up is dropped after about 2 seconds of lost frames. A connection that closes ends its transmission.
+Between `nodespot-node` and the web server the same frames travel on a second Unix socket, `/run/nodespot-node/audio.sock` (next to `control.sock`, same owner and mode 0660, same peer check). Messages: type byte, slot byte, payload length (uint16 little-endian), payload. Types: `0x01` RX (node to server, 320 bytes), `0x02` TX, `0x03` KEY and `0x04` UNKEY (server to node; a KEY has no payload or its flags byte, an UNKEY none), `0x05` STATE (node to server, the JSON state above). The node sends frames only while a connection is open; a connection that cannot keep up is dropped after about 2 seconds of lost frames. A connection that closes ends its transmission.
 
 ## Digital modes (DMR, YSF, P25, NXDN, M17)
 

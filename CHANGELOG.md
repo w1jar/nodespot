@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.2] - 2026-12-29
+
+### Added
+- Audio panel on the Dashboard and the map: microphone, speaker and Listen volume
+- Set your browser mic level by hand, with its own gain for each network
+- A warning when Listen is on but muted
+
 ## [1.9.1] - 2026-12-28
 
 ### Fixed
