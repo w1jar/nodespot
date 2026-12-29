@@ -9,8 +9,8 @@ export const AUDIO_KEY = 'nodespot-audio';
 /** The gain set by hand, dB. It reaches further than the mic gain used with Auto level: nothing else raises a quiet microphone. */
 export const MANUAL_MIN = -12;
 export const MANUAL_MAX = 30;
-/** Listen volume, percent: 100 plays the audio as it comes. */
-export const VOLUME_MAX = 200;
+/** Listen volume, percent: 100 plays the audio as it comes; above that it is boosted, by BOOST_DB at VOLUME_MAX (twice the signal would be only 6 dB, hardly louder). */
+export const VOLUME_MAX = 200, BOOST_DB = 15;
 
 /** The gain set by hand is one for the digital modes and one for the analog ones, the split the node makes for its own level targets. */
 export type Kind = 'digital' | 'analog';
@@ -91,8 +91,10 @@ export const gainsText = (g: Gains): string => `digital ${gainText(g.digital)}, 
 
 /** Listen plays nothing whatever arrives: muted, or the volume at 0. */
 export const silent = (p: Pick<AudioPrefs, 'muted' | 'volume'>): boolean => p.muted || p.volume <= 0;
-/** The factor Listen is played with. */
-export const playGain = (p: Pick<AudioPrefs, 'muted' | 'volume'>): number => (silent(p) ? 0 : p.volume / 100);
+/** The factor Listen is played with, up to 1. */
+export const playGain = (p: Pick<AudioPrefs, 'muted' | 'volume'>): number => (silent(p) ? 0 : Math.min(1, p.volume / 100));
+/** The factor above 100%: it goes through the limiter (lib/listen.ts), so loud callers are not clipped. */
+export const playBoost = (p: Pick<AudioPrefs, 'volume'>): number => 10 ** (BOOST_DB * Math.max(0, p.volume - 100) / (VOLUME_MAX - 100) / 20);
 /** The settings that make Listen heard again: a volume of 0 goes back to 100%. */
 export const unmuted = (p: Pick<AudioPrefs, 'muted' | 'volume'>): { muted: boolean; volume: number } => ({ muted: false, volume: p.volume > 0 ? p.volume : 100 });
 

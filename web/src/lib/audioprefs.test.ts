@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clampManual, clampVolume, defaultAudioPrefs, deviceChoices, devicesHidden, gainKind, handVerdict, levelTargets, loadAudioPrefs, parseAudioPrefs, playGain, saveAudioPrefs, silent, unmuted } from './audioprefs.ts';
+import { clampManual, clampVolume, defaultAudioPrefs, deviceChoices, devicesHidden, gainKind, handVerdict, levelTargets, loadAudioPrefs, parseAudioPrefs, playBoost, playGain, saveAudioPrefs, silent, unmuted } from './audioprefs.ts';
 
 test('prefs: automatic leveling and full volume unless saved otherwise', () => {
   for (const raw of [null, '', 'nope', '[1]', '3', 'null', '{}']) assert.deepEqual(parseAudioPrefs(raw), defaultAudioPrefs(), String(raw));
@@ -62,6 +62,8 @@ test('muted: by the button or by the volume; unmuting is always heard', () => {
   assert.equal(silent({ muted: true, volume: 100 }), true);
   assert.equal(silent({ muted: false, volume: 0 }), true);
   assert.equal(playGain({ muted: true, volume: 80 }), 0); assert.equal(playGain({ muted: false, volume: 80 }), 0.8);
+  assert.equal(playGain({ muted: false, volume: 200 }), 1); assert.equal(playBoost({ volume: 80 }), 1); assert.equal(playBoost({ volume: 100 }), 1);
+  assert.ok(Math.abs(20 * Math.log10(playBoost({ volume: 200 })) - 15) < 1e-9); assert.ok(Math.abs(20 * Math.log10(playBoost({ volume: 150 })) - 7.5) < 1e-9);
   assert.deepEqual(unmuted({ muted: true, volume: 30 }), { muted: false, volume: 30 });
   assert.deepEqual(unmuted({ muted: true, volume: 0 }), { muted: false, volume: 100 });
 });

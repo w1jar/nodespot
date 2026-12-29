@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { oneListener, type TabChannel } from './listentabs.ts';
-import { backoff, SlowStep, within, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted, hearText, NOVOC_TEXT } from './listen.ts';
+import { Booster, CEILING, backoff, SlowStep, within, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted, hearText, NOVOC_TEXT } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
   const b = new ArrayBuffer(322), v = new DataView(b);
@@ -287,4 +287,24 @@ test('novocPopover: missing, not answering, declined', async () => {
   assert.equal(novocPopover(undefined).text, NOVOC_TEXT);
   for (const kind of ['usb', 'server']) assert.match(novocPopover({ kind }).text, /not answering/);
   assert.match(novocPopover({ kind: '', noVocoder: true }).text, /Listen needs a vocoder/);
+});
+
+test('Booster: quiet audio gets the whole boost, loud audio never passes the ceiling, 1 changes nothing', () => {
+  const rate = 48000, look = Math.round(0.005 * rate), g = 10 ** (15 / 20);
+  const run = (amp: (i: number) => number, boost: number) => {
+    const x = Float32Array.from({ length: rate }, (_, i) => amp(i) * Math.sin(2 * Math.PI * 400 * i / rate)), y = x.slice(), b = new Booster(rate, boost);
+    for (let i = 0; i < y.length; i += 128) b.process(y.subarray(i, i + 128));
+    return { x, y, peak: y.reduce((m, v) => Math.max(m, Math.abs(v)), 0) };
+  };
+  const same = run(() => 0.5, 1), quiet = run(() => 0.1, g);
+  for (let i = look; i < rate; i += 97) { assert.ok(Math.abs(same.y[i] - same.x[i - look]) < 1e-5); assert.ok(Math.abs(quiet.y[i] - g * quiet.x[i - look]) < 1e-4); }
+  const loud = run((i) => (i % 9600 < 2400 ? 0.9 : 0.05), g); // bursts out of quiet
+  assert.ok(loud.peak <= CEILING + 1e-4 && loud.peak > 0.85, String(loud.peak));
+});
+
+test('Booster: a new boost is followed without a step', () => {
+  const b = new Booster(48000), x = new Float32Array(9600).fill(0.1);
+  b.process(x.subarray(0, 4800)); b.boost = 4; b.process(x.subarray(4800));
+  let step = 0; for (let i = 1000; i < x.length; i++) step = Math.max(step, Math.abs(x[i] - x[i - 1]));
+  assert.ok(step < 0.001, String(step)); assert.ok(Math.abs(x[x.length - 1] - 0.4) < 0.01);
 });

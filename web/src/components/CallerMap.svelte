@@ -27,8 +27,9 @@
   import Moon from '@lucide/svelte/icons/moon';
   import Sun from '@lucide/svelte/icons/sun';
   import { theme, themeLabel, toggleTheme } from '../lib/theme.svelte';
-  import AudioHeader from './AudioHeader.svelte';
+  import AudioMeter from './AudioMeter.svelte';
   import AudioPanel from './AudioPanel.svelte';
+  import X from '@lucide/svelte/icons/x';
   import MutedNotice from './MutedNotice.svelte';
   import { audio } from '../lib/audioprefs.svelte';
   import { releaseAfterPointer } from '../lib/focusmode';
@@ -469,7 +470,8 @@
     <MutedNotice plate />
     {#if audioOpen}
       <section id="map-audio-panel" class="audio" aria-label="Audio levels and devices" data-over-map data-testid="map-audio-panel">
-        <AudioHeader onclose={closeAudio} closeTestid="map-audio-close" />
+        <div class="mb-1 flex items-center gap-3"><h2 class="text-base font-semibold">Audio</h2><AudioMeter />
+          <button type="button" class="-my-2 -mr-2 grid size-11 shrink-0 place-items-center rounded text-muted hover:text-fg" aria-label="Close the audio panel" title="Close" data-testid="map-audio-close" onclick={closeAudio}><X size={20} aria-hidden="true" /></button></div>
         <AudioPanel idp="map" />
       </section>
     {/if}

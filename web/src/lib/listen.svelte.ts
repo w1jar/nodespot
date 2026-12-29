@@ -4,10 +4,10 @@
 // itself: the AudioContext is created in the click (autoplay rules), and a
 // page reload starts with Listen off.
 import { api } from './api';
-import { backoff, decay, FRAME, HEDGE_MS, ListenStats, listenURL, MAX_TRIES, meterTarget, parseFrame, Player, RATE, STATS_EVERY_MS, TRY_MS, wanted, within, WORKLET_MS } from './listen';
+import { backoff, Booster, decay, FRAME, HEDGE_MS, ListenStats, listenURL, MAX_TRIES, meterTarget, parseFrame, Player, RATE, STATS_EVERY_MS, TRY_MS, wanted, within, WORKLET_MS } from './listen';
 import listenWorkletUrl from './listenworklet.ts?worker&url';
 import { oneListener, openTabChannel } from './listentabs';
-import { playGain } from './audioprefs';
+import { playBoost, playGain } from './audioprefs';
 import { audio } from './audioprefs.svelte';
 import { app } from './store.svelte';
 import { toast, toastError } from './toast.svelte';
@@ -29,6 +29,7 @@ export const pttArmed = (slot: number): boolean => listen.slot === slot && (auto
 
 let ctx: AudioContext | null = null;
 let player: Player | null = null; // plain http: the player runs here, pulled by the ScriptProcessorNode
+let booster: Booster | null = null; // the volume above 100%, next to it
 let proc: ScriptProcessorNode | null = null;
 let node: AudioWorkletNode | null = null; // secure context: the player runs in the worklet
 let remote = { played: [] as number[], buffered: 0 }; // what the worklet last reported
@@ -95,6 +96,8 @@ export function bindTile(slot: number): void { listen.slot = slot; }
 /** The volume and the mute of the audio panel, on what plays now. */
 export function applyVolume(): void {
   if (ctx && gain) gain.gain.setTargetAtTime(playGain(audio), ctx.currentTime, 0.02); // no click
+  if (booster) booster.boost = playBoost(audio);
+  else node?.port.postMessage({ type: 'boost', boost: playBoost(audio) });
 }
 
 type SinkContext = AudioContext & { setSinkId?: (id: string) => Promise<void>; sinkId?: unknown };
@@ -140,7 +143,7 @@ async function start(slot: number): Promise<void> {
       try {
         await within(c.audioWorklet.addModule(listenWorkletUrl), WORKLET_MS, 'the audio worklet');
         if (my !== gen) return; // stopped or restarted meanwhile: stopListen has closed this context
-        node = new AudioWorkletNode(c, 'listen-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { rate: c.sampleRate } });
+        node = new AudioWorkletNode(c, 'listen-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { rate: c.sampleRate, boost: playBoost(audio) } });
         node.port.onmessage = (e: MessageEvent) => {
           const d = e.data as { played: number[]; buffered: number; counts?: ReturnType<Player['takeCounts']> };
           remote = { played: d.played, buffered: d.buffered };
@@ -157,8 +160,8 @@ async function start(slot: number): Promise<void> {
     if (!worklet) {
       player = new Player(c.sampleRate);
       proc = c.createScriptProcessor(2048, 1, 1);
-      const pl = player;
-      proc.onaudioprocess = (e) => pl.pull(e.outputBuffer.getChannelData(0));
+      const pl = player, bo = booster = new Booster(c.sampleRate, playBoost(audio));
+      proc.onaudioprocess = (e) => { const out = e.outputBuffer.getChannelData(0); pl.pull(out); bo.process(out); };
       proc.connect(gain);
     }
   } catch (e) {
@@ -320,7 +323,7 @@ export function stopListen(): void {
   proc = null;
   gain?.disconnect();
   gain = null;
-  player = null;
+  player = booster = null;
   if (node) { node.port.onmessage = null; node.port.close(); node.disconnect(); }
   node = null;
   remoteCounts = null;

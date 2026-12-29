@@ -16,9 +16,13 @@
   import ModeChips from './ModeChips.svelte';
   import SlotCards from './SlotCards.svelte';
   import StatusBar from './StatusBar.svelte';
-  import AudioHeader from './AudioHeader.svelte';
+  import AudioMeter from './AudioMeter.svelte';
   import AudioPanel from './AudioPanel.svelte';
   import { releaseAfterPointer } from '../lib/focusmode';
+  import { silent } from '../lib/audioprefs';
+  import { audio } from '../lib/audioprefs.svelte';
+  import AudioLines from '@lucide/svelte/icons/audio-lines';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Notice from './Notice.svelte';
   import Pin from '@lucide/svelte/icons/pin';
   import VocoderBanner from './VocoderBanner.svelte';
@@ -88,8 +92,13 @@
     slotUi.busy = 'vocrelease';
     try { await readNode(api.releaseVocoder); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
-  // The audio panel, opened by the button in the status bar, right under it. It starts closed, so the radio is on top.
-  let audioOpen = $state(false);
+  // The Audio pane: open or closed is remembered in this browser; its controls (and the mic) are there only while it is open.
+  // A <details>, not a button with aria-expanded: that would stop Esc from ending Listen (ListenKeeper).
+  const AUDIO_PANE_KEY = 'nodespot-audio-pane';
+  const loadAudioOpen = (): boolean => { try { return localStorage.getItem(AUDIO_PANE_KEY) === '1'; } catch { return false; } };
+  let audioOpen = $state(loadAudioOpen());
+  function paneToggled(open: boolean) { audioOpen = open; try { localStorage.setItem(AUDIO_PANE_KEY, open ? '1' : '0'); } catch { /* storage may be blocked */ } }
+  const audioState = $derived(silent(audio) ? 'Muted' : `Volume ${audio.volume}%`);
   const ACT = 'inline-flex min-h-11 items-center px-2 font-semibold underline-offset-2 hover:underline';
 </script>
 
@@ -97,13 +106,17 @@
   {#if !node}
     <p class="py-10 text-center text-sm text-muted" role="status">Loading node status…</p>
   {:else}
-    <StatusBar {audioOpen} onaudio={(e) => { audioOpen = !audioOpen; releaseAfterPointer(e); }} />
-    {#if audioOpen}
-      <section id="dash-audio-panel" class="card p-3" aria-label="Audio levels and devices" data-testid="audio-pane">
-        <AudioHeader onclose={() => (audioOpen = false)} closeTestid="audio-close" />
-        <AudioPanel idp="dash" />
-      </section>
-    {/if}
+    <StatusBar />
+    <details class="group card" data-testid="audio-pane" open={audioOpen} ontoggle={(e) => paneToggled(e.currentTarget.open)}>
+      <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm [&::-webkit-details-marker]:hidden" data-testid="audio-summary" onclick={releaseAfterPointer}>
+        <AudioLines size={16} class="shrink-0 text-muted" aria-hidden="true" />
+        <span class="font-semibold">Audio</span>
+        <AudioMeter />
+        <span class="shrink-0 text-xs tabular-nums {silent(audio) ? 'text-warn' : 'text-muted'}" data-testid="audio-state"><span class="max-sm:hidden">{audio.manual ? 'Manual level' : 'Auto level'} ·{' '}</span>{audioState}</span>
+        <ChevronDown size={16} class="shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      {#if audioOpen}<div class="border-t border-line p-3"><AudioPanel idp="dash" /></div>{/if}
+    </details>
     {#if tuneRunning || tuneBanner || shownAlerts.length || pinned}
       <div class="space-y-1.5" data-testid="alerts">
         {#each shownAlerts as a (a.key)}

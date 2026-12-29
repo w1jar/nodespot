@@ -189,6 +189,47 @@ export class Player {
 
 export const PLAYED_KEEP = 15;
 
+/** The volume above 100%: a gain and a limiter behind the Player. It looks LOOK_S ahead, so the gain is already down when a peak comes out: nothing goes over CEILING, and what stays under it is only made louder. */
+export const CEILING = 0.95, LOOK_S = 0.005, RELEASE_S = 0.08;
+export class Booster {
+  /** The gain asked for (1: none). A change is followed smoothly. */
+  boost: number;
+  private cur: number;
+  private delay: Float32Array; // the boosted samples, not limited yet
+  private gains: Float32Array; // the limiter's gain for each of them; their mean is the gain used
+  private at = 0;
+  private sum: number;
+  private env = 1;
+  private hold = 0;
+  private follow: number;
+  private release: number;
+  constructor(rate: number, boost = 1) {
+    this.boost = this.cur = boost;
+    const n = Math.max(1, Math.round(LOOK_S * rate));
+    this.delay = new Float32Array(n);
+    this.gains = new Float32Array(n).fill(1);
+    this.sum = n;
+    this.follow = 1 - Math.exp(-1 / (0.02 * rate));
+    this.release = 1 - Math.exp(-1 / (RELEASE_S * rate));
+  }
+  process(x: Float32Array): void {
+    const n = this.delay.length;
+    for (let i = 0; i < x.length; i++) {
+      this.cur += (this.boost - this.cur) * this.follow;
+      const v = x[i] * this.cur, peak = Math.abs(v), need = peak > CEILING ? CEILING / peak : 1;
+      if (need <= this.env) { this.env = need; this.hold = n; }
+      else if (this.hold > 0) this.hold--;
+      else this.env = Math.min(need, this.env + (1 - this.env) * this.release);
+      const out = this.delay[this.at];
+      this.sum += this.env - this.gains[this.at];
+      this.gains[this.at] = this.env;
+      this.delay[this.at] = v;
+      if (++this.at === n) { this.at = 0; this.sum = 0; for (const g of this.gains) this.sum += g; } // no drift
+      x[i] = Math.max(-1, Math.min(1, out * this.sum / n));
+    }
+  }
+}
+
 /** Level of a frame for the meter, 0..1: its RMS in dBFS, -50 dB and below 0, -10 dB and above 1, so speech fills the meter. */
 export function level(pcm: Float32Array): number {
   let s = 0;
