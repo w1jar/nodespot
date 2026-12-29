@@ -9,6 +9,7 @@ Release notes are taken from the section of the tag being released
 - Encrypted backups have their own password; it does not have to be your node password
 - Backup and restore no longer ask for your node password
 - Caller names from hamdb.org show up sooner when many new callers talk
+- The full menu shows in narrower windows, from 1024 pixels wide
 
 ## [1.9.1] - 2026-12-28
 
