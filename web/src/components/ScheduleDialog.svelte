@@ -45,7 +45,7 @@
       name: f.name.trim(), enabled: f.enabled, mode: f.mode, target: f.target.trim(), action: f.action,
       days: repeat === 'weekly' ? [...f.days].sort((a, b) => a - b) : [], date: repeat === 'once' ? f.date : '',
       start: f.start, end: c ? f.end : '',
-      ...(hatSplit ? { slot: f.mode === 'beacon' ? 2 : splitSlot(f.slot) } : slotted && (f.slot === 1 || f.slot === 2) ? { slot: f.slot } : {}),
+      ...(hatSplit ? { slot: splitSlot(f.slot) } : slotted && (f.slot === 1 || f.slot === 2) ? { slot: f.slot } : {}),
     };
   }
   /** Overlap check against the saved schedules (the server checks again and answers 409). */
@@ -82,7 +82,7 @@
         <select id="saction" class="input" bind:value={f.action}><option value="connect">Connect</option><option value="disconnect">Disconnect</option></select></div>
       {#if hatSplit}
         <div><label class="label" for="sslot">{slotFieldLabel(true)}</label>
-          <select id="sslot" class="input" value={String(f.mode === 'beacon' ? 2 : splitSlot(f.slot))} onchange={(e) => (f.slot = e.currentTarget.value === '1' ? 1 : 2)}>{#if f.mode !== 'beacon'}<option value="1">TS1</option>{/if}<option value="2">TS2</option></select></div>
+          <select id="sslot" class="input" value={String(splitSlot(f.slot))} onchange={(e) => (f.slot = e.currentTarget.value === '1' ? 1 : 2)}><option value="1">TS1</option><option value="2">TS2</option></select></div>
       {:else if slotted}
         <div><label class="label" for="sslot">Timeslot <span class="font-normal">(optional)</span></label>
           <select id="sslot" class="input" value={f.slot === 1 || f.slot === 2 ? String(f.slot) : ''} onchange={(e) => (f.slot = e.currentTarget.value === '1' ? 1 : e.currentTarget.value === '2' ? 2 : undefined)}><option value="">None (last used)</option><option value="1">TS1</option><option value="2">TS2</option></select></div>

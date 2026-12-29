@@ -238,7 +238,12 @@ test('duplex tiles: two only while the running mode has timeslots', () => {
   assert.equal(duplexSlotTiles({ split: true }, modes, 'bm'), false); // Split has its own tiles
 });
 
-test('slotChoice: Beacon is timeslot 2 only, so it never asks and never goes to TS1', () => {
-  assert.deepEqual(slotChoice(st('bm', 'ysf'), 'beacon'), { kind: 'slot', slot: 2 });
-  assert.deepEqual(slotChoice(st('', ''), 'beacon'), { kind: 'slot', slot: 2 });
+test('slotChoice: every mode asks when it is not running, Beacon too', () => {
+  for (const m of ['bm', 'tgif', 'beacon', 'dmr', 'ysf', 'nxdn', 'p25', 'm17', 'dstar', 'asl', 'echolink', 'echotest']) {
+    for (const now of [st(), st('other'), st('', 'other'), st('other', 'another')]) {
+      const c = slotChoice(now, m);
+      assert.equal(c.kind === 'ask' && c.options.map((o) => o.slot).join(), '1,2', m);
+    }
+    assert.deepEqual(slotChoice(st(m), m), { kind: 'slot', slot: 1 });
+  }
 });

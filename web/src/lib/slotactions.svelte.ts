@@ -95,6 +95,7 @@ export async function chipSwitch(mode: string) {
     const calls = app.nowcalling?.calls ?? (app.nowcalling?.current ? [app.nowcalling.current] : []);
     const ch = slotChoice(node, mode, calls);
     if (ch.kind === 'ask') { slotUi.pickFav = null; slotUi.pickMode = mode; slotUi.pickOptions = ch.options; slotUi.pickOpen = true; }
+    else await chipOnSlot(mode, ch.slot);
     return;
   }
   if (a.kind !== 'switch') return;
