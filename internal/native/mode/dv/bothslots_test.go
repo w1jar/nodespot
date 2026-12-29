@@ -37,6 +37,7 @@ func TestRFBothSlots(t *testing.T) {
 		}
 		sink.Login(ctl.LoginOK, "")
 		recvT(t, n.tunes, "tune")
+		waitFor(t, "the target to be linked", func() bool { return m.TuneReady(1) }) // see startFrames
 		m.SetFrames(true)
 		if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 1997, Slot: 1}); err != nil {
 			t.Fatal(err)
