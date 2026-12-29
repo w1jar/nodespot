@@ -206,6 +206,36 @@ func TestBeaconIgnoresSlotOptions(t *testing.T) {
 	}
 }
 
+// A radio call on TS1 (Beacon on TS1 in Split) goes to the server on TS2, on the room's number.
+func TestBeaconSendsTS1CallOnTS2(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeBeacon, m, testPW, nil)
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if err := n.Tune(context.Background(), ctl.Target{TG: 38306}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "key-up", func() bool {
+		ds := keyUpTo(m, 0, 38306)
+		return len(ds) > 0 && ds[len(ds)-1].DType == dtTerminator
+	})
+	base := len(dmrdTo(m, 0))
+	if err := n.StartTX(network.CallHeader{Call: 1, SrcID: 1234567, TG: 9, Slot: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.EndTX(1); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "call", func() bool {
+		ds := dmrdTo(m, 0)[base:]
+		return len(ds) > 0 && ds[len(ds)-1].DType == dtTerminator
+	})
+	for _, d := range dmrdTo(m, 0)[base:] {
+		if d.Slot != 2 || d.Dst != 38306 {
+			t.Errorf("frame on TS%d to %d, want TS2 to 38306", d.Slot, d.Dst)
+		}
+	}
+}
+
 // logBuf is a goroutine-safe buffer for a captured logger.
 type logBuf struct {
 	mu sync.Mutex

@@ -886,7 +886,6 @@ export function mockApi(): Plugin {
           const mode = String(body.mode ?? '');
           if (mode && !defOf(mode)) return err(res, 400, 'unknown mode', 'bad_request');
           if (mode && !isConfigured(defOf(mode)!)) return err(res, 409, `${defOf(mode)!.title} is not set up yet`, 'not_configured');
-          if (split && mode === 'beacon' && +body.slot === 1) return err(res, 400, 'Beacon runs on timeslot 2 only', 'beacon_slot');
           sched.manual(`manual select ${mode || 'idle'} by ${user.username}`);
           if (split && (+body.slot === 1 || +body.slot === 2)) {
             const n = +body.slot, other = sp[n === 1 ? 2 : 1].mode;

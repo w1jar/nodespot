@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.13] - 2026-12-29
+
+### Fixed
+
+- Split: Beacon can be started from the Dashboard's mode row, and runs on TS1 or TS2 like every other mode
+
 ## [1.8.12] - 2026-12-27
 
 ### Added
