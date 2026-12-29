@@ -30,7 +30,7 @@ func TestDefault(t *testing.T) {
 func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	s := Settings{Idle: 3, Encoders: []Encoder{
-		{Name: "A", Type: Stick, Port: 2460, Device: ports[0], Baud: 230400, More: []int{2461, 2462}},
+		{Name: "A", Type: Stick, Port: 2460, Device: ports[0], Baud: 230400, More: []int{2461, 2462}, OwnName: true},
 		{Name: "B", Type: Software, Port: 2470},
 	}}
 	if err := s.Save(path); err != nil {

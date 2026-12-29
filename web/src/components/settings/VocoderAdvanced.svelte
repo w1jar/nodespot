@@ -2,7 +2,7 @@
   // The vocoders of this computer one by one (its AMBE server's list): UDP ports, a stick's speed, and more of them for other nodes. Closed by default.
   import Trash from '@lucide/svelte/icons/trash-2';
   import Plus from '@lucide/svelte/icons/plus';
-  import { addSoftware, addStick, AMBE_BAUDS, fitPorts, MAX_ENCODERS, otherDevices, portsOf, portText, statusOf, statusText, stickOptions, type EncoderRow } from '../../lib/ambe';
+  import { addSoftware, addStick, AMBE_BAUDS, fitPorts, isF, MAX_ENCODERS, otherDevices, portsOf, portText, statusOf, statusText, stickOptions, type EncoderRow } from '../../lib/ambe';
   import type { AmbeDevice, AmbeEncoderStatus } from '../../lib/types';
 
   let { rows, idle = $bindable(), devices, uses, status, onrows, onremove }: {
@@ -28,7 +28,7 @@
     {@const ports = portsOf(r)}
     <div class="flex flex-wrap items-end gap-2 rounded-md border border-line p-3" role="group" aria-label={label(r)} data-testid="ambe-encoder">
       <div class="min-w-40 flex-1 self-center text-sm">
-        <p class="font-medium">{label(r)}</p>
+        <p class="break-words font-medium">{label(r)}</p>
         {#each statusOf(r, status) as s (s.channel)}
           {@const t = statusText(s)}
           <p class="break-words text-xs {TONE[t.tone]}" data-testid="ambe-status">{s.channels > 1 ? `Channel ${s.channel}: ` : ''}{t.text}</p>
@@ -39,7 +39,7 @@
         <div>
           <label class="label" for="amb-baud-{r.key}">Speed (baud)</label>
           <select id="amb-baud-{r.key}" class="input" value={r.baud ?? 0} onchange={(e) => change(r, { baud: Number(e.currentTarget.value) })}>
-            <option value={0}>Automatic</option>
+            <option value={0}>Automatic ({AMBE_BAUDS[0]} first)</option>
             {#each AMBE_BAUDS as b (b)}<option value={b}>{b}</option>{/each}
           </select>
         </div>
@@ -49,6 +49,9 @@
         <input id="amb-port-{r.key}" class="input font-mono" type="number" min="1024" max="65535" value={r.port} onchange={(e) => change(r, { port: Number(e.currentTarget.value) })} />
       </div>
       <button type="button" class="btn btn-icon" aria-label="Remove {label(r)}" title="Remove {label(r)}" onclick={() => onremove(r)}><Trash size={15} /></button>
+      {#if isF(r, status)}
+        <label class="set-switch w-full"><input type="checkbox" checked={!r.ownName} onchange={(e) => change(r, { ownName: !e.currentTarget.checked })} data-testid="ambe-as-r" /><span>Report as AMBE3000R<span class="block text-xs text-muted">This stick has an AMBE3000F chip. Some programs, such as older Analog_Bridge versions, only accept an AMBE3000R. On by default.</span></span></label>
+      {/if}
     </div>
   {/each}
   <div class="flex flex-wrap gap-2">

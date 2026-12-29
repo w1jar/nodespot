@@ -76,7 +76,7 @@ function ambeStatus(mmdvm: boolean): AmbeStatus {
     const problem = software && !installed ? 'the software vocoder is not installed' : !software && !devices.some((d) => d.path === e.device && d.stick) && e.device !== 'auto' ? 'no AMBE stick answers on this port' : '';
     return Array.from({ length: channels }, (_, i) => {
       const port = ports[i]!, inUse = !problem && !ambeMachine.only && i === 0 && port === 2460;
-      return { name: e.name, channel: i + 1, channels, port, software, ready: !problem, problem, device: e.device ?? '', chip: problem ? '' : 'AMBE3000R',
+      return { name: e.name, channel: i + 1, channels, port, software, ready: !problem, problem, device: e.device ?? '', chip: problem ? '' : e.device === STICK1 ? 'AMBE3000F V121.E100.XXXX.C110.G514.R014.A0030608.C0020208' : 'AMBE3000R',
         client: inUse ? '127.0.0.1:40123' : '', since: inUse ? 60000 : 0, quiet: inUse ? 500 : 0, inUse, rate: 'DMR', refused: false, encoded: 0, decoded: 0 };
     });
   });

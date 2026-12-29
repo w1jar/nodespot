@@ -219,6 +219,8 @@ export interface AmbeEncoder {
   name: string; type: 'software' | 'stick'; port: number;
   /** Sticks: the serial port (or "auto"), the speed (0 or absent: found out), and a port per channel. */
   device?: string; baud?: number; more?: number[];
+  /** Clients see the real name of an AMBE3000F; without it they are told AMBE3000R. */
+  ownName?: boolean;
 }
 export interface AmbeSettings { /** Seconds. */ idle: number; encoders: AmbeEncoder[] }
 export interface AmbeEncoderStatus {

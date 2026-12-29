@@ -20,6 +20,10 @@ var (
 	encode = dv3k.New(dv3k.Speech, append([]byte{0, 160}, make([]byte, 320)...)...)
 )
 
+// setUps is how often an AMBE-3000 is reset when its port is opened: plainly,
+// then into packet mode.
+const setUps = 2
+
 // stick is an emulated chip that can be unplugged.
 type stick struct {
 	chip emu.Chip
@@ -44,12 +48,17 @@ func start1(t *testing.T, idle time.Duration) *rig { return startN(t, idle, 1) }
 
 func startN(t *testing.T, idle time.Duration, n int) *rig {
 	t.Helper()
-	t.Parallel()
-	r := &rig{t: t, addr: &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: freePort(t)}}
-	for range n {
-		r.sticks = append(r.sticks, &stick{})
+	sticks := make([]*stick, n)
+	for i := range sticks {
+		sticks[i] = &stick{}
 	}
-	r.stick = r.sticks[0]
+	return startSticks(t, idle, sticks...)
+}
+
+func startSticks(t *testing.T, idle time.Duration, sticks ...*stick) *rig {
+	t.Helper()
+	t.Parallel()
+	r := &rig{t: t, addr: &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: freePort(t)}, sticks: sticks, stick: sticks[0]}
 	r.s = &Server{Retry: 20 * time.Millisecond, Log: log.New(io.Discard, "", 0)}
 	r.s.Apply(r.specs(), idle)
 	t.Cleanup(func() {
@@ -61,7 +70,7 @@ func startN(t *testing.T, idle time.Duration, n int) *rig {
 			t.Error("the server does not end")
 		}
 	})
-	r.untilReady(n)
+	r.untilReady(len(sticks))
 	return r
 }
 
@@ -200,7 +209,7 @@ func TestPassesPackets(t *testing.T) {
 	if len(a) != 326 || a[3] != dv3k.Speech {
 		t.Fatalf("decode: % x", a)
 	}
-	if r.chip.Resets() != 1 {
+	if r.chip.Resets() != setUps {
 		t.Errorf("%d resets: the first client found a chip just set up", r.chip.Resets())
 	}
 }
@@ -245,7 +254,7 @@ func TestOneClientAtATime(t *testing.T) {
 	if rate, ok := b.coded(); !ok || rate != 0 {
 		t.Fatalf("after the idle time: %x %v", rate, ok)
 	}
-	if r.chip.Resets() != 2 {
+	if r.chip.Resets() != setUps+1 {
 		t.Errorf("%d resets", r.chip.Resets())
 	}
 	if _, ok := a.coded(); ok {
@@ -280,7 +289,7 @@ func TestRestartedClientTakesOver(t *testing.T) {
 	if id, _, ok := dv3k.ControlField(a); !ok || id != dv3k.FieldReady {
 		t.Fatalf("reset: % x", a)
 	}
-	if r.chip.Resets() != 2 { // its own, not one more by the server
+	if r.chip.Resets() != setUps+1 { // its own, not one more by the server
 		t.Errorf("%d resets", r.chip.Resets())
 	}
 }
@@ -312,7 +321,7 @@ func TestChipStopsAnswering(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	r.chip.Mute(false)
-	r.until("the port is opened again", func() bool { return r.opened() >= 2 && r.chip.Resets() >= 2 })
+	r.until("the port is opened again", func() bool { return r.opened() >= 2 && r.chip.Resets() >= 2*setUps })
 	time.Sleep(50 * time.Millisecond)
 	c.setRate()
 }
@@ -361,7 +370,7 @@ func TestPoolMovesAClient(t *testing.T) {
 	if a := c.ask(reset()); len(a) == 0 {
 		t.Fatal("not moved with a reset")
 	}
-	if r.sticks[1].chip.Resets() != 2 {
+	if r.sticks[1].chip.Resets() != setUps+1 {
 		t.Error("the other chip was not used")
 	}
 }

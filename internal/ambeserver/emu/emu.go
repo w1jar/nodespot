@@ -21,6 +21,13 @@ const (
 type Chip struct {
 	// Three makes it a chip with three channels.
 	Three bool
+	// Name is what the chip calls itself, if not Product or Product3.
+	Name string
+	// Codec makes its pins say codec mode: it answers no voice until a reset
+	// puts it in packet mode.
+	Codec bool
+	// NoSoftReset makes it not answer a reset that comes with a configuration.
+	NoSoftReset bool
 
 	mu     sync.Mutex
 	resets int
@@ -28,6 +35,7 @@ type Chip struct {
 	inits  [3]int  // how often each channel was told to forget its voice
 	parity bool
 	mute   bool
+	packet bool // a reset has set packet mode
 }
 
 // Inits is how often a channel was told to forget the voice so far.
@@ -69,6 +77,9 @@ func (c *Chip) answer(p []byte) []byte {
 		return nil
 	}
 	typ, channel := p[3], 0
+	if typ != dv3k.Control && c.Codec && !c.packet {
+		return nil
+	}
 	var out []byte
 	if id := fields[0].ID; id == dv3k.FieldChannel0 || c.Three && id > dv3k.FieldChannel0 && id < dv3k.FieldChannel0+3 {
 		channel = int(id - dv3k.FieldChannel0)
@@ -82,6 +93,10 @@ func (c *Chip) answer(p []byte) []byte {
 		for _, f := range fields {
 			switch f.ID {
 			case dv3k.FieldReset, dv3k.FieldSoftReset:
+				if f.ID == dv3k.FieldSoftReset && c.NoSoftReset {
+					return nil
+				}
+				c.packet = f.ID == dv3k.FieldSoftReset && f.Data[3]&7 == 7 && f.Data[0]&7 == 5
 				c.resets++
 				c.rates, c.parity = [3]byte{}, true
 				out = append(out, dv3k.FieldReady)
@@ -90,6 +105,9 @@ func (c *Chip) answer(p []byte) []byte {
 				name := Product
 				if c.Three {
 					name = Product3
+				}
+				if c.Name != "" {
+					name = c.Name
 				}
 				out = append(append(out, f.ID), name+"\x00"...)
 				continue
