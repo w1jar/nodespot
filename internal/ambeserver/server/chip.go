@@ -30,6 +30,36 @@ type chip struct {
 	port    io.ReadWriteCloser
 	packets chan []byte
 	failed  chan error // gets the reader's error
+	soft    bool       // resets are packetMode
+}
+
+// packetMode resets an AMBE-3000 as an AMBE server needs it, whatever its
+// pins say: speech and coded voice in packets on the UART, not a codec for
+// the speech, and no DTX. Some boards start in codec mode. These are the first
+// four bits of the configuration; the rest stays with the pins.
+var packetMode = []byte{dv3k.FieldSoftReset, 0x05, 0, 0, 0x0F, 0, 0}
+
+// softResets is the packets of a client with packetMode in place of its plain
+// resets, which would leave the mode to the pins again. The chip's answer is
+// the same.
+func softResets(data []byte) []byte {
+	var out []byte
+	for _, p := range dv3k.Split(data) {
+		id, _, _ := dv3k.ControlField(p)
+		fields, ok := dv3k.Parse(p)
+		if id != dv3k.FieldReset || p[3] != dv3k.Control || !ok {
+			out = append(out, p...)
+			continue
+		}
+		rest := join(fields[1:])
+		body := append(slices.Clone(packetMode), rest...)
+		if len(p) > 4+1+len(rest) { // it has a parity field
+			out = append(out, dv3k.NewParity(dv3k.Control, body...)...)
+		} else {
+			out = append(out, dv3k.New(dv3k.Control, body...)...)
+		}
+	}
+	return out
 }
 
 func (c *chip) write(p []byte) error {
@@ -75,7 +105,11 @@ func (c *chip) read(done <-chan struct{}) {
 // setup resets the chip and turns its parity fields off. That is how clients
 // written for an AMBEserver expect to find it.
 func (c *chip) setup(ctx context.Context) error {
-	if _, err := c.ask(ctx, dv3k.New(dv3k.Control, dv3k.FieldReset), resetWait, dv3k.FieldReady); err != nil {
+	reset := []byte{dv3k.FieldReset}
+	if c.soft {
+		reset = packetMode
+	}
+	if _, err := c.ask(ctx, dv3k.New(dv3k.Control, reset...), resetWait, dv3k.FieldReady); err != nil {
 		return fmt.Errorf("reset the chip: %w", err)
 	}
 	// After a reset the chip wants parity until it is told otherwise.
@@ -83,6 +117,21 @@ func (c *chip) setup(ctx context.Context) error {
 		return fmt.Errorf("turn the chip's parity off: %w", err)
 	}
 	return nil
+}
+
+// setPacketMode sets the chip up again, in packet mode. A chip that does not
+// take that gets the plain reset, as before; why says so then.
+func (c *chip) setPacketMode(ctx context.Context) (why, err error) {
+	c.soft = true
+	if why = c.setup(ctx); why == nil || ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	c.soft = false
+	// It may still wait for the end of the packet.
+	if err := c.write(make([]byte, syncZeros)); err != nil {
+		return why, err
+	}
+	return why, c.setup(ctx)
 }
 
 // about asks the chip about itself, by the IDs of the fields for that.

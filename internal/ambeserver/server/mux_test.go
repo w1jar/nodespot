@@ -27,6 +27,9 @@ func start3(t *testing.T, split bool) *rig {
 
 func TestThreeChannels(t *testing.T) {
 	r := start3(t, false)
+	if n := r.chip.Resets(); n != 1 {
+		t.Errorf("%d resets: the configuration of an AMBE-3000 is not for this chip", n)
+	}
 	clients := []*client{r.client(), r.client(), r.client()}
 	for n, c := range clients {
 		c.setRate()
