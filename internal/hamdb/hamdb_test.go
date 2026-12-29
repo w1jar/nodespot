@@ -2,6 +2,7 @@ package hamdb
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -269,30 +270,29 @@ func TestMinimumInterval(t *testing.T) {
 	if w := r.step(); w != MinInterval {
 		t.Fatalf("wait %v", w)
 	}
-	r.clk.Add(4 * time.Second)
-	if w := r.step(); w != MinInterval-4*time.Second || r.f.count() != 1 {
+	r.clk.Add(MinInterval * 4 / 10)
+	if w := r.step(); w != MinInterval*6/10 || r.f.count() != 1 {
 		t.Fatalf("wait %v hits %d", w, r.f.count())
 	}
-	r.clk.Add(6 * time.Second)
+	r.clk.Add(MinInterval * 6 / 10)
 	if r.step() != 0 || r.f.count() != 2 {
-		t.Fatal("second not made after 10 s")
+		t.Fatal("second not made after the interval")
 	}
 }
 
 func TestDailyCap(t *testing.T) {
 	r := newRig(t, true)
-	for i := 0; i < DailyMax; i++ {
-		r.m.Lookup(fmt.Sprintf("N%dAB%d", i%10, i/10))
-		if r.step() != 0 {
-			t.Fatalf("request %d not made", i)
-		}
-		r.clk.Add(MinInterval)
+	for range DailyMax - 1 { // all but one of the day's requests are made
+		r.m.reqs = append(r.m.reqs, r.clk.Now())
 	}
-	if r.f.count() != DailyMax {
-		t.Fatalf("hits %d", r.f.count())
+	r.clk.Add(MinInterval)
+	r.m.Lookup("N4ZZZ")
+	if r.step() != 0 || r.f.count() != 1 {
+		t.Fatal("the last request of the day was not made")
 	}
+	r.clk.Add(MinInterval)
 	r.m.Lookup("N5ZZZ")
-	if r.step() >= 0 || r.f.count() != DailyMax || len(r.m.queue) != 0 {
+	if r.step() >= 0 || r.f.count() != 1 || len(r.m.queue) != 0 {
 		t.Fatal("the cap was passed")
 	}
 	if s := r.m.Status(); s.Today != DailyMax || s.DailyMax != DailyMax {
@@ -309,7 +309,7 @@ func TestDailyCap(t *testing.T) {
 func TestQueueDropsExtras(t *testing.T) {
 	r := newRig(t, true)
 	for i := 0; i < QueueMax+10; i++ {
-		r.m.Lookup(fmt.Sprintf("N%dXY", i) + string(rune('A'+i)))
+		r.m.Lookup(fmt.Sprintf("N%dX%c%c", i%10, 'A'+i/26, 'A'+i%26))
 	}
 	if len(r.m.queue) != QueueMax {
 		t.Fatalf("queue %d", len(r.m.queue))
@@ -588,5 +588,39 @@ func TestLookupLiveTimeout(t *testing.T) {
 	}
 	if _, _, cached := m.Peek("N0CALL"); cached {
 		t.Fatal("cached a timeout")
+	}
+}
+
+// While lookups wait, the file is written every SaveEvery and not after each
+// answer; the last one writes it at once.
+func TestSavesInBatches(t *testing.T) {
+	r := newRig(t, true)
+	const calls = 25
+	for i := range calls {
+		r.m.Lookup(fmt.Sprintf("N%dA%c", i%10, 'A'+i))
+	}
+	stored := func() int {
+		b, err := os.ReadFile(filepath.Join(r.dir, FileName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var f fileData
+		if err := json.Unmarshal(b, &f); err != nil {
+			t.Fatal(err)
+		}
+		return len(f.Entries)
+	}
+	writes, last := 0, 0
+	for i := range calls {
+		if r.step() != 0 {
+			t.Fatalf("request %d not made", i)
+		}
+		if n := stored(); n != last {
+			writes, last = writes+1, n
+		}
+		r.clk.Add(MinInterval)
+	}
+	if writes != 4 || last != calls {
+		t.Fatalf("%d writes, %d answers stored, want 4 and %d", writes, last, calls)
 	}
 }
