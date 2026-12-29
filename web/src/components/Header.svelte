@@ -29,7 +29,7 @@
   const updWarn = $derived(app.updates.security > 0 || app.updates.reboot);
   const updTitle = $derived([app.updates.nodespot || app.system?.updateAvailable ? 'nodespot update' : '', app.updates.os ? `${app.updates.os} system package${app.updates.os === 1 ? '' : 's'}${app.updates.security ? ` (${app.updates.security} security)` : ''}` : '', app.updates.reboot ? 'reboot required' : ''].filter(Boolean).join(', '));
   let menu = $state(false);
-  // Phone menu: the tab row only fits from the xl breakpoint (80rem) up, so below it the tabs live in a panel.
+  // Phone menu: the tab row only fits from the lg breakpoint (64rem) up, so below it the tabs live in a panel.
   let open = $state(false);
   let menuBtn: HTMLButtonElement | undefined = $state();
   const showDot = $derived(updCount > 0 || app.updates.reboot);
@@ -40,7 +40,7 @@
   const isHere = (path: string) => (path === '/settings' ? inSettings : router.path === path);
   $effect(() => { void router.path; open = false; });
   $effect(() => {
-    const mq = matchMedia('(min-width: 80rem)');
+    const mq = matchMedia('(min-width: 64rem)');
     const f = () => { if (mq.matches) open = false; };
     mq.addEventListener('change', f);
     return () => mq.removeEventListener('change', f);
@@ -66,45 +66,45 @@
 <svelte:window onclick={(e) => { if (menu && clickOutside(e, (t) => !(t as HTMLElement).closest?.('[data-usermenu]'))) menu = false; }} onkeydown={onKey} />
 
 {#if open}
-  <div class="fixed inset-0 z-20 cursor-pointer bg-black/50 xl:hidden" aria-hidden="true" onclick={() => (open = false)} transition:fade={{ duration: dur() }}></div>
+  <div class="fixed inset-0 z-20 cursor-pointer bg-black/50 lg:hidden" aria-hidden="true" onclick={() => (open = false)} transition:fade={{ duration: dur() }}></div>
 {/if}
 
 <header class="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
   <div class="relative">
-  <div class="mx-auto flex max-w-[1100px] items-center gap-2 px-3 py-1 sm:px-4 xl:gap-3">
+  <div class="mx-auto flex max-w-[1100px] items-center gap-2 px-3 py-1 sm:px-4 lg:gap-3">
     <!-- The name and the page name sit on one baseline (items-baseline), whatever the font's metrics; the logo is centred on the name. -->
-    <div class="flex min-w-0 flex-1 items-baseline gap-2 xl:flex-none">
+    <div class="flex min-w-0 flex-1 items-baseline gap-2 lg:flex-none">
       <a href="#/" class="flex shrink-0 items-baseline gap-1.5 font-bold tracking-tight"><Logo size={20} class="self-center text-accent" /><span class="text-base">nodespot</span></a>
-      <span class="min-w-0 flex-1 truncate text-sm font-medium text-muted xl:hidden" data-pagename>{pageName}</span>
+      <span class="min-w-0 flex-1 truncate text-sm font-medium text-muted lg:hidden" data-pagename>{pageName}</span>
     </div>
-    <nav class="-my-1 hidden items-stretch gap-0.5 self-stretch xl:flex" aria-label="Main">
+    <nav class="-my-1 hidden items-stretch gap-0.5 self-stretch lg:flex" aria-label="Main">
       {#each nav as [path, label]}
         {@const here = isHere(path)}
         <a href={'#' + path} {...tab(path)} aria-current={here ? 'page' : undefined}
           class="relative flex items-center px-2.5 text-sm font-semibold {here ? 'text-accent' : 'text-muted hover:text-fg'}">{label}{#if here}<span class="absolute inset-x-1 bottom-1 h-0.5 rounded-full bg-accent" aria-hidden="true"></span>{/if}</a>
       {/each}
     </nav>
-    <div class="flex items-center gap-1.5 xl:ml-auto">
+    <div class="flex items-center gap-1.5 lg:ml-auto">
       {#if (updCount > 0 || app.updates.reboot) && !app.updating}
-        <a href="#/settings/system/updates" class="badge hidden xl:inline-flex {updWarn ? 'text-warn' : 'text-accent'}" title={updTitle}>{app.updates.reboot && updCount === 0 ? 'Reboot needed' : `${updCount} update${updCount === 1 ? '' : 's'}`}</a>
+        <a href="#/settings/system/updates" class="badge hidden lg:inline-flex {updWarn ? 'text-warn' : 'text-accent'}" title={updTitle}>{app.updates.reboot && updCount === 0 ? 'Reboot needed' : `${updCount} update${updCount === 1 ? '' : 's'}`}</a>
       {/if}
       <span class="badge {app.conn === 'live' ? 'text-ok' : 'text-warn'}" role="status" aria-label="Connection: {connLabel}">
         {#if app.conn === 'live'}<Wifi size={13} />{:else}<WifiOff size={13} />{/if}{connLabel}
       </span>
       {#if !ambeOnly}
-      <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.on ? 'btn-primary' : ''}" onclick={(e) => { setAuto(!auto.on); releaseAfterPointer(e); }} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
+      <button class="btn btn-sm btn-icon hidden lg:inline-flex {auto.on ? 'btn-primary' : ''}" onclick={(e) => { setAuto(!auto.on); releaseAfterPointer(e); }} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
         <Headphones size={16} />
       </button>
       {/if}
       {#if armShown}
-        <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt && !armOff ? 'btn-bad' : ''}" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Enable PTT" title={armLabel} data-testid="header-arm">
+        <button class="btn btn-sm btn-icon hidden lg:inline-flex {auto.ptt && !armOff ? 'btn-bad' : ''}" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Enable PTT" title={armLabel} data-testid="header-arm">
           <Mic size={16} />
         </button>
       {/if}
-      <button class="btn btn-sm btn-icon hidden xl:inline-flex" onclick={toggleTheme} aria-label={themeLabel()} title={themeLabel()}>
+      <button class="btn btn-sm btn-icon hidden lg:inline-flex" onclick={toggleTheme} aria-label={themeLabel()} title={themeLabel()}>
         {#if theme.value === 'dark'}<Moon size={16} />{:else}<Sun size={16} />{/if}
       </button>
-      <div class="relative hidden xl:block" data-usermenu>
+      <div class="relative hidden lg:block" data-usermenu>
         <button class="btn btn-sm" aria-haspopup="menu" aria-expanded={menu} onclick={() => (menu = !menu)}>
           <User size={15} /><span>{app.user?.username}</span>
         </button>
@@ -117,7 +117,7 @@
           </div>
         {/if}
       </div>
-      <button bind:this={menuBtn} class="btn relative -mr-1 size-11 shrink-0 px-0 xl:hidden" aria-label="Menu" aria-expanded={open} aria-controls="mobile-menu" aria-describedby={showDot ? 'menu-dot-desc' : undefined} onclick={() => (open = !open)}>
+      <button bind:this={menuBtn} class="btn relative -mr-1 size-11 shrink-0 px-0 lg:hidden" aria-label="Menu" aria-expanded={open} aria-controls="mobile-menu" aria-describedby={showDot ? 'menu-dot-desc' : undefined} onclick={() => (open = !open)}>
         {#if open}<X size={20} />{:else}<MenuIcon size={20} />{/if}
         {#if showDot}<span class="absolute right-1.5 top-1.5 size-2.5 rounded-full ring-2 ring-surface {updWarn ? 'bg-warn' : 'bg-accent'}" aria-hidden="true"></span>{/if}
       </button>
@@ -126,7 +126,7 @@
   </div>
   {#if open}
     {@const item = (here: boolean) => `flex min-h-11 w-full items-center justify-between gap-2 rounded px-3 text-left text-sm font-medium ${here ? 'bg-surface-2 text-accent' : 'text-muted hover:bg-surface-2 hover:text-fg'}`}
-    <div id="mobile-menu" class="absolute inset-x-0 top-full z-10 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain border-b border-line bg-surface shadow-md xl:hidden" transition:fly={{ y: -8, duration: dur() }}>
+    <div id="mobile-menu" class="absolute inset-x-0 top-full z-10 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain border-b border-line bg-surface shadow-md lg:hidden" transition:fly={{ y: -8, duration: dur() }}>
       <div class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4">
         <nav class="sm:ml-auto sm:max-w-xs" aria-label="Main">
           {#if (updCount > 0 || app.updates.reboot) && !app.updating}
