@@ -15,6 +15,7 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 - Split: Beacon can be started from the Dashboard's mode row, and runs on TS1 or TS2 like every other mode
+- A talkgroup picked just as a DMR network logs in is no longer left on "waiting for login"
 
 ## [1.9.1] - 2026-12-28
 

@@ -438,7 +438,7 @@ func TestUntunedKeyUp(t *testing.T) {
 	if tu := recvT(t, n.tunes, "tune to the hang"); tu.TG != 3100 || tu.Private {
 		t.Errorf("tune %+v", tu)
 	}
-	waitFor(t, "tuned", func() bool { return targetID(m) == "3100" })
+	waitFor(t, "tuned", func() bool { return targetID(m) == "3100" && m.TuneReady(0) })
 	if h := m.Status().Hang; h != nil {
 		t.Errorf("hang while tuned: %+v", h)
 	}

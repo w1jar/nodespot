@@ -102,6 +102,8 @@ func startFrames(t *testing.T, name string, target mode.Target, codec network.Co
 		sink.Login(ctl.LoginOK, "")
 	}
 	recvT(t, n.tunes, "tune")
+	// The network has the tune, but the mode takes calls only once Tune has returned to it.
+	waitFor(t, "the target to be linked", func() bool { return m.TuneReady(0) })
 	return m, n, sink
 }
 

@@ -538,7 +538,14 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 			// sends nothing before.
 			_ = n.Tune(ctx, nt)
 		}
-		m.SetState(mode.StateConnecting, "waiting for login", "")
+		// Only while it still waits: a login since the lock above has tuned
+		// the target and set the state. Under mu, which onLogin holds to end
+		// the wait, so the two cannot cross.
+		m.mu.Lock()
+		if m.pending && m.tuneGen == gen {
+			m.SetState(mode.StateConnecting, "waiting for login", "")
+		}
+		m.mu.Unlock()
 		return nil
 	}
 	return m.tune(ctx, n, tt, nt, gen)
@@ -1740,6 +1747,10 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 		if m.d.login {
 			m.mu.Lock()
 			first := !m.loggedIn
+			// The target is read in the lock that ends the login: a Connect
+			// before it left its tune to this login, one after it finds the
+			// mode logged in and tunes itself.
+			n, tgt, nt, pending, gen = m.n, m.target, m.nt, m.pending, m.tuneGen
 			m.loggedIn, m.pending = true, false
 			m.mu.Unlock()
 			if first {
@@ -1936,7 +1947,11 @@ func (m *Mode) housekeeping() {
 			msg += ": " + d
 		}
 		msg += m.loginHint()
-		m.SetState(mode.StateConnecting, "waiting for login", msg)
+		m.mu.Lock()
+		if m.pending { // not logged in since the check above (see Connect)
+			m.SetState(mode.StateConnecting, "waiting for login", msg)
+		}
+		m.mu.Unlock()
 	}
 }
 
