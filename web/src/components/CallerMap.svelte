@@ -2,7 +2,7 @@
   // The Now Calling map (#/map): a full-screen display for a tablet or a monitor. The map starts at the caller talking now, zooms out to hold everyone
   // heard, and follows new callers; a tap on a caller opens the caller details sheet, a tap on a pinned favorite connects it. The outlines and the city list come from the node itself (src/map, made by
   // scripts/map/build.mjs), so nothing is fetched from the internet. The places and the camera are worked out in lib/callermap.ts.
-  import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { app, clock } from '../lib/store.svelte';
   import { agoShort, durationSec, firstName, forModes, mmss, noModeNote, sinceSec, sourceLabel, callerAria, who } from '../lib/nowcalling';
@@ -14,7 +14,7 @@
   import { doTap, slotUi, tap } from '../lib/slotactions.svelte';
   import { trackBM } from '../lib/bmstate.svelte';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
-  import { auto, bindTile, listen, setArmPtt } from '../lib/listen.svelte';
+  import { listen, pickSlot, savedSlot } from '../lib/listen.svelte';
   import { countdown } from '../lib/ptt';
   import { mapSlot, ptt } from '../lib/ptt.svelte';
   import { tiles } from '../lib/tiles.svelte';
@@ -22,22 +22,13 @@
   import type { Caller } from '../lib/nowcalling';
   import type { NowCall } from '../lib/types';
   import worldUrl from '../map/world.json?url';
-  import ExternalLink from '@lucide/svelte/icons/external-link';
   import Maximize from '@lucide/svelte/icons/maximize';
   import Moon from '@lucide/svelte/icons/moon';
   import Sun from '@lucide/svelte/icons/sun';
   import { theme, themeLabel, toggleTheme } from '../lib/theme.svelte';
-  import AudioMeter from './AudioMeter.svelte';
-  import AudioPanel from './AudioPanel.svelte';
-  import X from '@lucide/svelte/icons/x';
-  import MutedNotice from './MutedNotice.svelte';
-  import { audio } from '../lib/audioprefs.svelte';
-  import { releaseAfterPointer } from '../lib/focusmode';
-  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import Flag from './Flag.svelte';
-  import HearButton from './HearButton.svelte';
+  import ListenButton from './ListenButton.svelte';
   import Logo from './Logo.svelte';
-  import MapTalk from './MapTalk.svelte';
   import NowCallingSheet from './NowCallingSheet.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
 
@@ -49,23 +40,15 @@
   // With a mode on both timeslots the page shows, and Listen plays, one of them: the switch beside the Listen button picks it, remembered in this browser.
   // Until one was picked it is the slot listened to, else the slot of the first call.
   const two = $derived(tiles.list.filter((m) => m.slot && m.mode).length > 1);
-  const SLOT_KEY = 'nodespot-map-slot';
-  const saved = (): number => { try { const n = Number(localStorage.getItem(SLOT_KEY)); return n === 1 || n === 2 ? n : 0; } catch { return 0; } };
-  let picked = $state(untrack(() => (listen.status !== 'off' && listen.slot > 0 ? listen.slot : saved())));
+  let picked = $state(untrack(() => (listen.status !== 'off' && listen.only > 0 ? listen.only : savedSlot())));
   $effect(() => { const s = (nc?.current ?? nc?.recent[0])?.slot; if (two && s && !untrack(() => picked)) picked = s; });
   const slot = $derived(two ? picked || 1 : 0);
-  function pick(s: number) { picked = s; try { localStorage.setItem(SLOT_KEY, String(s)); } catch { /* storage blocked */ } follow(); if (split) { rowHeld = false; rowGo(); } }
+  function pick(s: number) { picked = s; pickSlot(s); follow(); if (split) { rowHeld = false; rowGo(); } }
   /** A pinned favorite was connected: the page goes to its timeslot. */
   async function show(done: Promise<number | undefined>) { const s = await done; if (s && s !== slot) pick(s); }
-  $effect(() => {
-    auto.only = slot;
-    // Listen started on the Dashboard without Auto Listen moves along with the switch.
-    if (slot && untrack(() => listen.slot > 0 && listen.slot !== slot && !auto.on)) bindTile(slot);
-  });
-  onDestroy(() => { auto.only = 0; setArmPtt(false); });
+  $effect(() => { if (slot) listen.only = slot; }); // Listen plays the timeslot shown (ListenKeeper binds it)
 
-  // ---- Push-to-talk (MapTalk), shown while it is on in the settings: on the timeslot shown, else on the tile Listen plays.
-  const talkTile = $derived(tiles.list.find((m) => (two ? m.slot === slot : m.slot === listen.slot || listen.slot < 0) && m.mode && !m.idle && !m.uses));
+  // ---- Your own transmission from the browser, started in the Listen bar.
   const talking = $derived(ptt.keyed ? tiles.list.find((m) => m.slot === ptt.slot) : undefined);
   let talkFrom = $state(0);
   $effect(() => { if (ptt.keyed) talkFrom = Date.now(); });
@@ -90,7 +73,7 @@
   });
   const callers = $derived(lists[slot]);
   const top = $derived(callers.find((c) => c.active) ?? callers[0]);
-  /** The caller for the details sheet, with the Google Maps link. */
+  /** The caller for the details sheet, which has the Google Maps link. */
   const caller = (c: NowCall) => { const get = followNow(c, slots(c)), maps = mapsUrl(c); return (): Caller => ({ ...get(), maps }); };
 
   // ---- The pinned favorites, as in the Dashboard's Pinned row: one tap connects, the dot says what goes on there, on either timeslot; the border says which one the radio is on (red while the node transmits a call to it on the timeslot shown).
@@ -211,7 +194,7 @@
   let shown = '', opened = false;
   $effect(() => {
     const list = pins, key = list.map((p) => p.key).sort().join(' ');
-    void top; void favs; void app.pttOn;
+    void top; void favs;
     void tick().then(() => {
       measure(); clearDock();
       if (key === shown) { redraw(); return; }
@@ -225,8 +208,10 @@
       } else go();
     });
   });
+  /** The height of the card and the favorites, and of the Listen bar under them. */
+  const foot = () => H - (dock.offsetTop - mapEl.offsetTop);
   function clearDock() {
-    const n = Math.max(120, H - dock.offsetHeight);
+    const n = Math.max(120, H - foot());
     if (n === V) return;
     v = { ...v, y: v.y + (n - V) / 2 / v.k }; V = n;
     if (shown) go(); else v = clampView(v, screen());
@@ -235,7 +220,7 @@
   function resize() {
     W = mapEl.clientWidth || 1; H = mapEl.clientHeight || 1; dpr = Math.min(2, devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    V = Math.max(120, H - dock.offsetHeight);
+    V = Math.max(120, H - foot());
     measure();
     if (opened) go(true); else v = clampView({ x: 0.5, y: 0.38, k: W }, screen());
     rowGo(true);
@@ -392,50 +377,38 @@
     g = cv.getContext('2d')!;
     colours(); resize(); void loadWorld();
     const ro = new ResizeObserver(resize); ro.observe(mapEl);
+    // The Listen bar comes, goes or changes its height (--listen-bar): the dock moves, and the map's middle with it.
+    const lo = new MutationObserver(clearDock); lo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     const mo = new MutationObserver(colours); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     const wheel = (e: WheelEvent) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); };
     mapEl.addEventListener('wheel', wheel, { passive: false });
     let lock: WakeLockSentinel | undefined, gone = false;
     const awake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').then((l) => { if (gone) void l.release(); else lock = l; }, () => {}); };
     awake(); document.addEventListener('visibilitychange', awake);
-    return () => { gone = true; ro.disconnect(); mo.disconnect(); mapEl?.removeEventListener('wheel', wheel); document.removeEventListener('visibilitychange', awake); void lock?.release(); cancelAnimationFrame(frameId); };
+    return () => { gone = true; ro.disconnect(); lo.disconnect(); mo.disconnect(); mapEl?.removeEventListener('wheel', wheel); document.removeEventListener('visibilitychange', awake); void lock?.release(); cancelAnimationFrame(frameId); };
   });
 
   // The audio panel sets the gain of the timeslot shown, also before Listen is on.
   $effect(() => { mapSlot.slot = slot; return () => { mapSlot.slot = 0; }; });
 
-  // ---- The audio panel, under the header at the left. It closes with its buttons and Esc, not with a press elsewhere: the gain is adjusted while
-  // talking with the map's button. Not a <dialog>, which would take Space from push-to-talk.
-  let audioOpen = $state(false), headH = $state(76), audioBtn = $state<HTMLButtonElement>();
-  function closeAudio() {
-    if (document.activeElement?.closest('#map-audio-panel')) audioBtn?.focus({ preventScroll: true }); // keyboard users come back to the button
-    audioOpen = false;
-  }
-  // Esc closes the panel and only that: preventDefault keeps Listen on (ListenKeeper).
-  function audioEsc(e: KeyboardEvent) {
-    if (!audioOpen || e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
-    e.preventDefault(); e.stopPropagation(); closeAudio();
-  }
-  // The map's names keep clear of the panel and of the muted warning.
-  $effect(() => { void [audioOpen, listen.status, audio.muted, audio.volume]; void tick().then(redraw); });
-
   const time = $derived(new Date(clock.now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
   const utc = $derived(new Date(clock.now).toISOString().slice(11, 16));
 </script>
 
-<svelte:window onkeydown={audioEsc} onpointermove={(e) => { move(e); rowMove(e); }} onpointerup={(e) => { up(e); rowDrag = null; }} onpointercancel={(e) => { up(e); rowDrag = null; }} />
+<svelte:window onpointermove={(e) => { move(e); rowMove(e); }} onpointerup={(e) => { up(e); rowDrag = null; }} onpointercancel={(e) => { up(e); rowDrag = null; }} />
 
-<!-- The whole card opens the details sheet; only its Google Maps link goes elsewhere. -->
+<!-- The whole card opens the details sheet. The flag stands beside the callsign and the line under it. -->
+{#snippet line(name: string | undefined, rest: string)}
+  {#if name}<b>{name}</b>{#if rest}<span aria-hidden="true">·</span>{/if}{/if}{#if rest}<div class="pl">{rest}</div>{/if}
+{/snippet}
 {#snippet card(c: NowCall)}
   <button type="button" class="open" aria-label={callerAria(caller(c)())} data-testid="map-card" onclick={() => openCaller(caller(c))}></button>
   <div class="top"><span>{#if c.active}<i></i>Now calling{:else}Last call{/if}</span><div>{sourceLabel(c, slots(c))}</div></div>
-  <div class="sign" class:flag={c.cc} style="--n: {who(c).length}"><Flag cc={c.cc} country={c.country} size="var(--s)" /><b>{who(c)}</b></div>
-  <div class="time">{c.active ? mmss(durationSec(c, clock.now) ?? 0) : agoShort(sinceSec(c, clock.now))}</div>
-  <div class="who">
-    {#if firstName(c) && c.kind !== 'allstar'}<b>{firstName(c)}</b>{/if}
-    {#if mapsUrl(c)}<div class="pl">{cardPlace(c)}</div><a class="go" href={mapsUrl(c)} target="_blank" rel="noopener" aria-label="Google Maps: {cardPlace(c)}"><span><span class="g">Google&nbsp;</span>Maps</span><ExternalLink size={15} /></a>
-    {:else}<div class="pl">{noModeNote(c) || 'Place unknown'}</div>{/if}
-  </div>
+  {#if c.cc}<div class="flag"><Flag cc={c.cc} country={c.country} size="var(--flag)" /></div>{/if}
+  {@const time = c.active ? mmss(durationSec(c, clock.now) ?? 0) : agoShort(sinceSec(c, clock.now))}
+  <div class="sign" class:flagged={c.cc} style="--n: {who(c).length}; --tn: {c.active ? Math.max(5, time.length) : 5}"><b>{who(c)}</b></div>
+  <div class="time">{time}</div>
+  <div class="who">{@render line(c.kind === 'allstar' ? '' : firstName(c), mapsUrl(c) ? cardPlace(c) : noModeNote(c) || 'Place unknown')}</div>
 {/snippet}
 
 <main class="callermap" data-testid="callermap">
@@ -454,28 +427,15 @@
       {/each}
     </div>
   </div>
-  <header bind:offsetHeight={headH}>
+  <header>
     <div class="left"><a class="plate logo" href="#/" data-over-map aria-label="nodespot: back to the Dashboard" title="Dashboard"><Logo size={24} /></a>
-      <div class="hear" data-over-map><HearButton slot={slot || -1} follow label="Listen" /></div>
-      <button type="button" class="levels" bind:this={audioBtn} aria-expanded={audioOpen} aria-controls={audioOpen ? 'map-audio-panel' : undefined} aria-label="Audio levels and devices" title="Audio levels and devices" data-over-map data-testid="map-audio"
-        onclick={(e) => { audioOpen = !audioOpen; releaseAfterPointer(e); }}><SlidersHorizontal size={22} aria-hidden="true" /></button>
+      <div class="hear" data-over-map><ListenButton map {slot} /></div>
       {#if two}<div class="slots" role="group" aria-label="Timeslot shown" data-over-map>{#each [1, 2] as s (s)}<button class:busy={busy[s]} aria-pressed={slot === s} aria-label={busy[s] ? `TS${s}, call in progress` : `TS${s}`} onclick={() => pick(s)}><i class={favStatusDot(busy[s], busy[s]).cls}></i>TS{s}</button>{/each}</div>{/if}</div>
     {#if app.conn !== 'live'}<div class="plate conn" role="status" data-over-map>{app.conn === 'offline' ? 'Offline' : 'Reconnecting…'}</div>{/if}
     <div class="plate clock" data-over-map><div>{time} <span>{utc} UTC</span></div>
       <div class="tools"><button onclick={toggleTheme} data-over-map aria-label={themeLabel()} title={themeLabel()}>{#if theme.value === 'dark'}<Moon size={20} />{:else}<Sun size={20} />{/if}</button>
         {#if canFull}<button onclick={full} data-over-map aria-label="Full screen" title="Full screen"><Maximize size={20} /></button>{/if}</div></div>
   </header>
-  <!-- Under the header: the muted warning, and below it the audio panel, so neither covers the other or the Listen button. -->
-  <div class="under" class:ptt={app.pttOn} style="--top: {headH - 8}px">
-    <MutedNotice plate />
-    {#if audioOpen}
-      <section id="map-audio-panel" class="audio" aria-label="Audio levels and devices" data-over-map data-testid="map-audio-panel">
-        <div class="mb-1 flex items-center gap-3"><h2 class="text-base font-semibold">Audio</h2><AudioMeter />
-          <button type="button" class="-my-2 -mr-2 grid size-11 shrink-0 place-items-center rounded text-muted hover:text-fg" aria-label="Close the audio panel" title="Close" data-testid="map-audio-close" onclick={closeAudio}><X size={20} aria-hidden="true" /></button></div>
-        <AudioPanel idp="map" />
-      </section>
-    {/if}
-  </div>
   {#if held}<button class="follow" onclick={follow} data-over-map>Show all callers</button>{/if}
   <div class="dock" bind:this={dock}>
     <div class="row">
@@ -484,12 +444,11 @@
           <div class="top"><span><i></i>You are talking</span><div>{sourceLabel({ kind: talking.mode, target: talking.cur, slot: talking.slot } as NowCall, !!talking.slot)}</div></div>
           <div class="sign" style="--n: {(app.node?.callsign || 'You').length}"><b>{app.node?.callsign || 'You'}</b></div>
           <div class="time">{mmss(Math.max(0, Math.floor((clock.now - talkFrom) / 1000)))}</div>
-          <div class="who"><b>Web</b>{#if ptt.left !== null}<div class="pl">{countdown(ptt.left)} left</div>{/if}</div></div>
+          <div class="who">{@render line('Web', ptt.left !== null ? `${countdown(ptt.left)} left` : '')}</div></div>
         {:else if top}<div class="call {top.active ? 'on' : 'last'}" data-over-map>{@render card(top)}</div>
-        {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="sign"><div class="who">Nobody heard yet</div></div><div class="who" aria-hidden="true">&nbsp;</div></div>{/if}
+        {:else}<div class="call" data-over-map><div class="top"><span>Now calling</span></div><div class="sign none">Nobody heard yet</div><div class="who" aria-hidden="true">&nbsp;</div></div>{/if}
       </section>
       <div class="side">
-        {#if app.pttOn}<div class="talkbar"><MapTalk tile={talkTile} /></div>{/if}
         <div class="credit" data-over-map>{failed ? 'The map did not load' : 'Natural Earth, GeoNames'}</div>
         {#if favs.length}<div class="favs" class:l={more.l} class:r={more.r} bind:this={rowEl} onscroll={rowEnds} ontouchmove={rowHold} onwheel={rowWheel} onpointerdown={rowDown} onclickcapture={rowClick} role="group" aria-label="Pinned favorites" data-testid="map-pinned" data-over-map>
           {#each favs as f (f.id)}
@@ -550,13 +509,7 @@
   .clock span { color: var(--muted); font-weight: 500; }
   .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; white-space: nowrap; }
   /* Listen and the timeslots look like buttons: an edge and a lighter fill than the map. The timeslot shown has the blue outline, one with a call turns red. */
-  .hear, .slots button, .levels { --edge: color-mix(in srgb, var(--fg) 34%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--fg) 13%, var(--surface)); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 4px rgb(0 0 0 / 0.35); }
-  .levels { width: 44px; height: 44px; display: grid; place-items: center; }
-  .levels:hover { background: color-mix(in srgb, var(--fg) 21%, var(--surface)); }
-  .levels[aria-expanded='true'] { --edge: var(--accent); color: var(--accent); }
-  .under { position: absolute; z-index: 10; top: var(--top); left: clamp(16px, 2vw, 32px); width: min(360px, 100vw - 32px); max-height: calc(100% - var(--top) - var(--foot, 12px)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
-  .under > :global(*) { flex: none; max-width: 100%; pointer-events: auto; }
-  .under > .audio { flex: 0 1 auto; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 6px 22px rgb(0 0 0 / 0.35); }
+  .hear, .slots button { --edge: color-mix(in srgb, var(--fg) 34%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--fg) 13%, var(--surface)); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 4px rgb(0 0 0 / 0.35); }
   .slots { display: flex; gap: 8px; }
   .slots button { height: 44px; padding: 0 13px; display: flex; align-items: center; gap: 7px; font-weight: 600; }
   .slots button:hover { background: color-mix(in srgb, var(--fg) 21%, var(--surface)); }
@@ -569,12 +522,10 @@
   .follow { position: absolute; right: clamp(16px, 2vw, 32px); top: 72px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
 
   /* The card is see-through, over the map; the map's names keep clear of it, so only outlines show behind the text. */
-  .dock { position: absolute; inset: auto 0 0; pointer-events: none; }
+  .dock { position: absolute; inset: auto 0 var(--listen-bar, 0px); pointer-events: none; } /* above the Listen bar */
   .row { display: flex; align-items: flex-end; gap: 12px; padding: 0 clamp(16px, 2vw, 32px) max(16px, env(safe-area-inset-bottom)); }
   .band { pointer-events: auto; }
   .side { flex: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  /* Push-to-talk: above the favorites, or below them across the screen where they are stacked. */
-  .talkbar { width: min(340px, 100%); }
   /* See-through like the card, in one row that scrolls sideways and fades out at an end with more. */
   .favs { --l: 0px; --r: 0px; display: flex; gap: 8px; max-width: 100%; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
   .favs.l { --l: 28px; } .favs.r { --r: 28px; }
@@ -590,9 +541,9 @@
   .favs em { font-style: normal; }
   .favs i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
   .credit { font-size: 11px; line-height: 1; color: var(--place); white-space: nowrap; }
-  .call { position: relative; container-type: inline-size; width: clamp(340px, 37vw, 660px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; padding: clamp(12px, 1.7vh, 20px) clamp(16px, 1.6vw, 28px); border-radius: 14px;
+  .call { position: relative; container-type: inline-size; width: clamp(340px, 37vw, 660px); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--gap); padding: clamp(12px, 1.7vh, 20px) clamp(16px, 1.6vw, 28px); border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
-  /* The card's button lies under its text, which lets every press through; the Google Maps link takes its own. */
+  /* The card's button lies under its text, which lets every press through. */
   .open { position: absolute; inset: 0; border-radius: 13px; }
   .open:hover { background: color-mix(in srgb, var(--surface) 45%, transparent); }
   .call > :not(.open) { position: relative; pointer-events: none; }
@@ -605,31 +556,31 @@
   .call.me .top i { background: var(--accent); }
   /* Last call: everything on the card is dimmed the same; the small text starts from the full color, so it stays readable. */
   .call.last > :not(.open) { opacity: 0.6; }
-  .last .top, .last .time, .last .go { color: var(--fg); }
+  .last .top, .last .time { color: var(--fg); }
   .call.on .top span { color: var(--fg); font-weight: 600; }
   .top i { width: 0.65em; height: 0.65em; border-radius: 50%; background: var(--ring); }
-  /* --s: the height of the flag and the largest callsign; a long callsign (--n characters) gets smaller, to fit between the flag and the time. */
-  .sign { --s: min(6.8vh, 14cqw, 88px); --room: 70cqw; display: flex; align-items: center; gap: 14px; height: calc(var(--s) * 1.2); }
-  .sign.flag { --room: 50cqw; }
+  /* --s: the largest callsign, --t: the text under it; the flag is as tall as both. A long callsign (--n characters) gets smaller, to fit between the flag and the time (--tn characters). */
+  .call { --s: min(6.8vh, 14cqw, 88px); --t: clamp(15px, min(2.15vh, 4.4cqw), 25px); --flag: calc(var(--s) * 1.02 + var(--t) * 1.35); --clock: max(17px, min(3.7vh, 14cqw - 28px, 46px)); --gap: 16px; --ago: 0px; --small: clamp(15px, 2vh, 22px); }
+  .call.last { --ago: calc(var(--small) * 4); } /* "just now" */
+  .flag { grid-area: 2 / 1 / span 2; }
+  .sign { --room: 70cqw; grid-area: 2 / 1 / auto / span 2; height: calc(var(--s) * 1.2); display: flex; align-items: center; }
+  .sign.flagged { --room: calc(100cqw - var(--flag) * 4 / 3 - var(--gap) * 2 - max(var(--clock) * 0.58 * var(--tn, 5), var(--ago))); grid-column: 2; }
+  .sign.none { font-size: var(--t); }
   .sign b { font: 700 min(var(--s), calc(var(--room) / 0.58 / var(--n)))/1.2 var(--font-mono); letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .time { font: 500 clamp(15px, 2vh, 22px)/1 var(--font-sans); text-align: right; color: var(--sub); }
-  .on .time { font: 500 min(3.7vh, 7.6cqw, 46px)/1 var(--font-mono); letter-spacing: -0.03em; }
-  .who { grid-column: 1/-1; display: flex; align-items: center; gap: 0.55em; font-size: clamp(15px, min(2.15vh, 4.4cqw), 25px); line-height: 1.35; white-space: nowrap; }
+  .time { grid-area: 2 / 3; font: 500 var(--small)/1 var(--font-sans); text-align: right; color: var(--sub); }
+  .on .time { font: 500 var(--clock)/1 var(--font-mono); letter-spacing: -0.03em; }
+  .who { grid-area: 3 / 1 / auto / -1; display: flex; align-items: center; gap: 0.4em; font-size: var(--t); line-height: 1.35; white-space: nowrap; }
+  .flag ~ .who { grid-column-start: 2; }
   .who b { font-weight: 600; flex: none; }
   .pl { overflow: hidden; text-overflow: ellipsis; }
-  .go { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: max(14px, 0.8em); color: var(--sub); text-decoration: underline; text-underline-offset: 3px; white-space: pre; position: relative; pointer-events: auto; }
-  .go::after { content: ''; position: absolute; inset: -14px -16px -14px -10px; }
-  .go:hover { color: var(--fg); }
 
-  @container (max-width: 380px) { .go .g { display: none; } }
   @media (max-width: 780px) {
     .clock span { display: none; }
     .row { flex-direction: column; align-items: stretch; gap: 6px; }
     .side { display: contents; } .credit { align-self: flex-end; } .band { order: 1; }
-    .favs { order: 2; } .talkbar { order: 3; width: auto; }
+    .favs { order: 2; }
     .left { display: contents; } .clock { margin-left: auto; } header { justify-content: flex-start; gap: 8px; }
-    .call { width: min(100%, 460px); }
-    .under.ptt { --foot: calc(max(16px, env(safe-area-inset-bottom)) + 64px); } /* the talk button stays in reach: the gain is set while talking */
+    .call { width: min(100%, 460px); --gap: 12px; --small: 14px; }
   }
   /* A phone held upright: the time stays in the top row, the theme and full screen buttons are plates of their own under it, then "Show all callers"; the connection's state goes to the second row. */
   @media (max-width: 600px) {
@@ -638,19 +589,16 @@
     .tools { position: absolute; right: 0; top: calc(100% + 8px); margin: 0; gap: 8px; }
     .tools button { border-radius: 10px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
     .follow { top: 120px; }
-    /* The muted warning keeps clear of the theme and full screen buttons at the right. */
-    .under > :global(.muted-plate) { max-width: calc(100% - 100px); }
   }
   /* On its side the pinned favorites are one row beside the card, that scrolls sideways; upright they are one below it. */
   @media (max-height: 500px) and (min-width: 601px) {
     .row { flex-direction: row; align-items: flex-end; gap: 12px; }
     .band { order: 0; }
-    .under.ptt { --foot: 12px; }
-    .side { display: flex; } .talkbar { order: 0; width: min(340px, 100%); }
+    .side { display: flex; }
     .call { width: clamp(300px, 37vw, 660px); }
   }
-  /* A phone: Listen, the audio button, two timeslots and the time stay in one row down to 360px. */
-  @media (max-width: 430px) { header { padding-left: 10px; padding-right: 10px; gap: 6px; } .plate.logo { padding: 0 8px; } .clock { font-size: 15px; padding: 8px 6px; } .under { left: 10px; width: min(360px, 100% - 20px); } }
+  /* A phone: Listen, two timeslots and the time stay in one row down to 360px. */
+  @media (max-width: 430px) { header { padding-left: 10px; padding-right: 10px; gap: 6px; } .plate.logo { padding: 0 8px; } .clock { font-size: 15px; padding: 8px 6px; } }
   @media (max-width: 400px) { .slots { gap: 4px; } .slots button { padding: 0 9px; gap: 5px; } }
   @media (max-width: 379px) { .slots { gap: 4px; } .slots button { padding: 0 6px; gap: 4px; } .slots i { width: 8px; height: 8px; } }
   @media (prefers-reduced-motion: reduce) { .live .ring { animation: none; transform: scale(0.55); opacity: 0.55; } .live .ring + .ring { transform: scale(0.9); opacity: 0.35; } }

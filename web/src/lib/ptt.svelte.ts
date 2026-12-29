@@ -5,7 +5,7 @@ import { api } from './api';
 import { gainKind, type Kind } from './audioprefs';
 import { audio, loadDevices, setManual } from './audioprefs.svelte';
 import { decay } from './listen';
-import { auto, hooks, listen, pttArmed, sendBinary } from './listen.svelte';
+import { hooks, listen, sendBinary } from './listen.svelte';
 import { applyMicGain, checkBlocked, CHECK_SECONDS, clampGain, clipped, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
 import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, talkKeys, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
 import { echoCodec } from './modes';
@@ -35,6 +35,8 @@ export const ptt = $state({
   /** The node's last state message for the held key. */
   server: null as PttMsg | null,
   micDenied: false,
+  /** The destination has just changed: no key until this is over (settleTalk). */
+  settling: false,
   /** GET /api/system/https, loaded when the page is not a secure context (for the link). */
   https: null as HttpsStatus | null,
 });
@@ -281,7 +283,7 @@ function stopFrames(): void {
 
 /** Starts the key on a tile. Call it from a user gesture (pointerdown, keydown, tap). */
 export function pttDown(slot: number): void {
-  if (ptt.slot >= 0 || !pttArmed(slot)) return;
+  if (ptt.slot >= 0 || ptt.settling || listen.slot !== slot) return;
   stopMicCheck(false); // the key rides on the Listen socket: Listen must be on for the tile
   const my = ++gen;
   ptt.slot = slot;
@@ -310,6 +312,15 @@ export function pttDown(slot: number): void {
 
 /** Releases the key (and sends UNKEY). */
 export function pttUp(): void { release(true); }
+
+/** You would now talk somewhere else (another mode, target or timeslot): lets go of the key, and takes none for `ms`, so that the new destination is seen first. */
+let settle: ReturnType<typeof setTimeout> | undefined;
+export function settleTalk(ms: number): void {
+  pttUp();
+  ptt.settling = true;
+  clearTimeout(settle);
+  settle = setTimeout(() => { ptt.settling = false; }, ms);
+}
 
 export function pttToggle(slot: number): void {
   if (ptt.slot >= 0) pttUp(); else pttDown(slot);
@@ -378,5 +389,5 @@ function mockServer(slot: number): void {
 /** The pttDown for a keyboard/touch caller decides the busy rule itself (availability()); this is the node-side view for a tile. */
 export function stateFor(slot: number, busy: string | null, enabled: boolean) {
   const mine = ptt.slot === slot;
-  return availability({ enabled, secure: secureNow(), hasMedia: hasMedia(), listening: listen.slot === slot, armed: !auto.on || auto.ptt, micDenied: ptt.micDenied, busy: mine ? null : busy, server: mine ? ptt.server : null, keyed: mine && ptt.keyed });
+  return availability({ enabled, secure: secureNow(), hasMedia: hasMedia(), listening: listen.slot === slot, settling: ptt.settling, micDenied: ptt.micDenied, busy: mine ? null : busy, server: mine ? ptt.server : null, keyed: mine && ptt.keyed });
 }

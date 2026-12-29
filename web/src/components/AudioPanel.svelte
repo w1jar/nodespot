@@ -1,6 +1,6 @@
 <script lang="ts">
   // The most used audio controls: the microphone (which one, the level, a test) and Listen (the speaker, the volume, mute). The contents of the
-  // Dashboard's Audio pane and of the map's audio panel; `idp` keeps the ids apart. Side by side where there is room, else stacked.
+  // Listen bar's panel. Side by side where there is room, else stacked.
   import { onDestroy, onMount } from 'svelte';
   import { deviceChoices, devicesHidden, gainsText, handVerdict, silent, VOLUME_MAX } from '../lib/audioprefs';
   import { audio, canPickSpeaker, devices, leveling, loadDevices, loadLeveling, setManualGains, setMicDevice, setMuted, setOutDevice, setVolume, watchDevices } from '../lib/audioprefs.svelte';

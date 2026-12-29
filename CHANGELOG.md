@@ -6,11 +6,14 @@ Release notes are taken from the section of the tag being released
 ## [1.9.2] - 2026-12-29
 
 ### Added
-- Audio panel on the Dashboard and the map: microphone, speaker, Listen volume and a sound meter
+- Listen bar at the bottom of every page while you listen: sound meter, mute, volume, talk button, and microphone and speaker choice
 - Set your browser mic level by hand: one gain for digital modes, one for analog
-- A warning when Listen is on but muted
+- The Listen bar says so when it is muted
 
 ### Changed
+- One Listen button in the header instead of Auto Listen, Enable PTT and the buttons on each tile
+- The talk button waits 2 seconds after the destination changes, so you see where you will talk first
+- Now calling on the map: larger flag, name and place under the callsign, no Google Maps link
 - Encrypted backups have their own password; it does not have to be your node password
 - Backup and restore no longer ask for your node password
 - Caller names from hamdb.org show up sooner when many new callers talk

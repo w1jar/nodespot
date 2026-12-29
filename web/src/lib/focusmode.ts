@@ -42,8 +42,8 @@ export function releasePointerFocus(panel: HTMLElement): () => void {
   };
 }
 
-/** After a mouse click or a tap, the button lets go of focus, so a later Space or Enter does not press it again (the Listen, Auto Listen and
- *  Enable PTT toggles: Space is push-to-talk). A button pressed from the keyboard keeps focus. */
+/** After a mouse click or a tap, the button lets go of focus, so a later Space or Enter does not press it again (the Listen button and the
+ *  Listen bar's: Space is push-to-talk). A button pressed from the keyboard keeps focus. */
 export function releaseAfterPointer(e: MouseEvent): void {
   if (pointerClick(e)) (e.currentTarget as HTMLElement | null)?.blur();
 }

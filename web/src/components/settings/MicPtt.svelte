@@ -32,7 +32,7 @@
   <h2 class="text-base font-semibold">Push-to-talk from the browser</h2>
   <div class="set-rows">
   <SwitchRow label="Push-to-talk from the browser" checked={app.pttOn} disabled={pttBusy} testid="ptt-switch" onchange={setPtt}>
-    <p class="text-xs text-muted">Talk to the network from the Dashboard: turn Listen on for a tile, then use the mic button or Space. It never keys the local radio. It needs the secure page, since a browser allows the microphone only there: <a class="text-accent underline" href="#/settings/network/web">Secure page (HTTPS)</a>.</p>
+    <p class="text-xs text-muted">Talk to the network from any page: turn Listen on, then use the talk button in the bar at the bottom, or Space. It never keys the local radio. It needs the secure page, since a browser allows the microphone only there: <a class="text-accent underline" href="#/settings/network/web">Secure page (HTTPS)</a>.</p>
   </SwitchRow>
   {#if app.pttOn}
     <SwitchRow label="Hold to Talk" checked={holds().button} disabled={keysBusy} testid="ptt-hold" onchange={(on, box) => setKeys({ holdToTalk: on }, box)}

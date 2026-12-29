@@ -22,7 +22,7 @@
   const dirty = $derived(changed.length > 0);
 </script>
 
-<div class="z-10 rounded-md border bg-surface p-3 {dirty ? 'sticky bottom-2 border-accent shadow-lg' : 'border-line'}" data-testid="save-bar">
+<div class="z-10 rounded-md border bg-surface p-3 {dirty ? 'sticky bottom-[calc(0.5rem+var(--listen-bar,0px))] border-accent shadow-lg' : 'border-line'}" data-testid="save-bar">
   {#if error}<p class="mb-2 text-sm text-danger" role="alert">{error}</p>{/if}
   <div class="flex flex-wrap items-center gap-2">
     <p class="min-w-40 flex-1 text-sm {dirty ? '' : 'text-muted'}" role="status">{dirty ? `Not saved: ${changed.join(', ')}` : 'Nothing to save.'}</p>

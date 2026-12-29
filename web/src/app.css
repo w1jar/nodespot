@@ -33,6 +33,9 @@
   --tx: #fb923c; --rx: #4ade80; --ok: #4ade80; --warn: #facc15; --danger: #f87171;
   --row-tx: #a11d24; --row-rx: #166a34; --row-fg: #ffffff;
 }
+/* The Listen bar at the bottom (ListenBar sets its height while it shows): the page ends above it, and a control that gets the focus is not left behind it. */
+html { scroll-padding-bottom: var(--listen-bar, 0px); }
+.page { padding-bottom: calc(0.5rem + var(--listen-bar, 0px)); }
 html { color-scheme: light; }
 html.dark { color-scheme: dark; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; font-size: 14px; }
@@ -73,12 +76,6 @@ html.mouse *:focus-visible:not(input, textarea, select, [contenteditable="true"]
 .eq > i { width: 3px; border-radius: 1px; background: currentColor; animation: eq 0.9s ease-in-out infinite; }
 .eq > i:nth-child(2) { animation-delay: -0.3s; } .eq > i:nth-child(3) { animation-delay: -0.6s; } .eq > i:nth-child(4) { animation-delay: -0.15s; }
 /* The bars of Hear in browser, driven by the real level (their heights are set inline). */
-/* Hear in browser, playing: the speaker's two arcs pulse for as long as the sound is on. */
-.listen-on .arc1 { animation: listen-arc 1.2s ease-in-out infinite; }
-.listen-on .arc2 { animation: listen-arc 1.2s ease-in-out 0.3s infinite; }
-.listen-on.pulse { opacity: 0.5; }
-@keyframes listen-arc { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .listen-on .arc1, .listen-on .arc2 { animation: none; opacity: 1; } }
 @keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
 @media (prefers-reduced-motion: reduce) { .eq > i { animation: none; height: 70%; } }
 /* A scroll row that fades out at its end (the tile's favorites strip, the tuner's mode chips); no scroll bar. */
