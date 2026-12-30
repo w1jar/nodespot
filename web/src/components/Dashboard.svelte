@@ -17,6 +17,7 @@
   import ModeChips from './ModeChips.svelte';
   import SlotCards from './SlotCards.svelte';
   import StatusBar from './StatusBar.svelte';
+  import UpdateBanner from './UpdateBanner.svelte';
   import Notice from './Notice.svelte';
   import Pin from '@lucide/svelte/icons/pin';
   import Headphones from '@lucide/svelte/icons/headphones';
@@ -102,6 +103,7 @@
     <p class="py-10 text-center text-sm text-muted" role="status">Loading node status…</p>
   {:else}
     <StatusBar />
+    <UpdateBanner />
     {#if tuneRunning || tuneBanner || shownAlerts.length || pinned || settings.listenMoved}
       <div class="space-y-1.5" data-testid="alerts">
         {#each shownAlerts as a (a.key)}

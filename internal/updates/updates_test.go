@@ -530,3 +530,73 @@ func TestDemoDevBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCheckIfStale(t *testing.T) {
+	ctx := context.Background()
+	var hits atomic.Int32
+	var fail atomic.Bool
+	release := make(chan struct{})
+	m := New(&fh{st: helper.Status{Job: "idle"}}, "0.2.0", func(context.Context, string, bool) (Notes, error) {
+		hits.Add(1)
+		<-release
+		if fail.Load() {
+			return Notes{}, errors.New("offline")
+		}
+		return Notes{Version: "0.3.0"}, nil
+	})
+	// Many pages open at once: the one fetch is held until the others have
+	// returned, so they cannot have waited for it.
+	const callers = 20
+	res := make(chan bool, callers)
+	for range callers {
+		go func() { res <- m.CheckIfStale(ctx, time.Hour) }()
+	}
+	for range callers - 1 {
+		if <-res {
+			t.Fatal("a second caller fetched")
+		}
+	}
+	close(release)
+	if !<-res || hits.Load() != 1 {
+		t.Fatalf("fetches: %d", hits.Load())
+	}
+	if ok, v := m.Pending(); !ok || v != "0.3.0" {
+		t.Fatalf("%v %q", ok, v)
+	}
+	if m.CheckIfStale(ctx, time.Hour) || hits.Load() != 1 {
+		t.Fatal("fetched again within maxAge")
+	}
+	// older than maxAge: fetched again; a failure counts as an attempt
+	fail.Store(true)
+	if m.CheckIfStale(ctx, 0) || hits.Load() != 2 {
+		t.Fatalf("fetches: %d", hits.Load())
+	}
+	if m.CheckIfStale(ctx, time.Hour) || hits.Load() != 2 {
+		t.Fatal("retried a failure within maxAge")
+	}
+	if New(&fh{}, "0.2.0", nil).CheckIfStale(ctx, 0) {
+		t.Fatal("no update URL")
+	}
+}
+
+func TestRunRepeatsWithJitter(t *testing.T) {
+	var hits atomic.Int32
+	m := New(&fh{st: helper.Status{Job: "idle"}}, "0.2.0", func(context.Context, string, bool) (Notes, error) {
+		hits.Add(1)
+		return Notes{Version: "0.3.0"}, nil
+	})
+	if m.Interval != time.Hour || m.Jitter != 10*time.Minute {
+		t.Fatalf("defaults: %v %v", m.Interval, m.Jitter)
+	}
+	m.FirstCheck, m.Interval, m.Jitter = time.Millisecond, time.Millisecond, time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { m.Run(ctx); close(done) }()
+	for deadline := time.Now().Add(10 * time.Second); hits.Load() < 3 && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+	}
+	cancel()
+	<-done
+	if hits.Load() < 3 {
+		t.Fatalf("fetches: %d", hits.Load())
+	}
+}

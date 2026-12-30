@@ -7,6 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 - After an update from 1.8, a one-time note on the Dashboard says where Listen is now
+- A new nodespot version shows as a banner on the Dashboard, within about an hour of its release
 
 ### Changed
 - Dashboard tiles: less space at the top and beside the flag; the settings, off and disconnect buttons are closer together
@@ -95,6 +96,12 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
 - Listen in the browser: fewer clicks, and the end of a call is no longer cut off
+
+## [1.8.15] - 2026-12-30
+
+### Added
+
+- A new nodespot version shows as a banner on the Dashboard, within about an hour of its release
 
 ## [1.8.14] - 2026-12-30
 

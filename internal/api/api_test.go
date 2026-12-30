@@ -544,7 +544,7 @@ func TestSignedInIsEnough(t *testing.T) {
 	// Anonymous requests are refused, whatever the endpoint.
 	for _, r := range []struct{ m, p string }{
 		{"POST", "/api/select"}, {"GET", "/api/station"}, {"PUT", "/api/station"}, {"GET", "/api/radio"},
-		{"POST", "/api/nodelist/refresh"}, {"GET", "/api/bm"}, {"GET", "/api/tgif"}, {"POST", "/api/tgif/static"}, {"GET", "/api/updates"}, {"POST", "/api/password"},
+		{"POST", "/api/nodelist/refresh"}, {"GET", "/api/bm"}, {"GET", "/api/tgif"}, {"POST", "/api/tgif/static"}, {"GET", "/api/updates"}, {"POST", "/api/updates/later"}, {"POST", "/api/password"},
 		{"GET", "/api/system/terminal"}, {"POST", "/api/backup"}, {"GET", "/api/audit"},
 	} {
 		expectErr(t, e, "", r.m, r.p, sel, 401, "unauthorized")
