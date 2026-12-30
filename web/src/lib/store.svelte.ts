@@ -36,7 +36,7 @@ export const app = $state<{
 }>({
   ready: false, setupNeeded: false, linuxLogin: false, nobody: false, restoreHold: false, user: null, instance: '', node: null, modes: [], heard: [], events: [], favorites: [], schedules: null, nowcalling: null, system: null,
   conn: 'offline', stateAt: Date.now(), version: '', haveFavorites: false, updating: null,
-  updates: { nodespot: false, nodespotVersion: '', os: 0, security: 0, reboot: false }, restarting: null,
+  updates: { nodespot: false, nodespotVersion: '', os: 0, security: 0, reboot: false, later: false }, restarting: null,
   hotspot: false, firstRun: null,
 });
 

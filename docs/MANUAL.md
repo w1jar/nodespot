@@ -1477,10 +1477,20 @@ A restore does not change who can sign in: you stay signed in, with the same pas
 
 ## Updates
 
-**nodespot** tells you when an update is ready: a count shows next to **Settings** and next to **Updates** in its list of pages.
+When a new version of **nodespot** is out, a yellow banner shows at the top of the Dashboard (on a computer that is only an AMBE server, on its main page), usually within about an hour:
+
+![The update banner on the Dashboard](images/manual/update-banner.png)
+
+- **Update now** asks you to confirm, then installs the new version. **nodespot** restarts and a call in progress is cut off.
+- **What's new** opens **Settings, System, Updates** with the list of changes.
+- **Later** hides the banner in every browser until the next version is out. You can still update from the Updates page.
+
+A small count of all updates, those of the Pi's operating system included, shows next to **Settings** and next to **Updates** in its list of pages.
+
+To check for updates yourself:
 
 1. Go to **Settings, System, Updates**.
-2. Under **nodespot**, press **Check now**. If a new version is found, press **Update to <version>** and confirm. **nodespot** restarts, the active link drops for a moment and the page reconnects by itself.
+2. Under **nodespot**, press **Check now**. If a new version is found, press **Update to <version>** and confirm. **nodespot** restarts, a call in progress is cut off, the active link drops for a moment and the page reconnects by itself.
 3. Under **System packages**, press **Install <n> updates** to update the Pi's operating system. If it says a reboot is required, press **Reboot now** when you can spare a minute.
 4. **Update channel:** **Release** gets versions after testing. **Beta** gets new versions sooner and may be less stable.
 

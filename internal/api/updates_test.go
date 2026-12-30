@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/w1jar/nodespot/internal/api"
 	"github.com/w1jar/nodespot/internal/helper"
 	"github.com/w1jar/nodespot/internal/updates"
 )
@@ -198,4 +200,58 @@ func TestUpdatesDevBuilds(t *testing.T) {
 	e2 := newEnv(t, opts{})
 	expectErr(t, e2, "admin", "GET", "/api/updates/dev?commit=a6c6ce2", nil, 503, "updates_unavailable")
 	expectErr(t, e2, "admin", "POST", "/api/updates/dev", map[string]string{"commit": "a6c6ce2"}, 503, "updates_unavailable")
+}
+
+func TestUpdatesLater(t *testing.T) {
+	t.Parallel()
+	var ver atomic.Value
+	ver.Store("0.3.0")
+	fh := &fakeHelper{st: helper.Status{Installed: "0.2.0", Job: "idle"}}
+	e := newEnv(t, opts{updates: updates.New(fh, "0.2.0", func(context.Context, string, bool) (updates.Notes, error) {
+		return updates.Notes{Version: ver.Load().(string)}, nil
+	})})
+	later := func(v string) map[string]string { return map[string]string{"version": v} }
+	for _, bad := range []any{map[string]string{}, later(""), later(strings.Repeat("1", 101))} {
+		expectErr(t, e, "admin", "POST", "/api/updates/later", bad, 400, "bad_request")
+	}
+	// nothing pending before a check
+	expectErr(t, e, "admin", "POST", "/api/updates/later", later("0.3.0"), 409, "not_pending")
+	if c := e.do("admin", "POST", "/api/updates/check", nil, nil); c != 200 {
+		t.Fatalf("%d", c)
+	}
+	expectErr(t, e, "admin", "POST", "/api/updates/later", later("0.2.9"), 409, "not_pending")
+	var b api.UpdatesBadge
+	if c := e.do("admin", "POST", "/api/updates/later", later("0.3.0"), &b); c != 200 || !b.Later || !b.Nodespot || b.NodespotVersion != "0.3.0" {
+		t.Fatalf("%d %+v", c, b)
+	}
+	// a newer version shows again
+	ver.Store("0.4.0")
+	if c := e.do("admin", "POST", "/api/updates/check", nil, nil); c != 200 {
+		t.Fatalf("%d", c)
+	}
+	s := e.stream("admin")
+	ev := s.wait(func(ev sseEvent) bool { return ev.name == "updates" })
+	if !strings.Contains(ev.data, `"nodespotVersion":"0.4.0"`) || !strings.Contains(ev.data, `"later":false`) {
+		t.Fatal(ev.data)
+	}
+	// no manager
+	e = newEnv(t, opts{})
+	expectErr(t, e, "admin", "POST", "/api/updates/later", later("0.3.0"), 503, "updates_unavailable")
+}
+
+func TestSSEOpenChecksForUpdates(t *testing.T) {
+	t.Parallel()
+	var hits atomic.Int32
+	fh := &fakeHelper{st: helper.Status{Installed: "0.2.0", Job: "idle"}}
+	e := newEnv(t, opts{updates: updates.New(fh, "0.2.0", func(context.Context, string, bool) (updates.Notes, error) {
+		hits.Add(1)
+		return updates.Notes{Version: "0.3.0"}, nil
+	})})
+	pending := func(ev sseEvent) bool { return ev.name == "updates" && strings.Contains(ev.data, `"nodespot":true`) }
+	e.stream("admin").wait(pending)
+	// a second page gets the cached answer without another fetch
+	e.stream("admin").wait(pending)
+	if n := hits.Load(); n != 1 {
+		t.Fatalf("fetches: %d", n)
+	}
 }

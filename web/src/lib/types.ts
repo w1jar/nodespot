@@ -23,7 +23,7 @@ export interface OSUpdates {
   /** Non-fatal notes of the last check (e.g. a package repository could not be refreshed). */ warnings?: string[];
 }
 /** Admin-only SSE event "updates": counts only. */
-export interface UpdatesBadge { nodespot: boolean; nodespotVersion: string; os: number; security: number; reboot: boolean }
+export interface UpdatesBadge { nodespot: boolean; nodespotVersion: string; os: number; security: number; reboot: boolean; later: boolean }
 
 // ---- The node: one radio, one active mode (GET /api/node, SSE "node").
 

@@ -12,6 +12,7 @@
   import FirstRun from './components/FirstRun.svelte';
   import NodeSetup from './components/NodeSetup.svelte';
   import Dashboard from './components/Dashboard.svelte';
+  import UpdateBanner from './components/UpdateBanner.svelte';
   import QsoWindow from './components/QsoWindow.svelte';
   import ListenKeeper from './components/ListenKeeper.svelte';
   import ModeSettingsDialog from './components/ModeSettingsDialog.svelte';
@@ -57,7 +58,7 @@
   <main class="page mx-auto max-w-[1100px] px-3 pt-2 sm:px-4">
     {#if ambeOnly}
       {#if settingsOpen}{#await import('./components/settings/SettingsShell.svelte') then m}<m.default />{/await}
-      {:else}{#await import('./components/settings/Vocoders.svelte') then m}<m.default />{/await}{/if}
+      {:else}{#await import('./components/settings/Vocoders.svelte') then m}<div class="space-y-3"><UpdateBanner /><m.default /></div>{/await}{/if}
     {:else if router.path === '/schedules'}{#await import('./components/Schedules.svelte') then m}<m.default />{/await}
     {:else if router.path === '/qso'}{#await import('./components/QsoLog.svelte') then m}<m.default />{/await}
     {:else if settingsOpen}{#await import('./components/settings/SettingsShell.svelte') then m}<m.default />{/await}
