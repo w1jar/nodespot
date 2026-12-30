@@ -38,7 +38,7 @@
     return () => mo.disconnect();
   });
 </script>
-<div bind:this={el} popover="manual" class="pointer-events-none fixed inset-x-0 bottom-3 top-auto m-0 h-auto w-auto overflow-visible border-0 bg-transparent p-0 px-3 text-fg" aria-live="polite" role="status" data-testid="toasts">
+<div bind:this={el} popover="manual" class="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+var(--listen-bar,0px))] top-auto m-0 h-auto w-auto overflow-visible border-0 bg-transparent p-0 px-3 text-fg" aria-live="polite" role="status" data-testid="toasts">
   <div class="flex flex-col items-center gap-2">
   {#each toasts.list as t (t.id)}
     <button onclick={() => dismiss(t.id)} class="pointer-events-auto flex max-w-md items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-left text-sm shadow-lg">

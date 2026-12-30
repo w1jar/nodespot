@@ -1,53 +1,77 @@
 <script lang="ts">
-  // Listen lives on every page, not on the Dashboard tiles: this component (mounted once while signed in) ends it when its tile is gone, disconnected or
-  // changed (a mode or target change from here, another tab or a schedule), and when you sign out. A page reload starts with Listen off (the audio never starts by itself).
+  // Listen lives on every page, not on the Dashboard's tiles: this component (mounted once while signed in) keeps it on its tile through mode and target
+  // changes (from here, another tab or a schedule), and ends it when you sign out. A page reload starts with Listen off (the audio never starts by itself).
   import { onDestroy, untrack } from 'svelte';
-  import { escStopsListen } from '../lib/ptt';
+  import { escStopsListen, keyIgnored, listenKeyTarget, SETTLE_MS, START_GUARD_MS } from '../lib/ptt';
+  import { pttUp, settleTalk } from '../lib/ptt.svelte';
   import { app } from '../lib/store.svelte';
   import { trackBM } from '../lib/bmstate.svelte';
-  import { auto, bindTile, flushAudio, listen, stopListen } from '../lib/listen.svelte';
+  import { bindTile, flushAudio, listen, pickSlot, savedSlot, startListen, stopListen } from '../lib/listen.svelte';
+  import { router } from '../lib/router.svelte';
   import { tiles } from '../lib/tiles.svelte';
-  import { autoPick, bmWatched, heardKey, listenSlots } from '../lib/tiles';
+  import { bmWatched, destStep, followSlot, heardKey, listenable, listenTiles, type Dest } from '../lib/tiles';
+  import { toast, toasts } from '../lib/toast.svelte';
+  import { listenNoVocoder } from '../lib/vocoder.svelte';
 
-  // The tiles read BrandMeister's statics, so they are kept loaded while the tiles need them (on every page, for the bar's buttons): read once and on returning to the tab.
+  // The tiles read BrandMeister's statics, so they are kept loaded while the tiles need them (on every page, for the Listen bar): read once and on returning to the tab.
   const bmWatch = $derived(bmWatched(app.node, app.modes));
   $effect(() => { if (bmWatch) return trackBM(); });
-  const slots = $derived(listenSlots(tiles.list));
-  $effect(() => { if (!auto.on && listen.slot >= 0 && !slots.includes(listen.slot)) stopListen(); }); // the tile is gone or has disconnected
-  // Auto Listen: the bound tile stays through mode/target changes and calls elsewhere; when it is gone (or nothing is bound) bind the only listenable tile, else the first with a call, else wait.
   $effect(() => {
-    if (!auto.on || listen.status === 'off') return;
-    const pick = autoPick(auto.only ? tiles.list.filter((m) => m.slot === auto.only) : tiles.list, listen.slot);
-    if (pick !== listen.slot) bindTile(pick);
+    if (listen.status === 'off') return;
+    const to = followSlot(tiles.list, listen.only, listen.slot);
+    if (to.only !== listen.only) listen.only = to.only;
+    if (to.slot !== listen.slot) bindTile(to.slot);
   });
+  // The audio path stays open across changes: drop the old audio still buffered when the heard tile's mode, target or name or the timeslot changes (not on the first look).
   const key = $derived(heardKey(tiles.list, listen.slot));
-  let heard: { slot: number; key: string | null } | null = null;
-  $effect(() => {
-    const k = key, slot = listen.slot, follow = auto.on;
-    untrack(() => {
-      if (slot < 0 || follow) { heard = null; return; }
-      if (!heard || heard.slot !== slot) heard = { slot, key: k };
-      else if (heard.key !== k) { heard = null; stopListen(); }
-    });
-  });
-  // Auto Listen keeps the audio path open across changes: drop the old audio still buffered when the heard tile's mode/target/name or the bound slot changes (not on the first look).
   let flushed: { slot: number; key: string | null } | null = null;
   $effect(() => {
-    const k = key, slot = listen.slot, on = auto.on && listen.status !== 'off';
+    const k = key, slot = listen.slot, on = listen.status !== 'off';
     untrack(() => {
       if (!on) { flushed = null; return; }
       if (flushed && (flushed.slot !== slot || flushed.key !== k)) flushAudio();
       flushed = { slot, key: k };
     });
   });
+  // Another destination: talking stops, and waits until you have seen the new one on the talk button.
+  let dest: Dest | null = null;
+  $effect(() => {
+    const m = listen.status === 'off' ? undefined : tiles.list.find((x) => x.slot === listen.slot), on = listen.status !== 'off';
+    untrack(() => {
+      if (!on) { dest = null; return; }
+      const first = !dest, s = destStep(dest, m);
+      dest = s.last;
+      if (s.moved) settleTalk(first ? START_GUARD_MS : SETTLE_MS);
+      else if (s.lost) pttUp();
+    });
+  });
   onDestroy(stopListen); // signing out
-  // Esc stops Listen on every page (and turns Auto Listen and Enable PTT off, like the heard tile's speaker), unless a dialog, a menu or an open list
-  // wants the key (it is still marked open while this runs), a drag took it (preventDefault), or the focus is in a field.
-  function onEsc(e: KeyboardEvent) {
-    const open = !!document.querySelector('dialog[open], [aria-expanded="true"]');
-    if (!escStopsListen(e, e.target as HTMLElement | null, listen.status !== 'off', open)) return;
+
+  /** On the Dashboard 1 and 2 put Listen on the TS1 and TS2 tile, and stop it there (either key with a single tile). */
+  function slotKey(e: KeyboardEvent) {
+    const slot = listenKeyTarget(e, listenTiles(tiles.list).map((m) => m.slot)), m = tiles.list.find((x) => x.slot === slot);
+    if (!m || !listenable(m)) return;
     e.preventDefault();
-    stopListen();
+    if (listen.status === 'off') { if (!listenNoVocoder()) { if (slot) pickSlot(slot); startListen(slot || savedSlot()); } }
+    else if (listen.slot === slot) stopListen();
+    else pickSlot(slot);
+  }
+  // Esc stops Listen on every page, unless a dialog, a menu or an open list wants the key (it is still marked open while this runs), a drag took it
+  // (preventDefault), or the focus is in a field.
+  function onKey(e: KeyboardEvent) {
+    const t = e.target as HTMLElement | null;
+    if (e.key === 'Escape') {
+      const open = !!document.querySelector('dialog[open], [aria-expanded="true"]');
+      if (!escStopsListen(e, t, listen.status !== 'off', open)) return;
+      e.preventDefault();
+      stopListen();
+      return;
+    }
+    if (router.path !== '/' || e.repeat || keyIgnored(t, !!document.querySelector('dialog[open]'), e)) return;
+    if (e.key !== ' ' && e.code !== 'Space') { slotKey(e); return; }
+    // Space without Listen keeps its use in the page (it scrolls, or presses the focused button), and says what is missing.
+    const say = 'Turn on Listen to talk';
+    if (listen.status === 'off' && app.pttOn && tiles.list.some(listenable) && !t?.closest?.('button, a, summary') && !toasts.list.some((x) => x.text === say)) toast(say, 'info');
   }
 </script>
-<svelte:window onkeydown={onEsc} />
+<svelte:window onkeydown={onKey} />

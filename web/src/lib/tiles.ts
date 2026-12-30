@@ -1,5 +1,5 @@
-// The Dashboard's radio tiles as plain data, shared by the tiles (SlotCards), the Now Calling bar's Listen buttons and the keeper that stops Listen
-// when its tile goes away (ListenKeeper): one computation, so they always agree. Actions (disconnect, reconnect, follow a caller) are passed in.
+// The Dashboard's radio tiles as plain data, shared by the tiles (SlotCards), the Listen bar and the keeper that has Listen follow its tile
+// (ListenKeeper): one computation, so they always agree. Actions (disconnect, reconnect, follow a caller) are passed in.
 import { effectiveSlot, hasModule, favoritesInOrder, modeTitle, perSlotActive, slotLocal, slotViews, targetTag, targetText } from './modes.ts';
 import { canReconnect, modeStatics, orderFavorites, orderTgs, rowIsTarget, slotLine, staticsFit, staticsKnown, targetParts, type SlotLine, type StaticsFit } from './tglist.ts';
 import { who } from './nowcalling.ts';
@@ -33,7 +33,7 @@ export interface Model {
   drops?: { until?: number; seconds: number };
   /** D-Star REF: the linked reflector lets the node listen only (ModeStatus.receiveOnly). */
   listenOnly?: boolean;
-  /** The tile reads "Not connected": its talker row is hidden (its space is kept) and Listen stops. */
+  /** The tile reads "Not connected": its talker row is hidden (its space is kept) and Listen waits. */
   idle?: boolean;
   /** Duplex: the mode uses the other slot only. */
   uses?: string;
@@ -240,20 +240,45 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
 /** A tile that can be listened to: it runs a mode on its own timeslot (or the one tile) and is connected ("Not connected" tiles are not). */
 export const listenable = (m: Pick<Model, 'mode' | 'idle' | 'uses'>): boolean => !!m.mode && !m.idle && !m.uses;
 
-/** The slots of the tiles that can be listened to, in tile order. */
-export const listenSlots = (models: Pick<Model, 'slot' | 'mode' | 'idle' | 'uses'>[]): number[] => models.filter(listenable).map((m) => m.slot);
-
-/** What changes under Listen on the heard tile (mode or target) and ends it; null when that tile is gone. */
+/** What changes under Listen on the heard tile (mode or target), so the old audio still buffered is dropped; null when that tile is gone. */
 export function heardKey(models: Pick<Model, 'slot' | 'mode' | 'cur' | 'head'>[], slot: number): string | null {
   const m = models.find((x) => x.slot === slot);
   // With a target the head is not part of it: a tune whose IPSC3 link times out keeps its target while the head reads the call channel ("Static 3100").
   return m ? `${m.mode}|${m.cur ?? ''}|${m.cur ? '' : m.head ?? ''}` : null;
 }
 
-/** The tile Auto Listen binds: the `bound` slot while that tile is still listenable (it stays, whatever else is live); else the only listenable tile, else the first listenable tile with a call in progress; -1 when none. */
-export function autoPick(models: Pick<Model, 'slot' | 'mode' | 'idle' | 'uses' | 'live'>[], bound: number): number {
-  const ok = models.filter(listenable);
-  if (bound >= 0 && ok.some((m) => m.slot === bound)) return bound;
-  if (ok.length === 1) return ok[0].slot;
-  return ok.find((m) => m.live)?.slot ?? -1;
+type Run = Pick<Model, 'slot' | 'mode' | 'idle' | 'uses' | 'live'>;
+/** The tiles Listen can choose from: with two of them the Listen bar has a TS1 | TS2 switch. */
+export const listenTiles = <T extends Pick<Model, 'mode' | 'uses'>>(models: T[]): T[] => models.filter((m) => m.mode && !m.uses);
+
+/** The timeslot Listen starts on: the one picked last in this browser (`saved`) if it is connected, else the one with a call, else the first connected one. */
+export function startSlot(models: Run[], saved: number): number {
+  const run = listenTiles(models), ok = run.filter(listenable), at = (l: Run[]) => l.find((m) => m.slot === saved);
+  return (at(ok) ?? ok.find((m) => m.live) ?? ok[0] ?? at(run) ?? run[0])?.slot ?? 0;
+}
+
+/** What Listen plays now (`slot`, -1: nothing is connected there, it waits) and the timeslot it is on (`only`). It never goes to the other timeslot by itself while both
+ *  run a mode, since that would also move where you talk. `bound` is the slot it played until now. */
+export function followSlot(models: Run[], only: number, bound: number): { only: number; slot: number } {
+  const run = listenTiles(models), has = (s: number) => run.some((m) => m.slot === s);
+  const keep = run.length === 1 ? run[0].slot : has(only) ? only : has(bound) ? bound : startSlot(run, 0);
+  const m = run.find((x) => x.slot === keep);
+  return { only: keep || only, slot: m && listenable(m) ? keep : -1 };
+}
+
+/** Where a transmission from the browser goes on the heard tile: the connected target, or with none the talkgroup of the call hang (the node tunes that one). */
+export interface Dest { slot: number; mode: string; to: string; /** `to` is connected (not a call hang, nor a target that has gone). */ on: boolean }
+/** Follows the destination: `moved` when it is another one than before, so that talking waits a moment (settleTalk). A target that goes away and comes back has not moved, and
+ *  neither has a call hang: it is the call just heard, and answering it is what the hang is for. `lost`: the target has just been disconnected, so a transmission to it ends. */
+export function destStep(last: Dest | null, m: Pick<Model, 'slot' | 'mode' | 'cur' | 'hang'> | undefined): { last: Dest | null; moved: boolean; lost: boolean } {
+  if (!m) return { last, moved: false, lost: false };
+  const cur = m.cur ?? '', to = cur || (m.hang ? String(m.hang.tg) : '');
+  if (!last || last.slot !== m.slot || last.mode !== m.mode) return { last: { slot: m.slot, mode: m.mode, to, on: !!cur }, moved: true, lost: false };
+  return { last: { ...last, to: to || last.to, on: !!cur }, moved: !!cur && cur !== last.to, lost: last.on && !cur };
+}
+
+/** The destination in words for the talk button, after the mode's name: "93", "US-WolfDen"; '' when nothing is connected. */
+export function destText(m: Pick<Model, 'cur' | 'head' | 'fit' | 'linkDown' | 'hang'>, nowMs: number): string {
+  if (m.cur) return m.linkDown || m.fit || !m.head ? m.cur : m.head.replace(/^TG /, '');
+  return m.hang && Date.parse(m.hang.until) > nowMs ? String(m.hang.tg) : '';
 }

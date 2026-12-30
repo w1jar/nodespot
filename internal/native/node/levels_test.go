@@ -23,6 +23,7 @@ func TestPathFor(t *testing.T) {
 		{mode.NXDN, "", PathVocoder},
 		{mode.P25, "", PathVocoder},
 		{mode.M17, "", PathVocoder},
+		{mode.DStar, "", PathVocoder},
 		{mode.AllStar, "", PathAnalog},
 		{mode.EchoLink, "", PathEchoLink},
 		{mode.EchoTest, echotest.CodecPlain, PathAnalog},
@@ -202,7 +203,7 @@ func TestLevelTrimTargets(t *testing.T) {
 
 func TestCodecFor(t *testing.T) {
 	for name, want := range map[string]string{mode.BM: CodecAMBE, mode.YSF: CodecAMBE, mode.NXDN: CodecAMBE,
-		mode.P25: CodecIMBE, mode.M17: CodecCodec2, mode.EchoLink: CodecGSM, mode.AllStar: CodecULaw, "": ""} {
+		mode.P25: CodecIMBE, mode.M17: CodecCodec2, mode.EchoLink: CodecGSM, mode.AllStar: CodecULaw, mode.DStar: "", "": ""} {
 		if got := CodecFor(name, ""); got != want {
 			t.Errorf("%q: %q, want %q", name, got, want)
 		}

@@ -31,7 +31,8 @@ const (
 	// keeps the transmission alive (webDeadMan).
 	AudioTX byte = 0x02
 	// AudioKey asks to transmit from the tile of slot (web server to node;
-	// no payload). The node answers with an AudioState.
+	// no payload, or one byte of flags: KeyNoLevel). The node answers with an
+	// AudioState.
 	AudioKey byte = 0x03
 	// AudioUnkey ends the transmission (web server to node; no payload).
 	AudioUnkey byte = 0x04
@@ -48,6 +49,11 @@ const (
 	// AudioTXWide is AudioTX at 48 kHz, for a transmission whose AudioState
 	// says rate 48000.
 	AudioTXWide byte = 0x08
+
+	// KeyNoLevel is the flag of an AudioKey for audio whose level the operator
+	// set by hand: the node's AGC leaves this transmission alone. Unknown
+	// flags are ignored.
+	KeyNoLevel byte = 0x01
 
 	// AudioHeaderLen is the size of the header of a message.
 	AudioHeaderLen = 4
@@ -196,7 +202,11 @@ func (s *Server) audioConn(ctx context.Context, c net.Conn, l *Listener) {
 			buf = p[:0]
 			switch typ {
 			case AudioKey:
-				s.e.WebKey(o, int(slot))
+				if len(p) > 0 && p[0]&KeyNoLevel != 0 {
+					s.e.WebKeyNoLevel(o, int(slot))
+				} else {
+					s.e.WebKey(o, int(slot))
+				}
 			case AudioUnkey:
 				s.e.WebUnkey(o)
 			case AudioTX:
@@ -272,8 +282,9 @@ func (a *AudioStream) Next() (typ, slot byte, payload []byte, err error) {
 	}
 }
 
-// Send sends a message to the node: AudioKey, AudioUnkey, AudioWide (no
-// payload), AudioTX (an AudioFrameLen payload) or AudioTXWide (AudioWideLen). It may be called while Next waits.
+// Send sends a message to the node: AudioKey (no payload or the flags),
+// AudioUnkey or AudioWide (no payload), AudioTX (an AudioFrameLen payload) or
+// AudioTXWide (AudioWideLen). It may be called while Next waits.
 func (a *AudioStream) Send(typ, slot byte, payload []byte) error {
 	if len(payload) > maxAudioPayload {
 		return fmt.Errorf("audio message of %d bytes", len(payload))

@@ -17,8 +17,33 @@ export function initFocusMode(doc: Document = document): void {
 /** The click came from a mouse or a tap (a click made with Enter or Space has detail 0). */
 export const pointerClick = (e: { detail: number }): boolean => e.detail > 0;
 
-/** After a mouse click or a tap, the button lets go of focus, so a later Space or Enter does not press it again (the Listen, Auto Listen and
- *  Enable PTT toggles: Space is push-to-talk). A button pressed from the keyboard keeps focus. */
+/** For a panel of controls beside push-to-talk, which ignores Space while a slider, a list or a switch has the focus: after a pointer use the
+ *  control lets go of it; a keyboard user keeps it. A slider lets go when the drag ends, a list when a choice is made (not while it is open).
+ *  Use it as an attachment on the panel. Returns the cleanup. */
+export function releasePointerFocus(panel: HTMLElement): () => void {
+  const doc = panel.ownerDocument;
+  // In a timeout: after the control's own events. Still the focus, and still a pointer (a key that moves focus takes the class away).
+  const drop = (el: Element) => setTimeout(() => { if (doc.activeElement === el && doc.documentElement.classList.contains('mouse')) (el as HTMLElement).blur(); });
+  const change = (e: Event) => { drop(e.target as Element); };
+  const up = (e: Event) => { if ((e.target as HTMLInputElement).type === 'range') drop(e.target as Element); };
+  const click = (e: MouseEvent) => {
+    const t = e.target as Element, el = t.closest('button, a, input[type=checkbox]') ?? t.closest('label')?.control;
+    if (el && pointerClick(e)) drop(el);
+  };
+  panel.addEventListener('change', change);
+  panel.addEventListener('pointerup', up);
+  panel.addEventListener('pointercancel', up);
+  panel.addEventListener('click', click);
+  return () => {
+    panel.removeEventListener('change', change);
+    panel.removeEventListener('pointerup', up);
+    panel.removeEventListener('pointercancel', up);
+    panel.removeEventListener('click', click);
+  };
+}
+
+/** After a mouse click or a tap, the button lets go of focus, so a later Space or Enter does not press it again (the Listen button and the
+ *  Listen bar's: Space is push-to-talk). A button pressed from the keyboard keeps focus. */
 export function releaseAfterPointer(e: MouseEvent): void {
   if (pointerClick(e)) (e.currentTarget as HTMLElement | null)?.blur();
 }

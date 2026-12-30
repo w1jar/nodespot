@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, agoShort, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateName, stripState, halfLink, halvesLabel, slotHalves, slotLastText, forModes } from './nowcalling.ts';
+import { tilePlace, callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, agoShort, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateName, stripState, halfLink, halvesLabel, slotHalves, slotLastText, forModes } from './nowcalling.ts';
 import { setModeTitles } from './modes.ts';
 import type { ModeInfo, NowCall } from './types';
 
@@ -326,4 +326,11 @@ test('forModes keeps only the calls of the active mode(s)', () => {
   assert.deepEqual(forModes({ current: ysf, recent: [old] }, ['bm']), { current: null, recent: [] });
   assert.deepEqual(forModes({ current: rf, recent: [] }, []), { current: rf, recent: [] });
   assert.deepEqual(forModes({ current: ysf, recent: [] }, []), { current: null, recent: [] });
+});
+
+test('tilePlace: no country after a US state or a Canadian province, kept elsewhere', () => {
+  assert.equal(tilePlace('Shelbyville, XX, United States', { cc: 'us', country: 'United States' }), 'Shelbyville, XX');
+  assert.equal(tilePlace('Springfield, XX, Germany', { cc: 'de', country: 'Germany' }), 'Springfield, XX, Germany');
+  assert.equal(tilePlace('Shelbyville, United States', { cc: 'US', country: 'United States' }), 'Shelbyville, United States');
+  assert.equal(tilePlace(undefined, {}), '');
 });

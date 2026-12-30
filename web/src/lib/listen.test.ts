@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { oneListener, type TabChannel } from './listentabs.ts';
-import { backoff, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted, hearText, NOVOC_TEXT } from './listen.ts';
+import { Booster, CEILING, backoff, SlowStep, within, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted, hearText, NOVOC_TEXT } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
   const b = new ArrayBuffer(322), v = new DataView(b);
@@ -38,7 +38,7 @@ test('wanted', () => {
   assert.ok(wanted(2, 2) && wanted(1, 1) && wanted(0, 0));
   assert.ok(!wanted(1, 2) && !wanted(2, 1)); // per-slot tiles: exact, no mixing
   assert.ok(!wanted(0, 2) && !wanted(0, 1)); // a frame of a one-timeslot mode is no per-slot tile's
-  assert.ok(!wanted(0, -1) && !wanted(1, -1) && !wanted(2, -1)); // Auto Listen with no tile bound (-1) plays nothing
+  assert.ok(!wanted(0, -1) && !wanted(1, -1) && !wanted(2, -1)); // no tile bound (-1) plays nothing
   assert.ok(wanted(1, 0) && wanted(2, 0)); // the one tile plays whatever arrives
 });
 
@@ -231,7 +231,13 @@ test('level and meter', () => {
 });
 
 test('backoff', () => {
-  assert.deepEqual([1, 2, 3, 6, 9].map(backoff), [1000, 2000, 4000, 15000, 15000]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 9].map(backoff), [300, 300, 800, 1500, 3000, 5000, 5000]);
+});
+
+test('a step of starting Listen has a time limit', async () => {
+  assert.equal(await within(Promise.resolve(7), 20, 'x'), 7);
+  await assert.rejects(within(Promise.reject(new Error('no')), 20, 'x'), /^Error: no$/);
+  await assert.rejects(within(new Promise(() => {}), 20, 'the ticket'), (e) => e instanceof SlowStep && /the ticket/.test(e.message));
 });
 
 
@@ -315,4 +321,24 @@ test('novocPopover: missing, not answering, declined', async () => {
   assert.equal(novocPopover(undefined).text, NOVOC_TEXT);
   for (const kind of ['usb', 'server']) assert.match(novocPopover({ kind }).text, /not answering/);
   assert.match(novocPopover({ kind: '', noVocoder: true }).text, /Listen needs a vocoder/);
+});
+
+test('Booster: quiet audio gets the whole boost, loud audio never passes the ceiling, 1 changes nothing', () => {
+  const rate = 48000, look = Math.round(0.005 * rate), g = 10 ** (15 / 20);
+  const run = (amp: (i: number) => number, boost: number) => {
+    const x = Float32Array.from({ length: rate }, (_, i) => amp(i) * Math.sin(2 * Math.PI * 400 * i / rate)), y = x.slice(), b = new Booster(rate, boost);
+    for (let i = 0; i < y.length; i += 128) b.process(y.subarray(i, i + 128));
+    return { x, y, peak: y.reduce((m, v) => Math.max(m, Math.abs(v)), 0) };
+  };
+  const same = run(() => 0.5, 1), quiet = run(() => 0.1, g);
+  for (let i = look; i < rate; i += 97) { assert.ok(Math.abs(same.y[i] - same.x[i - look]) < 1e-5); assert.ok(Math.abs(quiet.y[i] - g * quiet.x[i - look]) < 1e-4); }
+  const loud = run((i) => (i % 9600 < 2400 ? 0.9 : 0.05), g); // bursts out of quiet
+  assert.ok(loud.peak <= CEILING + 1e-4 && loud.peak > 0.85, String(loud.peak));
+});
+
+test('Booster: a new boost is followed without a step', () => {
+  const b = new Booster(48000), x = new Float32Array(9600).fill(0.1);
+  b.process(x.subarray(0, 4800)); b.boost = 4; b.process(x.subarray(4800));
+  let step = 0; for (let i = 1000; i < x.length; i++) step = Math.max(step, Math.abs(x[i] - x[i - 1]));
+  assert.ok(step < 0.001, String(step)); assert.ok(Math.abs(x[x.length - 1] - 0.4) < 0.01);
 });

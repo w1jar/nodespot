@@ -1,7 +1,7 @@
 // The tile list shared by the Dashboard, the Now calling bar and the Listen keeper. Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { autoPick, bmWatched, busyOf, dropsText, heardKey, linkDrops, linkIsDown, listenable, listenSlots, localTxText, tileModels, type TileActs } from './tiles.ts';
+import { bmWatched, busyOf, destStep, destText, dropsText, followSlot, heardKey, linkDrops, linkIsDown, listenable, listenTiles, localTxText, startSlot, tileModels, type TileActs } from './tiles.ts';
 import type { ModeInfo, NodeJSON } from './types';
 
 const acts = { unlinkSlot() {}, unlinkMode() {}, reconnectSlot() {}, followTalker: (() => undefined) as unknown as TileActs['followTalker'] } satisfies TileActs;
@@ -10,18 +10,18 @@ const asl = { name: 'asl', title: 'AllStar' };
 
 test('single tile: connected is listenable, not connected is not, no mode has none', () => {
   const on = tileModels(inp({ active: 'asl', mode: { state: 'connected', target: { id: '1999' } }, radio: {} }, [asl]), acts);
-  assert.deepEqual(listenSlots(on), [0]);
+  assert.deepEqual(slotsOf(on), [0]);
   const off = tileModels(inp({ active: 'asl', mode: { state: 'idle' }, radio: {} }, [asl]), acts);
   assert.equal(off.length, 1);
-  assert.deepEqual(listenSlots(off), []);
-  assert.deepEqual(listenSlots(tileModels(inp({ active: '', radio: {} }, [asl]), acts)), []);
+  assert.deepEqual(slotsOf(off), []);
+  assert.deepEqual(slotsOf(tileModels(inp({ active: '', radio: {} }, [asl]), acts)), []);
 });
 
 test('split timeslots: one tile per slot, an empty slot is not listenable', () => {
   const node = { split: true, radio: {}, slots: [{ slot: 1, active: 'asl', mode: { state: 'connected', target: { id: '1999' } } }, { slot: 2 }] };
   const tiles = tileModels(inp(node, [asl]), acts);
   assert.deepEqual(tiles.map((m) => m.slot), [1, 2]);
-  assert.deepEqual(listenSlots(tiles), [1]);
+  assert.deepEqual(slotsOf(tiles), [1]);
 });
 
 test('listenable: needs a mode, not idle, not the other slot\'s tile', () => {
@@ -46,16 +46,59 @@ test('bmWatched only for a homebrew BrandMeister mode', () => {
   assert.equal(bmWatched(null, []), false);
 });
 
-test('autoPick: the bound tile stays while listenable, else the only tile, else the first live one', () => {
-  const t = (slot: 0 | 1 | 2, o: object = {}) => ({ slot, mode: 'bm', ...o });
-  assert.equal(autoPick([t(1), t(2, { live: 'remote' })], 1), 1); // bound and listenable: stays even if the other is live
-  assert.equal(autoPick([t(1, { idle: true }), t(2)], 1), 2); // bound tile gone, one listenable: that one
-  assert.equal(autoPick([t(1), t(2)], -1), -1); // two listenable, none live: wait
-  assert.equal(autoPick([t(1), t(2, { live: 'remote' })], -1), 2);
-  assert.equal(autoPick([t(1, { live: 'local' }), t(2, { live: 'remote' })], -1), 1); // first in tile order
-  assert.equal(autoPick([t(1, { idle: true }), t(2, { mode: '' })], -1), -1); // nothing listenable
-  assert.equal(autoPick([t(0)], -1), 0); // single tile
-  assert.equal(autoPick([t(0)], 0), 0);
+const slotsOf = (m: ReturnType<typeof tileModels>) => listenTiles(m).filter(listenable).map((x) => x.slot);
+const t = (slot: 0 | 1 | 2, o: object = {}) => ({ slot, mode: 'bm', ...o });
+
+test('startSlot: the timeslot picked last if it is connected, else the one with a call, else the first connected one', () => {
+  assert.equal(startSlot([t(1), t(2, { live: 'remote' })], 1), 1);
+  assert.equal(startSlot([t(1), t(2, { live: 'remote' })], 0), 2);
+  assert.equal(startSlot([t(1), t(2)], 0), 1);
+  assert.equal(startSlot([t(1, { idle: true }), t(2)], 1), 2); // nothing to hear on the picked one
+  assert.equal(startSlot([t(1, { idle: true }), t(2, { idle: true })], 2), 2);
+  assert.equal(startSlot([t(0)], 2), 0); // a radio without timeslots
+  assert.equal(startSlot([], 1), 0);
+});
+
+test('followSlot: Listen stays on its timeslot, and waits there while nothing is connected', () => {
+  assert.deepEqual(followSlot([t(1), t(2, { live: 'remote' })], 1, 1), { only: 1, slot: 1 });
+  assert.deepEqual(followSlot([t(1, { idle: true }), t(2, { live: 'remote' })], 1, 1), { only: 1, slot: -1 }); // never to the other one by itself
+  assert.deepEqual(followSlot([t(1), t(2)], 2, 1), { only: 2, slot: 2 }); // picked in the bar
+  assert.deepEqual(followSlot([t(1, { mode: '' }), t(2)], 1, 1), { only: 2, slot: 2 }); // one mode left: that one
+  assert.deepEqual(followSlot([t(1), t(2, { uses: 'x' })], 2, -1), { only: 1, slot: 1 });
+  assert.deepEqual(followSlot([t(0)], 2, 2), { only: 2, slot: 0 }); // the hat has no timeslots any more
+  assert.deepEqual(followSlot([t(1), t(2)], 0, 0), { only: 1, slot: 1 });
+  assert.deepEqual(followSlot([t(0, { mode: '' })], 0, 0), { only: 0, slot: -1 });
+});
+
+test('destStep: another mode, target or timeslot has moved; a call hang and a link that comes back have not', () => {
+  const at = (last: Parameters<typeof destStep>[0], m: Parameters<typeof destStep>[1]) => destStep(last, m);
+  const hang = (tg: number) => ({ hang: { tg, until: '' } });
+  let s = at(null, t(1, { cur: '91' }));
+  assert.deepEqual(s, { last: { slot: 1, mode: 'bm', to: '91', on: true }, moved: true, lost: false });
+  assert.equal(at(s.last, t(1, { cur: '91' })).moved, false);
+  assert.equal(at(s.last, t(1, { cur: '92' })).moved, true);
+  assert.equal(at(s.last, t(2, { cur: '91' })).moved, true);
+  assert.equal(at(s.last, t(1, { cur: '91', mode: 'tgif' })).moved, true);
+  s = at(s.last, undefined); // the tile is gone for a moment
+  s = at(s.last, t(1));
+  assert.deepEqual([s.moved, s.lost], [false, true]); // disconnected: a transmission ends
+  assert.equal(at(s.last, t(1)).lost, false);
+  assert.equal(at(s.last, t(1, { cur: '91' })).moved, false);
+  assert.equal(at(s.last, t(1, { cur: '3100' })).moved, true);
+  // Statics only: a call on 3100 ends, its hang is answered, and the node tunes 3100 while the key is held.
+  s = at(at(null, t(1)).last, t(1, hang(3100)));
+  assert.equal(s.moved, false);
+  assert.equal(at(s.last, t(1, { cur: '3100' })).moved, false);
+  assert.equal(at(s.last, t(1, { cur: '91' })).moved, true);
+});
+
+test('destText: where the browser would talk', () => {
+  assert.equal(destText({ cur: '93', head: 'TG 93' }, 0), '93');
+  assert.equal(destText({ cur: '00123', head: 'US-Example' }, 0), 'US-Example');
+  assert.equal(destText({ cur: '91', head: 'Static 3100', linkDown: true }, 0), '91'); // a key-up links it again
+  assert.equal(destText({ head: 'Static 3100', hang: { tg: 3100, until: '1970-01-01T00:00:10Z' } }, 5000), '3100');
+  assert.equal(destText({ head: 'Static 3100', hang: { tg: 3100, until: '1970-01-01T00:00:10Z' } }, 15000), '');
+  assert.equal(destText({ head: 'Not connected' }, 0), '');
 });
 
 test('hang: passed through only while the tile is listening', () => {

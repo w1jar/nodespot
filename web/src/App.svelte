@@ -15,6 +15,8 @@
   import QsoWindow from './components/QsoWindow.svelte';
   import ListenKeeper from './components/ListenKeeper.svelte';
   import ModeSettingsDialog from './components/ModeSettingsDialog.svelte';
+  import ListenBar from './components/ListenBar.svelte';
+  import { listen } from './lib/listen.svelte';
   import { qsoState } from './lib/qso.svelte';
 
   // A machine that is only an AMBE server: no dashboard, map, schedules or QSO log; the vocoders are its main page.
@@ -47,12 +49,12 @@
   <Login />
 {:else if stationSetupOpen()}
   <Header />
-  <main class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4"><NodeSetup /></main>
+  <main class="page mx-auto max-w-[1100px] px-3 pt-2 sm:px-4"><NodeSetup /></main>
 {:else if onMap}
   {#await import('./components/CallerMap.svelte') then m}<m.default />{/await}
 {:else}
   <Header />
-  <main class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4">
+  <main class="page mx-auto max-w-[1100px] px-3 pt-2 sm:px-4">
     {#if ambeOnly}
       {#if settingsOpen}{#await import('./components/settings/SettingsShell.svelte') then m}<m.default />{/await}
       {:else}{#await import('./components/settings/Vocoders.svelte') then m}<m.default />{/await}{/if}
@@ -64,6 +66,6 @@
   </main>
 {/if}
 <!-- The map is a display nobody types at: the QSO window stays with the pages that have the Header, until Log QSO is pressed on the map. -->
-{#if app.user && !ambeOnly}{#if !onMap || qsoState.used}<QsoWindow />{/if}<ListenKeeper /><ModeSettingsDialog />{/if}
+{#if app.user && !ambeOnly}{#if !onMap || qsoState.used}<QsoWindow />{/if}<ListenKeeper />{#if listen.status !== 'off'}<ListenBar />{/if}<ModeSettingsDialog />{/if}
 <Toasts />
 <RestartBanner />

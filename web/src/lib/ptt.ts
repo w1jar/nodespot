@@ -1,5 +1,5 @@
 // Pure helpers for push-to-talk from the browser (docs/API.md "Push-to-talk"). The browser sends over the Listen
-// WebSocket: binary 0x02 TX [slot][160 samples of int16 LE, 8 kHz, 20 ms] (also the heartbeat), 0x03 KEY [slot] and
+// WebSocket: binary 0x02 TX [slot][160 samples of int16 LE, 8 kHz, 20 ms] (also the heartbeat), 0x03 KEY [slot][flags] and
 // 0x04 UNKEY [slot]. The node answers with TEXT JSON state messages (parseState). When the state says rate 48000 the audio goes as
 // 0x08 TX [slot][960 samples at 48 kHz].
 import { FRAME, RATE, WIDE_FRAME, WIDE_RATE } from './listen.ts';
@@ -9,7 +9,11 @@ export const TYPE_KEY = 3;
 export const TYPE_UNKEY = 4;
 export const TYPE_TX_WIDE = 8;
 
-export const keyMsg = (slot: number): Uint8Array => new Uint8Array([TYPE_KEY, slot]);
+/** KEY flag: the level is set by hand, so the node's AGC leaves this transmission alone. */
+export const KEY_NO_LEVEL = 1;
+
+/** KEY; `manual` adds the flags byte (without it the message is the one every server knows). */
+export const keyMsg = (slot: number, manual = false): Uint8Array => new Uint8Array(manual ? [TYPE_KEY, slot, KEY_NO_LEVEL] : [TYPE_KEY, slot]);
 export const unkeyMsg = (slot: number): Uint8Array => new Uint8Array([TYPE_UNKEY, slot]);
 
 /** Cut-off of the low-pass in front of the decimation, Hz (telephone band, with room below 4 kHz). */
@@ -121,8 +125,8 @@ export interface AvailIn {
   micDenied: boolean;
   /** Listen is on for this tile: PTT works only then. */
   listening: boolean;
-  /** PTT is armed: always, unless Auto Listen is on and Enable PTT is not. */
-  armed: boolean;
+  /** The destination has just changed (settleTalk): talking waits a moment, so nobody talks into the new one unseen. */
+  settling: boolean;
   /** Who talks on this tile now (null when nobody; '' when somebody without a name). A talker we keyed ourselves is not passed. */
   busy: string | null;
   /** The last state message for this tile while we hold the key. */
@@ -130,15 +134,15 @@ export interface AvailIn {
   /** We are keyed (the key was sent and not released). */
   keyed: boolean;
 }
-export interface Avail { state: 'idle' | 'busy' | 'tx' | 'unavailable'; reason?: string; talker?: string; why?: 'off' | 'https' | 'listen' | 'arm' | 'mic' | 'media' | Why | 'timeout' }
+export interface Avail { state: 'idle' | 'busy' | 'tx' | 'unavailable'; reason?: string; talker?: string; why?: 'off' | 'https' | 'listen' | 'settle' | 'mic' | 'media' | Why | 'timeout' }
 
-/** What the PTT button shows. Order: switch off, no secure page, no mic API, Listen off, not armed, mic blocked, then the node's own word, then who talks. */
+/** What the PTT button shows. Order: switch off, no secure page, no mic API, Listen off, just moved, mic blocked, then the node's own word, then who talks. */
 export function availability(a: AvailIn): Avail {
   if (!a.enabled) return { state: 'unavailable', reason: 'Push-to-talk from the browser is off. Turn it on in Settings, Sound.', why: 'off' };
   if (!a.secure) return { state: 'unavailable', reason: 'PTT needs HTTPS', why: 'https' };
   if (!a.hasMedia) return { state: 'unavailable', reason: 'This browser cannot use a microphone', why: 'media' };
   if (!a.listening) return { state: 'unavailable', reason: 'Turn on Listen first', why: 'listen' };
-  if (!a.armed) return { state: 'unavailable', reason: 'Enable PTT in the header first', why: 'arm' };
+  if (a.settling) return { state: 'unavailable', reason: 'You now talk somewhere else: check where, then press', why: 'settle' };
   if (a.micDenied) return { state: 'unavailable', reason: 'Microphone blocked: allow it in the browser settings', why: 'mic' };
   const s = a.server;
   if (s?.ptt === 'timeout') return { state: 'unavailable', reason: 'Time limit reached: release, then press again', why: 'timeout' };
@@ -148,23 +152,22 @@ export function availability(a: AvailIn): Avail {
   if (a.busy !== null) return { state: 'busy', talker: a.busy, reason: busyText(a.busy) };
   return { state: 'idle' };
 }
-/** The talk button on the Now Calling map: grey (`why` says what is missing), to be armed, ready, busy, on the air, or refused by the node. */
-export type TalkFace = 'off' | 'arm' | 'ready' | 'busy' | 'tx' | 'refused';
-/** No talking this long after the tap that armed it: a double tap only arms. */
-export const ARM_GUARD_MS = 700;
-/** `pa` is availability() for the tile the map plays, `tile` that there is one. The map asks for arming also when Listen was started on the Dashboard's tile, where Listen alone arms it. */
-export function talkFace(pa: Avail, i: { listenOn: boolean; tile: boolean; armed: boolean }): { face: TalkFace; why?: string } {
+/** The talk button of the Listen bar: grey (`why` says what is missing), waiting after a move, ready, busy, on the air, or refused by the node. */
+export type TalkFace = 'off' | 'wait' | 'ready' | 'busy' | 'tx' | 'refused';
+/** No talking this long after the destination changed, so you see the new one first. */
+export const SETTLE_MS = 2000;
+/** The same when Listen has just been turned on: the button appears under your finger. */
+export const START_GUARD_MS = 700;
+/** `pa` is availability() for the tile Listen plays, `goes` that a transmission there has somewhere to go, `none` what to say when it has not. */
+export function talkFace(pa: Avail, goes: boolean, none = 'Connect to something to talk'): { face: TalkFace; why?: string } {
   if (pa.why === 'off' || pa.why === 'https' || pa.why === 'media') return { face: 'off', why: pa.reason };
-  if (!i.listenOn) return { face: 'off', why: 'Turn on Listen to talk' };
-  if (!i.tile || pa.why === 'listen') return { face: 'off', why: 'Connect to something to talk' };
-  if (!i.armed) return { face: 'arm' };
+  if (!goes || pa.why === 'listen') return { face: 'off', why: none };
+  if (pa.why === 'settle') return { face: 'wait', why: pa.reason };
   if (pa.state === 'tx') return { face: 'tx' };
   if (pa.state === 'busy') return { face: 'busy', why: pa.reason };
   if (pa.state === 'unavailable') return { face: 'refused', why: pa.reason };
   return { face: 'ready' };
 }
-/** What to say when a press of the button cannot talk and nothing else on the tile says why: `''` when it can, or when the button's own note opens. */
-export const pressText = (pa: Avail): string => (pa.state === 'busy' || (pa.state === 'unavailable' && (pa.why === 'listen' || pa.why === 'arm')) ? pa.reason ?? '' : '');
 const busyText = (who: string) => (who ? `Busy: ${who} is talking` : 'Busy: someone is talking');
 
 /** The mic level meter, 0..1: RMS in dBFS, -50 dB and below 0, -10 dB and above 1. */
@@ -196,23 +199,20 @@ export function keyIgnored(t: KeyTarget | null | undefined, dialogOpen: boolean,
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!t?.isContentEditable;
 }
 export const spaceIgnored = keyIgnored;
+/** Space on a page of forms (Settings, the QSO log) presses the button, link or list that has the focus instead of talking; on the Dashboard and the map it always talks. */
+export const spacePresses = (path: string, t: { closest?: (s: string) => unknown } | null | undefined): boolean => path !== '/' && path !== '/map' && !!t?.closest?.('button, a, summary, [role], [tabindex]');
 
-/** Esc stops Listen when nothing else wants it: Listen (or Auto Listen) is on, nothing handled the key already (a drag cancel, a locked dialog),
+/** Esc stops Listen when nothing else wants it: Listen is on, nothing handled the key already (a drag cancel, a locked dialog),
  *  no dialog, menu or list is open (`open`), the focus is not in a field, and it is no repeat and no Ctrl, Alt or Meta chord. */
 export function escStopsListen(e: { key?: string; repeat?: boolean; defaultPrevented?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }, t: KeyTarget | null | undefined, listening: boolean, open: boolean): boolean {
   return e.key === 'Escape' && listening && !e.repeat && !e.defaultPrevented && !keyIgnored(t, open, e);
 }
 
-/** The tile a number key toggles Listen on: "1" the TS1 tile, "2" the TS2 tile; with a single tile either key picks it. `tiles` are the slot numbers shown; -1 when the key picks none. Numpad digits count. */
+/** The tile a number key puts Listen on (or stops it on): "1" the TS1 tile, "2" the TS2 tile; with a single tile either key picks it. `tiles` are the slot numbers shown; -1 when the key picks none. Numpad digits count. */
 export function listenKeyTarget(e: { key?: string; code?: string }, tiles: number[]): number {
   const k = e.code === 'Numpad1' || e.code === 'Numpad2' ? e.code.slice(-1) : e.key;
   if (k !== '1' && k !== '2') return -1;
   if (tiles.length === 1) return tiles[0];
   const n = Number(k);
   return tiles.includes(n) ? n : -1;
-}
-
-/** The tile Space keys: only the one whose Listen plays; none (-1) when no Listen plays. `slots` are the tiles that can send (their slot numbers). */
-export function spaceTarget(slots: number[], listenSlot: number): number {
-  return listenSlot >= 0 && slots.includes(listenSlot) ? listenSlot : -1;
 }

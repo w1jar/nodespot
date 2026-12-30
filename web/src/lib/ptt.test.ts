@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, pressText, escStopsListen, spaceAct, spaceIgnored, spaceTarget, talkFace, talkKeys, unkeyMsg } from './ptt.ts';
+import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, escStopsListen, spaceAct, spaceIgnored, spacePresses, talkFace, talkKeys, unkeyMsg } from './ptt.ts';
 
 const sine = (hz: number, rate: number, secs: number) => Float32Array.from({ length: Math.round(rate * secs) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
 const rms = (a: Float32Array, skip = 200) => { let s = 0; for (let i = skip; i < a.length - skip; i++) s += a[i] * a[i]; return Math.sqrt(s / (a.length - 2 * skip)); };
@@ -70,6 +70,7 @@ test('the framer clips and writes little endian', () => {
 
 test('key and unkey messages', () => {
   assert.deepEqual([...keyMsg(2)], [3, 2]);
+  assert.deepEqual([...keyMsg(1, true)], [3, 1, 1], 'the level set by hand: the flags byte');
   assert.deepEqual([...unkeyMsg(0)], [4, 0]);
 });
 
@@ -90,7 +91,7 @@ test('countdown reads m:ss', () => {
   assert.equal(countdown(-3), '0:00');
 });
 
-const ok = { enabled: true, secure: true, hasMedia: true, listening: true, armed: true, micDenied: false, busy: null, server: null, keyed: false };
+const ok = { enabled: true, secure: true, hasMedia: true, listening: true, settling: false, micDenied: false, busy: null, server: null, keyed: false };
 test('availability: idle, busy, tx and unavailable', () => {
   assert.equal(availability(ok).state, 'idle');
   assert.deepEqual(availability({ ...ok, busy: 'N1CALL' }), { state: 'busy', talker: 'N1CALL', reason: 'Busy: N1CALL is talking' });
@@ -120,12 +121,12 @@ test('availability: PTT stays disabled until Listen is on for the tile', () => {
   assert.equal(availability({ ...ok, listening: false, secure: false }).why, 'https');
 });
 
-test('availability: under Auto Listen PTT needs Enable PTT, with its own reason', () => {
-  const a = availability({ ...ok, armed: false });
-  assert.deepEqual([a.state, a.reason, a.why], ['unavailable', 'Enable PTT in the header first', 'arm']);
-  assert.equal(availability({ ...ok, armed: false, listening: false }).why, 'listen'); // no Listen on the tile beats "not armed"
-  assert.equal(availability({ ...ok, armed: false, secure: false }).why, 'https');
-  assert.equal(availability({ ...ok, armed: false, micDenied: true }).why, 'arm'); // armed is checked right after listening
+test('availability: right after a move nothing is sent, whatever else is true of the tile', () => {
+  const a = availability({ ...ok, settling: true });
+  assert.deepEqual([a.state, a.why], ['unavailable', 'settle']);
+  assert.equal(availability({ ...ok, settling: true, busy: 'X' }).why, 'settle');
+  assert.equal(availability({ ...ok, settling: true, listening: false }).why, 'listen');
+  assert.equal(availability({ ...ok, settling: true, secure: false }).why, 'https');
 });
 
 test('the switch off beats HTTPS and Listen, and says where to turn it on', () => {
@@ -153,16 +154,6 @@ test('Space is ignored in fields, with a dialog open and with a modifier, not on
   assert.equal(spaceIgnored(null, false, e), false);
   assert.equal(spaceIgnored({ tagName: 'BODY' }, true, e), true);
   assert.equal(spaceIgnored({ tagName: 'BODY' }, false, { ctrlKey: true }), true);
-});
-
-test('Space keys only the tile whose Listen plays', () => {
-  assert.equal(spaceTarget([1, 2], 2), 2);
-  assert.equal(spaceTarget([1, 2], -1), -1);
-  assert.equal(spaceTarget([0], -1), -1);
-  assert.equal(spaceTarget([1], -1), -1);
-  assert.equal(spaceTarget([0], 0), 0);
-  assert.equal(spaceTarget([1, 2], 0), -1);
-  assert.equal(spaceTarget([], -1), -1);
 });
 
 test('1 and 2 pick the TS1 and TS2 tile; one tile answers to both; numpad counts', () => {
@@ -193,17 +184,15 @@ test('escStopsListen: Esc stops Listen only when nothing else wants the key', ()
   assert.equal(escStopsListen({ key: 'Enter' }, btn, true, false), false);
 });
 
-test('the map talk button: arming comes first, whatever armed the Dashboard', () => {
-  const base = { enabled: true, secure: true, hasMedia: true, micDenied: false, listening: true, armed: true, busy: null, server: null, keyed: false };
-  const face = (a: Partial<Parameters<typeof availability>[0]>, i: Partial<Parameters<typeof talkFace>[1]> = {}) => talkFace(availability({ ...base, ...a }), { listenOn: true, tile: true, armed: true, ...i });
-  assert.equal(face({}).face, 'ready');
-  assert.equal(face({ armed: false }, { armed: false }).face, 'arm');
-  assert.equal(face({}, { armed: false }).face, 'arm'); // Listen started on the Dashboard's tile: ready there, not here
-  assert.equal(face({ busy: 'N0CALL' }, { armed: false }).face, 'arm');
-  assert.deepEqual(face({ listening: false }, { listenOn: false, armed: false }), { face: 'off', why: 'Turn on Listen to talk' });
-  assert.equal(face({ listening: false }).face, 'off'); // Listen has no tile yet
-  assert.equal(face({}, { tile: false }).face, 'off');
-  assert.deepEqual(face({ secure: false }, { listenOn: false, armed: false }), { face: 'off', why: 'PTT needs HTTPS' });
+test('the talk button of the Listen bar', () => {
+  const face = (a: Partial<Parameters<typeof availability>[0]>, tile = true) => talkFace(availability({ ...ok, ...a }), tile);
+  assert.deepEqual(face({}), { face: 'ready' });
+  assert.equal(face({ settling: true }).face, 'wait');
+  assert.equal(face({ settling: true, busy: 'N0CALL' }).face, 'wait');
+  assert.deepEqual(face({ listening: false }), { face: 'off', why: 'Connect to something to talk' }); // Listen waits for something to connect
+  assert.equal(face({}, false).face, 'off');
+  assert.deepEqual(talkFace(availability(ok), false, 'Pick a talkgroup to talk'), { face: 'off', why: 'Pick a talkgroup to talk' }); // statics only
+  assert.deepEqual(face({ secure: false, listening: false }, false), { face: 'off', why: 'PTT needs HTTPS' });
   assert.deepEqual(face({ busy: 'N0CALL' }), { face: 'busy', why: 'Busy: N0CALL is talking' });
   assert.equal(face({ keyed: true }).face, 'tx');
   assert.equal(face({ server: { ptt: 'denied', slot: 0, why: 'target' } }).face, 'refused');
@@ -211,13 +200,13 @@ test('the map talk button: arming comes first, whatever armed the Dashboard', ()
   assert.equal(face({ micDenied: true }).face, 'refused');
 });
 
-test('a press that cannot talk says why, unless the button has a note for it', () => {
-  assert.equal(pressText(availability(ok)), '');
-  assert.equal(pressText(availability({ ...ok, keyed: true })), '');
-  assert.equal(pressText(availability({ ...ok, busy: 'N0CALL' })), 'Busy: N0CALL is talking');
-  assert.equal(pressText(availability({ ...ok, listening: false })), 'Turn on Listen first');
-  assert.equal(pressText(availability({ ...ok, armed: false })), 'Enable PTT in the header first');
-  assert.equal(pressText(availability({ ...ok, micDenied: true })), ''); // its note opens
+test('Space talks on the Dashboard and the map, and presses the focused control on the other pages', () => {
+  const on = { closest: () => ({}) }, body = { closest: () => null };
+  assert.equal(spacePresses('/', on), false);
+  assert.equal(spacePresses('/map', on), false);
+  assert.equal(spacePresses('/settings/sound/mic', on), true);
+  assert.equal(spacePresses('/settings/sound/mic', body), false);
+  assert.equal(spacePresses('/qso', null), false);
 });
 
 test('Hold to Talk and SPACE always holds', () => {

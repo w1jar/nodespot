@@ -310,6 +310,62 @@ func TestPTTOnRelaysAndOffUnkeys(t *testing.T) {
 	}
 }
 
+// A KEY with the flag "level set by hand" reaches the node with it: the
+// node's AGC, on here, leaves the audio alone. Without it the audio is leveled.
+func TestPTTNoLevelFlag(t *testing.T) {
+	e := newEnv(t, opts{})
+	e.setPTT(true)
+	var st map[string]any
+	if code := e.do("admin", "GET", "/api/station", nil, &st); code != 200 {
+		t.Fatalf("station: %d", code)
+	}
+	adv, _ := st["advanced"].(map[string]any)
+	if adv == nil {
+		adv = map[string]any{}
+	}
+	adv["radioAgc"] = true
+	st["advanced"] = adv
+	if code := e.do("admin", "PUT", "/api/station", st, nil); code != 200 {
+		t.Fatalf("save station: %d", code)
+	}
+	if err := e.node.Engine.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	bm := e.fake(mode.BM)
+	in := pttFrame()
+	for i := 3; i < len(in); i += 2 {
+		in[i] = 0x01 // quiet, but speech to the AGC
+	}
+	want, err := node.DecodeAudioFrame(in[2:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := e.pttDial()
+	for _, tc := range []struct {
+		key    []byte
+		asItIs bool
+	}{{[]byte{node.AudioKey, 0, node.KeyNoLevel}, true}, {[]byte{node.AudioKey, 0}, false}} {
+		before := len(bm.Sent())
+		pttSend(t, c, tc.key)
+		pttState(t, c, node.WebTX)
+		for i := 0; i < 10; i++ {
+			pttSend(t, c, in)
+		}
+		deadline := time.Now().Add(5 * time.Second)
+		for len(bm.Sent()) == before && time.Now().Before(deadline) {
+			time.Sleep(5 * time.Millisecond)
+		}
+		if len(bm.Sent()) == before {
+			t.Fatalf("key % x: the audio did not reach the mode", tc.key)
+		}
+		if got := bm.Sent()[before]; (got == want) != tc.asItIs {
+			t.Errorf("key % x: first sample %d, sent in as %d", tc.key, got[0], want[0])
+		}
+		pttSend(t, c, []byte{node.AudioUnkey, 0})
+		pttState(t, c, node.WebIdle)
+	}
+}
+
 // A message bigger than a TX frame closes the socket, which ends the
 // transmission.
 func TestPTTOversizeCloses(t *testing.T) {

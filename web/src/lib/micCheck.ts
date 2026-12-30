@@ -103,8 +103,12 @@ export function judge(level: number, gainDb: number, target = CHECK_TARGET_DB, a
     : { kind: 'loud', deltaDb: delta, text: `Too loud: lower by ${-delta} dB`, ...fix(delta) };
 }
 
+/** The verdict on a mic check's take with Auto level on, the same for every place that shows it; null without speech. By hand: handVerdict in audioprefs.ts. */
+export const takeVerdict = (res: { speech: Speech | null; clip: boolean; gainDb: number } | null, target: number, agcOn: boolean): Verdict | null =>
+  (res?.speech ? judge(res.speech.dbov, res.gainDb, target, agcOn, res.clip) : null);
+
 /** Why the mic check cannot start now (the push-to-talk messages for no secure page, no mic API and a blocked mic), or '' when it can. */
 export function checkBlocked(a: { secure: boolean; hasMedia: boolean; micDenied: boolean }): string {
-  const v = availability({ enabled: true, secure: a.secure, hasMedia: a.hasMedia, micDenied: a.micDenied, listening: true, armed: true, busy: null, server: null, keyed: false });
+  const v = availability({ enabled: true, secure: a.secure, hasMedia: a.hasMedia, micDenied: a.micDenied, listening: true, settling: false, busy: null, server: null, keyed: false });
   return v.state === 'unavailable' ? v.reason ?? '' : '';
 }

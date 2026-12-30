@@ -427,3 +427,30 @@ func TestAudioSocketWide(t *testing.T) {
 		t.Fatal("the browser's 48 kHz audio did not reach the mode")
 	}
 }
+
+// A level set by hand (KeyNoLevel) goes out as it comes at 48 kHz too; without
+// it the AGC levels the audio.
+func TestWebTxWideNoLevel(t *testing.T) {
+	for _, manual := range []bool{false, true} {
+		g, as := wideRig(t, radio.PresetSHARIUSB, radio.Overrides{}, func(a *Advanced) { a.RadioAGC = bp(true) })
+		o := NewWebOwner()
+		key := g.e.WebKey
+		if manual {
+			key = g.e.WebKeyNoLevel
+		}
+		wantWeb(t, key(o, 0), WebTX, "")
+		in := map[audio.Wide]bool{}
+		for i := 0; i < 60; i++ {
+			w := wideTone(1000, 800, i)
+			in[w] = true
+			g.e.WebFrameWide(o, 0, &w)
+			g.step(1)
+		}
+		as.mu.Lock()
+		last := as.sentW[len(as.sentW)-1]
+		as.mu.Unlock()
+		if in[last] != manual {
+			t.Errorf("by hand %v: the audio went out unchanged %v", manual, in[last])
+		}
+	}
+}

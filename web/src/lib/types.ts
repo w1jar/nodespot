@@ -92,7 +92,7 @@ export interface EchoReport {
 }
 /** The AGC targets in effect for the active mode's audio path (levels of GET /api/radio/input). */
 export interface AudioLevels {
-  /** "vocoder" (DMR networks, YSF, NXDN, P25, M17), "analog" (AllStar, no mode) or "echolink". */
+  /** "vocoder" (DMR networks, YSF, NXDN, P25, M17, D-Star), "analog" (AllStar, no mode) or "echolink". */
   path: 'vocoder' | 'analog' | 'echolink';
   /** Radio to network and network to radio, dBFS. */
   rxTargetDb: number; txTargetDb: number;
