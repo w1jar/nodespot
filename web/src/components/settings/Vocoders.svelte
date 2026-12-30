@@ -9,7 +9,7 @@
   import { toast, toastError } from '../../lib/toast.svelte';
   import { VOCODER_ADV_KEYS, withKeys } from '../../lib/audio';
   import {
-    addressForOthers, addSoftware, addStick, choiceError, choiceKeys, choiceOf, kindsOf, moveChoice, NONE, pick, pickSlot, portsOf, removeRow, SAME, sameKeys, sameSettings,
+    addressForOthers, addSoftware, addStick, choiceError, choiceKeys, choiceOf, kindsOf, moveChoice, NONE, pick, pickSlot, portsOf, removeRow, SAME, sameAddress, sameKeys, sameSettings,
     savedKeys, SERVER, settingsError, shortServer, shownStation, SOFTWARE, statusOfAll, stickOptions, toRow, toSettings, undo, withChannels, type Choice, type EncoderRow, type Picked, type StickOption,
   } from '../../lib/ambe';
   import { AMBE_ONLY_CONFIRM } from '../../lib/ambetext';
@@ -99,9 +99,20 @@
   const kinds = $derived(kindsOf({ rows, choice })), savedKinds = $derived(kindsOf({ rows: filled, choice: savedChoice })), installed = $derived(!!st?.software);
   /** A timeslot's choice, or that of a node with one in use (0). Back at what is saved, all is as it was. */
   function choose(slot: Slot, to: string) {
+    refused = undefined;
     const next = slot ? pickSlot({ rows, choice }, slot, to) : pick({ rows, choice }, to), now = kindsOf(next), base = undo(rows);
     const back = now[0] === savedKinds[0] && (!both || now[1] === savedKinds[1]) && base.length === filled.length;
     set(back ? { rows: base, choice: { ...savedChoice, server: next.choice.server || savedChoice.server, server2: next.choice.server2 || savedChoice.server2 } } : next);
+    if (both && sameAddress(choice)) choice = { ...choice, server2: '' }; // left from before
+  }
+  // The other timeslot's address is not taken: the field goes back to what it had, and says why.
+  let refused = $state<Slot>(), had = '';
+  function entered(slot: Slot) {
+    const k = slot === 2 ? 'server2' : 'server';
+    if (!both || !sameAddress(choice)) { had = choice[k]; return; }
+    choice = { ...choice, [k]: had };
+    if (sameAddress(choice)) choice = { ...choice, [k]: '' };
+    refused = slot;
   }
 
   async function save() {
@@ -120,7 +131,7 @@
     } catch (e) { error = e instanceof Error ? e.message : String(e); } finally { busy = false; }
   }
   function discard() {
-    error = '';
+    error = ''; refused = undefined;
     if (saved) { rows = filled; idle = saved.idle; }
     choice = savedChoice;
   }
@@ -204,35 +215,47 @@
   {/if}
 {/snippet}
 {#snippet address(slot: Slot)}
-  <div class="max-w-xs">
-    <label class="label" for="voc-host{slot}">Its address</label>
-    {#if slot === 2}<input id="voc-host2" class="input font-mono" bind:value={choice.server2} placeholder="ambeserver.local:2460" autocomplete="off" autocapitalize="off" spellcheck="false" />
-    {:else}<input id="voc-host{slot}" class="input font-mono" bind:value={choice.server} placeholder="ambeserver.local:2460" autocomplete="off" autocapitalize="off" spellcheck="false" />{/if}
+  <div class="mt-auto w-full max-w-xs">
+    <div class="flex items-baseline justify-between gap-2">
+      <label class="label" for="voc-host{slot}">Its address</label>
+      {#if refused === slot}<span class="text-xs text-danger" role="alert" data-testid="vocoder-refused">Timeslot {slot === 2 ? 1 : 2} already has that one</span>{/if}
+    </div>
+    <input id="voc-host{slot}" class="input font-mono" bind:value={() => (slot === 2 ? choice.server2 : choice.server), (a) => (choice = { ...choice, [slot === 2 ? 'server2' : 'server']: a })}
+      onfocus={(e) => (had = e.currentTarget.value)} oninput={() => (refused = undefined)} onchange={() => entered(slot)} placeholder="ambeserver.local:2460" autocomplete="off" autocapitalize="off" spellcheck="false" />
   </div>
 {/snippet}
-<!-- What a node with one timeslot in use has (0), or one of its two timeslots. -->
+<!-- What a node with one timeslot in use has (0), or one of its two timeslots. Both timeslots have the same rows (software, each stick, AMBE server,
+     none), level with each other: the rows are those of the grid around them. Sharing is on the row of what is shared. -->
 {#snippet options(slot: Slot)}
   {@const k = kinds[slot === 2 ? 1 : 0]}{@const shares = slot === 2 && k === SAME}{@const onServer = k === SERVER || (shares && kinds[0] === SERVER)}
   {@const share = slot === 2 && (stick1 ? !spare(stick1) || shares : shares && kinds[0] === SOFTWARE)}
-  <div class="space-y-2" role="radiogroup" aria-label={slot ? `Vocoder for timeslot ${slot}` : 'Vocoder'}>
-    <div class="rounded-md border {k === SOFTWARE ? 'border-accent' : 'border-line'}">
-      {@render option(slot, SOFTWARE, k === SOFTWARE, 'Software', 'Runs on this computer.', k === SOFTWARE ? softStatus : undefined, !st?.running)}
-      {#if k === SOFTWARE}{@render install()}{/if}
+  {#snippet sharing()}
+    <div class="flex-1 rounded-md border {shares ? 'border-accent' : 'border-line'}">
+      {@render option(slot, SAME, shares, stick1 ? 'Share the USB stick' : 'Share the software vocoder', 'The timeslot that uses it first has it until 15 minutes after its last call.', undefined)}
     </div>
-    {#if share}
-      <div class="rounded-md border {shares ? 'border-accent' : 'border-line'}">
-        {@render option(slot, SAME, shares, stick1 ? 'Share the USB stick' : 'Share the software vocoder', 'The timeslot that uses it first has it until 15 minutes after its last call.', undefined)}
+  {/snippet}
+  <div class="grid grid-rows-subgrid gap-2" style:grid-row="span {sticks.length + 3}" role="radiogroup" aria-label={slot ? `Vocoder for timeslot ${slot}` : 'Vocoder'}>
+    <div class="flex flex-col gap-2">
+      <div class="flex-1 rounded-md border {k === SOFTWARE ? 'border-accent' : 'border-line'}">
+        {@render option(slot, SOFTWARE, k === SOFTWARE, 'Software', 'Runs on this computer.', k === SOFTWARE ? softStatus : undefined, !st?.running)}
+        {#if k === SOFTWARE}{@render install()}{/if}
       </div>
-    {/if}
-    {#each sticks.filter((s) => slot !== 2 || s.kind !== kinds[0] || spare(s)) as s (s.kind)}
-      <div class="rounded-md border {k === s.kind ? 'border-accent' : 'border-line'}">
-        {@render option(slot, s.kind, k === s.kind, s.label, !s.here ? 'Not plugged in.' : slot === 2 && s.kind === kinds[0] ? 'Another channel of it.' : 'Plugged into this computer.', s.row && statusOfAll([s.row], status))}
+      {#if share && !stick1}{@render sharing()}{/if}
+    </div>
+    {#each sticks as s (s.kind)}
+      <div class="flex flex-col gap-2">
+        {#if share && s === stick1}{@render sharing()}{/if}
+        {#if slot !== 2 || s.kind !== kinds[0] || spare(s)}
+          <div class="flex-1 rounded-md border {k === s.kind ? 'border-accent' : 'border-line'}">
+            {@render option(slot, s.kind, k === s.kind, s.label, !s.here ? 'Not plugged in.' : slot === 2 && s.kind === kinds[0] ? 'Another channel of it.' : 'Plugged into this computer.', s.row && statusOfAll([s.row], status))}
+          </div>
+        {/if}
       </div>
     {/each}
-    <div class="rounded-md border {onServer ? 'border-accent' : 'border-line'}">
+    <div class="flex flex-col rounded-md border {onServer ? 'border-accent' : 'border-line'}">
       {@render option(slot, slot === 2 && kinds[0] === SERVER ? SAME : SERVER, onServer, 'AMBE server', 'The stick or software of another nodespot, or any other AMBE server.', onServer ? serverStatus(slot) : undefined)}
       {#if onServer}
-        <div class="space-y-2 px-3 pb-3 pl-10">
+        <div class="flex flex-1 flex-col gap-2 px-3 pb-3 pl-10">
           {#if slot === 2 && kinds[0] === SERVER}
             <select class="input max-w-xs" aria-label="AMBE server for timeslot 2" value={k} onchange={(e) => choose(2, e.currentTarget.value)} data-testid="vocoder-share">
               <option value={SAME}>Share timeslot 1's</option>
@@ -282,9 +305,9 @@
     {:else}
       {#if !kinds[0] && st.running}<p class="text-sm text-danger" role="status" data-testid="vocoder-none">{both ? 'Timeslot 1' : 'This node'} has no vocoder. Choose one.</p>{/if}
       {#if both}
-        <div class="grid gap-4 xl:grid-cols-2">
+        <div class="grid gap-x-4 gap-y-2 xl:grid-cols-2">
           {#each [1, 2] as const as slot (slot)}
-            <section class="min-w-0 space-y-2" aria-label="Timeslot {slot}" data-testid="vocoder-ts{slot}"><h4 class="text-sm font-semibold">Timeslot {slot}</h4>{@render options(slot)}</section>
+            <section class="grid min-w-0 grid-rows-subgrid gap-2 {slot === 2 ? 'max-xl:mt-3' : ''}" style:grid-row="span {sticks.length + 4}" aria-label="Timeslot {slot}" data-testid="vocoder-ts{slot}"><h4 class="text-sm font-semibold">Timeslot {slot}</h4>{@render options(slot)}</section>
           {/each}
         </div>
       {:else}{@render options(0)}{/if}

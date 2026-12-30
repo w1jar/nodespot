@@ -224,6 +224,8 @@ function serverError(text: string, slot: string): string {
   if (!validHost(s.host)) return `The address${slot} is a host name or an IP address, without spaces or "/".`;
   return s.port && badPort(s.port) ? `The port${slot} must be 1 to 65535.` : '';
 }
+/** Both timeslots have an AMBE server of their own, and it is the same one. The page takes no such address: that is sharing. */
+export const sameAddress = (c: Choice): boolean => c.one === SERVER && c.two === SERVER && !!c.server.trim() && sameServer(c.server, c.server2);
 /** What keeps the choice from being saved. `both`: both timeslots are in use. */
 export function choiceError(c: Choice, rows: readonly EncoderRow[], both: boolean): string {
   const gone = (v: string) => v !== SERVER && v !== NONE && v !== SAME && !portOfValue(rows, v), slot = (n: number) => (both ? ` for timeslot ${n}` : '');
@@ -231,7 +233,7 @@ export function choiceError(c: Choice, rows: readonly EncoderRow[], both: boolea
   if (channels(rows).length && gone(c.one)) return both ? 'Choose the vocoder for timeslot 1.' : 'Choose the vocoder of this node.';
   if (both && gone(c.two)) return 'Choose the vocoder for timeslot 2.';
   const e = (c.one === SERVER && serverError(c.server, slot(1))) || (both && c.two === SERVER && serverError(c.server2, slot(2))) || '';
-  if (e || !both || c.one !== SERVER || c.two !== SERVER || !sameServer(c.server, c.server2)) return e;
+  if (e || !both || !sameAddress(c)) return e;
   return 'Both timeslots have the same address. Enter another one for timeslot 2, or let it share.';
 }
 

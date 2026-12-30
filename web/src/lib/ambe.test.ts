@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addressForOthers, addSoftware, addStick, channels, chipOn, choiceError, choiceKeys, choiceOf, fitPorts, isF, formatServer, kindOf, moveChoice, nextName, nextPort, NONE, otherDevices, parseServer, pick, pickSlot, portText,
-  quickSetUp, removeRow, SAME, sameKeys, sameSettings, savedKeys, SERVER, settingsError, shortServer, shownStation, slotValue, SOFTWARE, statusOf, statusOfAll, statusText, stickKind, stickOptions, toRow, toSettings, undo,
+  quickSetUp, removeRow, SAME, sameAddress, sameKeys, sameSettings, savedKeys, SERVER, settingsError, shortServer, shownStation, slotValue, SOFTWARE, statusOf, statusOfAll, statusText, stickKind, stickOptions, toRow, toSettings, undo,
   vocodersNeeded, withChannels,
 } from './ambe.ts';
 import type { AmbeDevice, AmbeEncoder, AmbeEncoderStatus, StationAdvanced } from './types';
@@ -133,6 +133,9 @@ test('the addresses of AMBE servers are checked only where they are used', () =>
   assert.match(choiceError({ ...two, server2: 'hotspot02:x' }, rows, true), /port for timeslot 2/);
   for (const same of ['hotspot01', 'Hotspot01:2460']) assert.match(choiceError({ ...two, server2: same }, rows, true), /same address/);
   assert.equal(choiceError({ ...two, server2: 'hotspot01:2461' }, rows, true), '');
+  for (const [server2, same] of [['hotspot01', true], [' HOTSPOT01:2460 ', true], ['hotspot01:2461', false], ['hotspot02', false], ['', false]] as const) assert.equal(sameAddress({ ...two, server2 }), same, server2);
+  assert.equal(sameAddress({ ...two, two: SAME, server2: 'hotspot01' }), false); // not in use
+  assert.equal(sameAddress({ ...two, server: '', server2: '' }), false);
   // Another port of the same server is saved as older versions know it.
   assert.deepEqual(choiceKeys({ ...two, server2: 'hotspot01:2461' }, rows), { vocoder: 'server', ambeServer: 'hotspot01:2460', ambePort2: 2461 });
   assert.deepEqual(choiceKeys({ ...two, server2: ' hotspot02 ' }, rows), { vocoder: 'server', ambeServer: 'hotspot01:2460', ambeServer2: 'hotspot02:2460' });
