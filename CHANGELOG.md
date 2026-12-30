@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.7] - 2026-12-30
+
+### Added
+- **Radio levels** button on the Dashboard: how the network sounds on your radio and how you sound on the network, for analog radios and MMDVM hats
+
+### Changed
+- The RX and TX levels moved from the station popup to Radio levels
+
+### Fixed
+- Settings, Sound, Levels: with AGC off, the level slider is off and says why, instead of doing nothing
+
 ## [1.9.6] - 2026-12-30
 
 ### Added

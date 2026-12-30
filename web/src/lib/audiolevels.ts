@@ -220,6 +220,23 @@ export const BRIDGE_GROUPS: { label: string; names: string[] }[] = [
 export const hatGroups = (hat?: string): { pass: typeof PASS_GROUPS; bridge: typeof PASS_GROUPS } =>
   hat === 'p25' ? { pass: BRIDGE_GROUPS.filter((g) => g.label === 'P25'), bridge: [...BRIDGE_GROUPS.filter((g) => g.label !== 'P25'), ...PASS_GROUPS] } : { pass: PASS_GROUPS, bridge: BRIDGE_GROUPS };
 
+/**
+ * The rows the Dashboard's Radio levels sheet shows for the modes that are on (two in Split): the passed-through ones, the transcoded ones, or both. An analog radio has
+ * one row for every mode. The Parrot plays a hat's own frames back, so it counts as passed through. A mode the hat cannot reach (D-Star), or no mode, shows both.
+ */
+export function sheetRows(isHat: boolean, hatMode: string | undefined, active: string[]): { pass: boolean; bridge: boolean } {
+  if (!isHat) return { pass: false, bridge: true };
+  const g = hatGroups(hatMode), names = active.map(baseMode);
+  const on = (groups: { names: string[] }[]) => names.some((n) => groups.some((x) => x.names.includes(n)));
+  const pass = on(g.pass) || names.includes('echotest'), bridge = on(g.bridge);
+  return pass || bridge ? { pass, bridge } : { pass: true, bridge: true };
+}
+
+/** Under a level slider while the AGC of its direction is off: the slider sets the AGC's target, so it does nothing then. */
+export const AGC_OFF_NOTE = 'AGC is off, so this slider does nothing.';
+/** Whether the AGC of a direction is on (it is by default): radioAgc is radio to network, modeAgc network to radio. */
+export const agcOnFor = (adv: StationAdvanced, dir: Direction): boolean => (dir === 'rx' ? adv.radioAgc : adv.modeAgc) !== false;
+
 /** The Radio volume slider shows on a DMR or P25 hat, once the node reports it; not on YSF or NXDN. */
 export const radioVolumeShown = (isHat: boolean, hasHatState: boolean, mode: string): boolean => isHat && hasHatState && (mode === 'dmr' || mode === 'p25');
 

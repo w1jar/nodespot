@@ -13,7 +13,7 @@
   import { wantsAutosetFocus } from '../../lib/tuning';
   import { AGC_DEFAULTS, GAIN_FIELDS, audioBody, withKeys } from '../../lib/audio';
   import { audioSaved } from '../../lib/audiosaved.svelte';
-  import { DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, fixedLevelText, groupsLabel, hatGroups, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, parrotAvailable, radioVolumeShown, speechLevelText, totalText, totalWithVolume, transmissionDetail, transmissionText, withOffsets } from '../../lib/audiolevels';
+  import { AGC_OFF_NOTE, agcOnFor, DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, fixedLevelText, groupsLabel, hatGroups, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, parrotAvailable, radioVolumeShown, speechLevelText, totalText, totalWithVolume, transmissionDetail, transmissionText, withOffsets } from '../../lib/audiolevels';
   import type { Direction, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
   import { HAT_LEVELER_HELP, P25_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_LEVELER_NO_VOCODER, HAT_OUT_HELP, HAT_OUT_LABEL, HAT_SAMPLE_HELP, HAT_SAMPLE_LABEL, HAT_TARGET_HELP, HAT_TARGET_LABEL, levelerTargetOf, sampleDisabledReason, targetDisabledReason } from '../../lib/hatlevel';
@@ -221,9 +221,10 @@
 {#snippet offsetSlider(dir: Direction)}
   {#if saved && now}
     {@const fixed = fixedLevelText(saved.advanced, dir)}
-    <LevelSlider id="au-{dir}-range" label="Level" testid="au-{dir}" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} bind:value={edit[dir]} disabled={!!fixed || offBusy}
+    {@const off = !agcOnFor(saved.advanced, dir)}
+    <LevelSlider id="au-{dir}-range" label="Level" testid="au-{dir}" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} bind:value={edit[dir]} disabled={!!fixed || off || offBusy}
       valueText={fixed ? 'Fixed' : dir === 'tx' && hat && dmrHat ? totalWithVolume(totalText(now[dir]), voiceDb) : totalText(now[dir])} valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" ends={['Quieter', 'Normal', 'Louder']}
-      note={fixed} onchange={(v) => saveOffset(dir, v)} />
+      note={off ? `${AGC_OFF_NOTE} Turn it on in Advanced.` : fixed} onchange={(v) => saveOffset(dir, v)} />
   {/if}
 {/snippet}
 
