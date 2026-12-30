@@ -249,7 +249,7 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 		dir = "N" // from the network
 	}
 	who := nxText(orDash(call.Callsign), nxMaxText)
-	kind := nxKind(call)
+	kind := nxRow(call)
 	m := c.page(kind)
 	if kind == NxDMR {
 		return nxDMRCall(c, m, call, dir, who)
@@ -293,7 +293,7 @@ func nxFields(c NextionConfig, m NextionPage, call Call, kind, dir, line string,
 		{"country", m.Country, nxText(country, nxMaxText)},
 		{"place", m.Place, nxText(call.Place, nxMaxText)},
 		{"mode", m.Mode, nxText(call.Mode, nxMaxText)},
-		{"dest", m.Dest, nxDest(kind, call)},
+		{"dest", m.Dest, nxDest(nxKind(call), call)},
 	} {
 		if f.box != "" {
 			out = append(out, nxSet(f.box, f.text, act(f.field, f.box)))
@@ -347,9 +347,9 @@ func nxHasKey(cmds []nxCmd, key string) bool {
 	return false
 }
 
-// nxDMRCall is a DMR call on m, the DMR row of the map. The L3 layout's
-// status numbers, and the L2 layout's color of the caller line, are sent
-// only on the page named DMR.
+// nxDMRCall is a DMR call, or one of any mode with OnDMRPage, on m, the DMR
+// row of the map. The L3 layout's status numbers, and the L2 layout's color of
+// the caller line, are sent only on the page named DMR.
 func nxDMRCall(c NextionConfig, m NextionPage, call Call, dir, who string) nxPlan {
 	stock := m.Page == "DMR"
 	// The slot's caller line is "2 N CALL". The other slot is left as it
@@ -399,7 +399,7 @@ func nxSlot(c NextionConfig, call Call) int {
 // the L3 layout first gets the call-end status (Close); on the other pages
 // it is the "Listening" status.
 func nxHang(c NextionConfig, call Call) nxPlan {
-	kind := nxKind(call)
+	kind := nxRow(call)
 	m := c.page(kind)
 	if kind != NxDMR {
 		st := nxStockPages[m.Page]
@@ -454,8 +454,8 @@ func nxClearSlot(c NextionConfig, slot int) []nxCmd {
 // page clears the boxes only the old mode's row has.
 func nxNextCall(c NextionConfig, prev *Call, call Call) nxPlan {
 	p := nxCall(c, call)
-	if prev != nil && nxKind(*prev) != nxKind(call) {
-		if m := c.page(nxKind(*prev)); m.Page == p.Page {
+	if prev != nil && nxRow(*prev) != nxRow(call) {
+		if m := c.page(nxRow(*prev)); m.Page == p.Page {
 			for _, f := range m.fields() {
 				if f.box != "" && !nxHasKey(p.Cmds, f.box) {
 					p.Cmds = append(p.Cmds, nxSet(f.box, "", 0))
@@ -464,7 +464,7 @@ func nxNextCall(c NextionConfig, prev *Call, call Call) nxPlan {
 		}
 		return p
 	}
-	if prev == nil || nxKind(call) != NxDMR || nxSlot(c, *prev) == nxSlot(c, call) {
+	if prev == nil || nxRow(call) != NxDMR || nxSlot(c, *prev) == nxSlot(c, call) {
 		return p
 	}
 	h := nxHang(c, *prev)

@@ -1,6 +1,7 @@
 package node
 
 import (
+	"context"
 	"errors"
 	"github.com/w1jar/nodespot/internal/radioid"
 	"reflect"
@@ -546,6 +547,48 @@ func TestDisplayBothSlots(t *testing.T) {
 		s := src.Snapshot()
 		if s.Call == nil || s.Call.BothSlots != duplex {
 			t.Errorf("duplex %v: call %+v", duplex, s.Call)
+		}
+	}
+}
+
+// TestDisplaySplit: in Split on the N5NZZ layout the call that started last
+// on either timeslot shows, on the DMR page and the radio's slot. Another
+// layout has TS2's calls on their mode's page.
+func TestDisplaySplit(t *testing.T) {
+	for _, layout := range []string{"n5nzz", "l3"} {
+		e, _, f := splitEngine(t, nil, func(c *Config) {
+			c.Station.Display = &DisplayConfig{Enabled: true, Type: "nextion", Nextion: &NextionConfig{Port: "/dev/ttyUSB9", Layout: layout}}
+		})
+		ctx := context.Background()
+		if err := e.SelectSlot(ctx, 1, mode.M17, &mode.Target{ID: "M17-XXX C"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.SelectSlot(ctx, 2, mode.TGIF, &mode.Target{ID: "91"}); err != nil {
+			t.Fatal(err)
+		}
+		src := e.DisplaySourceWith(func() string { return "192.0.2.7" }, nil, nil, nil)
+		if s := src.Snapshot(); s.Call != nil {
+			t.Fatalf("%s: idle %+v", layout, s.Call)
+		}
+		n5, at := layout == "n5nzz", time.Now()
+		f[mode.M17].KeyTalker(mode.Talker{Callsign: "N0CALL", Since: at})
+		c := src.Snapshot().Call
+		if n5 != (c != nil) {
+			t.Fatalf("%s: TS1 call %+v", layout, c)
+		}
+		if n5 && (c.Callsign != "N0CALL" || c.Slot != 1 || !c.OnDMRPage || !c.BothSlots || c.Kind != display.NxM17 || c.Dest != "M17-XXX C") {
+			t.Errorf("%s: TS1 call %+v", layout, c)
+		}
+		// The network carries this one on its TS1; the radio has it on TS2.
+		f[mode.TGIF].KeyTalker(mode.Talker{Callsign: "N1CALL", Target: "91", Slot: 1, Since: at.Add(time.Second)})
+		c = src.Snapshot().Call
+		if c == nil || c.Callsign != "N1CALL" || c.TG != 91 || c.OnDMRPage != n5 || n5 && c.Slot != 2 {
+			t.Errorf("%s: TS2 call %+v", layout, c)
+		}
+		// It ends: TS1's call, still on, shows again.
+		f[mode.TGIF].Unkey()
+		if c = src.Snapshot().Call; n5 && (c == nil || c.Callsign != "N0CALL" || c.Slot != 1) {
+			t.Errorf("%s: after TS2's call %+v", layout, c)
 		}
 	}
 }
