@@ -10,6 +10,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 - The RX and TX levels moved from the station popup to Radio levels
+- The Dashboard's status line says MMDVM or ANALOG for the kind of node, not HAT or RADIO
 
 ### Fixed
 - Settings, Sound, Levels: with AGC off, the slider sets the gain instead of doing nothing

@@ -206,13 +206,15 @@ export function idShort(id: StatusNode['id'] | undefined, now: number): { text: 
 /**
  * The glyphs of the status bar, left to right: the radio (hat or sound chip), PTT, COS, the station ID and the schedule. Quiet (muted) unless
  * something is on or needs a look: PTT keyed is red, COS open is green, an ID due or a missing radio is amber/red.
+ * The first one names the kind of node, MMDVM or Analog: a SHARI PiHat is a hat too, and "radio" is the one in your hand. Its label says only what the node
+ * sees: behind a USB interface the radio itself may be off.
  */
 export function statusGlyphs(node: StatusNode, sched: { text: string; tone: 'ok' | 'warn' | 'muted' }, now: number): StatusGlyph[] {
   const r = node.radio;
   const hat = r.kind === 'mmdvm';
   const radio: StatusGlyph = hat
-    ? { key: 'radio', text: 'Hat', tone: r.modem === 'ready' ? 'ok' : !r.modem || r.modem === 'starting' ? 'warn' : 'danger', label: `MMDVM hat ${r.modem || 'starting'}` }
-    : r.present ? { key: 'radio', text: 'Radio', tone: 'ok', label: 'Radio ready' } : { key: 'radio', text: 'No radio', tone: 'warn', label: 'No radio interface found' };
+    ? { key: 'radio', text: 'MMDVM', tone: r.modem === 'ready' ? 'ok' : !r.modem || r.modem === 'starting' ? 'warn' : 'danger', label: `MMDVM hat ${r.modem || 'starting'}` }
+    : r.present ? { key: 'radio', text: 'Analog', tone: 'ok', label: r.sa818 || r.preset?.startsWith('k4h818') ? 'Radio board ready' : 'USB radio interface ready' } : { key: 'radio', text: 'No radio', tone: 'warn', label: 'No radio interface found' };
   const out: StatusGlyph[] = [
     radio,
     { key: 'ptt', text: 'PTT', tone: r.ptt ? 'danger' : 'muted', label: r.ptt ? 'PTT on: the node is transmitting' : 'PTT off' },
