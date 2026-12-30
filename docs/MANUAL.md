@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.9.2
+For nodespot 1.9.3
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -878,6 +878,8 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
    - **Show the date and time when idle.**
 4. Press **Save**. The change applies at once. **Show test message** (Nextion) or **Show test pattern** (OLED) shows a test for about 10 seconds; the display must be on and saved first. **Discard** drops unsaved changes.
 
+**In Split** (each timeslot of a duplex hat with its own mode) the display shows the calls of both timeslots; when both have one, the one that started last. The OLED has the timeslot at the top, `S1` or `S2`. The idle page names the mode on TS2.
+
 **Who the caller is.** A DMR call usually carries only a DMR ID, and an NXDN call only an NXDN ID: the display looks them up in the radioid.net lists the web app downloads (see [Caller names](#caller-names)), as **Now calling** does. A caller those lists do not know (most YSF, P25, M17 and EchoLink callers) gets the name and place from the hamdb.org answers the web app keeps, when **Look up callsigns on hamdb.org** is on. An AllStar call shows the keyed node's callsign, with its description and location as the name and place; the destination is the node number. An EchoLink link (`-L`), repeater (`-R`) or conference is not named after its owner, since whoever talks through it is someone else. On a Nextion screen each text is sent whole (up to 64 characters), and the layout's box cuts it at its own length, so a longer or two-line box shows more.
 
 **Nextion pages.** The **Nextion pages** card, under the display card, picks the layout and says which page of it each mode's calls go to and which text box gets each field of the call.
@@ -905,6 +907,7 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
   | Talker alias | `t8` | `t9` |
 
   A TS1 callsign, name, address, city, state, country, country code or talk group name box left empty uses the TS2 box, and with no TS1 caller line box a TS1 call uses the TS2 boxes for everything. If you changed the DMR boxes before, press **Reset** on DMR to get these.
+- **N5NZZ in Split:** calls of every mode go to the DMR page, in the boxes of the timeslot the mode is on. The pages of the other modes are not used until Split is off. The other layouts keep a page per mode.
 - Leave a box empty when the page has none; only the page and the caller line box are required. A layout without the `M17`, `ASL` and `ECL` pages can send those modes to another page, such as `YSF`.
 - Each mode has its own **Reset**, and **Reset to defaults** resets them all. Press **Save**; the change applies at once. A box name the screen cannot take, or one box used for two fields, is refused with the reason.
 
