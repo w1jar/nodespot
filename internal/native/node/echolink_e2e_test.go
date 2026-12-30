@@ -538,6 +538,10 @@ func TestEchoLinkParrotThroughTheNode(t *testing.T) {
 	if !g.liveUntil(5*time.Second, func() bool { return g.mode.State() == mode.StateConnected }) {
 		t.Fatalf("not connected: %+v", g.mode.Status())
 	}
+	// Linked by name: the directory's node number is the talkgroup on a hat.
+	if to := g.mode.Status().Target; to == nil || to.ID != "*ECHOTEST*" || mode.LinkedTG(mode.EchoLink, to) != 9999 {
+		t.Errorf("target %+v, want node number 9999", to)
+	}
 
 	// The greeting keys the radio, then the node unkeys.
 	if !g.liveUntil(3*time.Second, func() bool { return g.r.PTT() }) {
