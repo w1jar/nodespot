@@ -5,17 +5,17 @@
   // A machine that is only an AMBE server has no node and so no choice: it says which vocoders to offer. This is then also its main page.
   import { untrack } from 'svelte';
   import { api } from '../../lib/api';
-  import { app, readNode, refreshNode } from '../../lib/store.svelte';
+  import { app, refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { VOCODER_ADV_KEYS, withKeys } from '../../lib/audio';
   import {
-    addressForOthers, addSoftware, addStick, choiceError, choiceKeys, choiceOf, kindOf, moveChoice, NONE, parseServer, pick, pickTwo, portsOf, removeRow, SAME, sameKeys, sameSettings,
-    savedKeys, SERVER, settingsError, shortServer, shownStation, SOFTWARE, statusOfAll, stickOptions, toRow, toSettings, twoByItself, undo, withChannels, type Choice, type EncoderRow, type Picked,
+    addressForOthers, addSoftware, addStick, choiceError, choiceKeys, choiceOf, kindsOf, moveChoice, NONE, pick, pickSlot, portsOf, removeRow, SAME, sameAddress, sameKeys, sameSettings,
+    savedKeys, SERVER, settingsError, shortServer, shownStation, SOFTWARE, statusOfAll, stickOptions, toRow, toSettings, undo, withChannels, type Choice, type EncoderRow, type Picked, type StickOption,
   } from '../../lib/ambe';
   import { AMBE_ONLY_CONFIRM } from '../../lib/ambetext';
   import { installVocoder, setUpVocoder, trackVocoder, vocoder } from '../../lib/vocoder.svelte';
   import { elapsedText, vocoderLastLine, vocoderStartMs, vocoderStep } from '../../lib/modes';
-  import type { AmbeSettings, AmbeStatus, StationAdvanced } from '../../lib/types';
+  import type { AmbeSettings, AmbeStatus, NodeVocoder, StationAdvanced } from '../../lib/types';
   import Confirm from '../Confirm.svelte';
   import SaveBar from './SaveBar.svelte';
   import VocoderAdvanced from './VocoderAdvanced.svelte';
@@ -96,22 +96,23 @@
   $effect(() => trackVocoder());
 
   const set = (p: Picked) => { rows = p.rows; choice = p.choice; };
-  const kind = $derived(kindOf(rows, choice.one)), savedKind = $derived(kindOf(filled, savedChoice.one)), installed = $derived(!!st?.software);
-  /** Back at what is saved, all is as it was. */
-  function choose(to: string) {
-    const base = undo(rows);
-    if (to === savedKind && base.length === filled.length) set({ rows: base, choice: savedChoice });
-    else set(pick({ rows, choice }, to, both, installed));
+  const kinds = $derived(kindsOf({ rows, choice })), savedKinds = $derived(kindsOf({ rows: filled, choice: savedChoice })), installed = $derived(!!st?.software);
+  /** A timeslot's choice, or that of a node with one in use (0). Back at what is saved, all is as it was. */
+  function choose(slot: Slot, to: string) {
+    refused = undefined;
+    const next = slot ? pickSlot({ rows, choice }, slot, to) : pick({ rows, choice }, to), now = kindsOf(next), base = undo(rows);
+    const back = now[0] === savedKinds[0] && (!both || now[1] === savedKinds[1]) && base.length === filled.length;
+    set(back ? { rows: base, choice: { ...savedChoice, server: next.choice.server || savedChoice.server, server2: next.choice.server2 || savedChoice.server2 } } : next);
+    if (both && sameAddress(choice)) choice = { ...choice, server2: '' }; // left from before
   }
-
-  /** The address and the port in one field: "hotspot01", "hotspot01:2462". Timeslot 1's port, or that of timeslot 2 if only this one is there. */
-  const remote1 = $derived(choice.one === SERVER), remote2 = $derived(both && choice.one !== NONE && choice.two === SERVER);
-  const address = $derived(shortServer(choice.host, remote1 ? choice.port : choice.port2));
-  let typed = $state<string>(); // while it is being typed, as it is typed
-  function setAddress(text: string) {
-    typed = text;
-    const p = parseServer(text), port = p.port || '2460';
-    choice = { ...choice, host: p.host, ...(remote1 ? { port } : { port2: port }) };
+  // The other timeslot's address is not taken: the field goes back to what it had, and says why.
+  let refused = $state<Slot>(), had = '';
+  function entered(slot: Slot) {
+    const k = slot === 2 ? 'server2' : 'server';
+    if (!both || !sameAddress(choice)) { had = choice[k]; return; }
+    choice = { ...choice, [k]: had };
+    if (sameAddress(choice)) choice = { ...choice, [k]: '' };
+    refused = slot;
   }
 
   async function save() {
@@ -130,7 +131,7 @@
     } catch (e) { error = e instanceof Error ? e.message : String(e); } finally { busy = false; }
   }
   function discard() {
-    error = '';
+    error = ''; refused = undefined;
     if (saved) { rows = filled; idle = saved.idle; }
     choice = savedChoice;
   }
@@ -164,31 +165,24 @@
     } catch (e) { toastError(e); } finally { starting = false; }
   }
 
-  let releasing = $state(false);
-  async function release() {
-    releasing = true;
-    try { await readNode(api.releaseVocoder); } catch (e) { toastError(e); } finally { releasing = false; }
-  }
-
   // ---- What the page shows.
+  type Slot = 0 | 1 | 2;
   type Status = { text: string; tone: 'ok' | 'warn' | 'muted' } | undefined;
   const TONE = { ok: 'text-ok', warn: 'text-warn', muted: 'text-muted' } as const;
   const status = $derived(st?.encoders ?? []), devices = $derived(st?.devices ?? []), uses = $derived(st?.uses ?? {});
   const sticks = $derived(stickOptions(rows, devices, uses, status));
   const soft = $derived(rows.filter((r) => r.type === 'software'));
   const softStatus = $derived<Status>(installed ? statusOfAll(soft, status) : undefined);
-  // The AMBE server's, as the node knows it: only while the saved one is shown.
-  const serverStatus = $derived.by<Status>(() => {
-    const mine = !v || choiceDirty ? [] : [v, ...(both && v.second ? [v.second] : [])].filter((e) => e.kind === 'server');
-    if (!mine.length) return;
-    if (mine.some((e) => e.down)) return { text: 'Not answering', tone: 'warn' };
-    const chip = mine.find((e) => e.chip)?.chip;
-    return chip ? { text: `Connected, ${chip}`, tone: 'ok' } : { text: 'Not used yet', tone: 'muted' };
-  });
-  const showTwo = $derived(both && !!choice.one && choice.one !== NONE && !twoByItself(rows, choice));
-  const kind2 = $derived(kindOf(rows, choice.two));
-  // Another channel of a stick counts as another vocoder, the same one does not.
-  const sticks2 = $derived(sticks.filter((s) => s.kind !== kind || (s.row && portsOf(s.row).length > 1)));
+  // An AMBE server's, as the node knows it: only while the saved one is shown.
+  function serverStatus(slot: Slot): Status {
+    const e: Pick<NodeVocoder, 'kind' | 'chip' | 'down'> | undefined = slot === 2 && choice.two !== SAME ? v?.second : v;
+    if (choiceDirty || e?.kind !== 'server') return;
+    if (e.down) return { text: 'Not answering', tone: 'warn' };
+    return e.chip ? { text: `Connected, ${e.chip}`, tone: 'ok' } : { text: 'Not used yet', tone: 'muted' };
+  }
+  // Timeslot 2 has another channel of timeslot 1's stick to choose if there is one; else it can only share the stick.
+  const spare = (s: StickOption) => !!s.row && portsOf(s.row).length > 1;
+  const stick1 = $derived(sticks.find((s) => s.kind === kinds[0]));
   const host = location.hostname.replace(/^\[|\]$/g, '');
   const forOthers = $derived(st?.running ? addressForOthers(rows.filter((r) => !r.auto), adv ? choice : undefined, both, installed, host) : '');
 
@@ -201,9 +195,9 @@
 </script>
 
 {#snippet state(s: Status)}{#if s}<span class="shrink-0 text-sm {TONE[s.tone]} max-sm:w-full" data-testid="vocoder-status">{s.text}</span>{/if}{/snippet}
-{#snippet option(value: string, label: string, help: string, s: Status, disabled = false)}
+{#snippet option(slot: Slot, value: string, checked: boolean, label: string, help: string, s: Status, disabled = false)}
   <label class="flex flex-wrap items-start gap-x-3 p-3 {disabled ? 'opacity-60' : 'cursor-pointer'}">
-    <input type="radio" class="mt-1" name="vocoder" {value} checked={kind === value} {disabled} onchange={() => choose(value)} data-testid="vocoder-option" />
+    <input type="radio" class="mt-1" name="vocoder{slot}" {value} {checked} {disabled} onchange={() => choose(slot, value)} data-testid="vocoder-option" />
     <span class="min-w-0 flex-1"><span class="text-sm font-medium">{label}</span><span class="block text-xs text-muted">{help}</span></span>
     {@render state(s)}
   </label>
@@ -220,34 +214,62 @@
     </div>
   {/if}
 {/snippet}
-{#snippet timeslot2()}
-  <div class="max-w-md space-y-2 px-3 pb-3 pl-10" data-testid="vocoder-two">
-    <div>
-      <label class="label" for="voc-two">One vocoder works for one call at a time. For timeslot 2, use</label>
-      <select id="voc-two" class="input" value={kind2} onchange={(e) => set(pickTwo({ rows, choice }, e.currentTarget.value))}>
-        {#if !kind2}<option value="">Choose a vocoder</option>{/if}
-        <option value={SAME}>The same one</option>
-        {#if st?.running}
-          <option value={SOFTWARE}>{kind === SOFTWARE ? 'A second software vocoder' : 'Software'}</option>
-          {#each sticks2 as s (s.kind)}<option value={s.kind}>{s.label}{s.kind === kind ? ', another channel' : ''}</option>{/each}
-        {/if}
-        <option value={SERVER}>{remote1 ? 'Another port of the AMBE server' : 'AMBE server'}</option>
-      </select>
+{#snippet address(slot: Slot)}
+  <div class="mt-auto w-full max-w-xs">
+    <div class="flex items-baseline justify-between gap-2">
+      <label class="label" for="voc-host{slot}">Its address</label>
+      {#if refused === slot}<span class="text-xs text-danger" role="alert" data-testid="vocoder-refused">Timeslot {slot === 2 ? 1 : 2} already has that one</span>{/if}
     </div>
-    {#if remote2 && remote1}
-      <div class="w-32"><label class="label" for="voc-port2">Its port</label><input id="voc-port2" class="input font-mono" inputmode="numeric" bind:value={choice.port2} autocomplete="off" /></div>
-    {:else if remote2}{@render server()}{/if}
-    {#if v?.pinnedSlot && !choiceDirty}
-      <p class="flex flex-wrap items-center gap-2 text-sm">Timeslot {v.pinnedSlot} has it now. <button type="button" class="btn btn-sm" disabled={releasing} onclick={release}>Release</button></p>
-    {:else if choice.two === SAME}
-      <p class="text-xs text-muted" data-testid="vocoder-shared">It stays with the timeslot in use until 15 minutes after the last call.</p>
-    {/if}
+    <input id="voc-host{slot}" class="input font-mono" bind:value={() => (slot === 2 ? choice.server2 : choice.server), (a) => (choice = { ...choice, [slot === 2 ? 'server2' : 'server']: a })}
+      onfocus={(e) => (had = e.currentTarget.value)} oninput={() => (refused = undefined)} onchange={() => entered(slot)} placeholder="ambeserver.local:2460" autocomplete="off" autocapitalize="off" spellcheck="false" />
   </div>
 {/snippet}
-{#snippet server()}
-  <div class="max-w-xs">
-    <label class="label" for="voc-host">Its address</label>
-    <input id="voc-host" class="input font-mono" value={typed ?? address} oninput={(e) => setAddress(e.currentTarget.value)} onblur={() => (typed = undefined)} placeholder="hotspot.local" autocomplete="off" autocapitalize="off" spellcheck="false" />
+<!-- What a node with one timeslot in use has (0), or one of its two timeslots. Both timeslots have the same rows (software, each stick, AMBE server,
+     none), level with each other: the rows are those of the grid around them. Sharing is on the row of what is shared. -->
+{#snippet options(slot: Slot)}
+  {@const k = kinds[slot === 2 ? 1 : 0]}{@const shares = slot === 2 && k === SAME}{@const onServer = k === SERVER || (shares && kinds[0] === SERVER)}
+  {@const share = slot === 2 && (stick1 ? !spare(stick1) || shares : shares && kinds[0] === SOFTWARE)}
+  {#snippet sharing()}
+    <div class="flex-1 rounded-md border {shares ? 'border-accent' : 'border-line'}">
+      {@render option(slot, SAME, shares, stick1 ? 'Share the USB stick' : 'Share the software vocoder', 'The timeslot that uses it first has it until 15 minutes after its last call.', undefined)}
+    </div>
+  {/snippet}
+  <div class="grid grid-rows-subgrid gap-2" style:grid-row="span {sticks.length + 3}" role="radiogroup" aria-label={slot ? `Vocoder for timeslot ${slot}` : 'Vocoder'}>
+    <div class="flex flex-col gap-2">
+      <div class="flex-1 rounded-md border {k === SOFTWARE ? 'border-accent' : 'border-line'}">
+        {@render option(slot, SOFTWARE, k === SOFTWARE, 'Software', 'Runs on this computer.', k === SOFTWARE ? softStatus : undefined, !st?.running)}
+        {#if k === SOFTWARE}{@render install()}{/if}
+      </div>
+      {#if share && !stick1}{@render sharing()}{/if}
+    </div>
+    {#each sticks as s (s.kind)}
+      <div class="flex flex-col gap-2">
+        {#if share && s === stick1}{@render sharing()}{/if}
+        {#if slot !== 2 || s.kind !== kinds[0] || spare(s)}
+          <div class="flex-1 rounded-md border {k === s.kind ? 'border-accent' : 'border-line'}">
+            {@render option(slot, s.kind, k === s.kind, s.label, !s.here ? 'Not plugged in.' : slot === 2 && s.kind === kinds[0] ? 'Another channel of it.' : 'Plugged into this computer.', s.row && statusOfAll([s.row], status))}
+          </div>
+        {/if}
+      </div>
+    {/each}
+    <div class="flex flex-col rounded-md border {onServer ? 'border-accent' : 'border-line'}">
+      {@render option(slot, slot === 2 && kinds[0] === SERVER ? SAME : SERVER, onServer, 'AMBE server', 'The stick or software of another nodespot, or any other AMBE server.', onServer ? serverStatus(slot) : undefined)}
+      {#if onServer}
+        <div class="flex flex-1 flex-col gap-2 px-3 pb-3 pl-10">
+          {#if slot === 2 && kinds[0] === SERVER}
+            <select class="input max-w-xs" aria-label="AMBE server for timeslot 2" value={k} onchange={(e) => choose(2, e.currentTarget.value)} data-testid="vocoder-share">
+              <option value={SAME}>Share timeslot 1's</option>
+              <option value={SERVER}>Another one</option>
+            </select>
+          {/if}
+          {#if !shares}{@render address(slot)}
+          {:else}<p class="text-xs text-muted">The timeslot that uses it first has it until 15 minutes after its last call.</p>{/if}
+        </div>
+      {/if}
+    </div>
+    <div class="rounded-md border {k === NONE ? 'border-accent' : 'border-line'}">
+      {@render option(slot, NONE, k === NONE, 'None', `No Listen, leveler or cross-mode bridges for DMR, YSF and NXDN${slot ? ' on this timeslot' : ''}.`, undefined)}
+    </div>
   </div>
 {/snippet}
 {#snippet check(label: string, on: boolean, s: Status, l: EncoderRow[], help: string, set: (on: boolean) => void, disabled = false)}
@@ -281,26 +303,14 @@
         </div>
       {/if}
     {:else}
-      {#if !kind && st.running}<p class="text-sm text-danger" role="status" data-testid="vocoder-none">This node has no vocoder. Choose one.</p>{/if}
-      <div class="space-y-2" role="radiogroup" aria-label="Vocoder">
-        <div class="rounded-md border {kind === SOFTWARE ? 'border-accent' : 'border-line'}">
-          {@render option(SOFTWARE, 'Software', 'Runs on this computer.', kind === SOFTWARE ? softStatus : undefined, !st.running)}
-          {#if kind === SOFTWARE}{@render install()}{#if showTwo}{@render timeslot2()}{/if}{/if}
+      {#if !kinds[0] && st.running}<p class="text-sm text-danger" role="status" data-testid="vocoder-none">{both ? 'Timeslot 1' : 'This node'} has no vocoder. Choose one.</p>{/if}
+      {#if both}
+        <div class="grid gap-x-4 gap-y-2 xl:grid-cols-2">
+          {#each [1, 2] as const as slot (slot)}
+            <section class="grid min-w-0 grid-rows-subgrid gap-2 {slot === 2 ? 'max-xl:mt-3' : ''}" style:grid-row="span {sticks.length + 4}" aria-label="Timeslot {slot}" data-testid="vocoder-ts{slot}"><h4 class="text-sm font-semibold">Timeslot {slot}</h4>{@render options(slot)}</section>
+          {/each}
         </div>
-        {#each sticks as s (s.kind)}
-          <div class="rounded-md border {kind === s.kind ? 'border-accent' : 'border-line'}">
-            {@render option(s.kind, s.label, s.here ? 'Plugged into this computer.' : 'Not plugged in.', s.row && statusOfAll([s.row], status))}
-            {#if kind === s.kind && showTwo}{@render timeslot2()}{/if}
-          </div>
-        {/each}
-        <div class="rounded-md border {kind === SERVER ? 'border-accent' : 'border-line'}">
-          {@render option(SERVER, 'AMBE server', 'The stick or software of another nodespot, or any other AMBE server.', kind === SERVER ? serverStatus : undefined)}
-          {#if kind === SERVER}<div class="px-3 pb-3 pl-10">{@render server()}</div>{#if showTwo}{@render timeslot2()}{/if}{/if}
-        </div>
-        <div class="rounded-md border {kind === NONE ? 'border-accent' : 'border-line'}">
-          {@render option(NONE, 'None', 'No Listen, leveler or cross-mode bridges for DMR, YSF and NXDN.', undefined)}
-        </div>
-      </div>
+      {:else}{@render options(0)}{/if}
       {#if forOthers}<p class="text-xs text-muted" data-testid="vocoder-address">Other nodes can use this one as their AMBE server: <span class="font-mono text-fg/80">{forOthers}</span></p>{/if}
     {/if}
     {#if st?.running && saved}

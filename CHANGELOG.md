@@ -7,6 +7,8 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 - D-Star on an MMDVM hat: the Dashboard tile and the D-Star settings say that the hat does not transmit it
+- Vocoders page: each timeslot has its own choice of software, USB stick, AMBE server or none
+- Two AMBE servers, one for each timeslot
 
 ## [1.9.6] - 2026-12-30
 

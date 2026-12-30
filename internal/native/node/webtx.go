@@ -461,6 +461,9 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		e.kickChip() // a chip plugged back in is found by the next try
 		return refuse(WebDenied, WebWhyVocoder, "")
 	}
+	if e.slotWithoutLocked(in, webChipSlot(in, slot, st)) {
+		return refuse(WebDenied, WebWhyVocoder, "")
+	}
 	if e.chipPinnedAwayLocked(in, webChipSlot(in, slot, st)) {
 		return refuse(WebDenied, WebWhyPinned, "")
 	}
