@@ -12,8 +12,8 @@ mode" in [MMDVM.md](MMDVM.md).
 
 ## How to turn it on
 
-In the web app: **Settings, Radio, Channel**, Hat mode card, choose
-**P25** under **Mode of the hat** and press **Save**. The same in
+In the web app: **Settings, Radio, Channel**, MMDVM mode card, choose
+**P25** under **MMDVM mode** and press **Save**. The same in
 `station.radio.mmdvm` of `node.json`:
 
 ```json
