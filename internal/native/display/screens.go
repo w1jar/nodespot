@@ -42,6 +42,9 @@ type Call struct {
 	// BothSlots is set when the radio is a DMR hat on both timeslots: Slot
 	// is then the timeslot on the air. A simplex hat's DMR calls are on TS2.
 	BothSlots bool
+	// OnDMRPage puts a call of any mode on the Nextion's DMR page, in the
+	// boxes of Slot (Split, see Config.SplitOnDMRPage).
+	OnDMRPage bool
 }
 
 // Snapshot is what the screens draw: the node at one moment.

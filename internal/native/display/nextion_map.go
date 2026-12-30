@@ -262,9 +262,18 @@ func nxKind(call Call) string {
 	return NxOther
 }
 
+// nxRow is the key of the row a call is shown by: its mode's, or DMR's for
+// any mode in Split on the N5NZZ layout (Call.OnDMRPage).
+func nxRow(call Call) string {
+	if call.OnDMRPage {
+		return NxDMR
+	}
+	return nxKind(call)
+}
+
 // nxModePage is the page a call is shown on.
 func nxModePage(c NextionConfig, call Call) string {
-	return c.page(nxKind(call)).Page
+	return c.page(nxRow(call)).Page
 }
 
 // nxStock is what the L3 layout wants on the MMDVMHost layouts' own pages:

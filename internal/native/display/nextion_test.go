@@ -1078,6 +1078,44 @@ func TestNextionTS1Boxes(t *testing.T) {
 	}
 }
 
+// TestNextionSplitOnDMRPage: a call with OnDMRPage takes the DMR page's boxes
+// of its timeslot, whatever its mode, and its "Listening" goes there too.
+func TestNextionSplitOnDMRPage(t *testing.T) {
+	c := NextionConfig{Layout: LayoutN5NZZ}
+	texts := func(p nxPlan) (out []string) {
+		for _, k := range p.Cmds {
+			out = append(out, k.Text)
+		}
+		return out
+	}
+	m17 := Call{Callsign: "N0CALL", First: "Pat", City: "Springfield", State: "Illinois", Country: "United States", CountryCode: "USA",
+		Dest: "M17-XXX C", TGName: "Club", Kind: NxM17, Slot: 1, BothSlots: true, OnDMRPage: true, TX: true}
+	ts1 := []string{`t0.txt="1 N N0CALL Pat"`, `t19.txt="Pat"`, `t20.txt="Springfield"`, `t21.txt="Illinois"`, `t10.txt="Club"`,
+		`t200.txt="USA"`, `t22.txt="United States"`, `t1.txt="M17-XXX C"`, `t8.txt="N N0CALL Pat"`}
+	if p := nxCall(c, m17); p.Page != "DMR" || p.Act != 3 || p.End != 64 || !reflect.DeepEqual(texts(p), ts1) {
+		t.Errorf("M17 on TS1: %s act %d end %d\n got %q\nwant %q", p.Page, p.Act, p.End, texts(p), ts1)
+	}
+	if nxModePage(c, m17) != "DMR" {
+		t.Errorf("page %s", nxModePage(c, m17))
+	}
+	if p := nxHang(c, m17); p.Page != "DMR" || !reflect.DeepEqual(texts(p), []string{`t0.txt="1 Listening"`}) {
+		t.Errorf("hang on %s: %q", p.Page, texts(p))
+	}
+	// A call of another mode on TS2 ends the one on TS1 and clears its boxes.
+	p25 := Call{Callsign: "N1CALL", Dest: "10200", Kind: NxP25, Slot: 2, BothSlots: true, OnDMRPage: true}
+	want := []string{`t0.txt="1 Listening"`, `t2.txt="2 R N1CALL"`, `t14.txt=""`, `t15.txt=""`, `t16.txt=""`, `t11.txt=""`, `t202.txt=""`,
+		`t17.txt=""`, `t3.txt="TG10200"`, `t9.txt="R N1CALL"`, `t1.txt=""`, `t8.txt=""`, `t19.txt=""`, `t20.txt=""`, `t21.txt=""`,
+		`t22.txt=""`, `t200.txt=""`, `t10.txt=""`}
+	if p := nxNextCall(c, &m17, p25); p.Page != "DMR" || !reflect.DeepEqual(texts(p), want) {
+		t.Errorf("P25 on TS2 after M17 on TS1, on %s:\n got %q\nwant %q", p.Page, texts(p), want)
+	}
+	// Without it the mode keeps its own page.
+	m17.OnDMRPage = false
+	if p := nxCall(c, m17); p.Page != "M17" {
+		t.Errorf("not in Split: page %s", p.Page)
+	}
+}
+
 // TestNextionSharedPage: a call of another mode on the page of the call
 // before leaves nothing of it in the boxes its own row does not have.
 func TestNextionSharedPage(t *testing.T) {

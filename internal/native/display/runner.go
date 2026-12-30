@@ -42,6 +42,11 @@ func (c Config) oledOn() bool { return c.Enabled && c.Type != TypeNextion }
 // nextionOn is true when the Nextion screen is the display that is switched on.
 func (c Config) nextionOn() bool { return c.Enabled && c.Type == TypeNextion }
 
+// SplitOnDMRPage reports whether calls in Split, each timeslot with its own
+// mode, all go to the DMR page, which has boxes for both timeslots. For now
+// only on the N5NZZ layout (owner, 2026-12-30).
+func (c Config) SplitOnDMRPage() bool { return c.nextionOn() && c.Nextion.Layout == LayoutN5NZZ }
+
 // Source is what the Runner reads: the node's current state and settings, and
 // a channel that signals a change of either (so the display need not wait for
 // its next tick). The returned func stops the subscription.

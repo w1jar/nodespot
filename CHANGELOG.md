@@ -3,6 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.3] - 2026-12-30
+
+### Changed
+- Nextion, N5NZZ layout: in Split, calls of every mode show on the DMR page, in the boxes of their timeslot
+
+### Fixed
+- Split: the OLED and Nextion displays show calls on TS1 too, not only TS2
+
 ## [1.9.2] - 2026-12-29
 
 ### Added

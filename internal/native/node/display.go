@@ -625,7 +625,15 @@ func (s *displaySource) Snapshot() display.Snapshot {
 	if snap.IP == "" && s.ip != nil {
 		snap.Status = "No network"
 	}
-	if m != nil && m.Talker != nil {
+	onDMRPage := st.Split && s.Config().SplitOnDMRPage()
+	if st.Split {
+		if snap.Call = s.splitCall(st.Slots); snap.Call != nil {
+			if onDMRPage {
+				snap.Call.OnDMRPage, snap.Call.BothSlots = true, true
+			}
+			return snap
+		}
+	} else if m != nil && m.Talker != nil {
 		snap.Call = s.call(m.Mode, m.Title, *m.Talker, m.Target)
 		return snap
 	}
@@ -634,10 +642,32 @@ func (s *displaySource) Snapshot() display.Snapshot {
 		if h.End.IsZero() && h.Via == "rf" && s.e.now().Sub(h.Start) < rfCallMaxAge {
 			t := mode.Talker{Callsign: h.Callsign, Name: h.Name, Target: h.Target, Via: h.Via, Slot: h.Slot, Since: h.Start}
 			snap.Call = s.call(h.Mode, "", t, nil)
+			if onDMRPage {
+				snap.Call.OnDMRPage, snap.Call.BothSlots = true, true
+			}
 			break
 		}
 	}
 	return snap
+}
+
+// splitCall is the call to show in Split: the one that started last on either
+// timeslot, nil when both are quiet. Its slot is the radio's, whatever slot
+// the network carries it on.
+func (s *displaySource) splitCall(slots []SlotStatus) *display.Call {
+	var on *SlotStatus
+	for i := range slots {
+		sl := &slots[i]
+		if sl.Mode != nil && sl.Mode.Talker != nil && (on == nil || sl.Mode.Talker.Since.After(on.Mode.Talker.Since)) {
+			on = sl
+		}
+	}
+	if on == nil {
+		return nil
+	}
+	c := s.call(on.Mode.Mode, on.Mode.Title, *on.Mode.Talker, on.Mode.Target)
+	c.Slot = on.Slot
+	return c
 }
 
 // call is callFrom with what the engine knows: the name of the talk group,
