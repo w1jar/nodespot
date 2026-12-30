@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.7] - 2026-12-30
+
+### Added
+- D-Star on an MMDVM hat: the Dashboard tile and the D-Star settings say that the hat does not transmit it
+
 ## [1.9.6] - 2026-12-30
 
 ### Added

@@ -12,7 +12,7 @@
   import { toastError } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
-  import { hasModule, pinnedFavorites, modeTitle, stateText } from '../lib/modes';
+  import { hasModule, notOnHatText, pinnedFavorites, modeTitle, stateText } from '../lib/modes';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import { tgName } from '../lib/hostlists';
     import { hangText, rowIsTarget, staticsHead, tileState } from '../lib/tglist';
@@ -218,6 +218,8 @@
         {#if c.unlink}<button type="button" class="-mr-2 grid size-8 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
+      {@const offHat = notOnHatText(app.modes.find((m) => m.name === c.mode))}
+      {#if offHat}<p class="mt-1 text-sm text-warn" role="status" data-testid="slot-not-on-hat">{offHat}</p>{/if}
       <div class="@container/talker mt-2 flex min-h-[4.25rem] items-center gap-3 {hidden ? 'invisible' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={hidden ? 'true' : undefined} inert={hidden}>
         {#if webTx}
           {#snippet left()}<b>Web</b>{#if ptt.left !== null}<span class="mx-[0.35em]" aria-hidden="true">·</span><span class="font-mono tabular-nums text-danger" data-testid="ptt-left">{countdown(ptt.left)}</span> left{/if}{/snippet}

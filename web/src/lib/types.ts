@@ -342,7 +342,7 @@ export interface ModeInfo {
   hat?: boolean;
   /** How the hat's radio reaches this mode, after the hat's name: "DMR, repacked" (the same voice frames in other calls), "DMR, via vocoder" for ASL and EchoLink, "DMR, transcoded" (two vocoders: P25 and M17; on a P25 hat the DMR networks, YSF, NXDN and M17). For the Parrot: the hat's name ("YSF"). Absent when the mode carries the radio's own calls or cannot take them. */
   radio?: string;
-  /** The quality warning for a transcoded mode (the call passes two vocoders). Absent otherwise. */
+  /** The quality warning for a transcoded mode (the call passes two vocoders); with `radio` absent, that the hat does not transmit the mode (D-Star). Absent otherwise. */
   radioWarning?: string;
   /** True when the radio on the hat needs the software AMBE vocoder to use this mode (needsAmbe is set too). */
   hatVocoder?: boolean;

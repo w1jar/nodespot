@@ -44,7 +44,8 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
 - A radio's voice is not decoded. Its D-Star frames (AMBE voice and slow
   data, 12 bytes every 20 ms) go to the reflector as they are, and the other
   way. No AllStar, EchoLink or other mode reaches D-Star, and D-Star is not
-  converted for a hat of another mode. The exception is the Parrot, which replays the radio's own
+  converted for a hat of another mode; the D-Star tile and the mode's settings
+  say so (`radioWarning` in the mode list). The exception is the Parrot, which replays the radio's own
   frames as they came.
 - **The browser's Listen and PTT.** Listen plays the reflector's calls, and
   PTT sends D-Star frames to the reflector (coded voice, filler slow data, the
