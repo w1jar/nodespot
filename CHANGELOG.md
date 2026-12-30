@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.15] - 2026-12-30
+
+### Added
+
+- A new nodespot version shows as a banner on the Dashboard, within about an hour of its release
+
 ## [1.8.14] - 2026-12-30
 
 ### Fixed

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/helper"
 	"github.com/w1jar/nodespot/internal/store"
@@ -139,6 +140,55 @@ type Power interface {
 	Reboot(ctx context.Context) error
 }
 
+// settingUpdateLater holds the nodespot version the owner pressed Later for.
+// It is on the node, so it holds in every browser.
+const settingUpdateLater = "update_later"
+
+// handleUpdatesLater hides the banner for the pending version.
+func (s *Server) handleUpdatesLater(w http.ResponseWriter, r *http.Request, u store.User) {
+	var body struct {
+		Version string `json:"version"`
+	}
+	if !decode(w, r, &body, false) {
+		return
+	}
+	if body.Version == "" || len(body.Version) > 100 {
+		writeErr(w, http.StatusBadRequest, "bad_request", "version must be 1 to 100 characters")
+		return
+	}
+	if s.d.Updates == nil {
+		s.updatesError(w, updates.ErrUnavailable)
+		return
+	}
+	// A stale page must not hide a newer version.
+	if ok, v := s.d.Updates.Pending(); !ok || v != body.Version {
+		writeErr(w, http.StatusConflict, "not_pending", "that version is not the update on offer any more")
+		return
+	}
+	if err := s.d.Store.SetSetting(settingUpdateLater, body.Version); err != nil {
+		s.internal(w, err)
+		return
+	}
+	s.d.Logger.Printf("update %s put off by %s", body.Version, u.Username)
+	s.broadcastUpdates()
+	writeJSON(w, 200, s.updatesBadge())
+}
+
+// pageOpenCheckAge is how old the last check may be before an opening page
+// causes a new one.
+const pageOpenCheckAge = 10 * time.Minute
+
+// checkUpdatesOnOpen runs for a newly opened event stream, so a page shows a
+// new version at once. It has its own context: the fetch is for every page,
+// so closing this one must not cancel it.
+func (s *Server) checkUpdatesOnOpen() {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if s.d.Updates.CheckIfStale(ctx, pageOpenCheckAge) {
+		s.broadcastUpdates()
+	}
+}
+
 // UpdatesBadge is the SSE event "updates": counts only, never
 // package names.
 type UpdatesBadge struct {
@@ -147,6 +197,8 @@ type UpdatesBadge struct {
 	OS              int    `json:"os"`
 	Security        int    `json:"security"`
 	Reboot          bool   `json:"reboot"`
+	// Later: the owner pressed Later for exactly the pending version.
+	Later bool `json:"later"`
 }
 
 func (s *Server) updatesBadge() UpdatesBadge {
@@ -155,6 +207,10 @@ func (s *Server) updatesBadge() UpdatesBadge {
 		return b
 	}
 	b.Nodespot, b.NodespotVersion = s.d.Updates.Pending()
+	if b.Nodespot {
+		v, err := s.d.Store.GetSetting(settingUpdateLater)
+		b.Later = err == nil && v == b.NodespotVersion
+	}
 	if s.d.Updates.OS != nil {
 		c := s.d.Updates.OS.Counts()
 		b.OS, b.Security, b.Reboot = c.Count, c.Security, c.Reboot

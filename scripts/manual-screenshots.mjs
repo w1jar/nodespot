@@ -8,6 +8,7 @@
 //   node scripts/manual-screenshots.mjs k4h818   (only the K4H818 pictures: radio-k4h818-interface, radio-k4h818-card)
 //   node scripts/manual-screenshots.mjs beacon   (only the Beacon tuner picture: mode-beacon)
 //   node scripts/manual-screenshots.mjs refused  (only the "node refused the link" Dashboard warning: dashboard-refused)
+//   node scripts/manual-screenshots.mjs update   (only the update banner: update-banner)
 //   node scripts/manual-screenshots.mjs parrot   (only the Parrot tile: mode-parrot)
 //   node scripts/manual-screenshots.mjs hat      (only the MMDVM hat pictures: mmdvm-hat, mmdvm-modem, mmdvm-rxtune)
 //   node scripts/manual-screenshots.mjs ber      (only the live BER on the tile: mmdvm-ber)
@@ -445,6 +446,17 @@ try {
     await save(p.locator('[data-testid="alerts"]'), 'dashboard-refused');
     await p.context().close();
     if (process.argv[2] === 'refused') throw ONLY_DONE;
+  }
+
+  // ---- A new version is out (MOCK_UPDATE): the Dashboard's update banner. A narrow window, so the text stays readable in the manual.
+  if (!process.argv[2] || process.argv[2] === 'update') {
+    const su = await mock({ MOCK_UPDATE: '1.8.16', MOCK_TUNED: '1' }); servers.push(su);
+    const p = await newPage(browser, su.url, 800);
+    await sleep(1200); await login(p);
+    await go(p, su.url, '/', 1500);
+    await save(p.locator('[data-testid="update-banner"]'), 'update-banner');
+    await p.context().close();
+    if (process.argv[2] === 'update') throw ONLY_DONE;
   }
 
   // ---- Parrot: it has no tuner, its tile carries the Codec picker. Taken between the mock caller's calls (it talks on any active mode,

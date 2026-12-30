@@ -3,6 +3,7 @@
   import { api, lostConnection } from '../../lib/api';
   import { app, awaitRestart } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
+  import { UPDATE_TITLE, updateMessage } from '../../lib/updatebanner';
   import type { DevInfo, UpdateInfo } from '../../lib/types';
   import { parseNotes, fmtAgoLong } from '../../lib/util';
   import Confirm from '../Confirm.svelte';
@@ -278,7 +279,7 @@
   </section>
   </div>
 </div>
-<Confirm bind:open={updOpen} title="Update nodespot?" message="Update to {upd?.candidate}? nodespot will restart; the active link drops for a moment." confirmLabel="Update" onconfirm={applyUpd} />
+<Confirm bind:open={updOpen} title={UPDATE_TITLE} message={updateMessage(upd?.candidate ?? '')} confirmLabel="Update" onconfirm={applyUpd} />
 
 <Confirm bind:open={devOpen} title="Install dev build {dev?.build.commit.slice(0, 7) ?? ''}?" message="Dev builds are for testing. The node stays on this build until a newer release or beta is out; you can't go back to an older version from here." confirmLabel="Install" onconfirm={installDev} />
 

@@ -651,9 +651,11 @@ let setupNeeded = process.env.MOCK_SETUP === '1' || !!process.env.MOCK_FIRSTRUN;
 let mockVersion = '2.0.0';
 let mockInstance = Math.random().toString(16).slice(2, 10);
 let mockChannel: 'stable' | 'beta' = 'stable';
-const candidate = () => (mockChannel === 'beta' ? '2.1.0~beta.1' : '2.0.1');
+// MOCK_UPDATE=<version>: that version is on offer from the start (the Dashboard's update banner).
+const candidate = () => process.env.MOCK_UPDATE || (mockChannel === 'beta' ? '2.1.0~beta.1' : '2.0.1');
 let updJob: 'idle' | 'running' | 'succeeded' = 'idle';
-let updChecked: string | null = null;
+let updChecked: string | null = process.env.MOCK_UPDATE ? new Date().toISOString() : null;
+let updLater = '';
 let restartClients: () => void = () => {};
 const upgradable = () => updChecked !== null && mockVersion !== candidate();
 const updInfo = () => ({
@@ -676,7 +678,7 @@ const osInfo = () => ({
   rebootRequired: osReboot, rebootPkgs: osReboot ? ['linux-image-rpi-v8'] : [], job: osJob,
   jobLog: osJob === 'running' ? 'Reading package lists...\nUnpacking libssl3 (3.0.13-1~deb12u2) over (3.0.11-1~deb12u1) ...' : osJob === 'succeeded' ? 'Setting up libssl3 (3.0.13-1~deb12u2) ...\nSetting up ffmpeg (7:5.1.6-1) ...' : '',
 });
-const osBadge = () => ({ nodespot: upgradable(), nodespotVersion: upgradable() ? candidate() : '', os: osPkgs().length, security: osPkgs().filter((p) => p.security).length, reboot: osReboot });
+const osBadge = () => ({ nodespot: upgradable(), nodespotVersion: upgradable() ? candidate() : '', os: osPkgs().length, security: osPkgs().filter((p) => p.security).length, reboot: osReboot, later: upgradable() && updLater === candidate() });
 const system = () => ({ updateAvailable: upgradable(), updateVersion: upgradable() ? candidate() : '', hostname: 'node-demo', cpuTemp: 44 + Math.random() * 6, load: [0.12, 0.1, 0.05].map((x) => x + Math.random() * 0.1), memTotal: 1024e6, memAvailable: 512e6, uptime: 120660 + Math.floor(process.uptime()), node: { running: nodeRunning, mode: active, uptime: nodeRunning ? 18000 : null, error: nodeRunning ? null : 'control socket unreachable' }, version: mockVersion });
 
 export function mockApi(): Plugin {
@@ -1207,12 +1209,20 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
         }
         if (p === '/updates' || p.startsWith('/updates/')) {
           if (p === '/updates' && m === 'GET') return json(res, 200, updInfo());
-          if (p === '/updates/check' && m === 'POST') { updChecked = new Date().toISOString(); return json(res, 200, updInfo()); }
+          if (p === '/updates/check' && m === 'POST') { updChecked = new Date().toISOString(); broadcast('updates', () => osBadge()); return json(res, 200, updInfo()); }
           if (p === '/updates/channel' && m === 'PUT') {
             if (body.channel !== 'stable' && body.channel !== 'beta') return err(res, 400, 'channel must be "stable" or "beta"', 'bad_request');
             if (updJob === 'running') return err(res, 409, 'an update is already running', 'update_running');
             mockChannel = body.channel; updChecked = new Date().toISOString();
+            broadcast('updates', () => osBadge());
             return json(res, 200, updInfo());
+          }
+          if (p === '/updates/later' && m === 'POST') {
+            const v = String(body.version ?? '');
+            if (!v || v.length > 100) return err(res, 400, 'version must be 1 to 100 characters', 'bad_request');
+            if (!upgradable() || v !== candidate()) return err(res, 409, 'that version is not the update on offer any more', 'not_pending');
+            updLater = v; broadcast('updates', () => osBadge());
+            return json(res, 200, osBadge());
           }
           if (p === '/updates/apply' && m === 'POST') {
             if (updJob === 'running') return err(res, 409, 'an update is already running', 'update_running');

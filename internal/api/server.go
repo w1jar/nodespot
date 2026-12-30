@@ -314,6 +314,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/updates", s.authed(s.handleUpdatesGet))
 	m.HandleFunc("POST /api/updates/check", s.authed(s.handleUpdatesCheck))
 	m.HandleFunc("POST /api/updates/apply", s.authed(s.handleUpdatesApply))
+	m.HandleFunc("POST /api/updates/later", s.authed(s.handleUpdatesLater))
 	m.HandleFunc("GET /api/updates/dev", s.authed(s.handleUpdatesDevGet))
 	m.HandleFunc("POST /api/updates/dev", s.authed(s.handleUpdatesDevInstall))
 	m.HandleFunc("PUT /api/updates/channel", s.authed(s.handleUpdatesChannel))
