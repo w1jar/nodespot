@@ -206,8 +206,8 @@
 {#snippet address(slot: Slot)}
   <div class="max-w-xs">
     <label class="label" for="voc-host{slot}">Its address</label>
-    {#if slot === 2}<input id="voc-host2" class="input font-mono" bind:value={choice.server2} placeholder="hotspot2.local" autocomplete="off" autocapitalize="off" spellcheck="false" />
-    {:else}<input id="voc-host{slot}" class="input font-mono" bind:value={choice.server} placeholder="hotspot.local" autocomplete="off" autocapitalize="off" spellcheck="false" />{/if}
+    {#if slot === 2}<input id="voc-host2" class="input font-mono" bind:value={choice.server2} placeholder="ambeserver.local:2460" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    {:else}<input id="voc-host{slot}" class="input font-mono" bind:value={choice.server} placeholder="ambeserver.local:2460" autocomplete="off" autocapitalize="off" spellcheck="false" />{/if}
   </div>
 {/snippet}
 <!-- What a node with one timeslot in use has (0), or one of its two timeslots. -->
