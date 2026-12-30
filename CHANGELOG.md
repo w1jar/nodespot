@@ -3,12 +3,15 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.9.3] - 2026-12-30
+## [1.10.0] - 2026-12-30
 
 ### Added
 - AllStar: Opus audio at 48 kHz with nodes that support it; other nodes get µ-law as before (can be turned off)
 - Listen and push-to-talk in the browser carry the full sound of an Opus call
 - USB sound devices with no radio behind them can play and send Opus calls at 48 kHz (Settings, Sound, Levels, Advanced)
+
+### Changed
+- Once you save the ASL settings in this version, 1.9 and older can no longer load the configuration
 
 ## [1.9.2] - 2026-12-29
 

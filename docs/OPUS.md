@@ -1,6 +1,6 @@
 # Opus audio on AllStar links (48 kHz)
 
-Since 1.9.3 (issue 200). An AllStar link between two nodes that support it carries Opus at 48 kHz instead of µ-law at 8 kHz. Every other link works as before.
+Since 1.10.0 (issue 200). An AllStar link between two nodes that support it carries Opus at 48 kHz instead of µ-law at 8 kHz. Every other link works as before.
 
 ## On the link
 
@@ -11,7 +11,7 @@ Since 1.9.3 (issue 200). An AllStar link between two nodes that support it carri
 - **What we play** goes by the subclass of the last full voice frame, so a far node may change the codec during a call.
 - **Lost packets** are concealed by the decoder for up to 100 ms, then silence.
 
-The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). The log says which codec a link got (`allstar: codec`), and so does `link.codec` in the mode's status.
+The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). Saving the ASL settings stores it, and a node older than 1.10.0 does not start with a configuration that has it (`unknown setting "opus"`). The log says which codec a link got (`allstar: codec`), and so does `link.codec` in the mode's status.
 
 The codec is `github.com/pion/opus`, in pure Go, as the packages are built without cgo. On a server CPU 20 ms take about 0.12 ms to encode and 0.03 ms to decode, with no allocations. It has not been measured on a Raspberry Pi.
 
