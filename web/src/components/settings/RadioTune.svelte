@@ -59,7 +59,7 @@
     ['radio.k4h818.rxMHz', 'Receive frequency'], ['radio.k4h818.txMHz', 'Transmit frequency'], ['radio.k4h818.rxTone', 'Receive tone'], ['radio.k4h818.txTone', 'Transmit tone'], ['radio.k4h818.rxSte', 'Tail elimination'], ['radio.k4h818.txSte', 'Tail elimination'],
     ['radio.k4h818.squelch', 'Squelch'], ['radio.k4h818.volume', 'Volume'], ['radio.k4h818.txGain', 'TX gain'], ['radio.k4h818.filters', 'Filters'], ['fallbackId', 'Source ID']];
   const MM_IFACE_LABELS: [string, string][] = [['device', 'Serial port'], ['baud', 'Baud rate'], ['resetGpio', 'Reset GPIO'], ['duplex', 'Timeslots'], ['split', 'Timeslots']];
-  const MM_CHANNEL_LABELS: [string, string][] = [['rxMHz', 'Receive frequency'], ['txMHz', 'Transmit frequency'], ['rfPower', 'RF power'], ['colorCode', 'Color code'], ['hatMode', 'Hat mode'], ['p25Nac', 'P25 NAC'], ['nxdnRan', 'NXDN RAN'],
+  const MM_CHANNEL_LABELS: [string, string][] = [['rxMHz', 'Receive frequency'], ['txMHz', 'Transmit frequency'], ['rfPower', 'RF power'], ['colorCode', 'Color code'], ['hatMode', 'MMDVM mode'], ['p25Nac', 'P25 NAC'], ['nxdnRan', 'NXDN RAN'],
     ['dmrRxOffsetHz', 'Receive offset'], ['ysfRxOffsetHz', 'Receive offset'], ['nxdnRxOffsetHz', 'Receive offset'], ['p25RxOffsetHz', 'Receive offset'], ['cwId', 'CW ID'], ['cwIdLevel', 'CW ID level'], ['callGapMs', 'Gap between calls'], ['radioDelayMs', 'Radio delay']];
   const stPaths = $derived(base && st ? changedPaths(base, st) : []);
   const mfPaths = $derived(mmdvm && base ? changedPaths(baseMf, mf) : []);
@@ -182,11 +182,11 @@
     <p class="text-xs text-muted">The hat transmits network calls once the callsign, DMR ID and frequencies are set, at this RF power; test into a dummy load at a low power first, and only transmit where your license allows. After a restore the hat only listens until you press Save.</p>
   </section>
 
-  <section class="card space-y-3 p-4" aria-label="Hat mode">
-    <h3 class="text-base font-semibold">Hat mode</h3>
+  <section class="card space-y-3 p-4" aria-label="MMDVM mode">
+    <h3 class="text-base font-semibold">MMDVM mode</h3>
     <div class="set-rows">
       <div class="set-row">
-        <label class="label" for="rt-mm-hat">Mode of the hat</label>
+        <label class="label" for="rt-mm-hat">MMDVM mode</label>
         <select id="rt-mm-hat" class="input" bind:value={mf.hatMode} data-testid="mm-hat">
           {#each MMDVM_HAT_MODES as h (h.value)}<option value={h.value}>{h.label}</option>{/each}
         </select>
@@ -213,7 +213,7 @@
       <div class="set-row">
         <label class="label" for="rt-mm-hatoff" data-find="Receive offset">{hat.label} receive offset (Hz)</label>
         <input id="rt-mm-hatoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf[hat.offset]} placeholder="0" data-testid="mm-hat-offset" />
-        <p class="text-xs text-muted">Trims the frequency error between the hat and your radio. Used in {hat.label} only: each hat mode has its own. The receive tuner finds it.</p>
+        <p class="text-xs text-muted">Trims the frequency error between the hat and your radio. Used in {hat.label} only: each MMDVM mode has its own. The receive tuner finds it.</p>
       </div>
       {#if mf.hatMode === 'dmr' && st}
         <div class="set-row">
@@ -225,7 +225,7 @@
           <p class="text-xs text-muted">Some radios show 0 or a blank, so test it on your radio.</p>
         </div>
       {/if}
-      <label class="set-switch"><input type="checkbox" disabled data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">No hat mode needs this now. It is for D-Star, which is not available yet.</span></span></label>
+      <label class="set-switch"><input type="checkbox" disabled data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">No MMDVM mode needs this now. It is for D-Star, which is not available yet.</span></span></label>
     </div>
   </section>
 

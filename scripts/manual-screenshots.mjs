@@ -193,7 +193,7 @@ async function hatPictures(browser) {
   await go(p, sx.url, '/settings/radio/channel', 2500);
   await p.waitForSelector('[data-testid=rxtune-start]', { timeout: 15000 });
   await p.fill('#rt-mm-rx', '438.8000'); await p.fill('#rt-mm-tx', '438.8000'); await p.evaluate(() => document.activeElement?.blur());
-  await saveSpan(p, ['section[aria-label="Frequency and power"]', 'section[aria-label="Hat mode"]', 'section[aria-label="ID and timing"]'], 'mmdvm-hat');
+  await saveSpan(p, ['section[aria-label="Frequency and power"]', 'section[aria-label="MMDVM mode"]', 'section[aria-label="ID and timing"]'], 'mmdvm-hat');
   await save(section(p, 'MMDVM modem'), 'mmdvm-modem');
   await p.click('[data-testid=rxtune-start]');
   await p.click('dialog[open] button:has-text("Start")');
