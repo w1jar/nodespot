@@ -551,14 +551,17 @@ func TestDisplayBothSlots(t *testing.T) {
 	}
 }
 
-// TestDisplaySplit: in Split on the N5NZZ layout the call that started last
-// on either timeslot shows, on the DMR page and the radio's slot. Another
-// layout has TS2's calls on their mode's page.
+// TestDisplaySplit: in Split the call that started last on either timeslot
+// shows, on the radio's slot, on every display. Only the Nextion's N5NZZ
+// layout has the calls of every mode on the DMR page.
 func TestDisplaySplit(t *testing.T) {
-	for _, layout := range []string{"n5nzz", "l3"} {
-		e, _, f := splitEngine(t, nil, func(c *Config) {
-			c.Station.Display = &DisplayConfig{Enabled: true, Type: "nextion", Nextion: &NextionConfig{Port: "/dev/ttyUSB9", Layout: layout}}
-		})
+	for _, d := range []DisplayConfig{
+		{Enabled: true, Type: "nextion", Nextion: &NextionConfig{Port: "/dev/ttyUSB9", Layout: "n5nzz"}},
+		{Enabled: true, Type: "nextion", Nextion: &NextionConfig{Port: "/dev/ttyUSB9", Layout: "l3"}},
+		{Enabled: true, Type: "oled"},
+		{Enabled: true, Type: "oled", Nextion: &NextionConfig{Layout: "n5nzz"}}, // the layout of a screen not in use
+	} {
+		e, _, f := splitEngine(t, nil, func(c *Config) { c.Station.Display = &d })
 		ctx := context.Background()
 		if err := e.SelectSlot(ctx, 1, mode.M17, &mode.Target{ID: "M17-XXX C"}); err != nil {
 			t.Fatal(err)
@@ -568,28 +571,26 @@ func TestDisplaySplit(t *testing.T) {
 		}
 		src := e.DisplaySourceWith(func() string { return "192.0.2.7" }, nil, nil, nil)
 		if s := src.Snapshot(); s.Call != nil {
-			t.Fatalf("%s: idle %+v", layout, s.Call)
+			t.Fatalf("%+v: idle %+v", d, s.Call)
 		}
-		n5, at := layout == "n5nzz", time.Now()
+		onDMR, at := d.Type == "nextion" && d.Nextion.Layout == "n5nzz", time.Now()
+		ts1 := func(when string) {
+			t.Helper()
+			c := src.Snapshot().Call
+			if c == nil || c.Callsign != "N0CALL" || c.Slot != 1 || c.OnDMRPage != onDMR || c.Kind != display.NxM17 || c.Dest != "M17-XXX C" {
+				t.Errorf("%+v: %s: %+v", d, when, c)
+			}
+		}
 		f[mode.M17].KeyTalker(mode.Talker{Callsign: "N0CALL", Since: at})
-		c := src.Snapshot().Call
-		if n5 != (c != nil) {
-			t.Fatalf("%s: TS1 call %+v", layout, c)
-		}
-		if n5 && (c.Callsign != "N0CALL" || c.Slot != 1 || !c.OnDMRPage || !c.BothSlots || c.Kind != display.NxM17 || c.Dest != "M17-XXX C") {
-			t.Errorf("%s: TS1 call %+v", layout, c)
-		}
+		ts1("TS1 call")
 		// The network carries this one on its TS1; the radio has it on TS2.
 		f[mode.TGIF].KeyTalker(mode.Talker{Callsign: "N1CALL", Target: "91", Slot: 1, Since: at.Add(time.Second)})
-		c = src.Snapshot().Call
-		if c == nil || c.Callsign != "N1CALL" || c.TG != 91 || c.OnDMRPage != n5 || n5 && c.Slot != 2 {
-			t.Errorf("%s: TS2 call %+v", layout, c)
+		c := src.Snapshot().Call
+		if c == nil || c.Callsign != "N1CALL" || c.TG != 91 || c.Slot != 2 || !c.BothSlots || c.OnDMRPage != onDMR {
+			t.Errorf("%+v: TS2 call %+v", d, c)
 		}
-		// It ends: TS1's call, still on, shows again.
-		f[mode.TGIF].Unkey()
-		if c = src.Snapshot().Call; n5 && (c == nil || c.Callsign != "N0CALL" || c.Slot != 1) {
-			t.Errorf("%s: after TS2's call %+v", layout, c)
-		}
+		f[mode.TGIF].Unkey() // TS1's call, still on, shows again
+		ts1("after TS2's call")
 	}
 }
 

@@ -153,7 +153,9 @@ The layout is chosen at the top of the card. The defaults depend on it; changing
 
 On `n5nzz`, D-Star, YSF, P25, NXDN and M17 have the same boxes, each on its own page: caller line `t0`, destination `t1`, first name `t2`, city `t3`, state `t4`, country `t5`.
 
-On `n5nzz` in Split (each timeslot of a duplex hat with its own mode), calls of every mode go to the DMR row's page, in the boxes of the timeslot the mode is on, with the destination the mode has ("M17-XXX C"). The other modes' rows are not used until Split is off. When both timeslots have a call, the one that started last shows. The other layouts keep each mode's own page and show no network calls of the mode on TS1.
+On `n5nzz` in Split (each timeslot of a duplex hat with its own mode), calls of every mode go to the DMR row's page, in the boxes of the timeslot the mode is on, with the destination the mode has ("M17-XXX C"). The other modes' rows are not used until Split is off. The other layouts keep each mode's own page.
+
+In Split, every display shows the calls of both timeslots; when both have one, the one that started last. The OLED has the timeslot in its top line (`S1`, `S2`).
 
 Only the rows that differ from the defaults are saved, in `station.display.nextion.pages`, keyed by mode (`dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`, `allstar`, `echolink`, `other`). A mode that is not there uses the default of the layout; a row is taken whole, so a saved row does not inherit boxes from the default.
 

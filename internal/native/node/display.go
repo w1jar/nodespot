@@ -626,8 +626,11 @@ func (s *displaySource) Snapshot() display.Snapshot {
 		snap.Status = "No network"
 	}
 	onDMRPage := st.Split && s.Config().SplitOnDMRPage()
-	if onDMRPage {
+	if st.Split {
 		if snap.Call = s.splitCall(st.Slots); snap.Call != nil {
+			if onDMRPage {
+				snap.Call.OnDMRPage, snap.Call.BothSlots = true, true
+			}
 			return snap
 		}
 	} else if m != nil && m.Talker != nil {
@@ -648,9 +651,9 @@ func (s *displaySource) Snapshot() display.Snapshot {
 	return snap
 }
 
-// splitCall is the call to show in Split when every mode's calls go to the
-// DMR page: the one that started last on either timeslot, nil when both are
-// quiet. Its slot is the radio's, whatever slot the network carries it on.
+// splitCall is the call to show in Split: the one that started last on either
+// timeslot, nil when both are quiet. Its slot is the radio's, whatever slot
+// the network carries it on.
 func (s *displaySource) splitCall(slots []SlotStatus) *display.Call {
 	var on *SlotStatus
 	for i := range slots {
@@ -663,7 +666,7 @@ func (s *displaySource) splitCall(slots []SlotStatus) *display.Call {
 		return nil
 	}
 	c := s.call(on.Mode.Mode, on.Mode.Title, *on.Mode.Talker, on.Mode.Target)
-	c.Slot, c.BothSlots, c.OnDMRPage = on.Slot, true, true
+	c.Slot = on.Slot
 	return c
 }
 
