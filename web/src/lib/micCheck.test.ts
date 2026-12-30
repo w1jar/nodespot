@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyMicGain, checkBlocked, clampGain, clipped, gainText, judge, loadMicPrefs, parseMicPrefs, saveMicPrefs, speechLevel } from './micCheck.ts';
+import { applyMicGain, checkBlocked, clampGain, clipped, gainText, judge, loadMicPrefs, parseMicPrefs, saveMicPrefs, speechLevel, takeVerdict, GAIN_MAX } from './micCheck.ts';
 
 const RATE = 8000;
 /** A take: `speech` seconds of a tone at rms dBov, then `quiet` seconds of noise at noiseDb, repeated. */
@@ -121,4 +121,13 @@ test('check blocked: the push-to-talk messages', () => {
   assert.equal(checkBlocked({ secure: false, hasMedia: true, micDenied: false }), 'PTT needs HTTPS');
   assert.match(checkBlocked({ secure: true, hasMedia: false, micDenied: false }), /cannot use a microphone/);
   assert.match(checkBlocked({ secure: true, hasMedia: true, micDenied: true }), /Microphone blocked/);
+});
+
+test('the take verdict: the node levels it or not', () => {
+  const take = { speech: { dbov: -46, activity: 0.6, seconds: 3 }, clip: false, gainDb: 6 };
+  assert.equal(takeVerdict(take, -22, true)?.gainDb, GAIN_MAX);
+  assert.equal(takeVerdict({ ...take, speech: { ...take.speech, dbov: -30 } }, -22, true)?.kind, 'good');
+  assert.equal(takeVerdict({ ...take, speech: { ...take.speech, dbov: -30 } }, -22, false)?.kind, 'quiet');
+  assert.equal(takeVerdict({ ...take, speech: null }, -22, true), null);
+  assert.equal(takeVerdict(null, -22, true), null);
 });

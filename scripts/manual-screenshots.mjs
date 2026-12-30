@@ -3,7 +3,7 @@
 //
 //   node scripts/manual-screenshots.mjs          (or: make manual-screenshots)
 //   node scripts/manual-screenshots.mjs https    (only the Secure page picture)
-//   node scripts/manual-screenshots.mjs ptt      (only the push-to-talk pictures: ptt-https, ptt-idle, ptt-tx, ptt-phone, ptt-switch)
+//   node scripts/manual-screenshots.mjs ptt      (only the push-to-talk pictures: listen-bar, listen-panel, listen-gains, ptt-https, ptt-tx, ptt-tile, ptt-phone, ptt-switch)
 //   node scripts/manual-screenshots.mjs browser-mic (only the Browser mic card picture)
 //   node scripts/manual-screenshots.mjs k4h818   (only the K4H818 pictures: radio-k4h818-interface, radio-k4h818-card)
 //   node scripts/manual-screenshots.mjs beacon   (only the Beacon tuner picture: mode-beacon)
@@ -125,12 +125,12 @@ async function settingsPictures(page, main) {
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 
-  // The mock reports a 2.0.0 install; show 1.9.0, up to date (this page only).
+  // The mock reports a 2.0.0 install; show the manual's version, up to date (this page only).
   const asRelease = async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.9.0', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.2', updateAvailable: false, updateVersion: '' } });
   };
   await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
   await go(page, main.url, '/settings/system/account');
@@ -139,19 +139,21 @@ async function settingsPictures(page, main) {
 
   // Backup and restore, updates, diagnostics
   await go(page, main.url, '/settings/system/backup');
+  await page.getByLabel('Encrypt the backup').check();
+  await page.evaluate(() => document.activeElement?.blur());
   await save(section(page, 'Backup'), 'backup');
   // The mock reports a 2.0.0 install; show the manual's version as installed and up to date instead (this page only).
   await page.route('**/api/updates', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.9.0', candidate: '1.9.0', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.9.2', candidate: '1.9.2', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.9.0', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.2', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -319,7 +321,8 @@ try {
       const p = await newPage(browser, sv.url, 1180, 820);
       await sleep(1200); await login(p);
       await go(p, sv.url, '/map', 2500);
-      if (name === 'map') await p.getByTestId('bar-hear').click(); // Listen on: the talk button says Enable PTT
+      if (name === 'map') await p.evaluate(() => fetch('/api/select', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-nodespot': '1' }, body: JSON.stringify({ mode: 'bm', target: '91' }) })); // DMR callers have a name
+      if (name === 'map') await p.getByTestId('listen').click(); // Listen on: the bar at the bottom
       await sleep(80000); // let some callers gather
       await p.waitForSelector('.callermap .pin.live', { state: 'attached', timeout: 60000 }); // a pin has no size of its own
       await sleep(3500); // the view has moved to its place
@@ -349,23 +352,17 @@ try {
     }
     await page.context().close();
 
-    // On the duplex hat the speaker shows a warning triangle; its popover offers the install.
-    // The shot is the TS1 tile plus the popover that hangs below it.
+    // On the duplex hat the header's Listen button shows a warning triangle; its note offers the install.
     const novoc = await mock({ MOCK_HAT: '1', MOCK_NOVOC: '1' }); servers.push(novoc);
     page = await newPage(browser, novoc.url, 1280, 900);
     await sleep(1200); await login(page);
     await go(page, novoc.url, '/', 3000);
-    await page.locator('[data-testid=slot-hear]').first().click();
-    await page.waitForSelector('[data-testid=slot-hear-novoc]', { timeout: 10000 });
+    await page.locator('[data-testid=listen][data-status=novocoder]').click();
+    const pop = await page.waitForSelector('[data-testid=listen-novoc]', { timeout: 10000 });
     await sleep(500);
     {
-      const box = await page.locator('[data-testid=slot-card]').first().boundingBox();
-      const pop = await page.locator('[data-testid=slot-hear-novoc]').first().boundingBox();
-      const bottom = Math.max(box.y + box.height, pop.y + pop.height) + 12;
-      const file = join(out, 'listen-vocoder-missing.png');
-      await page.screenshot({ path: file, clip: { x: box.x, y: box.y, width: box.width, height: bottom - box.y } });
-      optimize(file);
-      made.push(`listen-vocoder-missing.png (${Math.round(statSync(file).size / 1024)} KB)`);
+      const b = await pop.boundingBox();
+      await save({ screenshot: (o) => page.screenshot({ ...o, clip: { x: b.x + b.width - 560, y: 0, width: 576, height: b.y + b.height + 12 } }) }, 'listen-vocoder-missing');
     }
     await page.context().close();
     if (process.argv[2] === 'vocoder') throw ONLY_DONE;
@@ -509,7 +506,7 @@ try {
   }
 
   // ---- Push-to-talk from the browser. Mock servers: MOCK_PTT=1 starts the switch on; MOCK_INSECURE=1 forces "PTT needs HTTPS".
-  // A second Chromium with a fake microphone (no permission prompt) so the hold really keys. Tile shots include the popover below the tile.
+  // A second Chromium with a fake microphone (no permission prompt), so that the talk button really keys. The bar is shot with its note or panel above it.
   if (!['settings', 'dashboard', 'rest'].includes(process.argv[2])) {
     const mic = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
     const pttPage = async (env, path = '/', phone = false) => {
@@ -524,46 +521,56 @@ try {
     };
     // The mock's caller talks 8 s of every 30 s; shoot while the tile is quiet (nobody talks, so the key is free).
     const quiet = async (p) => { await p.waitForSelector('[data-testid=slot-talker]:not([data-live=true]) [data-testid=slot-last]', { timeout: 60000 }); await sleep(300); };
-    const withNote = async (p, name) => {
-      await p.click('[data-testid=slot-ptt]', { force: true });
-      await p.waitForSelector('[data-testid=slot-ptt-note]', { timeout: 5000 });
-      await sleep(300);
-      const box = await p.locator('[data-testid=slot-card]').first().boundingBox();
-      const pop = await p.locator('[data-testid=slot-ptt-note]').first().boundingBox();
-      const file = join(out, name + '.png');
-      await p.screenshot({ path: file, clip: { x: box.x, y: box.y, width: box.width, height: Math.max(box.y + box.height, pop.y + pop.height) + 12 - box.y } });
-      optimize(file);
-      made.push(`${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
+    const listenOn = async (p) => { await p.getByTestId('listen').click(); await p.waitForSelector('[data-testid=listen][data-status=on]', { timeout: 15000 }); await sleep(2500); };
+    const bar = (p) => p.getByTestId('listen-bar');
+    /** The bar's contents, without the empty ends on a wide screen. */
+    const saveBar = async (p, name) => {
+      const b = await bar(p).boundingBox(), w = Math.min(b.width, 1100);
+      await save({ screenshot: (o) => p.screenshot({ ...o, clip: { x: (b.width - w) / 2, y: b.y, width: w, height: b.height } }) }, name);
+    };
+    /** The bar with what stands above it (its note, or the audio panel). */
+    const saveAbove = async (p, sel, name) => {
+      const a = await p.locator(sel).boundingBox(), b = await bar(p).boundingBox(), x = Math.max(0, a.x);
+      await save({ screenshot: (o) => p.screenshot({ ...o, clip: { x, y: a.y - 12, width: Math.min(b.width, a.x + a.width + 60) - x, height: b.y + b.height - a.y + 12 } }) }, name);
     };
     let p;
     if (process.argv[2] !== 'browser-mic') {
       p = await pttPage({ MOCK_PTT: '1', MOCK_INSECURE: '1' });
-      await quiet(p); await withNote(p, 'ptt-https');
+      await listenOn(p);
+      await p.getByTestId('talk').click({ force: true }); // it is marked disabled, and says why on a press
+      await p.waitForSelector('[data-testid=talk-note]', { timeout: 5000 });
+      await sleep(300);
+      await saveAbove(p, '[data-testid=talk-note]', 'ptt-https');
       await p.context().close();
+      // The Listen bar on a computer: ready, with the audio panel open (Auto level on, then the two gains by hand), then talking, with the tile.
       p = await pttPage({ MOCK_PTT: '1' });
+      await listenOn(p); await quiet(p);
+      await p.waitForSelector('[data-testid=talk][data-state=ready]', { timeout: 15000 });
+      await saveBar(p, 'listen-bar');
+      await p.getByTestId('listen-more').click();
+      await sleep(400);
+      await saveAbove(p, '#listen-panel', 'listen-panel');
+      await p.locator('#listen-panel').getByTestId('level-auto').click();
+      await sleep(400);
+      {
+        const b = await p.locator('#listen-panel').locator('section').first().boundingBox();
+        await save({ screenshot: (o) => p.screenshot({ ...o, clip: { x: b.x - 10, y: b.y - 6, width: b.width + 20, height: b.height + 12 } }) }, 'listen-gains');
+      }
+      await p.locator('#listen-panel').getByTestId('level-auto').click();
+      await p.getByTestId('listen-panel-close').click();
       await quiet(p);
-      await p.click('[data-testid=slot-hear]'); // Listen on: the mic button is ready
-      await sleep(800);
-      const t = p.locator('[data-testid=slot-card]').first();
-      await save(t, 'ptt-idle');
-      const b = await p.locator('[data-testid=slot-ptt]').first().boundingBox();
-      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-      await p.mouse.down(); // hold
+      await p.getByTestId('talk').click();
       await p.waitForSelector('[data-testid=web-tx]', { timeout: 15000 });
-      await sleep(2500); // the level meter and the countdown show
-      await save(t, 'ptt-tx');
-      await p.mouse.up();
+      await sleep(2500); // the meter and the countdown show
+      await save(p.locator('[data-testid=slot-card]').first(), 'ptt-tile');
+      await saveBar(p, 'ptt-tx');
+      await p.getByTestId('talk').click();
       await p.context().close();
-      // On a phone: the full-width "Tap to talk" bar under the tile; tap it (it toggles) to show "Transmitting · tap to stop".
+      // On a phone: the page with the bar at the bottom, ready to talk.
       p = await pttPage({ MOCK_PTT: '1' }, '/', true);
-      await quiet(p);
-      await p.click('[data-testid=slot-hear]'); // Listen on
-      await sleep(800);
-      await p.locator('[data-testid=slot-ptt-bar]').first().tap();
-      await p.waitForSelector('[data-testid=slot-ptt-bar][data-state=tx]', { timeout: 15000 });
-      await sleep(2500);
-      await save(p.locator('[data-testid=slot-card]').first(), 'ptt-phone');
-      await p.locator('[data-testid=slot-ptt-bar]').first().tap();
+      await listenOn(p); await quiet(p);
+      await p.waitForSelector('[data-testid=talk][data-state=ready]', { timeout: 15000 });
+      await save(p, 'ptt-phone');
       await p.context().close();
       p = await pttPage({ MOCK_PTT: '1' }, '/settings/sound/mic');
       await save(section(p, 'Push-to-talk from the browser'), 'ptt-switch');
@@ -830,35 +837,6 @@ try {
   await page.locator('[data-testid=audio-advanced] > summary').click();
   await sleep(500);
   await save(page.locator('[data-testid=au-hat-filters]'), 'listen-emphasis');
-  await page.context().close();
-
-  // ---- Listen in the browser: the speaker button in a tile's talker row. A fresh mock (ASL linked to node 2000); the shots are the tile,
-  // idle (the speaker with a cross and "Last heard"), listening (the waving speaker and the level meter; the mock makes a voice-like
-  // sound), and disconnected (the talker row is hidden, its space kept). The mock's caller talks for 8 s of every 30 s, so each shot waits
-  // for the idle row first.
-  const lis = await mock(); servers.push(lis);
-  page = await newPage(browser, lis.url, 1280, 940);
-  await sleep(1200); await login(page);
-  await go(page, lis.url, '/', 2500);
-  const tile = page.locator('[data-testid=slot-card]').first();
-  const idleRow = '[data-testid=slot-talker]:not([data-live=true]) [data-testid=slot-last]';
-  await page.waitForSelector(idleRow, { timeout: 60000 });
-  await sleep(300);
-  await save(tile, 'listen-tile-idle');
-  await page.click('[data-testid=slot-hear]');
-  // Wait for the meter to show a level (it follows the sound, so a still shows it part way).
-  for (let i = 0; i < 40; i++) {
-    const w = await page.evaluate(() => { const e = document.querySelector('[data-testid=slot-hear-wrap] span.bg-accent:not(.size-2)'); return e ? parseFloat(e.style.width) : 0; });
-    if (w >= 55) break;
-    await sleep(100);
-  }
-  await save(tile, 'listen-tile-playing');
-  await page.click('[data-testid=slot-hear]'); // listening off again
-  await sleep(300);
-  await page.click('[data-testid=slot-unlink]');
-  await page.waitForSelector('[data-testid=slot-card] :text-is("Not connected")', { timeout: 15000 });
-  await sleep(600);
-  await save(tile, 'listen-tile-disconnected');
   await page.context().close();
 
   // ---- BrandMeister statics follow the login type: a simplex login (MOCK_HAT=1 plus one of these). MOCK_BM_MOVED: an API key is set

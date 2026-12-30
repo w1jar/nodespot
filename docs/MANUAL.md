@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.9.0
+For nodespot 1.9.2
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -198,7 +198,7 @@ The **Dashboard** opens. It is where you operate the radio, laid out like a radi
 - The **status line**: your callsign and small markers for the radio, **PTT** (red while the radio transmits), **COS** (green while it receives) and the **ID** countdown. A dot at its end means something needs a look: a schedule runs, schedules are paused, or the node is not running. With schedules, the line also has a small **Pause** switch and the next one ("Next Tue 07:00 · EchoLink N1CALL-L", or "Paused"; on a phone it wraps to a line of its own). With no schedules it says "No schedules" beside a blue **Add one** link. Press the rest of the line for the **station sheet**: each marker in words, the RX and TX levels, the schedule controls (pause or resume, Manage), the system status and the **Restart nodespot** and **Restart node** buttons.
 - Short notices when something needs a look: a mode error (with **Fix**), the audio tune hint, the hat hint, a missing vocoder. Press **X** to hide one. It stays hidden, also after a reload in this browser, until it changes (a different error text, a mic level that goes from low to high).
 - The **mode row** (also on a phone, where it is a grid of three columns): a button for each mode you added, with its status dot. A tap switches the radio to that mode and reconnects its last target (on a duplex hat each timeslot's own); a mode with no last target just starts. A mode you disconnected on purpose starts without reconnecting. The running mode does nothing; a mode that is not set up opens its settings popup. In Split the button asks which timeslot first, and running modes are marked "· TS1" or "· TS2". The last cell, the blue **✎ Edit modes** button, opens the **Modes** popup where you add, remove and re-order modes and open their settings (see [Adding and removing modes](#adding-and-removing-modes)). On a new node the row is empty and offers only **+ Add mode**.
-- The **radio tile**, the front panel of the radio. The tile shows the active mode, the one that uses the radio (other modes may run in the background, see [Background modes](#the-modes)), and links it to one target. Its top line is the mode, its status and, during a call, the call time, all in the status colour: "● ASL LINKED", "● ASL TX 00:17" (on a hat "TS2 · BrandMeister"). At its right is a green **USB stick** while an AMBE chip codes the call (see [Vocoders](#vocoders)), and two small buttons: the gear **ASL settings** opens the mode's settings popup, and the power button **Stop ASL** stops the mode (no confirmation; modes in the background keep running, and the first of them in the row becomes the active mode). With no mode active the tile says "No mode active. Pick one in the row above." and has no **Connect** button. Below the top line, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the tile glows: red when your radio transmits a caller from the network, blue when you transmit yourself, from your radio or from the browser (the tile then shows your own callsign and, on an analog radio, where your transmission goes, for example "sending to TG 91"); on an analog radio it flashes amber when nothing is linked and your transmission goes nowhere (see [Where your transmissions go](#where-your-transmissions-go)); a caller's callsign, name and place (city, region and country) show in the tile (the callsign only; on DMR the line above shows the talkgroup that is playing, with "receiving" after its name), the caller's country flag follows the callsign, and hovering it shows the country (looked up in the radioid.net list or on hamdb.org), and only one call can be live at a time. Between calls it shows the last station heard on that mode in grey, so it does not look like a live call, with how long ago after the callsign ("· 7s ago"). Next to a callsign a small badge with a history icon and a number, for example **↺ 3**, tells how many QSOs you logged with that call; press it to list them (see [Logging a QSO](#logging-a-qso)). At the left of that call row is the **speaker button** that plays the tile's audio in your browser; see [Listen in the browser](#listen-in-the-browser). Next to it is the **microphone button** for [push-to-talk from the browser](#push-to-talk-from-the-browser) (shown once Push to talk is on in Settings, grey until it is set up). A blue edge means linked, amber connecting, red an error. On a computer the call row ends with **Log QSO** (on a phone, tap the callsign instead). At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border, which turns red while the node transmits a call on it; more favorites wrap onto further rows), with **Connect** at its end. On a phone the tile shows no favorites: **Connect** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
+- The **radio tile**, the front panel of the radio. The tile shows the active mode, the one that uses the radio (other modes may run in the background, see [Background modes](#the-modes)), and links it to one target. Its top line is the mode and its status, in the status colour: "● ASL LINKED", "● ASL TX" (on a hat "TS2 · BrandMeister"), and during a call the time in UTC, where there is room. At its right is a green **USB stick** while an AMBE chip codes the call (see [Vocoders](#vocoders)), and two small buttons: the gear **ASL settings** opens the mode's settings popup, and the power button **Stop ASL** stops the mode (no confirmation; modes in the background keep running, and the first of them in the row becomes the active mode). With no mode active the tile says "No mode active. Pick one in the row above." and has no **Connect** button. Below the top line, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the border of the tile lights up: red when your radio transmits a caller from the network, blue when you transmit yourself, from your radio or from the browser. The tile then shows your own callsign and, on an analog radio, where your transmission goes, for example "sending to TG 91". On an analog radio the tile flashes amber when nothing is linked and your transmission goes nowhere (see [Where your transmissions go](#where-your-transmissions-go)). Only one call can be live at a time. The **caller row** shows the caller's country flag (hover over it for the country), the callsign and under it the first name and the place, looked up in the radioid.net list or on hamdb.org; on DMR the line above shows the talkgroup that is playing, with "receiving" after its name. The call time is at the right. Between calls the row shows the last station heard on that mode, dimmed so that it does not look like a live call, with how long ago ("7s ago") in place of the call time, or "Nothing heard yet". Next to a callsign a small badge with a history icon and a number, for example **↺ 3**, tells how many QSOs you logged with that call; press it to list them (see [Logging a QSO](#logging-a-qso)). Press the callsign for the caller's details. A blue speaker beside the time marks the tile you hear in your browser (see [Listen in the browser](#listen-in-the-browser)). A blue edge means linked, amber connecting, red an error. On a wide tile the caller row ends with **Log QSO** (on a phone or a narrow tile, tap the callsign instead). At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border, which turns red while the node transmits a call on it; more favorites wrap onto further rows), with **Connect** at its end. On a phone the tile shows no favorites: **Connect** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
 - On an MMDVM hat in DMR mode there is one tile per timeslot, **TS1** and **TS2**, in Split and in Duplex while a DMR mode runs on both slots. A tile shows that slot's own target and call timer. In Split each slot can run its own mode; on a duplex hat one mode runs, with one target per timeslot, and **Stop** stops it for both tiles. Other modes on a duplex hat (YSF, NXDN, P25 and so on) get one tile.
 - **Pinned**: your pinned favorites of every mode, under the tiles. The one your radio is on now has a blue border, which turns red while the node transmits a call on it. The dot is green when the pin is linked, also by a mode in the background, and pulses red while the node transmits a call on it (a background mode's pin: while a call is heard on it). On a phone the buttons sit two to a row, on a computer as many as fit, and more pins wrap onto further rows (the row never scrolls sideways). Every pin has a dot like a favorite (see [Favorite dots](#asl-allstarlink)). One tap connects it; in Split a tap asks which timeslot, unless the mode already runs on one. With two or more pins, **Re-order** at the right of the Pinned line lets you put them in your own order, across modes: drag a pin by its handle (or focus the handle and press the arrow keys), then press **Done** to save, or **Cancel** to keep the old order. A newly pinned favorite goes to the end.
 - **Last heard**: a history of the stations heard, newest first: callsign, name and place (city, region and country; a US state spelled out), the target, the mode and how long ago. Past calls are listed one after another; it is not a list of live calls. A switch above the list chooses **Active mode** (the default: only the calls of the mode you are using; in Split, the modes on the two slots) or **All modes** (background modes too); the browser remembers the choice. The list shows the 25 latest calls; **Show more** under it adds 25 more, back to the last 200 the node keeps (the list starts empty after the node restarts). Press a callsign for the caller details. Next to it the past-QSO badge shows how many QSOs you logged with that call and opens them, and on a computer **Log QSO** starts a QSO (on a phone, the caller details have both). The **Search** box above the list finds rows by any field: callsign, name, place, target or mode. Type more than one word to narrow it down ("texas bm"); a DMR ID is found from its first 6 digits on.
@@ -221,6 +221,8 @@ On a phone the same page looks like this, and the menu button at the top right o
 The tuner on a phone (the same controls, in one column):
 
 ![The tuner on a phone](images/manual/mode-switch-phone.png)
+
+The **Listen** button in the header, on every page, plays the node's audio in your browser: see [Listen in the browser](#listen-in-the-browser).
 
 The pages are **Dashboard**, **Map** (the [Now Calling map](#now-calling-map), which opens in a new tab), **Schedules**, **QSO log** and **Settings**. You set up the modes on the Dashboard, with **Edit modes** in the mode row (there are no separate pages for modes; old `#/connections?mode=…` links open the Dashboard with that mode's settings).
 
@@ -248,19 +250,35 @@ Everyone who signs in has full access, so keep the password private. To change i
 
 ### Listen in the browser
 
-You can hear the node's audio in the browser you use for the Dashboard, on a computer or a phone, with no extra software. Every radio tile has a **speaker button** at the left of its call row (the row that shows the caller during a call). While nothing is heard, the same row shows the last caller as during a call but in grey, with how long ago after the call sign ("12s ago", or "just now" for the first few seconds), or "Nothing heard yet" on a fresh start. It also works when you open **nodespot** over plain HTTP.
+You can hear the node's audio in the browser you use for **nodespot**, on a computer or a phone, with no extra software. It also works when you open **nodespot** over plain HTTP.
 
-![A linked tile with the speaker button off: a speaker with a cross, and the Last heard line](images/manual/listen-tile-idle.png)
+Press **Listen**, the button with the headphones in the header (on a phone or a narrow window only the headphones). The button turns blue and the **Listen bar** opens at the bottom of the page. It stays there on every page while you listen. Press **Listen** again to stop.
 
-Press the speaker to start listening. The button turns blue, the arcs beside the speaker pulse and a thin **level meter** under it shows how loud the audio is. Press it again to stop.
+![The Listen bar: the sound meter, the mute button, the volume and the talk button](images/manual/listen-bar.png)
 
-![The same tile while listening: the speaker with moving arcs and the level meter under it](images/manual/listen-tile-playing.png)
+From left to right the bar has:
 
-On an MMDVM hat, and on a node without a radio, the audio is flat, so Listen would sound duller than an analog radio's. **Settings, Sound, Levels, Advanced, Filters** has a switch, **Brighter Listen audio (emphasis)**, on by default, that adds the same treble lift an analog radio's Listen has. It changes only what you hear in the browser, never what goes on the air or to the network, and it is not shown for an analog radio, which does not need it.
+- **TS1** and **TS2**, only when both timeslots of a hat run a mode: the timeslot you hear, and talk on. On the map you pick it at the top instead.
+- The **sound meter**: blue shows how loud the audio is, red shows your own voice while you talk. On a phone it is a small upright meter beside the speaker.
+- The **speaker**, which mutes the sound. While it is muted the bar says **Listen is muted**, so you know why you hear nothing (on a phone, **Muted** under the speaker).
+- The **volume** (on a phone it is in the audio panel).
+- The **talk button**, when push-to-talk is turned on in Settings. It says where your voice goes, for example "Click to talk, BrandMeister 91". See [Push-to-talk from the browser](#push-to-talk-from-the-browser). With push-to-talk off, the bar shows what you listen to instead.
+- The **arrow**, which opens the audio panel.
 
-![The Filters group in Settings, Sound, Levels, Advanced on a hat, with the Brighter Listen audio (emphasis) switch](images/manual/listen-emphasis.png)
+On the [Now Calling map](#now-calling-map) the bar is larger, for a tablet or a monitor.
 
-What you hear:
+#### The audio panel
+
+The arrow at the right end of the bar opens the most used sound settings. You can keep the panel open while you listen and talk. Close it with **X**, the arrow or **Esc**.
+
+![The audio panel above the Listen bar](images/manual/listen-panel.png)
+
+- **This browser's microphone:** which microphone you talk with, its level and **Test mic**. These need push-to-talk and the secure page; see [Browser mic](#browser-mic).
+- **Listen in this browser:** which speaker plays the sound (in browsers that let a page choose one), the **Volume** and **Mute**. 100% plays the sound as it comes; above that, up to 200%, it is made louder, for quiet speakers.
+
+Everything in the panel is kept in this browser only. It changes nothing for your radio, the network or other browsers.
+
+#### What you hear
 
 - the audio that goes to the radio: the network's callers, tones and your station ID;
 - the return of a parrot (YSF reflector 22022, the DMR echo talkgroup, **nodespot**'s own Parrot mode, on a hat too), which goes to your radio like any other call. Your own transmissions are not played;
@@ -268,45 +286,45 @@ What you hear:
 - with the hat in P25 mode, the calls of P25, with no vocoder;
 - D-Star calls, on a hat and with no radio too, with no vocoder to install (see [D-Star](#d-star)).
 
+On an MMDVM hat, and on a node without a radio, the audio is flat, so Listen would sound duller than an analog radio's. **Settings, Sound, Levels, Advanced, Filters** has a switch, **Brighter Listen audio (emphasis)**, on by default, that adds the same treble lift an analog radio's Listen has. It changes only what you hear in the browser, never what goes on the air or to the network, and it is not shown for an analog radio, which does not need it.
+
+![The Filters group in Settings, Sound, Levels, Advanced on a hat, with the Brighter Listen audio (emphasis) switch](images/manual/listen-emphasis.png)
+
 A few things to know:
 
-- **One tile at a time.** If you press the speaker on another tile, listening moves there. On a duplex hat each timeslot has its own tile, so you can listen to **TS1** or **TS2**. With a [vocoder for each timeslot](#a-vocoder-for-each-timeslot), as the software gives you, you can listen to one slot while the other has a call.
-- **Keys 1 and 2 turn Listen on and off.** On a duplex hat, **1** toggles Listen on the TS1 tile and **2** on the TS2 tile; with a single tile either key toggles it. A small **1** or **2** under the speaker icon reminds you while Listen is off (on a computer or other fine pointer only). The keys do nothing while you type in a field or a dialog is open, on key repeat, or together with Ctrl, Alt or Meta.
-- **Esc stops Listen, on any page.** It works like pressing the speaker of the tile you hear, so it also turns Auto Listen and Enable PTT off. When a dialog, a menu or an open list is showing, Esc closes that first; press it again to stop Listen. Esc does nothing to Listen while you type in a field or drag in Re-order.
-- **Listen keeps playing on other pages.** Go to Settings, Schedules or the QSO log and the audio goes on. The **Now calling** bar at the top of every page has the same speaker button at the left of each call, where the tiles have theirs (one per timeslot on a duplex hat), to turn Listen on or off from anywhere; on the Dashboard the tiles have their own buttons. Between calls the bar shows the last caller the same way, with how long ago ("57s ago") in place of the call time; press a call in the bar for the caller's details (nothing else in the bar is clickable). Signing out stops Listen.
-- **It never starts by itself.** Opening the page, signing in again or reloading it plays nothing until you tap a speaker. Each browser you use has its own button, and **nodespot** accepts up to four listeners at the same time.
-- **Listening stops by itself** when you change the mode, tune to another target, or the tile disconnects. Press the speaker again afterwards, or use Auto Listen (next point).
-- **Auto Listen keeps listening while you hop.** The headphones button in the header (on a computer, next to the theme button; on a phone, **Auto Listen** in the header menu) turns it on. Listening then no longer stops when you change the mode, reflector or talkgroup of the heard tile, or when a call comes in on the other timeslot: it stays on that tile. When the heard tile is disconnected or gone, Auto Listen moves to the only tile that can be heard, else to the first tile with a call in progress, else it waits (nothing plays) and picks a tile when a call appears. Pressing the speaker (or **1** / **2**) on another tile moves it there; pressing the speaker of the heard tile stops Listen and turns Auto Listen off, as does the header button. When push-to-talk is on in Settings, **Enable PTT** (the microphone button next to Auto Listen, or in the header menu on a phone) is always shown, so the header buttons do not move; it is grey until Auto Listen is on. With Auto Listen on, a tile's microphone button works only while Enable PTT is on, and Enable PTT stays on through every hop until you turn it off or turn off Auto Listen. Without Auto Listen, Listen on a tile is enough for its push-to-talk. Both switches are per page load: after a reload they are off.
-- **A tile that is not connected** shows no call row. The space stays empty so that the tiles do not jump around.
-
-![A tile that is not connected: the call row is hidden](images/manual/listen-tile-disconnected.png)
-
-- **The volume is levelled for listening.** A listen-only automatic gain control raises quiet callers by up to 12 dB and fades background noise to silence. It only affects what you hear in the browser. It never changes what goes to your radio or to the network, or the meters. Use the volume control of your computer or phone to set how loud it is.
+- **Listen stays on while you change things.** It keeps playing when you change the mode, the talkgroup or the reflector, here, on your radio or by a schedule, and when you go to another page. When nothing is connected the bar says **Nothing connected**, and the sound comes back when you connect again.
+- **Two timeslots.** You hear one timeslot at a time, and Listen never goes to the other one by itself while both run a mode. With a [vocoder for each timeslot](#a-vocoder-for-each-timeslot), as the software gives you, you can listen to one slot while the other has a call. On the Dashboard, a blue speaker in the caller row marks the tile you hear.
+- **Keys 1 and 2,** on the Dashboard, put Listen on the TS1 or the TS2 tile, and turn it off when you already hear that one. With a single tile either key turns Listen on and off. The keys do nothing while you type in a field or a dialog is open, or together with Ctrl, Alt or Meta.
+- **Esc stops Listen, on any page.** When a dialog, a menu, a list or the audio panel is open, Esc closes that first; press it again to stop Listen.
+- **It never starts by itself.** After you open or reload the page, or sign in again, nothing plays until you press **Listen**. Signing out stops it. Each browser has its own Listen, and **nodespot** accepts up to four listeners at the same time.
+- **The loudness is evened out for listening.** Quiet callers are raised by up to 12 dB and background noise fades to silence. This too affects only what you hear in the browser, never your radio or the network.
 - **Nothing is recorded.** The audio is streamed to your browser and not stored. Only signed-in users can listen.
 - **A short delay is normal** (about a quarter of a second). On a hat, the audio is held back so it stays in step with what the radio sends out.
 
+The **Now calling** bar at the top of every page shows who is talking, or the last caller with how long ago. Press a call in it for the caller's details.
+
 #### The vocoder warning
 
-BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN calls can only be played with a [vocoder](#vocoders). Without one, the speaker shows a small yellow **warning triangle**. Press it for a note, "Digital voice can't be played without the vocoder", with an **Install** button and a link to the **Vocoders** page. Press the button and wait for the install to finish. On a 32-bit system, where the software vocoder cannot be installed, the warning has no install button. On an analog radio, ASL, EchoLink, P25, M17 and D-Star play without it.
+BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN calls can only be played with a [vocoder](#vocoders). Without one, the **Listen** button shows a small yellow **warning triangle**. Press it for a note, "Digital voice can't be played without the vocoder", with an **Install** button and a link to the **Vocoders** page. Press **Install** and wait for it to finish. On a 32-bit system, where the software vocoder cannot be installed, the note has no install button. On an analog radio, ASL, EchoLink, P25, M17 and D-Star play without it.
 
-![The vocoder warning on a hat tile, with its Install button](images/manual/listen-vocoder-missing.png)
+![The Listen button with the vocoder warning and its Install button](images/manual/listen-vocoder-missing.png)
 
-If you hear nothing: check that the browser tab is not muted and the volume is up, that the tile shows a call or the radio receives a signal, and that the speaker is blue (listening). A browser may need one click on the page before it plays sound; the speaker button counts as that click.
+If you hear nothing: check that the **Listen** button is blue, that the bar does not say **Listen is muted** or **Nothing connected**, and that the tile shows a call. If the sound meter moves and you still hear nothing, look at the speaker chosen in the audio panel, the browser tab (it may be muted) and the volume of the computer or phone.
 
 ### Now Calling map
 
 **Map** in the menu opens a full-screen map of the callers in a new tab, made for a tablet or a monitor in the shack. The map is built in and needs no map service.
 
-![The Now Calling map: a live call with its bubble, earlier callers as dots, the Now calling card, and the push-to-talk button above the pinned favorites](images/manual/map.png)
+![The Now Calling map: a live call with its bubble, earlier callers as dots, the Now calling card, the pinned favorites, and the Listen bar with the talk button at the bottom](images/manual/map.png)
 
 - The map starts at the first caller and zooms out as others are heard, so that all of them stay in view. The caller on the air now pulses in red, with a bubble showing the callsign, the name and the place: city and state for the US and Canada, city and country for the rest of the world.
-- The **Now calling** card at the bottom left shows the caller with the country's flag, the name and place (without the country for the US and Canada), the mode and target and the call time. It has a faint red outline during a call; after it, the card says **Last call** and is dimmed.
+- The **Now calling** card at the bottom left shows the caller with the country's flag, the callsign, under it the first name and the place (without the country for the US and Canada), the mode and target, and the call time. It has a faint red outline during a call; after it, the card says **Last call** and is dimmed.
 - Your **pinned** favorites are the row of buttons at the bottom right (under the card on a phone held upright). When they don't all fit, the row fades out at the ends and scrolls by itself to the favorites of the mode that runs now, on either timeslot; in Split, to those of the mode on the timeslot you pick with **TS1 | TS2**. Swipe or drag it, or turn the mouse wheel over it, to see the others; it goes back 20 seconds later, or when the mode changes. One tap connects, and switches the mode first if needed; in Split a tap asks which timeslot, unless the mode already runs on one. The borders and the dots are the same as on the Dashboard: blue for the one your radio is on now, red while the node transmits a call on it. With the **TS1 | TS2** switch, the dot turns red for a call on either timeslot, the border only for one on the timeslot shown. To add or re-order them, see **Pinned** under [Set up your station](#set-up-your-station).
 - The map shows the **last 10 callers within 30 minutes**; their dots are blue, and the last caller's has a white ring and a glow. Callers in the same town share one dot, which names the newest. Calls shorter than 2 seconds (kerchunks) are left out. A map you have just opened starts with the calls the node still has, so it can show fewer at first.
-- **Tap a caller** on the map, or the card, for the same details as on the Dashboard, with **Log QSO** and the lookup buttons. **Google Maps**, there and on the card, opens the caller's place in Google Maps.
+- **Tap a caller** on the map, or the card, for the same details as on the Dashboard, with **Log QSO** and the lookup buttons. **Google Maps** there opens the caller's place in Google Maps.
 - Drag the map to move it, and zoom with two fingers or the mouse wheel; more state and city names appear as you zoom in. The map then stays where you put it until you press **Show all callers**.
-- **Listen** at the top left (on a phone only the speaker) plays the audio, as on the Dashboard. It keeps playing when the mode or the talkgroup changes, and stops when you close the map. It never turns on push-to-talk by itself.
-- The **push-to-talk** button is above the pinned favorites (on a phone held upright, a bar under them). It shows only when push-to-talk is on in Settings, and it sends your voice to the mode the map plays, in Split on the timeslot you picked with **TS1 | TS2**. Turn on **Listen**, press **Enable PTT** (nothing is sent yet, so a stray touch on a tablet does not transmit), then press **Click to talk** (**Tap to talk** on a touch screen). While you talk the button is red with the time left, and the card says **You are talking**. Press it again to stop. When it is grey it says what is missing. Closing the map or turning Listen off turns it off again. See [Push-to-talk from the browser](#push-to-talk-from-the-browser).
+- **Listen** at the top left (on a phone only the headphones) plays the audio and opens the Listen bar at the bottom, as on every page: see [Listen in the browser](#listen-in-the-browser). It stops when you close the map.
+- **To talk from the map**, use the large talk button in the Listen bar (on a phone held upright it takes the whole width). It shows only when push-to-talk is on in Settings, and it sends your voice to the mode the map plays, in Split on the timeslot you picked with **TS1 | TS2**. While you talk the card says **You are talking**. See [Push-to-talk from the browser](#push-to-talk-from-the-browser).
 - **TS1 | TS2**, next to Listen, shows only when both timeslots of a hat run a mode (the same one, or one each in Split). The map, the card and Listen follow the timeslot you pick, never both, and the browser remembers it. The one you picked has a blue outline. A button turns red, with a pulsing dot, during a call on its timeslot, so you also see activity on the one not shown (calls under 2 seconds are left out). A tap on a pinned favorite switches to that favorite's timeslot.
 - The **theme** button (dark or light, the same setting as in the header) and the **full screen** button are at the top right, next to the clock, or under it on a phone (a browser that does not allow full screen has no button for it). Press the **nodespot** icon at the top left for the Dashboard.
 
@@ -318,59 +336,63 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 
 ### Push-to-talk from the browser
 
-You can talk to the network from the Dashboard, or from the [Now Calling map](#now-calling-map), with the microphone of your computer or phone. Every radio tile has a **microphone button** next to the speaker button. It sends your voice to the mode the tile is linked to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign.
+You can talk to the network from any page of **nodespot**, the [Now Calling map](#now-calling-map) included, with the microphone of your computer or phone. The talk button is in the Listen bar at the bottom, so turn on [Listen](#listen-in-the-browser) first. It sends your voice to what you listen to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign, and it always says where that is.
 
 **It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air. The one exception is **nodespot**'s own **Parrot** mode: it records what you say from the browser and plays it back after its playback delay, on the radio and in Listen, so you can test the whole chain without a network. On an MMDVM hat in DMR mode this needs a [vocoder](#vocoders).
 
 #### Turn it on
 
-Push-to-talk is off until you turn it on, and while it is off the microphone button is hidden. Turning on Listen then shows a one-time notice, "Listening, PTT is not enabled in Settings", until the page is reloaded. Once it is on, the button is grey until the other steps are done. The button checks them in this order, and its note (press it, or hover over it on a computer) tells you the first one that is missing:
+Push-to-talk is off until you turn it on, and while it is off the Listen bar has no talk button.
 
 1. **The switch.** In **Settings, Sound, Browser mic and PTT**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once. Turning the switch on asks the browser for the microphone at once (on the secure page), so the first press does not stop at the browser's prompt.
-2. **A secure page.** Browsers allow the microphone only on a secure page. If you opened **nodespot** with plain `http://`, the button says **PTT needs HTTPS** and its note has a link to the secure address. Open that address instead and sign in there; see [Secure page (HTTPS)](#secure-page-https).
-3. **Listen on for that tile.** The button says **Turn on Listen first** until the tile's speaker is on. Push-to-talk never turns Listen on by itself. With Auto Listen on, the button says **Enable PTT in the header first** until **Enable PTT** is on. See [Listen in the browser](#listen-in-the-browser).
-4. **The microphone.** The first time you press the button, the browser asks to use the microphone. Choose **Allow**. If you blocked it, the button says "Microphone blocked: allow it in the browser settings"; change it in the browser's site settings for the node's address.
+2. **A secure page.** Browsers allow the microphone only on a secure page. If you opened **nodespot** with plain `http://`, the talk button says **PTT needs HTTPS**. Press it for a link to the secure page and sign in there; see [Secure page (HTTPS)](#secure-page-https).
+3. **The microphone.** If the browser asks to use the microphone, choose **Allow**. If you blocked it, the button's note says "Microphone blocked: allow it in the browser settings"; change it in the browser's site settings for the node's address.
 
 ![The push-to-talk switch in Settings, Sound, Browser mic and PTT](images/manual/ptt-switch.png)
 
-![The button greyed on a plain HTTP page, with the link to the secure page](images/manual/ptt-https.png)
+![The talk button on a plain HTTP page, with the link to the secure page](images/manual/ptt-https.png)
 
 #### Talk
 
-With the switch on, a secure page and Listen on, the button is a white microphone (on a computer it also shows **Space** under it).
+- **On a computer:** click the talk button to start and click it again to stop. Or hold the **Space** bar while you talk and let go to stop. Space works on every page, but not while you type in a field or have a dialog open; in Settings and the QSO log it still presses a button that has the focus.
+- **On a phone or tablet:** tap the button to start and tap it again to stop.
 
-![Ready to talk: Listen is on and the microphone button is ready](images/manual/ptt-idle.png)
-
-- **On a computer:** click the button to start and click it again to stop. Or hold the **Space** bar while you talk and let go to stop: it talks on the tile whose Listen is playing, and only when you are not typing in a field or have a dialog open.
-- **On a phone or tablet:** tap the button to start and tap it again to stop. On a phone (a narrow screen) the small microphone button is replaced by a big full-width **Tap to talk** bar under the tile, above **Connect**; it works the same way, turns red with **Transmitting · tap to stop**, the level meter and the time left while you talk, and shows why it is grey (or **Turn on Listen to talk**) when it cannot.
+![A phone with Listen on: the bar at the bottom with Tap to talk](images/manual/ptt-phone.png)
 
 Two switches in **Settings, Sound, Browser mic and PTT** change this. They are saved on the node, for every browser and phone that uses it:
 
 - **Hold to Talk** (off by default): hold the button while you talk and let go to stop, with a mouse and on a touch screen. The button then reads **Hold to talk**, and Space is held too.
 - **SPACE always holds** (on by default): hold Space to talk and let go to stop. Turn it off to press Space once to start and again to stop.
 
-![The Dashboard tile on a phone while talking: the red Transmitting, tap to stop bar under the tile](images/manual/ptt-phone.png)
+While you talk the button is red with the time you have left, and the sound meter shows your voice in red.
 
-While you talk the button turns red and pulses, with a small level meter that shows your voice. The tile turns blue, the same as when you key up your radio, and shows your callsign with **Web** and the time you have left ("2:58 left").
+![Talking: the red talk button with the time left, and the meter in red](images/manual/ptt-tx.png)
 
-![Talking: the red button with the level meter, your callsign, Web and the time left](images/manual/ptt-tx.png)
+The border of the tile turns blue, the same as when you key up your radio, and the tile shows your callsign with **Web** and the time left.
+
+![The tile while you talk from the browser](images/manual/ptt-tile.png)
+
+**When the destination changes,** by you, your radio, a schedule or another browser, a transmission that is running stops. The button then says **Now on** and the new destination, and you can talk again after 2 seconds. This way you always see where you are about to talk.
 
 #### What the button says
 
-- **White microphone:** ready.
-- **Grey, crossed out:** not available. The note says why (the page is not secure, Listen is off, the microphone is blocked).
-- **Dimmed, "Busy":** someone else is talking on that tile (a caller from the network, or a station on your radio), or the radio is receiving, or a test tone or a tuning test is running, or the Parrot is recording a radio call or playing back. Wait until they finish and try again. The tile shows who it is.
-- **Red:** you are sending.
-- **"Not sent":** the node refused. The note says why, for example that no mode is linked on the tile, or that a DMR, YSF or NXDN mode has no [vocoder](#vocoders).
-- **"Time limit reached":** the transmit timeout ended your transmission (3 minutes unless you changed it in the Advanced settings). Let go and press again.
+When the button is grey, press it to see why.
+
+- **Click to talk**, **Tap to talk** or **Hold to talk**, and the destination: ready.
+- **Click to stop** (**Tap to stop**, **Release to stop**), in red: you are sending.
+- **Now on**, and a destination: the destination has just changed. Wait 2 seconds.
+- **Busy:** someone else is talking (a caller from the network, or a station on your radio), or the radio is receiving, or a test tone or a tuning test is running, or the Parrot is recording a radio call or playing back. Wait until they finish and try again.
+- **Connect to something to talk**, or **Pick a talkgroup to talk:** nothing is linked. Static talkgroups are for listening only until you pick one.
+- **PTT needs HTTPS:** open the secure page.
+- **Not sent:** the node refused, or the microphone is blocked. The note says why, for example that a DMR, YSF or NXDN mode has no [vocoder](#vocoders), or "Time limit reached": the transmit timeout ended your transmission (3 minutes unless you changed it in the Advanced settings). Let go and press again.
 
 #### Safety rules
 
 - Only one browser can talk at a time, and only one call at a time on a tile. If a caller or your own radio is already on that tile, you are refused (busy). You never cut into a call.
 - If a station on your radio starts to talk while you do, your transmission ends at once: the radio comes first.
-- It stops when you let go. It also stops at once when you leave the tab or minimise the window, when the connection to the node is lost, when you switch the mode, when no sound has arrived for 1 second, and when the node's transmit timeout runs out.
+- It stops when you let go. It also stops at once when you leave the tab or minimise the window, when the connection to the node is lost, when the mode, talkgroup or timeslot changes, when no sound has arrived for 1 second, and when the node's transmit timeout runs out.
 - It never starts the station ID, and nothing is recorded.
-- On a duplex hat each timeslot tile talks on its own slot (and, on a DMR network on both slots, to that slot's talkgroup).
+- With two timeslots you talk on the one you hear, picked with **TS1** and **TS2** in the Listen bar (and, on a DMR network on both slots, to that slot's talkgroup).
 
 Your transmission shows as your station callsign in **Last heard**, with **Web** as the way it came in, like **Local radio** for your own radio.
 
@@ -558,15 +580,20 @@ To fix a radio that is always too quiet or too loud on the networks without touc
 
 ##### Browser mic
 
-The **Browser mic** card on **Settings, Sound, Browser mic and PTT** is for [push-to-talk from the browser](#push-to-talk-from-the-browser). The node levels your voice to the loudness of the network the same way it levels your radio's audio (when the radio AGC is on in Advanced), so you do not set a target here; the mic check only judges your level against it. What the card does is get a clean, strong enough voice out of your microphone to begin with. **These settings are kept in this browser only**, not on the node: every computer and phone has its own microphone. The card is shown even while push-to-talk is off, with a note to turn it on with the switch above the card.
+The **Browser mic** card on **Settings, Sound, Browser mic and PTT** is for [push-to-talk from the browser](#push-to-talk-from-the-browser). The most used of its settings are also in the [audio panel](#the-audio-panel) of the Listen bar. **These settings are kept in this browser only**, not on the node: every computer and phone has its own microphone. The card is shown even while push-to-talk is off, with a note to turn it on with the switch above the card.
 
 ![The Browser mic card with a mic check result](images/manual/browser-mic.png)
 
 - **Use a headset.** Speakers cause echo, because the microphone hears the network's voices.
-- **Choose the microphone.** **nodespot** uses the microphone the browser gives it. To use another one, change it in the browser's site settings for the node's address (the padlock or the icon next to the address), or choose the input device and set its level in your system's sound settings.
-- **Browser auto-gain** (on by default) lets the browser raise a quiet microphone and lower a loud one. Turn it off if your voice pumps up and down, or when you want to set the level yourself with the slider. The browser's echo cancellation and noise suppression stay on. After you change it, the microphone is opened again the next time you press the microphone button.
-- **Mic gain** moves your voice up or down by up to 12 dB in 1 dB steps (0 by default). It is applied whether auto-gain is on or off, and loud peaks are limited so a boost does not clip.
-- **Mic check** tests your microphone without transmitting anything. Press **Start mic check** and talk normally for 5 seconds; a level meter moves while you talk. The result is **Good**, **Too quiet: raise by N dB** or **Too loud: lower by N dB**, measured on your speech only (the pauses and the room noise are left out) against the node's leveling target (the radio-input target of the mode's audio path, -22 dBFS by default). With the radio AGC on (the node levels your voice itself), anything from 12 dB under the target upwards is **Good**, and it never says too loud; only a voice that is too quiet is flagged. With the radio AGC off, your level is sent as it is, so **Good** means within 3 dB of the target. If the peaks reach full scale, the result is **Peaks are clipping: lower by 6 dB**, whatever the level. **Apply** moves the mic gain slider by that much (up to its limit). With browser auto-gain on, the browser adjusts the level itself while you talk, so the result is only approximate; turn auto-gain off for an exact reading. The check needs the secure page and permission to use the microphone, like push-to-talk.
+- **Choose the microphone** in the [audio panel](#the-audio-panel), at the top. Until you allowed the microphone, the browser lists only **System default**: press **Allow the microphone to choose devices**.
+- **Auto level** (on by default): the browser and the node keep your voice at the right level, the same way the node levels your radio's audio (when the radio AGC is on in Advanced). Most people leave it on. Turn it off to set the level by hand, see below.
+- **Browser auto-gain** (with Auto level on; on by default) lets the browser raise a quiet microphone and lower a loud one. Turn it off if your voice pumps up and down, or when you want to set its level yourself with the slider. The browser's echo cancellation and noise suppression stay on. After you change it, the microphone is opened again the next time you press the talk button.
+- **Mic gain** (with Auto level on) moves your voice up or down by up to 12 dB in 1 dB steps (0 by default). It is applied whether auto-gain is on or off, and loud peaks are limited so a boost does not clip.
+- **Mic check** (**Test mic** in the audio panel) tests your microphone without transmitting anything. Press **Start mic check** and talk normally for 5 seconds; a level meter moves while you talk. The result is **Good**, **Too quiet: raise by N dB** or **Too loud: lower by N dB**, measured on your speech only (the pauses and the room noise are left out) against the node's leveling target (the radio-input target of the mode's audio path, -22 dBFS by default). With the radio AGC on (the node levels your voice itself), anything from 12 dB under the target upwards is **Good**, and it never says too loud; only a voice that is too quiet is flagged. With the radio AGC off, your level is sent as it is, so **Good** means within 3 dB of the target. If the peaks reach full scale, the result is **Peaks are clipping: lower by 6 dB**, whatever the level. **Apply** moves the mic gain slider by that much (up to its limit). With browser auto-gain on, the browser adjusts the level itself while you talk, so the result is only approximate; turn auto-gain off for an exact reading. The check needs the secure page and permission to use the microphone, like push-to-talk.
+
+**Setting the level by hand.** Turn **Auto level** off and the card shows two gains instead, from -12 to +30 dB: **Digital** for DMR, YSF, P25 and the other digital modes, and **Analog** for ASL and EchoLink. The one marked **In use** is for the mode you are on. The browser's auto-gain is off then, and the node sends your voice at the level you set. Run the mic check: it measures your microphone and says what both gains should be, and **Apply** sets them. You can also move the sliders while you talk. Loud peaks are still limited; the audio panel says "Too loud: peaks are being limited" when that happens, so lower the gain.
+
+![Auto level off: one gain for the digital modes, one for the analog modes](images/manual/listen-gains.png)
 
 **On a phone or tablet.** Locking the screen or switching to another app stops the transmission and releases the microphone, on purpose. Keep the screen on and **nodespot** in front while you talk. On an iPhone or iPad without a headset, the sound may come out of the earpiece instead of the loudspeaker while the microphone is in use; plug in or connect a headset, or hold the phone to your ear.
 
@@ -673,7 +700,7 @@ With an MMDVM hat in DMR mode, **Settings, Radio, Interface** has a **Timeslots*
 - **Duplex:** both timeslots, one mode. Needs a dual-chip hat and takes UHF only. This is the default for a dual-chip hat, and for a hat the node can't identify.
 - **ESSID:** in **Settings, Station, Callsign and ID**, next to the DMR ID, there is an **ESSID** field, 01 to 99 or empty (the default), shared by every DMR mode and used for every login whatever the Timeslots setting. The DMR ID times 100 plus the ESSID is the hotspot ID the networks see; empty uses the plain DMR ID. Older configs are converted when loaded: BrandMeister's ESSID wins, else TGIF's, then DMR+'s. When TGIF or BrandMeister stops, **nodespot** unlinks the hotspot: a call to 4000 for TGIF, and for BrandMeister either a drop of the dynamic talkgroups through the API (with a BrandMeister API key) or, without a key, the same call to 4000. Both are also done at login on a slot with nothing to tune. BrandMeister statics are not touched by that, but they follow the login type (see [BrandMeister](#dmr-brandmeister-tgif-and-dmr-other-master)): switching to or from Split moves them between the timeslots and the simplex slot when an API key is set.
 - **Same network twice:** in Split two modes on the same DMR network at once (BrandMeister on TS1 and DMR+ pointed at a BrandMeister master on TS2) would share one login ID, so the second one is refused with a message naming the first. Stop it first, or use a mode on another network.
-- **Split:** a different mode on each timeslot. Each network sees a simplex hotspot, so a network such as BrandMeister and another mode can be on the air at once. One mode can't be on both timeslots. Beacon can only be on TS2: the node refuses it on TS1 (a schedule, a radio mode switch or a saved TS1 choice included), and tapping Beacon puts it on TS2 without asking.
+- **Split:** a different mode on each timeslot. Each network sees a simplex hotspot, so a network such as BrandMeister and another mode can be on the air at once. One mode can't be on both timeslots.
 
 In Duplex one mode runs, with one target per timeslot. While a DMR mode runs on both slots the **Dashboard** shows one tile for each timeslot (stacked on a phone, side by side on a wide screen). Each tile shows its own slot: the call timer while someone talks on it, the talkgroup with its name and its state (for example "91" over "Worldwide · receiving", "Worldwide · hang 14 min", or "91, 93" over "Static" with nobody talking; or "Not connected"), its own talker (or the last call heard on the slot; empty when nobody was heard, or after the slot moved to another talkgroup or mode), a red **✕** that disconnects only that slot, and the favorites stored on that slot, with the one that is linked now highlighted. At most one call is live at a time. The mode name on either tile changes the one mode of both slots, and **Stop** on either tile stops it. A mode that uses only one slot, such as YSF, gets a single tile.
 
@@ -959,9 +986,9 @@ Choose the vocoder on **Settings, AMBE, Vocoders**, then press **Save**:
 
 #### The software vocoder
 
-It is not installed at first. The page has an **Install** button, and so has every place that needs a vocoder: the mode's settings, the Dashboard and the speaker button. The install needs an internet connection and can take a few minutes. You do it once.
+It is not installed at first. The page has an **Install** button, and so has every place that needs a vocoder: the mode's settings, the Dashboard and the **Listen** button. The install needs an internet connection and can take a few minutes. You do it once.
 
-While the active mode has no vocoder, the Dashboard says so, for example "No voice on BrandMeister: the AMBE vocoder is not installed." Press **Install** there. If you close the notice with **X**, the speaker button keeps its [warning](#the-vocoder-warning). With an analog radio (a SHARI, for example) the node still transmits when a call comes in, but you hear no voice. With a DMR radio on an MMDVM hat the notice comes for the modes that reach the radio through the vocoder: "No voice between your radio and ASL", and the same for EchoLink, P25 and M17.
+While the active mode has no vocoder, the Dashboard says so, for example "No voice on BrandMeister: the AMBE vocoder is not installed." Press **Install** there. If you close the notice with **X**, the **Listen** button keeps its [warning](#the-vocoder-warning). With an analog radio (a SHARI, for example) the node still transmits when a call comes in, but you hear no voice. With a DMR radio on an MMDVM hat the notice comes for the modes that reach the radio through the vocoder: "No voice between your radio and ASL", and the same for EchoLink, P25 and M17.
 
 ![The Dashboard says that BrandMeister has no voice without the vocoder](images/manual/vocoder-missing.png)
 
@@ -985,6 +1012,8 @@ One stick can serve all the nodes in the house, for one call at a time.
 2. On the other node, choose **AMBE server**, enter that address and press **Save**. The page says **Connected** and the name of the chip.
 
 An address without a port means port 2460. An AMBE server of another kind works too.
+
+Other programs that use an AMBE server, such as Analog_Bridge, can use the stick as well. Some of them, like older Analog_Bridge versions, accept only an AMBE3000R chip. So for a stick with the newer AMBE3000F chip, **Report as AMBE3000R** under **Advanced** is on by default; turn it off if a program should see the chip's own name.
 
 A vocoder works for one node at a time. When that node has been quiet for 10 seconds, another one can have it; the time is under **Advanced**.
 
@@ -1139,7 +1168,7 @@ How an IPSC3 connection differs from DMR+:
 
 **Echo rooms.** QSO One puts your own DMR ID on the calls of its app users too, so a call under your ID is not always your echo. On Beacon the node takes such a call as your echo (not leveled, not counted as another station) only while you are in an echo room: a room number listed in **Echo rooms** under **Advanced** in the Beacon settings (numbers separated by commas or spaces, for example `38999, 39001`; empty by default; put your echo room there, for example `38001`), or a room whose name contains "Echo" or "Parrot". A favorite's name does not count, because the radio tunes by number. In any other room a call under your ID is leveled like any other station's.
 
-**Slots.** Beacon hears your radio on either timeslot and sends to the server as TS2. Replies come back on the slot you last used. One call is heard at a time.
+**Slots.** Beacon hears your radio on either timeslot and sends to the server as TS2. Replies come back on the slot you last used. One call is heard at a time. With **Timeslots** set to **Split**, Beacon runs on the slot you pick, TS1 or TS2, and hears and answers your radio only there.
 
 **Troubleshooting.** While Beacon is the active mode, the node log has a few lines per call (not per frame), starting with `beacon`. Picking a room or pressing Disconnect logs `beacon key-up dst=... slot=2` (the key-up on the room, or on 4000 with `unlink=true`). Your own speech logs `beacon tx start` (with the room number as `dst`) and `beacon tx end` (with the number of frames sent). Whatever the server sends back logs `beacon rx start` (slot, source, destination) and `beacon rx end` (with `reason=terminator` or `reason=timeout`). A frame the node did not play logs `beacon rx dropped` with the reason, once per call. If you see `beacon tx end` but no `beacon rx start` after it, nothing came back from the server: check the room and that the hotspot is online on qso1.net. If you see `beacon rx dropped`, the reason says why the node ignored it. Packets of a type the node does not use are logged once as `beacon rx unexpected packet`. The hotspot key is never logged.
 
@@ -1336,7 +1365,7 @@ A QSO in progress is kept on the node. After you reload the page its window open
 What is prefilled:
 
 - **Call**: the caller's call where the mode carries one. AllStar does not send the talker's call, so Call starts empty (as do Name and Notes); the node and its description, such as "52879 (*FIRESIDE*)", are kept as the QSO's link. Type the call once you know it.
-- **Name** when the call is known: leaving the **Call** field (not every key) looks it up in the radioid.net user list of the node (the one that names callers on the Dashboard) and on hamdb.org, and fills **Name** (the full name, as the Log QSO button fills it) and **Grid**, only if they are empty. hamdb.org answers the node has cached are used at once; a call it has not asked about yet is asked right away (the field waits at most a few seconds). This needs the hamdb.org callsign lookup to be on (it is by default; "Look up callsigns on hamdb.org" under Settings, Station, Caller lookup), and a call you look up this way is not counted against its limit of 500 requests a day, which only the automatic lookups of heard callers keep (the answer is saved like the others). If the call is not found, or hamdb.org does not answer in time, nothing changes (a radioid.net name is still filled); a name you typed is never replaced and your own call is not looked up. The radioid.net list has names but no grids; a grid comes from hamdb.org only, which covers some countries (the US, Canada, Germany and more, not for example Russia), so for other calls Grid stays empty. The same works in the Add and Edit dialogs.
+- **Name** when the call is known: leaving the **Call** field (not every key) looks it up in the radioid.net user list of the node (the one that names callers on the Dashboard) and on hamdb.org, and fills **Name** (the full name, as the Log QSO button fills it) and **Grid**, only if they are empty. hamdb.org answers the node has cached are used at once; a call it has not asked about yet is asked right away (the field waits at most a few seconds). This needs the hamdb.org callsign lookup to be on (it is by default; "Look up callsigns on hamdb.org" under Settings, Station, Caller lookup), and a call you look up this way is not counted against its limit of 5000 requests a day, which only the automatic lookups of heard callers keep (the answer is saved like the others). If the call is not found, or hamdb.org does not answer in time, nothing changes (a radioid.net name is still filled); a name you typed is never replaced and your own call is not looked up. The radioid.net list has names but no grids; a grid comes from hamdb.org only, which covers some countries (the US, Canada, Germany and more, not for example Russia), so for other calls Grid stays empty. The same works in the Add and Edit dialogs.
 - **Mode** and the **talkgroup** (BrandMeister, TGIF, DMR+ and Beacon) or the **link** (reflector, room or node), the caller's **DMR ID** and the **name** when it is known.
 - Your **frequency** and **band** from the radio settings (the SA818 channel or the MMDVM hat's receive frequency). When the node does not know its frequency, the band (and frequency) of your most recent QSO that has a band is used instead, so you usually pick it only once. Check it when you change band. Your **grid square** is filled in too. With the callsign lookup on ("Look up callsigns on hamdb.org" under Settings, Station, Caller lookup; it is on by default), your grid and the other station's grid are filled in from hamdb.org, when it has an address for the call. It covers the US, Canada, Germany and more, not every country. If the lookup is off or hamdb.org has no grid, your grid comes from your previous QSO and the other station's grid stays empty; type either one in **Edit** (**My grid** and **Grid**). The other station's grid is looked up in the background when the call is entered, so it may appear a few seconds after the QSO starts; a grid you typed is never replaced. It is exported as the ADIF field `GRIDSQUARE` and the CSV column `gridsquare`.
 
@@ -1404,7 +1433,7 @@ A backup is one file with your station, your mode settings, the radio module set
 
 > **Unless you encrypt it, the backup file is not encrypted.** It holds your network passwords if you ticked the box, and the password hash of the node's own **nodespot** account if it has one. Keep it like a password and do not share it.
 
-To encrypt the file, tick **Encrypt with my password** and type the password you sign in with before you press **Download backup**. The file then ends in `.tar.gz.enc`. **The backup can only be restored with this password. If you forget it, the backup cannot be opened.** Changing your password later does not change the password of a backup you already made. When you restore an encrypted backup, the page asks for the **Password the backup was made with**.
+To encrypt the file, tick **Encrypt the backup** and type an **encryption password** twice, before you press **Download backup**. It needs at least 8 characters and does not have to be your node password. The file then ends in `.tar.gz.enc`. **The backup can only be restored with this password. If you forget it, the backup cannot be opened.**
 
 A backup does not include Wi-Fi, the hostname, the time zone or your Pi's users and their passwords. Set those in Imager again.
 
@@ -1414,12 +1443,12 @@ On a freshly installed node:
 
 1. [Sign in](#sign-in). The page **Set up your station** opens.
 2. Choose the **Restore from a backup** tab.
-3. Choose the backup file, type the password you signed in with and press **Upload and check**.
+3. Choose the backup file and press **Upload and check**. For an encrypted backup the page first asks for its **encryption password**. For a backup made before version 1.9.2 that is the password you signed in to that node with when you made it.
 4. Read the summary of what will be restored, then press **Restore** and confirm.
 
 ![Restore on a new node](images/manual/setup-restore.png)
 
-On a node that is already running, use **Settings, System, Backup and restore, Restore from a backup...** and type your password to confirm.
+On a node that is already running, use **Settings, System, Backup and restore, Restore from a backup…**; the steps from there are the same.
 
 Do not run the old node and the new one at the same time. Both would log in to the networks with the same details.
 

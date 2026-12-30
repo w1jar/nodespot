@@ -781,3 +781,40 @@ func TestWebTxNetworkEchoAfterwardIsHeard(t *testing.T) {
 		t.Fatalf("%d loud frames of the echo in Listen, want about 50", heard)
 	}
 }
+
+// The browser's audio is leveled to the network's target, unless the operator
+// sets the level by hand: then it goes out as it came. The choice belongs to
+// one transmission: a repeated key does not change it, and the next key-up
+// without it is leveled again.
+func TestWebTxNoLevel(t *testing.T) {
+	g, bm := webRig(t, func(c *Config) { c.Station.Advanced.RadioAGC = bp(true) })
+	o := NewWebOwner()
+	in := frame(400) // quiet: about -38 dBFS
+	talk := func() (last audio.Frame) {
+		before := len(bm.Sent())
+		for i := 0; i < 100; i++ {
+			g.e.WebFrame(o, 0, in)
+			g.step(1)
+		}
+		sent := bm.Sent()[before:]
+		if len(sent) < 90 {
+			t.Fatalf("%d frames sent", len(sent))
+		}
+		return sent[len(sent)-1]
+	}
+	wantWeb(t, g.e.WebKey(o, 0), WebTX, "")
+	if got := talk(); got == in {
+		t.Fatal("not leveled")
+	}
+	g.e.WebUnkey(o)
+	wantWeb(t, g.e.WebKeyNoLevel(o, 0), WebTX, "")
+	wantWeb(t, g.e.WebKey(o, 0), WebTX, "") // repeated while on the air
+	if got := talk(); got != in {
+		t.Fatalf("the level was changed: %d, want %d", got[0], in[0])
+	}
+	g.e.WebUnkey(o)
+	wantWeb(t, g.e.WebKey(o, 0), WebTX, "")
+	if got := talk(); got == in {
+		t.Fatal("the next transmission is not leveled")
+	}
+}

@@ -189,6 +189,47 @@ export class Player {
 
 export const PLAYED_KEEP = 15;
 
+/** The volume above 100%: a gain and a limiter behind the Player. It looks LOOK_S ahead, so the gain is already down when a peak comes out: nothing goes over CEILING, and what stays under it is only made louder. */
+export const CEILING = 0.95, LOOK_S = 0.005, RELEASE_S = 0.08;
+export class Booster {
+  /** The gain asked for (1: none). A change is followed smoothly. */
+  boost: number;
+  private cur: number;
+  private delay: Float32Array; // the boosted samples, not limited yet
+  private gains: Float32Array; // the limiter's gain for each of them; their mean is the gain used
+  private at = 0;
+  private sum: number;
+  private env = 1;
+  private hold = 0;
+  private follow: number;
+  private release: number;
+  constructor(rate: number, boost = 1) {
+    this.boost = this.cur = boost;
+    const n = Math.max(1, Math.round(LOOK_S * rate));
+    this.delay = new Float32Array(n);
+    this.gains = new Float32Array(n).fill(1);
+    this.sum = n;
+    this.follow = 1 - Math.exp(-1 / (0.02 * rate));
+    this.release = 1 - Math.exp(-1 / (RELEASE_S * rate));
+  }
+  process(x: Float32Array): void {
+    const n = this.delay.length;
+    for (let i = 0; i < x.length; i++) {
+      this.cur += (this.boost - this.cur) * this.follow;
+      const v = x[i] * this.cur, peak = Math.abs(v), need = peak > CEILING ? CEILING / peak : 1;
+      if (need <= this.env) { this.env = need; this.hold = n; }
+      else if (this.hold > 0) this.hold--;
+      else this.env = Math.min(need, this.env + (1 - this.env) * this.release);
+      const out = this.delay[this.at];
+      this.sum += this.env - this.gains[this.at];
+      this.gains[this.at] = this.env;
+      this.delay[this.at] = v;
+      if (++this.at === n) { this.at = 0; this.sum = 0; for (const g of this.gains) this.sum += g; } // no drift
+      x[i] = Math.max(-1, Math.min(1, out * this.sum / n));
+    }
+  }
+}
+
 /** Level of a frame for the meter, 0..1: its RMS in dBFS, -50 dB and below 0, -10 dB and above 1, so speech fills the meter. */
 export function level(pcm: Float32Array): number {
   let s = 0;
@@ -213,10 +254,26 @@ export function meterStep(cur: number, frame: number, fall = 0.88): number {
   return frame > cur ? frame : cur * fall;
 }
 
-/** Reconnect wait after the nth failed try (1-based), in ms: 1 s doubling to 15 s. */
+/** The wait before attempt n (1: the first retry), ms. Someone is waiting for the sound: soon at first, and never long. */
 export function backoff(n: number): number {
-  return Math.min(15000, 1000 * 2 ** Math.max(0, n - 1));
+  return [300, 800, 1500, 3000][Math.max(1, n) - 1] ?? 5000;
 }
+
+/** Starting Listen: a try that has not connected after HEDGE_MS gets another next to it, up to MAX_TRIES at once, and the first to connect is
+ *  used. The slow one is kept: it may only be slow (a name that takes 5 s to look up), and starting over would wait for all of it again. */
+export const HEDGE_MS = 2500, MAX_TRIES = 3;
+/** A try that has not connected after this is given up, ms. */
+export const TRY_MS = 15000;
+/** How long the audio worklet may take to load before the other player is used, ms. */
+export const WORKLET_MS = 5000;
+/** p, or a rejection once it has taken longer than ms. */
+export function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise((ok, no) => {
+    const t = setTimeout(() => no(new SlowStep(`${what}: no answer after ${ms / 1000} s`)), ms);
+    p.then((v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); no(e); });
+  });
+}
+export class SlowStep extends Error {}
 
 export const STATS_EVERY_MS = 5000;
 

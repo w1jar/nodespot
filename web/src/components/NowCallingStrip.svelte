@@ -1,13 +1,12 @@
 <script lang="ts">
   // The Now Calling strip: a full-width bar under the header. Talking (red) and idle with a last-heard call (normal colors) share one two-line layout: source line, main line, and the timer or the age on the right.
-  // A call (or half) with a caller to look up is one button that opens the details sheet; nothing else in the bar is clickable (the Listen buttons aside).
+  // A call (or half) with a caller to look up is one button that opens the details sheet; nothing else in the bar is clickable.
   // On a per-slot mode each half has its own caller. Plain display props only.
   import { callerAria, hasCaller } from '../lib/nowcalling';
   import type { Caller } from '../lib/nowcalling';
   import { openCaller } from '../lib/callsheet.svelte';
-  import HearButton from './HearButton.svelte';
   type Line = { source: string; main: string; secs: string; /** The clicked caller, as a getter that follows the call; absent: not clickable. */ caller?: () => Caller };
-  let { hear = [], mode, label, source = '', main = '', secs = '', idle = '', note = '', calls = [], halves = [], caller = undefined }: {
+  let { mode, label, source = '', main = '', secs = '', idle = '', note = '', calls = [], halves = [], caller = undefined }: {
     mode: 'talking' | 'idle'; label: string;
     /** Talking: the source line ("AllStar", "DMR · TG 91"), the main line and the elapsed "mm:ss". Idle with a last-heard call: the source, main line and age (as `secs`); `idle` is the one-line text for no call. */
     source?: string; main?: string; secs?: string; idle?: string; /** Talking: a short note under the main line. */ note?: string;
@@ -15,7 +14,6 @@
     calls?: Line[];
     /** A per-slot mode: two fixed halves, TS1 then TS2 (stacked rows on a narrow screen), whatever is talking; a half with no call is null. Mode and the other props are ignored. */
     halves?: { slot: number; call: Line | null; /** Idle half: the slot's last-heard call (`secs` is its age); null when none. */ last?: Line | null; /** Split timeslots, a slot that runs no mode: shown instead of the idle text ("Nothing runs on TS2."). */ none?: string }[];
-    /** The tiles that can be listened to: a Listen button at the start of each half, or of the single strip, replacing the dot (or the clock). */ hear?: number[];
     /** Talking, one call: its caller. */ caller?: () => Caller;
   } = $props();
 </script>
@@ -46,17 +44,16 @@
     {#each halves as h (h.slot)}
       {#if h.call}
       <span class="nc-tx flex min-w-0 items-center gap-2 px-2" data-testid="nc-half" data-slot={h.slot} data-live="true">
-        {#if hear.includes(h.slot)}<span class="-ml-1.5 -mr-1.5 flex shrink-0"><HearButton slot={h.slot} /></span>{:else}<span class="nc-dot shrink-0" aria-hidden="true"></span>{/if}
+        <span class="nc-dot shrink-0" aria-hidden="true"></span>
         {@render cell(h.call.source, h.call.main, h.call.secs, h.call.caller, true)}
       </span>
       {:else if h.last}
       <span class="flex min-w-0 items-center gap-2 px-2" data-testid="nc-half" data-slot={h.slot}>
-        {#if hear.includes(h.slot)}<span class="-ml-1.5 -mr-1.5 flex shrink-0"><HearButton slot={h.slot} /></span>{:else}<span class="w-2.5 shrink-0" aria-hidden="true"></span>{/if}
+        <span class="w-2.5 shrink-0" aria-hidden="true"></span>
         {@render cell(h.last.source, h.last.main, h.last.secs, h.last.caller, false)}
       </span>
       {:else}
       <span class="flex min-w-0 items-center gap-2 px-2" data-testid="nc-half" data-slot={h.slot}>
-        {#if hear.includes(h.slot)}<span class="-ml-1.5 -mr-1.5 flex shrink-0"><HearButton slot={h.slot} /></span>{/if}
         <span class="min-w-0 flex-1 px-2 text-muted">
           <span class="block truncate text-[11px] font-semibold uppercase tracking-wide">TS{h.slot}</span>
           <span class="block truncate text-[15px] leading-tight">{h.none || 'Nobody is talking'}</span>
@@ -69,7 +66,7 @@
   {:else}
   <span class="mx-auto flex max-w-[1100px] px-3 sm:px-4 {calls.length > 1 ? 'min-h-[112px] sm:min-h-[64px]' : note ? 'min-h-[64px]' : 'h-[56px] sm:h-[64px]'}">
     <span class="flex min-w-0 flex-1 items-center gap-2 px-2 {calls.length > 1 || note ? 'py-1.5' : ''}">
-    {#if hear.length}<span class="-ml-1.5 -mr-1.5 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else if mode === 'talking'}<span class="nc-dot shrink-0" aria-hidden="true"></span>{:else if main}<span class="w-2.5 shrink-0" aria-hidden="true"></span>{/if}
+    {#if mode === 'talking'}<span class="nc-dot shrink-0" aria-hidden="true"></span>{:else if main}<span class="w-2.5 shrink-0" aria-hidden="true"></span>{/if}
     {#if mode === 'talking' && calls.length > 1}
       <span class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:gap-4" data-testid="nc-calls">
         {#each calls as c, i (i)}
@@ -93,7 +90,6 @@
   .nc-tx { background: var(--row-tx); color: var(--row-fg); }
   .nc-hit:focus-visible { outline: 1.5px solid currentColor; outline-offset: 2px; }
   .nc-tx .nc-hit:focus-visible { outline-color: #fff; }
-  .nc-tx :global([data-testid='bar-hear']) { color: var(--row-fg); outline-color: currentColor; }
   .nc-dot { width: 10px; height: 10px; border-radius: 9999px; background: #fff; }
   @media (prefers-reduced-motion: no-preference) {
     .nc-dot { animation: nc-pulse 1.4s ease-in-out infinite; }

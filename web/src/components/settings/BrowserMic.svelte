@@ -5,8 +5,11 @@
   import { router } from '../../lib/router.svelte';
   import { wantsMicFocus } from '../../lib/tuning';
   import { app } from '../../lib/store.svelte';
-  import { applyCheck, check, mic, setAutoGain, setMicGain, startMicCheck, stopMicCheck } from '../../lib/ptt.svelte';
-  import { CHECK_AGC_WINDOW_DB, CHECK_SECONDS, CHECK_TARGET_DB, GAIN_MAX, GAIN_MIN, gainText, judge } from '../../lib/micCheck';
+  import { gainsText, handVerdict } from '../../lib/audioprefs';
+  import { audio, leveling, setManualGains } from '../../lib/audioprefs.svelte';
+  import { applyCheck, check, gainNow, mic, setAutoGain, setMicGain, startMicCheck, stopMicCheck, talkKind } from '../../lib/ptt.svelte';
+  import { CHECK_AGC_WINDOW_DB, CHECK_SECONDS, GAIN_MAX, GAIN_MIN, gainText, takeVerdict } from '../../lib/micCheck';
+  import LevelControls from '../LevelControls.svelte';
   import LevelSlider from './LevelSlider.svelte';
   import SwitchRow from './SwitchRow.svelte';
 
@@ -25,11 +28,11 @@
     return () => { clearTimeout(again); clearTimeout(off); };
   });
   const res = $derived(check.result);
-  // The node's leveling target for your radio on the network (the mode's path), and whether the node levels each transmission.
-  let { targetDb, agcOn = true }: { targetDb?: number; agcOn?: boolean } = $props();
-  const target = $derived(targetDb !== undefined && Number.isFinite(targetDb) ? Math.round(targetDb) : CHECK_TARGET_DB);
-  const verdict = $derived(res?.speech ? judge(res.speech.dbov, res.gainDb, target, agcOn, res.clip) : null);
-  const canApply = $derived(!!verdict && verdict.kind !== 'good' && verdict.gainDb !== mic.gainDb);
+  // The level the node aims for in the mode you would talk on (loaded by the page, MicPtt), and what the take says about each way to set the level.
+  const target = $derived(Math.round(leveling.targets[talkKind() || 'analog'])), leveled = $derived(leveling.agcOn);
+  const verdict = $derived(audio.manual ? null : takeVerdict(res, target, leveled));
+  const hand = $derived(audio.manual ? handVerdict(res, leveling.targets, audio.gains) : null);
+  const canApply = $derived(!!verdict && verdict.kind !== 'good' && verdict.gainDb !== gainNow());
 </script>
 
 <section class="card space-y-4 p-4 scroll-mt-28 {emphasize ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''}" aria-label="Browser mic" data-testid="au-box-mic" data-emphasis={emphasize ? 'on' : undefined} bind:this={box}>
@@ -42,16 +45,19 @@
   {/if}
 
   <div class="set-rows border-t border-line pt-3">
+    <LevelControls idp="card" />
+    {#if !audio.manual}
     <SwitchRow label="Browser auto-gain" checked={mic.autoGain} testid="mic-auto" onchange={(on) => setAutoGain(on)}
       help="Lets the browser raise a quiet microphone and lower a loud one. Turn it off if your voice pumps up and down, or to set the level yourself with the slider. Takes effect the next time you press the mic button." />
     <LevelSlider id="mic-gain" label="Mic gain" testid="mic-gain" sliderTestid="mic-gain-slider" min={GAIN_MIN} max={GAIN_MAX} step={1} bind:value={mic.gainDb}
       valueText={gainText(mic.gainDb)} ends={['Quieter', 'Louder']} help="Applied to your voice before it is sent, on top of the browser's auto-gain. Peaks are limited so a boost does not clip."
       oninput={(v) => setMicGain(v)} />
+    {/if}
   </div>
 
   <div class="space-y-3 border-t border-line pt-3" data-testid="mic-check">
     <h3 class="text-sm font-semibold">Mic check</h3>
-    <p class="text-xs text-muted">Talk normally for {CHECK_SECONDS} seconds. The check listens to your microphone here and sends nothing.{" "}{#if agcOn}The node levels each transmission to {target} dBFS, so anything from {target - CHECK_AGC_WINDOW_DB} dBFS up is fine, as long as it doesn't clip.{:else}Leveling is off on the node, so your level is sent as is. It aims for {target} dBFS.{/if}</p>
+    <p class="text-xs text-muted">Talk normally for {CHECK_SECONDS} seconds. The check listens to your microphone here and sends nothing.{" "}{#if audio.manual}It measures the microphone without a gain and works out both gains from that.{:else if leveled}The node levels each transmission to {target} dBFS, so anything from {target - CHECK_AGC_WINDOW_DB} dBFS up is fine, as long as it doesn't clip.{:else}Leveling is off on the node, so your level is sent as is. It aims for {target} dBFS.{/if}</p>
     <div class="flex flex-wrap items-center gap-3">
       {#if check.running}
         <button class="btn btn-accent-outline" type="button" onclick={() => stopMicCheck(false)} data-testid="mic-stop">Stop</button>
@@ -66,11 +72,16 @@
     {#if check.error}
       <p class="text-sm text-warn" role="alert" data-testid="mic-error">{check.error}</p>
     {:else if res}
-      <div class="rounded border border-line p-3" data-testid="mic-result" data-kind={verdict?.kind ?? 'none'}>
-        {#if verdict && res.speech}
+      <div class="rounded border border-line p-3" data-testid="mic-result" data-kind={verdict?.kind ?? hand?.kind ?? 'none'}>
+        {#if hand && res.speech}
+          <p class="text-sm font-semibold {hand.kind === 'good' ? 'text-ok' : hand.kind === 'clip' ? 'text-warn' : ''}" role="status" data-testid="mic-verdict">{hand.kind === 'good' ? '✓ ' : hand.kind === 'clip' ? '⚠ ' : ''}{hand.text}</p>
+          <p class="mt-1 text-sm tabular-nums" data-testid="mic-level">You: {Math.round(res.speech.dbov)} dBov without a gain · Target: digital {Math.round(leveling.targets.digital)}, analog {Math.round(leveling.targets.analog)} dBFS</p>
+          {#if hand.change}<button class="btn btn-sm btn-accent-outline mt-2" type="button" onclick={() => setManualGains(hand.gains)} data-testid="mic-apply">Apply: {gainsText(hand.gains)}</button>{/if}
+          {#if hand.limited && hand.kind !== 'clip'}<p class="mt-1 text-xs text-muted">That is as far as a slider goes. Raise or lower the microphone in your system's sound settings too.</p>{/if}
+        {:else if verdict && res.speech}
           <p class="text-sm font-semibold {verdict.kind === 'good' ? 'text-ok' : 'text-warn'}" role="status" data-testid="mic-verdict">{verdict.kind === 'good' ? '✓ ' : '⚠ '}{verdict.text}</p>
-          <p class="mt-1 text-sm tabular-nums" data-testid="mic-level">You: {Math.round(res.speech.dbov)} dBov · Target: {target} dBFS{agcOn ? ` (fine from ${target - CHECK_AGC_WINDOW_DB} up)` : ''}</p>
-          {#if !agcOn}<p class="text-xs text-muted" data-testid="mic-agc-off">Leveling is off, so your level is sent as is.</p>{/if}
+          <p class="mt-1 text-sm tabular-nums" data-testid="mic-level">You: {Math.round(res.speech.dbov)} dBov · Target: {target} dBFS{leveled ? ` (fine from ${target - CHECK_AGC_WINDOW_DB} up)` : ''}</p>
+          {#if !leveled}<p class="text-xs text-muted" data-testid="mic-agc-off">Leveling is off, so your level is sent as is.</p>{/if}
           {#if canApply}
             <button class="btn btn-sm btn-accent-outline mt-2" type="button" onclick={() => applyCheck(verdict)} data-testid="mic-apply">Apply: set the mic gain to {gainText(verdict.gainDb)}</button>
             {#if verdict.limited}<p class="mt-1 text-xs text-muted">That is as far as the slider goes. Raise or lower the microphone in your system's sound settings too.</p>{/if}

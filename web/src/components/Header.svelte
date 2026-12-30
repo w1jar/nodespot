@@ -3,11 +3,8 @@
   import { router, navigate } from '../lib/router.svelte';
   import { isSettingsPath } from '../lib/sysnav';
   import { theme, themeLabel, toggleTheme } from '../lib/theme.svelte';
-  import { auto, setArmPtt, setAuto } from '../lib/listen.svelte';
-  import { releaseAfterPointer } from '../lib/focusmode';
   import { clickOutside } from '../lib/outsideclick';
-  import Headphones from '@lucide/svelte/icons/headphones';
-  import Mic from '@lucide/svelte/icons/mic';
+  import ListenButton from './ListenButton.svelte';
   import Logo from './Logo.svelte';
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
@@ -57,10 +54,6 @@
     if (open) { open = false; menuBtn?.focus(); }
   }
   const connLabel = $derived({ live: 'Live', connecting: 'Connecting…', reconnecting: 'Reconnecting…', offline: 'Offline' }[app.conn]);
-  const autoLabel = $derived(`Auto Listen: ${auto.on ? 'on' : 'off'}. Keeps listening while you change reflector or mode.`);
-  const armShown = $derived(app.pttOn && !app.node?.ambeOnly); // PTT stays the Settings > Sound switch's call; always shown then, so the header does not shift
-  const armOff = $derived(!auto.on); // disabled until Auto Listen is on
-  const armLabel = $derived(armOff ? 'Enable PTT: turn on Auto Listen first.' : `Enable PTT: ${auto.ptt ? 'on' : 'off'}. Lets the push-to-talk buttons work while Auto Listen follows the tiles.`);
 </script>
 
 <svelte:window onclick={(e) => { if (menu && clickOutside(e, (t) => !(t as HTMLElement).closest?.('[data-usermenu]'))) menu = false; }} onkeydown={onKey} />
@@ -91,16 +84,7 @@
       <span class="badge {app.conn === 'live' ? 'text-ok' : 'text-warn'}" role="status" aria-label="Connection: {connLabel}">
         {#if app.conn === 'live'}<Wifi size={13} />{:else}<WifiOff size={13} />{/if}{connLabel}
       </span>
-      {#if !ambeOnly}
-      <button class="btn btn-sm btn-icon hidden lg:inline-flex {auto.on ? 'btn-primary' : ''}" onclick={(e) => { setAuto(!auto.on); releaseAfterPointer(e); }} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
-        <Headphones size={16} />
-      </button>
-      {/if}
-      {#if armShown}
-        <button class="btn btn-sm btn-icon hidden lg:inline-flex {auto.ptt && !armOff ? 'btn-bad' : ''}" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Enable PTT" title={armLabel} data-testid="header-arm">
-          <Mic size={16} />
-        </button>
-      {/if}
+      {#if !ambeOnly}<ListenButton />{/if}
       <button class="btn btn-sm btn-icon hidden lg:inline-flex" onclick={toggleTheme} aria-label={themeLabel()} title={themeLabel()}>
         {#if theme.value === 'dark'}<Moon size={16} />{:else}<Sun size={16} />{/if}
       </button>
@@ -141,18 +125,6 @@
           </div>
         </nav>
         <div class="mt-2 border-t border-line pt-2 sm:ml-auto sm:max-w-xs">
-          {#if !ambeOnly}
-          <button class={item(false)} onclick={(e) => { setAuto(!auto.on); releaseAfterPointer(e); }} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="menu-auto">
-            <span class="flex items-center gap-2"><Headphones size={16} />Auto Listen</span>
-            <span class="text-xs {auto.on ? 'rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.on ? 'On' : 'Off'}</span>
-          </button>
-          {/if}
-          {#if armShown}
-            <button class="{item(false)} disabled:cursor-not-allowed disabled:opacity-45" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Enable PTT" title={armLabel} data-testid="menu-arm">
-              <span class="flex items-center gap-2"><Mic size={16} />Enable PTT</span>
-              <span class="text-xs {auto.ptt && !armOff ? 'rounded-full bg-danger px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.ptt && !armOff ? 'On' : 'Off'}</span>
-            </button>
-          {/if}
           <button class={item(false)} onclick={toggleTheme} aria-label={themeLabel()}>
             <span class="flex items-center gap-2">{#if theme.value === 'dark'}<Moon size={16} />{:else}<Sun size={16} />{/if}Theme</span>
             <span class="text-xs capitalize">{theme.value}</span>

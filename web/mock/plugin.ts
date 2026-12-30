@@ -294,7 +294,7 @@ const enrich = <T extends { callsign: string; name: string; place: string; id?: 
   return mode !== 'allstar' && mode !== 'echotest' && COUNTRY[u.place] ? { ...u, ...COUNTRY[u.place], place: `${u.place}, ${COUNTRY[u.place].country}` } : u;
 };
 // MOCK_TALKER=remote keeps a talker on the active mode (the ID-only one on BrandMeister); MOCK_TALKER=local keys the
-// local station (radio.rxActive; with nothing linked also radio.rxNotLinked). Unset: a talker for 8 s of every 30 s.
+// local station (radio.rxActive; with nothing linked also radio.rxNotLinked). MOCK_TALKER=none: nobody talks. Unset: a talker for 8 s of every 30 s.
 const mockTalker = process.env.MOCK_TALKER ?? '';
 // MOCK_TALKER=rf (with MOCK_HAT=1): the talker is an RF call heard on the hat (via 'rf'), with a received quality that moves.
 const mockRF = () => hat && mockTalker === 'rf';
@@ -539,7 +539,7 @@ function slotStatus(n: number) {
   return { mode: x.mode, title: d.title, active: true, state: x.target ? x.state : 'ready', ...(x.target ? { target: { id: x.target, slot: n } } : {}), ...(x.target && x.mode === 'bm' ? { detail: 'Dynamic' } : {}), since,
     ...(n === 2 && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, x.mode) } : {}),
     // MOCK_SPLIT_TS1=ysf: the TS1 talker of the Now calling bar (ts1Call) is on the slot's status too, so its card shows the caller.
-    ...(n === 1 && ts1Call() ? { talker: { callsign: 'N1CALL', name: 'Sam Example', place: `Shelbyville, XX, ${COUNTRY['Shelbyville, XX'].country}`, ...COUNTRY['Shelbyville, XX'], since: iso(now() - 12e3) } } : {}) };
+    ...(n === 1 && mockTalker !== 'none' && ts1Call() ? { talker: { callsign: 'N1CALL', name: 'Sam Example', place: `Shelbyville, XX, ${COUNTRY['Shelbyville, XX'].country}`, ...COUNTRY['Shelbyville, XX'], since: iso(now() - 12e3) } } : {}) };
 }
 function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
@@ -722,7 +722,7 @@ export function mockApi(): Plugin {
         tick++;
         // A talker on the active mode for 8 s of every 30 s, once it is connected.
         const rfOnly = !active && nodeRunning && (station.radio as Record<string, any>).preset === 'mmdvm' && tick % 30 < 8;
-        const want = rfOnly || (active && state === 'connected' && nodeRunning && mockTalker !== 'local' && (mockTalker === 'remote' || mockRF() || (hat && active === 'bm') || tick % 30 < 8));
+        const want = mockTalker !== 'none' && (rfOnly || (active && state === 'connected' && nodeRunning && mockTalker !== 'local' && (mockTalker === 'remote' || mockRF() || (hat && active === 'bm') || tick % 30 < 8)));
         if (rfOnly && !talker) {
           talker = { callsign: '', name: '', place: '', id: 1234567, since: iso(now()) };
           heard.push({ mode: 'rf', callsign: '', name: '', place: '', id: 1234567, target: '91', start: now(), via: 'rf' });
