@@ -187,8 +187,11 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	if !write(frame("nowcalling", s.nc.tr.Snapshot())) {
 		return
 	}
-	if s.d.Updates != nil && !write(frame("updates", s.updatesBadge())) {
-		return
+	if s.d.Updates != nil {
+		if !write(frame("updates", s.updatesBadge())) {
+			return
+		}
+		go s.checkUpdatesOnOpen()
 	}
 	ping := time.NewTicker(s.PingInterval)
 	defer ping.Stop()

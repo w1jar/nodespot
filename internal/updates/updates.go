@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -110,9 +111,11 @@ type Manager struct {
 	// OS manages operating system (apt) updates (nil: not offered).
 	OS     *OSManager
 	Logger interface{ Printf(string, ...any) }
-	// FirstCheck and Interval control the background check.
+	// FirstCheck and Interval control the background check. Each wait is
+	// Interval plus a random 0..Jitter, so nodes don't all ask at once.
 	FirstCheck time.Duration
 	Interval   time.Duration
+	Jitter     time.Duration
 	// HelperTimeout bounds the live job status request of Info.
 	HelperTimeout time.Duration
 
@@ -122,6 +125,7 @@ type Manager struct {
 
 	mu      sync.Mutex
 	checked time.Time
+	tried   time.Time // last fetch attempt, failed ones too
 	latest  Notes
 	have    bool
 	latestC string // channel latest was fetched for
@@ -133,7 +137,7 @@ type Manager struct {
 // is not a package version the helper's dpkg-query answer is used instead.
 // fetch may be nil (update checks disabled).
 func New(h Helper, installed string, fetch FetchFunc) *Manager {
-	m := &Manager{Helper: h, Fetch: fetch, FirstCheck: time.Minute, Interval: 6 * time.Hour, HelperTimeout: 5 * time.Second}
+	m := &Manager{Helper: h, Fetch: fetch, FirstCheck: time.Minute, Interval: time.Hour, Jitter: 10 * time.Minute, HelperTimeout: 5 * time.Second}
 	if IsPackageVersion(installed) {
 		m.binVersion = strings.TrimSpace(installed)
 	}
@@ -258,6 +262,7 @@ func (m *Manager) refresh(ctx context.Context, bust bool) error {
 	m.syncChannel(ctx)
 	m.mu.Lock()
 	ch := m.channelLocked()
+	m.tried = time.Now()
 	m.mu.Unlock()
 	n, err := m.Fetch(ctx, ch, bust)
 	if err == nil && !debver.Valid(n.Version) {
@@ -311,6 +316,31 @@ func (m *Manager) Check(ctx context.Context) (Info, error) {
 	return m.Info(ctx), nil
 }
 
+// CheckIfStale fetches latest.json unless the last attempt is younger than
+// maxAge, and reports whether a fetch succeeded. A failed attempt counts too,
+// so an offline node does not retry each time a page reconnects.
+func (m *Manager) CheckIfStale(ctx context.Context, maxAge time.Duration) bool {
+	if m.Fetch == nil || (m.Helper == nil && m.binVersion == "") {
+		return false
+	}
+	// Claim the attempt in the same lock as the test: many pages may open at
+	// once and must cause one fetch.
+	m.mu.Lock()
+	if !m.tried.IsZero() && time.Since(m.tried) < maxAge {
+		m.mu.Unlock()
+		return false
+	}
+	m.tried = time.Now()
+	m.mu.Unlock()
+	if err := m.refresh(ctx, false); err != nil {
+		if m.Logger != nil {
+			m.Logger.Printf("updates: check on page open: %v", err)
+		}
+		return false
+	}
+	return true
+}
+
 // Apply starts the upgrade.
 func (m *Manager) Apply(ctx context.Context) (Info, error) {
 	if m.Helper == nil {
@@ -341,7 +371,7 @@ func (m *Manager) Pending() (bool, string) {
 }
 
 // Run performs the periodic background check until ctx is done: the first one
-// shortly after start, then every Interval. It only refreshes information.
+// shortly after start, then every Interval (plus jitter). It only refreshes information.
 func (m *Manager) Run(ctx context.Context) {
 	if m.Fetch == nil || (m.Helper == nil && m.binVersion == "") {
 		return
@@ -362,7 +392,11 @@ func (m *Manager) Run(ctx context.Context) {
 			m.Logger.Printf("updates: background check: %v", err)
 		}
 		cancel()
-		t.Reset(m.Interval)
+		wait := m.Interval
+		if m.Jitter > 0 {
+			wait += rand.N(m.Jitter)
+		}
+		t.Reset(wait)
 	}
 }
 
