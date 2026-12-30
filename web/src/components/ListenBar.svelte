@@ -68,7 +68,8 @@
   const label = $derived(f.face === 'tx' ? `Stop transmitting on ${where}` : f.face === 'ready' ? `Push to talk on ${where}: ${verb.toLowerCase()} to talk${hold ? '' : `, ${verb.toLowerCase()} again to stop`}${coarse ? '' : `, or ${holds().space ? 'hold' : 'press'} Space`}` : `Push to talk: ${f.why ?? ''}`);
   // The note says why it cannot talk: on a press, and by itself while a key that was refused is still held.
   let asked = $state(false);
-  $effect(() => { void f.why; asked = false; });
+  const why = $derived(f.why); // on its own: `f` is a new object with every status from the node, which must not close the note
+  $effect(() => { void why; asked = false; });
   const note = $derived(f.why && f.face !== 'wait' && (asked || (held && (f.face === 'refused' || f.face === 'busy'))) ? f.why : '');
 
   function toggle() { if (held) pttToggle(slot); else if (f.face === 'ready') pttDown(slot); }
