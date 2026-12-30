@@ -232,6 +232,12 @@ func TestCheckVocoder(t *testing.T) {
 		{Advanced{Vocoder2: VocoderServer}, false},
 		{Advanced{Vocoder2: "dongle"}, false},
 		{Advanced{AMBELocal2: 65536}, false},
+		{Advanced{Vocoder: VocoderServer, AMBEServer: "192.0.2.5", AMBEServer2: "192.0.2.6:2461"}, true},
+		{Advanced{Vocoder: VocoderServer, AMBEServer2: "192.0.2.6"}, false},
+		{Advanced{Vocoder: VocoderServer, AMBEServer: "192.0.2.5", AMBEServer2: "192.0.2.6:x"}, false},
+		{Advanced{Vocoder2: VocoderServer, AMBEServer2: "192.0.2.6"}, true},
+		{Advanced{Vocoder2: VocoderNone}, true},
+		{Advanced{Vocoder: VocoderNone, Vocoder2: VocoderServer, AMBEServer: "192.0.2.6"}, true},
 	} {
 		if errs := c.a.checkVocoder(); (len(errs) == 0) != c.ok {
 			t.Errorf("%+v: %v", c.a, errs)
@@ -272,7 +278,19 @@ func TestEncoderPlaces(t *testing.T) {
 		{Advanced{}, []ambecfg.Encoder{stick(2460, false), soft(2461)}, "usb", "127.0.0.1:2460", "127.0.0.1:2461"},
 		{Advanced{}, nil, "", "", ""},
 		{Advanced{Vocoder2: VocoderServer, AMBEServer: "192.0.2.5"}, nil, "", "", "192.0.2.5:2460"},
-		{Advanced{Vocoder: VocoderNone, AMBELocal: 2460, Vocoder2: VocoderLocal, AMBELocal2: 2461}, three, "", "", ""},
+		{Advanced{Vocoder: VocoderNone, AMBELocal: 2460}, three, "", "", ""},
+		{Advanced{Vocoder: VocoderNone, Vocoder2: VocoderSame}, three, "", "", ""},
+		{Advanced{Vocoder: VocoderNone, Vocoder2: VocoderNone}, three, "", "", ""},
+		// None for one timeslot.
+		{Advanced{Vocoder: VocoderNone, Vocoder2: VocoderLocal, AMBELocal2: 2461}, three, "none", "", "127.0.0.1:2461"},
+		{Advanced{Vocoder: VocoderNone, Vocoder2: VocoderServer, AMBEServer: "192.0.2.5"}, three, "none", "", "192.0.2.5:2460"},
+		{Advanced{Vocoder2: VocoderNone, AMBELocal: 2462}, three, "usb", "127.0.0.1:2462", ""},
+		{Advanced{Vocoder: VocoderServer, AMBEServer: "192.0.2.5", Vocoder2: VocoderNone}, three, "server", "192.0.2.5:2460", ""},
+		// Two AMBE servers.
+		{Advanced{Vocoder: VocoderServer, AMBEServer: "192.0.2.5", AMBEServer2: "192.0.2.6"}, nil, "server", "192.0.2.5:2460", "192.0.2.6:2460"},
+		{Advanced{Vocoder: VocoderServer, AMBEServer: "192.0.2.5:2470", AMBEPort2: 2461, AMBEServer2: "[2001:db8::5]:2462"}, nil, "server", "192.0.2.5:2470", "[2001:db8::5]:2462"},
+		{Advanced{Vocoder: VocoderServer, AMBEServer: "192.0.2.5", AMBEServer2: "192.0.2.5:2460"}, nil, "server", "192.0.2.5:2460", ""}, // the same one
+		{Advanced{Vocoder2: VocoderServer, AMBEServer2: "192.0.2.6"}, three, "", "127.0.0.1:2460", "192.0.2.6:2460"},
 		// Chosen ones.
 		{Advanced{AMBELocal: 2462}, three, "usb", "127.0.0.1:2462", "127.0.0.1:2460"},
 		{Advanced{AMBELocal: 2461, Vocoder2: VocoderSame}, three, "", "127.0.0.1:2461", ""},
@@ -416,11 +434,18 @@ func saveLocal(t *testing.T, file string, ports ...int) {
 	}
 }
 
-func waitEncoders(t *testing.T, e *Engine) {
+// waitEncoders waits for both timeslots' encoders, or only for that of only.
+func waitEncoders(t *testing.T, e *Engine, only ...int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	main, second := e.encoders()
+	if len(only) == 1 && second != nil {
+		if only[0] == 1 {
+			main = second
+		}
+		second = nil
+	}
 	for _, c := range []*ambe3000.Client{main, second} {
 		if c != nil {
 			if err := c.WaitReady(ctx); err != nil {
@@ -604,5 +629,108 @@ func TestAMBEChipDown(t *testing.T) {
 	}
 	if d := time.Since(t0); d > 200*time.Millisecond {
 		t.Fatalf("a frame waited %v on a chip that is down", d)
+	}
+}
+
+// setAdv changes the engine's vocoder settings as a save does.
+func setAdv(e *Engine, set func(*Advanced)) {
+	e.mu.Lock()
+	set(&e.cfg.Station.Advanced)
+	e.mu.Unlock()
+}
+
+// Two AMBE servers: each timeslot is coded on its own, without a pin, and
+// one that does not answer leaves the other timeslot its vocoder.
+func TestTwoAMBEServers(t *testing.T) {
+	chip1, p1 := serveChip(t)
+	pc, err := net.ListenPacket("udp", "127.0.0.2:0") // another host
+	if err != nil {
+		t.Skip(err)
+	}
+	t.Cleanup(func() { pc.Close() })
+	go (&emu.Chip{}).ServeUDP(pc)
+	e := vocEngine(t, false, "", func(a *Advanced) {
+		a.Vocoder, a.AMBEServer, a.AMBEServer2 = VocoderServer, fmt.Sprintf("127.0.0.1:%d", p1), pc.LocalAddr().String()
+	})
+	waitEncoders(t, e)
+	d1 := chip1.Decodes.Load()
+	for _, slot := range []int{1, 2, 1} {
+		if err := chipDecode(e, slot); err != nil {
+			t.Fatalf("TS%d: %v", slot, err)
+		}
+	}
+	if n := chip1.Decodes.Load() - d1; n != 2 {
+		t.Fatalf("%d decodes on TS1's server", n)
+	}
+	vs := e.Status().Vocoder
+	if vs.PinnedSlot != 0 || vs.Second == nil || vs.Second.Kind != VocoderServer || vs.Second.Where != pc.LocalAddr().String() {
+		t.Fatalf("status %+v, second %+v", vs, vs.Second)
+	}
+	pc.Close()
+	for range 10 {
+		_ = chipDecode(e, 2)
+		if err := chipDecode(e, 1); err != nil {
+			t.Fatalf("TS1 with TS2's server gone: %v", err)
+		}
+	}
+}
+
+// None for one timeslot: the other one has the encoder for itself, with what
+// is on no timeslot, and nothing says that the vocoder is missing.
+func TestVocoderNoneOnOneSlot(t *testing.T) {
+	for _, split := range []bool{true, false} {
+		for none := 1; none <= 2; none++ {
+			_, port := serveChip(t)
+			at := fmt.Sprintf("127.0.0.1:%d", port)
+			e := vocEngine(t, split, "", func(a *Advanced) {
+				a.AMBEServer = at
+				if a.Vocoder, a.Vocoder2 = VocoderServer, VocoderNone; none == 1 {
+					a.Vocoder, a.Vocoder2 = VocoderNone, VocoderServer
+				}
+			})
+			has := 3 - none
+			waitEncoders(t, e, has)
+			c, second := e.encoders()
+			if has == 1 {
+				c = second
+			}
+			for range 2 {
+				if err := chipDecode(e, none); err == nil {
+					t.Fatalf("split %v: TS%d has a vocoder", split, none)
+				}
+				for _, slot := range []int{has, 0} {
+					if err := chipDecode(e, slot); err != nil {
+						t.Fatalf("split %v, TS%d has none: TS%d: %v", split, none, slot, err)
+					}
+				}
+			}
+			if voc, key := e.vocoderAt(none); voc != nil || key != noKey || e.vocoderKey(none) != noKey {
+				t.Fatalf("the leveler's on TS%d: %v %q", none, voc, key)
+			}
+			for _, slot := range []int{has, 0} {
+				if voc, key := e.vocoderAt(slot); voc != vocoder.AMBE(c) || key == noKey {
+					t.Fatalf("the leveler's on TS%d: %v %q", slot, voc, key)
+				}
+			}
+			if !(slotAMBE{e, none}).Stats().Down || (slotAMBE{e, has}).Stats().Down || (slotAMBE{e, 0}).Stats().Down {
+				t.Fatal("down is not that of the timeslot")
+			}
+			vs := e.Status().Vocoder
+			if vs.Second == nil || vs.None || vs.NoVocoder || vs.PinnedSlot != 0 || vs.Down || vs.Second.Down {
+				t.Fatalf("status %+v, second %+v", vs, vs.Second)
+			}
+			one, two := vs.EncoderStatus, *vs.Second
+			if none == 1 {
+				one, two = two, one
+			}
+			if one.Where != at || one.Chip == "" || two.Kind != VocoderNone || two.Where != "" {
+				t.Fatalf("TS%d %+v, TS%d %+v", has, one, none, two)
+			}
+			// The leveler's probe finds the one there is.
+			e.hatLvl.probeVocoder(context.Background(), e.now())
+			if e.hatLvl.vocMissing.Load() {
+				t.Fatal("the vocoder is missing for the whole node")
+			}
+		}
 	}
 }

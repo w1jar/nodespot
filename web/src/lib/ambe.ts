@@ -107,7 +107,7 @@ export function statusOfAll(rows: readonly EncoderRow[], status: readonly AmbeEn
   return all.find((t) => t.tone === 'warn') ?? all.find((t) => t.tone === 'muted') ?? all.find((t) => t.text !== 'Ready') ?? all[0];
 }
 
-// ---- An AMBE server on another computer: stored as host:port in station.advanced.ambeServer, timeslot 2's port in ambePort2.
+// ---- An AMBE server on another computer: stored as host:port in station.advanced.ambeServer, timeslot 2's port in ambePort2, or its own server in ambeServer2.
 
 /** "host", "host:port", "[v6]:port" or a bare IPv6 address. */
 export function parseServer(s: string | undefined): { host: string; port: string } {
@@ -126,14 +126,20 @@ export function formatServer(host: string, port: string): string {
 
 /** A host name or address, with nothing else in it. */
 export const validHost = (h: string) => /^[A-Za-z0-9._-]+$/.test(h.trim()) || /^[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*:[0-9A-Fa-f:.%a-z0-9]*$/.test(h.trim());
+/** Whether two addresses are the same server and port. */
+const sameServer = (a: string, b: string): boolean => fullServer(a).toLowerCase() === fullServer(b).toLowerCase();
+/** An address as it is saved: with its port. */
+const fullServer = (s: string | undefined): string => { const p = parseServer(s); return formatServer(p.host, p.port); };
+const showServer = (s: string | undefined): string => { const p = parseServer(s); return shortServer(p.host, p.port || FIRST_PORT); };
 /** As it is shown and typed: without the usual port. */
 export const shortServer = (host: string, port: string | number): string => (String(port).trim() === String(FIRST_PORT) ? host.trim() : formatServer(host, String(port)));
 
 // ---- Which vocoder the node uses for timeslot 1 (or for everything) and for timeslot 2 (while both are in use: Split, a duplex hat).
 
 export const SERVER = 'server', SAME = 'same', NONE = 'none';
-/** `one` and `two` are SERVER, NONE (the whole node uses none), SAME (timeslot 2 only), a vocoder of this computer (slotValue), or '' for none. */
-export interface Choice { one: string; two: string; host: string; port: string; port2: string }
+/** `one` and `two` are SERVER, NONE, SAME (timeslot 2 shares timeslot 1's), a vocoder of this computer (slotValue), or '' for one that is gone. A node with one
+ * timeslot in use has only `one`. `server` and `server2` are the addresses as typed. */
+export interface Choice { one: string; two: string; server: string; server2: string }
 
 /** Channel `n` of a row, as a choice. It stays the same while the row's port is edited. */
 export const slotValue = (row: Pick<EncoderRow, 'key'>, n = 0): string => `${row.key}:${n}`;
@@ -151,34 +157,40 @@ const otherPort = (rows: readonly EncoderRow[], port: number): number => channel
 
 /** The saved station's choice; "usb" (old versions) is this computer. `rows` are the saved vocoders. */
 export function choiceOf(a: StationAdvanced, rows: readonly EncoderRow[]): Choice {
-  if (a.vocoder === 'none') return { one: NONE, two: SAME, host: '', port: String(FIRST_PORT), port2: String(FIRST_PORT) };
-  const remote = a.vocoder === 'server', remote2 = a.vocoder2 === 'server' || (!a.vocoder2 && remote);
-  const s = remote || remote2 ? parseServer(a.ambeServer) : { host: '', port: '' };
-  const port = s.port || String(FIRST_PORT), port1 = a.ambeLocal || otherPort(rows, 0);
+  const none = a.vocoder === 'none', remote = a.vocoder === 'server', remote2 = a.vocoder2 === 'server' || (!a.vocoder2 && remote);
+  if (none && !remote2 && a.vocoder2 !== 'local') return { one: NONE, two: NONE, server: '', server2: '' };
+  const server = remote ? showServer(a.ambeServer) : '', at = parseServer(a.ambeServer);
+  let server2 = remote2 ? showServer(a.ambeServer2 || formatServer(at.host, String(a.ambePort2 || at.port))) : '';
+  const port1 = none || remote ? 0 : a.ambeLocal || otherPort(rows, 0), one = none ? NONE : remote ? SERVER : valueOfPort(rows, port1);
   let two = SAME;
-  if (remote2) { if (!remote || (a.ambePort2 && String(a.ambePort2) !== port)) two = SERVER; }
+  if (a.vocoder2 === 'none') two = NONE;
+  else if (remote2) { if (remote && sameServer(server, server2)) server2 = ''; else two = SERVER; }
   else if (a.vocoder2 === 'local') two = valueOfPort(rows, a.ambeLocal2 ?? 0);
   else if (!a.vocoder2) two = valueOfPort(rows, otherPort(rows, port1)) || SAME;
-  const one = remote ? SERVER : valueOfPort(rows, port1);
-  return { one, two: two === one && one !== SERVER ? SAME : two, host: s.host, port, port2: String(a.ambePort2 || (remote ? FIRST_PORT + 1 : port)) };
+  return { one, two: two === one && one !== SERVER && one ? SAME : two, server, server2 };
 }
 
 /** The station.advanced keys of a choice; what the node does by itself is left out, so that they name a port only where they must. */
 export function choiceKeys(c: Choice, rows: readonly EncoderRow[]): StationAdvanced {
-  const out: StationAdvanced = {};
-  if (c.one === NONE) return { vocoder: 'none' };
-  const remote = c.one === SERVER, remote2 = c.two === SERVER, port1 = remote ? 0 : portOfValue(rows, c.one), port2 = Number(c.port2.trim() || 0);
-  if (remote) out.vocoder = 'server';
-  else if (port1 && port1 !== otherPort(rows, 0)) out.ambeLocal = port1;
-  if ((remote || remote2) && c.host.trim()) out.ambeServer = formatServer(c.host, remote ? c.port : c.port2);
-  if (remote2) {
-    if (!remote) out.vocoder2 = 'server';
-    else if (port2) out.ambePort2 = port2;
-  } else if (c.two === SAME) {
-    if (!remote && otherPort(rows, port1)) out.vocoder2 = 'same';
-  } else {
+  const out: StationAdvanced = {}, here = c.one !== SERVER && c.one !== NONE, port1 = here ? portOfValue(rows, c.one) : 0;
+  if (c.one === NONE) {
+    out.vocoder = 'none';
+    if (c.two === NONE || c.two === SAME || !c.two) return out;
+  } else if (c.one === SERVER) {
+    out.vocoder = 'server';
+    if (fullServer(c.server)) out.ambeServer = fullServer(c.server);
+  } else if (port1 && port1 !== otherPort(rows, 0)) out.ambeLocal = port1;
+  if (c.two === SERVER) {
+    const s = parseServer(c.server2), full = fullServer(c.server2);
+    if (c.one !== SERVER) { out.vocoder2 = 'server'; if (full) out.ambeServer = full; }
+    // Another port of the same server is said as versions before 1.9.7 know it.
+    else if (full && s.host.trim().toLowerCase() === parseServer(c.server).host.trim().toLowerCase()) out.ambePort2 = Number(s.port || FIRST_PORT);
+    else if (full) out.ambeServer2 = full;
+  } else if (c.two === NONE) out.vocoder2 = 'none';
+  else if (c.two === SAME) { if (here && otherPort(rows, port1)) out.vocoder2 = 'same'; }
+  else {
     const p = portOfValue(rows, c.two);
-    if (p && (remote || p !== otherPort(rows, port1))) { out.vocoder2 = 'local'; out.ambeLocal2 = p; }
+    if (p && (!here || p !== otherPort(rows, port1))) { out.vocoder2 = 'local'; out.ambeLocal2 = p; }
   }
   return out;
 }
@@ -195,8 +207,6 @@ export const sameKeys = (a: StationAdvanced, b: StationAdvanced): boolean => {
   return text(a) === text(b);
 };
 
-// Two timeslots on another server are two vocoders of it, so two ports.
-const twoPorts = (c: Choice): Choice => (c.one === SERVER && c.two === SERVER && c.port.trim() === c.port2.trim() ? { ...c, port2: String((Number(c.port) || FIRST_PORT) + 1) } : c);
 /** What the node has for timeslot 2 by itself. */
 const autoTwo = (rows: readonly EncoderRow[], one: string): string => valueOfPort(rows, otherPort(rows, portOfValue(rows, one))) || SAME;
 
@@ -207,22 +217,25 @@ export function moveChoice(c: Choice, from: readonly EncoderRow[], to: readonly 
 }
 
 const badPort = (p: string) => !/^\d+$/.test(p.trim()) || Number(p) < 1 || Number(p) > 65535;
+/** What is wrong with an address; `slot`: " for timeslot 1", or nothing. */
+function serverError(text: string, slot: string): string {
+  const s = parseServer(text);
+  if (!s.host.trim()) return `Enter the address of the AMBE server${slot}.`;
+  if (!validHost(s.host)) return `The address${slot} is a host name or an IP address, without spaces or "/".`;
+  return s.port && badPort(s.port) ? `The port${slot} must be 1 to 65535.` : '';
+}
 /** What keeps the choice from being saved. `both`: both timeslots are in use. */
 export function choiceError(c: Choice, rows: readonly EncoderRow[], both: boolean): string {
-  if (c.one === NONE) return '';
-  const two = both && c.two !== SAME;
+  const gone = (v: string) => v !== SERVER && v !== NONE && v !== SAME && !portOfValue(rows, v), slot = (n: number) => (both ? ` for timeslot ${n}` : '');
   // A node without any may stay so while the list is edited: the page says that it has none.
-  if (channels(rows).length && c.one !== SERVER && !portOfValue(rows, c.one)) return 'Choose the vocoder of this node.';
-  if (two && c.two !== SERVER && !portOfValue(rows, c.two)) return 'Choose the vocoder for timeslot 2.';
-  if (c.one !== SERVER && c.two !== SERVER) return '';
-  if (!c.host.trim()) return 'Enter the address of the AMBE server.';
-  if (!validHost(c.host)) return 'The address is a host name or an IP address, without spaces or "/".';
-  if (c.one === SERVER && c.port.trim() && badPort(c.port)) return both ? 'The port for timeslot 1 must be 1 to 65535.' : 'The port must be 1 to 65535.';
-  if (c.two === SERVER && badPort(c.port2)) return 'The port for timeslot 2 must be 1 to 65535.';
-  return '';
+  if (channels(rows).length && gone(c.one)) return both ? 'Choose the vocoder for timeslot 1.' : 'Choose the vocoder of this node.';
+  if (both && gone(c.two)) return 'Choose the vocoder for timeslot 2.';
+  const e = (c.one === SERVER && serverError(c.server, slot(1))) || (both && c.two === SERVER && serverError(c.server2, slot(2))) || '';
+  if (e || !both || c.one !== SERVER || c.two !== SERVER || !sameServer(c.server, c.server2)) return e;
+  return 'Both timeslots have the same address. Enter another one for timeslot 2, or let it share.';
 }
 
-// ---- What the page asks: software, a stick, an AMBE server or none, and what timeslot 2 has where that is only one vocoder.
+// ---- What the page asks: software, a stick, an AMBE server or none, for each timeslot if both are in use.
 
 export const SOFTWARE = 'software';
 /** The kind of a stick, by its serial port. */
@@ -242,7 +255,7 @@ export function stickOptions(rows: readonly EncoderRow[], devices: readonly Ambe
   return all.sort((a, b) => place(a) - place(b)).map(({ device, row }) => {
     const chip = row && statusOf(row, status).find((s) => s.chip)?.chip, auto = device === AUTO_DEVICE;
     const name = all.length > 1 && !auto ? `USB stick ${shortDevice(device, devices)}` : 'USB stick';
-    return { kind: stickKind(device), device, label: chip ? `${name}, ${chip}` : name, here: auto || devices.some((d) => d.path === device), ...(row ? { row } : {}) };
+    return { kind: stickKind(device), device, label: chip ? `${name}, ${chip.split(' ')[0]}` : name, here: auto || devices.some((d) => d.path === device), ...(row ? { row } : {}) };
   });
 }
 /** The serial ports a stick may be on that does not look like one. */
@@ -282,31 +295,39 @@ function slotOf(rows: EncoderRow[], kind: string, not = ''): { rows: EncoderRow[
   const next = kind === SOFTWARE ? addSoftware(rows, true) : addStick(rows, kind.slice(stickKind('').length), true);
   return { rows: next, value: find(next)! };
 }
-/** The owner chooses a kind for the node. Where both timeslots are in use, timeslot 2 gets the second software vocoder or channel of the same kind;
- * where there is none, software if that is installed, or it shares the one. */
-export function pick(p: Picked, kind: string, both: boolean, installed: boolean): Picked {
+/** The owner chooses a kind for a node with one timeslot in use. */
+export function pick(p: Picked, kind: string): Picked {
   const base = undo(p.rows), c = p.choice;
-  if (kind === NONE) return { rows: base, choice: { ...c, one: NONE, two: SAME } };
-  if (kind === SERVER) return !both ? { rows: base, choice: { ...c, one: SERVER, two: SAME } } : pickTwo({ rows: base, choice: { ...c, one: SERVER, two: SAME } }, installed ? SOFTWARE : SAME);
+  if (kind === NONE || kind === SERVER) return { rows: base, choice: { ...c, one: kind, two: kind === NONE ? NONE : SAME } };
   const { rows, value: one } = slotOf(base, kind);
-  if (!both) return { rows, choice: { ...c, one, two: autoTwo(rows, one) } };
-  const next = pickTwo({ rows, choice: { ...c, one, two: SAME } }, kind);
-  return next.choice.two === SAME && installed ? pickTwo(next, SOFTWARE) : next;
+  return { rows, choice: { ...c, one, two: autoTwo(rows, one) } };
 }
-/** The owner chooses what timeslot 2 has. */
-export function pickTwo(p: Picked, kind: string): Picked {
-  if (kind === SAME || kind === SERVER) return { ...p, choice: twoPorts({ ...p.choice, two: kind }) };
-  const { rows, value } = slotOf(p.rows, kind, p.choice.one);
-  return { rows, choice: { ...p.choice, two: value } };
+/** The kinds of both timeslots. */
+export const kindsOf = (p: Picked): [string, string] => [kindOf(p.rows, p.choice.one), kindOf(p.rows, p.choice.two)];
+/** The owner chooses a kind for one of two timeslots. The other one keeps what it uses: what both shared stays with timeslot 2 when timeslot 1 takes
+ * something else, and a stick with one channel is shared once both want it. */
+export function pickSlot(p: Picked, slot: 1 | 2, kind: string): Picked {
+  const c = { ...p.choice }, [was1, was2] = kindsOf(p), local = (k: string) => !!k && k !== SERVER && k !== NONE && k !== SAME;
+  let rows = undo(p.rows), other = slot === 1 ? was2 : was1, had = slot === 1 ? c.two : c.one;
+  if (slot === 1 && was2 === SAME && kind !== was1) {
+    if (local(was1) || was1 === SERVER) { other = was1; had = c.one; if (was1 === SERVER) c.server2 = c.server; }
+    else if (kind === SOFTWARE || kind === NONE) other = kind;
+  }
+  // One that the list lost with the last choice is made again, timeslot 1's first.
+  let keep = local(other) ? (portOfValue(rows, had) ? had : '') : other, mine = kind;
+  const again = local(other) && !keep;
+  if (again && slot === 2) ({ rows, value: keep } = slotOf(rows, other));
+  if (local(kind)) ({ rows, value: mine } = slotOf(rows, kind, keep));
+  if (again && slot === 1) ({ rows, value: keep } = slotOf(rows, other, mine));
+  if (slot === 2) return { rows, choice: { ...c, one: keep, two: mine } };
+  if (mine === SAME) return { rows, choice: { ...c, one: portOfValue(rows, keep) ? keep : '', two: SAME } };
+  return { rows, choice: { ...c, one: mine, two: keep } };
 }
 /** A row goes: the node chooses again if it used that one. */
 export function removeRow(p: Picked, key: number): Picked {
   const rows = p.rows.filter((r) => r.key !== key), gone = (v: string) => v.split(':')[0] === String(key), c = p.choice;
   return { rows, choice: { ...c, one: gone(c.one) ? '' : c.one, two: gone(c.two) ? SAME : c.two } };
 }
-/** Timeslot 2 has its own vocoder of the kind of timeslot 1, on this computer: nothing to ask. */
-export const twoByItself = (rows: readonly EncoderRow[], c: Choice): boolean => c.one !== SERVER && c.two !== SAME && kindOf(rows, c.one) === kindOf(rows, c.two);
-
 /** The station's settings as the page shows them: a node whose owner wanted no vocoder installed, and that has none, uses none. */
 export function shownStation(a: StationAdvanced, rows: readonly EncoderRow[], installed: boolean | undefined): StationAdvanced {
   return a.noVocoder && installed === false && kindOf(rows, choiceOf(a, rows).one) === SOFTWARE ? { vocoder: 'none' } : a;
@@ -330,9 +351,9 @@ export const vocodersNeeded = (nv: Pick<NodeVocoder, 'twoSlots'> | undefined): n
 /** What the quick set-up saves: a timeslot without a vocoder, or that only shares one because there was no other, gets a software one. What was chosen
  * and is there stays. */
 export function quickSetUp(saved: StationAdvanced, encoders: readonly AmbeEncoder[], both: boolean): { encoders: EncoderRow[]; keys: StationAdvanced } {
-  const a: StationAdvanced = saved.vocoder === 'none' ? {} : saved, rows = encoders.map((e) => toRow(e));
+  const a: StationAdvanced = saved.vocoder === 'none' && choiceOf(saved, []).two === NONE ? {} : saved, rows = encoders.map((e) => toRow(e));
   let p: Picked = { rows, choice: choiceOf(a, rows) };
-  if (!p.choice.one) p = pick(p, SOFTWARE, both, true);
-  else if (both && (!p.choice.two || (p.choice.two === SAME && a.vocoder2 !== 'same' && p.choice.one !== SERVER))) p = pickTwo(p, SOFTWARE);
+  if (!p.choice.one) p = both ? pickSlot(p, 1, SOFTWARE) : pick(p, SOFTWARE);
+  if (both && (!p.choice.two || (p.choice.two === SAME && a.vocoder2 !== 'same' && p.choice.one !== SERVER))) p = pickSlot(p, 2, SOFTWARE);
   return { encoders: p.rows, keys: choiceKeys(p.choice, p.rows) };
 }
