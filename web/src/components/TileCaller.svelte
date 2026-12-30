@@ -29,11 +29,11 @@
   .tc > :global(*) { min-width: 0; }
   .tc:not(.live) { color: var(--muted); }
   .flag { grid-area: 1 / 1 / span 2; height: var(--f); }
-  .flagged .flag { width: calc(var(--f) * 4 / 3); margin-right: 12px; }
+  .flagged .flag { width: calc(var(--f) * 4 / 3); margin-right: 9px; }
   .tc:not(.live) .flag { opacity: 0.6; } /* as the map's last call */
   /* A long callsign (--n characters) gets smaller, to fit between the flag and what is at the right (--end). The padding is room for the caller button's highlight. */
   .tc { --end: 96px; --room: calc(100cqw - 12px - var(--end)); --fs: min(1.875rem, calc(var(--room) / 0.61 / var(--n))); }
-  .flagged { --room: calc(100cqw - var(--f) * 4 / 3 - 24px - var(--end)); }
+  .flagged { --room: calc(100cqw - var(--f) * 4 / 3 - 21px - var(--end)); }
   .sign { grid-area: 1 / 2; align-self: start; font: 700 var(--fs)/1cap var(--font-mono); padding: 0 0.25em; margin: var(--in) -0.25em 0; }
   .tc.live { --end: calc(26px + var(--tn) * 0.61 * 1.125rem); }
   /* The mark's place is kept while Listen is off. */

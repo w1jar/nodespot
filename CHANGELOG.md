@@ -5,7 +5,18 @@ Release notes are taken from the section of the tag being released
 
 ## [1.9.6] - 2026-12-30
 
+### Added
+- After an update from 1.8, a one-time note on the Dashboard says where Listen is now
+
+### Changed
+- Dashboard tiles: less space at the top and beside the flag; the settings, off and disconnect buttons are closer together
+- On a phone the header is a row of named buttons: every page is one tap away
+- Listen bar: the talk button is in the middle, the meter runs along the top edge, and a sliders button opens the audio panel
+- The Listen button on the Dashboard is blue while Listen is off
+- Map: the buttons and cards have the same corners as the rest of the app, and the call card has less space at the sides and beside the flag
+
 ### Fixed
+- Turning push-to-talk from the browser on or off shows at once on every open page, the map included
 - Beacon: the set-up steps match qso1.net (**No install (openSPOT)**, then copy the server address, port and password), and the Hotspot key field is now called Password
 
 ## [1.9.5] - 2026-12-30

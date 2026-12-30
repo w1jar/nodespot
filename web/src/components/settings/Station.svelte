@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api } from '../../lib/api';
-  import { refreshNode, refreshPtt } from '../../lib/store.svelte';
+  import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { stationBody, validateStation } from '../../lib/station';
   import { changedNames, changedPaths, mergeDraft } from '../../lib/draft';
@@ -23,7 +23,7 @@
     try {
       // Only the changes made here go on top of what is saved now: the radio pages save the same station.
       const s = mergeDraft(base, $state.snapshot(st) as Station, await api.station());
-      await api.saveStation(stationBody(s, false)); await refreshNode(); void refreshPtt(); await load(); toast('Station saved');
+      await api.saveStation(stationBody(s, false)); await refreshNode(); await load(); toast('Station saved');
     } catch (e) { toastError(e); } finally { busy = false; }
   }
 </script>

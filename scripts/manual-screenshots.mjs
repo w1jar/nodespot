@@ -323,7 +323,9 @@ try {
       await go(p, sv.url, '/map', 2500);
       if (name === 'map') await p.evaluate(() => fetch('/api/select', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-nodespot': '1' }, body: JSON.stringify({ mode: 'bm', target: '91' }) })); // DMR callers have a name
       if (name === 'map') await p.getByTestId('listen').click(); // Listen on: the bar at the bottom
+      await p.mouse.move(590, 300); // off the button, so that it does not show as hovered
       await sleep(80000); // let some callers gather
+      await p.waitForSelector('.callermap .pin.live', { state: 'detached', timeout: 60000 }); // the start of a call, not its end
       await p.waitForSelector('.callermap .pin.live', { state: 'attached', timeout: 60000 }); // a pin has no size of its own
       await sleep(3500); // the view has moved to its place
       await save(p, name);
@@ -525,6 +527,8 @@ try {
     const bar = (p) => p.getByTestId('listen-bar');
     /** The bar's contents, without the empty ends on a wide screen. */
     const saveBar = async (p, name) => {
+      // A moment with sound, so that the meter along the top edge shows.
+      await p.waitForFunction(() => { const v = Number(document.querySelector('[data-testid=listen-meter]')?.getAttribute('aria-valuenow')); return v > 30 && v < 85; }, null, { timeout: 10000 }).catch(() => {});
       const b = await bar(p).boundingBox(), w = Math.min(b.width, 1100);
       await save({ screenshot: (o) => p.screenshot({ ...o, clip: { x: (b.width - w) / 2, y: b.y, width: w, height: b.height } }) }, name);
     };
