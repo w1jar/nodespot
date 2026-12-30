@@ -273,7 +273,7 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 			return nil, errors.New("Beacon: server address and port not set (copy them from My hotspots on qso1.net)")
 		}
 		if n.cfg.Password == "" {
-			return nil, errors.New("Beacon: hotspot key not set (make one under My hotspots on qso1.net)")
+			return nil, errors.New("Beacon: password not set (copy it from My hotspots on qso1.net)")
 		}
 	}
 	if n.mode == ctl.ModeDMR && n.cfg.Password == "" {
