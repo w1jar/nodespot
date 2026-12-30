@@ -7,7 +7,7 @@
   import { app, refreshNode } from '../lib/store.svelte';
   import { toastError } from '../lib/toast.svelte';
   import { audioBody, withKeys } from '../lib/audio';
-  import { AGC_OFF_NOTE, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, agcOnFor, fixedLevelText, groupsLabel, hatGroups, linkedNotice, offsetText, offsetWord, offsetsOf, radioVolumeShown, sheetRows, transmissionText, withOffsets, type Direction, type Offsets } from '../lib/audiolevels';
+  import { GAIN_HELP, GAIN_MAX, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, agcOnFor, fixedLevelText, gainDbText, gainFor, gainKey, groupsLabel, hatGroups, linkedNotice, offsetText, offsetWord, offsetsOf, radioVolumeShown, sheetRows, transmissionText, withOffsets, type Direction, type Offsets } from '../lib/audiolevels';
   import { HAT_LEVELER_NO_VOCODER, levelerTargetOf, targetDisabledReason } from '../lib/hatlevel';
   import { LEVELER_TARGET_MAX, LEVELER_TARGET_MIN, LEVELER_TARGET_STEP, OUT_LEVEL_MAX, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, levelerBody, levelerTargetBody, levelerTargetLabel, outLevelBody, outLevelLabel, savedHatMode, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../lib/mmdvm';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
@@ -18,11 +18,11 @@
   import SwitchRow from './settings/SwitchRow.svelte';
 
   let saved = $state<Station | null>(null), lv = $state<RadioLevels | null>(null), inp = $state<InputLevel | null>(null), busy = $state(false);
-  let edit = $state<Offsets>({ rx: 0, tx: 0 }), voice = $state(VOICE_STOP_MAX), out = $state(0), target = $state(-38);
+  let edit = $state<Offsets>({ rx: 0, tx: 0 }), gain = $state<Offsets>({ rx: 0, tx: 0 }), voice = $state(VOICE_STOP_MAX), out = $state(0), target = $state(-38);
   async function load() {
     try {
       const [s, i] = await Promise.all([api.station(), api.radioInput()]);
-      saved = s; inp = i; edit = offsetsOf(s.advanced);
+      saved = s; inp = i; edit = offsetsOf(s.advanced); gain = { rx: gainFor(s.advanced, 'rx'), tx: gainFor(s.advanced, 'tx') };
       voice = voiceStopOf(s.radio.mmdvm?.voiceLevelDb ?? 0); out = i.hat?.outLevelDb ?? 0; target = levelerTargetOf(i.hat);
     } catch (e) { toastError(e); }
   }
@@ -81,8 +81,15 @@
 {#snippet offset(dir: Direction, agcHelp: string, help = '')}
   {@const fixed = fixedLevelText(saved!.advanced, dir)}
   {@const off = !agcOnFor(saved!.advanced, dir)}
-  <LevelSlider id="rl-{dir}" label="Level" testid="rl-{dir}" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} bind:value={edit[dir]} disabled={busy || !!fixed || off}
-    valueText={fixed ? 'Fixed' : offsetText(edit[dir])} valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" ends={['Quieter', 'Normal', 'Louder']} note={off ? AGC_OFF_NOTE : fixed} {help} onchange={(v) => adv((a) => withOffsets(a, { ...offsetsOf(a), [dir]: v }))} />
+  {@const g = gainFor(saved!.advanced, dir)}
+  {#if off}
+    <!-- With no AGC there is no target to move: the fixed gain sets the level. -->
+    <LevelSlider id="rl-gain-{dir}" label="Gain" testid="rl-gain-{dir}" min={-GAIN_MAX} max={GAIN_MAX} step={0.5} bind:value={gain[dir]} disabled={busy}
+      valueText={gainDbText(gain[dir])} ends={['Quieter', 'No change', 'Louder']} help={GAIN_HELP[dir]} onchange={(v) => adv((a) => withKeys(a, { [gainKey(dir)]: v || undefined }, [gainKey(dir)]))} />
+  {:else}
+    <LevelSlider id="rl-{dir}" label="Level" testid="rl-{dir}" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} bind:value={edit[dir]} disabled={busy || !!fixed}
+      valueText={fixed ? 'Fixed' : offsetText(edit[dir])} valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" ends={['Quieter', 'Normal', 'Louder']} note={fixed} help={g ? `${help} A gain of ${gainDbText(g)} also works before the AGC.`.trim() : help} onchange={(v) => adv((a) => withOffsets(a, { ...offsetsOf(a), [dir]: v }))} />
+  {/if}
   <SwitchRow label="AGC" checked={!off} disabled={busy} testid="rl-agc-{dir}" help={agcHelp} onchange={(v) => adv((a) => withKeys(a, { [AGC[dir]]: v }, [AGC[dir]]))} />
 {/snippet}
 

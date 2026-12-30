@@ -12,7 +12,7 @@ Release notes are taken from the section of the tag being released
 - The RX and TX levels moved from the station popup to Radio levels
 
 ### Fixed
-- Settings, Sound, Levels: with AGC off, the level slider is off and says why, instead of doing nothing
+- Settings, Sound, Levels: with AGC off, the slider sets the gain instead of doing nothing
 
 ## [1.9.6] - 2026-12-30
 

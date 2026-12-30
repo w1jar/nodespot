@@ -13,7 +13,7 @@
   import { wantsAutosetFocus } from '../../lib/tuning';
   import { AGC_DEFAULTS, GAIN_FIELDS, audioBody, withKeys } from '../../lib/audio';
   import { audioSaved } from '../../lib/audiosaved.svelte';
-  import { AGC_OFF_NOTE, agcOnFor, DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, fixedLevelText, groupsLabel, hatGroups, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, parrotAvailable, radioVolumeShown, speechLevelText, totalText, totalWithVolume, transmissionDetail, transmissionText, withOffsets } from '../../lib/audiolevels';
+  import { GAIN_HELP, GAIN_MAX, agcOnFor, gainDbText, gainFor, gainKey, DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, fixedLevelText, groupsLabel, hatGroups, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, parrotAvailable, radioVolumeShown, speechLevelText, totalText, totalWithVolume, transmissionDetail, transmissionText, withOffsets } from '../../lib/audiolevels';
   import type { Direction, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
   import { HAT_LEVELER_HELP, P25_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_LEVELER_NO_VOCODER, HAT_OUT_HELP, HAT_OUT_LABEL, HAT_SAMPLE_HELP, HAT_SAMPLE_LABEL, HAT_TARGET_HELP, HAT_TARGET_LABEL, levelerTargetOf, sampleDisabledReason, targetDisabledReason } from '../../lib/hatlevel';
@@ -217,14 +217,20 @@
   <input id="au-{key}" class="w-full accent-[var(--accent)]" type="range" min={f.min} max={f.max} step={f.step} value={gainOf(key)} onchange={(e) => setGain(key, +e.currentTarget.value)} />
 {/snippet}
 
-<!-- One level offset (-6 to +6 dB on the node's target), or its fixed level when one is set in Advanced. -->
+<!-- One level offset (-6 to +6 dB on the node's target), or its fixed level when one is set in Advanced; with the AGC off, the fixed gain. -->
 {#snippet offsetSlider(dir: Direction)}
   {#if saved && now}
     {@const fixed = fixedLevelText(saved.advanced, dir)}
     {@const off = !agcOnFor(saved.advanced, dir)}
-    <LevelSlider id="au-{dir}-range" label="Level" testid="au-{dir}" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} bind:value={edit[dir]} disabled={!!fixed || off || offBusy}
+    {#if off}
+      <!-- The AGC of this direction is off (Advanced): there is no target to move, so the fixed gain takes the slider's place. -->
+      {@const g = gainFor(saved.advanced, dir)}
+      <LevelSlider id="au-{dir}-gain" label="Gain (AGC is off)" testid="au-{dir}-gain" min={-GAIN_MAX} max={GAIN_MAX} step={0.5} value={g} valueText={gainDbText(g)} ends={['Quieter', 'No change', 'Louder']} help={GAIN_HELP[dir]} onchange={(v) => setGain(gainKey(dir), v)} />
+    {:else}
+    <LevelSlider id="au-{dir}-range" label="Level" testid="au-{dir}" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} bind:value={edit[dir]} disabled={!!fixed || offBusy}
       valueText={fixed ? 'Fixed' : dir === 'tx' && hat && dmrHat ? totalWithVolume(totalText(now[dir]), voiceDb) : totalText(now[dir])} valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" ends={['Quieter', 'Normal', 'Louder']}
-      note={off ? `${AGC_OFF_NOTE} Turn it on in Advanced.` : fixed} onchange={(v) => saveOffset(dir, v)} />
+      note={fixed} onchange={(v) => saveOffset(dir, v)} />
+    {/if}
   {/if}
 {/snippet}
 
