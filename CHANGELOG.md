@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.5] - 2026-12-30
+
+### Changed
+- Microphone meter: it moves more slowly, like the Listen meter
+
 ## [1.9.4] - 2026-12-30
 
 ### Changed
