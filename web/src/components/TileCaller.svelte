@@ -1,6 +1,7 @@
 <script lang="ts">
   // The caller in a Dashboard tile, laid out as the map's Now calling card: the flag beside the callsign and the line under it. At the right the
-  // mark of the tile Listen plays, and the call's timer or how long ago the last call was, centered on both lines.
+  // mark of the tile Listen plays, and the call's timer or how long ago the last call was: centered on both lines, as the Log QSO button beside it,
+  // or, on a narrow tile, which has no such button, on the callsign as on the map's card.
   // The row keeps its height and its places whatever is known about the caller, so nothing moves when a name is found or Listen is turned on.
   import type { Snippet } from 'svelte';
   import type { Caller } from '../lib/nowcalling';
@@ -45,4 +46,10 @@
   .who b { font-weight: 600; }
   .sign, .text { white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; }
   @supports (text-box: trim-both cap alphabetic) { .sign, .text { line-height: 1.2; text-box: trim-both cap alphabetic; } }
+  /* A narrow tile (no Log QSO: @[26rem]/talker in SlotCards). No height of its own, so it never moves the callsign's line. */
+  @container talker (width < 26rem) {
+    .end { grid-area: 1 / 3; height: 0; margin-top: var(--in); }
+    .time, .live .time { line-height: 1cap; }
+    @supports (text-box: trim-both cap alphabetic) { .time, .live .time { line-height: 1.2; text-box: trim-both cap alphabetic; } }
+  }
 </style>
