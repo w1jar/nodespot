@@ -7,6 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 - Tiles on a phone: the call timer and the Listen mark line up with the callsign, as on the map
+- Microphone meter: it moves more slowly, like the Listen meter
 
 ## [1.9.4] - 2026-12-30
 
