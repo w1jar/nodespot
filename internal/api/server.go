@@ -91,6 +91,10 @@ type Deps struct {
 	// FavoritesFile is where the favorites are copied for the native node (see
 	// internal/favfile). "": no copy.
 	FavoritesFile string
+	// ListenMovedFile is the mark the package leaves when it upgrades a version
+	// that had Listen on the Dashboard's tiles (packaging/scripts/postinst.sh);
+	// while it exists the Dashboard says where Listen is now. "" without one.
+	ListenMovedFile string
 }
 
 // Server is the HTTP API.
@@ -296,6 +300,7 @@ func (s *Server) routes() {
 	m.HandleFunc("PUT /api/settings/mode-order", s.authed(s.handleModeOrderPut))
 	m.HandleFunc("PUT /api/settings/static-order", s.authed(s.handleStaticOrderPut))
 	m.HandleFunc("PUT /api/settings/talk-keys", s.authed(s.handleTalkKeysPut))
+	m.HandleFunc("POST /api/settings/listen-moved/dismiss", s.authed(s.handleListenMovedDismiss))
 	// lookup, nodelist, system, events
 	m.HandleFunc("GET /api/lookup/{node}", s.authed(s.handleLookup))
 	m.HandleFunc("GET /api/lookup", s.authed(s.handleSearch))

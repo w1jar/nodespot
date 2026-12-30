@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleBackup, downUntil } from './backup.ts';
 import { createSchedules } from './schedules.ts';
 import { handleSystem } from './system.ts';
+import { webPtt } from './system_svc.ts';
 import { handleWifi } from './wifi.ts';
 import { firstRunAction, firstRunNow } from './firstrun.ts';
 import { handleQso } from './qso.ts';
@@ -326,7 +327,8 @@ let modeOrder: string[] = [];
 // The mode row (an app setting): null is a node from before 1.5.0 (every mode that is not hidden shows). MOCK_EMPTY=1 is a new node with no modes added.
 let addedModes: string[] | null = process.env.MOCK_EMPTY === '1' ? [] : null;
 const talkKeys = { holdToTalk: false, spaceHolds: true };
-const settingsJSON = () => ({ hiddenModes, modeOrder, addedModes, ...talkKeys });
+let listenMoved = process.env.MOCK_LISTEN_MOVED === '1'; // an upgrade from 1.8: the Dashboard's note about Listen
+const settingsJSON = () => ({ hiddenModes, modeOrder, addedModes, webPtt: webPtt(), ...talkKeys, listenMoved });
 interface HeardRow { mode: string; callsign: string; name: string; place: string; id?: number; target: string; start: number; end?: number; via?: string; ber?: number; loss?: number }
 const heard: HeardRow[] = CALLERS.slice(0, 6).map((c, i) => ({ mode: c.mode, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target: c.target, start: Date.now() - (i + 1) * 420e3, end: Date.now() - (i + 1) * 420e3 + (4 + i) * 1000 }));
 // One finished RF call on the hat, with its received quality (made-up ID).
@@ -783,7 +785,7 @@ export function mockApi(): Plugin {
         if (handleAmbe({ m, p, user, body, mmdvm: (station.radio as Record<string, any>).preset === 'mmdvm', changed: pushNode, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
         if (handleQso({ m, p, url, body, raw: rawBody, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, mime, text, count) => { res.statusCode = 200; res.setHeader('Content-Type', mime); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.setHeader('X-QSO-Count', String(count)); res.end(text); } })) return;
         if (handleWifi({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
-        if (handleSystem({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, text) => { res.statusCode = 200; res.setHeader('Content-Type', 'application/gzip'); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.end(text); } })) return;
+        if (handleSystem({ m, p, url, body, user, json: (c, b) => { if (p === '/audio/ptt' && m === 'PUT') broadcast('settings', () => settingsJSON()); return json(res, c, b); }, err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, text) => { res.statusCode = 200; res.setHeader('Content-Type', 'application/gzip'); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.end(text); } })) return;
 
         if (p === '/session') return json(res, 200, user);
         if (p === '/password') {
@@ -1165,6 +1167,7 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           addedModes = list; broadcast('settings', () => settingsJSON());
           return json(res, 200, settingsJSON());
         }
+        if (p === '/settings/listen-moved/dismiss' && m === 'POST') { listenMoved = false; broadcast('settings', () => settingsJSON()); return json(res, 200, settingsJSON()); }
         if (p === '/settings/talk-keys' && m === 'PUT') {
           for (const k of ['holdToTalk', 'spaceHolds'] as const) if (typeof body[k] === 'boolean') talkKeys[k] = body[k];
           broadcast('settings', () => settingsJSON());

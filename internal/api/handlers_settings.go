@@ -2,7 +2,10 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"net/http"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -57,6 +60,9 @@ type SettingsJSON struct {
 	// static nor a favorite any more is skipped by clients. The network's
 	// own profile is not touched.
 	StaticOrder map[string][]uint32 `json:"staticOrder"`
+	// WebPTT is the switch "Push-to-talk from the browser" (PUT
+	// /api/audio/ptt), here so that every open page follows a change.
+	WebPTT bool `json:"webPtt"`
 	// HoldToTalk is how the push-to-talk button in the browser works: true
 	// talks while it is held, false (the default) starts with one press and
 	// stops with the next.
@@ -64,12 +70,19 @@ type SettingsJSON struct {
 	// SpaceHolds makes the Space bar talk only while it is held, whatever
 	// HoldToTalk says (the default). False: Space works as the button does.
 	SpaceHolds bool `json:"spaceHolds"`
+	// ListenMoved: the node came from a version with Listen on the Dashboard's
+	// tiles, and nobody has dismissed the note that says where it is now.
+	ListenMoved bool `json:"listenMoved"`
 }
 
 // settings reads the global settings; unset or unreadable values fall back
 // to their defaults.
 func (s *Server) settings() SettingsJSON {
 	out := SettingsJSON{HiddenModes: []string{}, ModeOrder: []string{}, StaticOrder: map[string][]uint32{}, SpaceHolds: true}
+	if s.d.ListenMovedFile != "" {
+		_, err := os.Stat(s.d.ListenMovedFile)
+		out.ListenMoved = err == nil
+	}
 	if s.d.Store == nil {
 		return out
 	}
@@ -107,6 +120,7 @@ func (s *Server) settings() SettingsJSON {
 			}
 		}
 	}
+	out.WebPTT = PTTEnabled(s.d.Store)
 	if v, err := s.d.Store.GetSetting(settingPTTHold); err == nil {
 		out.HoldToTalk = v == "true"
 	}
@@ -145,6 +159,20 @@ func (s *Server) handleTalkKeysPut(w http.ResponseWriter, r *http.Request, u sto
 		changed[c.name] = *c.v
 	}
 	s.audit(u, "ptt.keys", changed)
+	out := s.settings()
+	s.hub.broadcast(sseMsg{all: frame("settings", out)})
+	writeJSON(w, 200, out)
+}
+
+// handleListenMovedDismiss removes the note about Listen's new place, for every
+// browser. Dismissing it again is fine.
+func (s *Server) handleListenMovedDismiss(w http.ResponseWriter, _ *http.Request, _ store.User) {
+	if f := s.d.ListenMovedFile; f != "" {
+		if err := os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			s.internal(w, err)
+			return
+		}
+	}
 	out := s.settings()
 	s.hub.broadcast(sseMsg{all: frame("settings", out)})
 	writeJSON(w, 200, out)

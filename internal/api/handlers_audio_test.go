@@ -10,6 +10,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/w1jar/nodespot/internal/api"
 	"github.com/w1jar/nodespot/internal/auth"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -213,6 +214,28 @@ func TestPTTOffByDefault(t *testing.T) {
 	}
 	if code := e.do("admin", "PUT", "/api/audio/ptt", map[string]any{}, nil); code != 400 {
 		t.Fatalf("PUT without enabled: %d", code)
+	}
+}
+
+// Every open page follows the switch: a change is sent as a settings event,
+// and GET /api/settings has it.
+func TestPTTSwitchReachesOpenPages(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	page := e.stream("admin")
+	if ev := page.first(); ev.name != "hello" || !strings.Contains(ev.data, `"webPtt":false`) {
+		t.Fatalf("hello without the switch: %s %s", ev.name, ev.data)
+	}
+	for _, on := range []bool{true, false} {
+		e.setPTT(on)
+		ev := page.wait(func(ev sseEvent) bool { return ev.name == "settings" })
+		var got, now api.SettingsJSON
+		if err := json.Unmarshal([]byte(ev.data), &got); err != nil || got.WebPTT != on {
+			t.Fatalf("switch %v: event %s %v", on, ev.data, err)
+		}
+		if c := e.do("admin", "GET", "/api/settings", nil, &now); c != 200 || now.WebPTT != on {
+			t.Fatalf("switch %v: GET settings %d %+v", on, c, now)
+		}
 	}
 }
 

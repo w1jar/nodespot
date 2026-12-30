@@ -214,7 +214,7 @@ Connecting closes the tuner and, in Split, goes to the tile's timeslot. To chang
 
 ![The Dashboard](images/manual/dashboard.png)
 
-On a phone the same page looks like this, and the menu button at the top right opens the pages:
+On a phone or a narrow window the page looks like this. The buttons at the top open the pages: **Home** (the Dashboard), **Map**, **Schedules**, **Log** (the QSO log) and **Settings**. Next to them are **Listen** and **More**, which has your account, the theme and **Sign out**. A dot on **More** means there are updates.
 
 ![The Dashboard on a phone](images/manual/dashboard-phone.png)
 
@@ -222,7 +222,7 @@ The tuner on a phone (the same controls, in one column):
 
 ![The tuner on a phone](images/manual/mode-switch-phone.png)
 
-The **Listen** button in the header, on every page, plays the node's audio in your browser: see [Listen in the browser](#listen-in-the-browser).
+The **Listen** button at the top of every page plays the node's audio in your browser: see [Listen in the browser](#listen-in-the-browser).
 
 The pages are **Dashboard**, **Map** (the [Now Calling map](#now-calling-map), which opens in a new tab), **Schedules**, **QSO log** and **Settings**. You set up the modes on the Dashboard, with **Edit modes** in the mode row (there are no separate pages for modes; old `#/connections?mode=…` links open the Dashboard with that mode's settings).
 
@@ -252,24 +252,25 @@ Everyone who signs in has full access, so keep the password private. To change i
 
 You can hear the node's audio in the browser you use for **nodespot**, on a computer or a phone, with no extra software. It also works when you open **nodespot** over plain HTTP.
 
-Press **Listen**, the button with the headphones in the header (on a phone or a narrow window only the headphones). The button turns blue and the **Listen bar** opens at the bottom of the page. It stays there on every page while you listen. Press **Listen** again to stop.
+Press **Listen**, the button with the headphones at the top of the page. On the Dashboard its name is blue while Listen is off. The whole button turns blue and the **Listen bar** opens at the bottom of the page. It stays there on every page while you listen. Press **Listen** again to stop.
 
-![The Listen bar: the sound meter, the mute button, the volume and the talk button](images/manual/listen-bar.png)
+![The Listen bar: the sound meter along the top edge, the speaker, the volume, the talk button and the sliders button](images/manual/listen-bar.png)
+
+The **sound meter** is the line along the top edge of the bar. It grows from the middle: blue shows how loud the audio is, red shows your own voice while you talk.
 
 From left to right the bar has:
 
-- **TS1** and **TS2**, only when both timeslots of a hat run a mode: the timeslot you hear, and talk on. On the map you pick it at the top instead.
-- The **sound meter**: blue shows how loud the audio is, red shows your own voice while you talk. On a phone it is a small upright meter beside the speaker.
 - The **speaker**, which mutes the sound. While it is muted the bar says **Listen is muted**, so you know why you hear nothing (on a phone, **Muted** under the speaker).
-- The **volume** (on a phone it is in the audio panel).
-- The **talk button**, when push-to-talk is turned on in Settings. It says where your voice goes, for example "Click to talk, BrandMeister 91". See [Push-to-talk from the browser](#push-to-talk-from-the-browser). With push-to-talk off, the bar shows what you listen to instead.
-- The **arrow**, which opens the audio panel.
+- The **volume** (on a phone it is in the audio panel). It changes only the sound of **nodespot** in this browser, not the volume of your computer or phone.
+- The **talk button** in the middle, when push-to-talk is turned on in Settings. It says where your voice goes, for example "Click to talk, BrandMeister 91". See [Push-to-talk from the browser](#push-to-talk-from-the-browser). With push-to-talk off, the bar shows what you listen to instead.
+- **TS1** and **TS2**, only when both timeslots of a hat run a mode: the timeslot you hear, and talk on. On the map you pick it at the top instead.
+- The **sliders button**, which opens the audio panel.
 
 On the [Now Calling map](#now-calling-map) the bar is larger, for a tablet or a monitor.
 
 #### The audio panel
 
-The arrow at the right end of the bar opens the most used sound settings. You can keep the panel open while you listen and talk. Close it with **X**, the arrow or **Esc**.
+The sliders button at the right end of the bar opens the most used sound settings. You can keep the panel open while you listen and talk. Close it with **X**, the sliders button or **Esc**.
 
 ![The audio panel above the Listen bar](images/manual/listen-panel.png)
 
@@ -296,7 +297,7 @@ A few things to know:
 - **Two timeslots.** You hear one timeslot at a time, and Listen never goes to the other one by itself while both run a mode. With a [vocoder for each timeslot](#a-vocoder-for-each-timeslot), as the software gives you, you can listen to one slot while the other has a call. On the Dashboard, a blue speaker in the caller row marks the tile you hear.
 - **Keys 1 and 2,** on the Dashboard, put Listen on the TS1 or the TS2 tile, and turn it off when you already hear that one. With a single tile either key turns Listen on and off. The keys do nothing while you type in a field or a dialog is open, or together with Ctrl, Alt or Meta.
 - **Esc stops Listen, on any page.** When a dialog, a menu, a list or the audio panel is open, Esc closes that first; press it again to stop Listen.
-- **It never starts by itself.** After you open or reload the page, or sign in again, nothing plays until you press **Listen**. Signing out stops it. Each browser has its own Listen, and **nodespot** accepts up to four listeners at the same time.
+- **It never starts by itself.** After you open or reload the page, or sign in again, nothing plays until you press **Listen**. Signing out stops it. Each browser has its own Listen, in one tab at a time: starting it in another tab, or on the map, stops it in the first. **nodespot** accepts up to four listeners at the same time.
 - **The loudness is evened out for listening.** Quiet callers are raised by up to 12 dB and background noise fades to silence. This too affects only what you hear in the browser, never your radio or the network.
 - **Nothing is recorded.** The audio is streamed to your browser and not stored. Only signed-in users can listen.
 - **A short delay is normal** (about a quarter of a second). On a hat, the audio is held back so it stays in step with what the radio sends out.
@@ -324,7 +325,7 @@ If you hear nothing: check that the **Listen** button is blue, that the bar does
 - **Tap a caller** on the map, or the card, for the same details as on the Dashboard, with **Log QSO** and the lookup buttons. **Google Maps** there opens the caller's place in Google Maps.
 - Drag the map to move it, and zoom with two fingers or the mouse wheel; more state and city names appear as you zoom in. The map then stays where you put it until you press **Show all callers**.
 - **Listen** at the top left (on a phone only the headphones) plays the audio and opens the Listen bar at the bottom, as on every page: see [Listen in the browser](#listen-in-the-browser). It stops when you close the map.
-- **To talk from the map**, use the large talk button in the Listen bar (on a phone held upright it takes the whole width). It shows only when push-to-talk is on in Settings, and it sends your voice to the mode the map plays, in Split on the timeslot you picked with **TS1 | TS2**. While you talk the card says **You are talking**. See [Push-to-talk from the browser](#push-to-talk-from-the-browser).
+- **To talk from the map**, use the large talk button in the Listen bar (on a phone it takes most of the width). It shows only when push-to-talk is on in Settings, and it sends your voice to the mode the map plays, in Split on the timeslot you picked with **TS1 | TS2**. While you talk the card says **You are talking**. See [Push-to-talk from the browser](#push-to-talk-from-the-browser).
 - **TS1 | TS2**, next to Listen, shows only when both timeslots of a hat run a mode (the same one, or one each in Split). The map, the card and Listen follow the timeslot you pick, never both, and the browser remembers it. The one you picked has a blue outline. A button turns red, with a pulsing dot, during a call on its timeslot, so you also see activity on the one not shown (calls under 2 seconds are left out). A tap on a pinned favorite switches to that favorite's timeslot.
 - The **theme** button (dark or light, the same setting as in the header) and the **full screen** button are at the top right, next to the clock, or under it on a phone (a browser that does not allow full screen has no button for it). Press the **nodespot** icon at the top left for the Dashboard.
 
@@ -344,7 +345,7 @@ You can talk to the network from any page of **nodespot**, the [Now Calling map]
 
 Push-to-talk is off until you turn it on, and while it is off the Listen bar has no talk button.
 
-1. **The switch.** In **Settings, Sound, Browser mic and PTT**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once. Turning the switch on asks the browser for the microphone at once (on the secure page), so the first press does not stop at the browser's prompt.
+1. **The switch.** In **Settings, Sound, Browser mic and PTT**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once. Pages that are already open follow the switch by themselves. Turning the switch on asks the browser for the microphone at once (on the secure page), so the first press does not stop at the browser's prompt.
 2. **A secure page.** Browsers allow the microphone only on a secure page. If you opened **nodespot** with plain `http://`, the talk button says **PTT needs HTTPS**. Press it for a link to the secure page and sign in there; see [Secure page (HTTPS)](#secure-page-https).
 3. **The microphone.** If the browser asks to use the microphone, choose **Allow**. If you blocked it, the button's note says "Microphone blocked: allow it in the browser settings"; change it in the browser's site settings for the node's address.
 
@@ -1389,7 +1390,7 @@ What is prefilled:
 
 The QSO log is kept in its own database file, `qso.db`, next to the **nodespot** database. Updating from an older version moves your QSOs there by itself.
 
-**QSO log** in the menu lists the QSOs, newest first, 50 to a page. Search by call, filter by mode and by a date range (the dates are in the clock the **Local / UTC** switch shows; a local day is converted to the right UTC range). **Add** opens a dialog to log a finished QSO by hand: pick the **Mode** (it starts with the mode of your newest QSO), type the call, and set the start and end time (both start as now), the band and the rest; a call and a band are needed. The Call field fills an empty Name and Grid when you leave it, as in the QSO window. The Add dialog has no DMR ID field (a QSO logged from a DMR call carries the caller's ID, and **Edit** shows it). **Edit** changes any field, including the times (shown in the clock of the switch, and saved as UTC); **Delete** asks first. A QSO in progress is marked **In progress** and has an **End** button. A QSO with no band shows an amber **no band** marker, and the **Only QSOs with no band** checkbox lists just those; use **Edit** to set the band. Editing a finished QSO needs a band too.
+**QSO log** in the menu (**Log** on a phone) lists the QSOs, newest first, 50 to a page. Search by call, filter by mode and by a date range (the dates are in the clock the **Local / UTC** switch shows; a local day is converted to the right UTC range). **Add** opens a dialog to log a finished QSO by hand: pick the **Mode** (it starts with the mode of your newest QSO), type the call, and set the start and end time (both start as now), the band and the rest; a call and a band are needed. The Call field fills an empty Name and Grid when you leave it, as in the QSO window. The Add dialog has no DMR ID field (a QSO logged from a DMR call carries the caller's ID, and **Edit** shows it). **Edit** changes any field, including the times (shown in the clock of the switch, and saved as UTC); **Delete** asks first. A QSO in progress is marked **In progress** and has an **End** button. A QSO with no band shows an amber **no band** marker, and the **Only QSOs with no band** checkbox lists just those; use **Edit** to set the band. Editing a finished QSO needs a band too.
 
 ![The QSO log](images/manual/qso-log.png)
 
