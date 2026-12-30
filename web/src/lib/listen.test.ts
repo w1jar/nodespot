@@ -192,8 +192,16 @@ test('level and meter', () => {
   assert.equal(level(new Float32Array(160).fill(0.001)), 0);
   assert.equal(meterTarget([0.1, 0.9, 0.2, 0.3]), 0.3);
   assert.equal(meterTarget([]), 0);
-  assert.equal(meterStep(0.2, 0.6), 0.6);
-  assert.ok(meterStep(0.6, 0) < 0.6);
+});
+
+test('the Listen meter glides', () => {
+  const run = (from: number, to: number, ms: number, dt = 16) => { let l = from; for (let t = 0; t < ms; t += dt) l = meterStep(l, to, dt); return l; };
+  assert.ok(meterStep(0, 1, 16) < 0.2); // no jump
+  assert.ok(run(0, 1, 300) > 0.9); // but it is up soon after someone starts to talk
+  assert.ok(run(1, 0, 100) > 0.7); // a gap between syllables hardly moves it
+  assert.ok(run(1, 0, 1600) < 0.03); // and it empties after the call
+  assert.ok(Math.abs(run(0, 1, 160, 16) - run(0, 1, 160, 40)) < 1e-9); // the same at any frame rate
+  assert.equal(meterStep(0.5, 0.5, 100), 0.5);
 });
 
 test('backoff', () => {

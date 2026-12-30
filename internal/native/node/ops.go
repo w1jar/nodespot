@@ -386,7 +386,7 @@ type ModeInfo struct {
 	TargetHelp  string `json:"targetHelp,omitempty"`
 	NeedsHost   bool   `json:"needsHost,omitempty"`
 	NeedsAmbe   bool   `json:"needsAmbe,omitempty"` // needs the software AMBE vocoder
-	// Experimental: the UI marks the mode as such (D-Star).
+	// Experimental: the UI marks the mode as such (none is now).
 	Experimental bool         `json:"experimental,omitempty"`
 	Fields       []mode.Field `json:"fields"`
 	// Base is the kind of mode: the name itself, except for a DMR+

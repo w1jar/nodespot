@@ -4,7 +4,7 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 
 **nodespot** continues the archived [aslcp](https://github.com/w1jar/aslcp) project (final release 2.4). It is a fresh start with new package, service and path names, and there is no upgrade path from aslcp: install **nodespot** fresh.
 
-**nodespot** runs its own node (`nodespot-node`): one radio and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN, M17). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. **nodespot** also has an experimental D-Star mode, for the browser only. It does not need Asterisk, AllStarLink 3 (ASL3) or any hotspot software, and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
+**nodespot** runs its own node (`nodespot-node`): one radio and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN, M17). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. **nodespot** also has a D-Star mode, for the browser; an analog radio plays its calls too. It does not need Asterisk, AllStarLink 3 (ASL3) or any hotspot software, and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
 
 ## Supported hardware
 
@@ -50,7 +50,7 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 - **Favorites** with groups and ordering.
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
 - **AllStarLink status reports**: like a stock node, the ASL mode reports its link and when it is keyed to stats.allstarlink.org, so AllStarLink's node pages show it online (on by default; ASL mode, Advanced).
-- **Digital modes** (DMR, YSF, P25, NXDN, M17 and experimental D-Star) on the built-in engine, with **Parrot** to hear yourself back and a **Now calling** strip. See [Digital modes](#digital-modes).
+- **Digital modes** (DMR, YSF, P25, NXDN, M17 and D-Star) on the built-in engine, with **Parrot** to hear yourself back and a **Now calling** strip. See [Digital modes](#digital-modes).
 - **AMBE server** built in: software vocoders and AMBE-3000 USB sticks for this node and, over UDP, for other computers, set up in **Settings, AMBE, Vocoders**. A computer without a radio can be only an AMBE server.
 - **Schedules**: connect and disconnect nodes at set times (weekly or one-off), with a global on/off switch, an upcoming list, and a choice of what happens when you connect by hand.
 - **Radio tune**: receive and transmit levels and the SA818 channel, tones, squelch and filters.
@@ -222,7 +222,7 @@ If firewalld is running, the package and the installer open the configured port 
 
 - **BrandMeister**, **TGIF** and **Beacon** (QSO One's Beacon rooms) (DMR), and **DMR - Other** for any other Homebrew master, including DMR+ (pick a master from the list or type its address).
 - **YSF** (System Fusion) reflectors (with a DG-ID, `12345#22`, for reflectors that have rooms), **P25** and **NXDN** talkgroups, and **M17** reflectors.
-- **D-Star** (experimental): REF, XRF, XLX and DCS reflectors. Calls are heard on an analog radio and in the browser, with nothing to install; talking works from the browser only, with no AMBE-3000 chip needed. There is no D-Star hat mode yet.
+- **D-Star**: REF, XRF, XLX and DCS reflectors. Calls are heard on an analog radio and in the browser, with nothing to install; talking works from the browser only, with no AMBE-3000 chip needed. There is no D-Star hat mode yet.
 - **Parrot**: a local test with no network and no account. You hear yourself back a second after you unkey, which proves the audio path.
 
 There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station, Callsign and ID**, then press **Edit modes** in the Dashboard's mode row, **Add mode**, pick the network you want and set it up (for BrandMeister, the master server and the hotspot security password). DMR, YSF and NXDN voice needs a vocoder: an AMBE-3000 stick, another computer's AMBE server, or the software one, which a mode offers with an **Install** button. The software vocoder needs a 64-bit OS; on a 32-bit board (armhf) the page says it is not supported.

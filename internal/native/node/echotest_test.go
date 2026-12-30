@@ -305,12 +305,12 @@ func TestEchoTestRecordsWebPTT(t *testing.T) {
 	}
 }
 
-// The mode list marks D-Star, and nothing else, as experimental.
+// The mode list has D-Star and marks no mode as experimental.
 func TestModesExperimental(t *testing.T) {
 	seen := false
 	for _, mi := range newEchoRig(t, nil).e.Modes() {
-		if mi.Experimental != (mi.Name == mode.DStar) {
-			t.Errorf("%s: experimental %v", mi.Name, mi.Experimental)
+		if mi.Experimental {
+			t.Errorf("%s is marked experimental", mi.Name)
 		}
 		seen = seen || mi.Name == mode.DStar
 	}

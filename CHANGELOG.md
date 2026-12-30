@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.4] - 2026-12-30
+
+### Changed
+- D-Star is no longer marked Experimental
+- Listen bar: the sound meter moves more slowly
+
 ## [1.9.3] - 2026-12-30
 
 ### Changed

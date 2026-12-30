@@ -748,14 +748,14 @@ func TestDStarReceiveOnlyStatus(t *testing.T) {
 	}
 }
 
-// D-Star is the one digital mode marked experimental.
-func TestDStarExperimental(t *testing.T) {
+// No mode is marked experimental, D-Star included (since 1.9.4).
+func TestNoModeExperimental(t *testing.T) {
 	for _, sp := range mode.Specs() {
-		if sp.Experimental != (sp.Name == mode.DStar) {
-			t.Errorf("%s: experimental %v", sp.Name, sp.Experimental)
+		if sp.Experimental {
+			t.Errorf("%s is marked experimental", sp.Name)
 		}
 	}
-	if sp, ok := mode.Lookup(mode.DStar); !ok || !sp.Experimental {
-		t.Errorf("D-Star: %v %+v", ok, sp)
+	if _, ok := mode.Lookup(mode.DStar); !ok {
+		t.Error("no D-Star mode")
 	}
 }

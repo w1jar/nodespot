@@ -249,9 +249,11 @@ export function meterTarget(played: number[]): number {
   return Math.max(0, ...played.slice(-2));
 }
 
-/** The next level of a meter: it rises at once and falls slowly. */
-export function meterStep(cur: number, frame: number, fall = 0.88): number {
-  return frame > cur ? frame : cur * fall;
+/** How fast the Listen meter glides towards a louder and a quieter level (time constants, ms). Slower than the syllables of speech, so it does not flicker. */
+export const METER_UP_MS = 100, METER_DOWN_MS = 400;
+/** The next level of the Listen meter: it glides towards the target, by the time elapsed. */
+export function meterStep(cur: number, target: number, dtMs: number): number {
+  return cur + (target - cur) * (1 - Math.exp(-dtMs / (target > cur ? METER_UP_MS : METER_DOWN_MS)));
 }
 
 /** The wait before attempt n (1: the first retry), ms. Someone is waiting for the sound: soon at first, and never long. */
