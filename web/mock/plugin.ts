@@ -48,7 +48,7 @@ const MODES: ModeDef[] = [
       { key: 'playback_delay_ms', label: 'Playback delay (ms)', kind: 'number', advanced: true, default: '1000' }] },
   { name: 'm17', title: 'M17', targetLabel: 'Reflector and module', targetHelp: 'A reflector and module, for example M17-XXX C.', needsHost: true, targets: ['M17-XXX C'],
     fields: [cs(), { key: 'module', label: 'Module', kind: 'select', options: ['A', 'B', 'C', 'D'], default: 'C' }] },
-  { name: 'dstar', title: 'D-Star', targetLabel: 'Reflector', targetHelp: 'A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.', needsHost: true, experimental: true, targets: ['XRF757 A'],
+  { name: 'dstar', title: 'D-Star', targetLabel: 'Reflector', targetHelp: 'A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.', needsHost: true, targets: ['XRF757 A'],
     fields: [cs(), { key: 'node_module', label: 'Node module', kind: 'select', options: ['A', 'B', 'C', 'D'], default: 'B', advanced: true }] },
 ];
 const ambeNeeded = (d: ModeDef) => AMBE_MODES.includes(d.name) || (d.name === 'echotest' && (values.echotest?.codec ?? 'plain').toLowerCase() === 'ambe');

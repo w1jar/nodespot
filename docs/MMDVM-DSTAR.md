@@ -4,8 +4,8 @@ Status: **the D-Star hat mode is off in 1.9.** It is not offered in the web
 app, the node refuses it on save, and a node saved with it runs the hat as DMR
 and logs a warning. The code stays in place for a later version, and the
 sections below describe it as built. The **D-Star mode** itself can be used
-and is marked Experimental: received calls are heard in the browser and on an
-analog radio, not on a hat, and talking is from the browser only. No
+(no longer experimental since 1.9.4): received calls are heard in the browser and
+on an analog radio, not on a hat, and talking is from the browser only. No
 AMBE-3000 chip is needed: **nodespot** codes D-Star in software, or a chip
 does.
 

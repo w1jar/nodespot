@@ -366,7 +366,7 @@ var defs = []def{
 		// and talked on from the browser (PTT), coded by an AMBE-3000 chip or the
 		// software vocoder.
 		// Frames of a radio on a D-Star hat pass through as they are.
-		experimental: true, name: mode.DStar, title: "D-Star", ctlMode: ctl.ModeDStar, target: targetDStar, needsHost: true,
+		name: mode.DStar, title: "D-Star", ctlMode: ctl.ModeDStar, target: targetDStar, needsHost: true,
 		label: "Reflector", help: `A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.`,
 		fields: []mode.Field{
 			callsignField(true),

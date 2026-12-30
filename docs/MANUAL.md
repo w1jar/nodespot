@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.9.3
+For nodespot 1.9.4
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -938,7 +938,7 @@ The row lists only the modes you added, so it holds what you use. On a new node 
 
 ![A new node: the mode row is empty](images/manual/modes-empty.png)
 
-Press **+ Add mode**. The list holds the modes that are not in the row yet (a mode that still needs its settings says **Set up**, and D-Star is marked **Experimental**) and, at the end, **DMR+ connection**, **FreeSTAR connection** and **IPSC3 connection**, each for another DMR+ login (see **DMR+ connections** above). Pick one: it joins the row and its settings popup opens right away (a connection asks for its preset and name first).
+Press **+ Add mode**. The list holds the modes that are not in the row yet (a mode that still needs its settings says **Set up**) and, at the end, **DMR+ connection**, **FreeSTAR connection** and **IPSC3 connection**, each for another DMR+ login (see **DMR+ connections** above). Pick one: it joins the row and its settings popup opens right away (a connection asks for its preset and name first).
 
 ![Add mode](images/manual/modes-add.png)
 
@@ -1223,7 +1223,7 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 
 ### D-Star
 
-D-Star is experimental. It links your node to a D-Star reflector: **REF** (DPlus), **XRF** and **XLX** (DExtra) and **DCS**. You hear the reflector's calls and talk from the browser with nothing to install.
+D-Star links your node to a D-Star reflector: **REF** (DPlus), **XRF** and **XLX** (DExtra) and **DCS**. You hear the reflector's calls and talk from the browser with nothing to install.
 
 1. Add **D-Star** to the mode row (**Edit modes**, **+ Add mode**); its settings open. Check **Callsign** and press **Save**.
 2. Press **Connect** on the tile. Type a reflector, such as `REF001` or `XRF757`, or part of a name or country, and pick it from the list. Choose the module next to the box and press **Connect**. You can also type both at once, such as `REF001 C`.
