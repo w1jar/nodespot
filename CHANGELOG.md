@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.14] - 2026-12-30
+
+### Fixed
+
+- Beacon: the set-up steps match qso1.net (**No install (openSPOT)**, then copy the server address, port and password), and the Hotspot key field is now called Password
+
 ## [1.8.13] - 2026-12-29
 
 ### Fixed
