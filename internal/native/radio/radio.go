@@ -94,6 +94,23 @@ type Radio interface {
 	Close() error
 }
 
+// WideFrame is 20 ms of audio at 8 kHz and, the same, at 48 kHz.
+type WideFrame struct {
+	Frame
+	Wide audio.Wide
+}
+
+// WideRadio is implemented by a [Radio] whose sound chip can also hand over
+// and take audio at the 48 kHz it runs at.
+type WideRadio interface {
+	// SetWide makes the received audio come from CaptureWide instead of
+	// Capture.
+	SetWide(on bool)
+	CaptureWide() <-chan WideFrame
+	// PlayWide is Play at 48 kHz; the two keep their order.
+	PlayWide(WideFrame)
+}
+
 // Config tells Open what to use. The zero value detects everything: a SHARI
 // is used with the SHARI preset, and without one the node has no radio.
 type Config struct {

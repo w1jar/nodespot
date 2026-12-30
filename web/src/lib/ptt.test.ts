@@ -29,6 +29,25 @@ test('the downsampler gives the same output for any split of the input', () => {
   for (let i = 0; i < whole.length; i++) assert.ok(Math.abs(joined[i] - whole[i]) < 1e-6);
 });
 
+test('at 48 kHz the microphone keeps its bandwidth', () => {
+  const ref = 0.5 / Math.SQRT2;
+  const same = sine(9000, 48000, 0.1);
+  assert.deepEqual(new Downsampler(48000, 48000).process(same), same);
+  for (const [rate, hz] of [[44100, 9000], [44100, 15000], [16000, 5000]]) {
+    const out = new Downsampler(rate, 48000).process(sine(hz, rate, 1));
+    assert.ok(Math.abs(out.length - 48000) <= 60, `${rate}: ${out.length}`);
+    assert.ok(Math.abs(rms(out) / ref - 1) < 0.03, `${rate}, ${hz} Hz: ${rms(out) / ref}`);
+  }
+});
+
+test('the framer makes 1922 byte messages of 960 samples at 48 kHz', () => {
+  const f = new Framer(1, 48000);
+  assert.equal(f.push(new Float32Array(959)).length, 0);
+  const [m] = f.push(Float32Array.of(0.5));
+  assert.deepEqual([m.length, m[0], m[1]], [1922, 8, 1]);
+  assert.equal(new DataView(m.buffer).getInt16(2 + 2 * 959, true), 16384);
+});
+
 test('the framer makes 322 byte messages of 160 samples', () => {
   const f = new Framer(2);
   assert.equal(f.push(new Float32Array(100)).length, 0);
@@ -58,6 +77,7 @@ test('state messages parse, and anything else is ignored', () => {
   assert.deepEqual(parseState('{"ptt":"tx","slot":1,"talker":"N0CALL","left":172}'), { ptt: 'tx', slot: 1, talker: 'N0CALL', left: 172 });
   assert.deepEqual(parseState('{"ptt":"denied","slot":2,"why":"vocoder"}'), { ptt: 'denied', slot: 2, why: 'vocoder' });
   assert.deepEqual(parseState('{"ptt":"denied","slot":2,"why":"pinned"}'), { ptt: 'denied', slot: 2, why: 'pinned' });
+  assert.deepEqual(parseState('{"ptt":"tx","slot":0,"left":172,"rate":48000}'), { ptt: 'tx', slot: 0, left: 172, rate: 48000 });
   assert.equal(parseState('nope'), null);
   assert.equal(parseState('{"ptt":"weird"}'), null);
   assert.equal(parseState(new ArrayBuffer(4)), null);

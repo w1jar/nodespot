@@ -443,7 +443,7 @@ Code references point into the **nodespot** repository; size estimates are rough
 
 ### Push-to-talk from the browser (webtx)
 
-The web app can transmit to the network of a tile's mode (docs/API.md "Push-to-talk from the browser"; the server's switch `ptt.web` is off by default). The web server relays the browser's messages to the node's audio socket (`audio.sock`), which now carries both ways: type `0x01` RX (node to server), `0x02` TX (20 ms of 8 kHz PCM), `0x03` KEY and `0x04` UNKEY (server to node, no payload) and `0x05` STATE (node to server, the JSON state), each with a slot byte and a uint16 little-endian length. Each audio connection is one possible talker (`node.WebOwner`); the node's side is `internal/native/node/webtx.go`.
+The web app can transmit to the network of a tile's mode (docs/API.md "Push-to-talk from the browser"; the server's switch `ptt.web` is off by default). The web server relays the browser's messages to the node's audio socket (`audio.sock`), which now carries both ways: type `0x01` RX (node to server), `0x02` TX (20 ms of 8 kHz PCM), `0x03` KEY and `0x04` UNKEY (server to node, no payload) and `0x05` STATE (node to server, the JSON state), and for 48 kHz audio ([OPUS.md](OPUS.md)) `0x06` to `0x08`, each with a slot byte and a uint16 little-endian length. Each audio connection is one possible talker (`node.WebOwner`); the node's side is `internal/native/node/webtx.go`.
 
 - **Network only.** The audio goes to the mode's `Send` (on a DMR network, `dv.Mode.SendSlot`, which uses the tile's slot talkgroup and never cuts into an RF call). It never reaches the radio's audio, PTT, Listen or the station ID timer. The talker is the station callsign with `Via: "web"`.
 - **Leveling.** Each transmission has its own AGC (`audio.AGC`, fresh at the key). While the radio to network AGC is on (`advanced.radioAgc`), every audio frame goes through it before it reaches the mode, to the target of the mode's path and codec (`agcFor`), the same as the radio's audio before the network. With the AGC off the frames pass as they are (the browser's own mic gain and auto-gain still apply). Silence frames inserted while the queue refills are not leveled.
@@ -483,6 +483,7 @@ The tabs edit `station.advanced`, `station.id` and the `station.radio` module va
 | Software pre-emphasis (transmit) and de-emphasis (receive) | `advanced.flatAudio` | on/off; unset is automatic | on for an SA818 whose own emphasis is off, otherwise off. With a K4H818 the setting is not used: on only while the module's own emphasis is off |
 | Brighter Listen audio on an MMDVM hat or with no radio (pre-emphasis of the browser audio only) | `advanced.listenEmphasis` | on/off | on (ignored on an analog radio) |
 | PL filter (receive) | `advanced.plFilter` | on/off; unset is automatic | on, off for an SA818. With a K4H818 the setting is not used: always on |
+| No radio behind this USB sound device (`uri` preset without an SA818): 48 kHz audio, PTT line never keyed, the two filters off ([OPUS.md](OPUS.md)) | `advanced.wideAudio` | on/off | off |
 | SA818 filters | `radio.sa818Filter.{emphasis,highPass,lowPass}` | on/off each | emphasis off, high-pass and low-pass on |
 | SA818 volume | `radio.sa818Volume` | 1 to 8 | 8 |
 | SA818 tail tone | `radio.sa818Tail` | open, closed or leave as is | leave as is (nothing sent) |

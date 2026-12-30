@@ -550,7 +550,7 @@ function modeStatus(name: string) {
     ...(on && talker ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), ...(target ? { target } : {}), ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}),
     ...(on && linkDownMock && name === 'dmr' && target ? { linkDown: [{ slot: 0, tg: Number(target) }] } : {}),
     ...(on && linkUpMock && name === 'dmr' && target ? { linkUp: [{ slot: 2, tg: Number(target), until: iso(now() + 72e3), seconds: 88 }] } : {}),
-    ...(on && name === 'allstar' && target ? { link: { rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
+    ...(on && name === 'allstar' && target ? { link: { codec: 'opus', rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
     ...(name === 'allstar' || name === 'echolink' ? { registration: { registered: isConfigured(d), ready: isConfigured(d), dnsOk: true, publicIp: '203.0.113.7', lastSuccess: iso(now() - 600e3) } } : {}),
   };
 }

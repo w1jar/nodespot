@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/radio/alsa"
 	"github.com/w1jar/nodespot/internal/native/radio/cm108"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
@@ -415,4 +416,69 @@ func TestCoreBoost(t *testing.T) {
 	if l := r2.Levels(); !l.BoostAvailable || !l.Boost || !l.BoostAGC {
 		t.Fatalf("levels %+v", l)
 	}
+}
+
+// wideSource and wideSink are a sound chip that also runs at 48 kHz.
+type wideSource struct {
+	*fakeSource
+	wide chan audio.Wide
+}
+
+func (s *wideSource) ReadWide() (audio.Wide, error) {
+	select {
+	case w := <-s.wide:
+		return w, nil
+	case <-s.closed:
+		return audio.Wide{}, alsa.ErrClosed
+	}
+}
+
+type wideSink struct {
+	*fakeSink
+	wmu  sync.Mutex
+	wide []audio.Wide
+}
+
+func (s *wideSink) WriteWide(w audio.Wide) error {
+	s.wmu.Lock()
+	s.wide = append(s.wide, w)
+	s.wmu.Unlock()
+	return nil
+}
+func (s *wideSink) n() int { s.wmu.Lock(); defer s.wmu.Unlock(); return len(s.wide) }
+
+func TestCoreWide(t *testing.T) {
+	src, sink := &wideSource{newFakeSource(), make(chan audio.Wide, 10)}, &wideSink{fakeSink: &fakeSink{}}
+	r := New(Parts{Capture: src, Playback: sink, PTT: &fakeKeyer{changes: make(chan bool, 4)}, Mixer: &fakeMixer{}}).(WideRadio)
+	defer r.(Radio).Close()
+	var w audio.Wide
+	for i := range w {
+		w[i] = 1000
+	}
+	// Off: the capture is at 8 kHz, and Play goes out at 8 kHz.
+	src.ch <- frameOf(7)
+	if f := <-r.(Radio).Capture(); f != frameOf(7) {
+		t.Fatalf("8 kHz capture: %v", f[:3])
+	}
+	r.(Radio).Play(frameOf(8))
+	waitFor(t, "the 8 kHz frame", func() bool { f, _ := sink.got(); return len(f) == 1 })
+	if sink.n() != 0 {
+		t.Fatal("Play wrote at 48 kHz")
+	}
+
+	r.SetWide(true)
+	src.ch <- frameOf(9) // ends the read in progress
+	<-r.(Radio).Capture()
+	for i := 0; i < 5; i++ {
+		src.wide <- w
+	}
+	var got WideFrame
+	for i := 0; i < 5; i++ {
+		got = <-r.CaptureWide()
+	}
+	if got.Wide != w || got.Frame[80] < 990 || got.Frame[80] > 1010 {
+		t.Fatalf("48 kHz capture: %d, at 8 kHz %d", got.Wide[0], got.Frame[80])
+	}
+	r.PlayWide(got)
+	waitFor(t, "the 48 kHz frame", func() bool { return sink.n() == 1 })
 }

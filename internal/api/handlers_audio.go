@@ -78,6 +78,12 @@ func (s *Server) handleAudioListen(w http.ResponseWriter, r *http.Request, u sto
 		return
 	}
 	defer stream.Close()
+	if r.URL.Query().Get("rate") == "48000" { // the page plays 48 kHz too
+		if err := stream.Send(node.AudioWide, 0, nil); err != nil {
+			writeErr(w, http.StatusServiceUnavailable, "node_unavailable", "the node is not running")
+			return
+		}
+	}
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true, CompressionMode: websocket.CompressionDisabled})
 	if err != nil {
 		return
@@ -96,11 +102,12 @@ func (s *Server) handleAudioListen(w http.ResponseWriter, r *http.Request, u sto
 }
 
 // webReadLimit bounds a message from the browser.
-const webReadLimit = 512
+const webReadLimit = 2 + node.AudioWideLen
 
 // readPTT copies the browser's push-to-talk to the node until the socket
 // closes, while the push-to-talk switch is on (forwardPTT): KEY and UNKEY are
-// 2 bytes (type, slot), TX is 2 + 320 bytes of little-endian int16 PCM.
+// 2 bytes (type, slot), TX is 2 + 320 bytes of little-endian int16 PCM (at
+// 48 kHz 2 + 1920).
 // Anything else is dropped.
 func (s *Server) readPTT(ctx context.Context, c *pttConn) {
 	for {
@@ -113,7 +120,8 @@ func (s *Server) readPTT(ctx context.Context, c *pttConn) {
 		}
 		switch {
 		case (msg[0] == node.AudioKey || msg[0] == node.AudioUnkey) && len(msg) == 2,
-			msg[0] == node.AudioTX && len(msg) == 2+node.AudioFrameLen:
+			msg[0] == node.AudioTX && len(msg) == 2+node.AudioFrameLen,
+			msg[0] == node.AudioTXWide && len(msg) == 2+node.AudioWideLen:
 			if !s.forwardPTT(ctx, c, msg[0], msg[1], msg[2:]) {
 				return
 			}
@@ -122,11 +130,10 @@ func (s *Server) readPTT(ctx context.Context, c *pttConn) {
 }
 
 // relayAudio sends each frame as one binary message: the type byte, the slot
-// byte, then 320 bytes of little-endian int16 PCM; and each transmission state
+// byte, then 320 bytes (1920 at 48 kHz) of little-endian int16 PCM; and each transmission state
 // as a text message (its JSON).
 func relayAudio(ctx context.Context, ws *websocket.Conn, stream *node.AudioStream) {
-	msg := make([]byte, 2, 2+node.AudioFrameLen)
-	msg[0] = node.AudioRX
+	msg := make([]byte, 2, 2+node.AudioWideLen)
 	for {
 		typ, slot, p, err := stream.Next()
 		if err != nil {
@@ -139,7 +146,7 @@ func relayAudio(ctx context.Context, ws *websocket.Conn, stream *node.AudioStrea
 		if typ == node.AudioState {
 			kind, out = websocket.MessageText, p
 		} else {
-			msg[1] = slot
+			msg[0], msg[1] = typ, slot
 			msg = append(msg[:2], p...)
 			out = msg
 		}

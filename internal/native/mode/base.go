@@ -92,21 +92,7 @@ func (b *Base) Deliver(f audio.Frame) {
 	if b.muted.Load() {
 		return // in the background: nobody plays it
 	}
-	select {
-	case b.recv <- f:
-		return
-	default:
-	}
-	select {
-	case <-b.recv:
-		b.overflow.Add(1)
-	default:
-	}
-	select {
-	case b.recv <- f:
-	default:
-		b.overflow.Add(1)
-	}
+	pushOldest(b.recv, f, &b.overflow)
 }
 
 // Overflow is how many frames Deliver has dropped because the queue for

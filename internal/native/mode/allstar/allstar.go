@@ -29,6 +29,13 @@ type Link interface {
 	Hangup() error
 }
 
+// wideLink is the part of *iax2.Call for 48 kHz audio (Opus).
+type wideLink interface {
+	Wide() bool
+	RecvWide() <-chan audio.Wide
+	SendWide(w audio.Wide)
+}
+
 // Registrar is the part of *register.Registrar the mode uses.
 type Registrar interface {
 	Start(ctx context.Context) error
@@ -70,6 +77,7 @@ type Options struct {
 // Mode is the AllStar mode.
 type Mode struct {
 	mode.Base
+	mode.WideRecv
 
 	env      mode.Env
 	node     string
@@ -88,6 +96,7 @@ type Mode struct {
 	inbound  bool        // accept incoming links
 	apps     bool        // and phone apps and the Web Transceiver
 	policy   iax2.Policy // who may link in
+	opus     bool        // offer and accept Opus
 	opt      Options
 
 	// opMu orders Start, Stop, Connect, Disconnect and accepting an
@@ -111,11 +120,13 @@ type Mode struct {
 var _ mode.Mode = (*Mode)(nil)
 var _ mode.Background = (*Mode)(nil)
 var _ mode.Muter = (*Mode)(nil)
+var _ mode.WideMode = (*Mode)(nil)
 
 // New builds the mode from its settings.
 func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	m := &Mode{env: env, opt: opt, runKick: make(chan struct{}, 1)}
 	m.Init(mode.AllStar, "AllStar", env.Clock())
+	m.InitWide()
 	var err error
 	m.node = s.Get(KeyNode, "")
 	m.password = s.Get(KeyPassword, "")
@@ -156,6 +167,9 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 		return nil, err
 	}
 	if m.apps, err = s.Bool(KeyInboundApps, false); err != nil {
+		return nil, err
+	}
+	if m.opus, err = s.Bool(KeyOpus, true); err != nil {
 		return nil, err
 	}
 	m.policy = policy(s)
@@ -446,6 +460,7 @@ func (m *Mode) listen() {
 	cfg.OnCall = m.acceptIncoming
 	cfg.OnRefuse = m.refused
 	cfg.Call.Callsign = m.callsign
+	cfg.Call.Opus = m.opus
 	if cfg.Logger == nil {
 		cfg.Logger = m.env.Logger()
 	}
@@ -639,6 +654,30 @@ func (m *Mode) Stop() error {
 // to the link's keyer goroutine. Frames queued before the key takes effect
 // are kept by the call and sent once it is keyed.
 func (m *Mode) Send(f audio.Frame) {
+	if l := m.keyForSend(); l != nil {
+		l.Send(f)
+	}
+}
+
+// SendWide is Send at 48 kHz.
+func (m *Mode) SendWide(w audio.Wide) {
+	switch l := m.keyForSend().(type) {
+	case nil:
+	case wideLink:
+		l.SendWide(w)
+	}
+}
+
+// WideTx reports whether the link sends Opus.
+func (m *Mode) WideTx() bool {
+	m.mu.Lock()
+	l, ok := m.link.(wideLink)
+	m.mu.Unlock()
+	return ok && l.Wide()
+}
+
+// keyForSend is the link a frame goes to (nil: none), keyed if it is not.
+func (m *Mode) keyForSend() Link {
 	m.mu.Lock()
 	l := m.link
 	keyNow := l != nil && !m.keyed
@@ -648,13 +687,10 @@ func (m *Mode) Send(f audio.Frame) {
 		wantKey(m.keyc, true)
 	}
 	m.mu.Unlock()
-	if l == nil {
-		return
-	}
 	if keyNow && sp != nil {
 		sp.Keyed(true)
 	}
-	l.Send(f)
+	return l
 }
 
 // TxLinked reports whether audio sent now goes anywhere: a node is linked,
@@ -857,8 +893,9 @@ func causeOf(err error) string {
 }
 
 // linkStats converts call counters for the status.
-func linkStats(st iax2.Stats) *mode.LinkStats {
+func linkStats(st iax2.Stats, codec string) *mode.LinkStats {
 	return &mode.LinkStats{
+		Codec:       codec,
 		RxVoiceFull: st.RxVoiceFull, RxVoiceMini: st.RxVoiceMini, TxVoice: st.TxVoice,
 		VNAKSent: st.VNAKSent, VNAKRecv: st.VNAKRecv, Retransmits: st.Retransmits,
 		ParseErrors: st.ParseErrors, Dropped: st.Dropped, Gaps: st.Gaps,
@@ -885,7 +922,7 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 		return err
 	}
 	cfg := iax2.Config{LocalNode: m.node, RemoteNode: t.ID, Addr: addr,
-		Secret: m.password, Callsign: m.callsign, Logger: m.env.Logger()}
+		Secret: m.password, Callsign: m.callsign, Logger: m.env.Logger(), Opus: m.opus}
 	// The listener owns the local port while incoming links are on, so
 	// outgoing calls then leave from a free port (app_rpt checks only the
 	// IP).
@@ -893,10 +930,22 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 		cfg.ListenAddr = netip.AddrPortFrom(netip.IPv4Unspecified(), uint16(m.iaxPort))
 	}
 	l, err := m.opt.Dial(ctx, cfg)
+	if cfg.Opus && codecRefused(err) {
+		// An Asterisk set to take only the format asked for (codecpriority
+		// reqonly) has no Opus and does not look at our ulaw.
+		cfg.Opus = false
+		l, err = m.opt.Dial(ctx, cfg)
+	}
 	if err != nil {
 		return err
 	}
 	return m.pump(ctx, t, l)
+}
+
+// codecRefused reports whether the far node refused the call for its codec
+// (Asterisk: "Unable to negotiate codec").
+func codecRefused(err error) bool {
+	return errors.Is(err, iax2.ErrRejected) && strings.Contains(strings.ToLower(err.Error()), "codec")
 }
 
 // pump runs one call, outgoing or incoming, until it ends or ctx ends.
@@ -940,6 +989,15 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		m.TalkEnd()
 	}()
 	recv, events := l.Recv(), l.Events()
+	var recvWide <-chan audio.Wide
+	codec := "ulaw"
+	if w, ok := l.(wideLink); ok {
+		recvWide = w.RecvWide()
+		if w.Wide() {
+			codec = "opus"
+		}
+	}
+	m.env.Logger().Info("allstar: codec", "to", t.ID, "codec", codec)
 	var statTick <-chan time.Time
 	sl, hasStats := l.(statsLink)
 	if hasStats {
@@ -947,13 +1005,13 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		defer tk.Stop()
 		statTick = tk.C
 		defer func() {
-			m.SetLinkStats(linkStats(sl.Stats()))
+			m.SetLinkStats(linkStats(sl.Stats(), codec))
 		}()
 	}
 	for {
 		select {
 		case <-statTick:
-			m.SetLinkStats(linkStats(sl.Stats()))
+			m.SetLinkStats(linkStats(sl.Stats(), codec))
 		case <-ctx.Done():
 			_ = l.Hangup()
 			return nil
@@ -963,6 +1021,12 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 				continue
 			}
 			m.Deliver(f)
+		case w, ok := <-recvWide:
+			if !ok {
+				recvWide = nil
+				continue
+			}
+			m.DeliverWide(&m.Base, w)
 		case ev, ok := <-events:
 			if !ok {
 				events = nil

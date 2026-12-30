@@ -1,15 +1,14 @@
-package alsa
+package audio
 
 import "math"
 
-// The radio sound chip runs at 48000 Hz and the node at 8000 Hz, a factor of
-// six. Both directions use one linear-phase low-pass FIR (Kaiser window,
+// Wide audio (Opus links, the radio sound chip) runs at 48000 Hz and the rest
+// of the node at 8000 Hz, a factor of six. Both directions use one linear-phase low-pass FIR (Kaiser window,
 // about 70 dB stopband, passband flat to 3.4 kHz) applied as a polyphase
 // structure.
 const (
-	hwRate      = 48000
-	resFactor   = hwRate / SampleRate // 6
-	resPhaseLen = 33                  // taps per polyphase branch
+	resFactor   = WideRate / SampleRate // 6
+	resPhaseLen = 33                    // taps per polyphase branch
 	resTaps     = resFactor*resPhaseLen - 5
 	resCutoff   = 3900.0
 	resBeta     = 7.0
@@ -23,7 +22,7 @@ func designFilter() []float64 {
 	n := resFactor * resPhaseLen
 	h := make([]float64, n)
 	m := float64(resTaps-1) / 2
-	fc := resCutoff / hwRate // cycles per sample
+	fc := resCutoff / WideRate // cycles per sample
 	var sum float64
 	for i := 0; i < resTaps; i++ {
 		x := float64(i) - m
@@ -128,3 +127,23 @@ func (u *Up) Process(in []int16, out []int16) []int16 {
 	copy(u.hist[:], buf[len(buf)-hl:])
 	return out
 }
+
+// Frame converts one 20 ms frame.
+func (d *Down) Frame(w *Wide) Frame {
+	var f Frame
+	d.Process(w[:], f[:0])
+	return f
+}
+
+// Reset forgets the audio before the next chunk: a new stream starts.
+func (d *Down) Reset() { clear(d.hist); d.next = 0 }
+
+// Frame converts one 20 ms frame.
+func (u *Up) Frame(f *Frame) Wide {
+	var w Wide
+	u.Process(f[:], w[:0])
+	return w
+}
+
+// Reset forgets the audio before the next chunk: a new stream starts.
+func (u *Up) Reset() { clear(u.hist[:]) }

@@ -107,6 +107,49 @@ func TestAudioListenRelay(t *testing.T) {
 	}
 }
 
+// With ?rate=48000 a call that came at 48 kHz is relayed so, the rest as ever.
+func TestAudioListenRelayWide(t *testing.T) {
+	e := newEnv(t, opts{})
+	c, _, err := e.dialAudio("admin", "?ticket="+e.audioTicket("admin")+"&rate=48000", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	hub := e.node.Engine.Listen()
+	deadline := time.Now().Add(5 * time.Second)
+	for !hub.Active() && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	read := func() []byte {
+		typ, b, err := c.Read(ctx)
+		if err != nil || typ != websocket.MessageBinary {
+			t.Fatalf("read: %v %v", err, typ)
+		}
+		return b
+	}
+	var f audio.Frame
+	var w audio.Wide
+	w[0], w[959] = 1234, -5
+	// The node reads the request for 48 kHz on its own time.
+	var b []byte
+	for i := 0; i < 100; i++ {
+		hub.PublishWide(0, &f, &w, false)
+		if b = read(); b[0] == node.AudioRXWide {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if len(b) != 1922 || b[0] != 7 || b[1] != 0 || int16(uint16(b[2])|uint16(b[3])<<8) != 1234 || int16(uint16(b[1920])|uint16(b[1921])<<8) != -5 {
+		t.Fatalf("48 kHz frame: % x, %d bytes", b[:4], len(b))
+	}
+	hub.Publish(1, &f)
+	if b = read(); len(b) != 322 || b[0] != 1 || b[1] != 1 {
+		t.Fatalf("8 kHz frame: % x, %d bytes", b[:4], len(b))
+	}
+}
+
 // pttDial opens a Listen socket as the admin.
 func (e *env) pttDial() *websocket.Conn {
 	e.t.Helper()
@@ -281,7 +324,7 @@ func TestPTTOversizeCloses(t *testing.T) {
 	e.webTalker(true)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_ = c.Write(ctx, websocket.MessageBinary, make([]byte, 600))
+	_ = c.Write(ctx, websocket.MessageBinary, make([]byte, 2+node.AudioWideLen+1))
 	for {
 		if _, _, err := c.Read(ctx); err != nil {
 			if websocket.CloseStatus(err) != websocket.StatusMessageTooBig {

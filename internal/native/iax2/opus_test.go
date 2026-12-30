@@ -1,0 +1,313 @@
+package iax2
+
+import (
+	"context"
+	"math"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
+)
+
+// wideTone is frame i of a tone at 48 kHz.
+func wideTone(hz float64, i int) audio.Wide {
+	var w audio.Wide
+	for k := range w {
+		w[k] = int16(8000 * math.Sin(2*math.Pi*hz*float64(i*len(w)+k)/audio.WideRate))
+	}
+	return w
+}
+
+// level is the amplitude of the component at hz in x.
+func level(x []int16, hz, rate float64) float64 {
+	var re, im float64
+	for i, v := range x {
+		a := 2 * math.Pi * hz * float64(i) / rate
+		re += float64(v) * math.Cos(a)
+		im += float64(v) * math.Sin(a)
+	}
+	return 2 * math.Hypot(re, im) / float64(len(x))
+}
+
+func offer(t *testing.T, data []byte) (format, capability uint64, format32, cap32 uint32) {
+	t.Helper()
+	ies, err := ParseIEs(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := func(ie uint8) uint64 {
+		b, ok := ies.Get(ie)
+		if !ok || len(b) != 9 {
+			t.Fatalf("no 64-bit element %d", ie)
+		}
+		var v uint64
+		for _, c := range b[1:] {
+			v = v<<8 | uint64(c)
+		}
+		return v
+	}
+	format32, _ = ies.U32(IEFormat)
+	cap32, _ = ies.U32(IECapability)
+	return get(IEFormat2), get(IECapability2), format32, cap32
+}
+
+func TestNewOffersOpusFirst(t *testing.T) {
+	for _, tc := range []struct {
+		opus              bool
+		format, supported uint64
+	}{
+		{false, 4, 4},
+		{true, 1 << 34, 1<<34 | 4},
+	} {
+		p := newFakePeer(t)
+		ch := startDial(t, p, newFakeClock(), func(c *Config) { c.Opus = tc.opus })
+		n := p.expect(TypeIAX, CmdNew)
+		f, c, f32, c32 := offer(t, n.Data)
+		if f != tc.format || c != tc.supported || f32 != 4 || c32 != 4 {
+			t.Errorf("opus %v: format %#x capability %#x, 32-bit %#x %#x", tc.opus, f, c, f32, c32)
+		}
+		// A peer that takes ulaw gets ulaw, as before.
+		p.acceptNew(n)
+		call := answer(t, p, ch)
+		if call.Wide() {
+			t.Error("a ulaw call says it is wide")
+		}
+	}
+}
+
+func TestSubclassOpus(t *testing.T) {
+	b, err := (&FullFrame{Type: TypeVoice, Subclass: SubclassOpus}).Append(nil)
+	if err != nil || b[11] != 0xa2 {
+		t.Fatalf("encoded as %#x, %v", b, err)
+	}
+	f, _, err := Decode(b)
+	if err != nil || f.Subclass != SubclassOpus {
+		t.Fatalf("decoded as %v, %v", f, err)
+	}
+}
+
+func opusCall(t *testing.T) (*Call, *fakePeer, *fakeClock) {
+	t.Helper()
+	p := newFakePeer(t)
+	clk := newFakeClock()
+	ch := startDial(t, p, clk, func(c *Config) { c.Opus = true })
+	p.acceptNew(p.expect(TypeIAX, CmdNew))
+	var ies IEs
+	ies.AddU32(IEFormat, 0)
+	ies.AddFormat2(IEFormat2, FormatOpus)
+	p.sendIEs(CmdAccept, ies)
+	p.send(TypeControl, CtlAnswer, nil)
+	p.setAuto(true)
+	r := waitDial(t, ch)
+	if r.err != nil {
+		t.Fatalf("dial: %v", r.err)
+	}
+	t.Cleanup(func() { go r.c.Hangup() })
+	p.expectText(TextNewKey1)
+	return r.c, p, clk
+}
+
+func TestOpusCallSends(t *testing.T) {
+	c, p, clk := opusCall(t)
+	if !c.Wide() {
+		t.Fatal("the call is not wide")
+	}
+	// 6 kHz: more than an 8 kHz link can carry.
+	for i := 0; i < 12; i++ {
+		c.SendWide(wideTone(6000, i))
+	}
+	if err := c.Key(true); err != nil {
+		t.Fatal(err)
+	}
+	full := p.expect(TypeVoice, SubclassOpus)
+	rx, err := newOpusRx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := opusSamples(full.Data); n != audio.WideSamples {
+		t.Fatalf("a packet of %d samples", n)
+	}
+	w, ok := rx.play(packet{wide: true, opus: full.Data})
+	for i := 0; i < 10; i++ {
+		clk.Advance(FrameDuration)
+		w, ok = rx.play(packet{wide: true, opus: p.expectMini().Data})
+		if !ok {
+			t.Fatalf("mini frame %d does not decode", i)
+		}
+	}
+	if l := level(w[:], 6000, audio.WideRate); l < 5000 || l > 11000 {
+		t.Errorf("6 kHz arrives at %.0f, sent at 8000", l)
+	}
+}
+
+func TestOpusCallReceives(t *testing.T) {
+	c, p, clk := opusCall(t)
+	tx, err := newOpusTx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(i int) {
+		w := wideTone(6000, i)
+		b, err := tx.encode(&w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			p.sendTS(TypeVoice, SubclassOpus, 1000, b)
+		} else {
+			p.mini(uint16(1000+20*i), b)
+		}
+	}
+	for i := 0; i < 5; i++ {
+		if i != 3 { // one packet lost: concealed
+			send(i)
+		}
+	}
+	p.sync()
+	var got []audio.Wide
+	for i := 0; i < 20 && len(got) < 5; i++ {
+		clk.Advance(FrameDuration)
+		p.sync()
+		for len(c.RecvWide()) > 0 {
+			got = append(got, <-c.RecvWide())
+		}
+	}
+	if len(got) != 5 {
+		t.Fatalf("%d frames, want 5", len(got))
+	}
+	for _, i := range []int{2, 3} {
+		if l := level(got[i][:], 6000, audio.WideRate); l < 2500 || l > 11000 {
+			t.Errorf("frame %d: 6 kHz at %.0f", i, l)
+		}
+	}
+	if len(c.Recv()) != 0 {
+		t.Error("the same audio also came at 8 kHz")
+	}
+	// The peer may send ulaw on this call too.
+	p.sendTS(TypeVoice, FormatULaw, 9000, ulawOf(1000, FrameSamples))
+	p.sync()
+	for i := 0; i < 20 && len(c.Recv()) == 0; i++ {
+		clk.Advance(FrameDuration)
+		p.sync()
+	}
+	if len(c.Recv()) != 1 {
+		t.Error("ulaw on an Opus call was not played")
+	}
+}
+
+func TestOpusNotOfferedIsDropped(t *testing.T) {
+	c, p, _ := simpleCall(t, nil)
+	p.sendTS(TypeVoice, SubclassOpus, 1000, []byte{0xf8, 1, 2, 3})
+	p.sync()
+	waitStats(t, c, func(s Stats) bool { return s.Dropped == 1 })
+}
+
+func TestOpusSamples(t *testing.T) {
+	for _, tc := range []struct {
+		b    []byte
+		want int
+	}{
+		{nil, 0},
+		{[]byte{31 << 3}, 960},            // CELT 20 ms
+		{[]byte{30 << 3}, 480},            // CELT 10 ms
+		{[]byte{31<<3 | 1, 0}, 1920},      // two frames
+		{[]byte{1 << 3}, 960},             // SILK 20 ms
+		{[]byte{3 << 3}, 2880},            // SILK 60 ms
+		{[]byte{15 << 3}, 960},            // hybrid 20 ms
+		{[]byte{31<<3 | 3}, 0},            // no frame count
+		{[]byte{31<<3 | 3, 3}, 2880},      // three frames
+		{[]byte{31<<3 | 3, 0}, 0},         // none
+		{[]byte{31<<3 | 3, 63}, 0},        // over 120 ms
+		{[]byte{3<<3 | 2, 1, 2, 3}, 5760}, // 120 ms
+	} {
+		if got := opusSamples(tc.b); got != tc.want {
+			t.Errorf("% x: %d samples, want %d", tc.b, got, tc.want)
+		}
+	}
+}
+
+func TestOpusRxBadPackets(t *testing.T) {
+	rx, err := newOpusRx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Garbage and losses, before and after a good packet, never panic and end
+	// in silence.
+	tx, _ := newOpusTx()
+	w := wideTone(1000, 0)
+	good, err := tx.encode(&w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []packet{
+		{wide: true}, {wide: true, part: 2}, {wide: true, opus: []byte{31<<3 | 3, 3, 9}},
+		{wide: true, opus: good}, {wide: true, part: 1}, {wide: true, opus: good[:3]}, {wide: true, opus: []byte{31 << 3}},
+	} {
+		rx.play(p)
+	}
+	for i := 0; i < opusMaxLoss; i++ {
+		rx.play(packet{wide: true})
+	}
+	if w, ok := rx.play(packet{wide: true}); ok || w != (audio.Wide{}) {
+		t.Error("still sound after a long gap")
+	}
+}
+
+// TestOpusLink links two of our own ends over the real server: Opus when both
+// sides have it, ulaw when one does not, and audio passes either way.
+func TestOpusLink(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		caller, server bool
+	}{
+		{"both", true, true}, {"caller only", true, false}, {"server only", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := startServer(t, func(c *ServerConfig) { c.Call.Opus = tc.server })
+			ctx, cancel := context.WithTimeout(context.Background(), waitLong)
+			defer cancel()
+			out, err := Dial(ctx, Config{LocalNode: "1999", RemoteNode: "2000", Addr: s.Addr(), Opus: tc.caller, DialTimeout: 5 * time.Second})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer out.Hangup()
+			in := s.nextCall(t)
+			defer in.Hangup()
+			want := tc.caller && tc.server
+			if out.Wide() != want || in.Wide() != want {
+				t.Fatalf("wide: caller %v, server %v, want %v", out.Wide(), in.Wide(), want)
+			}
+			for _, d := range []struct{ from, to *Call }{{out, in}, {in, out}} {
+				if err := d.from.Key(true); err != nil {
+					t.Fatal(err)
+				}
+				// Both kinds of frame may be sent on any call.
+				d.from.Send(Frame{})
+				for i := 0; i < 15; i++ {
+					d.from.SendWide(wideTone(1000, i))
+				}
+				best := 0.0
+				for end := time.After(waitLong); best < 4000; {
+					select {
+					case f := <-d.to.Recv():
+						if want {
+							t.Fatal("ulaw on an Opus link")
+						}
+						best = max(best, level(f[:], 1000, SampleRate))
+					case w := <-d.to.RecvWide():
+						if !want {
+							t.Fatal("Opus on a ulaw link")
+						}
+						best = max(best, level(w[:], 1000, audio.WideRate))
+					case <-end:
+						t.Fatalf("the tone never arrived (%.0f)", best)
+					}
+				}
+				if err := d.from.Key(false); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}

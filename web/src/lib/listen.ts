@@ -1,28 +1,33 @@
 // Pure helpers for Listen (hear the node's audio in this browser). The wire
 // format is in docs/API.md: the WebSocket carries binary messages of a type
 // byte (1), a slot byte (0, 1 or 2) and 160 little-endian int16 samples, 20 ms
-// of 8 kHz mono audio.
+// of 8 kHz mono audio; or type 7 and 960 samples, 20 ms at 48 kHz, for audio
+// that came that way (an AllStar call with Opus).
 
 export const RATE = 8000;
 export const FRAME = 160;
 export const TYPE_RX = 1;
+export const WIDE_RATE = 48000;
+export const WIDE_FRAME = 960;
+export const TYPE_RX_WIDE = 7;
 
 export interface Loc { protocol: string; host: string }
 
-/** The WebSocket URL for a one-time ticket. */
+/** The WebSocket URL for a one-time ticket. It says that this page plays 48 kHz audio too. */
 export function listenURL(loc: Loc, ticket: string): string {
-  return `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}/api/audio/listen?ticket=${encodeURIComponent(ticket)}`;
+  return `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}/api/audio/listen?ticket=${encodeURIComponent(ticket)}&rate=${WIDE_RATE}`;
 }
 
 export interface Frame { slot: number; pcm: Float32Array }
 
 /** One message as samples in -1..1, or null when it is not an audio frame. */
 export function parseFrame(buf: ArrayBuffer): Frame | null {
-  if (buf.byteLength !== 2 + FRAME * 2) return null;
-  const v = new DataView(buf);
-  if (v.getUint8(0) !== TYPE_RX) return null;
-  const pcm = new Float32Array(FRAME);
-  for (let i = 0; i < FRAME; i++) pcm[i] = v.getInt16(2 + 2 * i, true) / 32768;
+  if (buf.byteLength < 2) return null;
+  const v = new DataView(buf), type = v.getUint8(0);
+  const n = type === TYPE_RX ? FRAME : type === TYPE_RX_WIDE ? WIDE_FRAME : 0;
+  if (!n || buf.byteLength !== 2 + n * 2) return null;
+  const pcm = new Float32Array(n);
+  for (let i = 0; i < n; i++) pcm[i] = v.getInt16(2 + 2 * i, true) / 32768;
   return { slot: v.getUint8(1), pcm };
 }
 
@@ -34,12 +39,15 @@ export function wanted(frameSlot: number, want: number): boolean {
 // The resampler's low-pass: a windowed sinc (Kaiser) of TAPS input samples, tabled at PHASES positions between two samples.
 // It keeps speech up to about 3.4 kHz and removes the mirror images above 4 kHz, which make a digital voice warble and
 // sound harsh. It delays the audio by TAPS / 2 samples (3 ms).
+// From 48 kHz it keeps what the sound card's rate can carry, up to 20 kHz.
 const TAPS = 48, PHASES = 256, CUTOFF_HZ = 3800, KAISER = 7;
-let table: Float32Array | undefined;
-function lowPass(): Float32Array {
-  if (table) return table;
+const tables = new Map<number, Float32Array>();
+/** fc: the cut-off as a part of the input rate. */
+function lowPass(fc: number): Float32Array {
+  const have = tables.get(fc);
+  if (have) return have;
   const bessel = (x: number) => { let sum = 1, t = 1; for (let k = 1; k < 30; k++) { t *= (x / 2 / k) ** 2; sum += t; } return sum; };
-  const t = new Float32Array((PHASES + 1) * TAPS), fc = CUTOFF_HZ / RATE;
+  const t = new Float32Array((PHASES + 1) * TAPS);
   for (let p = 0; p <= PHASES; p++) {
     const row = new Float64Array(TAPS);
     let sum = 0;
@@ -50,27 +58,34 @@ function lowPass(): Float32Array {
     }
     for (let j = 0; j < TAPS; j++) t[p * TAPS + j] = row[j] / sum;
   }
-  return (table = t);
+  tables.set(fc, t);
+  return t;
 }
 
-/** Streaming resampler from 8 kHz to `rate`: it keeps the fractional position and the last input samples across chunks, so any split of the stream gives the same output (frames join without a step). At 8 kHz the audio passes as it is. */
+/** Streaming resampler from `from` (8 kHz) to `rate`: it keeps the fractional position and the last input samples across chunks, so any split of the stream gives the same output (frames join without a step). With both rates the same the audio passes as it is. */
 export class Resampler {
   // Positions are integers in units of 1/rate input sample, so no rounding drifts between chunks.
   private rate: number;
   private past = new Float32Array(TAPS - 1);
   private frac = 0; // the next output's position after the last input sample
-  constructor(rate: number) { this.rate = Math.round(rate); }
+  private from: number;
+  private fc: number;
+  constructor(rate: number, from = RATE) {
+    this.rate = Math.round(rate);
+    this.from = from;
+    this.fc = from === RATE ? CUTOFF_HZ / RATE : Math.min(20000, 0.45 * this.rate) / from;
+  }
   process(pcm: Float32Array): Float32Array {
-    const rate = this.rate;
-    if (rate === RATE || pcm.length === 0) return pcm.slice();
-    const h = lowPass();
+    const rate = this.rate, from = this.from;
+    if (rate === from || pcm.length === 0) return pcm.slice();
+    const h = lowPass(this.fc);
     const buf = new Float32Array(this.past.length + pcm.length);
     buf.set(this.past);
     buf.set(pcm, this.past.length);
     const end = pcm.length * rate;
-    const out = new Float32Array(Math.max(0, Math.ceil((end - this.frac) / RATE)));
+    const out = new Float32Array(Math.max(0, Math.ceil((end - this.frac) / from)));
     let x = this.frac;
-    for (let n = 0; n < out.length; n++, x += RATE) {
+    for (let n = 0; n < out.length; n++, x += from) {
       const i = Math.floor(x / rate), at = (x - i * rate) / rate * PHASES;
       const p = Math.floor(at), w = at - p, a = p * TAPS, newest = i + TAPS - 1;
       let v = 0;
@@ -115,10 +130,11 @@ export const TARGET_S = 0.25;
 export const MAX_S = 0.6;
 export const FADE_S = 0.005;
 
-/** The pull side of Listen: audio goes in at 8 kHz, and pull() fills the sound card's blocks at `rate`, of any size. It starts once TARGET_S is buffered, or with less when nothing more has come for TARGET_S (the last words of a call, or a call shorter than that: they must not wait and be joined to the next call). It fades in over FADE_S, and out over the last FADE_S of what is buffered, so it is silent when the buffer runs dry (an underrun). Past MAX_S (a trim) the audio is cut back to the target, and what was playing fades out under what follows. The output never steps. */
+/** The pull side of Listen: audio goes in at 8 kHz (or in frames of WIDE_FRAME samples at 48 kHz), and pull() fills the sound card's blocks at `rate`, of any size. It starts once TARGET_S is buffered, or with less when nothing more has come for TARGET_S (the last words of a call, or a call shorter than that: they must not wait and be joined to the next call). It fades in over FADE_S, and out over the last FADE_S of what is buffered, so it is silent when the buffer runs dry (an underrun). Past MAX_S (a trim) the audio is cut back to the target, and what was playing fades out under what follows. The output never steps. */
 export class Player {
   private ring: Ring;
   private rs: Resampler;
+  private wide = false; // rs is the one from 48 kHz
   private started = false;
   private gain = 0;
   private idle = 0; // the samples pulled since the last push
@@ -148,8 +164,14 @@ export class Player {
     return c;
   }
   /** Drop everything buffered and start over: what was playing fades out, and playback waits for the target again. */
-  flush(): void { this.cut(0); this.rs = new Resampler(this.rate); this.started = false; }
-  push(pcm: Float32Array): void { this.idle = 0; this.ring.write(this.rs.process(pcm)); }
+  flush(): void { this.cut(0); this.rs = this.resampler(); this.started = false; }
+  private resampler(): Resampler { return new Resampler(this.rate, this.wide ? WIDE_RATE : RATE); }
+  push(pcm: Float32Array): void {
+    const wide = pcm.length === WIDE_FRAME;
+    if (wide !== this.wide) { this.wide = wide; this.rs = this.resampler(); }
+    this.idle = 0;
+    this.ring.write(this.rs.process(pcm));
+  }
   /** Cuts the buffer down to its newest `keep` samples. What was about to play goes to the tail, which fades out on top of whatever comes next. */
   private cut(keep: number): void {
     const t = new Float32Array(this.fade), step = 1 / this.fade;

@@ -10,6 +10,8 @@ import (
 	"net/netip"
 	"sync"
 	"time"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
 )
 
 // Defaults for Config.
@@ -72,6 +74,9 @@ type Config struct {
 	RxLinger     time.Duration // voice gap that ends a far-end keyup
 	LinkListTime time.Duration // period of our "L" message
 	Jitter       JitterConfig
+
+	// Opus offers and accepts 48 kHz Opus, ahead of ulaw.
+	Opus bool
 
 	Clock Clock // default the real clock
 
@@ -152,10 +157,13 @@ type Call struct {
 	firstOSeq  uint8
 	caller     Caller
 	remoteName string
+	// acceptOpus: an incoming caller offered Opus and gets it.
+	acceptOpus bool
 
 	inbound  chan inbound
 	cmds     chan command
 	recv     chan Frame
+	recvWide chan audio.Wide
 	events   chan Event
 	answered chan struct{}
 	done     chan struct{}
@@ -164,7 +172,11 @@ type Call struct {
 	err     error
 
 	mu     sync.Mutex
-	txq    []Frame
+	wide   bool         // we send Opus: txw is used, else txq
+	txq    []Frame      // ulaw
+	txw    []audio.Wide // Opus
+	up     *audio.Up    // for Send on an Opus call
+	down   *audio.Down  // for SendWide on a ulaw call
 	links  []LinkEntry
 	rxKey  bool
 	stats  Stats
@@ -237,6 +249,9 @@ func Dial(ctx context.Context, cfg Config) (*Call, error) {
 		inbound:   make(chan inbound, 256),
 		cmds:      make(chan command, 16),
 		recv:      make(chan Frame, recvQueue),
+		recvWide:  make(chan audio.Wide, recvQueue),
+		up:        audio.NewUp(),
+		down:      audio.NewDown(),
 		events:    make(chan Event, eventQueue),
 		answered:  make(chan struct{}),
 		done:      make(chan struct{}),
@@ -310,13 +325,35 @@ func (c *Call) do(cmd command) error {
 
 // Send queues one frame for transmission. Frames are sent only while the
 // call is keyed (Key(true)); while keyed and the queue is empty, silence is
-// sent so the far node stays keyed, as app_rpt does.
+// sent so the far node stays keyed, as app_rpt does. An Opus call sends the
+// frame at 48 kHz.
 func (c *Call) Send(f Frame) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed {
-		return
+	switch {
+	case c.closed:
+	case c.wide:
+		c.queueWide(c.up.Frame(&f))
+	default:
+		c.queue(f)
 	}
+}
+
+// SendWide is Send for a 48 kHz frame. A ulaw call sends it at 8 kHz.
+func (c *Call) SendWide(w audio.Wide) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch {
+	case c.closed:
+	case c.wide:
+		c.queueWide(w)
+	default:
+		c.queue(c.down.Frame(&w))
+	}
+}
+
+// queue and queueWide add to the transmit queue. Called with mu.
+func (c *Call) queue(f Frame) {
 	if len(c.txq) >= TxQueueMax {
 		c.txq = c.txq[1:]
 		c.stats.TxDropped++
@@ -324,9 +361,28 @@ func (c *Call) Send(f Frame) {
 	c.txq = append(c.txq, f)
 }
 
-// Recv returns received voice, played out of the jitter buffer every 20 ms
-// while the far side sends. It is closed when the call ends.
+func (c *Call) queueWide(w audio.Wide) {
+	if len(c.txw) >= TxQueueMax {
+		c.txw = c.txw[1:]
+		c.stats.TxDropped++
+	}
+	c.txw = append(c.txw, w)
+}
+
+// Wide reports whether the call sends Opus, so SendWide keeps the full
+// bandwidth.
+func (c *Call) Wide() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.wide
+}
+
+// Recv returns voice received as ulaw, played out of the jitter buffer every
+// 20 ms while the far side sends. It is closed when the call ends.
 func (c *Call) Recv() <-chan Frame { return c.recv }
+
+// RecvWide is Recv for voice received as Opus.
+func (c *Call) RecvWide() <-chan audio.Wide { return c.recvWide }
 
 // Events returns far-end events. It is closed when the call ends. If the
 // reader falls behind the oldest events are dropped.

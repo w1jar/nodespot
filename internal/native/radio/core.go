@@ -33,6 +33,16 @@ type FrameSink interface {
 	Close() error
 }
 
+// WideSource and WideSink are implemented by streams that also carry the 48 kHz
+// audio as it is (the alsa ones do).
+type WideSource interface {
+	ReadWide() (audio.Wide, error)
+}
+
+type WideSink interface {
+	WriteWide(audio.Wide) error
+}
+
 // Keyer is the PTT output and COS input.
 type Keyer interface {
 	SetPTT(bool) error
@@ -85,9 +95,11 @@ const (
 type core struct {
 	p Parts
 
-	capCh chan Frame
-	cosCh chan bool
-	play  chan Frame
+	capCh  chan Frame
+	capWCh chan WideFrame
+	cosCh  chan bool
+	play   chan playItem
+	wide   atomic.Bool // SetWide
 
 	rx, tx    audio.Meter
 	droppedRx atomic.Uint64
@@ -99,14 +111,21 @@ type core struct {
 	err  error
 }
 
+// playItem is one frame to play, at 48 kHz when wide is set.
+type playItem struct {
+	f    Frame
+	wide *audio.Wide
+}
+
 // New builds a Radio on parts and starts its goroutines.
 func New(p Parts) Radio {
 	c := &core{
-		p:     p,
-		capCh: make(chan Frame, captureQueue),
-		cosCh: make(chan bool, 16),
-		play:  make(chan Frame, playQueue),
-		stop:  make(chan struct{}),
+		p:      p,
+		capCh:  make(chan Frame, captureQueue),
+		capWCh: make(chan WideFrame, captureQueue),
+		cosCh:  make(chan bool, 16),
+		play:   make(chan playItem, playQueue),
+		stop:   make(chan struct{}),
 	}
 	c.wg.Add(3)
 	go c.captureLoop()
@@ -116,14 +135,35 @@ func New(p Parts) Radio {
 }
 
 func (c *core) Capture() <-chan Frame { return c.capCh }
-func (c *core) COS() <-chan bool      { return c.cosCh }
-func (c *core) Carrier() bool         { return c.p.PTT.COS() }
-func (c *core) PTT() bool             { return c.p.PTT.PTT() }
+
+// SetWide, CaptureWide and PlayWide implement WideRadio.
+func (c *core) SetWide(on bool)               { c.wide.Store(on) }
+func (c *core) CaptureWide() <-chan WideFrame { return c.capWCh }
+
+func (c *core) COS() <-chan bool { return c.cosCh }
+func (c *core) Carrier() bool    { return c.p.PTT.COS() }
+func (c *core) PTT() bool        { return c.p.PTT.PTT() }
 
 func (c *core) captureLoop() {
 	defer c.wg.Done()
+	src, canWide := c.p.Capture.(WideSource)
+	down, was := audio.NewDown(), false
 	for {
-		f, err := c.p.Capture.ReadFrame()
+		var f Frame
+		var w audio.Wide
+		var err error
+		wide := canWide && c.wide.Load()
+		if wide {
+			if !was {
+				down.Reset()
+			}
+			if w, err = src.ReadWide(); err == nil {
+				f = down.Frame(&w)
+			}
+		} else {
+			f, err = c.p.Capture.ReadFrame()
+		}
+		was = wide
 		if err != nil {
 			if errors.Is(err, alsa.ErrClosed) || c.closing() {
 				return
@@ -137,6 +177,14 @@ func (c *core) captureLoop() {
 			continue
 		}
 		c.rx.Observe(time.Now(), &f)
+		if wide {
+			select {
+			case c.capWCh <- WideFrame{Frame: f, Wide: w}:
+			default:
+				c.droppedRx.Add(1)
+			}
+			continue
+		}
 		select {
 		case c.capCh <- f:
 		default:
@@ -156,9 +204,15 @@ func (c *core) playLoop() {
 		select {
 		case <-c.stop:
 			return
-		case f := <-c.play:
-			c.tx.Observe(time.Now(), &f)
-			if err := c.p.Playback.WriteFrame(f); err != nil && c.closing() {
+		case it := <-c.play:
+			c.tx.Observe(time.Now(), &it.f)
+			var err error
+			if ws, ok := c.p.Playback.(WideSink); ok && it.wide != nil {
+				err = ws.WriteWide(*it.wide)
+			} else {
+				err = c.p.Playback.WriteFrame(it.f)
+			}
+			if err != nil && c.closing() {
 				return
 			}
 			playing = true
@@ -204,9 +258,13 @@ func (c *core) closing() bool {
 	}
 }
 
-func (c *core) Play(f Frame) {
+func (c *core) Play(f Frame) { c.queue(playItem{f: f}) }
+
+func (c *core) PlayWide(f WideFrame) { c.queue(playItem{f: f.Frame, wide: &f.Wide}) }
+
+func (c *core) queue(it playItem) {
 	select {
-	case c.play <- f:
+	case c.play <- it:
 	default:
 		c.droppedTx.Add(1)
 	}
@@ -300,6 +358,7 @@ func (c *core) Close() error {
 		}
 		c.wg.Wait()
 		close(c.capCh)
+		close(c.capWCh)
 		close(c.cosCh)
 		c.err = errors.Join(errs...)
 	})

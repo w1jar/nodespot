@@ -1,0 +1,49 @@
+# Opus audio on AllStar links (48 kHz)
+
+Since 1.9.3 (issue 200). An AllStar link between two nodes that support it carries Opus at 48 kHz instead of µ-law at 8 kHz. Every other link works as before.
+
+## On the link
+
+- **Offer.** Our NEW asks for Opus and lists µ-law as well. Opus is bit 34 of Asterisk's formats, so it exists only in the 64-bit elements: FORMAT is ulaw and FORMAT2 is opus; CAPABILITY is ulaw and CAPABILITY2 is opus and ulaw. A node that knows no 64-bit formats sees an ordinary ulaw call.
+- **Answer.** ACCEPT names the codec. For an incoming call we pick Opus when the caller offers it, else ulaw.
+- **Refused for the codec.** An Asterisk that takes only the format asked for (`codecpriority=reqonly`) rejects the call with "Unable to negotiate codec". The node then calls again at once without Opus.
+- **Voice frames.** A full voice frame has the subclass byte `0xa2`; full and mini frames carry one raw Opus packet each. We send 20 ms packets, mono, at 64 kbit/s, which is what µ-law takes. We play packets of up to 120 ms, in any Opus mode (SILK, hybrid, CELT).
+- **What we play** goes by the subclass of the last full voice frame, so a far node may change the codec during a call.
+- **Lost packets** are concealed by the decoder for up to 100 ms, then silence.
+
+The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). The log says which codec a link got (`allstar: codec`), and so does `link.codec` in the mode's status.
+
+The codec is `github.com/pion/opus`, in pure Go, as the packages are built without cgo. On a server CPU 20 ms take about 0.12 ms to encode and 0.03 ms to decode, with no allocations. It has not been measured on a Raspberry Pi.
+
+## In the node
+
+The node works on 20 ms frames at 8 kHz (`audio.Frame`), and still does. An Opus call has a 48 kHz frame (`audio.Wide`) beside each of them:
+
+- The 8 kHz frame is made from the 48 kHz one with the filter the sound chip's audio always went through. Levels, squelch of silence, DTMF and the meters are taken from it.
+- The 48 kHz frame gets the same gain and its own AGC, and goes only to what can use it.
+
+| Where | Audio of an Opus call |
+|---|---|
+| Listen in the browser | 48 kHz |
+| Push-to-talk from the browser | 48 kHz |
+| USB sound device with no radio behind it | 48 kHz both ways, with its switch on |
+| SHARI, SA818, K4H818 and any other analog radio | 8 kHz |
+| MMDVM hats, digital modes, recordings | 8 kHz |
+
+**Radios.** The bandwidth on the air does not change. A transmitter gets the 8 kHz audio, with the filters, pre-emphasis and levels it always had; `TestOpusChangesNothingOnTheRadio` checks that it is the same sample for sample as from an 8 kHz call. It still gains from the cleaner source.
+
+**USB sound device with no radio.** Settings, Sound, Levels, Advanced has "No radio behind this USB sound device" (`advanced.wideAudio`, off by default). It is there for the `uri` interface without an SA818 only. With it on:
+
+- the device plays and records at 48 kHz (it always ran at that rate; the node converted);
+- the node never keys the device's PTT line, so a radio left connected does not transmit;
+- the software emphasis and the PL filter, which are for a radio, are off;
+- as a last guard, no 48 kHz audio is played while the PTT line is keyed for any reason.
+
+**Listen.** The page asks for 48 kHz with `rate=48000`; the messages are in [API.md](API.md), "Listen in the browser". While an Opus call plays, Listen takes about 0.8 Mbit/s between the node and the browser instead of 0.13, as the audio is sent as PCM. It is not brightened (`advanced.listenEmphasis`): it has its treble already.
+
+**Push-to-talk.** The state message says `"rate":48000` when the link takes it. The page then sends 48 kHz audio, else 8 kHz.
+
+## Tested
+
+- Against libopus 1.x (ffmpeg), both ways: voip, audio and low delay, 12 to 64 kbit/s, packets of 20 and 60 ms. Tones at 440, 3000 and 9000 Hz come through within 0.1 dB at 24 kbit/s and up.
+- Not tested yet: a call with a real AllStar node, and any Raspberry Pi. The issue names 55553 (a parrot) and 506310 to 506317 as nodes with Opus.

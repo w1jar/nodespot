@@ -14,13 +14,16 @@ import (
 // what the node transmitted with Played. A radioless node uses it with
 // nothing injected: it hears silence and never has a carrier.
 type Fake struct {
-	capCh chan Frame
-	cosCh chan bool
+	capCh  chan Frame
+	capWCh chan WideFrame
+	cosCh  chan bool
 
 	mu       sync.Mutex
 	ptt      bool
 	cos      bool
+	wide     bool
 	played   []Frame
+	playedW  []audio.Wide
 	pttLog   []bool
 	vols     Volumes
 	boostOK  bool      // the fake chip has a boost control
@@ -37,9 +40,10 @@ type Fake struct {
 // NewFake returns a Fake with a default mixer position of 0.5.
 func NewFake() *Fake {
 	return &Fake{
-		capCh: make(chan Frame, captureQueue),
-		cosCh: make(chan bool, 16),
-		vols:  Volumes{Capture: 0.5, Playback: 0.5},
+		capCh:  make(chan Frame, captureQueue),
+		capWCh: make(chan WideFrame, captureQueue),
+		cosCh:  make(chan bool, 16),
+		vols:   Volumes{Capture: 0.5, Playback: 0.5},
 	}
 }
 
@@ -86,6 +90,42 @@ func (f *Fake) PTTLog() []bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]bool(nil), f.pttLog...)
+}
+
+// InjectWide is Inject for a sound chip in 48 kHz mode (SetWide).
+func (f *Fake) InjectWide(fr WideFrame) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	select {
+	case f.capWCh <- fr:
+		return true
+	default:
+		return false
+	}
+}
+
+// SetWide implements WideRadio.
+func (f *Fake) SetWide(on bool) { f.mu.Lock(); f.wide = on; f.mu.Unlock() }
+
+// IsWide is the last SetWide.
+func (f *Fake) IsWide() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.wide }
+
+// CaptureWide implements WideRadio.
+func (f *Fake) CaptureWide() <-chan WideFrame { return f.capWCh }
+
+// PlayWide implements WideRadio. The 8 kHz side is recorded as by Play.
+func (f *Fake) PlayWide(fr WideFrame) {
+	f.Play(fr.Frame)
+	f.mu.Lock()
+	f.playedW = append(f.playedW, fr.Wide)
+	f.mu.Unlock()
+}
+
+// PlayedWide returns a copy of the 48 kHz frames transmitted so far.
+func (f *Fake) PlayedWide() []audio.Wide {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]audio.Wide(nil), f.playedW...)
 }
 
 // Capture implements Radio.

@@ -84,7 +84,7 @@ func (s *Server) forwardPTT(ctx context.Context, c *pttConn, typ, slot byte, p [
 			return true
 		}
 		c.keyed = false
-	case node.AudioTX:
+	case node.AudioTX, node.AudioTXWide:
 		if !c.keyed {
 			g.mu.Unlock()
 			return true

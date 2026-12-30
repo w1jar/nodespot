@@ -329,6 +329,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	e.sx.rxAcc = audio.NewRxAccum()
 	e.sx.rxPL, e.sx.rxDeemph, e.sx.txPre = audio.NewPLFilter(), audio.NewDeemphasisNode(), audio.NewPreemphasisNode()
 	e.sx.txEss = audio.NewDeEsser()
+	e.sx.wide = newWideAudio()
 	e.noteSecrets(cfg)
 	e.log = slog.New(secretLog{next: o.Log.Handler(), secrets: &e.secrets})
 	e.o.Log = e.log

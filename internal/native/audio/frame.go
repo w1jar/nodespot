@@ -1,8 +1,9 @@
 // Package audio is the shared audio core of the native node: the frame type,
 // AGC, mixer, tone, CW and WAV sources, the 20 ms frame clock and level meters.
 //
-// All audio is signed 16-bit linear PCM, mono, 8000 Hz, in 20 ms frames of 160
-// samples.
+// Audio is signed 16-bit linear PCM, mono, 8000 Hz, in 20 ms frames of 160
+// samples ([Frame]). An AllStar link with Opus also carries it at 48000 Hz
+// ([Wide]), next to the 8 kHz frames, to whatever can use it (docs/OPUS.md).
 package audio
 
 import "math"
@@ -13,10 +14,18 @@ const (
 	SampleRate = 8000
 	// FrameSamples is the number of samples in one 20 ms frame.
 	FrameSamples = 160
+
+	// WideRate is the sample rate of Wide audio in Hz.
+	WideRate = 48000
+	// WideSamples is the number of samples in one 20 ms Wide frame.
+	WideSamples = 960
 )
 
 // Frame is one 20 ms frame of mono 16-bit PCM at 8 kHz.
 type Frame [FrameSamples]int16
+
+// Wide is one 20 ms frame of mono 16-bit PCM at 48 kHz.
+type Wide [WideSamples]int16
 
 // silenceDb is the level reported for silence.
 const silenceDb = -90.0

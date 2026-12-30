@@ -31,6 +31,9 @@ const (
 type ListenFrame struct {
 	Slot uint8
 	PCM  audio.Frame
+	// Wide is the same audio at 48 kHz, when it came that way (docs/OPUS.md);
+	// the listeners share it.
+	Wide *audio.Wide
 }
 
 // Listener receives the tap's frames on C. Done is closed when the hub drops
@@ -157,14 +160,17 @@ func (h *ListenHub) removeLocked(l *Listener) {
 // Publish hands a frame to every listener. It never blocks: a listener whose
 // queue is full loses the frame, and one that keeps losing them is dropped.
 func (h *ListenHub) Publish(slot int, f *audio.Frame) {
-	h.publish(slot, f, h.emph.Load())
+	h.publish(slot, f, nil, h.emph.Load())
 }
 
-// PublishEmphasised is Publish for a frame that already carries the
-// pre-emphasis: it is never emphasised again.
-func (h *ListenHub) PublishEmphasised(slot int, f *audio.Frame) { h.publish(slot, f, false) }
+// PublishWide is Publish for a frame that also came at 48 kHz (w, nil when it
+// did not). w is not emphasised: it has its treble. emphasised says f
+// already carries the pre-emphasis: it is never emphasised again.
+func (h *ListenHub) PublishWide(slot int, f *audio.Frame, w *audio.Wide, emphasised bool) {
+	h.publish(slot, f, w, !emphasised && h.emph.Load())
+}
 
-func (h *ListenHub) publish(slot int, f *audio.Frame, emph bool) {
+func (h *ListenHub) publish(slot int, f *audio.Frame, w *audio.Wide, emph bool) {
 	if h.n.Load() == 0 {
 		return
 	}
@@ -176,7 +182,7 @@ func (h *ListenHub) publish(slot int, f *audio.Frame, emph bool) {
 	if t := h.tap.Load(); t != nil {
 		(*t)(slot, f)
 	}
-	lf := ListenFrame{Slot: uint8(slot), PCM: *f}
+	lf := ListenFrame{Slot: uint8(slot), PCM: *f, Wide: w}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for l := range h.ls {

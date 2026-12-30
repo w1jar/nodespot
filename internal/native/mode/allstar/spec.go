@@ -36,6 +36,7 @@ const (
 	KeyInboundAllow = "inbound_allow"
 	KeyInboundBlock = "inbound_block"
 	KeyInboundApps  = "inbound_apps"
+	KeyOpus         = "opus"
 	// keyScanSkip is the "Never scan these nodes" list of 1.6.2 to 1.6.5,
 	// whose scan links were removed: a saved value is ignored.
 	keyScanSkip     = "scan_skip"
@@ -80,6 +81,8 @@ func Spec() mode.Spec {
 			{Key: KeyLinkWaitS, Label: "Wait for registration (s)", Kind: mode.FieldNumber, Default: "90", Advanced: true,
 				Help: "How long a link waits for the registration and DNS record before dialing anyway."},
 			{Key: KeyReconnect, Label: "Reconnect dropped links", Kind: mode.FieldBool, Default: "true", Advanced: true},
+			{Key: KeyOpus, Label: "Opus audio (48 kHz)", Kind: mode.FieldBool, Default: "true", Advanced: true,
+				Help: "Better sound with nodes that support it. Other nodes get the usual µ-law."},
 			{Key: KeyInbound, Label: "Accept incoming connections", Kind: mode.FieldBool, Default: "false",
 				Help: "Lets other ASL nodes link to this node while ASL is active and not linked. Needs UDP 4569 (or the local IAX2 port) open and forwarded to this device."},
 			{Key: KeyInboundWho, Label: "Who can connect", Kind: mode.FieldSelect, Default: WhoAnyone,

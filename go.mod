@@ -1,9 +1,12 @@
 module github.com/w1jar/nodespot
 
-go 1.24
+go 1.24.0
+
+toolchain go1.24.13
 
 require (
 	github.com/coder/websocket v1.8.15
+	github.com/pion/opus v0.2.0
 	golang.org/x/crypto v0.40.0
 	golang.org/x/sys v0.34.0
 	golang.org/x/term v0.33.0

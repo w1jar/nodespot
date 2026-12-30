@@ -78,7 +78,7 @@ The native node speaks IAX2 itself (`internal/native/iax2`); it has no Asterisk,
 - **Web Transceiver login:** accepted when "Accept incoming connections" and "Allow phone apps and Web Transceiver" are on, as the stock `allstar-public` user with AllStarLink's App Authentication check (NATIVE_NODE.md, "Call setup for apps"). That DVSwitch Mobile dials it this way in its Web Transceiver mode is **unverified**.
 - **IAXRpt login:** not supported. There are no per-user usernames and secrets; a USERNAME other than `radio` or `allstar-public` is refused.
 - **Node login:** the app registered as a node links in like any node, when incoming connections are on.
-- **Codec:** ulaw only. Voice in another format is dropped (`voice format not ulaw`), so an app set to ADPCM or SLIN (the ASL3 workaround above) would be silent.
+- **Codec:** ulaw, or Opus when the caller offers it ([OPUS.md](OPUS.md)). Voice in another format is dropped (`voice format not ulaw`), so an app set to ADPCM or SLIN (the ASL3 workaround above) would be silent.
 - **Keying:** by the voice it receives; RADIO\_KEY is used only with older peers that send `!NEWKEY!`. RADIO\_UNKEY always ends the key. An app that sends voice only while PTT is held keys and unkeys correctly.
 - **DTMF:** acknowledged and ignored; there are no DTMF commands. Links are set from the web UI.
 - **Text:** the link list and `!NEWKEY1!` go out as on any link; an app sees what app\_rpt would send to a link.

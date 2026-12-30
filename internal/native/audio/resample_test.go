@@ -1,11 +1,12 @@
-package alsa
+package audio
 
 import (
 	"math"
+	"slices"
 	"testing"
 )
 
-func sine(freq, rate float64, n int, amp float64) []int16 {
+func resSine(freq, rate float64, n int, amp float64) []int16 {
 	out := make([]int16, n)
 	for i := range out {
 		out[i] = int16(math.Round(amp * math.Sin(2*math.Pi*freq*float64(i)/rate)))
@@ -13,9 +14,9 @@ func sine(freq, rate float64, n int, amp float64) []int16 {
 	return out
 }
 
-// tone returns the amplitude of the component at freq (Goertzel-like
+// resTone returns the amplitude of the component at freq (Goertzel-like
 // correlation) over x, ignoring the first skip samples.
-func tone(x []int16, freq, rate float64, skip int) float64 {
+func resTone(x []int16, freq, rate float64, skip int) float64 {
 	var re, im float64
 	n := 0
 	for i := skip; i < len(x); i++ {
@@ -27,7 +28,7 @@ func tone(x []int16, freq, rate float64, skip int) float64 {
 	return 2 * math.Hypot(re, im) / float64(n)
 }
 
-func db(r float64) float64 { return 20 * math.Log10(r) }
+func resDb(r float64) float64 { return 20 * math.Log10(r) }
 
 func TestFilterDCGain(t *testing.T) {
 	var s float64
@@ -64,12 +65,12 @@ func TestDownFrequencyResponse(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			in := sine(tc.freq, 48000, 48000, amp)
+			in := resSine(tc.freq, 48000, 48000, amp)
 			out := NewDown().Process(in, nil)
 			if len(out) != 8000 {
 				t.Fatalf("len(out) = %d, want 8000", len(out))
 			}
-			g := db(tone(out, tc.alias, 8000, 100) / amp)
+			g := resDb(resTone(out, tc.alias, 8000, 100) / amp)
 			if g < tc.minDB || g > tc.maxDB {
 				t.Errorf("gain = %.2f dB, want %.1f..%.1f", g, tc.minDB, tc.maxDB)
 			}
@@ -90,16 +91,16 @@ func TestUpFrequencyResponse(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			in := sine(tc.freq, 8000, 8000, amp)
+			in := resSine(tc.freq, 8000, 8000, amp)
 			out := NewUp().Process(in, nil)
 			if len(out) != 48000 {
 				t.Fatalf("len(out) = %d", len(out))
 			}
-			g := db(tone(out, tc.freq, 48000, 600) / amp)
+			g := resDb(resTone(out, tc.freq, 48000, 600) / amp)
 			if math.Abs(g) > 0.5 {
 				t.Errorf("gain = %.2f dB", g)
 			}
-			img := db(tone(out, tc.image, 48000, 600) / amp)
+			img := resDb(resTone(out, tc.image, 48000, 600) / amp)
 			if img > -60 {
 				t.Errorf("image at %.0f Hz = %.1f dB, want below -60", tc.image, img)
 			}
@@ -112,7 +113,7 @@ func TestRoundTrip(t *testing.T) {
 	// (len(h)-1)/6 = 32 samples (two filters of 96 samples at 48 kHz).
 	const amp = 12000.0
 	for _, freq := range []float64{400, 1000, 2500} {
-		in := sine(freq, 8000, 4000, amp)
+		in := resSine(freq, 8000, 4000, amp)
 		mid := NewUp().Process(in, nil)
 		out := NewDown().Process(mid, nil)
 		if len(out) != len(in) {
@@ -133,7 +134,7 @@ func TestRoundTrip(t *testing.T) {
 }
 
 func TestChunkingIsTransparent(t *testing.T) {
-	in := sine(1000, 48000, 9600, 8000)
+	in := resSine(1000, 48000, 9600, 8000)
 	whole := NewDown().Process(in, nil)
 	d := NewDown()
 	var parts []int16
@@ -151,10 +152,10 @@ func TestChunkingIsTransparent(t *testing.T) {
 			t.Fatalf("sample %d: %d != %d", i, parts[i], whole[i])
 		}
 	}
-	u1 := NewUp().Process(sine(700, 8000, 400, 8000), nil)
+	u1 := NewUp().Process(resSine(700, 8000, 400, 8000), nil)
 	u := NewUp()
 	var u2 []int16
-	src := sine(700, 8000, 400, 8000)
+	src := resSine(700, 8000, 400, 8000)
 	for i := 0; i < len(src); i += 37 {
 		u2 = u.Process(src[i:min(i+37, len(src))], u2)
 	}
@@ -173,6 +174,65 @@ func TestClipping(t *testing.T) {
 	for _, tc := range tests {
 		if got := clip16(tc.in); got != tc.want {
 			t.Errorf("clip16(%v) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestWideFrames(t *testing.T) {
+	// Frame by frame is the same as in one piece, both ways.
+	in := resSine(700, SampleRate, 5*FrameSamples, 8000)
+	wantUp := NewUp().Process(in, nil)
+	wantDown := NewDown().Process(wantUp, nil)
+	u, d := NewUp(), NewDown()
+	for i := 0; i < 5; i++ {
+		var f Frame
+		copy(f[:], in[i*FrameSamples:])
+		w := u.Frame(&f)
+		if !slices.Equal(w[:], wantUp[i*WideSamples:(i+1)*WideSamples]) {
+			t.Fatalf("up: frame %d differs", i)
+		}
+		g := d.Frame(&w)
+		if !slices.Equal(g[:], wantDown[i*FrameSamples:(i+1)*FrameSamples]) {
+			t.Fatalf("down: frame %d differs", i)
+		}
+	}
+	u.Reset()
+	d.Reset()
+	if w := u.Frame(&Frame{}); w != (Wide{}) {
+		t.Error("up: sound after Reset")
+	}
+	if f := d.Frame(&Wide{}); f != (Frame{}) {
+		t.Error("down: sound after Reset")
+	}
+}
+
+func TestWideProcessingMatchesFrame(t *testing.T) {
+	// The AGC and the gain do to a tone at 48 kHz what they do
+	// to it at 8 kHz.
+	p := DefaultAGCParams()
+	for _, hz := range []float64{100, 500, 1000, 2500} {
+		in8 := resSine(hz, SampleRate, 50*FrameSamples, 1500)
+		in48 := resSine(hz, WideRate, 50*WideSamples, 1500)
+		a8, a48 := NewAGC(), NewAGC()
+		var f Frame
+		var w Wide
+		for i := 0; i < 50; i++ {
+			copy(f[:], in8[i*FrameSamples:])
+			copy(w[:], in48[i*WideSamples:])
+			ApplyGain(&f, 3)
+			ApplyGainWide(&w, 3)
+			a8.Process(&f, p)
+			a48.ProcessWide(&w, p)
+		}
+		level := func(x []int16) float64 {
+			var s float64
+			for _, v := range x {
+				s += float64(v) * float64(v)
+			}
+			return 10 * math.Log10(s/float64(len(x))+1e-9)
+		}
+		if l8, l48 := level(f[:]), level(w[:]); math.Abs(l8-l48) > 0.5 {
+			t.Errorf("%v Hz: %.2f dB at 8 kHz, %.2f dB at 48 kHz", hz, l8, l48)
 		}
 	}
 }

@@ -10,7 +10,7 @@ const (
 	PlayIdle PlayStatus = iota
 	// PlayFrame means a received frame.
 	PlayFrame
-	// PlayLoss means a frame was missing and a concealment frame was made.
+	// PlayLoss means a frame was missing and conceal made one up.
 	PlayLoss
 )
 
@@ -45,24 +45,25 @@ type JitterStats struct {
 	Target  time.Duration // current playout delay target
 }
 
-// JitterBuffer is a small adaptive playout buffer for 20 ms frames keyed by
-// timestamp in milliseconds. Each talk spurt starts after the target delay,
+// JitterBuffer is a small adaptive playout buffer for 20 ms frames (of any
+// type) keyed by timestamp in milliseconds. Each talk spurt starts after the target delay,
 // which follows the measured jitter between MinDelay and MaxDelay. Frames
-// are reordered by timestamp, a missing frame is concealed by repeating the
-// last frame at half level once and silence after that, and an empty buffer
+// are reordered by timestamp, a missing frame is made up from the last one
+// played (conceal, told how many are missing in a row), and an empty buffer
 // ends the spurt so the next frame buffers again. It is not safe for
 // concurrent use; the call loop owns it.
-type JitterBuffer struct {
-	cfg JitterConfig
+type JitterBuffer[T any] struct {
+	cfg     JitterConfig
+	conceal func(last T, run int) T
 
-	buf     map[int64]Frame
+	buf     map[int64]T
 	playing bool
 	startAt time.Time
 	next    int64
 
 	lastPlayed   int64
 	havePlayed   bool
-	last         Frame
+	last         T
 	lossRun      int
 	haveArrival  bool
 	lastArrival  time.Time
@@ -73,7 +74,7 @@ type JitterBuffer struct {
 }
 
 // NewJitterBuffer returns an empty buffer.
-func NewJitterBuffer(cfg JitterConfig) *JitterBuffer {
+func NewJitterBuffer[T any](cfg JitterConfig, conceal func(last T, run int) T) *JitterBuffer[T] {
 	if cfg.MinDelay <= 0 {
 		cfg.MinDelay = DefaultJitterMin
 	}
@@ -86,11 +87,11 @@ func NewJitterBuffer(cfg JitterConfig) *JitterBuffer {
 	if cfg.MaxFrames <= 0 {
 		cfg.MaxFrames = DefaultJitterFrames
 	}
-	return &JitterBuffer{cfg: cfg, buf: make(map[int64]Frame)}
+	return &JitterBuffer[T]{cfg: cfg, conceal: conceal, buf: make(map[int64]T)}
 }
 
 // target is the playout delay for the next spurt.
-func (j *JitterBuffer) target() time.Duration {
+func (j *JitterBuffer[T]) target() time.Duration {
 	d := time.Duration((frameMS + 3*j.jitterMS) * float64(time.Millisecond))
 	if d < j.cfg.MinDelay {
 		d = j.cfg.MinDelay
@@ -102,7 +103,7 @@ func (j *JitterBuffer) target() time.Duration {
 }
 
 // Put stores a frame with timestamp ts (ms) that arrived at now.
-func (j *JitterBuffer) Put(ts int64, f Frame, now time.Time) {
+func (j *JitterBuffer[T]) Put(ts int64, f T, now time.Time) {
 	j.measure(ts, now)
 	if j.havePlayed && ts <= j.lastPlayed && j.lastPlayed-ts < jitterLateWindow {
 		j.stats.Late++
@@ -125,7 +126,7 @@ func (j *JitterBuffer) Put(ts int64, f Frame, now time.Time) {
 	}
 }
 
-func (j *JitterBuffer) measure(ts int64, now time.Time) {
+func (j *JitterBuffer[T]) measure(ts int64, now time.Time) {
 	if j.haveArrival {
 		d := float64(now.Sub(j.lastArrival))/float64(time.Millisecond) - float64(ts-j.lastArriveTS)
 		if d < 0 {
@@ -138,7 +139,7 @@ func (j *JitterBuffer) measure(ts int64, now time.Time) {
 	j.haveArrival, j.lastArrival, j.lastArriveTS = true, now, ts
 }
 
-func (j *JitterBuffer) minTS() int64 {
+func (j *JitterBuffer[T]) minTS() int64 {
 	first := true
 	var m int64
 	for ts := range j.buf {
@@ -149,7 +150,7 @@ func (j *JitterBuffer) minTS() int64 {
 	return m
 }
 
-func (j *JitterBuffer) maxTS() int64 {
+func (j *JitterBuffer[T]) maxTS() int64 {
 	first := true
 	var m int64
 	for ts := range j.buf {
@@ -161,10 +162,10 @@ func (j *JitterBuffer) maxTS() int64 {
 }
 
 // Get returns the frame due at now; call it once per 20 ms.
-func (j *JitterBuffer) Get(now time.Time) (Frame, PlayStatus) {
+func (j *JitterBuffer[T]) Get(now time.Time) (f T, st PlayStatus) {
 	if !j.playing {
 		if len(j.buf) == 0 || now.Before(j.startAt) {
-			return Frame{}, PlayIdle
+			return f, PlayIdle
 		}
 		j.playing = true
 		j.next = j.minTS()
@@ -172,7 +173,7 @@ func (j *JitterBuffer) Get(now time.Time) (Frame, PlayStatus) {
 	if len(j.buf) == 0 {
 		// Underrun: end the spurt; the next frame buffers again.
 		j.playing = false
-		return Frame{}, PlayIdle
+		return f, PlayIdle
 	}
 	if first := j.minTS(); first > j.next+jitterResync || first < j.next-jitterLateWindow {
 		j.next = first
@@ -199,24 +200,18 @@ func (j *JitterBuffer) Get(now time.Time) (Frame, PlayStatus) {
 	j.next += frameMS
 	j.lossRun++
 	j.stats.Lost++
-	var c Frame
-	if j.lossRun == 1 {
-		for i, s := range j.last {
-			c[i] = s / 2
-		}
-	}
-	return c, PlayLoss
+	return j.conceal(j.last, j.lossRun), PlayLoss
 }
 
 // Reset empties the buffer and keeps the jitter estimate.
-func (j *JitterBuffer) Reset() {
+func (j *JitterBuffer[T]) Reset() {
 	clear(j.buf)
 	j.playing = false
 	j.lossRun = 0
 }
 
 // Stats returns the counters.
-func (j *JitterBuffer) Stats() JitterStats {
+func (j *JitterBuffer[T]) Stats() JitterStats {
 	s := j.stats
 	s.Jitter = time.Duration(j.jitterMS * float64(time.Millisecond))
 	s.Target = j.target()

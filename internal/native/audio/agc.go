@@ -107,18 +107,22 @@ func (a *AGC) Reset() { a.gainDb = 0; a.g.reset() }
 func (a *AGC) GainDb() float64 { return a.gainDb }
 
 // Process applies the AGC to f in place.
-func (a *AGC) Process(f *Frame, p AGCParams) {
-	var in [FrameSamples]float64
+func (a *AGC) Process(f *Frame, p AGCParams) { a.run(f[:], p) }
+
+// ProcessWide applies the AGC to w in place.
+func (a *AGC) ProcessWide(w *Wide, p AGCParams) { a.run(w[:], p) }
+
+// run applies the AGC to 20 ms of audio at any sample rate.
+func (a *AGC) run(f []int16, p AGCParams) {
 	var sum, peak float64
-	for i, s := range f {
+	for _, s := range f {
 		v := float64(s) / 32768
-		in[i] = v
 		sum += v * v
 		if av := math.Abs(v); av > peak {
 			peak = av
 		}
 	}
-	levelDb := linToDb(math.Sqrt(sum / FrameSamples))
+	levelDb := linToDb(math.Sqrt(sum / float64(len(f))))
 	st := a.g.update(levelDb + p.HeadroomDb)
 
 	g0 := a.gainDb
@@ -142,10 +146,10 @@ func (a *AGC) Process(f *Frame, p AGCParams) {
 	a.gainDb = g1
 
 	lin0, lin1 := dbToLin(g0), dbToLin(g1)
-	step := (lin1 - lin0) / FrameSamples
+	step := (lin1 - lin0) / float64(len(f))
 	g := lin0
-	for i, v := range in {
+	for i, s := range f {
 		g += step
-		f[i] = toInt16(softClip(v * g))
+		f[i] = toInt16(softClip(float64(s) / 32768 * g))
 	}
 }
