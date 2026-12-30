@@ -434,7 +434,8 @@ type ModeInfo struct {
 	// recorded and replayed as they came.
 	Radio string `json:"radio,omitempty"`
 	// RadioWarning is the quality warning for the radio on a mode that codes
-	// the audio again ("transcoded").
+	// the audio again ("transcoded"). With Radio empty it says that the hat
+	// does not transmit the mode at all (D-Star): the tile shows it too.
 	RadioWarning string `json:"radioWarning,omitempty"`
 	// HatVocoder says the hat's radio needs the software AMBE vocoder to use
 	// the mode (NeedsAmbe is then set too).

@@ -357,25 +357,30 @@ type Advanced struct {
 	MD380TimeoutMS int    `json:"md380TimeoutMs,omitempty"`
 	// Vocoder says whose encoders code AMBE: VocoderServer those of another
 	// machine's AMBE server, at AMBEServer (host or host:port, port 2460 by
-	// default), with AMBEPort2 for timeslot 2 (0: both timeslots share the
-	// one); "" those of this machine's own AMBE server. VocoderUSB, a stick on
+	// default), with AMBEServer2 or AMBEPort2 for timeslot 2 (neither: both
+	// timeslots share the one); "" those of this machine's own AMBE server. VocoderUSB, a stick on
 	// AMBEDevice at AMBEBaud, is from before 1.9 and now the same as "": this
 	// machine's server took the stick over (ambeserver's config.Import).
-	// VocoderNone, new in 1.9, is no encoder at all.
+	// VocoderNone, new in 1.9, is no encoder at all, or with a Vocoder2 that is
+	// VocoderLocal or VocoderServer none for timeslot 1 only.
 	Vocoder    string `json:"vocoder,omitempty"`
 	AMBEDevice string `json:"ambeDevice,omitempty"`
 	AMBEBaud   int    `json:"ambeBaud,omitempty"`
 	AMBEServer string `json:"ambeServer,omitempty"`
 	AMBEPort2  int    `json:"ambePort2,omitempty"`
+	// AMBEServer2, new in 1.9.7, is another AMBE server for timeslot 2, as
+	// AMBEServer. AMBEPort2 is not used with it.
+	AMBEServer2 string `json:"ambeServer2,omitempty"`
 	// AMBELocal is which of this machine's encoders codes, by its UDP port,
 	// when Vocoder is ""; 0 is the first one.
 	AMBELocal int `json:"ambeLocal,omitempty"`
 	// Vocoder2 is what codes timeslot 2 when both timeslots are in use:
-	// VocoderServer the encoder at AMBEServer with AMBEPort2 (0: its own
-	// port), VocoderLocal this machine's at AMBELocal2, VocoderSame the one of
-	// timeslot 1. "" is AMBEPort2 with VocoderServer, and else the first of
+	// VocoderServer the encoder at AMBEServer2, or if that is not set the one
+	// at AMBEServer with AMBEPort2 (0: its own port), VocoderLocal this
+	// machine's at AMBELocal2, VocoderSame the one of timeslot 1, VocoderNone
+	// (new in 1.9.7) none. "" is VocoderServer if Vocoder is, and else the first of
 	// this machine's encoders that timeslot 1 does not have. Versions before
-	// 1.9 refuse these three, so they are only there when they are needed.
+	// 1.9 refuse these, so they are only there when they are needed.
 	Vocoder2   string `json:"vocoder2,omitempty"`
 	AMBELocal2 int    `json:"ambeLocal2,omitempty"`
 	// NoVocoder is the owner's word that no vocoder will be installed: the

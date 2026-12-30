@@ -136,6 +136,10 @@ func TestBridgeRadioTextOnlyWhereBridged(t *testing.T) {
 			if mi.Radio != "DMR" || mi.RadioWarning != "" || mi.HatVocoder || mi.NeedsAmbe {
 				t.Errorf("%s: %q %q %v %v", mi.Name, mi.Radio, mi.RadioWarning, mi.HatVocoder, mi.NeedsAmbe)
 			}
+		case mode.DStar: // the hat never plays it: a warning, no way to the radio
+			if mi.Radio != "" || mi.RadioWarning != "D-Star plays in the browser only. The hat in DMR mode does not transmit it." || mi.HatVocoder {
+				t.Errorf("%s: %q %q %v", mi.Name, mi.Radio, mi.RadioWarning, mi.HatVocoder)
+			}
 		default:
 			if mi.Radio != "" || mi.RadioWarning != "" || mi.HatVocoder {
 				t.Errorf("%s: %q %q %v", mi.Name, mi.Radio, mi.RadioWarning, mi.HatVocoder)
@@ -167,6 +171,9 @@ func TestBridgeOnOtherHats(t *testing.T) {
 		e, rfl, _ := bridgeEngine(t, []int{2}, &MMDVMConfig{HatMode: hat, ExperimentalModes: true}, nil)
 		if e.bridgedRadio(mode.DStar) {
 			t.Errorf("%s hat: D-Star bridged", hat)
+		}
+		if w := modeInfoOf(t, e, mode.DStar).RadioWarning; w != "D-Star plays in the browser only. The hat in "+e.hatName()+" mode does not transmit it." {
+			t.Errorf("%s hat: D-Star warning %q", hat, w)
 		}
 		for name, how := range modes {
 			mi := modeInfoOf(t, e, name)

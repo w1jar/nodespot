@@ -7,6 +7,9 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 - **Radio levels** button on the Dashboard: how the network sounds on your radio and how you sound on the network, for analog radios and MMDVM hats
+- D-Star on an MMDVM hat: the Dashboard tile and the D-Star settings say that the hat does not transmit it
+- Vocoders page: each timeslot has its own choice of software, USB stick, AMBE server or none
+- Two AMBE servers, one for each timeslot
 
 ### Changed
 - The RX and TX levels moved from the station popup to Radio levels

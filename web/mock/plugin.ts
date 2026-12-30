@@ -253,6 +253,8 @@ if (process.env.MOCK_DSTAR === '1' || dstarRO) { active = 'dstar'; target = 'REF
 if (process.env.MOCK_DSTAR === 'named') { active = 'dstar'; target = 'XRF757 A'; tunes.dstar = { target: 'XRF757 A' }; }
 // MOCK_AMBE=server: another AMBE server is set (192.0.2.10, ports 2460 and 2461). MOCK_AMBE=usb: see vocoder.ts.
 if (process.env.MOCK_AMBE === 'server') Object.assign(station.advanced, { vocoder: 'server', ambeServer: '192.0.2.10:2460', ambePort2: 2461 });
+// MOCK_AMBE=servers: an AMBE server for each timeslot.
+if (process.env.MOCK_AMBE === 'servers') Object.assign(station.advanced, { vocoder: 'server', ambeServer: '192.0.2.10:2460', ambeServer2: '192.0.2.11:2460' });
 // MOCK_LINKDOWN=1: the DMR mode stands in for an IPSC3 connection ("IPSC3 US") tuned to TG 517, whose link on the server has timed out (linkDown).
 // MOCK_LINKDOWN=1: an IPSC3 tile whose TG 91 link timed out; MOCK_LINKDOWN=up: the same link up, counting down to the drop.
 const linkMock = process.env.MOCK_LINKDOWN ?? '';
@@ -560,6 +562,7 @@ const modeList = () => MODES.map((d) => ({
   name: d.name, title: d.title, targetLabel: d.targetLabel, targetHelp: d.targetHelp, needsHost: d.needsHost, ...(ambeNeeded(d) ? { needsAmbe: true } : {}), ...(d.experimental ? { experimental: true } : {}),
   fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {},
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
+  ...(hat && d.name === 'dstar' ? { radioWarning: 'D-Star plays in the browser only. The hat in DMR mode does not transmit it.' } : {}),
   ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name], ...(HAT_RADIO[d.name].endsWith('repacked') ? {} : { hatVocoder: true, needsAmbe: true }) } : {}),
   ...(linkMock && d.name === 'dmr' ? { statics: [{ slot: 2, group: 3100 }] } : {}), // the IPSC3 server's call channel
   ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),

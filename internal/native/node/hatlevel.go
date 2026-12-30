@@ -650,7 +650,7 @@ func (m *hatMeter) probeVocoder(ctx context.Context, now time.Time) {
 	}
 	m.probeAt = now
 	ok := false
-	if voc, _ := m.e.vocoderAt(2); voc != nil {
+	if voc, _ := m.e.vocoderAt(0); voc != nil {
 		if w, ok := voc.(interface{ WaitReady(context.Context) error }); ok {
 			// An AMBE chip opens and resets in the background: wait for it.
 			wctx, cancel := context.WithTimeout(ctx, hatChipWait)
@@ -661,6 +661,9 @@ func (m *hatMeter) probeVocoder(ctx context.Context, now time.Time) {
 		_, err := voc.Decode(pctx, [vocoder.AMBEBytes]byte(dmr.SilenceAMBE))
 		cancel()
 		ok = err == nil
+		if now, _ := m.e.vocoderAt(0); !ok && now != voc {
+			m.reprobe() // the settings chose another one meanwhile
+		}
 	}
 	if ctx.Err() != nil {
 		return

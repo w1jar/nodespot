@@ -183,10 +183,13 @@ export function visibleFields(fields: ModeField[], hat?: boolean): ModeField[] {
 /** The text of a select option: its label when the field gives one, else the stored value. */
 export const optionText = (f: Pick<ModeField, 'optionLabels'>, o: string): string => f.optionLabels?.[o] ?? o;
 
-/** The quality warning of a mode a DMR radio reaches through two vocoders (P25, M17 on a DMR hat), or "". */
+/** The warning of a mode a DMR radio reaches through two vocoders (P25, M17 on a DMR hat) or that the hat does not transmit (D-Star), or "". */
 export function radioWarning(info: Pick<ModeInfo, 'radioWarning'> | undefined): string {
   return info?.radioWarning ?? '';
 }
+
+/** The tile's line for a mode the hat does not transmit at all (D-Star), or "": the warning of a mode with no way to the radio. A transcoded mode's quality warning stays in its settings. */
+export const notOnHatText = (info: Pick<ModeInfo, 'radio' | 'radioWarning'> | undefined): string => (info?.radio ? '' : radioWarning(info));
 
 /** The values to save: a blank secret is left out so the server keeps it, and so is a managed field. */
 export function savePayload(fields: ModeField[], draft: Record<string, string>): Record<string, string> {
@@ -280,8 +283,8 @@ export function dirty(m: ModeInfo, draft: Record<string, string>): boolean {
  * Never when a chip is configured or the owner chose noVocoder (nv is app.node.vocoder).
  * With the MMDVM hat, matching voice frames pass as they are: only the modes the radio reaches through the vocoder (hatVocoder) need it.
  */
-export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?: string, nv?: { kind?: string; noVocoder?: boolean; none?: boolean }): boolean {
-  if (nv?.kind || nv?.noVocoder) return false; // an AMBE chip is configured (its trouble is shown elsewhere), or the owner declined a vocoder
+export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?: string, nv?: { kind?: string; noVocoder?: boolean; none?: boolean; second?: { kind?: string } }): boolean {
+  if ((nv?.kind === 'none' ? nv.second?.kind : nv?.kind) || nv?.noVocoder) return false; // an AMBE chip is configured (its trouble is shown elsewhere), or the owner declined a vocoder
   if (isMMDVM(preset) && !m?.hatVocoder) return false;
   return !!m?.needsAmbe && (!!nv?.none || (!!v && !(v.installed && v.active)));
 }
@@ -708,6 +711,8 @@ export function vocoderStartMs(v: Vocoder | null, firstSeen: number): number {
 export function needsModesRefresh(prev: NodeJSON | null | undefined, next: NodeJSON, haveModes: boolean): boolean {
   if (!haveModes || !prev) return true;
   if ((prev.active ?? '') !== (next.active ?? '')) return true;
+  // The hat was set to another mode: how its radio reaches each mode, and the warnings that name it, change with it.
+  if ((prev.radio?.hatMode ?? '') !== (next.radio?.hatMode ?? '') || (prev.radio?.preset ?? '') !== (next.radio?.preset ?? '')) return true;
   const key = (t?: Target) => (t ? [t.id, t.host ?? '', t.port ?? '', t.slot ?? '', t.private ? 1 : 0].join('|') : '');
   // Any change of the state counts: in Split a mode's chip reads its status from the modes list, so "Connecting…" to "Active" (no target, never "connected") must be re-read too.
   const differs = (a?: ModeStatus, b?: ModeStatus) => (a?.state ?? '') !== (b?.state ?? '') || key(a?.target) !== key(b?.target);
