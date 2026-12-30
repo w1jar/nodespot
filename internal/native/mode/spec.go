@@ -38,8 +38,8 @@ type Field struct {
 	// Secret fields are never returned by the control API. Saving an
 	// empty value keeps the stored one.
 	Secret bool `json:"secret,omitempty"`
-	// WriteOnly marks a Secret the form shows as "Key set" with Replace
-	// and Clear instead of an input (the QSO One hotspot key).
+	// WriteOnly marks a Secret the form shows as "Password set" (its label) with Replace
+	// and Clear instead of an input (the QSO One password).
 	WriteOnly bool     `json:"writeOnly,omitempty"`
 	Default   string   `json:"default,omitempty"`
 	Options   []string `json:"options,omitempty"` // FieldSelect choices

@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.8.13
+For nodespot 1.8.14
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -1096,17 +1096,26 @@ How an IPSC3 connection differs from DMR+:
 
 ### Beacon (QSO One)
 
-**Beacon** is the mode for [QSO One](https://qso1.net) Beacon rooms, public rooms you reach from AllStarLink, EchoLink, a hotspot or an app. **nodespot** signs in to QSO One's DMR server the way a hotspot does, so Beacon is a mode of its own next to TGIF. Only DMR is supported here; QSO One's other networks are not offered. You need a free QSO One account to get a hotspot key.
+**Beacon** is the mode for [QSO One](https://qso1.net) Beacon rooms, public rooms you reach from AllStarLink, EchoLink, a hotspot or an app. **nodespot** signs in to QSO One's DMR server the way a hotspot does, so Beacon is a mode of its own next to TGIF. Only DMR is supported here; QSO One's other networks are not offered. You need a free QSO One account with your callsign in its profile.
 
-1. On qso1.net, sign in and open **My hotspots**. Press **Make a hotspot key** (up to 5 per account). The key looks like `QB1-XXXX-XXXX`. Then enter your DMR ID on that hotspot: it must be the same DMR ID this node uses (the settings page shows it). Only after that does the page show the **server address** and **port** for the key. They are different for each user, so **nodespot** has no built-in server. The same steps are shown on the Beacon settings page, above the fields, until Beacon is set up.
-2. Open the settings of **Beacon** (Dashboard, **Edit modes** in the mode row, its gear). Enter your **DMR ID** (for example `3100001`), paste the **Hotspot key**, and type the **Server address** and **Server port** from My hotspots (the port starts at 62031). Press **Save**. Until the address, the port and the key are set, Beacon will not start and says so, pointing to My hotspots.
+1. Get the values on qso1.net. The same steps are shown on the Beacon settings page, above the fields, until Beacon is set up.
+   - Sign in and open **My hotspots** ([qso1.net/account/hotspots](https://qso1.net/account/hotspots)).
+   - Press **Make a hotspot key** (up to 5 per account), then **No install (openSPOT)** on that hotspot. Ignore the install line: it is for Pi-Star and WPSD.
+   - Type your 7-digit DMR ID and press **Save DMR ID**. It must be the DMR ID this node uses (the settings page shows it).
+   - The page then shows the **server address**, **port** and **password** of this hotspot. **nodespot** has no built-in server, so you need all three.
+
+   ![My hotspots on qso1.net after No install (openSPOT): type your DMR ID and press Save DMR ID](images/manual/beacon-qso1-dmr-id.png)
+
+   ![My hotspots on qso1.net after Save DMR ID: the server address, port and password to copy](images/manual/beacon-qso1-values.png)
+
+2. Open the settings of **Beacon** (Dashboard, **Edit modes** in the mode row, its gear). Enter your **DMR ID** (for example `3100001`) and copy the **Server address**, **Server port** (62031 to begin with) and **Password** from My hotspots. Press **Save**. Until the address, the port and the password are set, Beacon will not start and says so, pointing to My hotspots.
 3. Pick a room by typing its number in the input row, for example `38306` (Worldwide), `38305` (Ragchew) or `38001` (Echo), and press **Connect**, or tap a favorite. Public room numbers run from 38001 to 40999. Look a room's number up on the [Beacon rooms list](https://qso1.net/guides/beacon-rooms); **nodespot** shows the room names from that list as you type. The tile shows **Room 38306**.
 
-**How a room is picked.** When you pick a room, **nodespot** sends a short key-up (a voice header, a few frames of silence and the terminator) on the room's number to the server, so the room's calls reach you, and your voice goes out on the room's own number. QSO One's DMR server moves you to the room of a call, so there is no switching to talkgroup 9. **Disconnect** sends the same key-up on TG 4000, which stops Beacon sending to you. A DMR radio on an MMDVM hat can do the same: key up a group call on a room's number to move there (the node sends the room key-up for you, so the tile shows the new room, and that first call is heard in the room, even while a call is being received); a group call on TG 9 (or with no talkgroup) talks in the room you are in; a call on the room you are already in just talks; and 4000 stops. A private call keeps its own destination. Beacon runs on timeslot 2 only (in Split too: it cannot be put on TS1, and asking for it there is refused with "Beacon runs on timeslot 2 only"): it has no Timeslot or Timeslots setting, and it never uses both slots of a duplex hat; an old saved slot value is ignored. A radio on a duplex hat reaches Beacon on TS2.
+**How a room is picked.** When you pick a room, **nodespot** sends a short key-up (a voice header, a few frames of silence and the terminator) on the room's number to the server, so the room's calls reach you, and your voice goes out on the room's own number. QSO One's DMR server moves you to the room of a call, so there is no switching to talkgroup 9. **Disconnect** sends the same key-up on TG 4000, which stops Beacon sending to you. A DMR radio on an MMDVM hat can do the same: key up a group call on a room's number to move there (the node sends the room key-up for you, so the tile shows the new room, and that first call is heard in the room, even while a call is being received); a group call on TG 9 (or with no talkgroup) talks in the room you are in; a call on the room you are already in just talks; and 4000 stops. A private call keeps its own destination. Beacon has no Timeslot or Timeslots setting (see **Slots** below).
 
 **One key per node.** Use one hotspot key for one node only; QSO One asks for this. **nodespot** has one Beacon mode, and it refuses to log in to the same server twice with the same ID (for example from a DMR+ connection).
 
-**The key is never shown again.** After you save it the settings show **Key set** with **Replace** and **Clear**; the key is never sent back to the web page, never written to the audit log or the logs, left out of diagnostics reports (by its exact value, not by what it looks like), and kept out of generated config files. A backup holds it only when you tick "include passwords", like the other passwords. After you restore a backup without passwords onto a node that has no key, Beacon keeps its other settings and shows **Set up**: paste the key once more (a node that already has a key keeps it).
+**The password is never shown again.** After you save it the settings show **Password set** with **Replace** and **Clear**; the password is never sent back to the web page, never written to the audit log or the logs, left out of diagnostics reports (by its exact value, not by what it looks like), and kept out of generated config files. A backup holds it only when you tick "include passwords", like the other passwords. After you restore a backup without passwords onto a node that has no Beacon password, Beacon keeps its other settings and shows **Set up**: paste the password once more (a node that already has one keeps it).
 
 **Talk on is gone.** Earlier versions had a **Talk on** setting (TG 9 or the room number). Speech now always goes to the room, and a saved Talk on value is ignored.
 
