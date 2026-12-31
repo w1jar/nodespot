@@ -246,6 +246,10 @@ func TestReflectorToRadio(t *testing.T) {
 	if h := recv(t, r.RecvFrames(), "header"); h.Header.TG != mode.FallbackTG {
 		t.Fatalf("header %+v", h)
 	}
+	// An answer on it talks on that reflector.
+	if err := rfCall(t, r, mode.FallbackTG, false); err != nil || r.Linked() != "lab" {
+		t.Fatalf("answer: %v, linked %q", err, r.Linked())
+	}
 }
 
 // With ZeroFallback an unknown reflector caller carries source ID 0, and a

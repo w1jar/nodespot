@@ -150,6 +150,29 @@ func ReceiveTG(name, id string) uint32 {
 	return FallbackTG
 }
 
+// LinkedTG is ReceiveTG of the linked target t (nil: none), by the number the
+// mode learned when it linked (Target.Number) if it has one.
+func LinkedTG(name string, t *Target) uint32 {
+	if t == nil {
+		return FallbackTG
+	}
+	if t.Number > 0 && t.Number <= DialTGMax {
+		return t.Number
+	}
+	return ReceiveTG(name, t.ID)
+}
+
+// TalksOnLinked reports whether a group call to tg answers the calls of the
+// linked target t, and so talks on it, though tg does not dial t.ID: tg is the
+// number the mode learned for it (Target.Number), or it is FallbackTG and the
+// target's calls reach the radio on that (airTG).
+func TalksOnLinked(t *Target, tg, airTG uint32) bool {
+	if t == nil || t.ID == "" || tg == 0 {
+		return false
+	}
+	return tg == t.Number || tg == FallbackTG && airTG == FallbackTG
+}
+
 // DialTarget is the target a DMR radio links by a group call to talkgroup n
 // (see DialDigits) on mode name. The error says why n is not
 // a target of the mode.

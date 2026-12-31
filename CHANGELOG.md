@@ -18,6 +18,8 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 - Settings, Sound, Levels: with AGC off, the slider sets the gain instead of doing nothing
+- EchoLink on an MMDVM hat: a station linked by callsign or conference name is heard on its node number, not on TG 99
+- A reply on TG 99 talks on the linked station or reflector when its calls arrive on TG 99
 
 ## [1.9.6] - 2026-12-30
 

@@ -891,6 +891,8 @@ There is no dial prefix. A group call to a number links that target (unless it i
 
 **Talk-through.** In YSF, NXDN, P25, M17, ASL and EchoLink, a group call to the **Talk-through talkgroup** (default **7**) talks on whatever is linked now without relinking. It cannot be the same number as the unlink talkgroup. In BrandMeister, TGIF and DMR+ it has no special meaning: TG 7 tunes talkgroup 7 there.
 
+**Where you hear a link.** A linked reflector, node or talkgroup is heard on its own number: YSF reflector 12345 on TG 12345, an EchoLink station on its node number, also when you linked it by callsign or conference name. What has no number of its own is heard on **TG 99**. Reply on the talkgroup you hear it on, 99 too, or on the talk-through talkgroup.
+
 **Unlink.** In YSF, NXDN, P25, M17, ASL and EchoLink only a **private call** to the **Unlink talkgroup** (default **4000**) drops the current link; a group call to it is an ordinary number. In BrandMeister, TGIF and DMR+ both a group call and a private call to it unlink. One number serves every mode.
 
 Saving the card takes effect at once; you do not restart the node.

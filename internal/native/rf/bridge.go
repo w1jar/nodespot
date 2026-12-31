@@ -110,7 +110,7 @@ type BridgeConfig struct {
 //
 // The other way, the mode's audio reaches the radio as a group call on
 // Slot, to the talkgroup of the target the mode is linked to (the number
-// dialed to link it; see mode.ReceiveTG), whether it was linked from the
+// dialed to link it; see mode.LinkedTG), whether it was linked from the
 // radio or elsewhere. A call from the mode starts
 // with its first audio frame and ends after a short gap, as the mode has no
 // call boundaries of its own for audio.
@@ -549,13 +549,13 @@ func (b *Bridge) startCall() uint64 {
 }
 
 // receiveTG is the talkgroup of a call from talker t: the number that dials
-// what is linked (mode.ReceiveTG). On a DMR network it is the talkgroup the
+// what is linked (mode.LinkedTG). On a DMR network it is the talkgroup the
 // call is on, which may be another (a static one); a Beacon room's calls are
 // all on TG 9, so there it is the room.
 func (b *Bridge) receiveTG(t mode.Talker) uint32 {
 	name := b.c.Mode.Name()
 	if !dmrNet(name) {
-		return mode.ReceiveTG(name, b.Linked())
+		return mode.LinkedTG(name, b.c.Mode.Status().Target)
 	}
 	if tg := tgOf(t.Target); tg != 0 && mode.BaseOf(name) != mode.Beacon {
 		return tg
@@ -568,10 +568,18 @@ func (b *Bridge) receiveTG(t mode.Talker) uint32 {
 
 // talksThrough reports whether a group call to tg talks on what is linked and
 // dials nothing: one with no talkgroup, one to the talk-through talkgroup,
-// and on Beacon one to the talkgroup its rooms talk on.
+// on Beacon one to the talkgroup its rooms talk on, and one that answers a
+// target on the talkgroup its calls arrive on (mode.TalksOnLinked).
 func (b *Bridge) talksThrough(tg uint32) bool {
-	return tg == 0 || tg == b.c.TalkTG ||
-		mode.BaseOf(b.c.Mode.Name()) == mode.Beacon && tg == ctl.BeaconTalkTG
+	name := b.c.Mode.Name()
+	if tg == 0 || tg == b.c.TalkTG || mode.BaseOf(name) == mode.Beacon && tg == ctl.BeaconTalkTG {
+		return true
+	}
+	if dmrNet(name) {
+		return false // a talkgroup is its own number
+	}
+	t := b.c.Mode.Status().Target
+	return mode.TalksOnLinked(t, tg, b.c.Air.fitTG(mode.LinkedTG(name, t), b.c.TalkTG))
 }
 
 func (b *Bridge) push(ev mode.FrameEvent) {
