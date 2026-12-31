@@ -13,6 +13,7 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - EchoLink on an MMDVM hat: a station linked by callsign or conference name is heard on its node number, not on TG 99
 - A reply on TG 99 talks on the linked station or reflector when its calls arrive on TG 99
+- Vocoder install: no longer fails when the DVSwitch website's certificate has expired
 
 ## [1.9.6] - 2026-12-30
 
@@ -107,6 +108,12 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
 - Listen in the browser: fewer clicks, and the end of a call is no longer cut off
+
+## [1.8.16] - 2026-12-30
+
+### Fixed
+
+- Vocoder install: no longer fails when the DVSwitch website's certificate has expired
 
 ## [1.8.15] - 2026-12-30
 
