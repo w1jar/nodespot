@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.9] - 2026-12-31
+
+### Added
+- The node's log has a line per network call with its lost and late packets, for analog radios
+
+### Fixed
+- Listen over plain http: clicks while the page is busy
+- D-Star: a lost packet no longer cuts the voice out for a moment
+- DMR, BrandMeister, TGIF and YSF: lost packets are smoothed over, on an analog radio and in its Listen
+- With an AMBE stick or server, the end of a call is no longer cut off
+
 ## [1.9.8] - 2026-12-31
 
 ### Added

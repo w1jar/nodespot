@@ -422,6 +422,12 @@ BrandMeister, TGIF, other DMR masters, YSF and NXDN carry AMBE voice, D-Star car
 
 The hat leveler (docs/MMDVM.md) needs the vocoder too: the node checks for it at startup, at every settings change and every minute while it is missing, and without it the leveler is off (`hat.vocoderMissing`), the switch on the Levels page is disabled with "Needs a vocoder.", and network calls reach the hat untouched.
 
+### Lost packets
+
+DMR (all networks), YSF and D-Star packets are numbered. The node's own decoder makes up sound for a missing one (`audio.Concealer`: the last pitch period goes on and fades over 60 ms), so the voice keeps its place. For D-Star the network client also puts a silent frame in the place of a lost one, for a D-Star radio (`VoiceFrame.Fill`); the decoder does not play it. A hat radio in its own mode gets the frames as they came.
+
+At the end of each network call an analog node logs one line, `network call audio`: `frames` received and `played`; `late`, the 20 ms steps with nothing to play in the middle of the call; `underruns` of the sound chip; and for the numbered modes `lost_packets`, `filled` (frames made up), `out_of_order` (late or repeated packets), `voice_jumps` (voice lost before it reached the network that sent it to us) and `bit_errors`.
+
 ## Sources
 
 Code references point into the **nodespot** repository; size estimates are rough and not measured from a prototype.
