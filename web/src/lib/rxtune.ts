@@ -16,7 +16,7 @@ const article = (label: string) => (label === 'NXDN' ? 'an' : 'a');
 export function setupText(t: Pick<RXTune, 'mode' | 'colorCode' | 'p25Nac'>): { before: string; after: string } {
   const h = hatModeOf(t.mode);
   const nac = t.p25Nac ?? 0x293;
-  const how = { dmr: `with color code ${t.colorCode}`, ysf: 'with any DG-ID', nxdn: 'with any RAN',
+  const how = { dmr: `with color code ${t.colorCode}`, ysf: 'with any DG-ID', nxdn: 'with any RAN', dstar: 'with your callsign in RPT1',
     p25: nac === 0xf7e ? 'with any NAC' : `with NAC ${nac.toString(16).toUpperCase().padStart(3, '0')}` }[h.value];
   return { before: `Key ${article(h.label)} ${h.label} handheld once on a simplex channel on`, after: `${how}, near the hat.` };
 }

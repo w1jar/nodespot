@@ -106,6 +106,9 @@ func (o Options) settings() (node.MMDVMSettings, string) {
 		if ms.RXFreqHz == 0 {
 			return ms, "standalone needs a receive frequency (-rxfreq)."
 		}
+		if ms.HatMode == node.HatDStar {
+			return ms, node.RXTuneNoDStar
+		}
 		return ms, ""
 	}
 	cfg, err := node.LoadConfig(o.ConfigPath)
@@ -119,6 +122,9 @@ func (o Options) settings() (node.MMDVMSettings, string) {
 	ms := cfg.Station.Radio.MMDVM.Resolved()
 	if o.Device != "" {
 		ms.Device = o.Device
+	}
+	if ms.HatMode == node.HatDStar {
+		return ms, node.RXTuneNoDStar
 	}
 	if ms.RXFreqHz == 0 {
 		return ms, "no receive frequency is set: enter one under Settings > Radio > Channel, then run this again."

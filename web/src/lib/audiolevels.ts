@@ -216,9 +216,9 @@ export const BRIDGE_GROUPS: { label: string; names: string[] }[] = [
   { label: 'P25', names: ['p25'] },
   { label: 'M17', names: ['m17'] },
 ];
-/** The two rows' groups on a hat, by hat mode. A P25 hat passes only P25 through, and the node transcodes every other mode. */
+/** The two rows' groups on a hat, by hat mode. A P25 hat passes only P25 through, and the node transcodes every other mode. A D-Star hat has neither: its frames pass as they are, with no level to set. */
 export const hatGroups = (hat?: string): { pass: typeof PASS_GROUPS; bridge: typeof PASS_GROUPS } =>
-  hat === 'p25' ? { pass: BRIDGE_GROUPS.filter((g) => g.label === 'P25'), bridge: [...BRIDGE_GROUPS.filter((g) => g.label !== 'P25'), ...PASS_GROUPS] } : { pass: PASS_GROUPS, bridge: BRIDGE_GROUPS };
+  hat === 'dstar' ? { pass: [], bridge: [] } : hat === 'p25' ? { pass: BRIDGE_GROUPS.filter((g) => g.label === 'P25'), bridge: [...BRIDGE_GROUPS.filter((g) => g.label !== 'P25'), ...PASS_GROUPS] } : { pass: PASS_GROUPS, bridge: BRIDGE_GROUPS };
 
 /**
  * The rows the Dashboard's Radio levels sheet shows for the modes that are on (two in Split): the passed-through ones, the transcoded ones, or both. An analog radio has
@@ -226,6 +226,7 @@ export const hatGroups = (hat?: string): { pass: typeof PASS_GROUPS; bridge: typ
  */
 export function sheetRows(isHat: boolean, hatMode: string | undefined, active: string[]): { pass: boolean; bridge: boolean } {
   if (!isHat) return { pass: false, bridge: true };
+  if (hatMode === 'dstar') return { pass: false, bridge: false };
   const g = hatGroups(hatMode), names = active.map(baseMode);
   const on = (groups: { names: string[] }[]) => names.some((n) => groups.some((x) => x.names.includes(n)));
   const pass = on(g.pass) || names.includes('echotest'), bridge = on(g.bridge);

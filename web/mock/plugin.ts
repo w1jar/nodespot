@@ -203,7 +203,7 @@ const k4Session = (program: boolean) => {
 // The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
 let modemReopens = 0, piPrepared = false, i2cPrepared = false;
 // The receive tuner (POST /api/radio/modem/rxtune): active ~2 s after Start, listens, finds the handheld at the saved offset (0), then the rest of the hat mode's range in 21 steps, low to high (~17 s, a V-shaped BER curve; nothing decoded far from its middle), then suggests the middle: DMR ±500 Hz, +300 Hz; the other modes ±1000 Hz, +600 Hz.
-const RXT_KEYS: Record<string, string> = { dmr: 'dmrRxOffsetHz', ysf: 'ysfRxOffsetHz', nxdn: 'nxdnRxOffsetHz', p25: 'p25RxOffsetHz' };
+const RXT_KEYS: Record<string, string> = { dmr: 'dmrRxOffsetHz', ysf: 'ysfRxOffsetHz', nxdn: 'nxdnRxOffsetHz', p25: 'p25RxOffsetHz', dstar: 'dstarRxOffsetHz' };
 const rxtMode = () => { const h = String((station.radio.mmdvm as Record<string, any> | undefined)?.hatMode ?? 'dmr'); return h in RXT_KEYS ? h : 'dmr'; };
 let rxt: { t0: number; done?: boolean } | null = null;
 const rxtoff = () => rxt !== null && !rxt.done;
@@ -562,7 +562,7 @@ const modeList = () => MODES.map((d) => ({
   name: d.name, title: d.title, targetLabel: d.targetLabel, targetHelp: d.targetHelp, needsHost: d.needsHost, ...(ambeNeeded(d) ? { needsAmbe: true } : {}), ...(d.experimental ? { experimental: true } : {}),
   fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {},
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
-  ...(hat && d.name === 'dstar' ? { radioWarning: 'D-Star plays in the browser only. The hat in DMR mode does not transmit it.' } : {}),
+  ...(hat && d.name === 'dstar' && rxtMode() !== 'dstar' ? { radioWarning: 'D-Star plays in the browser only. The hat in DMR mode does not transmit it.' } : {}),
   ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name], ...(HAT_RADIO[d.name].endsWith('repacked') ? {} : { hatVocoder: true, needsAmbe: true }) } : {}),
   ...(linkMock && d.name === 'dmr' ? { statics: [{ slot: 2, group: 3100 }] } : {}), // the IPSC3 server's call channel
   ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),

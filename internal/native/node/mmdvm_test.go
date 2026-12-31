@@ -143,7 +143,9 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"ysf experimental", MMDVMConfig{HatMode: "ysf", ExperimentalModes: true, Duplex: bp(false)}, ""},
 		{"p25 experimental", MMDVMConfig{HatMode: "p25", ExperimentalModes: true}, ""},
 		{"unknown hat", MMDVMConfig{HatMode: "pocsag", ExperimentalModes: true}, "hat mode"},
-		{"dstar hat", MMDVMConfig{HatMode: HatDStar, ExperimentalModes: true}, "D-Star hat mode is not available"},
+		{"dstar hat", MMDVMConfig{HatMode: HatDStar, ExperimentalModes: true}, ""},
+		{"dstar hat, not experimental", MMDVMConfig{HatMode: HatDStar}, "D-Star hat mode is experimental"},
+		{"dstar offset too far", MMDVMConfig{DStarRXOffsetHz: ip(100001)}, "D-Star receive offset"},
 		{"nac", MMDVMConfig{P25NAC: ip(4096)}, "NAC"},
 		{"ran", MMDVMConfig{NXDNRAN: ip(64)}, "RAN"},
 		{"nxdn offset", MMDVMConfig{NXDNRXOffsetHz: ip(-100000)}, ""},
@@ -552,7 +554,7 @@ func TestSetRXOffset(t *testing.T) {
 		}
 	}
 	var m MMDVMConfig
-	if _, err := m.SetRXOffset("dstar", 300); err == nil {
+	if _, err := m.SetRXOffset("pocsag", 300); err == nil {
 		t.Error("an offset for an unknown mode was taken")
 	}
 }

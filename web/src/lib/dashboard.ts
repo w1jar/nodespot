@@ -262,8 +262,8 @@ export function tileTitle(name: string, list?: ModeInfo[]): string {
   return node ? `${t} ${node}` : t;
 }
 
-/** Only an analog radio (`analog`) transmits a D-Star call. Elsewhere it is heard in the browser only, so its tile says "Call", not "TX". */
-export const toneText = (tone: TileTone, mode = '', analog = false): string => (tone === 'linked' && mode === 'echotest' ? 'Ready' : tone === 'tx' && mode === 'dstar' && !analog ? 'Call' : TONE_TEXT[tone]);
+/** Only an analog radio or a D-Star hat (`onAir`) transmits a D-Star call. Elsewhere it is heard in the browser only, so its tile says "Call", not "TX". */
+export const toneText = (tone: TileTone, mode = '', onAir = false): string => (tone === 'linked' && mode === 'echotest' ? 'Ready' : tone === 'tx' && mode === 'dstar' && !onAir ? 'Call' : TONE_TEXT[tone]);
 
 /**
  * The pinned favorites that show on the Dashboard: those of the modes in the mode row. The others are only hidden (they stay stored, with their
