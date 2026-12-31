@@ -127,10 +127,10 @@ func TestOpusCallSends(t *testing.T) {
 	if n := opusSamples(full.Data); n != audio.WideSamples {
 		t.Fatalf("a packet of %d samples", n)
 	}
-	w, ok := rx.play(packet{wide: true, opus: full.Data})
+	w, ok := rx.play(opusFrame(full.Data, 0))
 	for i := 0; i < 10; i++ {
 		clk.Advance(FrameDuration)
-		w, ok = rx.play(packet{wide: true, opus: p.expectMini().Data})
+		w, ok = rx.play(opusFrame(p.expectMini().Data, 0))
 		if !ok {
 			t.Fatalf("mini frame %d does not decode", i)
 		}
@@ -198,8 +198,9 @@ func TestOpusCallReceives(t *testing.T) {
 func TestOpusNotOfferedIsDropped(t *testing.T) {
 	c, p, _ := simpleCall(t, nil)
 	p.sendTS(TypeVoice, SubclassOpus, 1000, []byte{0xf8, 1, 2, 3})
+	p.mini(1020, []byte{0xf8, 1, 2, 3}) // in the same format
 	p.sync()
-	waitStats(t, c, func(s Stats) bool { return s.Dropped == 1 })
+	waitStats(t, c, func(s Stats) bool { return s.Dropped == 2 && s.RxVoice == 0 })
 }
 
 func TestOpusSamples(t *testing.T) {
@@ -240,12 +241,12 @@ func TestOpusRxBadPackets(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range []packet{
-		{wide: true}, {wide: true, part: 2}, {wide: true, opus: []byte{31<<3 | 3, 3, 9}},
-		{wide: true, opus: good}, {wide: true, part: 1}, {wide: true, opus: good[:3]}, {wide: true, opus: []byte{31 << 3}},
+		{wide: true}, opusFrame([]byte{31<<3 | 3, 3, 9}, 0), opusFrame(good, 0),
+		opusFrame(good, 1), opusFrame(good[:3], 0), opusFrame([]byte{31 << 3}, 0),
 	} {
 		rx.play(p)
 	}
-	for i := 0; i < opusMaxLoss; i++ {
+	for i := 0; i < opusMaxLoss/audio.WideSamples; i++ {
 		rx.play(packet{wide: true})
 	}
 	if w, ok := rx.play(packet{wide: true}); ok || w != (audio.Wide{}) {
@@ -309,5 +310,135 @@ func TestOpusLink(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// opusFrame is the entry for the given 20 ms of an Opus packet.
+func opusFrame(data []byte, part int) packet {
+	from := part * audio.WideSamples
+	return packet{wide: true, opus: [2]opusPiece{{data, from}, {data, from + pieceSamples}}}
+}
+
+// long joins two 20 ms packets into one of 40 ms (RFC 6716, code 1).
+func long(t *testing.T, a, b []byte) []byte {
+	t.Helper()
+	if a[0] != b[0] || a[0]&3 != 0 || len(a) != len(b) {
+		t.Fatal("not two packets of one frame and size")
+	}
+	return append(append([]byte{a[0] | 1}, a[1:]...), b[1:]...)
+}
+
+// The first 20 ms of a 40 ms packet come too late: the rest is played, not
+// what the packet before it had there.
+func TestOpusLongPacketLate(t *testing.T) {
+	tx, err := newOpusTx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc := func(hz float64, i int) []byte {
+		w := wideTone(hz, i)
+		b, err := tx.encode(&w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	jb := NewJitterBuffer(JitterConfig{MinDelay: 40 * time.Millisecond, MaxDelay: 40 * time.Millisecond}, halve)
+	rx, err := newOpusRx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(0, 0)
+	put := func(ts int64, hz float64) {
+		d := long(t, enc(hz, 0), enc(hz, 1))
+		putOpus(jb, ts, d, opusSamples(d), now)
+	}
+	get := func() (audio.Wide, PlayStatus) {
+		now = now.Add(FrameDuration)
+		p, st := jb.Get(now)
+		w, _ := rx.play(p)
+		return w, st
+	}
+	put(0, 1000)
+	get()
+	get() // plays 0
+	get() // 20
+	put(80, 1000)
+	if _, st := get(); st != PlayLoss { // 40 is not there yet
+		t.Fatalf("status %d for the missing packet", st)
+	}
+	put(40, 6000)
+	w, st := get() // 60
+	if st != PlayFrame {
+		t.Fatalf("status %d", st)
+	}
+	if got, old := level(w[:], 6000, audio.WideRate), level(w[:], 1000, audio.WideRate); got < 5000 || old > 1000 {
+		t.Errorf("6 kHz at %.0f, the old 1 kHz at %.0f", got, old)
+	}
+	if s := jb.Stats(); s.Late != 1 || s.Lost != 1 {
+		t.Errorf("stats %+v", s)
+	}
+}
+
+// Packets of 10 ms are paired, in any order and with timestamps a little off;
+// a lost one is concealed and its neighbour still played.
+func TestOpusShortPackets(t *testing.T) {
+	now := time.Unix(0, 0)
+	jb := NewJitterBuffer(JitterConfig{}, halve)
+	rx, err := newOpusRx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var data [6][]byte
+	entries := 0
+	for _, i := range []int{0, 1, 3, 2, 5} { // 4 is lost
+		data[i] = []byte{30 << 3, 0xff, 0xfe}
+		entries += putOpus(jb, int64(1013+10*i+i%2), data[i], opusSamples(data[i]), now)
+	}
+	if entries != 3 {
+		t.Fatalf("%d entries, want 3", entries)
+	}
+	for i := 0; i < 3; i++ {
+		p, st := jb.Get(now.Add(time.Second))
+		if st != PlayFrame || !p.wide {
+			t.Fatalf("entry %d: status %d", i, st)
+		}
+		for k, piece := range p.opus {
+			want := data[2*i+k]
+			if len(piece.data) != len(want) || len(want) > 0 && &piece.data[0] != &want[0] {
+				t.Errorf("entry %d has the wrong packet in half %d", i, k)
+			}
+		}
+		if _, ok := rx.play(p); ok != (i < 2) {
+			t.Errorf("entry %d: decoded %v", i, ok)
+		}
+	}
+}
+
+// A long gap dies away instead of holding its level, then is silent.
+func TestOpusGapFades(t *testing.T) {
+	tx, err := newOpusTx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rx, err := newOpusRx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 10; i++ {
+		w := wideTone(1000, i)
+		b, err := tx.encode(&w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rx.play(opusFrame(b, 0))
+	}
+	var l []float64
+	for i := 0; i < 6; i++ {
+		w, _ := rx.play(packet{wide: true})
+		l = append(l, level(w[:], 1000, audio.WideRate))
+	}
+	if l[0] < 4000 || l[4] > l[0]/3 || l[5] != 0 {
+		t.Errorf("levels of the lost frames: %.0f", l)
 	}
 }

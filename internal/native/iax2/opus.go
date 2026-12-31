@@ -3,6 +3,8 @@ package iax2
 import (
 	"errors"
 	"fmt"
+	"math"
+	"time"
 
 	"github.com/pion/opus"
 
@@ -22,19 +24,65 @@ const (
 	opusMaxPacket = 1275
 	// opusMaxSamples is the longest packet, 120 ms.
 	opusMaxSamples = 6 * audio.WideSamples
-	// opusMaxLoss is how many lost frames in a row are concealed; then
-	// silence.
-	opusMaxLoss = 5
+	// opusMaxLoss is how many lost samples in a row are concealed (100 ms);
+	// then silence.
+	opusMaxLoss = 5 * audio.WideSamples
+
+	// Opus is placed and concealed in pieces of 10 ms.
+	pieceMS      = frameMS / 2
+	pieceSamples = audio.WideSamples / 2
 )
 
 // packet is one 20 ms entry of the jitter buffer.
 type packet struct {
-	pcm  Frame  // ulaw, decoded
-	opus []byte // an Opus packet, else nil
-	// part is which 20 ms of its Opus packet the entry stands for: a longer
-	// packet fills several, and only part 0 carries the bytes.
-	part int
-	wide bool // it came as Opus
+	pcm  Frame        // ulaw, decoded
+	opus [2]opusPiece // its two halves, when it came as Opus
+	wide bool         // it came as Opus
+}
+
+// opusPiece is 10 ms of an Opus packet: where in the decoded packet they are.
+// Every piece has the bytes of the whole packet, so it does not matter which
+// of them comes too late. No data: the piece is missing.
+type opusPiece struct {
+	data []byte
+	from int // in samples
+}
+
+// putOpus puts an Opus packet of the given length (a multiple of 10 ms) in jb
+// and returns how many entries it began. Timestamps are rounded to the 10 ms
+// grid of what is playing, as some senders are a millisecond or two off.
+func putOpus(jb *JitterBuffer[packet], ts int64, data []byte, samples int, now time.Time) int {
+	jb.measure(ts, now)
+	base := ts
+	if jb.playing {
+		base = jb.next
+	} else if len(jb.buf) > 0 {
+		base = jb.minTS()
+	}
+	n := 0
+	at := int64(math.Round(float64(ts-base) / pieceMS))
+	for from := 0; from < samples; {
+		half := at & 1
+		key := base + (at-half)*pieceMS
+		p, exists := jb.buf[key]
+		if !exists {
+			p.wide = true
+			n++
+		}
+		for ; half < 2 && from < samples; half++ {
+			if p.wide && p.opus[half].data == nil {
+				p.opus[half] = opusPiece{data, from}
+			}
+			from += pieceSamples
+			at++
+		}
+		if exists {
+			jb.buf[key] = p
+		} else {
+			jb.put(key, p, now)
+		}
+	}
+	return n
 }
 
 // halve conceals a lost entry: ulaw repeats the last frame at half level once
@@ -117,9 +165,10 @@ func (o *opusTx) encode(w *audio.Wide) ([]byte, error) {
 // opusRx decodes what we play. Owned by the call's loop.
 type opusRx struct {
 	dec  opus.Decoder
+	last []byte // the packet decoded last
 	pcm  [opusMaxSamples]int16
-	n    int // samples of the last packet in pcm, 0 when it did not decode
-	loss int // lost frames in a row
+	n    int // samples of last in pcm, 0 when it did not decode
+	loss int // lost samples in a row
 	any  bool
 }
 
@@ -131,24 +180,37 @@ func newOpusRx() (*opusRx, error) {
 	return &opusRx{dec: dec}, nil
 }
 
-// play returns the 20 ms p stands for, concealed when its packet is missing or
-// bad (ok false).
+// play returns the 20 ms p stands for, concealed where its packet is missing
+// or bad (ok false).
 func (o *opusRx) play(p packet) (w audio.Wide, ok bool) {
-	if p.opus != nil {
-		o.n = 0
-		if n, err := o.dec.DecodeToInt16(p.opus, o.pcm[:]); err == nil && n > 0 {
+	ok = true
+	for i, piece := range p.opus {
+		if !o.piece(piece, w[i*pieceSamples:(i+1)*pieceSamples]) {
+			ok = false
+		}
+	}
+	return w, ok
+}
+
+// piece fills out with 10 ms. A packet is decoded once, at the first of its
+// pieces that is played. The decoder conceals in steps of 10 ms because it
+// fades a little at each: a long gap dies away.
+func (o *opusRx) piece(p opusPiece, out []int16) bool {
+	if len(p.data) > 0 && (len(o.last) != len(p.data) || &o.last[0] != &p.data[0]) {
+		o.last, o.n = p.data, 0
+		if n, err := o.dec.DecodeToInt16(p.data, o.pcm[:]); err == nil && n > 0 {
 			o.n, o.any = n, true
 		}
 	}
-	if from := p.part * audio.WideSamples; (p.opus != nil || p.part > 0) && from+audio.WideSamples <= o.n {
-		copy(w[:], o.pcm[from:])
+	if len(p.data) > 0 && p.from+len(out) <= o.n {
+		copy(out, o.pcm[p.from:])
 		o.loss = 0
-		return w, true
+		return true
 	}
-	if o.loss++; o.any && o.loss <= opusMaxLoss {
-		if err := o.dec.DecodePLC(w[:]); err != nil {
-			w = audio.Wide{}
+	if o.loss += len(out); o.any && o.loss <= opusMaxLoss {
+		if err := o.dec.DecodePLC(out); err != nil {
+			clear(out)
 		}
 	}
-	return w, false
+	return false
 }

@@ -105,6 +105,10 @@ func (j *JitterBuffer[T]) target() time.Duration {
 // Put stores a frame with timestamp ts (ms) that arrived at now.
 func (j *JitterBuffer[T]) Put(ts int64, f T, now time.Time) {
 	j.measure(ts, now)
+	j.put(ts, f, now)
+}
+
+func (j *JitterBuffer[T]) put(ts int64, f T, now time.Time) {
 	if j.havePlayed && ts <= j.lastPlayed && j.lastPlayed-ts < jitterLateWindow {
 		j.stats.Late++
 		return
@@ -175,7 +179,9 @@ func (j *JitterBuffer[T]) Get(now time.Time) (f T, st PlayStatus) {
 		j.playing = false
 		return f, PlayIdle
 	}
-	if first := j.minTS(); first > j.next+jitterResync || first < j.next-jitterLateWindow {
+	// A change of codec after an odd number of 10 ms packets leaves the next
+	// frame between two ticks: go to it, or it would never be played.
+	if first := j.minTS(); first > j.next+jitterResync || first <= j.next+frameMS/2 {
 		j.next = first
 	}
 	// Bound the delay: if more than three frames beyond the target are

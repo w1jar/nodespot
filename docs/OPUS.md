@@ -7,11 +7,11 @@ Since 1.10.0 (issue 200). An AllStar link between two nodes that support it carr
 - **Offer.** Our NEW asks for Opus and lists µ-law as well. Opus is bit 34 of Asterisk's formats, so it exists only in the 64-bit elements: FORMAT is ulaw and FORMAT2 is opus; CAPABILITY is ulaw and CAPABILITY2 is opus and ulaw. A node that knows no 64-bit formats sees an ordinary ulaw call.
 - **Answer.** ACCEPT names the codec. For an incoming call we pick Opus when the caller offers it, else ulaw.
 - **Refused for the codec.** An Asterisk that takes only the format asked for (`codecpriority=reqonly`) rejects the call with "Unable to negotiate codec". The node then calls again at once without Opus.
-- **Voice frames.** A full voice frame has the subclass byte `0xa2`; full and mini frames carry one raw Opus packet each. We send 20 ms packets, mono, at 64 kbit/s, which is what µ-law takes. We play packets of up to 120 ms, in any Opus mode (SILK, hybrid, CELT).
+- **Voice frames.** A full voice frame has the subclass byte `0xa2`; full and mini frames carry one raw Opus packet each. We send 20 ms packets, mono, at 64 kbit/s, which is what µ-law takes. We play packets of 10 to 120 ms (multiples of 10 ms), in any Opus mode (SILK, hybrid, CELT). When a long packet comes too late for its first part, the rest of it is still played.
 - **What we play** goes by the subclass of the last full voice frame, so a far node may change the codec during a call.
-- **Lost packets** are concealed by the decoder for up to 100 ms, then silence.
+- **Lost packets** are concealed by the decoder, fading, for up to 100 ms, then silence.
 
-The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). Saving the ASL settings stores it, and a node older than 1.10.0 does not start with a configuration that has it (`unknown setting "opus"`). The log says which codec a link got (`allstar: codec`), and so does `link.codec` in the mode's status.
+The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). It is saved only while it is off: a node older than 1.10.0 does not start with a configuration that has it (`unknown setting "opus"`), so turn Opus on again before going back to an older version. The dashboard tile of a linked node shows the codec, Opus or µ-law. The log says which codec a link got (`allstar: codec`), and so does `link.codec` in the mode's status.
 
 The codec is `github.com/pion/opus`, in pure Go, as the packages are built without cgo. On a server CPU 20 ms take about 0.12 ms to encode and 0.03 ms to decode, with no allocations. It has not been measured on a Raspberry Pi.
 

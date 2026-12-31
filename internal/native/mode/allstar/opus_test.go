@@ -104,3 +104,16 @@ func TestOpusFallsBack(t *testing.T) {
 		t.Error("a refusal for another reason counts as one for the codec")
 	}
 }
+
+// Opus is saved only while it is off: versions before 1.10.0 do not start with
+// a setting they do not know.
+func TestOpusSavedOnlyWhenOff(t *testing.T) {
+	sp := Spec()
+	for v, want := range map[string]string{"true": "", "": "", "false": "false"} {
+		got := sp.Merge(mode.Settings{Values: map[string]string{KeyOpus: "true"}},
+			mode.Settings{Values: map[string]string{KeyNode: "1999", KeyOpus: v}})
+		if s, has := got.Values[KeyOpus]; s != want || has != (want != "") {
+			t.Errorf("%q is saved as %q (%v), want %q", v, s, has, want)
+		}
+	}
+}

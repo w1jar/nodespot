@@ -9,9 +9,10 @@ Release notes are taken from the section of the tag being released
 - AllStar: Opus audio at 48 kHz with nodes that support it; other nodes get µ-law as before (can be turned off)
 - Listen and push-to-talk in the browser carry the full sound of an Opus call
 - USB sound devices with no radio behind them can play and send Opus calls at 48 kHz (Settings, Sound, Levels, Advanced)
+- The ASL tile shows the codec of the link, Opus or µ-law
 
 ### Changed
-- Once you save the ASL settings in this version, 1.9 and older can no longer load the configuration
+- If you turn Opus off, turn it on again before going back to 1.9 or older: those versions cannot load a configuration with it off
 
 ## [1.9.8] - 2026-12-31
 

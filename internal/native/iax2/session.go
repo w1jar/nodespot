@@ -51,6 +51,7 @@ type session struct {
 	lastRxTS     uint32 // latest full or reconstructed voice timestamp
 	jb           *JitterBuffer[packet]
 	rxOpus       bool    // the voice format of mini frames
+	rxOther      bool    // mini frames are in a format we did not offer
 	opusRx       *opusRx // made with the first Opus frame
 	rxKeyed      bool
 	lastVoiceAt  time.Time
@@ -385,12 +386,14 @@ func (s *session) handleFull(f *FullFrame, now time.Time) {
 	case TypeVoice:
 		s.ack(f)
 		s.c.count(func(st *Stats) { st.RxVoiceFull++ })
+		s.rxOther = false
 		switch {
 		case f.Subclass == FormatULaw:
 			s.rxOpus = false
 		case f.Subclass == SubclassOpus && s.c.cfg.Opus:
 			s.rxOpus = true
 		default:
+			s.rxOther = true
 			s.drop(f, "voice format not offered")
 			return
 		}
@@ -687,21 +690,18 @@ func (s *session) useOpus() bool {
 // voice feeds a voice payload to the jitter buffer and tracks keying.
 func (s *session) voice(ts uint32, data []byte, now time.Time) {
 	n := 0
+	if s.rxOther {
+		s.c.count(func(st *Stats) { st.Dropped++ })
+		return
+	}
 	if s.rxOpus {
 		size := opusSamples(data)
-		if size == 0 || size%audio.WideSamples != 0 {
-			// Not Opus, or not a multiple of our 20 ms.
+		if size == 0 || size%pieceSamples != 0 {
+			// Not Opus, or not a multiple of 10 ms.
 			s.c.count(func(st *Stats) { st.Dropped++ })
 			return
 		}
-		n = size / audio.WideSamples
-		for i := 0; i < n; i++ {
-			p := packet{wide: true, part: i}
-			if i == 0 {
-				p.opus = data
-			}
-			s.jb.Put(int64(ts)+int64(i*frameMS), p, now)
-		}
+		n = putOpus(s.jb, int64(ts), data, size, now)
 	} else {
 		frames := DecodeULaw(data)
 		n = len(frames)

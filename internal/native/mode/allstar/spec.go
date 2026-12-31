@@ -100,11 +100,22 @@ func Spec() mode.Spec {
 			{Key: KeyNodeDomain, Label: "Node DNS zone", Kind: mode.FieldText, Advanced: true},
 			mode.RadioSlotField(),
 		},
-		Validate: validate,
+		Validate:  validate,
+		Normalize: dropDefaultOpus,
 		New: func(env mode.Env, s mode.Settings) (mode.Mode, error) {
 			return New(env, s, Options{})
 		},
 	}
+}
+
+// dropDefaultOpus leaves the Opus setting out of the saved settings while it
+// is on, its default: versions before 1.10.0 do not know it and refuse a
+// configuration that has it, so an owner could not go back to them.
+func dropDefaultOpus(s mode.Settings) mode.Settings {
+	if on, err := s.Bool(KeyOpus, true); err == nil && on {
+		delete(s.Values, KeyOpus)
+	}
+	return s
 }
 
 // ValidNode reports whether s is an AllStar node number (4 to 7 digits).

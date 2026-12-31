@@ -41,6 +41,18 @@ func TestJitterBuffer(t *testing.T) {
 			stats: JitterStats{Played: 3},
 		},
 		{
+			name: "a codec change between two ticks",
+			steps: []jbStep{
+				{put: []int64{0, 10, 30}, want: PlayIdle},
+				{want: PlayIdle},
+				{want: PlayFrame, val: 0},
+				{want: PlayFrame, val: 10},
+				{want: PlayFrame, val: 30},
+				{want: PlayIdle},
+			},
+			stats: JitterStats{Played: 3},
+		},
+		{
 			name: "conceals one loss",
 			steps: []jbStep{
 				{put: []int64{100, 120, 160, 180}, want: PlayIdle},

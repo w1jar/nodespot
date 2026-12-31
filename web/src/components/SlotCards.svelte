@@ -188,6 +188,7 @@
         <span class="truncate {c.mode && !c.uses ? CHIP[tone] : ''}" data-testid="slot-mode">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span>
         {#if c.mode && !c.uses}<span class="shrink-0 {CHIP[tone]}">{toneText(tone, c.mode, app.node?.radio.present || app.node?.radio.hatMode === 'dstar')}</span>{/if}
       </span>
+        {#if c.codec}<span class="shrink-0 font-medium normal-case tracking-normal" title="The audio codec of this link" data-testid="slot-codec"><span aria-hidden="true">·</span> {c.codec}</span>{/if}
         {#if timer}<span class="shrink-0 tabular-nums" data-testid="slot-utc" aria-label="UTC time {utcClock(clock.now)}"><span aria-hidden="true">·</span> <span class="@max-md/top:hidden">UTC&nbsp;</span><span class="font-mono text-fg/80">{utcClock(clock.now).slice(0, 5)}<span class="@max-md/top:hidden">{utcClock(clock.now).slice(5)}</span></span><span class="@md/top:hidden">Z</span></span>{/if}
       </span>
       <!-- The buttons touch, and the icons end where the timer does. -->
