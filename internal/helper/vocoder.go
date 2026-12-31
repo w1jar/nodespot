@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/w1jar/nodespot/internal/useragent"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -35,9 +32,8 @@ const (
 )
 
 const (
-	// VocoderKeyURL is the fixed keyring URL and VocoderKeyFingerprint the
-	// only primary key it may hold (rsa4096).
-	VocoderKeyURL         = legacy.KeyURL
+	// VocoderKeyFingerprint is the only primary key that the repository
+	// keyring (legacy.Keyring) may hold (rsa4096).
 	VocoderKeyFingerprint = "6DDFC33CD5FC678659642DF572147EC1E788D4C3"
 
 	DefaultVocoderKeyring    = legacy.KeyringPath
@@ -48,10 +44,8 @@ const (
 	DefaultVocoderDropin = "/etc/systemd/system/md380-emu.service.d/nodespot.conf"
 	vocoderDropinText    = "[Service]\nIPAddressDeny=any\nIPAddressAllow=localhost\n"
 
-	vocoderSuite      = "bookworm" // the repository uses it on trixie too
-	vocoderKeyMaxSize = 1 << 20
-	vocoderKeyTimeout = 30 * time.Second
-	vocoderMinYear    = 2026 // apt rejects a Release file from the future
+	vocoderSuite   = "bookworm" // the repository uses it on trixie too
+	vocoderMinYear = 2026       // apt rejects a Release file from the future
 
 	vocoderUnit    = "md380-emu"
 	vocoderPkg     = "md380-emu"
@@ -111,6 +105,14 @@ func vocoderPackages(_ string) []string {
 
 func (o *Ops) vocoderKeyring() string {
 	return orDefault(o.VocoderKeyring, DefaultVocoderKeyring)
+}
+
+// vocoderKey is the repository keyring that nodespot ships.
+func (o *Ops) vocoderKey() []byte {
+	if o.VocoderKey != nil {
+		return o.VocoderKey
+	}
+	return legacy.Keyring
 }
 func (o *Ops) vocoderSourceList() string {
 	return orDefault(o.VocoderSourceList, DefaultVocoderSourceList)
@@ -200,33 +202,6 @@ func vocoderArgv(script string) []string {
 		"/bin/sh", "-c", script}
 }
 
-// vocoderHTTPGet is the default fetcher of the keyring: fixed URL given by the
-// caller, redirects refused, size capped.
-func vocoderHTTPGet(ctx context.Context, url string) ([]byte, error) {
-	c := &http.Client{Timeout: vocoderKeyTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", useragent.String())
-	resp, err := c.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("keyring download: HTTP %d", resp.StatusCode)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, vocoderKeyMaxSize+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(data) > vocoderKeyMaxSize {
-		return nil, errors.New("keyring download: too large")
-	}
-	return data, nil
-}
-
 // VocoderInstall prepares (platform, clock, key, apt source) and starts the
 // install job in a transient unit, which survives a restart of the helper.
 // Every refusal happens before anything is written. It does nothing when the
@@ -255,15 +230,7 @@ func (o *Ops) VocoderInstall(ctx context.Context) (VocoderStatus, error) {
 	if o.now().Year() < vocoderMinYear {
 		return VocoderStatus{}, ErrVocoderClockUnset
 	}
-	get := o.HTTPGet
-	if get == nil {
-		get = vocoderHTTPGet
-	}
-	raw, err := get(ctx, VocoderKeyURL)
-	if err != nil {
-		return VocoderStatus{}, fmt.Errorf("cannot download the package repository keyring: %w", err)
-	}
-	bin, err := VerifyVocoderKeyring(raw)
+	bin, err := VerifyVocoderKeyring(o.vocoderKey())
 	if err != nil {
 		return VocoderStatus{}, err
 	}

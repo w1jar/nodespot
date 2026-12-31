@@ -18,8 +18,8 @@ func TestConstantsConsistent(t *testing.T) {
 	if !strings.HasPrefix(OldStateDir+"-", OldStateDir) || !strings.HasPrefix(OldHistoryDir, OldStateDir+"-") {
 		t.Errorf("state dirs: %q %q", OldStateDir, OldHistoryDir)
 	}
-	if !strings.HasPrefix(KeyURL, "https://") || !strings.HasPrefix(AptRepoURL, "http://") {
-		t.Error("urls")
+	if !strings.HasPrefix(AptRepoURL, "http://") {
+		t.Error("url")
 	}
 	if !strings.HasSuffix(OldSettingsPrefix, ".") || len(Units) == 0 {
 		t.Error("settings prefix / units")

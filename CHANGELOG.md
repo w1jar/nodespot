@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.8.16] - 2026-12-30
+
+### Fixed
+
+- Vocoder install: no longer fails when the DVSwitch website's certificate has expired
+
 ## [1.8.15] - 2026-12-30
 
 ### Added

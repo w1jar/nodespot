@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/w1jar/nodespot/internal/legacy"
 )
 
 // syntheticKey builds a minimal OpenPGP v4 public key packet (tag 6) and
@@ -53,6 +55,18 @@ func TestVerifyVocoderKeyring(t *testing.T) {
 		if _, err := VerifyVocoderKeyring(in); !errors.Is(err, ErrVocoderKeyMismatch) {
 			t.Errorf("%s accepted: %v", name, err)
 		}
+	}
+}
+
+// The keyring that ships in the binary is the pinned key, and an install with
+// no key injected uses it.
+func TestVocoderShippedKeyring(t *testing.T) {
+	bin, err := VerifyVocoderKeyring((&Ops{}).vocoderKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(bin, legacy.Keyring) {
+		t.Error("the shipped keyring is not in binary form")
 	}
 }
 
@@ -132,7 +146,7 @@ func vocoderOps(t *testing.T, r map[string]resp) (*Ops, *fakeRunner, []byte) {
 		Run: f, OSRelease: rel,
 		VocoderKeyring: filepath.Join(dir, "keyrings", "v.gpg"), VocoderSourceList: filepath.Join(dir, "apt", "v.list"),
 		VocoderDropin: filepath.Join(dir, "d", "nodespot.conf"),
-		HTTPGet:       func(context.Context, string) ([]byte, error) { return bin, nil },
+		VocoderKey:    bin,
 		Now:           func() time.Time { return time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC) },
 	}
 	return o, f, bin
@@ -258,17 +272,9 @@ func TestVocoderInstallRefusals(t *testing.T) {
 	t.Run("wrong key", func(t *testing.T) {
 		err, _, _ := run(t, func(o *Ops, _ map[string]resp) {
 			other, _ := syntheticKey(9)
-			o.HTTPGet = func(context.Context, string) ([]byte, error) { return other, nil }
+			o.VocoderKey = other
 		})
 		if !errors.Is(err, ErrVocoderKeyMismatch) {
-			t.Fatalf("%v", err)
-		}
-	})
-	t.Run("download fails", func(t *testing.T) {
-		err, _, _ := run(t, func(o *Ops, _ map[string]resp) {
-			o.HTTPGet = func(context.Context, string) ([]byte, error) { return nil, errors.New("offline") }
-		})
-		if err == nil || !strings.Contains(err.Error(), "offline") {
 			t.Fatalf("%v", err)
 		}
 	})
