@@ -377,7 +377,7 @@ func (e *env) raw(method, path string, body any, cookie string, extra map[string
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if cookie != "" {
-		req.Header.Set("Cookie", auth.CookieName+"="+cookie)
+		req.Header.Set("Cookie", auth.CookieNameHTTP+"="+cookie)
 	}
 	for k, v := range extra {
 		if v == "" {
@@ -447,7 +447,7 @@ func TestSetupAndSession(t *testing.T) {
 	}
 	var cookie *http.Cookie
 	for _, c := range (&http.Response{Header: hdr}).Cookies() {
-		if c.Name == auth.CookieName {
+		if c.Name == auth.CookieNameHTTP {
 			cookie = c
 		}
 	}
@@ -1274,7 +1274,7 @@ func (e *env) stream(role string) *sseStream {
 	e.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	req, _ := http.NewRequestWithContext(ctx, "GET", e.ts.URL+"/api/events", nil)
-	req.Header.Set("Cookie", auth.CookieName+"="+e.ck[role])
+	req.Header.Set("Cookie", auth.CookieNameHTTP+"="+e.ck[role])
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		cancel()
