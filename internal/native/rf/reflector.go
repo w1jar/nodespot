@@ -236,12 +236,17 @@ func (r *Reflector) toRadio(h network.CallHeader) network.CallHeader {
 	if own && !r.c.ZeroFallback {
 		id = r.c.StationID
 	}
-	tg := a.fitTG(mode.ReceiveTG(r.c.Mode.Name(), r.Linked()), r.c.TalkTG)
+	tg := r.airTG()
 	out := xmode.FromReflector(h, id, tg, r.c.Slot)
 	out.Src = a.airSrc(h.Src, h.SrcID)
 	// The node's own NXDN ID is often the radio's too: not its echo.
 	out.LoopExempt = own && a.OwnIDs
 	return out
+}
+
+// airTG is the talkgroup the linked reflector's calls reach the radio on.
+func (r *Reflector) airTG() uint32 {
+	return r.c.Air.fitTG(mode.LinkedTG(r.c.Mode.Name(), r.c.Mode.Status().Target), r.c.TalkTG)
 }
 
 func (r *Reflector) push(ev mode.FrameEvent) {
@@ -291,9 +296,10 @@ func (r *Reflector) SendHeader(h network.CallHeader) error {
 		r.log.Info("rf: RF call not passed to the "+name+" reflector: the echo test is a DMR network's", "src", h.SrcID, "tg", h.TG)
 		return mode.ErrCallConsumed
 	}
-	if h.TG == 0 || h.TG == r.c.TalkTG {
+	if h.TG == 0 || h.TG == r.c.TalkTG || mode.TalksOnLinked(r.c.Mode.Status().Target, h.TG, r.airTG()) {
 		// The talk-through talkgroup talks on what is linked now (from the
-		// radio or the web app) and never relinks.
+		// radio or the web app) and never relinks. So does TG 99 while a
+		// reflector with no number is heard on it.
 		if linked == "" {
 			r.log.Info("rf: RF call not passed to the "+name+" reflector: nothing is linked ("+talkText(h.TG)+" talks on what is linked; link a reflector in the web app or dial its number)", "tg", h.TG)
 			return mode.ErrUnlinkedCall

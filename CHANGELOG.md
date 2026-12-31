@@ -10,6 +10,10 @@ Release notes are taken from the section of the tag being released
 - Vocoders page: each timeslot has its own choice of software, USB stick, AMBE server or none
 - Two AMBE servers, one for each timeslot
 
+### Fixed
+- EchoLink on an MMDVM hat: a station linked by callsign or conference name is heard on its node number, not on TG 99
+- A reply on TG 99 talks on the linked station or reflector when its calls arrive on TG 99
+
 ## [1.9.6] - 2026-12-30
 
 ### Added
