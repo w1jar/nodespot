@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.9.7
+For nodespot 1.9.8
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -1050,7 +1050,9 @@ One stick can serve all the nodes in the house, for one call at a time.
 
 An address without a port means port 2460. An AMBE server of another kind works too.
 
-Other programs that use an AMBE server, such as Analog_Bridge, can use the stick as well. Some of them, like older Analog_Bridge versions, accept only an AMBE3000R chip. So for a stick with the newer AMBE3000F chip, **Report as AMBE3000R** under **Advanced** is on by default; turn it off if a program should see the chip's own name.
+Other programs that use an AMBE server, such as Analog_Bridge, can use the stick or **Software** as well. Both do DMR, YSF, NXDN and D-Star; **Software** does D-Star from version 1.9.8.
+
+Some programs, like older Analog_Bridge versions, accept only an AMBE3000R chip. So for a stick with the newer AMBE3000F chip, **Report as AMBE3000R** under **Advanced** is on by default; turn it off if a program should see the chip's own name.
 
 A vocoder works for one node at a time. When that node has been quiet for 10 seconds, another one can have it; the time is under **Advanced**.
 
