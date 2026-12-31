@@ -204,6 +204,7 @@ func (m *Mode) Connect(_ context.Context, t mode.Target) error {
 	if t.ID == "" {
 		return errors.New("echolink: no station given")
 	}
+	t.Number = 0 // the directory says it once the station is called
 	m.mu.Lock()
 	if m.stop == nil {
 		m.mu.Unlock()
@@ -258,8 +259,11 @@ func (m *Mode) link(ctx context.Context, d Directory, t mode.Target) {
 	st := c.Station()
 	if st.Location != "" && t.Name == "" {
 		t.Name = st.Location
-		m.SetTarget(&t)
 	}
+	if st.ID > 0 && st.ID <= mode.DialTGMax {
+		t.Number = uint32(st.ID)
+	}
+	m.SetTarget(&t)
 	m.env.Logger().Info("echolink: connected", "station", st.Callsign)
 	m.SetState(mode.StateConnected, "connected to "+st.Callsign, "")
 	// The counters are the connection's: the receive queue's overflow

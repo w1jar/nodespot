@@ -469,7 +469,7 @@
 <SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => { if (slotUi.pickFav) void show(doTap(slotUi.pickFav, n)); }} />
 
 <style>
-  /* The colours are the app's (app.css); the map adds sea, land and line shades. */
+  /* The colours and the corners are the app's (app.css: 4px on a button, 6px on a card); the map adds sea, land and line shades. */
   .callermap { --sea: #cfdde9; --land: #f8f9fb; --coast: #a3b5c6; --border: #a9b4c1; --state: #d3dae2; --place: #66738a; --sub: #475264; --live: #b91c1c; --ring: #dc2626; --pin: #0369a1;
     position: fixed; inset: 0; z-index: 20; overflow: hidden; background: var(--sea); font-size: 16px; line-height: 1.4; user-select: none; -webkit-user-select: none; }
   :global(html.dark) .callermap { --sea: #0a0e14; --land: #1a2430; --coast: #3a4d64; --border: #41546c; --state: #2a384a; --place: #8192a8; --sub: #a9b6c8; --live: #a11d24; --ring: #f8545c; --pin: #22b8ff; }
@@ -485,7 +485,7 @@
   .dot { --r: clamp(11px, 1.3vmin, 17px); --c: color-mix(in srgb, var(--pin) 88%, var(--place)); --rim: color-mix(in srgb, var(--pin) 40%, var(--land)); width: calc(var(--r) * 2); height: calc(var(--r) * 2); left: calc(var(--r) * -1); top: calc(var(--r) * -1);
     background: var(--c); border: 3px solid var(--rim); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); }
   .last .dot, .live .dot { --rim: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 0 calc(var(--r) * 1.2) calc(var(--r) * 0.3) color-mix(in srgb, var(--c) 55%, transparent); }
-  .tag { position: absolute; white-space: nowrap; font: 700 clamp(15px, 2vmin, 26px)/1 var(--font-mono); padding: 7px 10px; border-radius: 6px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+  .tag { position: absolute; white-space: nowrap; font: 700 clamp(15px, 2vmin, 26px)/1 var(--font-mono); padding: 7px 10px; border-radius: 4px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
   .tag small { font: 500 0.86em/1 var(--font-sans); color: var(--muted); margin-left: 6px; }
   .pin.live { z-index: 5; }
   .live .dot { --r: clamp(12px, 1.4vmin, 18px); --c: var(--ring); }
@@ -494,7 +494,7 @@
     border: 4px solid var(--ring); background: color-mix(in srgb, var(--ring) 32%, transparent); animation: ring 2.1s cubic-bezier(0.2, 0.6, 0.35, 1) infinite; }
   .live .ring + .ring { animation-delay: -1.05s; }
   @keyframes ring { from { transform: scale(0.12); opacity: 1; } 55% { opacity: 0.6; } to { transform: scale(1); opacity: 0; } }
-  .bubble { position: absolute; left: 0; bottom: 26px; transform: translateX(calc(-50% + var(--dx, 0px))); background: var(--live); color: #fff; border-radius: 14px; padding: clamp(10px, 1.4vmin, 18px) clamp(14px, 2vmin, 26px); white-space: nowrap; text-align: center; box-shadow: 0 6px 22px rgb(0 0 0 / 0.35); }
+  .bubble { position: absolute; left: 0; bottom: 26px; transform: translateX(calc(-50% + var(--dx, 0px))); background: var(--live); color: #fff; border-radius: 6px; padding: clamp(10px, 1.4vmin, 18px) clamp(14px, 2vmin, 26px); white-space: nowrap; text-align: center; box-shadow: 0 6px 22px rgb(0 0 0 / 0.35); }
   .bubble::after { content: ''; position: absolute; left: 50%; bottom: -11px; margin-left: calc(-12px - var(--ax, 0px)); border: 12px solid transparent; border-bottom: 0; border-top-color: var(--live); }
   .pin:global(.flip) .bubble { bottom: auto; top: 26px; }
   .pin:global(.flip) .bubble::after { bottom: auto; top: -11px; border: 12px solid transparent; border-top: 0; border-bottom-color: var(--live); }
@@ -505,11 +505,11 @@
   header { position: absolute; inset: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px clamp(16px, 2vw, 32px); pointer-events: none; }
   header > * { pointer-events: auto; }
   .left { display: flex; gap: 8px; }
-  .plate { background: color-mix(in srgb, var(--surface) 90%, transparent); border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .plate { background: color-mix(in srgb, var(--surface) 90%, transparent); border-radius: 4px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; min-height: 44px; }
   .clock span { color: var(--muted); font-weight: 500; }
   .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; white-space: nowrap; }
   /* Listen and the timeslots look like buttons: an edge and a lighter fill than the map. The timeslot shown has the blue outline, one with a call turns red. */
-  .hear, .slots button { --edge: color-mix(in srgb, var(--fg) 34%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--fg) 13%, var(--surface)); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 4px rgb(0 0 0 / 0.35); }
+  .hear, .slots button { --edge: color-mix(in srgb, var(--fg) 34%, transparent); border-radius: 4px; background: color-mix(in srgb, var(--fg) 13%, var(--surface)); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 4px rgb(0 0 0 / 0.35); }
   .slots { display: flex; gap: 8px; }
   .slots button { height: 44px; padding: 0 13px; display: flex; align-items: center; gap: 7px; font-weight: 600; }
   .slots button:hover { background: color-mix(in srgb, var(--fg) 21%, var(--surface)); }
@@ -519,7 +519,7 @@
   .slots i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
   .tools { display: flex; margin: -8px -14px -8px 0; }
   .tools button { width: 44px; height: 44px; display: grid; place-items: center; }
-  .follow { position: absolute; right: clamp(16px, 2vw, 32px); top: 72px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+  .follow { position: absolute; right: clamp(16px, 2vw, 32px); top: 72px; min-height: 44px; padding: 0 18px; border-radius: 4px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
 
   /* The card is see-through, over the map; the map's names keep clear of it, so only outlines show behind the text. */
   .dock { position: absolute; inset: auto 0 var(--listen-bar, 0px); pointer-events: none; } /* above the Listen bar */
@@ -530,7 +530,7 @@
   .favs { --l: 0px; --r: 0px; display: flex; gap: 8px; max-width: 100%; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
   .favs.l { --l: 28px; } .favs.r { --r: 28px; }
   .favs.l, .favs.r { mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
-  .favs button { flex: none; min-height: 52px; max-width: 13rem; padding: 7px 17px; border-radius: 10px; text-align: left; line-height: 1.25; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
+  .favs button { flex: none; min-height: 52px; max-width: 13rem; padding: 7px 17px; border-radius: 4px; text-align: left; line-height: 1.25; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
   .favs button:hover { background: color-mix(in srgb, var(--surface) 80%, transparent); }
   .favs button.on { border-color: var(--accent); }
   .favs button.tx { border-color: color-mix(in srgb, var(--ring) 50%, transparent); } /* as the card (.call.on) */
@@ -541,10 +541,10 @@
   .favs em { font-style: normal; }
   .favs i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
   .credit { font-size: 11px; line-height: 1; color: var(--place); white-space: nowrap; }
-  .call { position: relative; container-type: inline-size; width: clamp(340px, 37vw, 660px); display: grid; grid-template: auto auto 1fr / auto minmax(0, 1fr) auto; column-gap: var(--gap); padding: clamp(12px, 1.7vh, 20px) clamp(16px, 1.6vw, 28px); border-radius: 14px;
+  .call { position: relative; container-type: inline-size; width: clamp(340px, 37vw, 660px); display: grid; grid-template: auto auto 1fr / auto minmax(0, 1fr) auto; column-gap: var(--gap); padding: var(--pad); border-radius: 6px;
     border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
   /* The card's button lies under its text, which lets every press through. */
-  .open { position: absolute; inset: 0; border-radius: 13px; }
+  .open { position: absolute; inset: 0; border-radius: 5px; }
   .open:hover { background: color-mix(in srgb, var(--surface) 45%, transparent); }
   .call > :not(.open) { position: relative; pointer-events: none; }
   .top { grid-column: 1/-1; display: flex; justify-content: space-between; gap: 16px; font-size: clamp(14px, min(1.8vh, 3.8cqw), 20px); font-weight: 500; color: var(--sub); white-space: nowrap; }
@@ -560,7 +560,7 @@
   .call.on .top span { color: var(--fg); font-weight: 600; }
   .top i { width: 0.65em; height: 0.65em; border-radius: 50%; background: var(--ring); }
   /* --s: the largest callsign, --t: the text under it; the flag is as tall as both. A long callsign (--n characters) gets smaller, to fit between the flag and the time (--tn characters). */
-  .call { --in: calc(var(--flag) * 0.06); --s: min(6.8vh, 14cqw, 88px); --t: clamp(15px, min(2.15vh, 4.4cqw), 25px); --flag: calc(var(--s) * 1.02 + var(--t) * 1.35); --clock: max(17px, min(3.7vh, 14cqw - 28px, 46px)); --gap: 16px; --ago: 0px; --small: clamp(15px, 2vh, 22px); }
+  .call { --in: calc(var(--flag) * 0.06); --s: min(6.8vh, 14cqw, 88px); --t: clamp(15px, min(2.15vh, 4.4cqw), 25px); --flag: calc(var(--s) * 1.02 + var(--t) * 1.35); --clock: max(17px, min(3.7vh, 14cqw - 28px, 46px)); --pad: clamp(12px, 1.7vh, 20px); --gap: var(--pad); --ago: 0px; --small: clamp(15px, 2vh, 22px); }
   .call.last { --ago: calc(var(--small) * 4); } /* "just now" */
   /* The callsign's capitals start just under the top of the flag, and the baseline of the line under it is as far above the bottom (--in), so the tails do not
      hang below the flag (text-box, else a line one cap high). Without a flag its box stays, with no width. The text clips only sideways, so the tails show. */
@@ -590,7 +590,7 @@
     .conn { order: 1; }
     .clock { position: relative; font-size: 16px; padding: 8px 10px; }
     .tools { position: absolute; right: 0; top: calc(100% + 8px); margin: 0; gap: 8px; }
-    .tools button { border-radius: 10px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
+    .tools button { border-radius: 4px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
     .follow { top: 120px; }
   }
   /* On its side the pinned favorites are one row beside the card, that scrolls sideways; upright they are one below it. */

@@ -8,7 +8,7 @@
   import { applyOutput, applyVolume } from '../lib/listen.svelte';
   import { gainText, takeVerdict } from '../lib/micCheck';
   import { applyCheck, askMic, check, gainNow, loadHttps, ptt, secureNow, startMicCheck, stopMicCheck, talkKind } from '../lib/ptt.svelte';
-  import { app } from '../lib/store.svelte';
+  import { settings } from '../lib/settings.svelte';
   import LevelControls from './LevelControls.svelte';
   import LevelSlider from './settings/LevelSlider.svelte';
   import Volume2 from '@lucide/svelte/icons/volume-2';
@@ -51,7 +51,7 @@
   <div class="grid gap-x-8 gap-y-4 @xl:grid-cols-2">
     <section class="min-w-0 space-y-3" aria-labelledby="{idp}-mic-title">
       <h3 id="{idp}-mic-title" class="text-sm font-semibold">This browser's microphone</h3>
-      {#if !app.pttOn}
+      {#if !settings.webPtt}
         <p class="text-muted" data-testid="audio-ptt-off">Push-to-talk from the browser is off. <a class={LINK} href="#/settings/sound/mic" data-testid="audio-ptt-on">Turn it on</a></p>
       {:else if !secure}
         <p class="text-muted" data-testid="audio-insecure">The microphone works only on the secure page. <a class={LINK} href={secureUrl || '#/settings/network/web'} data-testid="audio-secure">{secureUrl ? 'Open the secure page' : 'Set up the secure page'}</a></p>

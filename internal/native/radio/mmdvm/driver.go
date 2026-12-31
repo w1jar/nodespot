@@ -791,6 +791,19 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 	return nil
 }
 
+// SetTXText sets the text a D-Star hat sends with transmission call (see
+// radio.TextSender).
+func (d *Driver) SetTXText(call uint64, text string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	h, ok := d.hat.(*dstarHat)
+	if !ok || call == 0 || d.hatCall != call || d.hatCut {
+		return false
+	}
+	h.setText(text)
+	return true
+}
+
 // WriteVoice adds one AMBE frame to the transmission f.Call.
 func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 	if d.hat != nil {

@@ -4,7 +4,7 @@
 import { api } from './api';
 import { gainKind, type Kind } from './audioprefs';
 import { audio, loadDevices, setManual } from './audioprefs.svelte';
-import { decay, RATE, WIDE_RATE } from './listen';
+import { meterStep, RATE, WIDE_RATE } from './listen';
 import { hooks, listen, sendBinary } from './listen.svelte';
 import { applyMicGain, checkBlocked, CHECK_SECONDS, clampGain, clipped, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
 import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, talkKeys, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
@@ -99,7 +99,7 @@ let node: AudioWorkletNode | null = null;
 let warm: ReturnType<typeof setTimeout> | undefined;
 let ds: Downsampler | null = null;
 let framer = new Framer(0);
-let lastLevel = 0;
+let lastLevel = 0, lastLevelAt = 0; // of the newest block of the microphone, and when it came
 let meter: ReturnType<typeof setInterval> | undefined;
 let mockTick: ReturnType<typeof setInterval> | undefined;
 let openAuto = true; // autoGainControl the open stream was asked for
@@ -191,7 +191,7 @@ function onAudio(x: Float32Array): void {
   if (!ptt.keyed || !ds) return; // never send while unkeyed
   applyMicGain(x, gainNow());
   if (clipped([x])) hotUntil = performance.now() + 1000;
-  lastLevel = Math.max(lastLevel, micLevel(x));
+  lastLevel = micLevel(x); lastLevelAt = performance.now();
   for (const f of framer.push(ds.process(x))) {
     if (!sendBinary(f)) { release(false); return; }
   }
@@ -203,7 +203,7 @@ function onCheckAudio(x: Float32Array): void {
   if (audio.manual) checkBlocks.push(x.slice());
   applyMicGain(x, gainNow());
   if (!audio.manual) checkBlocks.push(x.slice());
-  check.level = decay(check.level, micLevel(x), 50);
+  check.level = meterStep(check.level, micLevel(x), 1000 * x.length / (actx?.sampleRate ?? 8000));
 }
 
 /** Starts the mic check (a user gesture). Records CHECK_SECONDS, then fills check.result. */
@@ -307,7 +307,13 @@ export function pttDown(slot: number): void {
       framer = new Framer(slot);
       if (actx) ds = new Downsampler(actx.sampleRate); // a fresh filter: no tail of the last transmission
       ptt.keyed = true;
-      meter = setInterval(() => { ptt.level = decay(ptt.level, lastLevel, 50); lastLevel = 0; ptt.hot = performance.now() < hotUntil; }, 50);
+      let at = performance.now();
+      meter = setInterval(() => {
+        const now = performance.now();
+        ptt.level = meterStep(ptt.level, now - lastLevelAt < 150 ? lastLevel : 0, now - at); // no block for a while: nothing is heard
+        at = now;
+        ptt.hot = now < hotUntil;
+      }, 20);
       if (isMock) mockServer(slot);
     } catch (e) {
       if (my !== gen) return;
@@ -384,7 +390,7 @@ function mockServer(slot: number): void {
   ptt.left = left;
   mockTick = setInterval(() => {
     // A voice-like level so the meter moves.
-    lastLevel = Math.max(lastLevel, 0.35 + 0.4 * Math.abs(Math.sin(Date.now() / 170)));
+    lastLevel = 0.35 + 0.4 * Math.abs(Math.sin(Date.now() / 170)); lastLevelAt = performance.now();
   }, 50);
   const t = setInterval(() => {
     if (!ptt.keyed) { clearInterval(t); return; }

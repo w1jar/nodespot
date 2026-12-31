@@ -97,19 +97,20 @@ type opts struct {
 	imageSetup  api.ImageSetup
 	linux       auth.LinuxUsers
 
-	noUsers   bool
-	dev       bool
-	updates   *updates.Manager
-	updatesFn func(st *store.Store) *updates.Manager
-	power     api.Power
-	sysHost   api.SystemHost
-	hostlists *hostlists.Manager
-	log       *diag.Ring
-	cfg       func() config.Config
-	backupFn  func(st *store.Store) *backupsvc.Service
-	restart   func()
-	https     api.HTTPSControl
-	favorites string // Deps.FavoritesFile
+	noUsers     bool
+	dev         bool
+	updates     *updates.Manager
+	updatesFn   func(st *store.Store) *updates.Manager
+	power       api.Power
+	sysHost     api.SystemHost
+	hostlists   *hostlists.Manager
+	log         *diag.Ring
+	cfg         func() config.Config
+	backupFn    func(st *store.Store) *backupsvc.Service
+	restart     func()
+	https       api.HTTPSControl
+	favorites   string // Deps.FavoritesFile
+	listenMoved string // Deps.ListenMovedFile
 	// schedules builds a schedule engine on a fake clock (env.clk), in New
 	// York time; the clock starts on Tuesday 2026-11-17 18:59:50.
 	schedules bool
@@ -275,7 +276,7 @@ func newEnv(t *testing.T, o opts) *env {
 		Auth: as, Store: st, Node: nd, Nodelist: nl, System: system.New("test", api.SystemNode(nd)), Updates: o.updates, Version: "test",
 		AllowedOrigins: origins, Logger: quiet,
 		Log: o.log, PlatformPaths: &diag.PlatformPaths{DeviceModel: "/nonexistent"},
-		Power: o.power, SysHost: o.sysHost, HostLists: o.hostlists, HTTPS: o.https, FavoritesFile: o.favorites,
+		Power: o.power, SysHost: o.sysHost, HostLists: o.hostlists, HTTPS: o.https, FavoritesFile: o.favorites, ListenMovedFile: o.listenMoved,
 		Ambe: o.ambeSrv, AmbeOnlyFile: filepath.Join(dir, "ambe-only"),
 	}
 	if o.ambeOnly != "" {
@@ -543,7 +544,7 @@ func TestSignedInIsEnough(t *testing.T) {
 	// Anonymous requests are refused, whatever the endpoint.
 	for _, r := range []struct{ m, p string }{
 		{"POST", "/api/select"}, {"GET", "/api/station"}, {"PUT", "/api/station"}, {"GET", "/api/radio"},
-		{"POST", "/api/nodelist/refresh"}, {"GET", "/api/bm"}, {"GET", "/api/tgif"}, {"POST", "/api/tgif/static"}, {"GET", "/api/updates"}, {"POST", "/api/password"},
+		{"POST", "/api/nodelist/refresh"}, {"GET", "/api/bm"}, {"GET", "/api/tgif"}, {"POST", "/api/tgif/static"}, {"GET", "/api/updates"}, {"POST", "/api/updates/later"}, {"POST", "/api/password"},
 		{"GET", "/api/system/terminal"}, {"POST", "/api/backup"}, {"GET", "/api/audit"},
 	} {
 		expectErr(t, e, "", r.m, r.p, sel, 401, "unauthorized")

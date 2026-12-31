@@ -19,7 +19,7 @@ export const settings: Entry[] = [
     ['Timeslots', 'simplex duplex split ts1 ts2'], ['Squelch (COS) input', 'carrier'], ['Invert PTT', 'polarity'], ['Keep modes running in the background', 'single mode switch']),
   ...on('radio/channel', ['Frequency (MHz)', 'channel simplex sa818'], ['Receive frequency (MHz)', 'rx channel'], ['Transmit frequency (MHz)', 'tx channel'], ['RF power (%)', 'watt'],
     ['Color code', 'colour cc dmr'], ['CTCSS / DCS', 'pl tone subtone'], ['Squelch (0 to 8)', 'sql'], ['Narrow channel', '12.5 khz bandwidth'], ['Volume', 'sa818'], ['Tail tone', 'squelch tail'],
-    ['Mode of the hat', 'dmr ysf p25 nxdn'], ['P25 NAC (hex)', 'network access code'], ['NXDN RAN', 'random access number'], 'Source ID on the air for non-DMR callers',
+    ['MMDVM mode', 'hat mode of the hat dmr ysf p25 nxdn'], ['P25 NAC (hex)', 'network access code'], ['NXDN RAN', 'random access number'], 'Source ID on the air for non-DMR callers',
     ['CW ID on the hat', 'morse identify'], 'CW ID level (%)', ['Radio delay (ms)', 'txdelay'], 'Gap between calls (ms)', ['Experimental modes', 'pocsag m17'],
     ['Receive tone (CTCSS / DCS)', 'pl k4h818'], ['Transmit tone (CTCSS / DCS)', 'pl k4h818'], ['TX gain', 'k4h818 power'], ['Pre/de-emphasis', 'sa818 filter'], ['High-pass', 'removes pl tone sa818 filter hum'], ['Low-pass', 'sa818 filter'],
     ['Receive squelch tail elimination (STE)', 'k4h818'], ['Transmit squelch tail elimination (STE)', 'k4h818'],

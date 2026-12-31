@@ -36,6 +36,8 @@ const (
 	KeyDMRID    = "dmr_id"
 	KeyNXDNID   = "nxdn_id"
 	KeyPassword = "password"
+	// KeyCallerText is the D-Star setting that sends callers' names to a D-Star radio on the hat.
+	KeyCallerText = "caller_text"
 	// KeyESSID is the per-mode ESSID of older configs. The ESSID is one station setting now (Env.ESSID); the
 	// key is read only to migrate it (see TakeLegacyESSID) and dropped from every mode's settings.
 	KeyESSID     = "essid"
@@ -268,18 +270,18 @@ var defs = []def{
 		// Beacon (QSO One): a Homebrew DMR master of its own, signed in to like any other (the same login as TGIF).
 		// Its rooms are numbered talkgroups (38001 to 40999) on timeslot 2: tuning to a room sends a short key-up
 		// on the room's talkgroup, and the node talks on the room's own number; see docs/MANUAL.md.
-		// The hotspot key is the login password: Secret, so the control API never returns it. The server address and
+		// The login password is the hotspot's key on qso1.net: Secret, so the control API never returns it. The server address and
 		// port are per user (My hotspots on qso1.net): no built-in server.
 		ambe: true, name: mode.Beacon, title: "Beacon", ctlMode: ctl.ModeBeacon, login: true, target: targetTG,
 		label: "Room", help: "A Beacon (QSO One) room number, such as 38306 for Worldwide. Room numbers are listed at qso1.net/guides/beacon-rooms. 4000 stops Beacon sending.",
 		fields: []mode.Field{
 			dmrIDField,
 			{Key: KeyAddress, Label: "Server address", Kind: mode.FieldText, Required: true,
-				Help: "The server address shown under My hotspots on qso1.net after you make a hotspot key (the host name only; the port goes below)."},
+				Help: "The server address shown under My hotspots on qso1.net after you press No install (openSPOT) and save your DMR ID (the host name only; the port goes below)."},
 			{Key: KeyPort, Label: "Server port", Kind: mode.FieldNumber, Required: true, Default: strconv.Itoa(ctl.BeaconDefaultPort),
 				Help: "The server port shown under My hotspots on qso1.net. Usually 62031."},
-			{Key: KeyPassword, Label: "Hotspot key", Kind: mode.FieldPassword, Required: true, Secret: true, WriteOnly: true,
-				Help: "Your QSO One hotspot key (QB1-...), made under My hotspots on qso1.net. One key per node. It is never shown again; a backup holds it only when made with passwords included."},
+			{Key: KeyPassword, Label: "Password", Kind: mode.FieldPassword, Required: true, Secret: true, WriteOnly: true,
+				Help: "The password shown under My hotspots on qso1.net, next to the server address. Use one hotspot key per node. The password is never shown again here; a backup holds it only when made with passwords included."},
 			callsignField(false),
 			{Key: KeyAppCaller, Label: "ID for app callers", Kind: mode.FieldSelect, Advanced: true, Options: []string{AppIDStation, AppIDZero}, Default: AppIDStation,
 				OptionLabels: map[string]string{AppIDStation: "My station ID", AppIDZero: "0 (none)"},
@@ -366,12 +368,14 @@ var defs = []def{
 		// and talked on from the browser (PTT), coded by an AMBE-3000 chip or the
 		// software vocoder.
 		// Frames of a radio on a D-Star hat pass through as they are.
-		experimental: true, name: mode.DStar, title: "D-Star", ctlMode: ctl.ModeDStar, target: targetDStar, needsHost: true,
+		name: mode.DStar, title: "D-Star", ctlMode: ctl.ModeDStar, target: targetDStar, needsHost: true,
 		label: "Reflector", help: `A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.`,
 		fields: []mode.Field{
 			callsignField(true),
 			advanced("node_module", "Node module", mode.FieldText, "B",
 				"The letter after your callsign on the reflector, as in N0CALL B."),
+			{Key: KeyCallerText, Label: "Show caller names on the radio", Kind: mode.FieldBool, Default: "true", HatOnly: true,
+				Help: "For a D-Star radio on a hat in D-Star mode. The radio shows the caller's first name with the state or province (US and Canada) or the country, as the call's message. It takes the place of the caller's own message; a caller who is not in the lists keeps theirs."},
 			optionsField,
 		},
 	},
@@ -437,8 +441,8 @@ func ShowOnRoomNumber(s mode.Settings) bool {
 
 // BeaconServerNeed and BeaconKeyNeed say where a Beacon (QSO One) user finds the settings that have no default.
 const (
-	BeaconServerNeed = "Beacon needs the server address and port shown under My hotspots on qso1.net after you make a hotspot key."
-	BeaconKeyNeed    = "Beacon needs a hotspot key: make one under My hotspots on qso1.net."
+	BeaconServerNeed = "Beacon needs the server address and port shown under My hotspots on qso1.net after you press No install (openSPOT) and save your DMR ID."
+	BeaconKeyNeed    = "Beacon needs the password shown under My hotspots on qso1.net, next to the server address."
 )
 
 // BMHatWarning is shown when the DMR mode logs in to a BrandMeister master

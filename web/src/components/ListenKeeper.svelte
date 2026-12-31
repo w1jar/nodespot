@@ -5,6 +5,7 @@
   import { escStopsListen, keyIgnored, listenKeyTarget, SETTLE_MS, START_GUARD_MS } from '../lib/ptt';
   import { pttUp, settleTalk } from '../lib/ptt.svelte';
   import { app } from '../lib/store.svelte';
+  import { settings } from '../lib/settings.svelte';
   import { trackBM } from '../lib/bmstate.svelte';
   import { bindTile, flushAudio, listen, pickSlot, savedSlot, startListen, stopListen } from '../lib/listen.svelte';
   import { router } from '../lib/router.svelte';
@@ -71,7 +72,7 @@
     if (e.key !== ' ' && e.code !== 'Space') { slotKey(e); return; }
     // Space without Listen keeps its use in the page (it scrolls, or presses the focused button), and says what is missing.
     const say = 'Turn on Listen to talk';
-    if (listen.status === 'off' && app.pttOn && tiles.list.some(listenable) && !t?.closest?.('button, a, summary') && !toasts.list.some((x) => x.text === say)) toast(say, 'info');
+    if (listen.status === 'off' && settings.webPtt && tiles.list.some(listenable) && !t?.closest?.('button, a, summary') && !toasts.list.some((x) => x.text === say)) toast(say, 'info');
   }
 </script>
 <svelte:window onkeydown={onKey} />

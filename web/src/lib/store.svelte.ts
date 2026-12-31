@@ -33,13 +33,11 @@ export const app = $state<{
   hotspot: boolean;
   /** The first start of an image is still going on (GET /api/setup). */
   firstRun: FirstRun | null;
-  /** Settings > Sound: push-to-talk from the browser is on (GET /api/audio/ptt); off until read. */
-  pttOn: boolean;
 }>({
   ready: false, setupNeeded: false, linuxLogin: false, nobody: false, restoreHold: false, user: null, instance: '', node: null, modes: [], heard: [], events: [], favorites: [], schedules: null, nowcalling: null, system: null,
   conn: 'offline', stateAt: Date.now(), version: '', haveFavorites: false, updating: null,
-  updates: { nodespot: false, nodespotVersion: '', os: 0, security: 0, reboot: false }, restarting: null,
-  hotspot: false, firstRun: null, pttOn: false,
+  updates: { nodespot: false, nodespotVersion: '', os: 0, security: 0, reboot: false, later: false }, restarting: null,
+  hotspot: false, firstRun: null,
 });
 
 /** Ticking clock (ms) so durations advance between updates. */
@@ -191,7 +189,6 @@ export async function setSchedulesEnabled(on: boolean) { app.schedules = await a
 /** What a manual connect/disconnect does to the schedules. */
 export async function setManualAction(m: ManualAction) { app.schedules = await api.setScheduleSettings(m); }
 
-export async function refreshPtt() { try { app.pttOn = (await api.pttSetting()).enabled === true; } catch { app.pttOn = false; } }
 export async function refreshFavorites() { app.favorites = (await api.favorites()) ?? []; app.haveFavorites = true; }
 
 export async function logout() {
@@ -210,7 +207,6 @@ export function onLoggedIn(u: User) {
   refreshHeard(true);
   api.settings().then(applySettings).catch(() => {});
   api.system().then((s) => { app.system = s; }).catch(() => {});
-  void refreshPtt();
 }
 
 export async function boot() {

@@ -23,7 +23,7 @@ export interface OSUpdates {
   /** Non-fatal notes of the last check (e.g. a package repository could not be refreshed). */ warnings?: string[];
 }
 /** Admin-only SSE event "updates": counts only. */
-export interface UpdatesBadge { nodespot: boolean; nodespotVersion: string; os: number; security: number; reboot: boolean }
+export interface UpdatesBadge { nodespot: boolean; nodespotVersion: string; os: number; security: number; reboot: boolean; later: boolean }
 
 // ---- The node: one radio, one active mode (GET /api/node, SSE "node").
 
@@ -198,7 +198,8 @@ export interface BackgroundMode { mode: string; state: string; talker?: Talker; 
 
 /** The AMBE vocoder as the node runs it: the software one (kind empty) or a DVSI AMBE-3000 chip on a USB stick or an AMBEserver. */
 export interface NodeVocoder {
-  kind?: '' | 'usb' | 'server'; where?: string;
+  /** "none": the settings give timeslot 1 none, but timeslot 2 (second) has one. */
+  kind?: '' | 'usb' | 'server' | 'none'; where?: string;
   /** From the chip after its reset (AMBE3000R) and its firmware version. */
   chip?: string; version?: string;
   /** The chip is not answering. */
@@ -208,7 +209,7 @@ export interface NodeVocoder {
   /** The owner never installs a vocoder: the install prompts stay hidden. */
   noVocoder?: boolean;
   /** Timeslot 2's encoder, when each timeslot has its own (the fields above are then timeslot 1's). */
-  second?: { kind?: '' | 'usb' | 'server'; where?: string; chip?: string; version?: string; down?: boolean };
+  second?: { kind?: '' | 'usb' | 'server' | 'none'; where?: string; chip?: string; version?: string; down?: boolean };
   /** Calls on both timeslots are coded at the same time (Split, a duplex hat): a second vocoder is of use. */
   twoSlots?: boolean;
   /** The timeslots (0: no timeslot) whose calls a real chip codes right now, a stick here or on another computer: not the software. */
@@ -309,7 +310,7 @@ export interface ModeField {
   hatOnly?: boolean;
   /** Kept by the node and shown by its own card (the BrandMeister API key): the settings form leaves it out. */
   managed?: boolean;
-  /** A write-only secret (the Beacon hotspot key): the form shows "Key set" with Replace and Clear instead of an input. */
+  /** A write-only secret (the Beacon password): the form shows "Password set" with Replace and Clear instead of an input. */
   writeOnly?: boolean;
   /** The key of a bool field: this field is shown only while that one is on. "key=value": shown only while that field has that value. */
   showIf?: string;
@@ -324,7 +325,7 @@ export interface ModeInfo {
   name: string; title: string; targetLabel?: string; targetHelp?: string; needsHost?: boolean;
   /** The mode's voice is AMBE: it needs the software AMBE vocoder (see Vocoder). */
   needsAmbe?: boolean;
-  /** The mode is marked Experimental (D-Star). */
+  /** The mode is marked Experimental (none is now). */
   experimental?: boolean;
   /** The BrandMeister mode's connection: "homebrew" or the other one. Only the BrandMeister mode has it. */
   connection?: string;
@@ -344,7 +345,7 @@ export interface ModeInfo {
   hat?: boolean;
   /** How the hat's radio reaches this mode, after the hat's name: "DMR, repacked" (the same voice frames in other calls), "DMR, via vocoder" for ASL and EchoLink, "DMR, transcoded" (two vocoders: P25 and M17; on a P25 hat the DMR networks, YSF, NXDN and M17). For the Parrot: the hat's name ("YSF"). Absent when the mode carries the radio's own calls or cannot take them. */
   radio?: string;
-  /** The quality warning for a transcoded mode (the call passes two vocoders). Absent otherwise. */
+  /** The quality warning for a transcoded mode (the call passes two vocoders); with `radio` absent, that the hat does not transmit the mode (D-Star). Absent otherwise. */
   radioWarning?: string;
   /** True when the radio on the hat needs the software AMBE vocoder to use this mode (needsAmbe is set too). */
   hatVocoder?: boolean;
@@ -399,10 +400,11 @@ export interface StationId {
 export interface StationAdvanced {
   /** The vocoder: absent or "" this machine's AMBE server ("usb" from old versions means the same), "server" another one (ambeServer, port 2460 by
    * default; ambePort2 for timeslot 2, absent: both timeslots share the one encoder). ambeLocal is the UDP port of the vocoder of this machine to use,
-   * absent: the first. "none" uses none at all. vocoder2 is timeslot 2's own choice (ambeLocal2: its port on this machine), absent: the next one, or ambePort2 with "server".
+   * absent: the first. "none" uses none at all. vocoder2 is timeslot 2's own choice (ambeLocal2: its port on this machine), absent: the next one, or with "server" that at
+   * ambeServer2 (another server) or ambePort2; "none" is none for timeslot 2, and vocoder "none" with a vocoder2 "local" or "server" none for timeslot 1 (these from 1.9.7).
    * ambeDevice and ambeBaud are from old versions. noVocoder (old versions: "none" says it now) hides the install prompts. */
   vocoder?: '' | 'usb' | 'server' | 'none'; ambeDevice?: string; ambeBaud?: number; ambeServer?: string; ambePort2?: number; noVocoder?: boolean;
-  ambeLocal?: number; vocoder2?: '' | 'same' | 'local' | 'server'; ambeLocal2?: number;
+  ambeLocal?: number; vocoder2?: '' | 'same' | 'local' | 'server' | 'none'; ambeLocal2?: number; ambeServer2?: string;
   hangMs?: number; txTimeoutS?: number;
   /** AGC: radioAgc is radio to network, modeAgc network to radio; both on by default. Targets -40 to -6 dBFS; when set, used in every mode, unset the node picks by mode. */
   modeAgc?: boolean; radioAgc?: boolean; rxAgcTargetDb?: number; txAgcTargetDb?: number; agcMaxDb?: number;
@@ -475,12 +477,12 @@ export interface MMDVMConfig {
   /** Set by a restore: the hat does not transmit until the radio settings are saved. The form never sends it, so a save from the Channel card clears it. */
   txHold?: boolean;
   txInvert?: boolean; rxLevel?: number; txLevel?: number;
-  /** The mode the hat runs: "dmr" (default), "ysf", "nxdn" or "p25". No mode needs experimentalModes now: it is kept for D-Star, and the form never sends it. */
+  /** The mode the hat runs: "dmr" (default), "ysf", "nxdn", "p25" or "dstar", which needs experimentalModes. */
   hatMode?: string; experimentalModes?: boolean;
   /** P25 network access code (0 to 4095, default 659) and NXDN radio access number (0 to 63, default 0). */
   p25Nac?: number; nxdnRan?: number;
   /** The receive offset in Hz of each hat mode (unset: 0). */
-  dmrRxOffsetHz?: number; ysfRxOffsetHz?: number; nxdnRxOffsetHz?: number; p25RxOffsetHz?: number;
+  dmrRxOffsetHz?: number; ysfRxOffsetHz?: number; nxdnRxOffsetHz?: number; p25RxOffsetHz?: number; dstarRxOffsetHz?: number;
   /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, at once, mid-call included. */
   voiceLevelDb?: number;
   /** The DMR leveler: evens out the network calls sent to the hat (unset: on; false turns it off). Applied live, from the next call. */
@@ -736,7 +738,7 @@ export interface About {
   platform: { os: string; arch: string; model: string; distro: string; kernel: string; hardware: string };
 }
 /** modeOrder: the order the user put the modes in (the rest follow in the built-in order). GET /api/settings (and the SSE hello and settings events). hiddenModes: the modes hidden before 1.5.0 (only read while addedModes is null). addedModes: the modes in the Dashboard's mode row and the pickers; null on a node from before 1.5.0 that never saved it (every mode not hidden counts), [] on a new node. */
-export interface Settings { hiddenModes?: string[]; modeOrder?: string[]; /** The user's order of each mode's static talkgroups (mode name to TG numbers; the rest follow by number). Kept on the node only. */ staticOrder?: Record<string, number[]>; addedModes?: string[] | null; /** The push-to-talk button is held (default: one press starts, the next stops). */ holdToTalk?: boolean; /** Space is always held (default true); false: as the button. */ spaceHolds?: boolean; [key: string]: unknown }
+export interface Settings { hiddenModes?: string[]; modeOrder?: string[]; /** The user's order of each mode's static talkgroups (mode name to TG numbers; the rest follow by number). Kept on the node only. */ staticOrder?: Record<string, number[]>; addedModes?: string[] | null; /** Push-to-talk from the browser is on (Settings > Sound); off until read. */ webPtt?: boolean; /** The push-to-talk button is held (default: one press starts, the next stops). */ holdToTalk?: boolean; /** Space is always held (default true); false: as the button. */ spaceHolds?: boolean; /** The node came from a version with Listen on the tiles: the Dashboard says where it is now, until Got it. */ listenMoved?: boolean; [key: string]: unknown }
 
 // ---- Backup and restore (docs/BACKUP.md, /api/backup/*, /api/restore/*). Admin only.
 export interface BackupInfo { node: boolean; secrets: boolean; sa818: boolean }

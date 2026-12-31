@@ -1,7 +1,7 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
   AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, RXTune, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
-  Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User, AmbeSettings, AmbeStatus,
+  Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, UpdatesBadge, DevInfo, User, AmbeSettings, AmbeStatus,
   UserListStatus, IPSC3Server, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
   DStarRec, SetupStatus,
 } from './types';
@@ -274,6 +274,7 @@ export const api = {
   echolinkSearch: (text: string, limit = 50) => req<EchoSearch>('GET', `/echolink/search?q=${q(text)}&limit=${limit}`),
   settings: () => req<Settings>('GET', '/settings'),
   setStaticOrder: (mode: string, order: number[]) => req<Settings>('PUT', '/settings/static-order', { mode, order }),
+  dismissListenMoved: () => req<Settings>('POST', '/settings/listen-moved/dismiss'),
   setTalkKeys: (k: { holdToTalk?: boolean; spaceHolds?: boolean }) => req<Settings>('PUT', '/settings/talk-keys', k),
   setModeOrder: (modeOrder: string[]) => req<Settings>('PUT', '/settings/mode-order', { modeOrder }),
   setAddedModes: (addedModes: string[]) => req<Settings>('PUT', '/settings/added-modes', { addedModes }),
@@ -282,6 +283,7 @@ export const api = {
   updates: () => req<UpdateInfo>('GET', '/updates'),
   checkUpdates: () => req<UpdateInfo>('POST', '/updates/check'),
   applyUpdate: () => req<UpdateInfo>('POST', '/updates/apply'),
+  updateLater: (version: string) => req<UpdatesBadge>('POST', '/updates/later', { version }),
   devBuild: (commit: string) => req<DevInfo>('GET', `/updates/dev?commit=${q(commit)}`),
   installDevBuild: (commit: string) => req<UpdateInfo>('POST', '/updates/dev', { commit }),
   osCheck: () => req<UpdateInfo>('POST', '/updates/os/check'),
@@ -309,7 +311,6 @@ export const api = {
   wifiHotspot: (enabled: boolean, delaySeconds = 0) => req<WifiState>('PUT', '/system/wifi/hotspot', { enabled, delaySeconds }),
   terminal: () => req<TerminalStatus>('GET', '/system/terminal'),
   setTerminal: (enabled: boolean) => req<TerminalStatus>('PUT', '/system/terminal', { enabled }),
-  pttSetting: () => req<{ enabled: boolean }>('GET', '/audio/ptt'),
   setPttSetting: (enabled: boolean) => req<{ enabled: boolean }>('PUT', '/audio/ptt', { enabled }),
   audioTicket: (signal?: AbortSignal) => req<{ ticket: string; expiresIn: number }>('POST', '/audio/ticket', undefined, { signal }),
   terminalTicket: (session?: string) => req<TerminalTicket>('POST', '/system/terminal/ticket', session ? { session } : undefined),

@@ -96,7 +96,7 @@ Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file
   - **ON7LDS L2** (`l2`): also has the talker alias box of a DMR call, in green. It shows "N N0CALL Pat": the callsign and the first name when known (see the DMR row below).
   - **ON7LDS L3** (`l3`): for DIY screens. Also shows the caller's details (first name, city, state, country and its three letter code) and the talk group's name, and after each change stores a status number in `MMDVM.status` and clicks the hidden button `S0` (`click S0,1`) so the screen's own script can act on it, as the layout's readme describes.
   - **ON7LDS L3 HS** (`l3hs`): the L3 layout at 115200 baud. The port always runs at 115200, whatever the speed set; the layout must be flashed to run at 115200 too.
-  - **N5NZZ** (`n5nzz`): N5NZZ's screen, an L3 layout, driven as L3. Its DMR page has no callsign box of its own (the caller line `t2` shows it) and no TS1 boxes, so a TS1 call uses the TS2 boxes. Its D-Star, YSF, P25, NXDN and M17 pages also show the caller's first name, city, state and country. Add the TS1 boxes in the pages card if your copy of the layout has them.
+  - **N5NZZ** (`n5nzz`): N5NZZ's screen, an L3 layout, driven as L3. Its DMR page has no callsign box of its own (the caller line, `t2` or `t0` on TS1, shows it). Its D-Star, YSF, P25, NXDN and M17 pages also show the caller's first name, city, state and country. In Split, calls of every mode go to the DMR page (see the pages table).
 - **Brightness** (0 to 100, the `dim=` instruction) during a call and **idle brightness** while nothing happens. With brightness 0 no `dim` instruction is sent and the screen keeps its own.
 - **Clock:** show the date and time when idle.
 
@@ -152,6 +152,10 @@ The layout is chosen at the top of the card. The defaults depend on it; changing
 | Other modes | `YSF` | `t0` | | mode name `t1` |
 
 On `n5nzz`, D-Star, YSF, P25, NXDN and M17 have the same boxes, each on its own page: caller line `t0`, destination `t1`, first name `t2`, city `t3`, state `t4`, country `t5`.
+
+On `n5nzz` in Split (each timeslot of a duplex hat with its own mode), calls of every mode go to the DMR row's page, in the boxes of the timeslot the mode is on, with the destination the mode has ("M17-XXX C"). The other modes' rows are not used until Split is off. The other layouts keep each mode's own page.
+
+In Split, every display shows the calls of both timeslots; when both have one, the one that started last. The OLED has the timeslot in its top line (`S1`, `S2`).
 
 Only the rows that differ from the defaults are saved, in `station.display.nextion.pages`, keyed by mode (`dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`, `allstar`, `echolink`, `other`). A mode that is not there uses the default of the layout; a row is taken whole, so a saved row does not inherit boxes from the default.
 

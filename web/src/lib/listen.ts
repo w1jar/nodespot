@@ -260,20 +260,16 @@ export function level(pcm: Float32Array): number {
   return Math.min(1, Math.max(0, (db + 50) / 40));
 }
 
-/** One bar's next height: it rises at once and falls with a ~150 ms release, by the time elapsed (so a bar always falls, whatever else happens). */
-export function decay(cur: number, target: number, dtMs: number, releaseMs = 150): number {
-  if (target >= cur) return target;
-  return Math.max(target, cur * Math.exp(-dtMs / (releaseMs / 2)));
-}
-
 /** The level the meter aims at: the loudest of the last two 20 ms slices that were played out (0 when nothing plays). */
 export function meterTarget(played: number[]): number {
   return Math.max(0, ...played.slice(-2));
 }
 
-/** The next level of a meter: it rises at once and falls slowly. */
-export function meterStep(cur: number, frame: number, fall = 0.88): number {
-  return frame > cur ? frame : cur * fall;
+/** How fast the meters of Listen and of the microphone glide towards a louder and a quieter level (time constants, ms). Slower than the syllables of speech, so they do not flicker. */
+export const METER_UP_MS = 100, METER_DOWN_MS = 400;
+/** The next level of a meter: it glides towards the target, by the time elapsed (so it always falls when the sound stops). */
+export function meterStep(cur: number, target: number, dtMs: number): number {
+  return cur + (target - cur) * (1 - Math.exp(-dtMs / (target > cur ? METER_UP_MS : METER_DOWN_MS)));
 }
 
 /** The wait before attempt n (1: the first retry), ms. Someone is waiting for the sound: soon at first, and never long. */

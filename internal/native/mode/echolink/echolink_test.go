@@ -264,6 +264,31 @@ func TestPendingTargetAndAudio(t *testing.T) {
 	}
 }
 
+// The station's node number comes from the directory with the connection, not
+// from an earlier link's target.
+func TestTargetNumber(t *testing.T) {
+	m := newMode(t, &loginGate{dir: &fakeDir{}}, nil)
+	if err := m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Stop()
+	waitFor(t, "login", func() bool { return m.State() == mode.StateReady })
+	if err := m.Connect(context.Background(), mode.Target{ID: "n1call-r", Name: "Club", Number: 5}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "link", func() bool { return m.State() == mode.StateConnected })
+	if to := m.Status().Target; to == nil || to.ID != "N1CALL-R" || to.Name != "Club" || to.Number != 1234567 {
+		t.Fatalf("target %+v", to)
+	}
+	if err := m.Connect(context.Background(), mode.Target{ID: "N9NONE", Number: 5}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "failure", func() bool { return m.State() == mode.StateError })
+	if to := m.Status().Target; to != nil && to.Number != 0 {
+		t.Fatalf("target %+v", to)
+	}
+}
+
 func TestLoginRetryAndBadPassword(t *testing.T) {
 	g := &loginGate{dir: &fakeDir{}, errs: []error{errors.New("dial tcp: timeout")}}
 	m := newMode(t, g, nil)

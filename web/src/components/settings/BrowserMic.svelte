@@ -4,7 +4,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { router } from '../../lib/router.svelte';
   import { wantsMicFocus } from '../../lib/tuning';
-  import { app } from '../../lib/store.svelte';
+  import { settings } from '../../lib/settings.svelte';
   import { gainsText, handVerdict } from '../../lib/audioprefs';
   import { audio, leveling, setManualGains } from '../../lib/audioprefs.svelte';
   import { applyCheck, check, gainNow, mic, setAutoGain, setMicGain, startMicCheck, stopMicCheck, talkKind } from '../../lib/ptt.svelte';
@@ -40,7 +40,7 @@
     <h2 class="text-base font-semibold">Browser mic</h2>
     <p class="text-xs text-muted">How you sound when you talk from this browser. These settings are for this device only; each device has its own microphone.</p>
   </div>
-  {#if !app.pttOn}
+  {#if !settings.webPtt}
     <p class="text-xs text-warn" role="status" data-testid="mic-off">Push-to-talk from the browser is off. Turn it on above to use it.</p>
   {/if}
 

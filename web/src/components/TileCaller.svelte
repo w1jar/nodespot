@@ -1,6 +1,7 @@
 <script lang="ts">
   // The caller in a Dashboard tile, laid out as the map's Now calling card: the flag beside the callsign and the line under it. At the right the
-  // mark of the tile Listen plays, and the call's timer or how long ago the last call was, centered on both lines.
+  // mark of the tile Listen plays, and the call's timer or how long ago the last call was: centered on both lines, as the Log QSO button beside it,
+  // or, on a narrow tile, which has no such button, on the callsign as on the map's card.
   // The row keeps its height and its places whatever is known about the caller, so nothing moves when a name is found or Listen is turned on.
   import type { Snippet } from 'svelte';
   import type { Caller } from '../lib/nowcalling';
@@ -28,11 +29,11 @@
   .tc > :global(*) { min-width: 0; }
   .tc:not(.live) { color: var(--muted); }
   .flag { grid-area: 1 / 1 / span 2; height: var(--f); }
-  .flagged .flag { width: calc(var(--f) * 4 / 3); margin-right: 12px; }
+  .flagged .flag { width: calc(var(--f) * 4 / 3); margin-right: 9px; }
   .tc:not(.live) .flag { opacity: 0.6; } /* as the map's last call */
   /* A long callsign (--n characters) gets smaller, to fit between the flag and what is at the right (--end). The padding is room for the caller button's highlight. */
   .tc { --end: 96px; --room: calc(100cqw - 12px - var(--end)); --fs: min(1.875rem, calc(var(--room) / 0.61 / var(--n))); }
-  .flagged { --room: calc(100cqw - var(--f) * 4 / 3 - 24px - var(--end)); }
+  .flagged { --room: calc(100cqw - var(--f) * 4 / 3 - 21px - var(--end)); }
   .sign { grid-area: 1 / 2; align-self: start; font: 700 var(--fs)/1cap var(--font-mono); padding: 0 0.25em; margin: var(--in) -0.25em 0; }
   .tc.live { --end: calc(26px + var(--tn) * 0.61 * 1.125rem); }
   /* The mark's place is kept while Listen is off. */
@@ -45,4 +46,10 @@
   .who b { font-weight: 600; }
   .sign, .text { white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; }
   @supports (text-box: trim-both cap alphabetic) { .sign, .text { line-height: 1.2; text-box: trim-both cap alphabetic; } }
+  /* A narrow tile (no Log QSO: @[26rem]/talker in SlotCards). No height of its own, so it never moves the callsign's line. */
+  @container talker (width < 26rem) {
+    .end { grid-area: 1 / 3; height: 0; margin-top: var(--in); }
+    .time, .live .time { line-height: 1cap; }
+    @supports (text-box: trim-both cap alphabetic) { .time, .live .time { line-height: 1.2; text-box: trim-both cap alphabetic; } }
+  }
 </style>

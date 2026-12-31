@@ -12,12 +12,15 @@
   import { mergeHeard, searchHeard } from '../lib/lastheard';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
   import { slotUi } from '../lib/slotactions.svelte';
+  import { applySettings, settings } from '../lib/settings.svelte';
   import { trackVocoder } from '../lib/vocoder.svelte';
   import ModeChips from './ModeChips.svelte';
   import SlotCards from './SlotCards.svelte';
   import StatusBar from './StatusBar.svelte';
+  import UpdateBanner from './UpdateBanner.svelte';
   import Notice from './Notice.svelte';
   import Pin from '@lucide/svelte/icons/pin';
+  import Headphones from '@lucide/svelte/icons/headphones';
   import VocoderBanner from './VocoderBanner.svelte';
   import HeardList from './HeardList.svelte';
   import HatHint from './HatHint.svelte';
@@ -72,6 +75,13 @@
     try { await api.dismissTuning(); await refreshNode(); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
 
+  // After an upgrade from a version with Listen on the tiles (1.8), until someone presses Got it.
+  async function dismissListenMoved() {
+    if (slotUi.busy) return;
+    slotUi.busy = 'listenmoved';
+    try { applySettings(await api.dismissListenMoved()); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
+  }
+
   const tuneRunning = $derived(showTuneRunning(node));
   async function cancelTune() {
     if (slotUi.busy) return;
@@ -93,7 +103,8 @@
     <p class="py-10 text-center text-sm text-muted" role="status">Loading node status…</p>
   {:else}
     <StatusBar />
-    {#if tuneRunning || tuneBanner || shownAlerts.length || pinned}
+    <UpdateBanner />
+    {#if tuneRunning || tuneBanner || shownAlerts.length || pinned || settings.listenMoved}
       <div class="space-y-1.5" data-testid="alerts">
         {#each shownAlerts as a (a.key)}
           <Notice tone="danger" role="alert" testid="alert" clamp={a.text} ondismiss={() => hideAlert(a)} dismissLabel="Hide this alert">
@@ -107,6 +118,13 @@
             {#snippet icon()}<Pin size={16} />{/snippet}
             Vocoder is pinned to TS{pinned}
             {#snippet action()}<button type="button" class="{ACT} text-warn" disabled={!!slotUi.busy} data-testid="vocoder-release" onclick={releaseVoc}>{slotUi.busy === 'vocrelease' ? 'Releasing…' : 'Release'}</button>{/snippet}
+          </Notice>
+        {/if}
+        {#if settings.listenMoved}
+          <Notice label="Listen has moved" testid="listen-moved">
+            {#snippet icon()}<Headphones size={16} />{/snippet}
+            <b>Listen has moved.</b> Press <b>Listen</b> at the top of any page. Sound, volume and the talk button are in the bar at the bottom. Listen now keeps playing when you change mode or talkgroup.
+            {#snippet action()}<button type="button" class="{ACT} text-warn" disabled={!!slotUi.busy} data-testid="listen-moved-ok" onclick={dismissListenMoved}>Got it</button>{/snippet}
           </Notice>
         {/if}
         {#if tuneRunning}

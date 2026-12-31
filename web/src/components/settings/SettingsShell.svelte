@@ -13,6 +13,7 @@
   import { api } from '../../lib/api';
   import { router, navigate } from '../../lib/router.svelte';
   import { app } from '../../lib/store.svelte';
+  import { settings } from '../../lib/settings.svelte';
   import { settingsRoute } from '../../lib/sysnav';
   import { listRows } from '../../lib/hostlists';
   import { dirtyCount, pageDirty, unitDirty } from '../../lib/settingsdirty.svelte';
@@ -61,7 +62,7 @@
     'radio/channel': channelValue(station, app.node),
     'radio/display': displayValue(station),
     'vocoders/vocoders': app.node?.vocoder?.none ? 'None' : app.node?.vocoder?.down ? 'Not working' : '',
-    'sound/mic': app.pttOn ? 'PTT on' : 'Off',
+    'sound/mic': settings.webPtt ? 'PTT on' : 'Off',
     'system/overview': app.system?.hostname ?? '',
     'system/updates': updText,
   });

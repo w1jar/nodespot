@@ -8,6 +8,7 @@ FW_SUM="$DATADIR/.firewalld-service-sum"
 FW_SERVICE_FILE=/usr/lib/firewalld/services/nodespot.xml
 NODE_MARKER="$DATADIR/.node-enabled"
 AMBE_MARKER="$DATADIR/.ambe-enabled"
+LISTEN_MARKER="$DATADIR/.listen-moved"
 SYSTEMD_DIR=/etc/systemd/system
 
 # Timing notes (Raspberry Pi 3): every firewall-cmd call starts Python
@@ -127,6 +128,17 @@ stop_old_vocoders() {
 	fi
 	if [ -e "$SYSTEMD_DIR/md380-emu.service.d/nodespot.conf" ]; then
 		systemctl disable --now md380-emu.service >/dev/null 2>&1 || true
+	fi
+}
+
+# mark_listen_moved OLD: 1.9.2 moved Listen from the Dashboard's tiles to the
+# header. An upgrade from an older version leaves a mark: the Dashboard says so
+# until someone presses Got it, which removes the mark (it is in the nodespot
+# user's own directory). A new install has nothing to say.
+mark_listen_moved() {
+	[ -n "$1" ] || return 0
+	if dpkg --compare-versions "$1" lt '1.9.2~'; then
+		touch "$LISTEN_MARKER" 2>/dev/null || true
 	fi
 }
 
@@ -308,6 +320,7 @@ configure)
 	configure_user
 	configure_node_user
 	configure_ambe_user
+	mark_listen_moved "$2"
 	prepare_services
 	configure_firewalld
 	configure_firewalld_https

@@ -16,6 +16,7 @@ function webPort() {
 }
 
 let httpsOn = true;
+export const webPtt = () => pttOn;
 let pttOn = process.env.MOCK_PTT === '1'; // Push-to-talk from the browser: off until switched on (MOCK_PTT=1 starts on)
 
 function https(host: string) {

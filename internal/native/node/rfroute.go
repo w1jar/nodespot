@@ -237,7 +237,8 @@ func (e *Engine) transcodedRadio(name string) bool {
 // it, for the radio on the hat: "DMR, repacked" (the same voice frames in
 // other calls), "DMR, via vocoder" (decoded to audio) or "DMR, transcoded"
 // (two vocoders), with the hat's mode, and "" when the mode carries the
-// radio's own calls or cannot take them.
+// radio's own calls or cannot take them. D-Star, which the hat never plays
+// (offRadio), has the warning alone.
 func (e *Engine) radioText(name string) (text, warning string) {
 	hat := e.hatName()
 	switch {
@@ -249,6 +250,8 @@ func (e *Engine) radioText(name string) (text, warning string) {
 		return hat + ", transcoded", TranscodeWarning(hat, name)
 	case e.bridgedRadio(name):
 		return hat + ", via vocoder", ""
+	case e.o.RF != nil && name == mode.DStar && !e.ownMode(name):
+		return "", "D-Star plays in the browser only. The hat in " + hat + " mode does not transmit it."
 	}
 	return "", ""
 }

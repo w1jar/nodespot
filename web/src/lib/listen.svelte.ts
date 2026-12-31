@@ -4,7 +4,7 @@
 // itself: the AudioContext is created in the click (autoplay rules), and a
 // page reload starts with Listen off.
 import { api } from './api';
-import { backoff, Booster, decay, FRAME, HEDGE_MS, ListenStats, listenURL, MAX_TRIES, meterTarget, parseFrame, Player, RATE, STATS_EVERY_MS, TRY_MS, wanted, within, WORKLET_MS } from './listen';
+import { backoff, Booster, FRAME, HEDGE_MS, ListenStats, listenURL, MAX_TRIES, meterStep, meterTarget, parseFrame, Player, RATE, STATS_EVERY_MS, TRY_MS, wanted, within, WORKLET_MS } from './listen';
 import listenWorkletUrl from './listenworklet.ts?worker&url';
 import { oneListener, openTabChannel } from './listentabs';
 import { playBoost, playGain } from './audioprefs';
@@ -19,7 +19,7 @@ export const listen = $state({
   only: 0,
   /** 'connecting' until the first audio path is up (and again while reconnecting), then 'on'. */
   status: 'off' as 'off' | 'connecting' | 'on',
-  /** The level of what is being played out, 0..1, for the meter (falls with a ~150 ms release). */
+  /** The level of what is being played out, 0..1, for the meter (it glides, see meterStep). */
   level: 0,
 });
 
@@ -159,8 +159,8 @@ async function start(): Promise<void> {
   const tick = () => {
     const now = performance.now(), dt = now - lastTick;
     lastTick = now;
-    // The meter follows what the player plays out (silence once the buffer is dry), and fall with the time elapsed.
-    listen.level = decay(listen.level, meterTarget(player?.played ?? remote.played), dt);
+    // The meter follows what the player plays out (silence once the buffer is dry), and moves by the time elapsed.
+    listen.level = meterStep(listen.level, meterTarget(player?.played ?? remote.played), dt);
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);

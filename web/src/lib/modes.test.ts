@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, voicelessModes, setUpVoiceless, noVoiceText, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, parrotPassthrough, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, vocoderAction, MODE_ORDER, ysfSplit } from './modes.ts';
+import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, voicelessModes, setUpVoiceless, noVoiceText, radioWarning, notOnHatText, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, parrotPassthrough, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, vocoderAction, MODE_ORDER, ysfSplit } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus, ModeStatus, ModeField } from './types';
 
 const bm: ModeInfo = {
@@ -509,6 +509,12 @@ test('needsModesRefresh: active mode, target and link changes refresh', () => {
   assert.equal(needsModesRefresh(nj('ysf', 'idle'), nj('ysf', 'connected', 'A'), true), true);
 });
 
+test('needsModesRefresh: another hat mode refreshes (the warnings name it)', () => {
+  const hat = (hatMode: string): NodeJSON => ({ ...nj('dstar', 'idle'), radio: { preset: 'mmdvm', hatMode } }) as unknown as NodeJSON;
+  assert.equal(needsModesRefresh(hat('dmr'), hat('dmr'), true), false);
+  assert.equal(needsModesRefresh(hat('dmr'), hat('ysf'), true), true);
+});
+
 test('needsModesRefresh: a change on TS1 or a slot swap refreshes in Split', () => {
   const sp = (a1: string, a2: string, id1?: string): NodeJSON => ({ started: '', active: a2, split: true, mode: a2 ? { mode: a2, state: 'idle' } : undefined,
     slots: [{ slot: 1, active: a1 || undefined, mode: a1 ? { mode: a1, state: id1 ? 'connected' : 'idle', target: id1 ? { id: id1 } : undefined } : undefined }, { slot: 2, active: a2 || undefined }] }) as unknown as NodeJSON;
@@ -569,6 +575,14 @@ test('radioWarning: the transcoding warning of a mode a DMR radio reaches throug
   assert.match(radioWarning(p25), /two vocoders/);
   assert.equal(radioWarning({ ...p25, radioWarning: undefined }), '');
   assert.equal(radioWarning(undefined), '');
+});
+
+test('notOnHatText: only a mode the hat does not transmit puts its warning on the tile', () => {
+  const radioWarning = 'D-Star plays in the browser only. The hat in DMR mode does not transmit it.';
+  assert.equal(notOnHatText({ radioWarning }), radioWarning);
+  assert.equal(notOnHatText({ radio: 'DMR, transcoded', radioWarning: 'two vocoders' }), '');
+  assert.equal(notOnHatText({}), ''); // an analog radio plays it
+  assert.equal(notOnHatText(undefined), '');
 });
 
 test('a select option shows its label when the field has one', () => {

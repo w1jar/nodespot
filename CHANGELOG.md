@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.10.0] - 2026-12-30
+## [1.10.0] - 2026-12-31
 
 ### Added
 - AllStar: Opus audio at 48 kHz with nodes that support it; other nodes get µ-law as before (can be turned off)
@@ -12,6 +12,70 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 - Once you save the ASL settings in this version, 1.9 and older can no longer load the configuration
+
+## [1.9.8] - 2026-12-31
+
+### Added
+- D-Star radios on an MMDVM hat (experimental): turn on **Experimental modes**, then set **MMDVM mode** to D-Star
+- Link and unlink D-Star reflectors from a D-Star radio
+- A D-Star radio shows the caller's name with their state, province or country (**Show caller names on the radio** in the D-Star settings)
+- AMBE server: **Software** does D-Star too, for other programs that use the server
+
+## [1.9.7] - 2026-12-30
+
+### Added
+- **Radio levels** button on the Dashboard: how the network sounds on your radio and how you sound on the network, for analog radios and MMDVM hats
+- D-Star on an MMDVM hat: the Dashboard tile and the D-Star settings say that the hat does not transmit it
+- Vocoders page: each timeslot has its own choice of software, USB stick, AMBE server or none
+- Two AMBE servers, one for each timeslot
+
+### Changed
+- The RX and TX levels moved from the station popup to Radio levels
+- The Dashboard's status line says MMDVM or ANALOG for the kind of node, not HAT or RADIO
+- **Hat mode** in Settings, Radio, Channel is now called **MMDVM mode**
+
+### Fixed
+- Settings, Sound, Levels: with AGC off, the slider sets the gain instead of doing nothing
+- EchoLink on an MMDVM hat: a station linked by callsign or conference name is heard on its node number, not on TG 99
+- A reply on TG 99 talks on the linked station or reflector when its calls arrive on TG 99
+- Vocoder install: no longer fails when the DVSwitch website's certificate has expired
+
+## [1.9.6] - 2026-12-30
+
+### Added
+- After an update from 1.8, a one-time note on the Dashboard says where Listen is now
+- A new nodespot version shows as a banner on the Dashboard, within about an hour of its release
+
+### Changed
+- Dashboard tiles: less space at the top and beside the flag; the settings, off and disconnect buttons are closer together
+- On a phone the header is a row of named buttons: every page is one tap away
+- Listen bar: the talk button is in the middle, the meter runs along the top edge, and a sliders button opens the audio panel
+- The Listen button on the Dashboard is blue while Listen is off
+- Map: the buttons and cards have the same corners as the rest of the app, and the call card has less space at the sides and beside the flag
+
+### Fixed
+- Turning push-to-talk from the browser on or off shows at once on every open page, the map included
+- Beacon: the set-up steps match qso1.net (**No install (openSPOT)**, then copy the server address, port and password), and the Hotspot key field is now called Password
+
+## [1.9.5] - 2026-12-30
+
+### Changed
+- Tiles on a phone: the call timer and the Listen mark line up with the callsign, as on the map
+- Microphone meter: it moves more slowly, like the Listen meter
+
+## [1.9.4] - 2026-12-30
+
+### Changed
+- D-Star is no longer marked Experimental
+- Listen bar: the sound meter moves more slowly
+
+## [1.9.3] - 2026-12-30
+
+### Changed
+- Nextion, N5NZZ layout: in Split, calls of every mode show on the DMR page, in the boxes of their timeslot
+
+### Fixed
+- Split: the OLED and Nextion displays show calls on TS1 too, not only TS2
 
 ## [1.9.2] - 2026-12-29
 
@@ -69,6 +133,24 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
 - Listen in the browser: fewer clicks, and the end of a call is no longer cut off
+
+## [1.8.16] - 2026-12-30
+
+### Fixed
+
+- Vocoder install: no longer fails when the DVSwitch website's certificate has expired
+
+## [1.8.15] - 2026-12-30
+
+### Added
+
+- A new nodespot version shows as a banner on the Dashboard, within about an hour of its release
+
+## [1.8.14] - 2026-12-30
+
+### Fixed
+
+- Beacon: the set-up steps match qso1.net (**No install (openSPOT)**, then copy the server address, port and password), and the Hotspot key field is now called Password
 
 ## [1.8.13] - 2026-12-29
 

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
@@ -34,7 +35,13 @@ func (f *dstarFrames) FrameCodec() (network.Codec, bool) {
 type airRF struct {
 	slotRF
 	codec network.Codec
+	dstar func(from string, c dstar.Command)
+	text  func(src string, set func(string) bool)
 }
+
+func (r *airRF) SetCallText(f func(string, func(string) bool)) { r.text = f }
+
+func (r *airRF) SetDStarCommand(f func(string, dstar.Command)) { r.dstar = f }
 
 func (r *airRF) SetAirHandler(func(rf.AirEvent)) {}
 func (r *airRF) ReportsAir() bool                { return true }
@@ -50,7 +57,7 @@ func (r *airRF) Link(slot int, m mode.FrameMode) error {
 func dstarHatEngine(t *testing.T, hat string, slots []int, split, known bool) (*Engine, *airRF, *modetest.Fake) {
 	t.Helper()
 	cfg := quietConfig()
-	mc := &MMDVMConfig{RXFreqHz: 441000000, HatMode: hat, Split: split}
+	mc := &MMDVMConfig{RXFreqHz: 441000000, HatMode: hat, Split: split, ExperimentalModes: hat == HatDStar}
 	if len(slots) == 2 {
 		mc.TXFreqHz = 446000000
 	}
@@ -61,6 +68,9 @@ func dstarHatEngine(t *testing.T, hat string, slots []int, split, known bool) (*
 	rfl := &airRF{slotRF: slotRF{slots: slots}, codec: network.CodecAMBE}
 	if hat == HatP25 {
 		rfl.codec = network.CodecIMBE
+	}
+	if hat == HatDStar {
+		rfl.codec = network.CodecDStar
 	}
 	ds := modetest.New(mode.DStar)
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, ModemConfig: res, RF: rfl, Now: time.Now,
@@ -179,5 +189,31 @@ func TestDStarShowsOnAnalogNode(t *testing.T) {
 	g.e.running.Store(false)
 	if !g.r.PTT() || gov != airPTT {
 		t.Fatalf("keyed %v, air %v", g.r.PTT(), gov)
+	}
+}
+
+// On a D-Star hat D-Star is linked to the radio, with no "browser only" note,
+// and no other mode is.
+func TestDStarHatLinksDStar(t *testing.T) {
+	e, rfl, _ := dstarHatEngine(t, HatDStar, []int{2}, false, true)
+	if err := e.Select(context.Background(), mode.DStar, &mode.Target{ID: "XRF757 A"}); err != nil {
+		t.Fatal(err)
+	}
+	if l := linkedModes(rfl); len(l) != 1 || l[0] != mode.DStar {
+		t.Fatalf("linked to the radio: %v", l)
+	}
+	if n := e.rfNoteText(); n != "" {
+		t.Errorf("note %q", n)
+	}
+	if text, warn := e.radioText(mode.DStar); text != "" || warn != "" {
+		t.Errorf("radio text %q, warning %q", text, warn)
+	}
+	for _, name := range []string{mode.BM, mode.YSF, mode.NXDN, mode.P25, mode.M17, mode.AllStar, mode.EchoLink} {
+		if e.bridgedRadio(name) || e.ownMode(name) || e.reflectorRadio(name) || e.readdressRadio(name) {
+			t.Errorf("%s reaches a D-Star radio", name)
+		}
+	}
+	if why := e.rxTuneUnavailable(e.cfg.Station); why != RXTuneNoDStar {
+		t.Errorf("receive tuner: %q", why)
 	}
 }

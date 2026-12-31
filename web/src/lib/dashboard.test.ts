@@ -77,7 +77,7 @@ test('schedule glyph word', () => {
 test('status glyphs are quiet unless something is on', () => {
   const node = (radio: Partial<NodeJSON['radio']>) => ({ radio: { present: true, ptt: false, cos: false, ...radio }, id: { enabled: false } }) as unknown as NodeJSON;
   const g = statusGlyphs(node({}), { text: '', tone: 'muted' }, 0);
-  assert.deepEqual(g.map((x) => [x.key, x.text, x.tone]), [['radio', 'Radio', 'ok'], ['ptt', 'PTT', 'muted'], ['cos', 'COS', 'muted'], ['id', 'ID off', 'muted']]);
+  assert.deepEqual(g.map((x) => [x.key, x.text, x.tone]), [['radio', 'Analog', 'ok'], ['ptt', 'PTT', 'muted'], ['cos', 'COS', 'muted'], ['id', 'ID off', 'muted']]);
   const on = statusGlyphs(node({ ptt: true, cos: true, kind: 'mmdvm', modem: 'not responding' } as Partial<NodeJSON['radio']>), { text: 'Schedules paused', tone: 'warn' }, 0);
   assert.deepEqual(on.map((x) => x.tone), ['danger', 'danger', 'ok', 'muted', 'warn']);
   assert.equal(on[0].label, 'MMDVM hat not responding');
@@ -88,6 +88,10 @@ test('status glyphs are quiet unless something is on', () => {
   assert.deepEqual([hat('not found').tone, hat('not found').label], ['danger', 'MMDVM hat not found']);
   assert.deepEqual([hat('not responding').tone, hat('not responding').label], ['danger', 'MMDVM hat not responding']);
   assert.deepEqual([hat('ready').tone, hat('ready').label], ['ok', 'MMDVM hat ready']);
+  assert.equal(hat('ready').text, 'MMDVM');
+  const analog = (r: object) => statusGlyphs(node(r as Partial<NodeJSON['radio']>), { text: '', tone: 'muted' }, 0)[0];
+  for (const r of [{ preset: 'shari-pihat', sa818: true }, { preset: 'k4h818-usb', sa818: false }]) assert.deepEqual([analog(r).text, analog(r).label], ['Analog', 'Radio board ready']);
+  assert.deepEqual([analog({ preset: 'uri', sa818: false }).text, analog({ preset: 'uri', sa818: false }).label], ['Analog', 'USB radio interface ready']); // the radio behind it is not seen
   assert.equal(statusGlyphs(node({ present: false }), { text: '', tone: 'muted' }, 0)[0].text, 'No radio');
 });
 

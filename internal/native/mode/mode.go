@@ -59,6 +59,10 @@ type Target struct {
 	// App: an incoming connection from a phone app or the Web
 	// Transceiver; ID and Name are its callsign.
 	App bool `json:"app,omitempty"`
+	// Number is the target's number when the mode learned it by linking and
+	// ID may not say it (an EchoLink station linked by callsign); 0 when not
+	// known. It is the link's, so it is never saved or sent on.
+	Number uint32 `json:"-"`
 }
 
 // ViaLocal is Talker.Via for a local station heard on a sound-chip radio

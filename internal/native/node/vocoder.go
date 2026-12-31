@@ -55,7 +55,7 @@ type VocoderStatus struct {
 	// ChipOn is the timeslots whose calls a chip codes right now, 0 for what is
 	// on none: a stick's, here or on another machine, and not software.
 	ChipOn []int `json:"chipOn,omitempty"`
-	// NoVocoder is Advanced.NoVocoder, or VocoderNone: the web suggests no
+	// NoVocoder is Advanced.NoVocoder, or VocoderNone for the whole node: the web suggests no
 	// vocoder.
 	NoVocoder bool `json:"noVocoder,omitempty"`
 }
@@ -63,7 +63,8 @@ type VocoderStatus struct {
 // EncoderStatus is one encoder in Status.
 type EncoderStatus struct {
 	// Kind is "" for a software encoder of this machine, "usb" for a stick of
-	// this machine, "server" for one of another machine's AMBE server.
+	// this machine, "server" for one of another machine's AMBE server, "none"
+	// if the settings give this timeslot none and the other one has one.
 	Kind string `json:"kind,omitempty"`
 	// Where is the encoder's host and port; Chip and Version are what it said
 	// at its last reset (empty until then).
@@ -140,7 +141,7 @@ func (a *Advanced) checkVocoder() []error {
 		return []error{fmt.Errorf("AMBE vocoder: unknown kind %q", a.Vocoder)}
 	}
 	switch a.Vocoder2 {
-	case "", VocoderSame, VocoderLocal, VocoderServer:
+	case "", VocoderSame, VocoderLocal, VocoderServer, VocoderNone:
 	default:
 		return []error{fmt.Errorf("AMBE vocoder: unknown kind %q for timeslot 2", a.Vocoder2)}
 	}
@@ -149,9 +150,16 @@ func (a *Advanced) checkVocoder() []error {
 			return []error{fmt.Errorf("AMBE vocoder: %d is not a UDP port", p)}
 		}
 	}
+	if a.AMBEServer2 != "" {
+		if err := checkAMBEServer(a.AMBEServer2); err != nil {
+			return []error{fmt.Errorf("timeslot 2: %w", err)}
+		}
+	}
 	if a.Vocoder == VocoderServer || a.Vocoder2 == VocoderServer {
-		if err := checkAMBEServer(a.AMBEServer); err != nil {
-			return []error{err}
+		if a.Vocoder == VocoderServer || a.AMBEServer2 == "" {
+			if err := checkAMBEServer(a.AMBEServer); err != nil {
+				return []error{err}
+			}
 		}
 		if a.AMBEPort2 < 0 || a.AMBEPort2 > 65535 {
 			return []error{errors.New("AMBE vocoder: the port for timeslot 2 must be 1 to 65535")}
@@ -250,7 +258,9 @@ func (e *Engine) localAMBE() ambecfg.Settings {
 }
 
 // encoderPlace is where an encoder is, and its kind (EncoderStatus.Kind). The
-// client of one that is nowhere (at is "") stays down and sends nothing.
+// client of one that is nowhere (at is "") stays down and sends nothing. With
+// the kind VocoderNone the settings give a timeslot none, but the other one has
+// one.
 type encoderPlace struct {
 	kind, at string
 	none     bool // there is none: this machine's server does not have it
@@ -280,14 +290,21 @@ func (e *Engine) encoderPlaces(a Advanced) (first, second encoderPlace) {
 		}
 		return encoderPlace{none: true}
 	}
-	there := encoderPlace{kind: VocoderServer, at: ambe3000.Config{Server: a.AMBEServer}.Normalized().Server}
+	server := func(addr string) encoderPlace {
+		return encoderPlace{kind: VocoderServer, at: ambe3000.Config{Server: addr}.Normalized().Server}
+	}
+	there := server(a.AMBEServer)
 	there2 := there
-	if host, _, err := net.SplitHostPort(there.at); err == nil && a.AMBEPort2 != 0 {
+	if a.AMBEServer2 != "" {
+		there2 = server(a.AMBEServer2)
+	} else if host, _, err := net.SplitHostPort(there.at); err == nil && a.AMBEPort2 != 0 {
 		there2.at = net.JoinHostPort(host, strconv.Itoa(a.AMBEPort2))
 	}
 	switch {
-	case a.Vocoder == VocoderNone:
+	case a.Vocoder == VocoderNone && a.Vocoder2 != VocoderLocal && a.Vocoder2 != VocoderServer:
 		return encoderPlace{none: true}, encoderPlace{}
+	case a.Vocoder == VocoderNone:
+		first = encoderPlace{kind: VocoderNone, none: true}
 	case a.Vocoder == VocoderServer:
 		first = there
 	case a.AMBELocal != 0:
@@ -297,6 +314,8 @@ func (e *Engine) encoderPlaces(a Advanced) (first, second encoderPlace) {
 	}
 	switch {
 	case a.Vocoder2 == VocoderSame:
+	case a.Vocoder2 == VocoderNone:
+		return first, encoderPlace{kind: VocoderNone, none: true}
 	case a.Vocoder2 == VocoderServer, a.Vocoder2 == "" && a.Vocoder == VocoderServer:
 		second = there2
 	case a.Vocoder2 == VocoderLocal && a.AMBELocal2 != 0:
@@ -312,6 +331,9 @@ func (e *Engine) encoderPlaces(a Advanced) (first, second encoderPlace) {
 	}
 	if second.at == first.at {
 		second = encoderPlace{}
+		if first.kind == VocoderNone {
+			first.kind = "" // none at all
+		}
 	}
 	return first, second
 }
@@ -371,7 +393,12 @@ func (e *Engine) followLocked(c *ambe3000.Client, place string) *ambe3000.Client
 			}
 			e.hub.publish(Event{Kind: EventVocoder, At: e.now()})
 		}
-		c.OnReady = func() { e.hub.publish(Event{Kind: EventVocoder, At: e.now()}) }
+		c.OnReady = func() {
+			if e.hatLvl != nil && e.hatLvl.vocMissing.Load() {
+				e.hatLvl.reprobe() // a new client was never down: OnChange does not tell
+			}
+			e.hub.publish(Event{Kind: EventVocoder, At: e.now()})
+		}
 	case c.Config().Where() != place:
 		c.Reconfigure(ambe3000.Config{Server: place})
 		e.pin = vocPin{}
@@ -410,13 +437,21 @@ func (e *Engine) kickChip() {
 	}
 }
 
+// noSlot is the client for what is on no timeslot: TS2's, or TS1's if the
+// settings give TS2 none (its client is nowhere then).
+func noSlot(main, second *ambe3000.Client) *ambe3000.Client {
+	if second != nil && main.Config().Where() == "" {
+		return second
+	}
+	return main
+}
+
 // ambeVocoder is the vocoder for what is on no timeslot.
 func (e *Engine) ambeVocoder() vocoder.AMBE {
 	if e.o.AMBE != nil {
 		return e.o.AMBE
 	}
-	main, _ := e.encoders()
-	return main
+	return noSlot(e.encoders())
 }
 
 // vocoderFor is the vocoder for the radio's calls on slot.
@@ -428,18 +463,26 @@ func (e *Engine) vocoderFor(slot int) vocoder.AMBE {
 	return slotAMBE{e: e, slot: slot}
 }
 
-// vocoderAt is the client of slot's encoder, with its key: "" for the main
-// one, else its place ("none" for one that is nowhere). The hat leveler keeps one backoff per key. It does not
+// vocoderAt is the client of slot's encoder (0: the one for what is on none), with its key: "" for the main
+// one, else its place, and nil with noKey for a timeslot that has none while
+// the other one has. The hat leveler keeps one backoff per key. It does not
 // take the pin: the leveler only measures, so it asks chipShare first.
 func (e *Engine) vocoderAt(slot int) (vocoder.AMBE, string) {
 	if e.o.AMBE != nil {
 		return e.o.AMBE, ""
 	}
 	main, second := e.encoders()
-	if slot == 1 && second != nil {
-		return second, secondKey(second)
+	if slot == 0 || second == nil {
+		return noSlot(main, second), ""
 	}
-	return main, ""
+	c, key := main, slotKey(slot, main, second)
+	if slot == 1 {
+		c = second
+	}
+	if key == noKey {
+		return nil, key
+	}
+	return c, key
 }
 
 // vocoderKey is the key vocoderAt last picked for slot, without reading a
@@ -447,13 +490,24 @@ func (e *Engine) vocoderAt(slot int) (vocoder.AMBE, string) {
 func (e *Engine) vocoderKey(slot int) string {
 	e.ambeMu.Lock()
 	defer e.ambeMu.Unlock()
-	if slot != 1 || e.ambe2 == nil {
+	if e.ambe2 == nil {
 		return ""
 	}
-	return secondKey(e.ambe2)
+	return slotKey(slot, e.ambe1, e.ambe2)
 }
 
-func secondKey(c *ambe3000.Client) string { return cmp.Or(c.Config().Where(), "none") }
+// noKey is vocoderAt's key of a timeslot without an encoder.
+const noKey = "none"
+
+func slotKey(slot int, main, second *ambe3000.Client) string {
+	switch {
+	case slot == 1:
+		return cmp.Or(second.Config().Where(), noKey)
+	case slot == 2 && main.Config().Where() == "":
+		return noKey
+	}
+	return ""
+}
 
 // pinTake reports whether slot may use the chip now, and takes the pin for
 // it (or refreshes it) when take is set. A pin that was not used for
@@ -540,7 +594,12 @@ func (e *Engine) ReleaseVocoder() {
 func (e *Engine) vocoderStatusLocked() VocoderStatus {
 	a := e.cfg.Station.Advanced
 	first, second := e.encoderPlaces(a)
-	vs := VocoderStatus{TwoSlots: e.duplexHat() || e.splitFor(e.cfg), None: first.none, NoVocoder: a.NoVocoder || a.Vocoder == VocoderNone}
+	vs := VocoderStatus{TwoSlots: e.duplexHat() || e.splitFor(e.cfg)}
+	if !vs.TwoSlots && first.kind == VocoderNone {
+		first.kind = "" // the one there is to use is TS1's
+	}
+	vs.None = first.none && first.kind != VocoderNone
+	vs.NoVocoder = a.NoVocoder || a.Vocoder == VocoderNone && vs.None
 	e.ambeMu.Lock()
 	c1, c2, p, on := e.ambe1, e.ambe2, e.pin, e.chipUse.on
 	e.ambeMu.Unlock()
@@ -567,7 +626,7 @@ func encoderStatus(c *ambe3000.Client, place encoderPlace) EncoderStatus {
 	st := EncoderStatus{Kind: place.kind, Where: place.at}
 	if c != nil && c.Config().Where() == place.at {
 		info := c.Info()
-		st.Chip, st.Version, st.Down = info.ProdID, info.Version, c.Stats().Down
+		st.Chip, st.Version, st.Down = info.ProdID, info.Version, c.Stats().Down && place.kind != VocoderNone
 	}
 	return st
 }
@@ -587,7 +646,9 @@ func (v slotAMBE) client() (c *ambe3000.Client, pinned bool) {
 	switch {
 	case second != nil && v.slot == 1:
 		return second, false
-	case second != nil || v.slot == 0:
+	case v.slot == 0:
+		return noSlot(main, second), false
+	case second != nil:
 		return main, false
 	}
 	return main, v.e.twoSlots()
@@ -682,8 +743,12 @@ func (v slotAMBE) dstar(code func(*ambe3000.Client) error) error {
 func (v slotAMBE) Stats() vocoder.Stats {
 	v.e.ambeMu.Lock()
 	c := v.e.ambe1
-	if v.slot == 1 && v.e.ambe2 != nil {
+	switch {
+	case v.e.ambe2 == nil:
+	case v.slot == 1:
 		c = v.e.ambe2
+	case v.slot == 0:
+		c = noSlot(c, v.e.ambe2)
 	}
 	v.e.ambeMu.Unlock()
 	if c == nil {
@@ -756,7 +821,9 @@ func (m modeAMBE) DStarRefused() error {
 // Stats is that of the timeslot's encoder. Like slotAMBE's it does not take
 // the engine's mu.
 func (m modeAMBE) Stats() vocoder.Stats {
-	slot := 0 // TS2 has the same encoder as no timeslot
+	// TS2 has the same encoder as no timeslot, unless the settings give it
+	// none: slotWithoutLocked tells that.
+	slot := 0
 	if in := m.e.ts1.Load(); in != nil && in.name == m.name {
 		slot = 1
 	}
@@ -765,6 +832,21 @@ func (m modeAMBE) Stats() vocoder.Stats {
 
 // RecoversItself implements vocoder.SelfRecovering (see slotAMBE).
 func (m modeAMBE) RecoversItself() {}
+
+// slotWithoutLocked reports whether the settings give the timeslot none that
+// mode in would code a transmission on (as chipPinnedAwayLocked). Called with
+// mu.
+func (e *Engine) slotWithoutLocked(in *instance, on int) bool {
+	if _, ok := in.env.AMBE.(modeAMBE); !ok || !ambeMode(in.name) || !e.duplexHat() && !e.splitFor(e.cfg) {
+		return false
+	}
+	slot := e.hostSlotLocked(in.name)
+	if slot == 0 {
+		slot = on
+	}
+	first, second := e.encoderPlaces(e.cfg.Station.Advanced)
+	return slot == 1 && first.kind == VocoderNone || slot == 2 && second.kind == VocoderNone
+}
 
 // chipPinnedAwayLocked reports whether mode in's own coding (modeAMBE) would
 // get vocoder.ErrPinned now for a transmission on timeslot on: in Split,

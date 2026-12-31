@@ -2,13 +2,19 @@ package softchip
 
 import (
 	"bytes"
+	"compress/gzip"
+	"encoding/binary"
 	"errors"
+	"io"
+	"math"
+	"os"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/ambeserver/ambe2"
 	"github.com/w1jar/nodespot/internal/ambeserver/dv3k"
+	"github.com/w1jar/nodespot/internal/dv/ambe2400"
 )
 
 // vocoder codes the first samples of a frame and nothing else.
@@ -168,14 +174,184 @@ func TestOddFrames(t *testing.T) {
 
 func TestOtherRatesAreMute(t *testing.T) {
 	r := start(t)
-	r.want([]byte{dv3k.FieldRateP, 1}, dv3k.New(dv3k.Control, append([]byte{dv3k.FieldRateP}, dv3k.RateDStar[:]...)...))
+	r.want([]byte{dv3k.FieldRateT, 1}, dv3k.New(dv3k.Control, dv3k.FieldRateT, 5))
 	// Neither is answered: what comes next is the answer to the control packet.
 	if _, err := r.c.Write(append(speech(1), dv3k.New(dv3k.Channel, 1, 72, 1, 2, 3, 4, 5, 6, 7, 8, 9)...)); err != nil {
 		t.Fatal(err)
 	}
 	r.want([]byte{dv3k.FieldRateT, 0}, dv3k.New(dv3k.Control, dv3k.FieldRateT, 33))
 	if len(r.v.voice) != 0 {
-		t.Error("D-Star voice was decoded")
+		t.Error("voice of another rate was decoded")
+	}
+}
+
+func setDStar(r *rig) {
+	r.t.Helper()
+	r.want([]byte{dv3k.FieldRateP, 0}, dv3k.New(dv3k.Control, append([]byte{dv3k.FieldRateP}, dv3k.RateDStar[:]...)...))
+}
+
+func dstarFrame(f [ambe2400.FrameBytes]byte) []byte {
+	return dv3k.New(dv3k.Channel, append([]byte{dv3k.FieldChannelData, 72}, f[:]...)...)
+}
+
+// chipVoice is what an AMBE-3000F made at the D-Star rate, and of what speech.
+func chipVoice(t *testing.T) (frames [][ambe2400.FrameBytes]byte, sound []PCM) {
+	t.Helper()
+	file, err := os.Open("../../dv/ambe2400/testdata/speech.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	z, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(data) / (ambe2400.FrameBytes + 2*Samples)
+	pcm := data[n*ambe2400.FrameBytes:]
+	for k := range n {
+		frames = append(frames, [ambe2400.FrameBytes]byte(data[k*ambe2400.FrameBytes:]))
+		var p PCM
+		for i := range p {
+			p[i] = int16(binary.LittleEndian.Uint16(pcm[2*(k*Samples+i):]))
+		}
+		sound = append(sound, p)
+	}
+	return frames, sound
+}
+
+type loudness struct {
+	sum float64
+	n   int
+}
+
+func (l *loudness) add(pcm *PCM) {
+	for _, v := range pcm {
+		l.sum += float64(v) * float64(v)
+		l.n++
+	}
+}
+
+func (l *loudness) db() float64 { return 10 * math.Log10(l.sum/float64(l.n)) }
+
+// At the D-Star rate the frames are those of D-Star's own codec, and a call
+// comes out as loud as it went in, both a chip's and one coded here.
+func TestDStar(t *testing.T) {
+	r := start(t)
+	setDStar(r)
+	frames, sound := chipVoice(t)
+	coder := ambe2400.NewEncoder()
+	var in, chips, ours loudness
+	var made [][ambe2400.FrameBytes]byte
+	for k := range sound {
+		a := r.ask(dv3k.New(dv3k.Speech, speechData(&sound[k], Samples)...))
+		want := coder.Encode((*[Samples]int16)(&sound[k]))
+		if !bytes.Equal(a, dstarFrame(want)) {
+			t.Fatalf("frame %d: % x, want % x", k, a, want)
+		}
+		made = append(made, want)
+		in.add(&sound[k])
+	}
+	play := func(frames [][ambe2400.FrameBytes]byte, l *loudness) {
+		t.Helper()
+		setDStar(r)
+		for _, f := range frames {
+			a := r.ask(dstarFrame(f))
+			if len(a) != 4+2+2*Samples || a[3] != dv3k.Speech || a[4] != dv3k.FieldSpeechData || a[5] != Samples {
+				t.Fatalf("% x", a[:min(len(a), 8)])
+			}
+			l.add(samples(a[5:]))
+		}
+	}
+	play(frames, &chips)
+	play(made, &ours)
+	t.Logf("in %.1f dB, a chip's frames %.1f, ours %.1f", in.db(), chips.db(), ours.db())
+	if d := chips.db() - in.db(); math.Abs(d) > 2 {
+		t.Errorf("a chip's frames play %.1f dB off", d)
+	}
+	if d := ours.db() - in.db(); math.Abs(d) > 2 {
+		t.Errorf("our frames play %.1f dB off", d)
+	}
+	if len(r.v.voice) != 0 {
+		t.Error("the other vocoder got D-Star voice")
+	}
+
+	// DMR after it, with a reset and without.
+	r.want([]byte{dv3k.FieldRateT, 0}, dv3k.New(dv3k.Control, dv3k.FieldRateT, 33))
+	v := ambe2.Protect(voice)
+	r.ask(dv3k.New(dv3k.Channel, append([]byte{1, 72}, v[:]...)...))
+	setDStar(r)
+	r.ask(dv3k.New(dv3k.Control, dv3k.FieldReset))
+	r.ask(dv3k.New(dv3k.Channel, append([]byte{1, 72}, v[:]...)...))
+	if !slices.Equal(r.v.voice, []ambe2.Frame{voice, voice}) {
+		t.Errorf("DMR after D-Star: % x", r.v.voice)
+	}
+}
+
+func TestDStarStartsAfresh(t *testing.T) {
+	r := start(t)
+	setDStar(r)
+	frames, sound := chipVoice(t)
+	call := func() (out []byte) {
+		for k := 40; k < 60; k++ {
+			out = append(out, r.ask(dv3k.New(dv3k.Speech, speechData(&sound[k], Samples)...))...)
+			out = append(out, r.ask(dstarFrame(frames[k]))...)
+		}
+		return out
+	}
+	first := call()
+	setDStar(r) // the same rate again changes nothing
+	if bytes.Equal(call(), first) {
+		t.Error("the voice before is forgotten without being asked to")
+	}
+	r.want([]byte{dv3k.FieldInit, 0}, dv3k.New(dv3k.Control, dv3k.FieldInit, 3))
+	if !bytes.Equal(call(), first) {
+		t.Error("the voice before is not forgotten")
+	}
+}
+
+func TestDStarOddFrames(t *testing.T) {
+	r := start(t)
+	setDStar(r)
+	frames, _ := chipVoice(t)
+	soft := []byte{dv3k.FieldSoftBits, 72}
+	for i := range 72 {
+		n := byte(3)
+		if frames[50][i/8]>>(7-i%8)&1 != 0 {
+			n = 12
+		}
+		if i%2 == 0 {
+			soft = append(soft, n<<4)
+		} else {
+			soft[len(soft)-1] |= n
+		}
+	}
+	afresh := func() {
+		t.Helper()
+		r.want([]byte{dv3k.FieldInit, 0}, dv3k.New(dv3k.Control, dv3k.FieldInit, 3))
+	}
+	afresh()
+	want := r.ask(dstarFrame(frames[50]))
+	afresh()
+	if a := r.ask(dv3k.New(dv3k.Channel, soft...)); !bytes.Equal(a, want) {
+		t.Error("4 bits for each play something else")
+	}
+	afresh()
+	silent := r.ask(dstarFrame(ambe2400.Silence))
+	for name, fields := range map[string][]byte{
+		"no data":              {dv3k.FieldCMode, 0, 4},
+		"another rate's frame": append([]byte{1, 49}, make([]byte, 7)...),
+	} {
+		afresh()
+		if a := r.ask(dv3k.New(dv3k.Channel, fields...)); !bytes.Equal(a, silent) {
+			t.Errorf("%s: not silence", name)
+		}
+	}
+	if a := r.ask(dv3k.New(dv3k.Channel, append(append([]byte{1, 72}, frames[50][:]...), dv3k.FieldSamples, 156)...)); len(a) != 4+2+312 {
+		t.Errorf("156 samples: %d bytes", len(a))
 	}
 }
 
@@ -238,7 +414,7 @@ func FuzzPackets(f *testing.F) {
 	f.Add(dv3k.New(dv3k.Control, dv3k.FieldRateT))
 	f.Add(dv3k.New(dv3k.Channel, 1, 255, 1))
 	f.Add(dv3k.New(dv3k.Channel, dv3k.FieldSoftBits, 72, 1))
-	c := &Chip{vocoder: &vocoder{}}
+	f.Add(dv3k.New(dv3k.Control, append([]byte{dv3k.FieldRateP}, dv3k.RateDStar[:]...)...))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		if len(b) < 5 || !dv3k.Whole(b) {
 			return
@@ -246,8 +422,14 @@ func FuzzPackets(f *testing.F) {
 		if len(b) != 4+int(b[1])<<8+int(b[2]) {
 			return
 		}
-		if _, _, err := c.answer(b); err != nil {
-			t.Fatal(err)
+		for _, rate := range []dv3k.RateP{dv3k.RateFEC, dv3k.RateDStar} {
+			c := &Chip{vocoder: &vocoder{}}
+			c.reset()
+			for _, p := range [][]byte{dv3k.New(dv3k.Control, append([]byte{dv3k.FieldRateP}, rate[:]...)...), b, speech(1)} {
+				if _, _, err := c.answer(p); err != nil {
+					t.Fatal(err)
+				}
+			}
 		}
 	})
 }

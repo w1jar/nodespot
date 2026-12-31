@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.9.2
+For nodespot 1.9.8
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -18,6 +18,7 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 3. [First-run setup](#first-run-setup)
    - [Sign in](#sign-in)
    - [Set up your station](#set-up-your-station)
+   - [Radio levels](#radio-levels)
    - [Listen in the browser](#listen-in-the-browser)
    - [Now Calling map](#now-calling-map)
    - [Push-to-talk from the browser](#push-to-talk-from-the-browser)
@@ -57,9 +58,9 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 | You have | Your radio is | Read |
 | --- | --- | --- |
 | A SHARI board, or a URI-type interface on your own radio | An **analog** FM radio (SA818 module or a sound-chip interface) | [Radio setup, Analog radio](#analog-radio-sa818--shari), [The modes](#the-modes), [Mode announcements](#mode-announcements) |
-| An **MMDVM hat** | A **digital** radio: a DMR handheld or mobile, or for the other hat modes a radio of that kind | [Radio setup, MMDVM hat](#mmdvm-hat), [The modes](#the-modes) (the "On an MMDVM hat" notes), [Mode announcements](#mode-announcements) |
+| An **MMDVM hat** | A **digital** radio: a DMR handheld or mobile, or for the other MMDVM modes a radio of that kind | [Radio setup, MMDVM hat](#mmdvm-hat), [The modes](#the-modes) (the "On an MMDVM hat" notes), [Mode announcements](#mode-announcements) |
 
-Everything else (Imager, installing, first-run setup, favorites, schedules, backup, updates) is the same for both. The hat can also be set to YSF, NXDN or P25, for a radio of that kind. A D-Star hat mode is not available yet.
+Everything else (Imager, installing, first-run setup, favorites, schedules, backup, updates) is the same for both. The hat can also be set to YSF, NXDN or P25, for a radio of that kind, and to D-Star, which is experimental.
 
 > **32-bit boards.** The original Pi Zero W, the Pi 1 and the Pi 2 use the 32-bit operating system. **nodespot** works there as a hotspot and network node: the digital networks work, but the software vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Radio, Interface**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
 
@@ -195,7 +196,7 @@ The next page is **Set up your station**. For a new station only the callsign is
 
 The **Dashboard** opens. It is where you operate the radio, laid out like a radio's front panel. On a new node its mode row is empty, so the first thing to do is press **+ Add mode** and pick the modes you use (see [Adding and removing modes](#adding-and-removing-modes)). From the top:
 
-- The **status line**: your callsign and small markers for the radio, **PTT** (red while the radio transmits), **COS** (green while it receives) and the **ID** countdown. A dot at its end means something needs a look: a schedule runs, schedules are paused, or the node is not running. With schedules, the line also has a small **Pause** switch and the next one ("Next Tue 07:00 · EchoLink N1CALL-L", or "Paused"; on a phone it wraps to a line of its own). With no schedules it says "No schedules" beside a blue **Add one** link. Press the rest of the line for the **station sheet**: each marker in words, the RX and TX levels, the schedule controls (pause or resume, Manage), the system status and the **Restart nodespot** and **Restart node** buttons.
+- The **status line**: your callsign and small markers for the kind of node, **PTT** (red while the radio transmits), **COS** (green while it receives) and the **ID** countdown. The kind of node is **ANALOG** (a SHARI or other radio board, or a USB interface to your own radio), **MMDVM** (an MMDVM hat) or **NO RADIO**; on a phone ANALOG and MMDVM show only when something needs a look. The **Radio levels** button, beside the markers (on a phone beside your callsign), opens the level sliders of your radio, see [Radio levels](#radio-levels). A dot at its end means something needs a look: a schedule runs, schedules are paused, or the node is not running. With schedules, the line also has a small **Pause** switch and the next one ("Next Tue 07:00 · EchoLink N1CALL-L", or "Paused"; on a phone it wraps to a line of its own). With no schedules it says "No schedules" beside a blue **Add one** link. Press the rest of the line for the **station sheet**: each marker in words, for example "Radio board ready", "USB radio interface ready" or "MMDVM hat ready", the schedule controls (pause or resume, Manage), the system status and the **Restart nodespot** and **Restart node** buttons.
 - Short notices when something needs a look: a mode error (with **Fix**), the audio tune hint, the hat hint, a missing vocoder. Press **X** to hide one. It stays hidden, also after a reload in this browser, until it changes (a different error text, a mic level that goes from low to high).
 - The **mode row** (also on a phone, where it is a grid of three columns): a button for each mode you added, with its status dot. A tap switches the radio to that mode and reconnects its last target (on a duplex hat each timeslot's own); a mode with no last target just starts. A mode you disconnected on purpose starts without reconnecting. The running mode does nothing; a mode that is not set up opens its settings popup. In Split the button asks which timeslot first, and running modes are marked "· TS1" or "· TS2". The last cell, the blue **✎ Edit modes** button, opens the **Modes** popup where you add, remove and re-order modes and open their settings (see [Adding and removing modes](#adding-and-removing-modes)). On a new node the row is empty and offers only **+ Add mode**.
 - The **radio tile**, the front panel of the radio. The tile shows the active mode, the one that uses the radio (other modes may run in the background, see [Background modes](#the-modes)), and links it to one target. Its top line is the mode and its status, in the status colour: "● ASL LINKED", "● ASL TX" (on a hat "TS2 · BrandMeister"), and during a call the time in UTC, where there is room. At its right is a green **USB stick** while an AMBE chip codes the call (see [Vocoders](#vocoders)), and two small buttons: the gear **ASL settings** opens the mode's settings popup, and the power button **Stop ASL** stops the mode (no confirmation; modes in the background keep running, and the first of them in the row becomes the active mode). With no mode active the tile says "No mode active. Pick one in the row above." and has no **Connect** button. Below the top line, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the border of the tile lights up: red when your radio transmits a caller from the network, blue when you transmit yourself, from your radio or from the browser. The tile then shows your own callsign and, on an analog radio, where your transmission goes, for example "sending to TG 91". On an analog radio the tile flashes amber when nothing is linked and your transmission goes nowhere (see [Where your transmissions go](#where-your-transmissions-go)). Only one call can be live at a time. The **caller row** shows the caller's country flag (hover over it for the country), the callsign and under it the first name and the place, looked up in the radioid.net list or on hamdb.org; on DMR the line above shows the talkgroup that is playing, with "receiving" after its name. The call time is at the right. Between calls the row shows the last station heard on that mode, dimmed so that it does not look like a live call, with how long ago ("7s ago") in place of the call time, or "Nothing heard yet". Next to a callsign a small badge with a history icon and a number, for example **↺ 3**, tells how many QSOs you logged with that call; press it to list them (see [Logging a QSO](#logging-a-qso)). Press the callsign for the caller's details. A blue speaker beside the time marks the tile you hear in your browser (see [Listen in the browser](#listen-in-the-browser)). A blue edge means linked, amber connecting, red an error. On a wide tile the caller row ends with **Log QSO** (on a phone or a narrow tile, tap the callsign instead). At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border, which turns red while the node transmits a call on it; more favorites wrap onto further rows), with **Connect** at its end. On a phone the tile shows no favorites: **Connect** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
@@ -214,7 +215,7 @@ Connecting closes the tuner and, in Split, goes to the tile's timeslot. To chang
 
 ![The Dashboard](images/manual/dashboard.png)
 
-On a phone the same page looks like this, and the menu button at the top right opens the pages:
+On a phone or a narrow window the page looks like this. The buttons at the top open the pages: **Home** (the Dashboard), **Map**, **Schedules**, **Log** (the QSO log) and **Settings**. Next to them are **Listen** and **More**, which has your account, the theme and **Sign out**. A dot on **More** means there are updates.
 
 ![The Dashboard on a phone](images/manual/dashboard-phone.png)
 
@@ -222,7 +223,7 @@ The tuner on a phone (the same controls, in one column):
 
 ![The tuner on a phone](images/manual/mode-switch-phone.png)
 
-The **Listen** button in the header, on every page, plays the node's audio in your browser: see [Listen in the browser](#listen-in-the-browser).
+The **Listen** button at the top of every page plays the node's audio in your browser: see [Listen in the browser](#listen-in-the-browser).
 
 The pages are **Dashboard**, **Map** (the [Now Calling map](#now-calling-map), which opens in a new tab), **Schedules**, **QSO log** and **Settings**. You set up the modes on the Dashboard, with **Edit modes** in the mode row (there are no separate pages for modes; old `#/connections?mode=…` links open the Dashboard with that mode's settings).
 
@@ -248,35 +249,65 @@ Links and bookmarks to the old Settings pages (up to 1.8.0) still work.
 
 Everyone who signs in has full access, so keep the password private. To change it, use **Settings, System, Account and about**. This changes the password of your Linux user, so SSH uses the new one too. (On a node with its own **nodespot** account it changes only that one.)
 
+### Radio levels
+
+**Radio levels** in the Dashboard's status line opens the sliders that set how loud your radio is, without going to Settings. It has two parts:
+
+- **Network on your radio:** how other stations sound to you.
+- **Your radio on the network:** how you sound to others.
+
+![Radio levels on an analog radio](images/manual/radio-levels.png)
+
+These sliders change your radio, for everyone who uses the node, and a change is saved when you let go of the slider. They do not change the sound in your browser: that is in the [Listen bar](#listen-in-the-browser) and its audio panel. When you are linked, a yellow line says that other stations hear a change of your level at once.
+
+**On an analog radio** each part has:
+
+- **Level:** up to 6 dB quieter or louder than normal. Under **Your radio on the network** it also moves your browser mic when that is on Auto level.
+- **AGC:** evens out loud and quiet voices. It is on by default. With the AGC off there is no level to aim for, so **Gain** takes the place of **Level**: a fixed gain from -20 to +20 dB. Loud stations then stay loud and quiet ones quiet, and too much gain distorts. The gain for your radio does not change your browser mic.
+- **TX level** and **RX level:** how loud the sound to and from the radio is right now.
+
+**On an MMDVM hat** the sliders are those of the mode that is on. For BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN on a DMR radio they are:
+
+- **Radio volume:** how loud every call is on your radio. The hat in YSF or NXDN mode does not have it.
+- **Level incoming calls** and **Target loudness:** even out loud and quiet stations, and how loud they then are. They need a [vocoder](#vocoders), except with the hat in P25 mode. A change applies from the next call. Judge it on your radio, because Listen in the browser levels the sound again.
+- **Outgoing level:** makes your radio quieter or louder for the network.
+
+![Radio levels on an MMDVM hat](images/manual/radio-levels-hat.png)
+
+ASL, EchoLink, P25 and M17 on a DMR radio have **Level** and **AGC** as on an analog radio. In **Split**, with a mode of each kind on the two timeslots, both sets show, each with the modes it is for.
+
+These are the same settings as on **Settings, Sound, Levels**. The link at the end opens that page, which also has the sound chip's levels, the mic boost and the guided test. Do the guided test there first; use Radio levels for a small change later. See [Tuning the audio and levels](#tuning-the-audio-and-levels).
+
 ### Listen in the browser
 
 You can hear the node's audio in the browser you use for **nodespot**, on a computer or a phone, with no extra software. It also works when you open **nodespot** over plain HTTP.
 
-Press **Listen**, the button with the headphones in the header (on a phone or a narrow window only the headphones). The button turns blue and the **Listen bar** opens at the bottom of the page. It stays there on every page while you listen. Press **Listen** again to stop.
+Press **Listen**, the button with the headphones at the top of the page. On the Dashboard its name is blue while Listen is off. The whole button turns blue and the **Listen bar** opens at the bottom of the page. It stays there on every page while you listen. Press **Listen** again to stop.
 
-![The Listen bar: the sound meter, the mute button, the volume and the talk button](images/manual/listen-bar.png)
+![The Listen bar: the sound meter along the top edge, the speaker, the volume, the talk button and the sliders button](images/manual/listen-bar.png)
+
+The **sound meter** is the line along the top edge of the bar. It grows from the middle: blue shows how loud the audio is, red shows your own voice while you talk.
 
 From left to right the bar has:
 
-- **TS1** and **TS2**, only when both timeslots of a hat run a mode: the timeslot you hear, and talk on. On the map you pick it at the top instead.
-- The **sound meter**: blue shows how loud the audio is, red shows your own voice while you talk. On a phone it is a small upright meter beside the speaker.
 - The **speaker**, which mutes the sound. While it is muted the bar says **Listen is muted**, so you know why you hear nothing (on a phone, **Muted** under the speaker).
-- The **volume** (on a phone it is in the audio panel).
-- The **talk button**, when push-to-talk is turned on in Settings. It says where your voice goes, for example "Click to talk, BrandMeister 91". See [Push-to-talk from the browser](#push-to-talk-from-the-browser). With push-to-talk off, the bar shows what you listen to instead.
-- The **arrow**, which opens the audio panel.
+- The **volume** (on a phone it is in the audio panel). It changes only the sound of **nodespot** in this browser, not the volume of your computer or phone.
+- The **talk button** in the middle, when push-to-talk is turned on in Settings. It says where your voice goes, for example "Click to talk, BrandMeister 91". See [Push-to-talk from the browser](#push-to-talk-from-the-browser). With push-to-talk off, the bar shows what you listen to instead.
+- **TS1** and **TS2**, only when both timeslots of a hat run a mode: the timeslot you hear, and talk on. On the map you pick it at the top instead.
+- The **sliders button**, which opens the audio panel.
 
 On the [Now Calling map](#now-calling-map) the bar is larger, for a tablet or a monitor.
 
 #### The audio panel
 
-The arrow at the right end of the bar opens the most used sound settings. You can keep the panel open while you listen and talk. Close it with **X**, the arrow or **Esc**.
+The sliders button at the right end of the bar opens the most used sound settings. You can keep the panel open while you listen and talk. Close it with **X**, the sliders button or **Esc**.
 
 ![The audio panel above the Listen bar](images/manual/listen-panel.png)
 
 - **This browser's microphone:** which microphone you talk with, its level and **Test mic**. These need push-to-talk and the secure page; see [Browser mic](#browser-mic).
 - **Listen in this browser:** which speaker plays the sound (in browsers that let a page choose one), the **Volume** and **Mute**. 100% plays the sound as it comes; above that, up to 200%, it is made louder, for quiet speakers.
 
-Everything in the panel is kept in this browser only. It changes nothing for your radio, the network or other browsers.
+Everything in the panel is kept in this browser only. It changes nothing for your radio, the network or other browsers. For the levels of your radio use [Radio levels](#radio-levels) on the Dashboard.
 
 #### What you hear
 
@@ -296,7 +327,7 @@ A few things to know:
 - **Two timeslots.** You hear one timeslot at a time, and Listen never goes to the other one by itself while both run a mode. With a [vocoder for each timeslot](#a-vocoder-for-each-timeslot), as the software gives you, you can listen to one slot while the other has a call. On the Dashboard, a blue speaker in the caller row marks the tile you hear.
 - **Keys 1 and 2,** on the Dashboard, put Listen on the TS1 or the TS2 tile, and turn it off when you already hear that one. With a single tile either key turns Listen on and off. The keys do nothing while you type in a field or a dialog is open, or together with Ctrl, Alt or Meta.
 - **Esc stops Listen, on any page.** When a dialog, a menu, a list or the audio panel is open, Esc closes that first; press it again to stop Listen.
-- **It never starts by itself.** After you open or reload the page, or sign in again, nothing plays until you press **Listen**. Signing out stops it. Each browser has its own Listen, and **nodespot** accepts up to four listeners at the same time.
+- **It never starts by itself.** After you open or reload the page, or sign in again, nothing plays until you press **Listen**. Signing out stops it. Each browser has its own Listen, in one tab at a time: starting it in another tab, or on the map, stops it in the first. **nodespot** accepts up to four listeners at the same time.
 - **The loudness is evened out for listening.** Quiet callers are raised by up to 12 dB and background noise fades to silence. This too affects only what you hear in the browser, never your radio or the network.
 - **Nothing is recorded.** The audio is streamed to your browser and not stored. Only signed-in users can listen.
 - **A short delay is normal** (about a quarter of a second). On a hat, the audio is held back so it stays in step with what the radio sends out.
@@ -324,7 +355,7 @@ If you hear nothing: check that the **Listen** button is blue, that the bar does
 - **Tap a caller** on the map, or the card, for the same details as on the Dashboard, with **Log QSO** and the lookup buttons. **Google Maps** there opens the caller's place in Google Maps.
 - Drag the map to move it, and zoom with two fingers or the mouse wheel; more state and city names appear as you zoom in. The map then stays where you put it until you press **Show all callers**.
 - **Listen** at the top left (on a phone only the headphones) plays the audio and opens the Listen bar at the bottom, as on every page: see [Listen in the browser](#listen-in-the-browser). It stops when you close the map.
-- **To talk from the map**, use the large talk button in the Listen bar (on a phone held upright it takes the whole width). It shows only when push-to-talk is on in Settings, and it sends your voice to the mode the map plays, in Split on the timeslot you picked with **TS1 | TS2**. While you talk the card says **You are talking**. See [Push-to-talk from the browser](#push-to-talk-from-the-browser).
+- **To talk from the map**, use the large talk button in the Listen bar (on a phone it takes most of the width). It shows only when push-to-talk is on in Settings, and it sends your voice to the mode the map plays, in Split on the timeslot you picked with **TS1 | TS2**. While you talk the card says **You are talking**. See [Push-to-talk from the browser](#push-to-talk-from-the-browser).
 - **TS1 | TS2**, next to Listen, shows only when both timeslots of a hat run a mode (the same one, or one each in Split). The map, the card and Listen follow the timeslot you pick, never both, and the browser remembers it. The one you picked has a blue outline. A button turns red, with a pulsing dot, during a call on its timeslot, so you also see activity on the one not shown (calls under 2 seconds are left out). A tap on a pinned favorite switches to that favorite's timeslot.
 - The **theme** button (dark or light, the same setting as in the header) and the **full screen** button are at the top right, next to the clock, or under it on a phone (a browser that does not allow full screen has no button for it). Press the **nodespot** icon at the top left for the Dashboard.
 
@@ -344,7 +375,7 @@ You can talk to the network from any page of **nodespot**, the [Now Calling map]
 
 Push-to-talk is off until you turn it on, and while it is off the Listen bar has no talk button.
 
-1. **The switch.** In **Settings, Sound, Browser mic and PTT**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once. Turning the switch on asks the browser for the microphone at once (on the secure page), so the first press does not stop at the browser's prompt.
+1. **The switch.** In **Settings, Sound, Browser mic and PTT**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once. Pages that are already open follow the switch by themselves. Turning the switch on asks the browser for the microphone at once (on the secure page), so the first press does not stop at the browser's prompt.
 2. **A secure page.** Browsers allow the microphone only on a secure page. If you opened **nodespot** with plain `http://`, the talk button says **PTT needs HTTPS**. Press it for a link to the secure page and sign in there; see [Secure page (HTTPS)](#secure-page-https).
 3. **The microphone.** If the browser asks to use the microphone, choose **Allow**. If you blocked it, the button's note says "Microphone blocked: allow it in the browser settings"; change it in the browser's site settings for the node's address.
 
@@ -503,8 +534,11 @@ On the PiHat the node needs the Pi's GPIO 19. The package adds the node's user t
 
 Go to **Settings, Sound, Levels**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (an analog radio, or a DMR radio on an MMDVM hat), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. (How you sound when you talk from the browser is on a page of its own, see [Browser mic](#browser-mic).) Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
 
+The Dashboard has the most used sliders of this page too, see [Radio levels](#radio-levels).
 
 The sliders move the level up or down by up to 6 dB from what the node aims for in each mode. A slider saves when you let go of it (a short message confirms it). **Advanced** has the AGC switches, the filters, **Use one fixed level in every mode** (a slider is then off and says it is fixed in Advanced), **Reset to defaults** with **Undo**, and a table of the levels in use. Old links to Audio Tuning open this page.
+
+With the AGC of a direction turned off, its slider becomes **Gain (AGC is off)**, a fixed gain from -20 to +20 dB. Loud stations then stay loud and quiet ones quiet, and too much gain distorts.
 
 **Guided test**
 
@@ -615,7 +649,7 @@ Parrot plays your voice back to you. It needs no network and no account, so it p
 
 ![Parrot](images/manual/mode-parrot.png)
 
-> **On an MMDVM hat.** Parrot works with every hat mode and needs no vocoder. It records your call and plays the same voice back (on DMR on the talkgroup and slot you used), after the **Playback delay (ms)** in Parrot's advanced settings (1 second by default). A recording is at most 60 seconds. Do not key up while the reply plays: it is ignored.
+> **On an MMDVM hat.** Parrot works in every MMDVM mode and needs no vocoder. It records your call and plays the same voice back (on DMR on the talkgroup and slot you used), after the **Playback delay (ms)** in Parrot's advanced settings (1 second by default). A recording is at most 60 seconds. Do not key up while the reply plays: it is ignored.
 
 If you hear yourself clearly, the radio side is finished. Now choose a network.
 
@@ -678,14 +712,14 @@ An MMDVM hat is a digital radio board that plugs onto the Pi's GPIO header. A DM
 
 The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly every hat; leave them alone.
 
-#### Hat mode and transmit
+#### MMDVM mode and transmit
 
 ![Settings, Radio, MMDVM hat settings](images/manual/mmdvm-hat.png)
 
-- **Mode of the hat:** the kind of radio you use: **DMR**, **YSF**, **NXDN** or **P25**. The hat runs one of them at a time and both receives and transmits in it. Below it are the settings of that mode: the **NXDN RAN** (NXDN), the **P25 NAC (hex)** (P25, as your radio shows it, usually 293) and the mode's own receive offset (see "Receive offset" below). See [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
-- **Experimental modes** is greyed out: no hat mode needs it now. It is there for D-Star, which is not available on a hat yet.
-- **Timeslots** (on **Settings, Radio, Interface**, with the hat in DMR mode): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other hat modes don't show it.
-- **Transmit:** the hat sends network calls to your radio, in every hat mode, once the station callsign and DMR ID and the receive and transmit frequencies are set. **RF power** 0 makes the hat listen only; empty is 100. After a backup is restored the hat only listens until you check the frequencies and press **Save** on **Settings, Radio, Channel**; the modem card says so. The modem card also says why a hat is not transmitting. Test into a dummy load at low power first, and only transmit where your license allows.
+- **MMDVM mode** (called **Hat mode** before 1.9.7): the kind of radio you use: **DMR**, **YSF**, **NXDN** or **P25**. The hat runs one of them at a time and both receives and transmits in it. Below it are the settings of that mode: the **NXDN RAN** (NXDN), the **P25 NAC (hex)** (P25, as your radio shows it, usually 293) and the mode's own receive offset (see "Receive offset" below). See [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios). **D-Star** is in the list too once **Experimental modes** is on.
+- **Experimental modes** adds D-Star to **MMDVM mode**, for a D-Star radio. It is off by default. See [D-Star radios](#d-star-radios).
+- **Timeslots** (on **Settings, Radio, Interface**, with the hat in DMR mode): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other MMDVM modes don't show it.
+- **Transmit:** the hat sends network calls to your radio, in every MMDVM mode, once the station callsign and DMR ID and the receive and transmit frequencies are set. **RF power** 0 makes the hat listen only; empty is 100. After a backup is restored the hat only listens until you check the frequencies and press **Save** on **Settings, Radio, Channel**; the modem card says so. The modem card also says why a hat is not transmitting. Test into a dummy load at low power first, and only transmit where your license allows.
 - **Source ID on the air for non-DMR callers** (hat in DMR mode only): the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**. Some radios show 0 or a blank, so test it on your radio. Saved with **Save** on that page; the setting itself is `station.fallbackId`.
 - **CW ID on the hat:** off by default; applies at once. The modem sends your callsign in Morse after the hat transmits, within the station ID interval (10 minutes if none is set), in a quiet moment and never in the middle of a call, and once more when activity ends. A DMR radio does not decode it; it is for station identification. It does not follow the analog **Identify the station** switch, and only runs while the hat transmits (see **Transmit**). **CW ID level** (shown while the switch is on; 0 to 100 percent, default 50) sets the Morse tone's level; saving a change reopens the modem.
 - **Advanced timing** (open it under the hat settings; both apply at once, without a restart):
@@ -723,17 +757,17 @@ In Split:
 
 - **Receive frequency** and **Transmit frequency (MHz):** the channel of your hotspot. A simplex hat uses the same frequency for both. **nodespot** refuses frequencies outside the allowed bands. Set the receive frequency first; with it empty the node does not listen.
 - **Color code:** 0 to 15, default 1. The radio's channel must use the same color code as the hat, or the hat ignores the radio.
-- **Timeslot:** on a simplex hat, calls go out on **TS2** unless the mode's **Timeslot** setting says TS1. This is the convention for hotspots, so set your radio's hotspot channel to slot 2. On a duplex hat a mode on one slot (its **Timeslot** setting, a DMR network set to **TS1 only** or **TS2 only** with **Timeslots**, or Beacon, which is TS2 only) hears your radio on either slot, and answers on the slot you last used, so the radio channel can be on TS1 or TS2. One call is heard at a time: a second radio call on the other slot is ignored. The Timeslot setting is in each mode's settings under **Advanced**.
+- **Timeslot:** on a simplex hat, calls go out on **TS2** unless the mode's **Timeslot** setting says TS1. This is the convention for hotspots, so set your radio's hotspot channel to slot 2. On a duplex hat a mode on one slot (its **Timeslot** setting, a DMR network set to **TS1 only** or **TS2 only** with **Timeslots**, or Beacon, whose server takes TS2 only) hears your radio on either slot, and answers on the slot you last used, so the radio channel can be on TS1 or TS2. One call is heard at a time: a second radio call on the other slot is ignored. The Timeslot setting is in each mode's settings under **Advanced**.
 - **RF power (%):** default 100. For the first test, set a low value such as 5.
-- **Receive offset (Hz):** trims the frequency error between the hat and your radio. A radio can be off by another amount in each mode, so each hat mode has its own, next to **Hat mode**: **DMR receive offset (Hz)**, **YSF receive offset (Hz)** and so on. Empty is 0. The receive tuner finds it (see [Calibration](#calibration) below). It does not change the transmit frequency: the hat transmits exactly on the **Transmit frequency**.
+- **Receive offset (Hz):** trims the frequency error between the hat and your radio. A radio can be off by another amount in each mode, so each MMDVM mode has its own, next to **MMDVM mode**: **DMR receive offset (Hz)**, **YSF receive offset (Hz)** and so on. Empty is 0. The receive tuner finds it (see [Calibration](#calibration) below), except in D-Star mode, where you set it by hand. It does not change the transmit frequency: the hat transmits exactly on the **Transmit frequency**.
 
-> **Updating from 1.7.** The **Receive offset** you had is now the receive offset of every hat mode. If a YSF, NXDN or P25 radio is not heard well, run the receive tuner in that mode. The **Transmit offset** is gone: if you had set one, the hat's transmit frequency moves by that amount.
+> **Updating from 1.7.** The **Receive offset** you had is now the receive offset of every MMDVM mode. If a YSF, NXDN or P25 radio is not heard well, run the receive tuner in that mode. The **Transmit offset** is gone: if you had set one, the hat's transmit frequency moves by that amount.
 
 In the codeplug of your DMR radio, create a hotspot channel with the hat's frequency, the same color code and the slot above. Add a receive group list with the talkgroups you use, and talkgroup 9990 (BrandMeister's echo test) for a first test on the network. To test the node alone, use the node's own Parrot mode (code 9999): it plays you back on any talkgroup.
 
 #### YSF, NXDN and P25 radios
 
-With a YSF, NXDN or P25 radio, set **Hat mode** to its kind. These hat modes run in simplex and need no timeslot or color code.
+With a YSF, NXDN or P25 radio, set **MMDVM mode** to its kind. These modes run in simplex and need no timeslot or color code.
 
 - **YSF:** tried on the air with one radio.
 - **NXDN:** the narrow kind only, 6.25 kHz (4800 bit/s); set the radio to it. The **NXDN RAN** must match the radio's; 0 is the default. Tried on the air with one radio, in both directions.
@@ -770,7 +804,7 @@ The radio's room list has the favorites of the active mode first, then the modes
 
 #### Calibration
 
-Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the receive offset with the **receive tuner** on **Settings, Radio, Channel**, in the **MMDVM modem** card. It tunes the hat mode that is saved, with a handheld of that kind, so do it once for each mode you use: to tune another mode, choose it in **Mode of the hat** and press **Save** first. In YSF, NXDN and P25 the tuner was tested only in simulation, not yet on the air.
+Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the receive offset with the **receive tuner** on **Settings, Radio, Channel**, in the **MMDVM modem** card. It tunes the MMDVM mode that is saved, with a handheld of that kind, so do it once for each mode you use: to tune another mode, choose it in **MMDVM mode** and press **Save** first. In YSF, NXDN and P25 the tuner was tested only in simulation, not yet on the air.
 
 Put your handheld on the hat's channel, as the tuner shows it: the hat's receive frequency, with its color code (DMR) or NAC (P25). A YSF radio can use any DG-ID, and an NXDN radio any RAN.
 
@@ -788,11 +822,11 @@ The same measurement is on the command line, for a Pi without the web app or for
 sudo nodespot-node calibrate
 ```
 
-It asks to stop the node while it runs and shows the live bit errors while you change the offset with the keys (`-sweep` steps through offsets, one key-up each). Like the tuner it measures the hat mode that is saved, and saves that mode's offset. It only listens; it never transmits.
+It asks to stop the node while it runs and shows the live bit errors while you change the offset with the keys (`-sweep` steps through offsets, one key-up each). Like the tuner it measures the MMDVM mode that is saved, and saves that mode's offset. It only listens; it never transmits.
 
 #### Signal quality (BER and loss)
 
-With the hat in DMR mode the node measures how well the hat hears each radio, like Pi-Star does (in the other hat modes only the receive tuner measures it):
+With the hat in DMR mode the node measures how well the hat hears each radio, like Pi-Star does (in the other MMDVM modes only the receive tuner measures it):
 
 - **BER** (bit error rate) is the share of bits the radio's error correction had to fix. Under 1 % is good; a few percent is audible; above that the audio breaks up.
 - **Loss** is the share of voice bursts that were missing or too damaged to use.
@@ -810,7 +844,7 @@ A high BER from a handheld near the hat usually means the **DMR receive offset**
 
 #### The vocoder on a hat
 
-DMR carries voice in a format called AMBE. When the hat is on DMR and you use BrandMeister, TGIF or DMR+, the voice goes straight through and needs no vocoder. A mode that carries ordinary audio needs a [vocoder](#vocoders) to turn the radio's AMBE into audio and back: **ASL**, **EchoLink**, **P25** and **M17**. Until the node has one, no voice passes between your radio and those modes; their settings say **Needs a vocoder** and have the button that installs it. For the other hat modes see the table in [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
+DMR carries voice in a format called AMBE. When the hat is on DMR and you use BrandMeister, TGIF or DMR+, the voice goes straight through and needs no vocoder. A mode that carries ordinary audio needs a [vocoder](#vocoders) to turn the radio's AMBE into audio and back: **ASL**, **EchoLink**, **P25** and **M17**. Until the node has one, no voice passes between your radio and those modes; their settings say **Needs a vocoder** and have the button that installs it. For the other MMDVM modes see the table in [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
 
 #### The DMR dial plan
 
@@ -853,7 +887,7 @@ You can change a code in the card. A mode that is already active is left alone.
 
 There is no dial prefix. A group call to a number links that target (unless it is already linked) and talks on it. The one exception is the **Talk-through talkgroup** (7 by default, set in the dial plan card, 0 turns it off): a group call to it talks on whatever is linked now, whether you linked it from the radio or the web app, and never relinks. Link a target in the web app, then key up on any channel set to TG 7 and talk. With nothing linked the call is not passed on and the log says so. With it off, TG 7 is an ordinary number. A group call to 4000 links reflector, node or talkgroup 4000 like any other number. A YSF or NXDN reflector must be in the mode's list (see **Host lists**). An ASL node of seven digits cannot be dialed; link it in the web app. M17 has no number 4000 (the module would be 00), so it is refused. A number the mode cannot dial is refused and the log says why; the call is not passed on. An M17 code with letters is matched against the known reflector names; if two share a code (M17-ABC and M17-BAC are both 222), the node says so, links neither, and you link that one from the web app (see [Known issues](KNOWN_ISSUES.md)).
 
-**Calls from the network.** Whatever is linked, whether you linked it from the radio or the web app, its calls reach your radio as group calls on the linked number: YSF or NXDN reflector 12345 arrives on TG 12345, ASL node 1997 on TG 1997, and M17-123 module B on TG 12302. This holds from the first call after linking. Set your radio's receive group list to the numbers you use. A target with no number of its own (a name-only reflector) or one that does not fit in 24 bits is heard on TG 99, and the log says so.
+**Calls from the network.** Whatever is linked, whether you linked it from the radio or the web app, its calls reach your radio as group calls on the linked number: YSF or NXDN reflector 12345 arrives on TG 12345, ASL node 1997 on TG 1997, an EchoLink station on its node number (also when you linked it by callsign or conference name), and M17-123 module B on TG 12302. This holds from the first call after linking. Set your radio's receive group list to the numbers you use. A target with no number of its own (a name-only reflector) or one that does not fit in 24 bits is heard on **TG 99**; reply on TG 99 to talk on it.
 
 **Talk-through.** In YSF, NXDN, P25, M17, ASL and EchoLink, a group call to the **Talk-through talkgroup** (default **7**) talks on whatever is linked now without relinking. It cannot be the same number as the unlink talkgroup. In BrandMeister, TGIF and DMR+ it has no special meaning: TG 7 tunes talkgroup 7 there.
 
@@ -877,6 +911,8 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
    - **Listening hang (seconds):** when a call ends, the screen shows "Listening" in the call's box for this long (20 s by default, 1 to 600) before the idle page, as hotspot software does. The layout's own scripts (last heard lines, flags) act on it. It only changes the screen and never keys the radio.
    - **Show the date and time when idle.**
 4. Press **Save**. The change applies at once. **Show test message** (Nextion) or **Show test pattern** (OLED) shows a test for about 10 seconds; the display must be on and saved first. **Discard** drops unsaved changes.
+
+**In Split** (each timeslot of a duplex hat with its own mode) the display shows the calls of both timeslots; when both have one, the one that started last. The OLED has the timeslot at the top, `S1` or `S2`. The idle page names the mode on TS2.
 
 **Who the caller is.** A DMR call usually carries only a DMR ID, and an NXDN call only an NXDN ID: the display looks them up in the radioid.net lists the web app downloads (see [Caller names](#caller-names)), as **Now calling** does. A caller those lists do not know (most YSF, P25, M17 and EchoLink callers) gets the name and place from the hamdb.org answers the web app keeps, when **Look up callsigns on hamdb.org** is on. An AllStar call shows the keyed node's callsign, with its description and location as the name and place; the destination is the node number. An EchoLink link (`-L`), repeater (`-R`) or conference is not named after its owner, since whoever talks through it is someone else. On a Nextion screen each text is sent whole (up to 64 characters), and the layout's box cuts it at its own length, so a longer or two-line box shows more.
 
@@ -905,6 +941,7 @@ A small screen can show the node's state: a 128x64 I2C OLED (the little screen o
   | Talker alias | `t8` | `t9` |
 
   A TS1 callsign, name, address, city, state, country, country code or talk group name box left empty uses the TS2 box, and with no TS1 caller line box a TS1 call uses the TS2 boxes for everything. If you changed the DMR boxes before, press **Reset** on DMR to get these.
+- **N5NZZ in Split:** calls of every mode go to the DMR page, in the boxes of the timeslot the mode is on. The pages of the other modes are not used until Split is off. The other layouts keep a page per mode.
 - Leave a box empty when the page has none; only the page and the caller line box are required. A layout without the `M17`, `ASL` and `ECL` pages can send those modes to another page, such as `YSF`.
 - Each mode has its own **Reset**, and **Reset to defaults** resets them all. Press **Save**; the change applies at once. A box name the screen cannot take, or one box used for two fields, is refused with the reason.
 
@@ -935,7 +972,7 @@ The row lists only the modes you added, so it holds what you use. On a new node 
 
 ![A new node: the mode row is empty](images/manual/modes-empty.png)
 
-Press **+ Add mode**. The list holds the modes that are not in the row yet (a mode that still needs its settings says **Set up**, and D-Star is marked **Experimental**) and, at the end, **DMR+ connection**, **FreeSTAR connection** and **IPSC3 connection**, each for another DMR+ login (see **DMR+ connections** above). Pick one: it joins the row and its settings popup opens right away (a connection asks for its preset and name first).
+Press **+ Add mode**. The list holds the modes that are not in the row yet (a mode that still needs its settings says **Set up**) and, at the end, **DMR+ connection**, **FreeSTAR connection** and **IPSC3 connection**, each for another DMR+ login (see **DMR+ connections** above). Pick one: it joins the row and its settings popup opens right away (a connection asks for its preset and name first).
 
 ![Add mode](images/manual/modes-add.png)
 
@@ -1013,7 +1050,9 @@ One stick can serve all the nodes in the house, for one call at a time.
 
 An address without a port means port 2460. An AMBE server of another kind works too.
 
-Other programs that use an AMBE server, such as Analog_Bridge, can use the stick as well. Some of them, like older Analog_Bridge versions, accept only an AMBE3000R chip. So for a stick with the newer AMBE3000F chip, **Report as AMBE3000R** under **Advanced** is on by default; turn it off if a program should see the chip's own name.
+Other programs that use an AMBE server, such as Analog_Bridge, can use the stick or **Software** as well. Both do DMR, YSF, NXDN and D-Star; **Software** does D-Star from version 1.9.8.
+
+Some programs, like older Analog_Bridge versions, accept only an AMBE3000R chip. So for a stick with the newer AMBE3000F chip, **Report as AMBE3000R** under **Advanced** is on by default; turn it off if a program should see the chip's own name.
 
 A vocoder works for one node at a time. When that node has been quiet for 10 seconds, another one can have it; the time is under **Advanced**.
 
@@ -1021,11 +1060,18 @@ Use a network cable if you can. Every 20 milliseconds of voice goes to the serve
 
 #### A vocoder for each timeslot
 
-A vocoder works for one call at a time. In **Split** timeslots and on a duplex hat two calls can run at once, so the page asks what timeslot 2 uses: a second software vocoder, another stick, another channel of the same stick, another port of the AMBE server, or the same one. The software gives each timeslot its own without asking. A **DVstick 33** has three channels, each with a UDP port of its own.
+A vocoder works for one call at a time. In **Split** timeslots and on a duplex hat two calls can run at once, so the page has two parts, **Timeslot 1** and **Timeslot 2**. Each has its own choice of **Software**, a **USB stick**, an **AMBE server** or **None**.
 
 ![The Vocoders page on a duplex hat: timeslot 2 uses the second stick](images/manual/vocoders-timeslots.png)
 
-If both timeslots use **The same one**, it stays with the timeslot that used it first until 15 minutes after the last call. The other timeslot has no vocoder meanwhile. The Dashboard then says **Vocoder is pinned to TS2** (or TS1); press **Release** to free it at once. Push-to-talk in the browser counts as a call of its tile's timeslot.
+- **Software** gives each timeslot its own.
+- **Two sticks**, or one stick with more channels: give each timeslot one. A **DVstick 33** has three channels; timeslot 2 can take the same stick as timeslot 1, where the page says "Another channel of it".
+- **Two AMBE servers:** choose **AMBE server** for both, pick **Another one** for timeslot 2 and enter its address. Two ports of the same server work too. The two addresses must differ; to use one server for both, pick **Share timeslot 1's**.
+- **One stick for one timeslot only:** choose **None** for the other timeslot. That timeslot then has no Listen, leveler or cross-mode bridges for DMR, YSF and NXDN, and the stick is never taken by it.
+
+**Sharing one vocoder.** Timeslot 2 can also share the stick or the server of timeslot 1. It then stays with the timeslot that used it first until 15 minutes after the last call. The other timeslot has no vocoder meanwhile. The Dashboard then says **Vocoder is pinned to TS2** (or TS1); press **Release** to free it at once. Push-to-talk in the browser counts as a call of its tile's timeslot.
+
+> **Going back to 1.9.6 or older.** Those versions do not know a second AMBE server, or **None** on one timeslot only, and refuse the settings. Choose something else and press **Save** before you go back.
 
 #### A computer that is only an AMBE server
 
@@ -1144,17 +1190,26 @@ How an IPSC3 connection differs from DMR+:
 
 ### Beacon (QSO One)
 
-**Beacon** is the mode for [QSO One](https://qso1.net) Beacon rooms, public rooms you reach from AllStarLink, EchoLink, a hotspot or an app. **nodespot** signs in to QSO One's DMR server the way a hotspot does, so Beacon is a mode of its own next to TGIF. Only DMR is supported here; QSO One's other networks are not offered. You need a free QSO One account to get a hotspot key.
+**Beacon** is the mode for [QSO One](https://qso1.net) Beacon rooms, public rooms you reach from AllStarLink, EchoLink, a hotspot or an app. **nodespot** signs in to QSO One's DMR server the way a hotspot does, so Beacon is a mode of its own next to TGIF. Only DMR is supported here; QSO One's other networks are not offered. You need a free QSO One account with your callsign in its profile.
 
-1. On qso1.net, sign in and open **My hotspots**. Press **Make a hotspot key** (up to 5 per account). The key looks like `QB1-XXXX-XXXX`. Then enter your DMR ID on that hotspot: it must be the same DMR ID this node uses (the settings page shows it). Only after that does the page show the **server address** and **port** for the key. They are different for each user, so **nodespot** has no built-in server. The same steps are shown on the Beacon settings page, above the fields, until Beacon is set up.
-2. Open the settings of **Beacon** (Dashboard, **Edit modes** in the mode row, its gear). Enter your **DMR ID** (for example `3100001`), paste the **Hotspot key**, and type the **Server address** and **Server port** from My hotspots (the port starts at 62031). Press **Save**. Until the address, the port and the key are set, Beacon will not start and says so, pointing to My hotspots.
+1. Get the values on qso1.net. The same steps are shown on the Beacon settings page, above the fields, until Beacon is set up.
+   - Sign in and open **My hotspots** ([qso1.net/account/hotspots](https://qso1.net/account/hotspots)).
+   - Press **Make a hotspot key** (up to 5 per account), then **No install (openSPOT)** on that hotspot. Ignore the install line: it is for Pi-Star and WPSD.
+   - Type your 7-digit DMR ID and press **Save DMR ID**. It must be the DMR ID this node uses (the settings page shows it).
+   - The page then shows the **server address**, **port** and **password** of this hotspot. **nodespot** has no built-in server, so you need all three.
+
+   ![My hotspots on qso1.net after No install (openSPOT): type your DMR ID and press Save DMR ID](images/manual/beacon-qso1-dmr-id.png)
+
+   ![My hotspots on qso1.net after Save DMR ID: the server address, port and password to copy](images/manual/beacon-qso1-values.png)
+
+2. Open the settings of **Beacon** (Dashboard, **Edit modes** in the mode row, its gear). Enter your **DMR ID** (for example `3100001`) and copy the **Server address**, **Server port** (62031 to begin with) and **Password** from My hotspots. Press **Save**. Until the address, the port and the password are set, Beacon will not start and says so, pointing to My hotspots.
 3. Pick a room by typing its number in the input row, for example `38306` (Worldwide), `38305` (Ragchew) or `38001` (Echo), and press **Connect**, or tap a favorite. Public room numbers run from 38001 to 40999. Look a room's number up on the [Beacon rooms list](https://qso1.net/guides/beacon-rooms); **nodespot** shows the room names from that list as you type. The tile shows **Room 38306**.
 
-**How a room is picked.** When you pick a room, **nodespot** sends a short key-up (a voice header, a few frames of silence and the terminator) on the room's number to the server, so the room's calls reach you, and your voice goes out on the room's own number. QSO One's DMR server moves you to the room of a call, so there is no switching to talkgroup 9. **Disconnect** sends the same key-up on TG 4000, which stops Beacon sending to you. A DMR radio on an MMDVM hat can do the same: key up a group call on a room's number to move there (the node sends the room key-up for you, so the tile shows the new room, and that first call is heard in the room, even while a call is being received); a group call on TG 9 (or with no talkgroup) talks in the room you are in; a call on the room you are already in just talks; and 4000 stops. A private call keeps its own destination. Beacon runs on timeslot 2 only (in Split too: it cannot be put on TS1, and asking for it there is refused with "Beacon runs on timeslot 2 only"): it has no Timeslot or Timeslots setting, and it never uses both slots of a duplex hat; an old saved slot value is ignored. A radio on a duplex hat reaches Beacon on TS2.
+**How a room is picked.** When you pick a room, **nodespot** sends a short key-up (a voice header, a few frames of silence and the terminator) on the room's number to the server, so the room's calls reach you, and your voice goes out on the room's own number. QSO One's DMR server moves you to the room of a call, so there is no switching to talkgroup 9. **Disconnect** sends the same key-up on TG 4000, which stops Beacon sending to you. A DMR radio on an MMDVM hat can do the same: key up a group call on a room's number to move there (the node sends the room key-up for you, so the tile shows the new room, and that first call is heard in the room, even while a call is being received); a group call on TG 9 (or with no talkgroup) talks in the room you are in; a call on the room you are already in just talks; and 4000 stops. A private call keeps its own destination. Beacon has no Timeslot or Timeslots setting (see **Timeslots** below).
 
 **One key per node.** Use one hotspot key for one node only; QSO One asks for this. **nodespot** has one Beacon mode, and it refuses to log in to the same server twice with the same ID (for example from a DMR+ connection).
 
-**The key is never shown again.** After you save it the settings show **Key set** with **Replace** and **Clear**; the key is never sent back to the web page, never written to the audit log or the logs, left out of diagnostics reports (by its exact value, not by what it looks like), and kept out of generated config files. A backup holds it only when you tick "include passwords", like the other passwords. After you restore a backup without passwords onto a node that has no key, Beacon keeps its other settings and shows **Set up**: paste the key once more (a node that already has a key keeps it).
+**The password is never shown again.** After you save it the settings show **Password set** with **Replace** and **Clear**; the password is never sent back to the web page, never written to the audit log or the logs, left out of diagnostics reports (by its exact value, not by what it looks like), and kept out of generated config files. A backup holds it only when you tick "include passwords", like the other passwords. After you restore a backup without passwords onto a node that has no Beacon password, Beacon keeps its other settings and shows **Set up**: paste the password once more (a node that already has one keeps it).
 
 **Talk on is gone.** Earlier versions had a **Talk on** setting (TG 9 or the room number). Speech now always goes to the room, and a saved Talk on value is ignored.
 
@@ -1168,7 +1223,11 @@ How an IPSC3 connection differs from DMR+:
 
 **Echo rooms.** QSO One puts your own DMR ID on the calls of its app users too, so a call under your ID is not always your echo. On Beacon the node takes such a call as your echo (not leveled, not counted as another station) only while you are in an echo room: a room number listed in **Echo rooms** under **Advanced** in the Beacon settings (numbers separated by commas or spaces, for example `38999, 39001`; empty by default; put your echo room there, for example `38001`), or a room whose name contains "Echo" or "Parrot". A favorite's name does not count, because the radio tunes by number. In any other room a call under your ID is leveled like any other station's.
 
-**Slots.** Beacon hears your radio on either timeslot and sends to the server as TS2. Replies come back on the slot you last used. One call is heard at a time. With **Timeslots** set to **Split**, Beacon runs on the slot you pick, TS1 or TS2, and hears and answers your radio only there.
+**Timeslots.** You can use Beacon on TS1 or TS2. QSO One's server only takes TS2, but that is between the node and the server: **nodespot** moves your calls between the two. What your radio can use depends on **Timeslots** (Settings, Radio, Interface):
+
+- **Duplex:** set your radio to either slot. Replies come back on the slot you last used. Until your first key-up after switching to Beacon, calls play on TS2, so a radio on TS1 must key up once to hear them. One call is heard at a time.
+- **Split:** Beacon uses only the slot you put it on, TS1 or TS2. Another mode can run on the other slot.
+- **Simplex:** set your radio to TS2.
 
 **Troubleshooting.** While Beacon is the active mode, the node log has a few lines per call (not per frame), starting with `beacon`. Picking a room or pressing Disconnect logs `beacon key-up dst=... slot=2` (the key-up on the room, or on 4000 with `unlink=true`). Your own speech logs `beacon tx start` (with the room number as `dst`) and `beacon tx end` (with the number of frames sent). Whatever the server sends back logs `beacon rx start` (slot, source, destination) and `beacon rx end` (with `reason=terminator` or `reason=timeout`). A frame the node did not play logs `beacon rx dropped` with the reason, once per call. If you see `beacon tx end` but no `beacon rx start` after it, nothing came back from the server: check the room and that the hotspot is online on qso1.net. If you see `beacon rx dropped`, the reason says why the node ignored it. Packets of a type the node does not use are logged once as `beacon rx unexpected packet`. The hotspot key is never logged.
 
@@ -1220,7 +1279,7 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 
 ### D-Star
 
-D-Star is experimental. It links your node to a D-Star reflector: **REF** (DPlus), **XRF** and **XLX** (DExtra) and **DCS**. You hear the reflector's calls and talk from the browser with nothing to install.
+D-Star links your node to a D-Star reflector: **REF** (DPlus), **XRF** and **XLX** (DExtra) and **DCS**. You hear the reflector's calls and talk from the browser with nothing to install.
 
 1. Add **D-Star** to the mode row (**Edit modes**, **+ Add mode**); its settings open. Check **Callsign** and press **Save**.
 2. Press **Connect** on the tile. Type a reflector, such as `REF001` or `XRF757`, or part of a name or country, and pick it from the list. Choose the module next to the box and press **Connect**. You can also type both at once, such as `REF001 C`.
@@ -1236,16 +1295,21 @@ The list holds the DExtra, DCS and DPlus (REF) reflectors. Those that are in the
 | Your node has | Received D-Star calls |
 | --- | --- |
 | an analog radio | go out on the radio like the calls of any other mode, and **Listen** plays what goes on the air |
-| an MMDVM hat | are heard with **Listen** in the browser only, never on the hat |
+| an MMDVM hat in D-Star mode | go out to your D-Star radio (see [D-Star radios](#d-star-radios)), and are heard with **Listen** too |
+| an MMDVM hat in any other mode | are heard with **Listen** in the browser only, never on the hat |
 | no radio | are heard with **Listen** in the browser |
 
-**nodespot** decodes the calls itself, or with an AMBE chip if you chose a stick or an AMBE server (see [Vocoders](#vocoders)). While the chip cannot be reached, **nodespot** decodes them itself. Quiet and loud callers are brought to about the same level. Only the calls of the module you linked to are played. During a call the tile says **TX** when it goes out on an analog radio, and **Call** when it is heard in the browser only. A letter or suffix after a callsign (`N0CALL C`, `N0CALL/H`) is left out.
+**nodespot** decodes the calls itself, or with an AMBE chip if you chose a stick or an AMBE server (see [Vocoders](#vocoders)). While the chip cannot be reached, **nodespot** decodes them itself. Quiet and loud callers are brought to about the same level. Only the calls of the module you linked to are played. During a call the tile says **TX** when it goes out on an analog radio or to a D-Star radio, and **Call** when it is heard in the browser only. A letter or suffix after a callsign (`N0CALL C`, `N0CALL/H`) is left out.
 
 ![A D-Star call on an analog radio: the tile says TX](images/manual/dstar-tile.png)
 
-**Talking.** Only [push-to-talk from the browser](#push-to-talk-from-the-browser) can talk on D-Star. It needs no AMBE chip. It is refused while the link is not up. A call goes only to the reflector module you keyed up on: if you retune, unlink or lose the link during the call, it ends.
+On an MMDVM hat in another mode than D-Star a yellow line on the tile, and in the D-Star settings, says so: "D-Star plays in the browser only. The hat in DMR mode does not transmit it."
 
-**What an analog radio or a hat sends never goes to a D-Star reflector**. A D-Star radio cannot be used yet, because the hat has no D-Star mode.
+![A D-Star call on an MMDVM hat: the tile says that the hat does not transmit it](images/manual/dstar-hat.png)
+
+**Talking.** You can talk with [push-to-talk from the browser](#push-to-talk-from-the-browser), which needs no AMBE chip, or with a D-Star radio on a hat in D-Star mode. Push-to-talk is refused while the link is not up. A call goes only to the reflector module you keyed up on: if you retune, unlink or lose the link during the call, it ends.
+
+**What an analog radio, or a radio on a hat in another mode than D-Star, sends never goes to a D-Star reflector.**
 
 **REF reflectors.** The node logs in to the reflector by itself; you need no separate login program. The reflector's answer decides what you can do:
 
@@ -1258,6 +1322,45 @@ Most REF reflectors want your callsign registered for D-Star. If the login is re
 ![D-Star linked to a REF reflector](images/manual/mode-dstar.png)
 
 D-Star has no mode code, so you cannot switch to it by DTMF or from a DMR radio, and the node does not say which reflector it linked to.
+
+#### D-Star radios
+
+A D-Star radio can talk through an MMDVM hat. This is **experimental**: it has been tried on the air with one radio, which heard and talked, linked reflectors and showed the callers' names.
+
+1. Open **Settings, Radio, Channel**, turn on **Experimental modes**, set **MMDVM mode** to **D-Star** and press **Save**. Start with a low **RF power**.
+2. Add the **D-Star** mode and link a reflector, as described above.
+3. Program a channel in your radio with the hat's frequency and these callsigns (N0CALL stands for yours):
+
+| Field in the radio | Set it to |
+| --- | --- |
+| RPT1 | your station callsign, with a module letter as the 8th character: `N0CALL B` |
+| RPT2 | your station callsign with `G` as the 8th character: `N0CALL G` |
+| UR (Your call) | `CQCQCQ` |
+| MY | your callsign |
+
+![MMDVM mode set to D-Star](images/manual/mmdvm-dstar.png)
+
+The letter must be the eighth character: fill up a shorter callsign with spaces. The node takes calls whose RPT1 has your station's callsign, with any module letter; it ignores the others. Try **Parrot** first: it plays your own call back.
+
+A D-Star radio reaches the D-Star mode and Parrot only, not the other modes. If the node shows nothing when you key up, check RPT1 first, then **D-Star receive offset (Hz)**: the receive tuner does not work in D-Star mode.
+
+**Linking from the radio.** Put a command in UR and key up for a moment. The node does it when you unkey. Then set UR back to `CQCQCQ` to talk.
+
+| UR | What it does |
+| --- | --- |
+| `REF001CL` | links to module C of REF001. The same for `XRF`, `XLX` and `DCS` reflectors: the reflector, the module letter, then `L` |
+| `U` as the 8th character, after seven spaces | unlinks |
+
+- Only a radio with your station's callsign in MY, or with the callsign of a DMR ID in **Also allowed to switch**, may do this.
+- There is no answer on the air; the Dashboard shows the link.
+- From Parrot, a link command goes back to the D-Star mode.
+- Other commands (echo, info, a callsign) do nothing.
+
+**Caller names on the radio.** The radio shows who is calling as the call's message: the first name with the state or province (US and Canada) or the country, such as "Sam, Ohio" or "Sam, Germany". A text that does not fit in 20 characters is shortened. The names come from the radioid.net list, then from hamdb.org. Someone heard for the first time may be shown a few seconds into the call, or from the next call on.
+
+![D-Star settings on an MMDVM hat](images/manual/mode-dstar-hat-settings.png)
+
+**Show caller names on the radio** in the D-Star settings turns this off and on; it is on by default. While it is on, the name takes the place of a message the caller sends. With it off, or for a caller who is in neither list, you see the caller's own message. A caller's position is passed on as it is.
 
 ## Mode announcements
 
@@ -1373,7 +1476,7 @@ What is prefilled:
 
 The QSO log is kept in its own database file, `qso.db`, next to the **nodespot** database. Updating from an older version moves your QSOs there by itself.
 
-**QSO log** in the menu lists the QSOs, newest first, 50 to a page. Search by call, filter by mode and by a date range (the dates are in the clock the **Local / UTC** switch shows; a local day is converted to the right UTC range). **Add** opens a dialog to log a finished QSO by hand: pick the **Mode** (it starts with the mode of your newest QSO), type the call, and set the start and end time (both start as now), the band and the rest; a call and a band are needed. The Call field fills an empty Name and Grid when you leave it, as in the QSO window. The Add dialog has no DMR ID field (a QSO logged from a DMR call carries the caller's ID, and **Edit** shows it). **Edit** changes any field, including the times (shown in the clock of the switch, and saved as UTC); **Delete** asks first. A QSO in progress is marked **In progress** and has an **End** button. A QSO with no band shows an amber **no band** marker, and the **Only QSOs with no band** checkbox lists just those; use **Edit** to set the band. Editing a finished QSO needs a band too.
+**QSO log** in the menu (**Log** on a phone) lists the QSOs, newest first, 50 to a page. Search by call, filter by mode and by a date range (the dates are in the clock the **Local / UTC** switch shows; a local day is converted to the right UTC range). **Add** opens a dialog to log a finished QSO by hand: pick the **Mode** (it starts with the mode of your newest QSO), type the call, and set the start and end time (both start as now), the band and the rest; a call and a band are needed. The Call field fills an empty Name and Grid when you leave it, as in the QSO window. The Add dialog has no DMR ID field (a QSO logged from a DMR call carries the caller's ID, and **Edit** shows it). **Edit** changes any field, including the times (shown in the clock of the switch, and saved as UTC); **Delete** asks first. A QSO in progress is marked **In progress** and has an **End** button. A QSO with no band shows an amber **no band** marker, and the **Only QSOs with no band** checkbox lists just those; use **Edit** to set the band. Editing a finished QSO needs a band too.
 
 ![The QSO log](images/manual/qso-log.png)
 
@@ -1460,10 +1563,20 @@ A restore does not change who can sign in: you stay signed in, with the same pas
 
 ## Updates
 
-**nodespot** tells you when an update is ready: a count shows next to **Settings** and next to **Updates** in its list of pages.
+When a new version of **nodespot** is out, a yellow banner shows at the top of the Dashboard (on a computer that is only an AMBE server, on its main page), usually within about an hour:
+
+![The update banner on the Dashboard](images/manual/update-banner.png)
+
+- **Update now** asks you to confirm, then installs the new version. **nodespot** restarts and a call in progress is cut off.
+- **What's new** opens **Settings, System, Updates** with the list of changes.
+- **Later** hides the banner in every browser until the next version is out. You can still update from the Updates page.
+
+A small count of all updates, those of the Pi's operating system included, shows next to **Settings** and next to **Updates** in its list of pages.
+
+To check for updates yourself:
 
 1. Go to **Settings, System, Updates**.
-2. Under **nodespot**, press **Check now**. If a new version is found, press **Update to <version>** and confirm. **nodespot** restarts, the active link drops for a moment and the page reconnects by itself.
+2. Under **nodespot**, press **Check now**. If a new version is found, press **Update to <version>** and confirm. **nodespot** restarts, a call in progress is cut off, the active link drops for a moment and the page reconnects by itself.
 3. Under **System packages**, press **Install <n> updates** to update the Pi's operating system. If it says a reboot is required, press **Reboot now** when you can spare a minute.
 4. **Update channel:** **Release** gets versions after testing. **Beta** gets new versions sooner and may be less stable.
 

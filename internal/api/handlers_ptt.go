@@ -115,7 +115,7 @@ func (s *Server) handlePTTGet(w http.ResponseWriter, _ *http.Request, _ store.Us
 }
 
 // handlePTTPut switches push-to-talk from the browser on or off. Off unkeys
-// whoever is transmitting at once.
+// whoever is transmitting at once. Every open page hears of it (settings event).
 func (s *Server) handlePTTPut(w http.ResponseWriter, r *http.Request, u store.User) {
 	if s.d.Store == nil {
 		writeErr(w, 503, "unavailable", "settings are not available")
@@ -146,5 +146,6 @@ func (s *Server) handlePTTPut(w http.ResponseWriter, r *http.Request, u store.Us
 		s.pttOff()
 	}
 	s.audit(u, "ptt.web", map[string]any{"enabled": *in.Enabled})
+	s.hub.broadcast(sseMsg{all: frame("settings", s.settings())})
 	writeJSON(w, 200, map[string]bool{"enabled": *in.Enabled})
 }
