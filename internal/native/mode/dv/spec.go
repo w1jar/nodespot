@@ -375,7 +375,7 @@ var defs = []def{
 			advanced("node_module", "Node module", mode.FieldText, "B",
 				"The letter after your callsign on the reflector, as in N0CALL B."),
 			{Key: KeyCallerText, Label: "Show caller names on the radio", Kind: mode.FieldBool, Default: "true", HatOnly: true,
-				Help: "For a D-Star radio on a hat in D-Star mode. The radio shows the caller's first name with the state or province (US and Canada) or the country, as the call's message. A caller who sends a message of their own keeps it."},
+				Help: "For a D-Star radio on a hat in D-Star mode. The radio shows the caller's first name with the state or province (US and Canada) or the country, as the call's message. It takes the place of the caller's own message; a caller who is not in the lists keeps theirs."},
 			optionsField,
 		},
 	},

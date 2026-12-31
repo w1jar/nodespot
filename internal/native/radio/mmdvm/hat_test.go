@@ -1491,7 +1491,7 @@ func TestDStarTXText(t *testing.T) {
 		}
 		h.waitModem(func(fake.State) bool { return len(h.m.HatSent(mmdvm.CmdDStarData)) == n+42 })
 		for i, f := range h.m.HatSent(mmdvm.CmdDStarData)[n:] {
-			if i%2 == 0 && i > 21 && f[9]^dstar.Scrambler[0] == 0x40|byte(types) {
+			if i%21%2 == 1 && f[9]^dstar.Scrambler[0] == 0x40|byte(types) {
 				types++
 			}
 		}

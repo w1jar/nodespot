@@ -10,11 +10,10 @@ const (
 	textRepeat = 10 // superframes (4.2 s) from one sending to the next
 )
 
-// TextFiller puts a message in the slow data of a call whose caller sends
-// none, for the display of the radio that hears it. It uses only the room of
-// filler and of the repeated radio header; a position or any other data stays
-// as it is. It listens to the first whole superframe before it writes, and
-// a message of the caller's own ends it for the rest of the call.
+// TextFiller puts a message in the slow data of a call, for the display of
+// the radio that hears it. It replaces the caller's own message, and else uses
+// the room of filler and of the repeated radio header; a position or any other
+// data stays as it is. With no message set, the call is not changed.
 //
 // Slow data comes in blocks of 6 bytes, over two frames: a type byte and 5
 // bytes of data. Types 0x40 to 0x43 are the parts of the message, 0x5n the
@@ -22,7 +21,6 @@ const (
 type TextFiller struct {
 	msg  [TextLen]byte
 	on   bool
-	own  bool // the caller sends a message
 	sync bool // a sync frame was seen: positions are known
 	n    int  // superframes since then
 	part int  // the next part to send
@@ -59,11 +57,14 @@ func (t *TextFiller) Frame(f []byte, pos int) {
 	case !t.sync || pos%SuperFrame == 0:
 	case pos%2 == 1:
 		t.half = false
-		typ := slow[0] ^ Scrambler[0]
-		if typ >= 0x40 && typ < 0x40+textParts {
-			t.own = true
+		if !t.on {
+			return
 		}
-		if !t.on || t.own || t.n == 0 || t.n < t.next || !freeSlow(slow) {
+		// Every part of the caller's message makes way for one of this, also
+		// between two sendings: a radio would show a mix of both.
+		typ := slow[0] ^ Scrambler[0]
+		own := typ >= 0x40 && typ < 0x40+textParts
+		if !own && (t.part == 0 && t.n < t.next || !freeSlow(slow)) {
 			return
 		}
 		d := t.msg[t.part*5:]

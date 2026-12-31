@@ -55,7 +55,7 @@ type DStarSink interface {
 }
 
 // TextSender is a radio that can show a text beside a call it transmits: a
-// D-Star hat sends it as the call's message, unless the caller sends one.
+// D-Star hat sends it as the call's message, in place of the caller's own.
 type TextSender interface {
 	// SetTXText sets the text of transmission call ("" for none). It
 	// reports whether that call is on the air and can carry one.

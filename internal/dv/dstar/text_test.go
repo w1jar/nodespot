@@ -76,14 +76,14 @@ func TestTextFiller(t *testing.T) {
 		in := textCall(25, b)
 		got := runText(textCall(25, b), "Sam, Ohio")
 		texts, at := readTexts(got)
-		if len(texts) != 3 || texts[0] != want || at[0] != 1 || at[1] != 11 || at[2] != 21 {
+		if len(texts) != 3 || texts[0] != want || at[0] != 0 || at[1] != 10 || at[2] != 20 {
 			t.Errorf("%s: %q at %v", name, texts, at)
 		}
 		for i := range in {
 			if !bytes.Equal(in[i][:AMBELen], got[i][:AMBELen]) || IsSync(in[i]) != IsSync(got[i]) {
 				t.Fatalf("%s: voice or sync of frame %d changed", name, i)
 			}
-			if sf := i / SuperFrame; sf != 1 && sf != 11 && sf != 21 && !bytes.Equal(in[i], got[i]) {
+			if sf := i / SuperFrame; sf != 0 && sf != 10 && sf != 20 && !bytes.Equal(in[i], got[i]) {
 				t.Fatalf("%s: frame %d changed", name, i)
 			}
 		}
@@ -103,27 +103,62 @@ func TestTextFiller(t *testing.T) {
 	}
 }
 
-// A caller's own message and position are never changed.
-func TestTextFillerLeavesCallersData(t *testing.T) {
-	own := func(sf, k int) [6]byte {
-		if k < textParts {
-			return [6]byte{0x40 | byte(k), 'h', 'e', 'l', 'l', 'o'}
+// The message takes the place of the caller's own, wherever that is sent; with
+// none set the caller's stays.
+func TestTextFillerReplacesOwn(t *testing.T) {
+	for name, at := range map[string]int{"first": 0, "last": 5} {
+		own := func(sf, k int) [6]byte {
+			if k >= at && k < at+textParts {
+				return [6]byte{0x40 | byte(k-at), 'h', 'e', 'l', 'l', 'o'}
+			}
+			return hdr(sf, k)
 		}
-		return hdr(sf, k)
-	}
-	in, got := textCall(15, own), runText(textCall(15, own), "Sam, Ohio")
-	for i := range in {
-		if !bytes.Equal(in[i], got[i]) {
-			t.Fatalf("frame %d of a call with a message changed", i)
+		texts, _ := readTexts(runText(textCall(25, own), "Sam, Ohio"))
+		if len(texts) < 25 {
+			t.Errorf("%s: %d messages", name, len(texts))
+		}
+		for i, s := range texts {
+			if s != "Sam, Ohio           " {
+				t.Fatalf("%s: message %d is %q", name, i, s)
+			}
+		}
+		in, got := textCall(15, own), runText(textCall(15, own), "")
+		for i := range in {
+			if !bytes.Equal(in[i], got[i]) {
+				t.Fatalf("%s: frame %d changed with no message set", name, i)
+			}
+		}
+
+		// The name is found in the middle of the call, and of a part.
+		var x TextFiller
+		fs := textCall(6, own)
+		for i, f := range fs {
+			if i == 2*SuperFrame+2*at+4 {
+				x.Set("Sam, Ohio")
+			}
+			x.Frame(f, i%SuperFrame)
+		}
+		texts, _ = readTexts(fs[3*SuperFrame:])
+		if len(texts) < 3 {
+			t.Errorf("%s: %d messages after a late start", name, len(texts))
+		}
+		for _, s := range texts {
+			if s != "Sam, Ohio           " {
+				t.Errorf("%s: %q after a late start", name, s)
+			}
 		}
 	}
+}
+
+// A caller's position is never changed.
+func TestTextFillerLeavesPosition(t *testing.T) {
 	gps := func(sf, k int) [6]byte {
 		if k < 7 {
 			return [6]byte{0x35, '$', '$', 'P', 'Q', 'R'}
 		}
 		return fill(sf, k)
 	}
-	in, got = textCall(4, gps), runText(textCall(4, gps), "Sam, Ohio")
+	in, got := textCall(4, gps), runText(textCall(4, gps), "Sam, Ohio")
 	for i := range in {
 		if p := i % SuperFrame; p < 15 && !bytes.Equal(in[i], got[i]) {
 			t.Fatalf("frame %d of a position changed", i)
@@ -151,9 +186,6 @@ func TestTextFillerSync(t *testing.T) {
 		f := NullFrame(i)
 		x.Frame(f[:], i%SuperFrame)
 		fs = append(fs, f[:])
-	}
-	for i := range 21 {
-		put(i)
 	}
 	for i := range 4 {
 		put(i) // sync, part 0, half of part 1
