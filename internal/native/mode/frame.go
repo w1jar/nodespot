@@ -142,6 +142,27 @@ type PlayOnly interface {
 	PlayOnly() bool
 }
 
+// NetQuality counts what reached a mode of its network's voice, since it was
+// made.
+type NetQuality struct {
+	// Counted: the network numbers its packets and the mode follows them (DMR
+	// and YSF); without it only Frames counts.
+	Counted bool
+	// Frames is the voice frames that came in, of 20 ms.
+	Frames uint64
+	// Lost is the packets that never came, Filled the frames made up for them,
+	// Stale those overtaken or sent twice, and Jumps the holes in the voice
+	// that were there before the network numbered it.
+	Lost, Filled, Stale, Jumps uint64
+	// BitErrs is the bit errors the voice came with from the caller's radio.
+	BitErrs uint64
+}
+
+// NetQualityer is a mode that counts its network's voice (NetQuality).
+type NetQualityer interface {
+	NetQuality() NetQuality
+}
+
 // Headroomer is a mode whose audio on Recv is under its level by
 // RecvHeadroomDb, which the node makes up for when it levels it.
 type Headroomer interface {

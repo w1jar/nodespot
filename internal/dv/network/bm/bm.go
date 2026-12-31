@@ -133,9 +133,13 @@ type Net struct {
 
 	keepAlive, timeout, loginTO, bMin, bMax, rxTO time.Duration
 
-	mu       sync.Mutex
-	conn     *net.UDPConn
-	seq      [2]uint32
+	mu   sync.Mutex
+	conn *net.UDPConn
+	seq  [2]uint32
+	// got is the numbers of the packets received, lostNow how many went
+	// missing just before the one in hand (the session goroutine only).
+	got      gotSeq
+	lostNow  int
 	running  bool
 	login    ctl.LoginState
 	detail   string
@@ -431,6 +435,7 @@ func (n *Net) session(ctx context.Context, s network.Sink) (loggedIn bool, err e
 
 	start := time.Now()
 	lastRx, lastTx := start, start
+	n.got = gotSeq{}
 	retry := n.loginTO / 5
 	authSent := 0
 	noted := map[uint16]time.Time{} // rate limit of the unexpected packet lines
@@ -448,6 +453,7 @@ func (n *Net) session(ctx context.Context, s network.Sink) (loggedIn bool, err e
 			}
 			now := time.Now()
 			lastRx = now
+			n.lostNow = n.got.lost(p)
 			switch p.typ {
 			case typChallenge:
 				if loggedIn {
@@ -577,7 +583,44 @@ func printable(b []byte) string {
 	return cstr(b)
 }
 
+// gotSeq is the number of the last call packet (flagRealTime1) received.
+type gotSeq struct {
+	have bool
+	last uint32
+}
+
+// maxLost is the longest run of lost packets that counts as one: a longer
+// jump in the numbers is a server that counts otherwise.
+const maxLost = 10
+
+// lost notes packet p and gives how many packets of a call went missing just
+// before it. The other packets (keep-alives) carry numbers of another counter,
+// mostly our own sent back; should one follow on from the calls' numbers, it
+// takes its place among them, so that it is not missed as a lost one.
+func (g *gotSeq) lost(p packet) int {
+	ahead := int64(p.seq) - int64(g.last)
+	near := g.have && ahead > 0 && ahead <= maxLost+1
+	if p.flags&flagRealTime1 == 0 {
+		if near {
+			g.last = p.seq
+		}
+		return 0
+	}
+	if g.have && ahead <= 0 && -ahead <= maxLost {
+		return 0 // overtaken, or twice
+	}
+	g.have, g.last = true, p.seq
+	if near {
+		return int(ahead) - 1
+	}
+	return 0
+}
+
 func (n *Net) rxPacket(s network.Sink, rx *rxState, p packet, now time.Time) {
+	lost := 0
+	if rx.pkts > 0 { // before a call's first voice nothing of it can be missing
+		lost = n.lostNow
+	}
 	switch p.typ {
 	case typSuperHeader:
 		// Not sent by the server; tolerated. It starts a call (with the
@@ -610,12 +653,14 @@ func (n *Net) rxPacket(s network.Sink, rx *rxState, p packet, now time.Time) {
 		}
 	case typAudio:
 		var fr [3]network.VoiceFrame
+		bitErrs := 0
 		switch len(p.payload) {
 		case audioLen: // 3 x 72-bit FEC coded frames
 			for i := range fr {
 				var d dmr.AMBE72
 				copy(d[:], p.payload[i*frame72:])
-				a, _ := dmr.DecodeAMBE(d)
+				a, errs := dmr.DecodeAMBE(d)
+				bitErrs += errs
 				fr[i].Data = a[:]
 			}
 		case frameLen3: // 3 x 49-bit linear frames
@@ -642,6 +687,7 @@ func (n *Net) rxPacket(s network.Sink, rx *rxState, p packet, now time.Time) {
 		}
 		rx.last = now
 		rx.pkts++
+		fr[0].Pkt = &network.PacketInfo{Step: network.Step{Lost: lost}, LostFrames: len(fr) * lost, BitErrs: bitErrs}
 		for i := range fr {
 			fr[i].Call, fr[i].Seq = rx.call, rx.seq
 			s.Voice(fr[i])

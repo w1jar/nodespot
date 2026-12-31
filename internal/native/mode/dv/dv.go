@@ -86,6 +86,7 @@ type job struct {
 	end   bool
 	start *network.CallHeader // the first frame of a transmission: StartTX first
 	raw   bool                // data is already coded (frame passthrough)
+	pkt   *network.PacketInfo // a received packet's first frame, of a network that follows the numbers
 	tap   bool                // a received frame decoded for the listen tap only (frames on)
 	only  bool                // start only, no voice frame (SendHeader)
 	wait  bool                // the call follows an RF retune: let the network finish tuning before StartTX
@@ -202,7 +203,8 @@ type Mode struct {
 	listenTap  func(call uint64, f *audio.Frame)
 	listenWant func() bool
 	netTap     atomic.Pointer[NetTap] // the D-Star test recorder (nettap.go)
-	muted      bool                   // in the background (SetMuted): received voice is dropped undecoded
+	qual       quality
+	muted      bool // in the background (SetMuted): received voice is dropped undecoded
 
 	// RX (network calls), guarded by mu: one per slot with perSlot (index
 	// 1 and 2, see rxKey), else at index 0.
@@ -1445,6 +1447,7 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 	soft := &dstarState{newf: m.opt.NewDStar}
 	var fill audio.Concealer // for the frames the vocoder did not answer in time
 	var fillCall, softCall uint64
+	var hold holdLevel
 	for {
 		select {
 		case <-ctx.Done():
@@ -1452,7 +1455,11 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 		case j := <-m.dec:
 			if j.call != fillCall {
 				fill.Reset()
+				hold = holdLevel{}
 				fillCall, softCall = j.call, 0
+			}
+			if j.pkt != nil && !j.tap {
+				m.fillLost(j, &fill, &hold)
 			}
 			var pcm [vocoder.PCMSamples]int16
 			missing := false
@@ -1529,6 +1536,7 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 				continue
 			}
 			m.Deliver(audio.Frame(pcm))
+			m.qual.decoded.Add(1)
 		}
 	}
 }
@@ -1605,6 +1613,7 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		if !ok || muted || codecLen(f.Codec) == 0 || len(f.Data) != codecLen(f.Codec) {
 			return // in the background the voice is dropped before any vocoder sees it
 		}
+		m.qual.count(f)
 		if frames {
 			// The radio plays the frame as it is.
 			m.pushFrame(mode.FrameEvent{Kind: mode.FrameVoice, Call: id,
@@ -1627,8 +1636,11 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		if frames {
 			return // the other codecs on a radio are heard through the hat's leveler
 		}
+		if f.Stale {
+			return // its place in the voice is past
+		}
 		select {
-		case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data}:
+		case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data, pkt: f.Pkt}:
 		default:
 		}
 	case ev.end:
