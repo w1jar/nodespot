@@ -165,7 +165,7 @@ type MMDVMConfig struct {
 	// "nxdn", "p25" or "dstar". A hat runs one of them in simplex.
 	HatMode string `json:"hatMode,omitempty"`
 	// ExperimentalModes is the Experimental modes setting. The D-Star hat
-	// mode needs it: it has not been tested on the air.
+	// mode needs it: it has been tried with one radio only.
 	ExperimentalModes bool `json:"experimentalModes,omitempty"`
 	// P25NAC is the P25 network access code, 0 to 4095 (default 659, hex
 	// 293). NXDNRAN is the NXDN radio access number, 0 to 63 (default 0).

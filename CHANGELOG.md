@@ -6,6 +6,9 @@ Release notes are taken from the section of the tag being released
 ## [1.9.8] - 2026-12-31
 
 ### Added
+- D-Star radios on an MMDVM hat (experimental): turn on **Experimental modes**, then set **MMDVM mode** to D-Star
+- Link and unlink D-Star reflectors from a D-Star radio
+- A D-Star radio shows the caller's name with their state, province or country (**Show caller names on the radio** in the D-Star settings)
 - AMBE server: **Software** does D-Star too, for other programs that use the server
 
 ## [1.9.7] - 2026-12-30
