@@ -1305,12 +1305,12 @@ func testDStarRX(t *testing.T, l rxLayout) {
 			t.Fatal(err)
 		}
 	}
-	// Calls that are not passed on: through another repeater, with a link
-	// command, and a data call.
+	// Calls that are not passed on: through another repeater, with an
+	// echo command, and a data call.
 	inject(dstarHdr("W1AW   B", "W1AW   G", dstar.CQ, "N0CALL", "", dstar.FlagRepeater), true)
 	inject(dstarFrame(0), false)
 	_ = h.m.InjectDStarEOT()
-	inject(dstarHdr("N0CALL B", "N0CALL G", "XRF757AL", "N0CALL", "", dstar.FlagRepeater), true)
+	inject(dstarHdr("N0CALL B", "N0CALL G", "       E", "N0CALL", "", dstar.FlagRepeater), true)
 	inject(dstarFrame(0), false)
 	_ = h.m.InjectHatLost(mmdvm.ModeDStar)
 	inject(dstarHdr("N0CALL C", "N0CALL G", dstar.CQ, "N0CALL", "", dstar.FlagRepeater|dstar.FlagData), true)
@@ -1349,6 +1349,70 @@ func TestDStarRXLost(t *testing.T) {
 	h.s.expect(t, h.ctx, "header")
 	h.s.expect(t, h.ctx, "voice")
 	h.s.expect(t, h.ctx, "end")
+}
+
+// A link or unlink command in UR is reported when the radio unkeys, not
+// before, and its voice goes nowhere.
+func TestDStarCommand(t *testing.T) {
+	h, _ := dstarStart(t, true)
+	key := func(rpt1, ur, my string, bad bool) {
+		t.Helper()
+		b := dstarHdr(rpt1, "N0CALL G", ur, my, "", dstar.FlagRepeater)
+		if bad {
+			b[39] ^= 0xFF
+		}
+		if err := h.m.InjectDStarHeader(b); err != nil {
+			t.Fatal(err)
+		}
+		_ = h.m.InjectDStar(dstarFrame(0))
+	}
+	want := func(from, cmd string) {
+		t.Helper()
+		if e := h.s.expect(t, h.ctx, "dstar"); e.h.Src != from || e.ds.String() != cmd {
+			t.Fatalf("%s from %q, want %s from %q", e.ds, e.h.Src, cmd, from)
+		}
+	}
+	key("N0CALL B", "REF001CL", "N1CALL", false)
+	time.Sleep(50 * time.Millisecond)
+	if n := len(h.s.ch); n != 0 {
+		t.Fatalf("%d events while the radio is keyed", n)
+	}
+	_ = h.m.InjectDStarEOT()
+	want("N1CALL", "link to REF001 C")
+	key("N0CALL B", "       U", "N0CALL", false)
+	_ = h.m.InjectHatLost(mmdvm.ModeDStar)
+	want("N0CALL", "unlink")
+	// The end was missed: the next call ends it.
+	key("N0CALL B", "XRF757AL", "N0CALL", false)
+	key("N0CALL B", "DCS001BL", "N0CALL", false)
+	want("N0CALL", "link to XRF757 A")
+	_ = h.m.InjectDStarEOT()
+	want("N0CALL", "link to DCS001 B")
+	// Another node's command, and one heard with errors, do nothing.
+	key("W1AW   B", "REF001CL", "N0CALL", false)
+	_ = h.m.InjectDStarEOT()
+	key("N0CALL B", "REF001CL", "N0CALL", true)
+	_ = h.m.InjectDStarEOT()
+	key("N0CALL B", dstar.CQ, "N0CALL", false)
+	_ = h.m.InjectDStarEOT()
+	h.s.expect(t, h.ctx, "header")
+	h.s.expect(t, h.ctx, "voice")
+	h.s.expect(t, h.ctx, "end")
+}
+
+// Silence ends a command whose end was missed.
+func TestDStarCommandTimeout(t *testing.T) {
+	h := start(t, fake.Options{AnyFrequency: true, AutoDrain: true}, func(s *mmdvm.Settings) {
+		s.Hat, s.Callsign, s.Freq = mmdvm.ModeDStar, "N0CALL", rxFreq
+		s.RXOnly, s.AllowTX = true, false
+		s.RXTimeout = 100 * time.Millisecond
+	})
+	h.waitOpen()
+	h.waitModem(func(s fake.State) bool { return s.Mode == mmdvm.ModeDStar })
+	_ = h.m.InjectDStarHeader(dstarHdr("N0CALL B", "N0CALL G", "REF001CL", "N0CALL", "", dstar.FlagRepeater))
+	if e := h.s.expect(t, h.ctx, "dstar"); e.ds.String() != "link to REF001 C" {
+		t.Errorf("%+v", e.ds)
+	}
 }
 
 func TestDStarTX(t *testing.T) {

@@ -190,7 +190,7 @@
         <select id="rt-mm-hat" class="input" bind:value={mf.hatMode} data-testid="mm-hat">
           {#each hatModeChoices(mf.experimentalModes) as h (h.value)}<option value={h.value}>{h.label}</option>{/each}
         </select>
-        <p class="text-xs text-muted">The hat runs one mode, in simplex. {#if mf.hatMode === 'dstar'}A D-Star radio reaches the D-Star mode only. The radio needs your callsign and a module letter in RPT1, and CQCQCQ in UR. Not tested on the air: start at a low RF power.{:else}A radio of any of them reaches every mode except D-Star.{/if}</p>
+        <p class="text-xs text-muted">The hat runs one mode, in simplex. {#if mf.hatMode === 'dstar'}A D-Star radio reaches the D-Star mode only. The radio needs your callsign and a module letter in RPT1, and CQCQCQ in UR to talk. From your own callsign, REF001CL in UR links to module C of REF001 when you unkey, and U unlinks. Start at a low RF power.{:else}A radio of any of them reaches every mode except D-Star.{/if}</p>
       </div>
       <div class="set-row">
         <label class="label" for="rt-mm-cc">Color code</label>
@@ -225,7 +225,7 @@
           <p class="text-xs text-muted">Some radios show 0 or a blank, so test it on your radio.</p>
         </div>
       {/if}
-      <label class="set-switch"><input type="checkbox" bind:checked={mf.experimentalModes} onchange={() => { if (!mf.experimentalModes && hat.experimental) mf.hatMode = 'dmr'; }} data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">Adds D-Star to the MMDVM modes above. It has not been tested on the air.</span></span></label>
+      <label class="set-switch"><input type="checkbox" bind:checked={mf.experimentalModes} onchange={() => { if (!mf.experimentalModes && hat.experimental) mf.hatMode = 'dmr'; }} data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">Adds D-Star to the MMDVM modes above. It has been tried with one radio so far.</span></span></label>
     </div>
   </section>
 

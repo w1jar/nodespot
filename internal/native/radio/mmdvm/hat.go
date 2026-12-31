@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/ysf/wiresx"
 )
@@ -26,6 +27,9 @@ type hatOut interface {
 	heard(errs, bits int)
 	// command reports a Wires-X command the open call carried (YSF).
 	command(r wiresx.Request)
+	// dstarCommand reports the link or unlink command of a call (D-Star)
+	// from callsign from, once the radio has unkeyed.
+	dstarCommand(from string, c dstar.Command)
 	end()
 	open() bool
 	// at is the time of the frame (or timer check) being handled.

@@ -200,6 +200,7 @@ type Over struct {
 type rfEvent struct {
 	kind  mode.FrameKind
 	wx    *wiresx.Request // a Wires-X command heard in the call; kind is unset
+	ds    *dstar.Command  // a D-Star link command from callsign h.Src; kind is unset
 	h     network.CallHeader
 	f     network.VoiceFrame
 	call  uint64
@@ -330,6 +331,8 @@ type Endpoint struct {
 	modeSwitch func(network.CallHeader) bool
 	// wiresX answers the Wires-X commands of a YSF radio (see SetWiresX).
 	wiresX func(token uint64, r wiresx.Request)
+	// dstarCmd takes the link commands of a D-Star radio (see SetDStarCommand).
+	dstarCmd func(from string, c dstar.Command)
 	// tap sees a copy of the RF voice frames (see SetTap).
 	tap func(TapEvent)
 	// outDb is the outgoing level of the radio's own calls (see SetOutLevel).
@@ -353,6 +356,16 @@ type Endpoint struct {
 	// txAt is when the endpoint last started a transmission (a network call, an
 	// announcement or a notice); see Activity.
 	txAt time.Time
+}
+
+// SetDStarCommand sets f to receive the link and unlink commands of a D-Star
+// radio, with the callsign it sent. f is called with the endpoint's lock held
+// in the endpoint's loop: it must be quick and must not call the endpoint.
+// Nil: commands are ignored.
+func (e *Endpoint) SetDStarCommand(f func(from string, c dstar.Command)) {
+	e.mu.Lock()
+	e.dstarCmd = f
+	e.mu.Unlock()
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -604,6 +617,9 @@ func (k rfSink) Voice(f network.VoiceFrame) {
 	f.Data = append([]byte(nil), f.Data...)
 	k.push(rfEvent{kind: mode.FrameVoice, f: f, call: f.Call})
 }
+func (k rfSink) DStarCommand(from string, c dstar.Command) {
+	k.push(rfEvent{ds: &c, h: network.CallHeader{Src: from}})
+}
 func (k rfSink) End(call uint64)              { k.push(rfEvent{kind: mode.FrameEnd, call: call}) }
 func (k rfSink) Login(ctl.LoginState, string) {}
 
@@ -729,6 +745,12 @@ func (e *Endpoint) onRF(ev rfEvent) {
 	now := e.cfg.Now()
 	if ev.wx != nil {
 		e.wxCommand(ev.call, *ev.wx, now)
+		return
+	}
+	if ev.ds != nil {
+		if e.dstarCmd != nil {
+			e.dstarCmd(ev.h.Src, *ev.ds)
+		}
 		return
 	}
 	switch ev.kind {

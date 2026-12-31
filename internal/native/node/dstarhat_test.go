@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
@@ -34,7 +35,10 @@ func (f *dstarFrames) FrameCodec() (network.Codec, bool) {
 type airRF struct {
 	slotRF
 	codec network.Codec
+	dstar func(from string, c dstar.Command)
 }
+
+func (r *airRF) SetDStarCommand(f func(string, dstar.Command)) { r.dstar = f }
 
 func (r *airRF) SetAirHandler(func(rf.AirEvent)) {}
 func (r *airRF) ReportsAir() bool                { return true }

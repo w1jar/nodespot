@@ -3,6 +3,7 @@ package mmdvm
 import (
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
@@ -16,8 +17,11 @@ import (
 //
 // Like MMDVMHost, a call is only taken when its header is a voice header
 // for this node: RPT1 is the station callsign (any module). A call to
-// another repeater on the channel, or one with a link command in UR
-// (nodespot links from its web app, not from the radio), is not passed on.
+// another repeater on the channel is not passed on. Nor is one with a link or
+// unlink command in UR (dstar.ParseCommand): the command is reported when the
+// radio unkeys, so that what the node then hears from the reflector does not
+// go on the air over the radio. Calls with anything else in UR (a callsign,
+// the echo and info commands) are dropped.
 // Late entry (a call heard without its header) is not supported.
 type dstarHat struct {
 	call string // station callsign, upper case
@@ -26,6 +30,10 @@ type dstarHat struct {
 	rxOn   bool
 	rxSkip bool // the call on the air is not for this node
 	module byte // the node's module: from the last header for it, default B
+
+	cmd     *dstar.Command // the command of the call on the air, not reported yet
+	cmdFrom string
+	cmdLast time.Time // when the call was last heard
 
 	txPos int // place of the next frame in its superframe
 }
@@ -39,9 +47,28 @@ func (h *dstarHat) size() int            { return dstar.FrameLen }
 func (h *dstarHat) space(s Status) int   { return s.DStarSpace }
 func (h *dstarHat) rxReset()             { h.rxOn, h.rxSkip = false, false }
 
+// runCommand reports the command of the call that has ended, if it had one.
+func (h *dstarHat) runCommand(o hatOut) {
+	if h.cmd == nil {
+		return
+	}
+	c := *h.cmd
+	h.cmd = nil
+	o.dstarCommand(h.cmdFrom, c)
+}
+
+// tick ends a call with a command whose end was not heard.
+func (h *dstarHat) tick(o hatOut) {
+	if h.cmd != nil && o.at().Sub(h.cmdLast) > o.timeout() {
+		h.runCommand(o)
+	}
+}
+
 // rx handles DSTAR_DATA and DSTAR_LOST.
 func (h *dstarHat) rx(data []byte, lost bool, o hatOut) {
+	h.cmdLast = o.at()
 	if lost {
+		h.runCommand(o)
 		if h.rxOn {
 			o.end()
 		}
@@ -56,6 +83,7 @@ func (h *dstarHat) rx(data []byte, lost bool, o hatOut) {
 
 // rxControl handles DSTAR_HEADER and DSTAR_EOT.
 func (h *dstarHat) rxControl(cmd byte, data []byte, o hatOut) {
+	h.runCommand(o) // the call before this header, or the one that ends here
 	switch cmd {
 	case CmdDStarEOT:
 		if h.rxOn {
@@ -84,10 +112,18 @@ func (h *dstarHat) rxControl(cmd byte, data []byte, o hatOut) {
 			h.rxSkip = true
 			return
 		case dstar.Trim(hdr.UR) != dstar.Trim(dstar.CQ):
-			h.log.Info("mmdvm: D-Star call with UR other than CQCQCQ not passed on "+
-				"(link and routing commands from the radio are not supported: link from the web app)",
-				"my", my, "ur", dstar.Trim(hdr.UR))
 			h.rxSkip = true
+			c, ok := dstar.ParseCommand(hdr.UR)
+			switch {
+			case !ok:
+				h.log.Info("mmdvm: D-Star call with UR other than CQCQCQ not passed on "+
+					"(the node knows only link commands such as REF001CL, and U to unlink)",
+					"my", my, "ur", dstar.Trim(hdr.UR))
+			case err != nil:
+				h.log.Info("mmdvm: D-Star command ignored: its header has errors", "my", my, "ur", hdr.UR)
+			default:
+				h.cmd, h.cmdFrom, h.cmdLast = &c, my, o.at()
+			}
 			return
 		}
 		if err != nil {

@@ -15,6 +15,7 @@ import (
 
 	ambecfg "github.com/w1jar/nodespot/internal/ambeserver/config"
 	"github.com/w1jar/nodespot/internal/bmapi"
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
@@ -351,6 +352,11 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	}
 	if t, ok := o.RF.(wiresXRF); ok && o.ModemConfig.HatMode == HatYSF {
 		t.SetWiresX(e.wiresXRequest)
+	}
+	if t, ok := o.RF.(interface {
+		SetDStarCommand(func(string, dstar.Command))
+	}); ok && o.ModemConfig.HatMode == HatDStar {
+		t.SetDStarCommand(e.dstarCommand)
 	}
 	return e, nil
 }
