@@ -204,6 +204,7 @@ test('sheetRows: only the rows of the modes that are on', () => {
   assert.deepEqual(sheetRows(true, 'p25', ['bm']), B);
   assert.deepEqual(sheetRows(true, 'dmr', ['bm', 'allstar']), both); // Split
   assert.deepEqual(sheetRows(true, 'dmr', []), both);
+  assert.deepEqual(sheetRows(true, 'dstar', ['dstar']), { pass: false, bridge: false }); // a D-Star hat has no levels
   assert.deepEqual(sheetRows(true, 'dmr', ['dstar']), both); // never an empty sheet
 });
 

@@ -36,6 +36,8 @@ const (
 	KeyDMRID    = "dmr_id"
 	KeyNXDNID   = "nxdn_id"
 	KeyPassword = "password"
+	// KeyCallerText is the D-Star setting that sends callers' names to a D-Star radio on the hat.
+	KeyCallerText = "caller_text"
 	// KeyESSID is the per-mode ESSID of older configs. The ESSID is one station setting now (Env.ESSID); the
 	// key is read only to migrate it (see TakeLegacyESSID) and dropped from every mode's settings.
 	KeyESSID     = "essid"
@@ -372,6 +374,8 @@ var defs = []def{
 			callsignField(true),
 			advanced("node_module", "Node module", mode.FieldText, "B",
 				"The letter after your callsign on the reflector, as in N0CALL B."),
+			{Key: KeyCallerText, Label: "Show caller names on the radio", Kind: mode.FieldBool, Default: "true", HatOnly: true,
+				Help: "For a D-Star radio on a hat in D-Star mode. The radio shows the caller's first name with the state or province (US and Canada) or the country, as the call's message. It takes the place of the caller's own message; a caller who is not in the lists keeps theirs."},
 			optionsField,
 		},
 	},

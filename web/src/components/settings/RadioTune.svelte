@@ -8,7 +8,7 @@
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { k4h818Body, k4h818Error } from '../../lib/k4h818';
   import { BG_32BIT_NOTE, hasSA818, hasK4H818, autoPreset, pinError, sa818PortError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
-  import { CWID_LEVEL_DEFAULT, CWID_LEVEL_HELP, AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, MMDVM_HAT_MODES, hatModeOf, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
+  import { CWID_LEVEL_DEFAULT, CWID_LEVEL_HELP, AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, hatModeChoices, hatModeOf, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
   import { changedNames, changedPaths, mergeDraft } from '../../lib/draft';
   import type { ModemInfo, RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
@@ -60,7 +60,7 @@
     ['radio.k4h818.squelch', 'Squelch'], ['radio.k4h818.volume', 'Volume'], ['radio.k4h818.txGain', 'TX gain'], ['radio.k4h818.filters', 'Filters'], ['fallbackId', 'Source ID']];
   const MM_IFACE_LABELS: [string, string][] = [['device', 'Serial port'], ['baud', 'Baud rate'], ['resetGpio', 'Reset GPIO'], ['duplex', 'Timeslots'], ['split', 'Timeslots']];
   const MM_CHANNEL_LABELS: [string, string][] = [['rxMHz', 'Receive frequency'], ['txMHz', 'Transmit frequency'], ['rfPower', 'RF power'], ['colorCode', 'Color code'], ['hatMode', 'MMDVM mode'], ['p25Nac', 'P25 NAC'], ['nxdnRan', 'NXDN RAN'],
-    ['dmrRxOffsetHz', 'Receive offset'], ['ysfRxOffsetHz', 'Receive offset'], ['nxdnRxOffsetHz', 'Receive offset'], ['p25RxOffsetHz', 'Receive offset'], ['cwId', 'CW ID'], ['cwIdLevel', 'CW ID level'], ['callGapMs', 'Gap between calls'], ['radioDelayMs', 'Radio delay']];
+    ['dmrRxOffsetHz', 'Receive offset'], ['ysfRxOffsetHz', 'Receive offset'], ['nxdnRxOffsetHz', 'Receive offset'], ['p25RxOffsetHz', 'Receive offset'], ['dstarRxOffsetHz', 'Receive offset'], ['experimentalModes', 'Experimental modes'], ['cwId', 'CW ID'], ['cwIdLevel', 'CW ID level'], ['callGapMs', 'Gap between calls'], ['radioDelayMs', 'Radio delay']];
   const stPaths = $derived(base && st ? changedPaths(base, st) : []);
   const mfPaths = $derived(mmdvm && base ? changedPaths(baseMf, mf) : []);
   const pick = (paths: string[], labels: [string, string][]) => paths.filter((p) => labels.some(([k]) => p === k || p.startsWith(k + '.')));
@@ -188,9 +188,9 @@
       <div class="set-row">
         <label class="label" for="rt-mm-hat">MMDVM mode</label>
         <select id="rt-mm-hat" class="input" bind:value={mf.hatMode} data-testid="mm-hat">
-          {#each MMDVM_HAT_MODES as h (h.value)}<option value={h.value}>{h.label}</option>{/each}
+          {#each hatModeChoices(mf.experimentalModes) as h (h.value)}<option value={h.value}>{h.label}</option>{/each}
         </select>
-        <p class="text-xs text-muted">The hat runs one mode, in simplex. A radio of any of them reaches every mode except D-Star.</p>
+        <p class="text-xs text-muted">The hat runs one mode, in simplex. {#if mf.hatMode === 'dstar'}A D-Star radio reaches the D-Star mode only. The radio needs your callsign and a module letter in RPT1, and CQCQCQ in UR to talk. From your own callsign, REF001CL in UR links to module C of REF001 when you unkey, and U unlinks. Start at a low RF power.{:else}A radio of any of them reaches every mode except D-Star.{/if}</p>
       </div>
       <div class="set-row">
         <label class="label" for="rt-mm-cc">Color code</label>
@@ -213,7 +213,7 @@
       <div class="set-row">
         <label class="label" for="rt-mm-hatoff" data-find="Receive offset">{hat.label} receive offset (Hz)</label>
         <input id="rt-mm-hatoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf[hat.offset]} placeholder="0" data-testid="mm-hat-offset" />
-        <p class="text-xs text-muted">Trims the frequency error between the hat and your radio. Used in {hat.label} only: each MMDVM mode has its own. The receive tuner finds it.</p>
+        <p class="text-xs text-muted">Trims the frequency error between the hat and your radio. Used in {hat.label} only: each MMDVM mode has its own.{#if mf.hatMode !== 'dstar'}{' '}The receive tuner finds it.{/if}</p>
       </div>
       {#if mf.hatMode === 'dmr' && st}
         <div class="set-row">
@@ -225,7 +225,7 @@
           <p class="text-xs text-muted">Some radios show 0 or a blank, so test it on your radio.</p>
         </div>
       {/if}
-      <label class="set-switch"><input type="checkbox" disabled data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">No MMDVM mode needs this now. It is for D-Star, which is not available yet.</span></span></label>
+      <label class="set-switch"><input type="checkbox" bind:checked={mf.experimentalModes} onchange={() => { if (!mf.experimentalModes && hat.experimental) mf.hatMode = 'dmr'; }} data-testid="mm-experimental" /><span>Experimental modes<span class="block text-xs text-muted">Adds D-Star to the MMDVM modes above. It has been tried with one radio so far.</span></span></label>
     </div>
   </section>
 

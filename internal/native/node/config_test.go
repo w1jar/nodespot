@@ -500,19 +500,21 @@ func TestAGCDefaultsBothOn(t *testing.T) {
 	}
 }
 
-// The D-Star hat mode is off in this version: a config saved with it loads,
-// and the hat runs DMR.
+// The D-Star hat mode needs Experimental modes: a config that has it without
+// the setting loads, and the hat runs DMR.
 func TestLoadConfigDStarHat(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "node.json")
-	if err := os.WriteFile(path, []byte(`{"version":1,"station":{"radio":{"preset":"mmdvm","mmdvm":{"rxFreqHz":441000000,"hatMode":"dstar","experimentalModes":true}}}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	c, err := LoadConfig(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m := c.Station.Radio.MMDVM; m.HatMode != "" || !m.ExperimentalModes || m.Resolved().HatMode != HatDMR {
-		t.Errorf("hat mode %q, runs %q", m.HatMode, m.Resolved().HatMode)
+	for exp, want := range map[string]string{"true": HatDStar, "false": HatDMR} {
+		path := filepath.Join(t.TempDir(), "node.json")
+		if err := os.WriteFile(path, []byte(`{"version":1,"station":{"radio":{"preset":"mmdvm","mmdvm":{"rxFreqHz":441000000,"hatMode":"dstar","experimentalModes":`+exp+`}}}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := LoadConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Station.Radio.MMDVM.Resolved().HatMode; got != want {
+			t.Errorf("experimental %s: the hat runs %q, want %q", exp, got, want)
+		}
 	}
 }
 

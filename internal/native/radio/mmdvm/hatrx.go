@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/ysf/wiresx"
 	"github.com/w1jar/nodespot/internal/native/radio"
@@ -232,6 +233,13 @@ func (o hatRX) command(r wiresx.Request) {
 	d.log.Info("mmdvm: Wires-X command received", "command", r.Kind.String(), "src", r.Source, "room", r.Room)
 	if s, ok := d.sink.(radio.WiresXSink); ok && d.rx[1].active {
 		s.WiresX(d.rx[1].call, r)
+	}
+}
+
+func (o hatRX) dstarCommand(from string, c dstar.Command) {
+	o.d.log.Info("mmdvm: D-Star command received", "command", c.String(), "src", from)
+	if s, ok := o.d.sink.(radio.DStarSink); ok {
+		s.DStarCommand(from, c)
 	}
 }
 

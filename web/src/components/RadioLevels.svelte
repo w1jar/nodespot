@@ -95,7 +95,9 @@
 
 <div class="space-y-4" data-testid="radio-levels">
   <p class="text-sm text-muted">Changes your radio, for everyone who uses this node. Browser sound is in the <b class="font-semibold text-fg">Listen</b> bar.</p>
-  {#if saved}
+  {#if saved && !pass && !bridge}
+    <p class="text-sm" data-testid="rl-dstar">A D-Star hat passes calls as they are, so there is no level to set here.</p>
+  {:else if saved}
     <section class="space-y-3 rounded-lg border border-line p-3" aria-labelledby="rl-in">
       <div>{@render head('rl-in', 'Network on your radio', 'TX', lv?.Tx)}<p class="text-xs text-muted">How other stations sound to you{modes ? ` on ${modes}` : ''}.</p></div>
       {#if radioVolumeShown(isHat, !!hat, hatMode)}

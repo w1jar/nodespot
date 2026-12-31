@@ -200,6 +200,7 @@ type Over struct {
 type rfEvent struct {
 	kind  mode.FrameKind
 	wx    *wiresx.Request // a Wires-X command heard in the call; kind is unset
+	ds    *dstar.Command  // a D-Star link command from callsign h.Src; kind is unset
 	h     network.CallHeader
 	f     network.VoiceFrame
 	call  uint64
@@ -330,6 +331,10 @@ type Endpoint struct {
 	modeSwitch func(network.CallHeader) bool
 	// wiresX answers the Wires-X commands of a YSF radio (see SetWiresX).
 	wiresX func(token uint64, r wiresx.Request)
+	// dstarCmd takes the link commands of a D-Star radio (see SetDStarCommand).
+	dstarCmd func(from string, c dstar.Command)
+	// callText is told of every D-Star call put on the air (see SetCallText).
+	callText func(src string, set func(text string) bool)
 	// tap sees a copy of the RF voice frames (see SetTap).
 	tap func(TapEvent)
 	// outDb is the outgoing level of the radio's own calls (see SetOutLevel).
@@ -353,6 +358,26 @@ type Endpoint struct {
 	// txAt is when the endpoint last started a transmission (a network call, an
 	// announcement or a notice); see Activity.
 	txAt time.Time
+}
+
+// SetCallText sets f to be told of each call of the D-Star network the radio
+// starts to transmit, with the caller's callsign. set gives the radio a text
+// to show with that call; it returns false when the call is over. f is called
+// with the endpoint's lock held: it must be quick and call set elsewhere.
+func (e *Endpoint) SetCallText(f func(src string, set func(text string) bool)) {
+	e.mu.Lock()
+	e.callText = f
+	e.mu.Unlock()
+}
+
+// SetDStarCommand sets f to receive the link and unlink commands of a D-Star
+// radio, with the callsign it sent. f is called with the endpoint's lock held
+// in the endpoint's loop: it must be quick and must not call the endpoint.
+// Nil: commands are ignored.
+func (e *Endpoint) SetDStarCommand(f func(from string, c dstar.Command)) {
+	e.mu.Lock()
+	e.dstarCmd = f
+	e.mu.Unlock()
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -604,6 +629,9 @@ func (k rfSink) Voice(f network.VoiceFrame) {
 	f.Data = append([]byte(nil), f.Data...)
 	k.push(rfEvent{kind: mode.FrameVoice, f: f, call: f.Call})
 }
+func (k rfSink) DStarCommand(from string, c dstar.Command) {
+	k.push(rfEvent{ds: &c, h: network.CallHeader{Src: from}})
+}
 func (k rfSink) End(call uint64)              { k.push(rfEvent{kind: mode.FrameEnd, call: call}) }
 func (k rfSink) Login(ctl.LoginState, string) {}
 
@@ -729,6 +757,12 @@ func (e *Endpoint) onRF(ev rfEvent) {
 	now := e.cfg.Now()
 	if ev.wx != nil {
 		e.wxCommand(ev.call, *ev.wx, now)
+		return
+	}
+	if ev.ds != nil {
+		if e.dstarCmd != nil {
+			e.dstarCmd(ev.h.Src, *ev.ds)
+		}
 		return
 	}
 	switch ev.kind {
@@ -1163,6 +1197,10 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 		e.airSkip(s, s.netHdr, now)
 		s.aired = true // reported
 		return
+	}
+	if r, ok := e.r.(radio.TextSender); ok && e.callText != nil && s.m != nil && s.m.Name() == mode.DStar {
+		call := s.txCall
+		e.callText(s.netHdr.Src, func(text string) bool { return r.SetTXText(call, text) })
 	}
 	e.txAt = now
 	s.netQueued = true

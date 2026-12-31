@@ -64,21 +64,24 @@ export function voiceStopOf(db: number): number {
 export const voiceStopDb = (stop: number): number => VOICE_STOPS[Math.min(VOICE_STOP_MAX, Math.max(0, Math.round(stop)))]! + 0;
 
 /** A receive offset field of one hat mode. */
-export type HatOffsetKey = 'dmrRxOffsetHz' | 'ysfRxOffsetHz' | 'nxdnRxOffsetHz' | 'p25RxOffsetHz';
-/** The modes a hat can run (D-Star is off in this version), each with its own receive offset (empty is 0). */
-export const MMDVM_HAT_MODES: { value: string; label: string; offset: HatOffsetKey }[] = [
+export type HatOffsetKey = 'dmrRxOffsetHz' | 'ysfRxOffsetHz' | 'nxdnRxOffsetHz' | 'p25RxOffsetHz' | 'dstarRxOffsetHz';
+/** The modes a hat can run, each with its own receive offset (empty is 0). An experimental one needs the Experimental modes setting. */
+export const MMDVM_HAT_MODES: { value: string; label: string; offset: HatOffsetKey; experimental?: boolean }[] = [
   { value: 'dmr', label: 'DMR', offset: 'dmrRxOffsetHz' },
   { value: 'ysf', label: 'YSF', offset: 'ysfRxOffsetHz' },
   { value: 'nxdn', label: 'NXDN', offset: 'nxdnRxOffsetHz' },
   { value: 'p25', label: 'P25', offset: 'p25RxOffsetHz' },
+  { value: 'dstar', label: 'D-Star', offset: 'dstarRxOffsetHz', experimental: true },
 ];
+/** The hat modes the MMDVM mode list offers. */
+export const hatModeChoices = (experimental: boolean) => MMDVM_HAT_MODES.filter((h) => !h.experimental || experimental);
 export const MMDVM_DEFAULT_P25_NAC = 659; // 0x293
 
 /** The hat mode with this value: DMR when there is none. */
 export const hatModeOf = (value: string | undefined) => MMDVM_HAT_MODES.find((h) => h.value === value) ?? MMDVM_HAT_MODES[0]!;
 
-/** The hat mode the node runs with these saved settings: DMR when the saved one is not known. */
-export const savedHatMode = (c: MMDVMConfig | undefined): string => hatModeOf(c?.hatMode).value;
+/** The hat mode the node runs with these saved settings: DMR when the saved one is not known, or is experimental with Experimental modes off. */
+export const savedHatMode = (c: MMDVMConfig | undefined): string => (hatModeChoices(!!c?.experimentalModes).find((h) => h.value === c?.hatMode) ?? MMDVM_HAT_MODES[0]!).value;
 
 /** True when the radio preset is the MMDVM modem. */
 export const isMMDVM = (preset: string | undefined): boolean => (preset ?? '').trim().toLowerCase() === MMDVM_PRESET;
@@ -94,8 +97,10 @@ export interface MMDVMForm {
   rxMHz: Num; txMHz: Num;
   rfPower: Num; colorCode: Num; resetGpio: Num;
   hatMode: string; /** Hex digits, as radios show it. */ p25Nac: string; nxdnRan: Num;
+  /** Offers the experimental hat modes (D-Star). */
+  experimentalModes: boolean;
   /** The receive offset in each hat mode; empty is 0. */
-  dmrRxOffsetHz: Num; ysfRxOffsetHz: Num; nxdnRxOffsetHz: Num; p25RxOffsetHz: Num;
+  dmrRxOffsetHz: Num; ysfRxOffsetHz: Num; nxdnRxOffsetHz: Num; p25RxOffsetHz: Num; dstarRxOffsetHz: Num;
   /** DMR receive level in dB, -24 to 0. */
   voiceLevelDb: number;
   /** The DMR leveler (set on the Levels page; the form keeps it). */
@@ -138,8 +143,8 @@ export function mmdvmForm(c: MMDVMConfig | undefined, modem?: Pick<ModemInfo, 'c
     device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: defaultDuplex(c?.duplex, modem), split: !!c?.split,
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz),
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', resetGpio: c?.resetGpio ?? '',
-    hatMode: c?.hatMode || 'dmr', p25Nac: c?.p25Nac === undefined ? '' : c.p25Nac.toString(16).toUpperCase().padStart(3, '0'), nxdnRan: c?.nxdnRan ?? '',
-    dmrRxOffsetHz: c?.dmrRxOffsetHz ?? '', ysfRxOffsetHz: c?.ysfRxOffsetHz ?? '', nxdnRxOffsetHz: c?.nxdnRxOffsetHz ?? '', p25RxOffsetHz: c?.p25RxOffsetHz ?? '',
+    hatMode: c?.hatMode || 'dmr', experimentalModes: !!c?.experimentalModes, p25Nac: c?.p25Nac === undefined ? '' : c.p25Nac.toString(16).toUpperCase().padStart(3, '0'), nxdnRan: c?.nxdnRan ?? '',
+    dmrRxOffsetHz: c?.dmrRxOffsetHz ?? '', ysfRxOffsetHz: c?.ysfRxOffsetHz ?? '', nxdnRxOffsetHz: c?.nxdnRxOffsetHz ?? '', p25RxOffsetHz: c?.p25RxOffsetHz ?? '', dstarRxOffsetHz: c?.dstarRxOffsetHz ?? '',
     voiceLevelDb: c?.voiceLevelDb ?? 0,
     levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, levelerTargetDb: c?.levelerTargetDb ?? LEVELER_TARGET_DEFAULT, outLevelDb: c?.outLevelDb ?? 0,
     callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT, cwId: !!c?.cwId, cwIdLevel: c?.cwIdLevel ?? CWID_LEVEL_DEFAULT,
@@ -189,7 +194,8 @@ export function mmdvmError(f: MMDVMForm): string {
   if (!blank(f.rfPower) && (!Number.isInteger(+f.rfPower) || +f.rfPower < 0 || +f.rfPower > 100)) return 'RF power must be 0 to 100%';
   if (!blank(f.colorCode) && (!Number.isInteger(+f.colorCode) || +f.colorCode < 0 || +f.colorCode > 15)) return 'The color code must be 0 to 15';
   if (!blank(f.resetGpio) && (!Number.isInteger(+f.resetGpio) || +f.resetGpio < 0 || +f.resetGpio > 1023)) return 'The reset GPIO must be 0 to 1023';
-  if (!MMDVM_HAT_MODES.some((h) => h.value === f.hatMode)) return 'The MMDVM mode must be DMR, YSF, NXDN or P25';
+  if (!MMDVM_HAT_MODES.some((h) => h.value === f.hatMode)) return 'The MMDVM mode must be DMR, YSF, NXDN, P25 or D-Star';
+  if (!hatModeChoices(f.experimentalModes).some((h) => h.value === f.hatMode)) return `The ${hatModeOf(f.hatMode).label} MMDVM mode is experimental: turn on Experimental modes first`;
   if (!/^[0-9a-f]{0,3}$/i.test(f.p25Nac.trim())) return 'The P25 NAC must be hex, 000 to FFF';
   if (!blank(f.nxdnRan) && (!Number.isInteger(+f.nxdnRan) || +f.nxdnRan < 0 || +f.nxdnRan > 63)) return 'The NXDN RAN must be 0 to 63';
   if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The radio volume must be -24 to 0 dB';
@@ -216,6 +222,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (!blank(f.colorCode) && +f.colorCode !== MMDVM_DEFAULT_COLOR_CODE) c.colorCode = +f.colorCode;
   if (!blank(f.resetGpio)) c.resetGpio = +f.resetGpio;
   if (f.hatMode !== 'dmr') c.hatMode = f.hatMode;
+  if (f.experimentalModes) c.experimentalModes = true; // off is the default and is left out
   const nac = f.p25Nac.trim();
   if (nac && parseInt(nac, 16) !== MMDVM_DEFAULT_P25_NAC) c.p25Nac = parseInt(nac, 16);
   if (!blank(f.nxdnRan) && +f.nxdnRan) c.nxdnRan = +f.nxdnRan;

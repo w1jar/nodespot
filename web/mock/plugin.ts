@@ -19,7 +19,7 @@ const byNode = new Map(NODES.map((n) => [n.node, n]));
 const allstarInfo = (n: string) => byNode.get(n) ?? null;
 
 // ---- Modes. Fields are what the settings forms draw; secrets are never returned, only whether they are set.
-type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other' | 'ipsc3-masters'; writeOnly?: boolean };
+type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; hatOnly?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other' | 'ipsc3-masters'; writeOnly?: boolean };
 interface ModeDef { name: string; title: string; targetLabel: string; targetHelp: string; needsHost?: boolean; experimental?: boolean; fields: Field[]; targets: string[] }
 const cs = (suffix?: string, required = true): Field => ({ key: 'callsign', label: suffix ? 'EchoLink callsign' : 'Callsign', kind: 'text', required, stationDefault: 'callsign', ...(suffix ? { stationSuffix: suffix, stationSuffixFrom: 'nodetype' } : {}), ...(required ? {} : { advanced: true }) });
 const pw = (key: string, label: string, required = true): Field => ({ key, label, kind: 'password', secret: true, required });
@@ -50,7 +50,7 @@ const MODES: ModeDef[] = [
   { name: 'm17', title: 'M17', targetLabel: 'Reflector and module', targetHelp: 'A reflector and module, for example M17-XXX C.', needsHost: true, targets: ['M17-XXX C'],
     fields: [cs(), { key: 'module', label: 'Module', kind: 'select', options: ['A', 'B', 'C', 'D'], default: 'C' }] },
   { name: 'dstar', title: 'D-Star', targetLabel: 'Reflector', targetHelp: 'A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.', needsHost: true, targets: ['XRF757 A'],
-    fields: [cs(), { key: 'node_module', label: 'Node module', kind: 'select', options: ['A', 'B', 'C', 'D'], default: 'B', advanced: true }] },
+    fields: [cs(), { key: 'node_module', label: 'Node module', kind: 'select', options: ['A', 'B', 'C', 'D'], default: 'B', advanced: true }, { key: 'caller_text', label: 'Show caller names on the radio', kind: 'bool', default: 'true', hatOnly: true, help: "For a D-Star radio on a hat in D-Star mode. The radio shows the caller's first name with the state or province (US and Canada) or the country, as the call's message. It takes the place of the caller's own message; a caller who is not in the lists keeps theirs." }] },
 ];
 const ambeNeeded = (d: ModeDef) => AMBE_MODES.includes(d.name) || (d.name === 'echotest' && (values.echotest?.codec ?? 'plain').toLowerCase() === 'ambe');
 const defOf = (n: string) => MODES.find((m) => m.name === n);
@@ -203,7 +203,7 @@ const k4Session = (program: boolean) => {
 // The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
 let modemReopens = 0, piPrepared = false, i2cPrepared = false;
 // The receive tuner (POST /api/radio/modem/rxtune): active ~2 s after Start, listens, finds the handheld at the saved offset (0), then the rest of the hat mode's range in 21 steps, low to high (~17 s, a V-shaped BER curve; nothing decoded far from its middle), then suggests the middle: DMR ±500 Hz, +300 Hz; the other modes ±1000 Hz, +600 Hz.
-const RXT_KEYS: Record<string, string> = { dmr: 'dmrRxOffsetHz', ysf: 'ysfRxOffsetHz', nxdn: 'nxdnRxOffsetHz', p25: 'p25RxOffsetHz' };
+const RXT_KEYS: Record<string, string> = { dmr: 'dmrRxOffsetHz', ysf: 'ysfRxOffsetHz', nxdn: 'nxdnRxOffsetHz', p25: 'p25RxOffsetHz', dstar: 'dstarRxOffsetHz' };
 const rxtMode = () => { const h = String((station.radio.mmdvm as Record<string, any> | undefined)?.hatMode ?? 'dmr'); return h in RXT_KEYS ? h : 'dmr'; };
 let rxt: { t0: number; done?: boolean } | null = null;
 const rxtoff = () => rxt !== null && !rxt.done;
@@ -527,7 +527,7 @@ const nodeJSON = () => ({
   callsign: station.callsign || undefined, started,
   vocoder: nodeVocoder(station.advanced, hat),
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
-  radio: { ...(process.env.MOCK_NOVOC && (station.radio as Record<string, any>).preset === 'mmdvm' ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', duplex: true, kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true, ...(!hat && active !== 'echotest' && !(modeStatus(active) as any).target ? { rxNotLinked: true } : {}) } : {}), ...((talker && (mockRF() || !active)) || (hat && mockTalker === 'local' && active) ? { rfQuality: rfQualityNow() } : {}) },
+  radio: { ...(process.env.MOCK_NOVOC && (station.radio as Record<string, any>).preset === 'mmdvm' ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: rxtMode(), duplex: true, kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true, ...(!hat && active !== 'echotest' && !(modeStatus(active) as any).target ? { rxNotLinked: true } : {}) } : {}), ...((talker && (mockRF() || !active)) || (hat && mockTalker === 'local' && active) ? { rfQuality: rfQualityNow() } : {}) },
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
   ...(split ? { split: true, slots: [1, 2].map((n) => ({ slot: n, ...(sp[n].mode ? { active: sp[n].mode, since, mode: slotStatus(n) } : {}) })) } : {}),
@@ -562,8 +562,9 @@ const modeList = () => MODES.map((d) => ({
   name: d.name, title: d.title, targetLabel: d.targetLabel, targetHelp: d.targetHelp, needsHost: d.needsHost, ...(ambeNeeded(d) ? { needsAmbe: true } : {}), ...(d.experimental ? { experimental: true } : {}),
   fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {},
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
-  ...(hat && d.name === 'dstar' ? { radioWarning: 'D-Star plays in the browser only. The hat in DMR mode does not transmit it.' } : {}),
-  ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name], ...(HAT_RADIO[d.name].endsWith('repacked') ? {} : { hatVocoder: true, needsAmbe: true }) } : {}),
+  ...(hat && d.name === 'dstar' && rxtMode() !== 'dstar' ? { radioWarning: 'D-Star plays in the browser only. The hat in DMR mode does not transmit it.' } : {}),
+  ...(hat ? { hat: true } : {}),
+  ...(hat && HAT_RADIO[d.name] && !(d.name === 'dstar' && rxtMode() === 'dstar') ? { radio: HAT_RADIO[d.name], ...(HAT_RADIO[d.name].endsWith('repacked') ? {} : { hatVocoder: true, needsAmbe: true }) } : {}),
   ...(linkMock && d.name === 'dmr' ? { statics: [{ slot: 2, group: 3100 }] } : {}), // the IPSC3 server's call channel
   ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),
   ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.unlinked ? { unlinked: true } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, ...(d.name === bgMode() ? { background: true } : {}), status: d.name === bgMode() ? bgStatus(d.name) : split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),

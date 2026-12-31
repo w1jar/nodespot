@@ -110,6 +110,10 @@ type RXTuneResult struct {
 	Flat     bool    `json:"flat,omitempty"`
 }
 
+// RXTuneNoDStar says why D-Star has no tuner: the search scores offsets by the
+// bit errors of voice frames, which are not counted for D-Star.
+const RXTuneNoDStar = "The receive tuner does not work in D-Star. Set the receive offset by hand."
+
 // ErrRXTuneOff is the answer to save, discard or again outside the tuning mode.
 var ErrRXTuneOff = errors.New("the receive tuner is not running")
 
@@ -141,6 +145,8 @@ func (e *Engine) rxTuneUnavailable(st Station) string {
 		return "The receive tuner is for an MMDVM hat: pick the MMDVM preset first."
 	case st.Radio.MMDVM == nil || st.Radio.MMDVM.RXFreqHz == 0:
 		return "Set the receive frequency first."
+	case st.Radio.MMDVM.Resolved().HatMode == HatDStar:
+		return RXTuneNoDStar
 	case e.o.StateDir == "" || e.o.RadioChanged == nil:
 		return "This node cannot restart itself for tuning (it does not run as the system service)."
 	}

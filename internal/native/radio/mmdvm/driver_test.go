@@ -13,6 +13,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/ysf/wiresx"
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
@@ -26,8 +27,9 @@ const (
 )
 
 type event struct {
-	kind string // header, voice, end, command
+	kind string // header, voice, end, command, dstar
 	wx   wiresx.Request
+	ds   dstar.Command
 	h    network.CallHeader
 	f    network.VoiceFrame
 	call uint64
@@ -37,9 +39,12 @@ type sink struct{ ch chan event }
 
 func newSink() *sink { return &sink{ch: make(chan event, 4096)} }
 
-func (s *sink) Header(h network.CallHeader)  { s.ch <- event{kind: "header", h: h, call: h.Call} }
-func (s *sink) Voice(f network.VoiceFrame)   { s.ch <- event{kind: "voice", f: f, call: f.Call} }
-func (s *sink) End(call uint64)              { s.ch <- event{kind: "end", call: call} }
+func (s *sink) Header(h network.CallHeader) { s.ch <- event{kind: "header", h: h, call: h.Call} }
+func (s *sink) Voice(f network.VoiceFrame)  { s.ch <- event{kind: "voice", f: f, call: f.Call} }
+func (s *sink) End(call uint64)             { s.ch <- event{kind: "end", call: call} }
+func (s *sink) DStarCommand(from string, c dstar.Command) {
+	s.ch <- event{kind: "dstar", ds: c, h: network.CallHeader{Src: from}}
+}
 func (s *sink) Login(ctl.LoginState, string) {}
 
 func (s *sink) next(t *testing.T, ctx context.Context) event {

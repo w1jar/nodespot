@@ -918,9 +918,9 @@ func LoadConfig(path string) (*Config, error) {
 		c.DialPlan.TalkTG = ptrTo(uint32(0))
 		slog.Info("dial plan: the unlink talkgroup is "+strconv.Itoa(mode.DefaultTalkTG)+", so talk-through is off (set a talk-through talkgroup in the dial plan to turn it on)", "unlinkTg", c.DialPlan.UnlinkTG)
 	}
-	if m := c.Station.Radio.MMDVM; m != nil && m.HatMode == HatDStar {
+	if m := c.Station.Radio.MMDVM; m != nil && m.HatMode == HatDStar && !m.ExperimentalModes {
 		m.HatMode = ""
-		slog.Warn("config: the D-Star hat mode is not available in this version: the hat runs DMR")
+		slog.Warn("config: the D-Star hat mode needs the Experimental modes setting, which is off: the hat runs DMR")
 	}
 	c.Normalize()
 	if err := c.Validate(); err != nil {

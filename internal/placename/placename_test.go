@@ -29,3 +29,14 @@ func TestStateName(t *testing.T) {
 		t.Errorf("%d states and territories, want 56", len(usStates))
 	}
 }
+
+func TestRegion(t *testing.T) {
+	for _, c := range [][4]string{
+		{"USA", "OH", "Ohio", "OH"}, {"USA", "north carolina", "North Carolina", "NC"}, {"CAN", "bc", "British Columbia", "BC"},
+		{"CAN", "Ontario", "Ontario", "ON"}, {"CAN", "CA", "CA", ""}, {"DEU", " Hessen ", "Hessen", ""}, {"USA", "", "", ""},
+	} {
+		if n, s := Region(c[0], c[1]); n != c[2] || s != c[3] {
+			t.Errorf("Region(%q, %q) = %q, %q", c[0], c[1], n, s)
+		}
+	}
+}
