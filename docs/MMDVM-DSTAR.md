@@ -1,18 +1,18 @@
 # MMDVM hat: D-Star
 
-Status: **the D-Star hat mode is off in 1.9.** It is not offered in the web
-app, the node refuses it on save, and a node saved with it runs the hat as DMR
-and logs a warning. The code stays in place for a later version, and the
-sections below describe it as built. The **D-Star mode** itself can be used
-(no longer experimental since 1.9.4): received calls are heard in the browser and
-on an analog radio, not on a hat, and talking is from the browser only. No
-AMBE-3000 chip is needed: **nodespot** codes D-Star in software, or a chip
-does.
+Status: **the D-Star hat mode is experimental (since 1.9.8).** It is offered in
+the web app once **Experimental modes** is on (`experimentalModes`); without
+it the node refuses the mode on save, and runs a node saved with it as DMR,
+with a warning in the log. The **D-Star mode** itself is not experimental
+(since 1.9.4): received calls are also heard in the browser and on an analog
+radio. No AMBE-3000 chip is needed: **nodespot** codes D-Star in software, or
+a chip does.
 
-Links to REF and XRF reflectors and the voice received from them have been
-tried. The hat mode and talking from the browser are implemented in software
-but **not tested on the air**. The hat mode was written without a D-Star
-radio, from the MMDVM serial protocol and the reflector protocols.
+**Tried on the air with one radio** (a DM-32UV with D-Star firmware,
+2026-12-31): receive, the Parrot, linking from the radio and the callers'
+names on its display. Talking from the browser is not tested on the air.
+The hat mode was written from the MMDVM serial protocol and the reflector
+protocols.
 This page says what was built, what the tests prove, what they do not, and
 how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
 [MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and
@@ -119,16 +119,34 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   when the watchdog's new login succeeds: the call keyed on the old link
   does not go on over the new one; the next key-up does, and is refused
   (`readonly`) if the new login only allows receiving.
-- **Both directions, not tested on the air.** Calls from the radio go to the
+- **Links from the radio.** A call with a link command in UR (`REF001CL`;
+  REF, XRF, XLX and DCS) or the unlink command (seven spaces and `U`) is not
+  passed on: the node does it when the radio unkeys, so that nothing it hears
+  goes out over the radio's own signal. MY must be the station callsign or that
+  of a DMR ID in **Also allowed to switch**. A command in a header with a bad
+  CRC is ignored. From the Parrot, a link goes back to the D-Star mode. There is no
+  reply on the air.
+- **Caller names on the radio** (`caller_text` in the mode's settings, on by
+  default). The caller's first name and state, province or country
+  (radioid.net, then the hamdb.org cache) go out as the D-Star message, 20
+  ASCII characters in four slow data blocks, about every 4 seconds. They are
+  written over the caller's own message, and else over filler and the
+  repeated header; blocks of any other type (GPS, data) are not touched, and
+  the voice never is. A caller who is not known at the start is looked up
+  again for 10 seconds. With no name found, or with the setting off, the call
+  goes out as it came.
+- **Both directions.** Calls from the radio go to the
   reflector and reflector calls go to the radio, once the callsign, DMR ID and
-  frequencies are set and the RF power is above 0. The transmit path is tested
-  against the fake modem only: start at the lowest RF power into a dummy load.
+  frequencies are set and the RF power is above 0. Start at the lowest RF power
+  into a dummy load.
 
 ## How to turn it on
 
-1. The hat mode cannot be turned on in 1.9, also not in `node.json`. Steps 2
-   and 3 are enough for the browser; step 4 is for the hat mode, once it is
-   back.
+1. For a D-Star radio: **Settings, Radio, Channel**, turn on **Experimental
+   modes** and set **MMDVM mode** to D-Star (`"experimentalModes": true,
+   "hatMode": "dstar"`; `dstarRxOffsetHz` is the receive offset, set by hand:
+   the receive tuner does not do D-Star). Steps 2 and 3 are enough for the
+   browser.
 2. Add the **D-Star** mode in the Dashboard's mode row, check the callsign
    (required, at most 7 characters) and, under advanced, the **Node module**
    (default B: the module letter of the node's own "repeater" callsign).
@@ -171,6 +189,8 @@ tuned: the node has no address for it and says so.
 | The hat mode: header in, frames in, the transmit header and frame numbering | `internal/native/radio/mmdvm/hat_dstar.go` |
 | Header layout, CRC (CRC-CCITT, X.25), callsigns, sync, targets | `internal/dv/dstar` |
 | The reflector client (DExtra, DCS, DPlus) | `internal/dv/network/dstar` |
+| Link commands from the radio | `internal/dv/dstar/command.go`, `internal/native/node/dstarcmd.go` |
+| Caller names in the slow data | `internal/dv/dstar/text.go`, `internal/native/node/dstartext.go` |
 | The D-Star mode and its targets | `internal/native/mode/dv/spec.go` |
 | The software vocoder | `internal/dv/ambe2400` |
 | Host lists | `internal/hostlists` |
@@ -184,14 +204,14 @@ tuned: the node has no address for it and says so.
    the software one.
 2. **The radio header decides what is passed on.** A call is passed only when
    RPT1 is the station callsign (any module), UR is `CQCQCQ` and the header is
-   not a data header. Each refusal is logged with its reason. A header with a
+   not a data header (UR may also be a link command, see 3). Each refusal is logged with its reason. A header with a
    bad CRC is still taken (logged at debug), because some radios get it wrong
    and the callsigns are what matters.
-3. **No routing or link commands from the radio.** UR values such as
-   `XRF757AL` or `       U` are refused and logged: link from the web app.
+3. **Link and unlink are the only commands from the radio.** Any other UR
+   (a callsign to route to, the echo and info commands) is refused and logged.
 4. **No late entry.** A call whose header was missed is not passed on; the
    next key-up is.
-5. **Transmit (tested on the fake modem only).** The header sent to the radio
+5. **Transmit.** The header sent to the radio
    has the repeater flag, RPT1 and RPT2 the node callsign and module, UR
    `CQCQCQ` and MY the caller. Frames are renumbered in 21-frame superframes,
    with the sync pattern at the start of each.
@@ -305,19 +325,16 @@ NAK and before the link is answered, and PTT held through the reflector's
 unlink or a watchdog relink ending with `mode`, nothing more coded or sent,
 the next key-up refused while unlinked and going out on the new link.
 
-Not proved: that a real MMDVM hat (MMDVM_HS and others) accepts and decodes
-these frames, in which of the two layouts, that real XRF, XLX, DCS and REF
+Not proved: that every MMDVM hat takes these frames (one was tried), that all real XRF, XLX, DCS and REF
 reflectors accept the link and the callsign form and reply in the forms
 expected (the DCS NAK to an unlink, the 19-byte disconnect, the DExtra
 echo, the 11-byte unlinks, the DPlus login answers and which callsigns a
-REF reflector lets in), how a real radio's header looks, how a real
+REF reflector lets in), how the headers of other radios look, how a real
 chip fails and comes back in the middle of a D-Star call (only the
 emulator's silence was tried), how the software
-vocoder sounds on a real D-Star radio, audio over the air, and transmit.
+vocoder sounds on a real D-Star radio (browser push-to-talk).
 
 ## How to test it
-
-The radio steps wait for the hat mode, which is off in 1.9.
 
 1. With a D-Star radio near the hat, enable the mode and link a
    quiet reflector module, or an echo module if it has one. For a REF
@@ -352,5 +369,5 @@ node logs `the software vocoder codes this call` with the reason.
 
 ## Not done yet
 
-- Link and unlink from the radio (UR commands), late entry, slow data
-  (messages, GPS) checks.
+- Late entry, a reply on the air to a link command, the receive tuner in
+  D-Star mode, positions (GPS) from slow data.

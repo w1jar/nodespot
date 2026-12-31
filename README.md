@@ -4,7 +4,7 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 
 **nodespot** continues the archived [aslcp](https://github.com/w1jar/aslcp) project (final release 2.4). It is a fresh start with new package, service and path names, and there is no upgrade path from aslcp: install **nodespot** fresh.
 
-**nodespot** runs its own node (`nodespot-node`): one radio and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN, M17). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. **nodespot** also has a D-Star mode, for the browser; an analog radio plays its calls too. It does not need Asterisk, AllStarLink 3 (ASL3) or any hotspot software, and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
+**nodespot** runs its own node (`nodespot-node`): one radio and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN, M17). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. **nodespot** also has a D-Star mode, for the browser and, as an experiment, a D-Star radio on an MMDVM hat; an analog radio plays its calls too. It does not need Asterisk, AllStarLink 3 (ASL3) or any hotspot software, and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
 
 ## Supported hardware
 
@@ -14,7 +14,7 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 - With DMR, duplex hats get both timeslots with a talkgroup each, or **Split**: a different mode on each timeslot.
 - Cross-mode from your DMR radio: YSF and NXDN directly (the same voice data), AllStarLink, EchoLink, P25 and M17 through an AMBE vocoder (software, or an AMBE-3000 stick or server). Link a node or reflector with a group call to its number.
 - nodespot's own MMDVM driver: no MMDVMHost, DMRGateway, Pi-Star or other hotspot software.
-- A YSF, NXDN or P25 radio reaches every mode except D-Star, some through the AMBE vocoder. A YSF radio can link and switch modes from its Wires-X menu.
+- A YSF, NXDN or P25 radio reaches every mode except D-Star, some through the AMBE vocoder. A YSF radio can link and switch modes from its Wires-X menu. A D-Star radio (experimental) reaches the D-Star mode only, and can link and unlink reflectors.
 
 **Analog radio boards (SA818)**
 - SHARI USB, including the SHARI PiXX boards (Pi3U, Pi3V, Pi4U, Pi4V)
@@ -222,7 +222,7 @@ If firewalld is running, the package and the installer open the configured port 
 
 - **BrandMeister**, **TGIF** and **Beacon** (QSO One's Beacon rooms) (DMR), and **DMR - Other** for any other Homebrew master, including DMR+ (pick a master from the list or type its address).
 - **YSF** (System Fusion) reflectors (with a DG-ID, `12345#22`, for reflectors that have rooms), **P25** and **NXDN** talkgroups, and **M17** reflectors.
-- **D-Star**: REF, XRF, XLX and DCS reflectors. Calls are heard on an analog radio and in the browser, with nothing to install; talking works from the browser only, with no AMBE-3000 chip needed. An MMDVM hat does not transmit D-Star yet; the tile says so.
+- **D-Star**: REF, XRF, XLX and DCS reflectors. Calls are heard on an analog radio and in the browser, with nothing to install; talking works from the browser, with no AMBE-3000 chip needed. A D-Star radio talks through an MMDVM hat in D-Star mode (experimental), links reflectors and shows the callers' names.
 - **Parrot**: a local test with no network and no account. You hear yourself back a second after you unkey, which proves the audio path.
 
 There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station, Callsign and ID**, then press **Edit modes** in the Dashboard's mode row, **Add mode**, pick the network you want and set it up (for BrandMeister, the master server and the hotspot security password). DMR, YSF and NXDN voice needs a vocoder: an AMBE-3000 stick, another computer's AMBE server, or the software one, which a mode offers with an **Install** button. The software vocoder needs a 64-bit OS; on a 32-bit board (armhf) the page says it is not supported.

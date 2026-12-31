@@ -19,7 +19,7 @@
 //   node scripts/manual-screenshots.mjs map      (only the Now Calling map: map, map-timeslots)
 //   node scripts/manual-screenshots.mjs dashboard (only the Dashboard: dashboard, dashboard-phone, README's brandmeister-timeslots-dark)
 //   node scripts/manual-screenshots.mjs levels   (only the Dashboard's Radio levels: radio-levels, radio-levels-hat)
-//   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile, dstar-hat)
+//   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile, dstar-hat, mmdvm-dstar, mode-dstar-hat-settings)
 //   node scripts/manual-screenshots.mjs setup    (only the first start, sign-in and setup pages: first-start, login, setup-station, setup-restore)
 //   node scripts/manual-screenshots.mjs vocoder  (only the missing vocoder: vocoder-missing, listen-vocoder-missing)
 //   node scripts/manual-screenshots.mjs rest     (all that the other names leave out: run it beside them to be done sooner)
@@ -472,6 +472,18 @@ try {
     await p.waitForSelector('[data-testid=slot-not-on-hat]', { timeout: 15000 });
     await sleep(600);
     await save(p.locator('[data-testid=slot-card]').first(), 'dstar-hat');
+    // The hat set to D-Star, and the D-Star settings with a hat fitted.
+    await go(p, sh.url, '/settings/radio/channel', 2500);
+    await p.check('[data-testid=mm-experimental]');
+    await p.selectOption('section[aria-label="MMDVM mode"] select', 'dstar');
+    await p.evaluate(() => document.activeElement?.blur()); await sleep(300);
+    await save(section(p, 'MMDVM mode'), 'mmdvm-dstar');
+    await p.fill('#rt-mm-rx', '438.8000'); await p.fill('#rt-mm-tx', '438.8000');
+    await p.click('[data-testid=iface-save]'); await sleep(1500);
+    await p.reload(); await sleep(1500);
+    await go(p, sh.url, '/?mode=dstar', 1500);
+    await p.evaluate(() => document.activeElement?.blur()); await sleep(300);
+    await save(p.locator('dialog[data-testid=mode-settings-dialog]'), 'mode-dstar-hat-settings');
     await p.context().close();
     if (process.argv[2] === 'v180') throw ONLY_DONE;
   }

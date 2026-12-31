@@ -60,7 +60,7 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 | A SHARI board, or a URI-type interface on your own radio | An **analog** FM radio (SA818 module or a sound-chip interface) | [Radio setup, Analog radio](#analog-radio-sa818--shari), [The modes](#the-modes), [Mode announcements](#mode-announcements) |
 | An **MMDVM hat** | A **digital** radio: a DMR handheld or mobile, or for the other MMDVM modes a radio of that kind | [Radio setup, MMDVM hat](#mmdvm-hat), [The modes](#the-modes) (the "On an MMDVM hat" notes), [Mode announcements](#mode-announcements) |
 
-Everything else (Imager, installing, first-run setup, favorites, schedules, backup, updates) is the same for both. The hat can also be set to YSF, NXDN or P25, for a radio of that kind. D-Star is not available on a hat yet.
+Everything else (Imager, installing, first-run setup, favorites, schedules, backup, updates) is the same for both. The hat can also be set to YSF, NXDN or P25, for a radio of that kind, and to D-Star, which is experimental.
 
 > **32-bit boards.** The original Pi Zero W, the Pi 1 and the Pi 2 use the 32-bit operating system. **nodespot** works there as a hotspot and network node: the digital networks work, but the software vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Radio, Interface**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
 
@@ -716,8 +716,8 @@ The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly
 
 ![Settings, Radio, MMDVM hat settings](images/manual/mmdvm-hat.png)
 
-- **MMDVM mode** (called **Hat mode** before 1.9.7): the kind of radio you use: **DMR**, **YSF**, **NXDN** or **P25**. The hat runs one of them at a time and both receives and transmits in it. Below it are the settings of that mode: the **NXDN RAN** (NXDN), the **P25 NAC (hex)** (P25, as your radio shows it, usually 293) and the mode's own receive offset (see "Receive offset" below). See [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios).
-- **Experimental modes** is greyed out: no MMDVM mode needs it now. It is there for D-Star, which is not available on a hat yet.
+- **MMDVM mode** (called **Hat mode** before 1.9.7): the kind of radio you use: **DMR**, **YSF**, **NXDN** or **P25**. The hat runs one of them at a time and both receives and transmits in it. Below it are the settings of that mode: the **NXDN RAN** (NXDN), the **P25 NAC (hex)** (P25, as your radio shows it, usually 293) and the mode's own receive offset (see "Receive offset" below). See [YSF, NXDN and P25 radios](#ysf-nxdn-and-p25-radios). **D-Star** is in the list too once **Experimental modes** is on.
+- **Experimental modes** adds D-Star to **MMDVM mode**, for a D-Star radio. It is off by default. See [D-Star radios](#d-star-radios).
 - **Timeslots** (on **Settings, Radio, Interface**, with the hat in DMR mode): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other MMDVM modes don't show it.
 - **Transmit:** the hat sends network calls to your radio, in every MMDVM mode, once the station callsign and DMR ID and the receive and transmit frequencies are set. **RF power** 0 makes the hat listen only; empty is 100. After a backup is restored the hat only listens until you check the frequencies and press **Save** on **Settings, Radio, Channel**; the modem card says so. The modem card also says why a hat is not transmitting. Test into a dummy load at low power first, and only transmit where your license allows.
 - **Source ID on the air for non-DMR callers** (hat in DMR mode only): the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**. Some radios show 0 or a blank, so test it on your radio. Saved with **Save** on that page; the setting itself is `station.fallbackId`.
@@ -759,7 +759,7 @@ In Split:
 - **Color code:** 0 to 15, default 1. The radio's channel must use the same color code as the hat, or the hat ignores the radio.
 - **Timeslot:** on a simplex hat, calls go out on **TS2** unless the mode's **Timeslot** setting says TS1. This is the convention for hotspots, so set your radio's hotspot channel to slot 2. On a duplex hat a mode on one slot (its **Timeslot** setting, a DMR network set to **TS1 only** or **TS2 only** with **Timeslots**, or Beacon, whose server takes TS2 only) hears your radio on either slot, and answers on the slot you last used, so the radio channel can be on TS1 or TS2. One call is heard at a time: a second radio call on the other slot is ignored. The Timeslot setting is in each mode's settings under **Advanced**.
 - **RF power (%):** default 100. For the first test, set a low value such as 5.
-- **Receive offset (Hz):** trims the frequency error between the hat and your radio. A radio can be off by another amount in each mode, so each MMDVM mode has its own, next to **MMDVM mode**: **DMR receive offset (Hz)**, **YSF receive offset (Hz)** and so on. Empty is 0. The receive tuner finds it (see [Calibration](#calibration) below). It does not change the transmit frequency: the hat transmits exactly on the **Transmit frequency**.
+- **Receive offset (Hz):** trims the frequency error between the hat and your radio. A radio can be off by another amount in each mode, so each MMDVM mode has its own, next to **MMDVM mode**: **DMR receive offset (Hz)**, **YSF receive offset (Hz)** and so on. Empty is 0. The receive tuner finds it (see [Calibration](#calibration) below), except in D-Star mode, where you set it by hand. It does not change the transmit frequency: the hat transmits exactly on the **Transmit frequency**.
 
 > **Updating from 1.7.** The **Receive offset** you had is now the receive offset of every MMDVM mode. If a YSF, NXDN or P25 radio is not heard well, run the receive tuner in that mode. The **Transmit offset** is gone: if you had set one, the hat's transmit frequency moves by that amount.
 
@@ -1295,20 +1295,21 @@ The list holds the DExtra, DCS and DPlus (REF) reflectors. Those that are in the
 | Your node has | Received D-Star calls |
 | --- | --- |
 | an analog radio | go out on the radio like the calls of any other mode, and **Listen** plays what goes on the air |
-| an MMDVM hat | are heard with **Listen** in the browser only, never on the hat |
+| an MMDVM hat in D-Star mode | go out to your D-Star radio (see [D-Star radios](#d-star-radios)), and are heard with **Listen** too |
+| an MMDVM hat in any other mode | are heard with **Listen** in the browser only, never on the hat |
 | no radio | are heard with **Listen** in the browser |
 
-**nodespot** decodes the calls itself, or with an AMBE chip if you chose a stick or an AMBE server (see [Vocoders](#vocoders)). While the chip cannot be reached, **nodespot** decodes them itself. Quiet and loud callers are brought to about the same level. Only the calls of the module you linked to are played. During a call the tile says **TX** when it goes out on an analog radio, and **Call** when it is heard in the browser only. A letter or suffix after a callsign (`N0CALL C`, `N0CALL/H`) is left out.
+**nodespot** decodes the calls itself, or with an AMBE chip if you chose a stick or an AMBE server (see [Vocoders](#vocoders)). While the chip cannot be reached, **nodespot** decodes them itself. Quiet and loud callers are brought to about the same level. Only the calls of the module you linked to are played. During a call the tile says **TX** when it goes out on an analog radio or to a D-Star radio, and **Call** when it is heard in the browser only. A letter or suffix after a callsign (`N0CALL C`, `N0CALL/H`) is left out.
 
 ![A D-Star call on an analog radio: the tile says TX](images/manual/dstar-tile.png)
 
-On an MMDVM hat a yellow line on the tile, and in the D-Star settings, says so: "D-Star plays in the browser only. The hat in DMR mode does not transmit it."
+On an MMDVM hat in another mode than D-Star a yellow line on the tile, and in the D-Star settings, says so: "D-Star plays in the browser only. The hat in DMR mode does not transmit it."
 
 ![A D-Star call on an MMDVM hat: the tile says that the hat does not transmit it](images/manual/dstar-hat.png)
 
-**Talking.** Only [push-to-talk from the browser](#push-to-talk-from-the-browser) can talk on D-Star. It needs no AMBE chip. It is refused while the link is not up. A call goes only to the reflector module you keyed up on: if you retune, unlink or lose the link during the call, it ends.
+**Talking.** You can talk with [push-to-talk from the browser](#push-to-talk-from-the-browser), which needs no AMBE chip, or with a D-Star radio on a hat in D-Star mode. Push-to-talk is refused while the link is not up. A call goes only to the reflector module you keyed up on: if you retune, unlink or lose the link during the call, it ends.
 
-**What an analog radio or a hat sends never goes to a D-Star reflector**. A D-Star radio cannot be used yet, because D-Star is not available on a hat yet.
+**What an analog radio, or a radio on a hat in another mode than D-Star, sends never goes to a D-Star reflector.**
 
 **REF reflectors.** The node logs in to the reflector by itself; you need no separate login program. The reflector's answer decides what you can do:
 
@@ -1321,6 +1322,45 @@ Most REF reflectors want your callsign registered for D-Star. If the login is re
 ![D-Star linked to a REF reflector](images/manual/mode-dstar.png)
 
 D-Star has no mode code, so you cannot switch to it by DTMF or from a DMR radio, and the node does not say which reflector it linked to.
+
+#### D-Star radios
+
+A D-Star radio can talk through an MMDVM hat. This is **experimental**: it has been tried on the air with one radio, which heard and talked, linked reflectors and showed the callers' names.
+
+1. Open **Settings, Radio, Channel**, turn on **Experimental modes**, set **MMDVM mode** to **D-Star** and press **Save**. Start with a low **RF power**.
+2. Add the **D-Star** mode and link a reflector, as described above.
+3. Program a channel in your radio with the hat's frequency and these callsigns (N0CALL stands for yours):
+
+| Field in the radio | Set it to |
+| --- | --- |
+| RPT1 | your station callsign, with a module letter as the 8th character: `N0CALL B` |
+| RPT2 | your station callsign with `G` as the 8th character: `N0CALL G` |
+| UR (Your call) | `CQCQCQ` |
+| MY | your callsign |
+
+![MMDVM mode set to D-Star](images/manual/mmdvm-dstar.png)
+
+The letter must be the eighth character: fill up a shorter callsign with spaces. The node takes calls whose RPT1 has your station's callsign, with any module letter; it ignores the others. Try **Parrot** first: it plays your own call back.
+
+A D-Star radio reaches the D-Star mode and Parrot only, not the other modes. If the node shows nothing when you key up, check RPT1 first, then **D-Star receive offset (Hz)**: the receive tuner does not work in D-Star mode.
+
+**Linking from the radio.** Put a command in UR and key up for a moment. The node does it when you unkey. Then set UR back to `CQCQCQ` to talk.
+
+| UR | What it does |
+| --- | --- |
+| `REF001CL` | links to module C of REF001. The same for `XRF`, `XLX` and `DCS` reflectors: the reflector, the module letter, then `L` |
+| `U` as the 8th character, after seven spaces | unlinks |
+
+- Only a radio with your station's callsign in MY, or with the callsign of a DMR ID in **Also allowed to switch**, may do this.
+- There is no answer on the air; the Dashboard shows the link.
+- From Parrot, a link command goes back to the D-Star mode.
+- Other commands (echo, info, a callsign) do nothing.
+
+**Caller names on the radio.** The radio shows who is calling as the call's message: the first name with the state or province (US and Canada) or the country, such as "Sam, Ohio" or "Sam, Germany". A text that does not fit in 20 characters is shortened. The names come from the radioid.net list, then from hamdb.org. Someone heard for the first time may be shown a few seconds into the call, or from the next call on.
+
+![D-Star settings on an MMDVM hat](images/manual/mode-dstar-hat-settings.png)
+
+**Show caller names on the radio** in the D-Star settings turns this off and on; it is on by default. While it is on, the name takes the place of a message the caller sends. With it off, or for a caller who is in neither list, you see the caller's own message. A caller's position is passed on as it is.
 
 ## Mode announcements
 
