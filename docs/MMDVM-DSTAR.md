@@ -52,10 +52,11 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
   sync pattern every 21 frames).
 - **In software** (`internal/dv/ambe2400`): **nodespot**'s own D-Star codec,
   nothing to install. It was fitted to what an AMBE-3000 does, and is used
-  unless the encoder in use is a chip that codes D-Star (the software vocoder
-  of the AMBE server codes DMR only). Each call has its own encoder and
-  decoder. What was checked of its sound is in [DV.md](DV.md), "Voice
-  codecs".
+  unless the encoder in use is a chip that codes D-Star. The software vocoder
+  of the AMBE server has the same codec (from 1.9.8) for other programs; the
+  node does not use it there, so its D-Star voice needs no server and both
+  timeslots can code at once. Each call has its own encoder and decoder. What
+  was checked of its sound is in [DV.md](DV.md), "Voice codecs".
 - **With an AMBE-3000 chip** (a USB stick, here or in another machine's AMBE
   server) the chip codes D-Star. The software takes over while the chip is
   down or refuses the D-Star rate, on receive also while the link to it is

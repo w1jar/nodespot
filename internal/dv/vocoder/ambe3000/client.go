@@ -177,7 +177,9 @@ type Client struct {
 }
 
 // SoftwareChip is the product ID that the software encoder of nodespot's AMBE
-// server gives. It codes DMR's rate only.
+// server gives. It codes D-Star too (since 1.9.8), for other programs, but no
+// D-Star frame goes to it from here: the node has the same codec built in,
+// which needs no network, and which both timeslots can use at once.
 const SoftwareChip = "AMBE3000 software"
 
 // New returns a client for the chip cfg names. Nothing is opened yet.
@@ -201,9 +203,9 @@ func (c *Client) Config() Config {
 // It only looks: it opens nothing and sends nothing.
 func (c *Client) DStarRefused() error {
 	c.mu.Lock()
-	s, info := c.cur, c.info
+	s := c.cur
 	c.mu.Unlock()
-	if s != nil && (s.refuses(rateIsDStar) || info.ProdID == SoftwareChip) {
+	if s != nil && s.refuses(rateIsDStar) {
 		return unsupported(rateIsDStar)
 	}
 	return nil
@@ -787,6 +789,9 @@ func (c *Client) openBackground(cfg Config, gen int, at *net.UDPAddr) {
 		c.lastErr = err
 		c.addr = nil // after a failure the name is looked up again
 		if err == nil {
+			if info.ProdID == SoftwareChip {
+				s.refused(rateIsDStar) // as if it had: see SoftwareChip
+			}
 			c.cur, c.info = s, info
 			if u, ok := s.l.(*udpLink); ok {
 				c.addr = u.to
@@ -1013,7 +1018,8 @@ type session struct {
 	once      sync.Once
 }
 
-// refuses reports whether the chip refused rate r on this link.
+// refuses reports whether the chip refused rate r on this link, or is not to
+// be asked for it (SoftwareChip).
 func (s *session) refuses(r rate) bool { return s.nope.Load()&(1<<uint(r)) != 0 }
 
 // refused notes that the chip refused rate r on this link; it reports

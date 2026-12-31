@@ -1,7 +1,8 @@
 // Package softchip is an AMBE-3000 chip in software: a byte stream that takes
 // the chip's packets and answers them, with the coding of voice left to a
-// Vocoder. Clients see no difference to a stick, but for the rates: it works
-// only at the two that DMR and its relatives use.
+// Vocoder, and D-Star's to package ambe2400. Clients see no difference to a
+// stick, but for the rates: it works only at the two that DMR and its
+// relatives use, and at D-Star's.
 package softchip
 
 import (
@@ -12,6 +13,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/ambeserver/ambe2"
 	"github.com/w1jar/nodespot/internal/ambeserver/dv3k"
+	"github.com/w1jar/nodespot/internal/dv/ambe2400"
 )
 
 // Samples is the length of a voice frame: 20 ms.
@@ -20,7 +22,7 @@ const Samples = 160
 // PCM is a frame of voice samples.
 type PCM [Samples]int16
 
-// Vocoder codes voice.
+// Vocoder codes the voice of DMR and its relatives.
 type Vocoder interface {
 	Encode(*PCM) (ambe2.Frame, error)
 	Decode(ambe2.Frame) (*PCM, error)
@@ -43,6 +45,7 @@ type format int
 const (
 	fec   format = iota // 72 bits, with error correction
 	noFEC               // 49 bits
+	dstar               // D-Star's 72 bits, with its error correction
 )
 
 func (f format) bits() int {
@@ -51,6 +54,9 @@ func (f format) bits() int {
 	}
 	return 72
 }
+
+// dstarGain brings D-Star's decoder to the level that a chip plays at.
+var dstarGain = math.Pow(10, ambe2400.HeadroomDb/20)
 
 // Chip implements io.ReadWriteCloser.
 type Chip struct {
@@ -68,6 +74,8 @@ type Chip struct {
 	muted           bool // the rate asked for was refused
 	parity          bool
 	inGain, outGain float64
+	enc             *ambe2400.Encoder // these two for dstar only
+	dec             *ambe2400.Decoder
 }
 
 // New is a chip that has just been powered on.
@@ -85,7 +93,33 @@ func New(v Vocoder) *Chip {
 }
 
 func (c *Chip) reset() {
-	c.format, c.muted, c.parity, c.inGain, c.outGain = fec, false, true, 1, 1
+	c.setFormat(fec)
+	c.parity, c.inGain, c.outGain = true, 1, 1
+}
+
+// setFormat makes the chip work at another rate. D-Star's voice starts afresh
+// then, but not when a client only says the same rate again.
+func (c *Chip) setFormat(f format) {
+	c.muted = false
+	if c.format == f {
+		return
+	}
+	c.format = f
+	c.forget(true, true)
+}
+
+// forget makes D-Star's coder, decoder or both start afresh.
+func (c *Chip) forget(coder, decoder bool) {
+	if c.format != dstar {
+		c.enc, c.dec = nil, nil
+		return
+	}
+	if coder {
+		c.enc = ambe2400.NewEncoder()
+	}
+	if decoder {
+		c.dec = ambe2400.NewDecoder()
+	}
 }
 
 // Write takes packets. Like the chip, it loses them when they come faster
@@ -153,6 +187,10 @@ func (c *Chip) answer(p []byte) (typ byte, body []byte, err error) {
 			}
 		}
 		c.amplify(pcm, c.inGain)
+		if c.format == dstar {
+			f := c.enc.Encode((*[Samples]int16)(pcm))
+			return dv3k.Channel, append([]byte{dv3k.FieldChannelData, byte(dstar.bits())}, f[:]...), nil
+		}
 		frame, err := c.vocoder.Encode(pcm)
 		if err != nil {
 			return 0, nil, err
@@ -162,16 +200,26 @@ func (c *Chip) answer(p []byte) (typ byte, body []byte, err error) {
 		if c.muted {
 			return 0, nil, nil
 		}
-		frame, n := ambe2.Silence, Samples
+		var data []byte
+		n := Samples
 		for _, f := range fields {
 			switch f.ID {
 			case dv3k.FieldChannelData, dv3k.FieldSoftBits:
-				frame = c.frame(f)
+				data = c.hardBits(f)
 			case dv3k.FieldSamples:
 				n = int(f.Data[0])
 			}
 		}
-		pcm, err := c.vocoder.Decode(frame)
+		if c.format == dstar {
+			frame := ambe2400.Silence
+			if data != nil {
+				frame = [ambe2400.FrameBytes]byte(data)
+			}
+			pcm := PCM(c.dec.Decode(&frame))
+			c.amplify(&pcm, dstarGain*c.outGain)
+			return dv3k.Speech, speechData(&pcm, n), nil
+		}
+		pcm, err := c.vocoder.Decode(c.frame(data))
 		if err != nil {
 			return 0, nil, err
 		}
@@ -196,21 +244,26 @@ func (c *Chip) control(f dv3k.Field) []byte {
 	case dv3k.FieldRateT:
 		switch f.Data[0] {
 		case dv3k.RateTFEC:
-			c.format, c.muted = fec, false
+			c.setFormat(fec)
 		case dv3k.RateTNoFEC:
-			c.format, c.muted = noFEC, false
+			c.setFormat(noFEC)
 		default:
 			c.muted, status = true, dv3k.Refused
 		}
 	case dv3k.FieldRateP:
 		switch dv3k.RateP(f.Data) {
 		case dv3k.RateFEC:
-			c.format, c.muted = fec, false
+			c.setFormat(fec)
 		case dv3k.RateNoFEC:
-			c.format, c.muted = noFEC, false
+			c.setFormat(noFEC)
+		case dv3k.RateDStar:
+			c.setFormat(dstar)
 		default:
 			c.muted, status = true, dv3k.Refused
 		}
+	case dv3k.FieldInit:
+		// The other vocoder has no such command: it goes on as it was.
+		c.forget(f.Data[0]&1 != 0, f.Data[0]&2 != 0)
 	case dv3k.FieldParityMode:
 		c.parity = f.Data[0] != 0
 	case dv3k.FieldGain:
@@ -230,7 +283,7 @@ func (c *Chip) control(f dv3k.Field) []byte {
 				status = dv3k.Refused
 			}
 		}
-	case dv3k.FieldChannel0, dv3k.FieldInit, dv3k.FieldECMode, dv3k.FieldDCMode, dv3k.FieldLowPower,
+	case dv3k.FieldChannel0, dv3k.FieldECMode, dv3k.FieldDCMode, dv3k.FieldLowPower,
 		dv3k.FieldDiscard, dv3k.FieldDelayNUS, dv3k.FieldDelayNNS:
 		// Nothing here depends on them, or they only fine-tune the chip.
 	default:
@@ -239,7 +292,7 @@ func (c *Chip) control(f dv3k.Field) []byte {
 	return []byte{f.ID, status}
 }
 
-// channelData is the field with a coded frame.
+// channelData is the field with a coded frame, not D-Star's.
 func (c *Chip) channelData(f ambe2.Frame) []byte {
 	out := []byte{dv3k.FieldChannelData, byte(c.format.bits())}
 	if c.format == noFEC {
@@ -250,11 +303,12 @@ func (c *Chip) channelData(f ambe2.Frame) []byte {
 	return append(out, b[:]...)
 }
 
-// frame is the coded frame in a field; silence if it cannot be read.
-func (c *Chip) frame(f dv3k.Field) ambe2.Frame {
+// hardBits is the coded frame in a field as the rate has it, 7 or 9 bytes; nil
+// if it is another rate's.
+func (c *Chip) hardBits(f dv3k.Field) []byte {
 	n := int(f.Data[0])
 	if n != c.format.bits() {
-		return ambe2.Silence
+		return nil
 	}
 	b := f.Data[1:]
 	if f.ID == dv3k.FieldSoftBits {
@@ -265,6 +319,14 @@ func (c *Chip) frame(f dv3k.Field) ambe2.Frame {
 			hard[i/8] |= b[i/2] >> (7 - 4*(i%2)) & 1 << (7 - i%8)
 		}
 		b = hard
+	}
+	return b[:(n+7)/8]
+}
+
+// frame reads what hardBits gives, not D-Star's; silence if it cannot be read.
+func (c *Chip) frame(b []byte) ambe2.Frame {
+	if b == nil {
+		return ambe2.Silence
 	}
 	if c.format == noFEC {
 		return ambe2.Unshuffle([7]byte(b))

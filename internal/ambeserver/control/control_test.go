@@ -1,6 +1,7 @@
 package control
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -14,8 +15,10 @@ import (
 	"github.com/w1jar/nodespot/internal/ambeserver/ambe2"
 	"github.com/w1jar/nodespot/internal/ambeserver/app"
 	"github.com/w1jar/nodespot/internal/ambeserver/config"
+	"github.com/w1jar/nodespot/internal/ambeserver/dv3k"
 	"github.com/w1jar/nodespot/internal/ambeserver/server"
 	"github.com/w1jar/nodespot/internal/ambeserver/softchip"
+	"github.com/w1jar/nodespot/internal/dv/ambe2400"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
 )
@@ -131,12 +134,53 @@ func TestNodeAndOtherComputers(t *testing.T) {
 	}
 }
 
-// The software encoder has no D-Star: the client must learn that it is
-// refused, so that the node uses its own D-Star codec.
-func TestNoDStar(t *testing.T) {
+// Any program gets D-Star from the software encoder.
+func TestDStar(t *testing.T) {
 	s := config.Default()
 	s.Encoders[0].Port, s.Encoders[1].Port = freePort(t), freePort(t)
-	ready(t, start(t, s, false))
+	page := start(t, s, false)
+	ready(t, page)
+	conn, err := net.Dial("udp", net.JoinHostPort("127.0.0.1", fmt.Sprint(s.Encoders[0].Port)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ask := func(p, start []byte) {
+		t.Helper()
+		if _, err := conn.Write(p); err != nil {
+			t.Fatal(err)
+		}
+		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		buf := make([]byte, 1024)
+		n, err := conn.Read(buf)
+		if err != nil || !bytes.HasPrefix(buf[:n], start) {
+			t.Fatalf("% x answered % x (%v), want % x", p, buf[:n], err, start)
+		}
+	}
+	ask(dv3k.New(dv3k.Control, append([]byte{dv3k.FieldRateP}, dv3k.RateDStar[:]...)...), dv3k.New(dv3k.Control, dv3k.FieldRateP, 0))
+	voice := dv3k.New(dv3k.Channel, append([]byte{dv3k.FieldChannelData, 72}, ambe2400.Silence[:]...)...)
+	speech := dv3k.New(dv3k.Speech, append([]byte{dv3k.FieldSpeechData, 160}, make([]byte, 320)...)...)
+	ask(voice, speech[:6])
+	for range 3 { // silence takes that long to be sent as such
+		ask(speech, voice[:6])
+	}
+	ask(speech, voice)
+	st, err := page.Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := st.Encoders[0]; e.Refused || !strings.Contains(e.Rate, "D-Star") || e.Encoded != 4 || e.Decoded != 1 {
+		t.Errorf("%+v", e)
+	}
+}
+
+// The node does not use it: it has the same codec built in, so its client
+// must take D-Star for refused, and ask the server for none.
+func TestNodeKeepsItsDStar(t *testing.T) {
+	s := config.Default()
+	s.Encoders[0].Port, s.Encoders[1].Port = freePort(t), freePort(t)
+	page := start(t, s, false)
+	ready(t, page)
 	c := ambe3000.New(ambe3000.Config{Server: net.JoinHostPort("127.0.0.1", fmt.Sprint(s.Encoders[0].Port))})
 	defer c.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -144,14 +188,24 @@ func TestNoDStar(t *testing.T) {
 	if err := c.WaitReady(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if c.DStarRefused() == nil {
+		t.Error("the node would use it")
+	}
 	if _, err := c.DecodeDStar(ctx, [vocoder.DStarBytes]byte{}); !errors.Is(err, vocoder.ErrUnsupported) {
 		t.Errorf("decode: %v", err)
 	}
-	if c.DStarRefused() == nil {
-		t.Error("the refusal is not remembered")
+	if _, err := c.EncodeDStar(ctx, &[vocoder.PCMSamples]int16{}); !errors.Is(err, vocoder.ErrUnsupported) {
+		t.Errorf("encode: %v", err)
 	}
 	if _, err := c.Decode(ctx, vocoder.SilenceAMBE); err != nil {
 		t.Errorf("DMR after it: %v", err)
+	}
+	st, err := page.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := st.Encoders[0]; strings.Contains(e.Rate, "D-Star") || e.Encoded != 0 || e.Decoded != 1 {
+		t.Errorf("%+v", e)
 	}
 }
 

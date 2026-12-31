@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.8] - 2026-12-31
+
+### Added
+- AMBE server: **Software** does D-Star too, for other programs that use the server
+
 ## [1.9.7] - 2026-12-30
 
 ### Added
