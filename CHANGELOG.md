@@ -3,6 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.9] - 2026-12-31
+
+### Changed
+- The installer asks no questions: it sets up a normal node. `NODESPOT_HAT=1` and `NODESPOT_AMBE_ONLY=1` still do the rest
+
+### Fixed
+- Signing in on the `http://` address works again after you have signed in on the `https://` address
+
 ## [1.9.8] - 2026-12-31
 
 ### Added
@@ -123,6 +131,12 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
 - Listen in the browser: fewer clicks, and the end of a call is no longer cut off
+
+## [1.8.17] - 2026-12-31
+
+### Fixed
+
+- Signing in on the `http://` address works again after you have signed in on the `https://` address
 
 ## [1.8.16] - 2026-12-30
 

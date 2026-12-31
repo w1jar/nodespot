@@ -44,20 +44,15 @@
 # the installer prints a warning and still finishes successfully; install it later
 # from the Modes page. Not combined with NODESPOT_TAKEOVER=undo.
 # Only an AMBE server: a computer without a radio can offer its AMBE encoders (USB
-# sticks, or software) to the nodespot nodes on the network. The first install asks
-# whether this is one; the node is then turned off. Settings in the web UI turns it
-# on again. NODESPOT_AMBE_ONLY=1 (or yes, true) does it without asking, also on a
-# later run; NODESPOT_AMBE_ONLY=0 (or no, false) does not ask. Without a terminal to
-# ask on it becomes a node.
+# sticks, or software) to the nodespot nodes on the network. NODESPOT_AMBE_ONLY=1 (or
+# yes, true) makes it only that, also on a later run; the node is then turned off.
+# Settings in the web UI turns it on again. By default it becomes a node.
 #   curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_AMBE_ONLY=1 sh
-# A hat on the pins of a Raspberry Pi (an MMDVM hat, a SHARI PiHat): the first
-# install on a Pi asks whether there is one (not when the serial port is set up for
-# a hat already) and then prepares the Pi for it, like
-# "Prepare the Pi" in the web UI: the serial login and Bluetooth off, the serial
-# port and the I2C bus (small displays) on. It needs a restart, which the installer
-# leaves to you. NODESPOT_HAT=1 (or yes, true) does it without asking, also on a
-# later run; NODESPOT_HAT=0 (or no, false) does not ask. Without a terminal to ask on
-# nothing is changed.
+# A hat on the pins of a Raspberry Pi (an MMDVM hat, a SHARI PiHat): NODESPOT_HAT=1
+# (or yes, true) prepares the Pi for it, also on a later run, like "Prepare the Pi"
+# in the web UI: the serial login and Bluetooth off, the serial port and the I2C bus
+# (small displays) on. It needs a restart, which the installer leaves to you. By
+# default nothing is changed.
 #   curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_HAT=1 sh
 # Architectures: arm64 and amd64 (64-bit), and armhf (32-bit, ARMv6 hard-float: the
 # Raspberry Pi Zero W and other 32-bit boards, including a 32-bit userland on a
@@ -76,6 +71,7 @@
 # itself, which would cut an install in half. Wait 20-30 minutes after the
 # first boot and run it again. NODESPOT_SKIP_PREFLIGHT=1 skips this check. A
 # pending reboot (/var/run/reboot-required) only produces a warning.
+# The installer asks nothing: every choice is one of the settings above.
 set -eu
 
 # Base URL of the apt repository (GitHub Pages of the public repo).
@@ -160,9 +156,8 @@ esac
 # --- a hat on the Pi's pins (NODESPOT_HAT) ----------------------------------------
 HAT_VAL="${NODESPOT_HAT:-}"
 case "$HAT_VAL" in
-'') HAT_WANT=ask ;;
 1 | [Yy][Ee][Ss] | [Tt][Rr][Uu][Ee]) HAT_WANT=1 ;;
-0 | [Nn][Oo] | [Ff][Aa][Ll][Ss][Ee]) HAT_WANT=0 ;;
+"" | 0 | [Nn][Oo] | [Ff][Aa][Ll][Ss][Ee]) HAT_WANT=0 ;;
 *) die "NODESPOT_HAT must be 1, yes or true, or 0, no or false (got '$HAT_VAL')" ;;
 esac
 [ "$TAKEOVER_UNDO" -eq 0 ] || [ "$HAT_WANT" != 1 ] || die "NODESPOT_TAKEOVER=undo cannot be combined with NODESPOT_HAT"
@@ -170,19 +165,12 @@ esac
 # --- only an AMBE server (NODESPOT_AMBE_ONLY) -------------------------------------
 AMBE_VAL="${NODESPOT_AMBE_ONLY:-}"
 case "$AMBE_VAL" in
-'') AMBE_WANT=ask ;;
 1 | [Yy][Ee][Ss] | [Tt][Rr][Uu][Ee]) AMBE_WANT=1 ;;
-0 | [Nn][Oo] | [Ff][Aa][Ll][Ss][Ee]) AMBE_WANT=0 ;;
+"" | 0 | [Nn][Oo] | [Ff][Aa][Ll][Ss][Ee]) AMBE_WANT=0 ;;
 *) die "NODESPOT_AMBE_ONLY must be 1, yes or true, or 0, no or false (got '$AMBE_VAL')" ;;
 esac
 [ "$TAKEOVER_UNDO" -eq 0 ] || [ "$AMBE_WANT" != 1 ] || die "NODESPOT_TAKEOVER=undo cannot be combined with NODESPOT_AMBE_ONLY"
 [ "$HAT_WANT" != 1 ] || [ "$AMBE_WANT" != 1 ] || die "NODESPOT_HAT is for a node; it cannot be combined with NODESPOT_AMBE_ONLY"
-[ "$HAT_WANT" != 1 ] || AMBE_WANT=0
-# Only the first install asks: later runs are upgrades.
-if dpkg-query -W -f '${Status}' nodespot 2>/dev/null | grep -q ' installed$'; then
-	[ "$HAT_WANT" != ask ] || HAT_WANT=0
-	[ "$AMBE_WANT" != ask ] || AMBE_WANT=0
-fi
 
 # --- architecture: 64-bit only (before anything is changed) -----------------
 [ "$TAKEOVER_UNDO" -eq 1 ] || check_arch
@@ -764,26 +752,14 @@ install_vocoder() {
 }
 
 # ---8<--- ambe-only (exercised by the Go tests in internal/pkgscripts)
-# ambe_only: make this computer only an AMBE server, after asking unless
-# NODESPOT_AMBE_ONLY says it.
+# ambe_only: NODESPOT_AMBE_ONLY=1. Make this computer only an AMBE server.
 AMBE_RESULT=
 ambe_only() {
-	[ "$AMBE_WANT" != 0 ] || return 0
+	[ "$AMBE_WANT" = 1 ] || return 0
 	helper="${NODESPOT_HELPER:-/usr/libexec/nodespot/nodespot-helper}"
-	[ -x "$helper" ] || return 0
-	if [ "$AMBE_WANT" = ask ]; then
-		tty="${NODESPOT_TTY:-/dev/tty}"
-		# in a subshell: a failed redirection of ":" ends the shell itself
-		(: <"$tty") 2>/dev/null || return 0
-		printf '\nWhat is this computer for?\n  1) a node: a radio or hotspot (or only the web UI and the networks)\n  2) only an AMBE server: vocoders for the nodes on your network, no radio\n[1] '
-		answer=
-		IFS= read -r answer <"$tty" || true
-		[ "$answer" = 2 ] || return 0
-	fi
 	say "making this computer an AMBE server"
 	if "$helper" ambe-only on; then
 		AMBE_RESULT="this computer is only that. Its vocoders are in the web UI."
-		HAT_WANT=0
 	else
 		AMBE_RESULT="not set up (warning: see the message above). Try again in the web UI."
 	fi
@@ -791,43 +767,29 @@ ambe_only() {
 # --->8--- ambe-only
 
 # ---8<--- prepare-hat (exercised by the Go tests in internal/pkgscripts)
-# prepare_hat: prepare the Pi for a hat on its pins, after asking unless
-# NODESPOT_HAT says it. The helper does the work and knows the boards. It never
-# restarts the Pi.
+# prepare_hat: NODESPOT_HAT=1. Prepare the Pi for a hat on its pins. The helper
+# does the work and knows the boards. It never restarts the Pi.
 HAT_RESULT=
 prepare_hat() {
-	[ "$HAT_WANT" != 0 ] || return 0
+	[ "$HAT_WANT" = 1 ] || return 0
 	helper="${NODESPOT_HELPER:-/usr/libexec/nodespot/nodespot-helper}"
-	[ -x "$helper" ] || return 0
 	rc=0
 	"$helper" prepare-pi --check >/dev/null 2>&1 || rc=$?
 	case "$rc" in
 	3) ;;
+	0) # set up already, or not a Pi
+		HAT_RESULT="nothing to prepare."
+		return 0
+		;;
 	4)
 		HAT_RESULT="the Pi is prepared already. Restart it to finish:  sudo reboot"
 		return 0
 		;;
-	*) # 0: set up already (or not a Pi), so there is nothing to ask or change
-		[ "$HAT_WANT" != 1 ] || [ "$rc" -ne 0 ] || HAT_RESULT="nothing to prepare."
-		[ "$HAT_WANT" != 1 ] || [ "$rc" -eq 0 ] || HAT_RESULT="not prepared (warning: cannot check the serial port). Use Prepare the Pi in the web UI."
+	*)
+		HAT_RESULT="not prepared (warning: cannot check the serial port). Use Prepare the Pi in the web UI."
 		return 0
 		;;
 	esac
-	if [ "$HAT_WANT" = ask ]; then
-		tty="${NODESPOT_TTY:-/dev/tty}"
-		# in a subshell: a failed redirection of ":" ends the shell itself
-		(: <"$tty") 2>/dev/null || return 0
-		printf '\nIs there a radio hat on the pins of this Pi (an MMDVM hat or a SHARI PiHat)?\nnodespot then turns off Bluetooth and the login on the serial port, and the Pi\nneeds a restart. Not needed for USB radios. [y/N] '
-		answer=
-		IFS= read -r answer <"$tty" || true
-		case "$answer" in
-		[Yy] | [Yy][Ee][Ss]) ;;
-		*)
-			HAT_RESULT="not prepared. If you add one later, use Prepare the Pi in the web UI."
-			return 0
-			;;
-		esac
-	fi
 	say "preparing the Pi for the hat"
 	rc=0
 	"$helper" prepare-pi || rc=$?
