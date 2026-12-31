@@ -102,10 +102,10 @@ type Ops struct {
 	AmbeOnlyFile string
 	AmbeSocket   string
 
-	// HTTPGet fetches the keyring (tests inject; default: fixed-URL client,
-	// redirects refused, 1 MiB cap). Now is the clock check's time source.
-	HTTPGet func(ctx context.Context, url string) ([]byte, error)
-	Now     func() time.Time
+	// VocoderKey is the vocoder repository's keyring (tests inject; default:
+	// legacy.Keyring). Now is the clock check's time source.
+	VocoderKey []byte
+	Now        func() time.Time
 
 	// Dev builds (dev.go); injectable for tests. DevGet fetches an HTTPS URL
 	// with a size cap (default: devHTTPGet).
