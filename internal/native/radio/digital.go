@@ -54,6 +54,14 @@ type DStarSink interface {
 	DStarCommand(from string, c dstar.Command)
 }
 
+// TextSender is a radio that can show a text beside a call it transmits: a
+// D-Star hat sends it as the call's message, unless the caller sends one.
+type TextSender interface {
+	// SetTXText sets the text of transmission call ("" for none). It
+	// reports whether that call is on the air and can carry one.
+	SetTXText(call uint64, text string) bool
+}
+
 // YSFSender is a radio that can transmit ready YSF frames (120 bytes each,
 // header and terminator included): the node's answers to Wires-X commands.
 type YSFSender interface {

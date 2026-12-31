@@ -35,7 +35,8 @@ type dstarHat struct {
 	cmdFrom string
 	cmdLast time.Time // when the call was last heard
 
-	txPos int // place of the next frame in its superframe
+	txPos  int // place of the next frame in its superframe
+	txText dstar.TextFiller
 }
 
 func newDStarHat(callsign string, log *slog.Logger) *dstarHat {
@@ -138,7 +139,7 @@ func (h *dstarHat) rxControl(cmd byte, data []byte, o hatOut) {
 }
 
 func (h *dstarHat) txStart(c network.CallHeader) [][]byte {
-	h.txPos = 0
+	h.txPos, h.txText = 0, dstar.TextFiller{}
 	rpt := dstar.Pad(h.call, dstar.CallsignLen-1) + string(h.module)
 	my := strings.TrimSpace(c.Src)
 	if my == "" || len(my) > dstar.CallsignLen {
@@ -155,9 +156,12 @@ func (h *dstarHat) txVoice(data []byte) [][]byte {
 	if dstar.IsSync(f) {
 		h.txPos = 0
 	}
+	h.txText.Frame(f, h.txPos)
 	dstar.SetSync(f, h.txPos)
 	h.txPos = (h.txPos + 1) % dstar.SuperFrame
 	return [][]byte{encode(CmdDStarData, f...)}
 }
+
+func (h *dstarHat) setText(s string) { h.txText.Set(s) }
 
 func (h *dstarHat) txEnd() [][]byte { return [][]byte{DStarEOT()} }

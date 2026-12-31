@@ -36,7 +36,10 @@ type airRF struct {
 	slotRF
 	codec network.Codec
 	dstar func(from string, c dstar.Command)
+	text  func(src string, set func(string) bool)
 }
+
+func (r *airRF) SetCallText(f func(string, func(string) bool)) { r.text = f }
 
 func (r *airRF) SetDStarCommand(f func(string, dstar.Command)) { r.dstar = f }
 

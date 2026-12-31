@@ -21,11 +21,12 @@ type dialSnap struct {
 	plan    mode.DialPlan
 	station uint32
 	dmr     bool
+	names   bool // D-Star: send the caller's name to the radio
 }
 
 // publishDial makes c's dial plan the one the RF path sees.
 func (e *Engine) publishDial(c *Config) {
-	e.dial.Store(&dialSnap{plan: c.DialPlan, station: c.Station.DMRID, dmr: e.dmrHat()})
+	e.dial.Store(&dialSnap{plan: c.DialPlan, station: c.Station.DMRID, dmr: e.dmrHat(), names: dstarNames(c)})
 }
 
 // DialPlan returns the saved dial plan.

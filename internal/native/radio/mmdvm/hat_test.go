@@ -1468,6 +1468,46 @@ func TestDStarTX(t *testing.T) {
 	}
 }
 
+// A text goes out in the slow data of the call it is for, and of no other.
+func TestDStarTXText(t *testing.T) {
+	h, _ := dstarStart(t, false)
+	send := func(call uint64, text string) (types int) {
+		t.Helper()
+		if err := h.d.StartTX(network.CallHeader{Call: call, Src: "W1AW"}); err != nil {
+			t.Fatal(err)
+		}
+		if h.d.SetTXText(call+1, "wrong") || !h.d.SetTXText(call, text) {
+			t.Fatal("SetTXText")
+		}
+		n := len(h.m.HatSent(mmdvm.CmdDStarData))
+		for i := range 42 {
+			f := dstar.NullFrame(i)
+			if err := h.d.WriteVoice(network.VoiceFrame{Call: call, Codec: network.CodecDStar, Data: f[:]}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := h.d.EndTX(2); err != nil {
+			t.Fatal(err)
+		}
+		h.waitModem(func(fake.State) bool { return len(h.m.HatSent(mmdvm.CmdDStarData)) == n+42 })
+		for i, f := range h.m.HatSent(mmdvm.CmdDStarData)[n:] {
+			if i%2 == 0 && i > 21 && f[9]^dstar.Scrambler[0] == 0x40|byte(types) {
+				types++
+			}
+		}
+		return types
+	}
+	if n := send(1, "Sam, Ohio"); n != 4 {
+		t.Errorf("%d of 4 parts sent", n)
+	}
+	if h.d.SetTXText(1, "Sam, Ohio") {
+		t.Error("text taken for a call that is over")
+	}
+	if n := send(5, ""); n != 0 {
+		t.Errorf("the next call carries %d parts", n)
+	}
+}
+
 func TestDStarTXInhibited(t *testing.T) {
 	h, _ := dstarStart(t, true)
 	if err := h.d.StartTX(network.CallHeader{Call: 1}); !errors.Is(err, mmdvm.ErrTXInhibited) {

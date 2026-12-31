@@ -94,6 +94,9 @@ type Options struct {
 	// IDs. Nil: unknown.
 	Callers  Lookup
 	CallerID func(call string) uint32
+	// CallerNames names a caller by callsign for the text a D-Star radio is
+	// sent (dstartext.go), from memory. Nil: no text.
+	CallerNames Lookup
 	// NXDNCallers and NXDNCallerID are the same for NXDN IDs.
 	NXDNCallers  Lookup
 	NXDNCallerID func(call string) uint32
@@ -357,6 +360,11 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		SetDStarCommand(func(string, dstar.Command))
 	}); ok && o.ModemConfig.HatMode == HatDStar {
 		t.SetDStarCommand(e.dstarCommand)
+	}
+	if t, ok := o.RF.(interface {
+		SetCallText(func(string, func(string) bool))
+	}); ok && o.ModemConfig.HatMode == HatDStar {
+		t.SetCallText(e.dstarCallText)
 	}
 	return e, nil
 }

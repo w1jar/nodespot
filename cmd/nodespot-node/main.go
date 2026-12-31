@@ -175,6 +175,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	// The radio path names DMR IDs only, so it keeps to the radioid.net list.
 	opts.Callers, opts.NXDNCallers = ridLook, nxdnLook
 	look := node.Lookups(ridLook, hamLook)
+	opts.CallerNames = look
 	// AllStar nodes are named from the web app's node list, looked up one
 	// node at a time in the background.
 	var nodes node.NodeLookup

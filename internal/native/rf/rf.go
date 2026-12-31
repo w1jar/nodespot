@@ -333,6 +333,8 @@ type Endpoint struct {
 	wiresX func(token uint64, r wiresx.Request)
 	// dstarCmd takes the link commands of a D-Star radio (see SetDStarCommand).
 	dstarCmd func(from string, c dstar.Command)
+	// callText is told of every D-Star call put on the air (see SetCallText).
+	callText func(src string, set func(text string) bool)
 	// tap sees a copy of the RF voice frames (see SetTap).
 	tap func(TapEvent)
 	// outDb is the outgoing level of the radio's own calls (see SetOutLevel).
@@ -356,6 +358,16 @@ type Endpoint struct {
 	// txAt is when the endpoint last started a transmission (a network call, an
 	// announcement or a notice); see Activity.
 	txAt time.Time
+}
+
+// SetCallText sets f to be told of each call of the D-Star network the radio
+// starts to transmit, with the caller's callsign. set gives the radio a text
+// to show with that call; it returns false when the call is over. f is called
+// with the endpoint's lock held: it must be quick and call set elsewhere.
+func (e *Endpoint) SetCallText(f func(src string, set func(text string) bool)) {
+	e.mu.Lock()
+	e.callText = f
+	e.mu.Unlock()
 }
 
 // SetDStarCommand sets f to receive the link and unlink commands of a D-Star
@@ -1185,6 +1197,10 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 		e.airSkip(s, s.netHdr, now)
 		s.aired = true // reported
 		return
+	}
+	if r, ok := e.r.(radio.TextSender); ok && e.callText != nil && s.m != nil && s.m.Name() == mode.DStar {
+		call := s.txCall
+		e.callText(s.netHdr.Src, func(text string) bool { return r.SetTXText(call, text) })
 	}
 	e.txAt = now
 	s.netQueued = true
