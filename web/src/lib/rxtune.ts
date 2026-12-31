@@ -6,7 +6,7 @@ import type { RXTune, RXTunePoint } from './types';
 /** What the tuner does, for the hat mode it would tune. */
 export function introText(mode: string | undefined): string {
   const m = hatModeOf(mode).label;
-  return `Finds the hat's ${m} receive offset automatically: key ${article(m)} ${m} handheld once and hold PTT until it says done, about 50 seconds. To tune another mode, save that hat mode first.`;
+  return `Finds the hat's ${m} receive offset automatically: key ${article(m)} ${m} handheld once and hold PTT until it says done, about 50 seconds. To tune another mode, save that MMDVM mode first.`;
 }
 
 /** "a DMR", "an NXDN". */

@@ -138,7 +138,7 @@ test('hat modes: every one can be chosen and saved', () => {
     assert.deepEqual(mmdvmConfig({ ...f, hatMode: h }), { hatMode: h }, h);
   }
   assert.deepEqual([undefined, {}, { hatMode: 'ysf' }, { hatMode: 'nxdn' }, { hatMode: 'p25' }, { hatMode: 'dstar' }].map(savedHatMode), ['dmr', 'dmr', 'ysf', 'nxdn', 'p25', 'dmr']);
-  assert.match(mmdvmError({ ...f, hatMode: 'dstar' }), /hat mode/); // off in this version
+  assert.match(mmdvmError({ ...f, hatMode: 'dstar' }), /MMDVM mode/); // off in this version
   // The Experimental modes checkbox is disabled for now: a saved setting is not sent again.
   assert.deepEqual(mmdvmConfig(mmdvmForm({ hatMode: 'p25', experimentalModes: true })), { hatMode: 'p25' });
 });

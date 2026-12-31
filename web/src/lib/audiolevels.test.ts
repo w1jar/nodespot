@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BRIDGE_GROUPS, PASS_GROUPS, groupsLabel, hatGroups, linkedNotice, parrotAvailable, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, fixedLevelText, totalText, totalWithVolume, overrideTarget, radioVolumeShown, speechLevelText, targetText, transmissionDetail, transmissionText, withOffsets, levelsNow, levelSnapshot, levelsAreDefault, resetLevels, restoreLevels, signedText, tunedAtText } from './audiolevels.ts';
+import { GAIN_MAX, agcOnFor, gainDbText, gainFor, gainKey, sheetRows, BRIDGE_GROUPS, PASS_GROUPS, groupsLabel, hatGroups, linkedNotice, parrotAvailable, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, fixedLevelText, totalText, totalWithVolume, overrideTarget, radioVolumeShown, speechLevelText, targetText, transmissionDetail, transmissionText, withOffsets, levelsNow, levelSnapshot, levelsAreDefault, resetLevels, restoreLevels, signedText, tunedAtText } from './audiolevels.ts';
 import type { AudioLevels } from './types.ts';
 
 const lv = (o: Partial<AudioLevels> = {}): AudioLevels => ({ path: 'vocoder', rxTargetDb: -25, txTargetDb: -25, rxOverride: false, txOverride: false, ...o });
@@ -193,4 +193,33 @@ test('the Radio volume shows on a DMR and a P25 hat only', () => {
   assert.equal(radioVolumeShown(true, true, 'p25'), true);
   assert.equal(radioVolumeShown(true, false, 'p25'), false);
   for (const m of ['ysf', 'nxdn']) assert.equal(radioVolumeShown(true, true, m), false, m);
+});
+
+test('sheetRows: only the rows of the modes that are on', () => {
+  const P = { pass: true, bridge: false }, B = { pass: false, bridge: true }, both = { pass: true, bridge: true };
+  for (const m of [[], ['bm'], ['allstar'], ['dstar'], ['echotest']]) assert.deepEqual(sheetRows(false, undefined, m), B); // an analog radio: one row for all
+  for (const m of ['bm', 'tgif', 'beacon', 'dmr', 'ysf', 'nxdn', 'echotest']) assert.deepEqual(sheetRows(true, 'dmr', [m]), P, m);
+  for (const m of ['allstar', 'echolink', 'p25', 'm17']) assert.deepEqual(sheetRows(true, 'dmr', [m]), B, m);
+  assert.deepEqual(sheetRows(true, 'p25', ['p25']), P);
+  assert.deepEqual(sheetRows(true, 'p25', ['bm']), B);
+  assert.deepEqual(sheetRows(true, 'dmr', ['bm', 'allstar']), both); // Split
+  assert.deepEqual(sheetRows(true, 'dmr', []), both);
+  assert.deepEqual(sheetRows(true, 'dmr', ['dstar']), both); // never an empty sheet
+});
+
+test('agcOnFor: on by default, each direction has its own switch', () => {
+  assert.equal(agcOnFor({}, 'rx'), true);
+  assert.equal(agcOnFor({ radioAgc: false }, 'rx'), false);
+  assert.equal(agcOnFor({ radioAgc: false }, 'tx'), true);
+  assert.equal(agcOnFor({ modeAgc: false }, 'tx'), false);
+});
+
+test('gainFor: the fixed gain of each direction, 0 when unset', () => {
+  assert.equal(gainKey('rx'), 'rxGainDb');
+  assert.equal(gainKey('tx'), 'txGainDb');
+  assert.equal(gainFor({}, 'rx'), 0);
+  assert.equal(gainFor({ rxGainDb: 6, txGainDb: -2.5 }, 'rx'), 6);
+  assert.equal(gainFor({ rxGainDb: 6, txGainDb: -2.5 }, 'tx'), -2.5);
+  assert.equal(gainFor({ txGainDb: 99 }, 'tx'), GAIN_MAX);
+  assert.deepEqual([6, -2.5, 0].map(gainDbText), ['+6 dB', '-2.5 dB', '0 dB']);
 });

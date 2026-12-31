@@ -18,7 +18,8 @@
 //   node scripts/manual-screenshots.mjs settings (only the Settings pages: settings-station to host-lists, backup, updates, diagnostics, README's settings-about)
 //   node scripts/manual-screenshots.mjs map      (only the Now Calling map: map, map-timeslots)
 //   node scripts/manual-screenshots.mjs dashboard (only the Dashboard: dashboard, dashboard-phone, README's brandmeister-timeslots-dark)
-//   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile)
+//   node scripts/manual-screenshots.mjs levels   (only the Dashboard's Radio levels: radio-levels, radio-levels-hat)
+//   node scripts/manual-screenshots.mjs v180     (only the D-Star pictures: mode-dstar, mode-dstar-settings, dstar-picker, dstar-tile, dstar-hat)
 //   node scripts/manual-screenshots.mjs setup    (only the first start, sign-in and setup pages: first-start, login, setup-station, setup-restore)
 //   node scripts/manual-screenshots.mjs vocoder  (only the missing vocoder: vocoder-missing, listen-vocoder-missing)
 //   node scripts/manual-screenshots.mjs rest     (all that the other names leave out: run it beside them to be done sooner)
@@ -131,7 +132,7 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.9.2', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.7', updateAvailable: false, updateVersion: '' } });
   };
   await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
   await go(page, main.url, '/settings/system/account');
@@ -148,13 +149,13 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.9.2', candidate: '1.9.2', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.9.7', candidate: '1.9.7', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.9.2', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.7', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -193,7 +194,7 @@ async function hatPictures(browser) {
   await go(p, sx.url, '/settings/radio/channel', 2500);
   await p.waitForSelector('[data-testid=rxtune-start]', { timeout: 15000 });
   await p.fill('#rt-mm-rx', '438.8000'); await p.fill('#rt-mm-tx', '438.8000'); await p.evaluate(() => document.activeElement?.blur());
-  await saveSpan(p, ['section[aria-label="Frequency and power"]', 'section[aria-label="Hat mode"]', 'section[aria-label="ID and timing"]'], 'mmdvm-hat');
+  await saveSpan(p, ['section[aria-label="Frequency and power"]', 'section[aria-label="MMDVM mode"]', 'section[aria-label="ID and timing"]'], 'mmdvm-hat');
   await save(section(p, 'MMDVM modem'), 'mmdvm-modem');
   await p.click('[data-testid=rxtune-start]');
   await p.click('dialog[open] button:has-text("Start")');
@@ -278,6 +279,23 @@ try {
     await save(p.locator('.tile-nolink').first(), 'not-linked');
     await p.context().close();
     if (process.argv[2] === 'notlinked') throw ONLY_DONE;
+  }
+
+  // ---- The Radio levels sheet of the Dashboard: an analog radio, and BrandMeister on an MMDVM hat.
+  if (!process.argv[2] || process.argv[2] === 'levels') {
+    for (const [env, name] of [[{ MOCK_TUNED: '1' }, 'radio-levels'], [{ MOCK_HAT: '1' }, 'radio-levels-hat']]) {
+      const sl = await mock(env); servers.push(sl);
+      const p = await newPage(browser, sl.url, 1280, 1100);
+      await sleep(1200); await login(p);
+      await go(p, sl.url, '/', 2500);
+      await p.click('[data-testid=radio-levels-open]');
+      await p.waitForSelector('dialog[data-testid=radio-levels-sheet][open] input[type=range]', { timeout: 15000 });
+      await p.evaluate(() => document.activeElement?.blur());
+      await sleep(2500); // the live levels
+      await save(p.locator('dialog[data-testid=radio-levels-sheet]'), name);
+      await p.context().close();
+    }
+    if (process.argv[2] === 'levels') throw ONLY_DONE;
   }
 
   // ---- The Nextion display cards (MOCK_NEXTION, on a duplex hat for the TS1 boxes): the display itself, and its pages with a mode's page picked.
@@ -446,6 +464,15 @@ try {
     await sleep(600);
     await save(p.locator('[data-testid=slot-card]').first(), 'dstar-tile');
     await p.context().close();
+    // On an MMDVM hat: the tile's line that the hat does not transmit D-Star.
+    const sh = await mock({ MOCK_DSTAR: 'named', MOCK_HAT: '1', MOCK_TALKER: 'remote' }); servers.push(sh);
+    p = await newPage(browser, sh.url);
+    await sleep(1200); await login(p);
+    await go(p, sh.url, '/', 2500);
+    await p.waitForSelector('[data-testid=slot-not-on-hat]', { timeout: 15000 });
+    await sleep(600);
+    await save(p.locator('[data-testid=slot-card]').first(), 'dstar-hat');
+    await p.context().close();
     if (process.argv[2] === 'v180') throw ONLY_DONE;
   }
 
@@ -475,7 +502,7 @@ try {
 
   // ---- A new version is out (MOCK_UPDATE): the Dashboard's update banner. A narrow window, so the text stays readable in the manual.
   if (!process.argv[2] || process.argv[2] === 'update') {
-    const su = await mock({ MOCK_UPDATE: '1.9.7', MOCK_TUNED: '1' }); servers.push(su);
+    const su = await mock({ MOCK_UPDATE: '1.9.8', MOCK_TUNED: '1' }); servers.push(su);
     const p = await newPage(browser, su.url, 800);
     await sleep(1200); await login(p);
     await go(p, su.url, '/', 1500);

@@ -6,11 +6,18 @@ Release notes are taken from the section of the tag being released
 ## [1.9.7] - 2026-12-30
 
 ### Added
+- **Radio levels** button on the Dashboard: how the network sounds on your radio and how you sound on the network, for analog radios and MMDVM hats
 - D-Star on an MMDVM hat: the Dashboard tile and the D-Star settings say that the hat does not transmit it
 - Vocoders page: each timeslot has its own choice of software, USB stick, AMBE server or none
 - Two AMBE servers, one for each timeslot
 
+### Changed
+- The RX and TX levels moved from the station popup to Radio levels
+- The Dashboard's status line says MMDVM or ANALOG for the kind of node, not HAT or RADIO
+- **Hat mode** in Settings, Radio, Channel is now called **MMDVM mode**
+
 ### Fixed
+- Settings, Sound, Levels: with AGC off, the slider sets the gain instead of doing nothing
 - EchoLink on an MMDVM hat: a station linked by callsign or conference name is heard on its node number, not on TG 99
 - A reply on TG 99 talks on the linked station or reflector when its calls arrive on TG 99
 - Vocoder install: no longer fails when the DVSwitch website's certificate has expired
