@@ -144,7 +144,8 @@ async function start(): Promise<void> {
     }
     if (!worklet) {
       player = new Player(c.sampleRate);
-      proc = c.createScriptProcessor(2048, 1, 1);
+      // 85 ms at 48 kHz: this runs on the page's thread, and with 2048 a page busy for about 50 ms already made a click.
+      proc = c.createScriptProcessor(4096, 1, 1);
       const pl = player, bo = booster = new Booster(c.sampleRate, playBoost(audio));
       proc.onaudioprocess = (e) => { const out = e.outputBuffer.getChannelData(0); pl.pull(out); bo.process(out); };
       proc.connect(gain);
