@@ -87,6 +87,7 @@ type job struct {
 	start *network.CallHeader // the first frame of a transmission: StartTX first
 	raw   bool                // data is already coded (frame passthrough)
 	pkt   *network.PacketInfo // a received packet's first frame, of a network that follows the numbers
+	fill  bool                // a silent frame the network put in the place of a lost one (network.VoiceFrame.Fill)
 	tap   bool                // a received frame decoded for the listen tap only (frames on)
 	only  bool                // start only, no voice frame (SendHeader)
 	wait  bool                // the call follows an RF retune: let the network finish tuning before StartTX
@@ -252,6 +253,10 @@ type rxState struct {
 	// The network may still be in it (its own silence timer runs
 	// separately), so a later frame of the same call starts it again.
 	stale bool
+	// tail is our id of the last call when its network ended it: the frames
+	// of it that still wait for the vocoder are played (rxPlays). Any other
+	// end, a tune or a transmission, drops them.
+	tail uint64
 }
 
 // idPair is one of our call ids and the network's call id of that call.
@@ -1461,18 +1466,23 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 			if j.pkt != nil && !j.tap {
 				m.fillLost(j, &fill, &hold)
 			}
+			if j.fill && !j.tap {
+				m.qual.decoded.Add(1)
+				continue // the packet after it tells of it (fillLost)
+			}
 			var pcm [vocoder.PCMSamples]int16
-			missing := false
-			switch j.codec {
-			case network.CodecIMBE:
+			missing := j.fill
+			switch codec := j.codec; {
+			case missing:
+			case codec == network.CodecIMBE:
 				var b [vocoder.IMBEBytes]byte
 				copy(b[:], j.data)
 				pcm = im.decode(j.call, &b)
-			case network.CodecC2:
+			case codec == network.CodecC2:
 				var b [vocoder.C2Bytes]byte
 				copy(b[:], j.data)
 				pcm = c2.decode(j.call, &b)
-			case network.CodecDStar:
+			case codec == network.CodecDStar:
 				if len(j.data) < vocoder.DStarBytes {
 					continue
 				}
@@ -1517,7 +1527,7 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 				}
 				pcm, missing = p, err != nil
 			}
-			if !m.rxCurrent(j.call) {
+			if !m.rxPlays(j) {
 				continue
 			}
 			if f := (*audio.Frame)(&pcm); missing {
@@ -1548,6 +1558,24 @@ func (m *Mode) rxCurrent(id uint64) bool {
 	defer m.mu.Unlock()
 	for _, r := range m.rx {
 		if r.on && r.id == id {
+			return true
+		}
+	}
+	return false
+}
+
+// rxPlays reports whether the decoded frame of j is still played: its call is
+// on, or its network ended it while the frame waited for the vocoder (an
+// AMBE stick needs about 11 ms a frame, and D-Star ends a call right after its
+// last one). The listen tap is told of a call's end at once, and takes none.
+func (m *Mode) rxPlays(j job) bool {
+	if m.rxCurrent(j.call) {
+		return true
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, r := range m.rx {
+		if !j.tap && r.tail == j.call && j.call != 0 {
 			return true
 		}
 	}
@@ -1627,7 +1655,7 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			// mode's timeslot.
 			if want != nil && want() {
 				select {
-				case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data, tap: true}:
+				case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data, fill: f.Fill, tap: true}:
 				default:
 				}
 			}
@@ -1640,7 +1668,7 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			return // its place in the voice is past
 		}
 		select {
-		case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data, pkt: f.Pkt}:
+		case m.dec <- job{call: id, seq: f.Seq, codec: f.Codec, data: f.Data, pkt: f.Pkt, fill: f.Fill}:
 		default:
 		}
 	case ev.end:
@@ -1656,6 +1684,9 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		m.mu.Unlock()
 		if k >= 0 {
 			m.cutRXKey(k)
+			m.mu.Lock()
+			m.rx[k].tail = m.rx[k].id
+			m.mu.Unlock()
 		}
 	}
 }
@@ -1708,7 +1739,7 @@ func (m *Mode) startRX(h *network.CallHeader, now time.Time) {
 	m.nextID++
 	hh := *h
 	hh.Call = m.nextID
-	m.rx[k] = rxState{on: true, call: h.Call, id: m.nextID, last: now, hdr: hh}
+	m.rx[k] = rxState{on: true, call: h.Call, id: m.nextID, last: now, hdr: hh, tail: m.rx[k].tail}
 	m.netCalls[m.netCallN%len(m.netCalls)] = idPair{id: m.nextID, call: h.Call}
 	m.netCallN++
 	frames, id := m.frames && !m.muted, m.nextID
@@ -1904,7 +1935,7 @@ func (m *Mode) cutRXKey(k int) { m.endRXKey(k, false) }
 func (m *Mode) endRXKey(k int, stale bool) {
 	m.mu.Lock()
 	was := m.rx[k].on
-	m.rx[k].on = false
+	m.rx[k].on, m.rx[k].tail = false, 0
 	m.rx[k].stale = stale && was
 	frames, id := m.frames, m.rx[k].id
 	m.mu.Unlock()

@@ -23,6 +23,9 @@ func (m *Mode) Decoded() uint64 { return m.qual.decoded.Load() }
 
 // count notes a received voice frame.
 func (q *quality) count(f *network.VoiceFrame) {
+	if f.Fill {
+		return
+	}
 	q.frames.Add(1)
 	p := f.Pkt
 	if p == nil {
@@ -60,9 +63,10 @@ func (h *holdLevel) add(q int) {
 
 // fillLost makes up frames for the packets lost just before j, so that the
 // voice after them keeps its place and the frames held against jitter do not
-// shrink with every packet lost. It gives no more than are missing from what
-// is held: for the rest of a long hole the radio has already played
-// something (the engine's own fill), and more would only add delay.
+// shrink with every packet lost. When the radio has run out meanwhile, it
+// gives no more than are missing from what is held: for the rest of the hole
+// the radio has already played something (the engine's own fill), and more
+// would only add delay.
 func (m *Mode) fillLost(j job, fill *audio.Concealer, h *holdLevel) {
 	q := len(m.Recv())
 	lost := j.pkt.LostFrames
@@ -70,8 +74,11 @@ func (m *Mode) fillLost(j job, fill *audio.Concealer, h *holdLevel) {
 		h.add(q)
 		return
 	}
-	n := min(int(math.Round(h.avg))-q, lost)
-	if n <= 0 || !m.rxCurrent(j.call) {
+	n := lost
+	if q == 0 || j.pkt.Guess {
+		n = min(int(math.Round(h.avg))-q, lost)
+	}
+	if n <= 0 || !m.rxPlays(j) {
 		return
 	}
 	for i := range lost {

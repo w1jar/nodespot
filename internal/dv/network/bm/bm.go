@@ -687,7 +687,7 @@ func (n *Net) rxPacket(s network.Sink, rx *rxState, p packet, now time.Time) {
 		}
 		rx.last = now
 		rx.pkts++
-		fr[0].Pkt = &network.PacketInfo{Step: network.Step{Lost: lost}, LostFrames: len(fr) * lost, BitErrs: bitErrs}
+		fr[0].Pkt = &network.PacketInfo{Step: network.Step{Lost: lost}, Guess: true, LostFrames: len(fr) * lost, BitErrs: bitErrs}
 		for i := range fr {
 			fr[i].Call, fr[i].Seq = rx.call, rx.seq
 			s.Voice(fr[i])

@@ -145,8 +145,8 @@ type PlayOnly interface {
 // NetQuality counts what reached a mode of its network's voice, since it was
 // made.
 type NetQuality struct {
-	// Counted: the network numbers its packets and the mode follows them (DMR
-	// and YSF); without it only Frames counts.
+	// Counted: the network numbers its packets and the mode follows them (DMR,
+	// YSF and D-Star); without it only Frames counts.
 	Counted bool
 	// Frames is the voice frames that came in, of 20 ms.
 	Frames uint64
