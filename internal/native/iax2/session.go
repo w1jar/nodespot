@@ -276,6 +276,9 @@ func (s *session) sendNew() {
 	var ies IEs
 	ies.AddU16(IEVersion, ProtocolVersion)
 	ies.AddString(IECalledNumber, cfg.RemoteNode)
+	if cfg.Opus {
+		ies.AddString(IECodecPrefs, prefsOpus)
+	}
 	ies.AddString(IECallingNumber, cfg.LocalNode)
 	ies.AddU8(IECallingPres, 0)
 	ies.AddU8(IECallingTON, 0)
@@ -284,15 +287,16 @@ func (s *session) sendNew() {
 		ies.AddString(IECallingName, cfg.Callsign)
 	}
 	ies.AddString(IEUsername, cfg.Username)
-	// The 32-bit elements, for a peer that knows no others, can only say
-	// ulaw; Asterisk takes the 64-bit ones over them. Opus is offered alone
-	// there: a node with codecpriority=host, as AllStar sets it, picks ulaw
-	// whenever it is offered and comes first in its own list.
-	format := uint64(FormatULaw)
+	// Opus exists only in the 64-bit elements and is offered alone there: a
+	// node with codecpriority=host, as AllStar sets it, picks ulaw whenever
+	// it is offered and comes first in its own list. The 32-bit format is
+	// then 0, as Asterisk sends it; the 32-bit capability still says ulaw,
+	// for a peer that knows no other elements.
+	format, format32 := uint64(FormatULaw), uint32(FormatULaw)
 	if cfg.Opus {
-		format = FormatOpus
+		format, format32 = FormatOpus, 0
 	}
-	ies.AddU32(IEFormat, FormatULaw)
+	ies.AddU32(IEFormat, format32)
 	ies.AddFormat2(IEFormat2, format)
 	ies.AddU32(IECapability, FormatULaw)
 	ies.AddFormat2(IECapability2, format)
@@ -480,7 +484,15 @@ func (s *session) handleIAX(f *FullFrame, now time.Time) {
 			return
 		}
 		ies, _ := ParseIEs(f.Data)
-		if fm, ok := ies.Format(); ok {
+		fm, ok := ies.Format()
+		answer := "no format"
+		if ok {
+			answer = fmt.Sprintf("format %#x", fm)
+		}
+		s.c.mu.Lock()
+		s.c.answer = answer
+		s.c.mu.Unlock()
+		if ok {
 			switch {
 			case s.c.cfg.Opus && fm&FormatOpus != 0 && s.useOpus():
 			case fm&uint64(FormatULaw) != 0:

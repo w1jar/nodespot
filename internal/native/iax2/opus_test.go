@@ -52,28 +52,38 @@ func offer(t *testing.T, data []byte) (format, capability uint64, format32, cap3
 }
 
 // Opus is offered alone in the 64-bit elements: a node that puts ulaw first in
-// its own list would pick ulaw if it were there too. The 32-bit ones keep ulaw
-// for nodes that know no others.
+// its own list would pick ulaw if it were there too. The preferences and the
+// 32-bit format are what Asterisk sends with Opus; the 32-bit capability keeps
+// ulaw for nodes that know no others.
 func TestNewOffersOpusAlone(t *testing.T) {
 	for _, tc := range []struct {
 		opus bool
 		want uint64
+		f32  uint32
+		pref string
 	}{
-		{false, 4},
-		{true, 1 << 34},
+		{false, 4, 4, ""},
+		{true, 1 << 34, 0, "f"},
 	} {
 		p := newFakePeer(t)
 		ch := startDial(t, p, newFakeClock(), func(c *Config) { c.Opus = tc.opus })
 		n := p.expect(TypeIAX, CmdNew)
 		f, c, f32, c32 := offer(t, n.Data)
-		if f != tc.want || c != tc.want || f32 != 4 || c32 != 4 {
+		if f != tc.want || c != tc.want || f32 != tc.f32 || c32 != 4 {
 			t.Errorf("opus %v: format %#x capability %#x, 32-bit %#x %#x", tc.opus, f, c, f32, c32)
+		}
+		ies, _ := ParseIEs(n.Data)
+		if got := ies.String(IECodecPrefs); got != tc.pref {
+			t.Errorf("opus %v: preferences %q, want %q", tc.opus, got, tc.pref)
 		}
 		// A peer that takes ulaw gets ulaw, as before.
 		p.acceptNew(n)
 		call := answer(t, p, ch)
 		if call.Wide() {
 			t.Error("a ulaw call says it is wide")
+		}
+		if got := call.Answer(); got != "format 0x4" {
+			t.Errorf("the answer is %q", got)
 		}
 	}
 }

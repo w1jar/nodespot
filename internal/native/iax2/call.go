@@ -174,6 +174,7 @@ type Call struct {
 
 	mu     sync.Mutex
 	wide   bool // we send Opus
+	answer string
 	txq    []audio.Sound
 	links  []LinkEntry
 	rxKey  bool
@@ -340,6 +341,14 @@ func (c *Call) Wide() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.wide
+}
+
+// Answer is the far node's choice of codec for a call we placed, for the log:
+// "format 0x4" (ulaw), "format 0x400000000" (Opus) or "no format".
+func (c *Call) Answer() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.answer
 }
 
 // Recv returns received voice, played out of the jitter buffer every 20 ms

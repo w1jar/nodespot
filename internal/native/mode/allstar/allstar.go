@@ -922,6 +922,9 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	if err != nil {
 		return err
 	}
+	if a, ok := l.(interface{ Answer() string }); ok {
+		m.env.Logger().Info("allstar: call accepted", "to", t.ID, "offered_opus", cfg.Opus, "answer", a.Answer())
+	}
 	return m.pump(ctx, t, l)
 }
 

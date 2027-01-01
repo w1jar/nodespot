@@ -41,6 +41,10 @@ const (
 	IEFormat2       uint8 = 56
 )
 
+// prefsOpus is a CODEC_PREFS that names Opus alone: a letter per codec, as
+// Asterisk writes it.
+const prefsOpus = "f"
+
 // Authentication method bits for IEAuthMethods.
 const (
 	AuthPlaintext uint16 = 1 << 0
