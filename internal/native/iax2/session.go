@@ -285,15 +285,17 @@ func (s *session) sendNew() {
 	}
 	ies.AddString(IEUsername, cfg.Username)
 	// The 32-bit elements, for a peer that knows no others, can only say
-	// ulaw; Asterisk takes the 64-bit ones over them.
-	prefer, can := uint64(FormatULaw), uint64(FormatULaw)
+	// ulaw; Asterisk takes the 64-bit ones over them. Opus is offered alone
+	// there: a node with codecpriority=host, as AllStar sets it, picks ulaw
+	// whenever it is offered and comes first in its own list.
+	format := uint64(FormatULaw)
 	if cfg.Opus {
-		prefer, can = FormatOpus, can|FormatOpus
+		format = FormatOpus
 	}
 	ies.AddU32(IEFormat, FormatULaw)
-	ies.AddFormat2(IEFormat2, prefer)
+	ies.AddFormat2(IEFormat2, format)
 	ies.AddU32(IECapability, FormatULaw)
-	ies.AddFormat2(IECapability2, can)
+	ies.AddFormat2(IECapability2, format)
 	ies.AddU16(IEADSICPE, 0)
 	ies.AddU32(IEDateTime, PackDateTime(now))
 	ies.AddBytes(IECallToken, s.token)

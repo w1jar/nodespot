@@ -51,19 +51,22 @@ func offer(t *testing.T, data []byte) (format, capability uint64, format32, cap3
 	return get(IEFormat2), get(IECapability2), format32, cap32
 }
 
-func TestNewOffersOpusFirst(t *testing.T) {
+// Opus is offered alone in the 64-bit elements: a node that puts ulaw first in
+// its own list would pick ulaw if it were there too. The 32-bit ones keep ulaw
+// for nodes that know no others.
+func TestNewOffersOpusAlone(t *testing.T) {
 	for _, tc := range []struct {
-		opus              bool
-		format, supported uint64
+		opus bool
+		want uint64
 	}{
-		{false, 4, 4},
-		{true, 1 << 34, 1<<34 | 4},
+		{false, 4},
+		{true, 1 << 34},
 	} {
 		p := newFakePeer(t)
 		ch := startDial(t, p, newFakeClock(), func(c *Config) { c.Opus = tc.opus })
 		n := p.expect(TypeIAX, CmdNew)
 		f, c, f32, c32 := offer(t, n.Data)
-		if f != tc.format || c != tc.supported || f32 != 4 || c32 != 4 {
+		if f != tc.want || c != tc.want || f32 != 4 || c32 != 4 {
 			t.Errorf("opus %v: format %#x capability %#x, 32-bit %#x %#x", tc.opus, f, c, f32, c32)
 		}
 		// A peer that takes ulaw gets ulaw, as before.

@@ -75,7 +75,9 @@ type Config struct {
 	LinkListTime time.Duration // period of our "L" message
 	Jitter       JitterConfig
 
-	// Opus offers and accepts 48 kHz Opus, ahead of ulaw.
+	// Opus offers 48 kHz Opus. A node that knows the 64-bit formats but not
+	// Opus refuses such a call (ErrRejected): call it again without. For
+	// incoming calls it accepts Opus, ahead of ulaw.
 	Opus bool
 
 	Clock Clock // default the real clock

@@ -4,9 +4,10 @@ Since 1.10.0 (issue 200). An AllStar link between two nodes that support it carr
 
 ## On the link
 
-- **Offer.** Our NEW asks for Opus and lists µ-law as well. Opus is bit 34 of Asterisk's formats, so it exists only in the 64-bit elements: FORMAT is ulaw and FORMAT2 is opus; CAPABILITY is ulaw and CAPABILITY2 is opus and ulaw. A node that knows no 64-bit formats sees an ordinary ulaw call.
+- **Offer.** Our NEW offers Opus alone. Opus is bit 34 of Asterisk's formats, so it exists only in the 64-bit elements: FORMAT and CAPABILITY are ulaw, FORMAT2 and CAPABILITY2 are opus. A node that knows no 64-bit formats sees an ordinary ulaw call.
+- **Why alone.** With both offered, Asterisk picks by its own list, not by what the caller asks for (`codecpriority=host`, as AllStar sets it). That list usually has ulaw first, so a node that has Opus would still pick ulaw, whatever order of preference the caller sends.
 - **Answer.** ACCEPT names the codec. For an incoming call we pick Opus when the caller offers it, else ulaw.
-- **Refused for the codec.** An Asterisk that takes only the format asked for (`codecpriority=reqonly`) rejects the call with "Unable to negotiate codec". The node then calls again at once without Opus.
+- **Refused for the codec.** An Asterisk without Opus rejects the call with "Unable to negotiate codec". The node then calls again at once with ulaw, as 1.9 does, and logs `allstar: no Opus at the far node, calling again with ulaw`.
 - **Voice frames.** A full voice frame has the subclass byte `0xa2`; full and mini frames carry one raw Opus packet each. We send 20 ms packets, mono, at 64 kbit/s, which is what µ-law takes. We play packets of 10 to 120 ms (multiples of 10 ms), in any Opus mode (SILK, hybrid, CELT). When a long packet comes too late for its first part, the rest of it is still played.
 - **What we play** goes by the subclass of the last full voice frame, so a far node may change the codec during a call.
 - **Lost packets** are concealed by the decoder, fading, for up to 100 ms, then silence.

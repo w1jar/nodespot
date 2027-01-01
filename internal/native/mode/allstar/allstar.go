@@ -913,8 +913,9 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	}
 	l, err := m.opt.Dial(ctx, cfg)
 	if cfg.Opus && codecRefused(err) {
-		// An Asterisk set to take only the format asked for (codecpriority
-		// reqonly) has no Opus and does not look at our ulaw.
+		// An Asterisk without Opus. The offer names Opus alone, as many
+		// nodes would pick ulaw over it (see docs/OPUS.md).
+		m.env.Logger().Info("allstar: no Opus at the far node, calling again with ulaw", "to", t.ID)
 		cfg.Opus = false
 		l, err = m.opt.Dial(ctx, cfg)
 	}
