@@ -259,7 +259,7 @@ test('the AllStar tile names the codec of the link, only while it is linked', ()
   const codec = (c?: string, state = 'connected') => tileModels(inp({
     active: 'allstar', radio: {}, mode: { state, target: { id: '2000' }, link: { codec: c } },
   }, [{ name: 'allstar', title: 'ASL' }]), acts)[0].codec;
-  assert.equal(codec('opus'), 'Opus');
+  assert.equal(codec('opus'), 'HD');
   assert.equal(codec('ulaw'), 'µ-law');
   assert.equal(codec('opus', 'connecting'), undefined);
   assert.equal(codec(), undefined);

@@ -12,7 +12,7 @@ Since 1.10.0 (issue 200). An AllStar link between two nodes that support it carr
 - **What we play** goes by the subclass of the last full voice frame, so a far node may change the codec during a call.
 - **Lost packets** are concealed by the decoder, fading, for up to 100 ms, then silence.
 
-The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). It is saved only while it is off: a node older than 1.10.0 does not start with a configuration that has it (`unknown setting "opus"`), so turn Opus on again before going back to an older version. The dashboard tile of a linked node shows the codec, Opus or µ-law. The log says which codec a link got (`allstar: codec`), for a call we placed, whether we offered Opus and the format the far node answered (0x4 is ulaw, 0x400000000 Opus), and so does `link.codec` in the mode's status.
+The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). It is saved only while it is off: a node older than 1.10.0 does not start with a configuration that has it (`unknown setting "opus"`), so turn Opus on again before going back to an older version. The dashboard tile of a linked node shows HD (Opus) or µ-law, left of the gear. The log says which codec a link got (`allstar: codec`), for a call we placed, whether we offered Opus and the format the far node answered (0x4 is ulaw, 0x400000000 Opus), and so does `link.codec` in the mode's status.
 
 The codec is `github.com/pion/opus`, in pure Go, as the packages are built without cgo. On a server CPU 20 ms take about 0.12 ms to encode and 0.03 ms to decode, with no allocations. It has not been measured on a Raspberry Pi.
 

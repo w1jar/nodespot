@@ -33,7 +33,7 @@ export interface Model {
   drops?: { until?: number; seconds: number };
   /** D-Star REF: the linked reflector lets the node listen only (ModeStatus.receiveOnly). */
   listenOnly?: boolean;
-  /** What a linked AllStar node and we send: "Opus" or "µ-law". */
+  /** What a linked AllStar node and we send: "HD" (Opus, 48 kHz) or "µ-law". */
   codec?: string;
   /** The tile reads "Not connected": its talker row is hidden (its space is kept) and Listen waits. */
   idle?: boolean;
@@ -137,7 +137,7 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
   /** The codec field of a tile whose mode is linked (`linked`): AllStar's status names it. */
   const codecOf = (st: Pick<ModeStatus, 'state' | 'link'> | undefined, linked: boolean): Pick<Model, 'codec'> => {
     const c = linked && st?.state === 'connected' ? st.link?.codec : undefined;
-    return c === 'opus' ? { codec: 'Opus' } : c === 'ulaw' ? { codec: 'µ-law' } : {};
+    return c === 'opus' ? { codec: 'HD' } : c === 'ulaw' ? { codec: 'µ-law' } : {};
   };
   /** IPSC3: the tune `t` has lost its link and the slot has statics `tgs` (the server's call channel, which the server sends again): the line reads the statics. */
   const lapsed = (st: Pick<ModeStatus, 'linkDown'> | undefined, t: Target | undefined, slot: number, tgs: number[]): boolean => !!t && tgs.length > 0 && linkIsDown(st, t.id, slot);
