@@ -12,6 +12,7 @@ Release notes are taken from the section of the tag being released
 - "Narrow channel" is now "FM bandwidth": Narrow (12.5 kHz) or Wide (25 kHz)
 - The radio interface list has its own entry for a USB sound device with no radio, in place of the switch under Levels
 - "USB interface (URI-style)" is now "USB radio interface (URI-style)", and "None (radioless)" is now "None"
+- Less CPU load with a USB radio interface or radio board, most of all while nothing happens
 - If you change TX audio, set it back to Standard before going back to 1.9.11 or older: those versions cannot load a configuration with it
 
 ### Fixed

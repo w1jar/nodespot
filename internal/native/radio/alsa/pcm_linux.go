@@ -3,8 +3,11 @@ package alsa
 import (
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"sync/atomic"
+	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -57,6 +60,8 @@ func (p Params) withDefaults() Params {
 // PCM is an open ALSA PCM stream, S16_LE interleaved.
 type PCM struct {
 	fd    int
+	file  *os.File        // owns fd
+	conn  syscall.RawConn // file's, to wait for it; nil after it turned out not to work
 	dir   Direction
 	par   Params
 	mu    sync.RWMutex // held shared by I/O, exclusively by Close
@@ -86,13 +91,20 @@ func OpenPCM(path string, dir Direction, par Params) (*PCM, error) {
 		if err != nil {
 			return nil, fmt.Errorf("alsa: open %s: %w", path, err)
 		}
-		p := &PCM{fd: fd, dir: dir, par: par}
+		p := newPCM(fd, path, dir, par)
 		if lastErr = p.configure(); lastErr == nil {
 			return p, nil
 		}
-		unix.Close(fd)
+		p.file.Close()
 	}
 	return nil, fmt.Errorf("alsa: configure %s: %w", path, lastErr)
+}
+
+// newPCM takes over fd, which is open and does not block.
+func newPCM(fd int, path string, dir Direction, par Params) *PCM {
+	p := &PCM{fd: fd, file: os.NewFile(uintptr(fd), path), dir: dir, par: par}
+	p.conn, _ = p.file.SyscallConn()
+	return p
 }
 
 // Channels reports the channel count the stream was configured with.
@@ -138,9 +150,13 @@ func (p *PCM) configure() error {
 	buffer, _ := hw.get(paramBufferSize)
 	p.period, p.buffer = int(period), int(buffer)
 
+	wake := p.period
+	if whole := FrameSamples * resFactor; p.dir == DirCapture && p.buffer >= 2*whole {
+		wake = max(wake, whole) // once for each frame we read, not at each half
+	}
 	sw := &swParams{
 		PeriodStep:     1,
-		AvailMin:       uint64(p.period),
+		AvailMin:       uint64(wake),
 		XferAlign:      1,
 		StartThreshold: 1,
 		StopThreshold:  uint64(p.buffer),
@@ -186,32 +202,60 @@ func (p *PCM) recover(err error) error {
 	return nil
 }
 
-// wait polls for room or data, returning ErrClosed when the device is shut.
+// waitMax is the longest wait before it is looked at again whether the device
+// is ready or was shut.
+const waitMax = 100 * time.Millisecond
+
+// wait waits for room or data, returning ErrClosed when the device is shut.
+//
+// It waits as Go waits for a network connection, where only the goroutine
+// sleeps. A thread that sleeps in poll(), 50 times a second, keeps the
+// scheduler busy finding others to run: that took more CPU time than the audio.
 func (p *PCM) wait() error {
-	ev := int16(unix.POLLIN)
-	if p.dir == DirPlayback {
-		ev = unix.POLLOUT
-	}
-	fds := []unix.PollFd{{Fd: int32(p.fd), Events: ev}}
 	for {
 		if p.shut.Load() {
 			return ErrClosed
 		}
-		_, err := unix.Poll(fds, 100)
-		if err == unix.EINTR {
+		if p.conn == nil {
+			if ok, err := p.ready(waitMax); ok || err != nil {
+				return err
+			}
 			continue
 		}
-		if err != nil {
-			return fmt.Errorf("alsa: poll: %w", err)
+		var ok bool
+		var err error
+		look := func(uintptr) bool { ok, err = p.ready(0); return ok || err != nil }
+		werr := p.file.SetDeadline(time.Now().Add(waitMax))
+		if werr == nil && p.dir == DirPlayback {
+			werr = p.conn.Write(look)
+		} else if werr == nil {
+			werr = p.conn.Read(look)
 		}
-		if fds[0].Revents&(unix.POLLERR|unix.POLLNVAL) != 0 {
-			// POLLERR also signals an xrun; let the next ioctl report it.
-			return nil
-		}
-		if fds[0].Revents&ev != 0 {
-			return nil
+		switch {
+		case ok || err != nil:
+			return err
+		case werr != nil && !errors.Is(werr, os.ErrDeadlineExceeded) && !p.shut.Load():
+			p.conn = nil // the device cannot be waited for this way: poll it
 		}
 	}
+}
+
+// ready reports whether there is room or data, waiting at most d for it.
+func (p *PCM) ready(d time.Duration) (bool, error) {
+	ev := int16(unix.POLLIN)
+	if p.dir == DirPlayback {
+		ev = unix.POLLOUT
+	}
+	fds := [1]unix.PollFd{{Fd: int32(p.fd), Events: ev}}
+	_, err := unix.Poll(fds[:], int(d.Milliseconds()))
+	if err == unix.EINTR {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("alsa: poll: %w", err)
+	}
+	// POLLERR also signals an xrun; the next ioctl reports it.
+	return fds[0].Revents&(ev|unix.POLLERR|unix.POLLNVAL) != 0, nil
 }
 
 // Read fills buf with captured samples (mono frames), blocking until it is
@@ -311,8 +355,9 @@ func (p *PCM) Close() error {
 	if !p.shut.CompareAndSwap(false, true) {
 		return nil
 	}
+	_ = p.file.SetDeadline(time.Unix(1, 0)) // whoever waits looks at shut
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	_ = ioctl(p.fd, ioctlDrop, nil)
-	return unix.Close(p.fd)
+	return p.file.Close()
 }

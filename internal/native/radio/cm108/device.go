@@ -62,7 +62,9 @@ type Config struct {
 	CTCSSActiveLow bool
 	// Debounce is how long a COS change must hold. Default 30 ms.
 	Debounce time.Duration
-	// PollInterval is how often the input is sampled. Default 10 ms.
+	// PollInterval is how often the input is sampled while it stays as it is,
+	// each time with a request over USB. While a change is debounced it is
+	// sampled twice as often. Default 20 ms.
 	PollInterval time.Duration
 	// Clock defaults to the system clock.
 	Clock Clock
@@ -128,7 +130,7 @@ func (c Config) withDefaults() (Config, byte, error) {
 		c.Debounce = 30 * time.Millisecond
 	}
 	if c.PollInterval == 0 {
-		c.PollInterval = 10 * time.Millisecond
+		c.PollInterval = 20 * time.Millisecond
 	}
 	if c.Clock == nil {
 		c.Clock = realClock{}
@@ -244,24 +246,38 @@ func (d *Device) Changes() <-chan bool { return d.subs }
 func (d *Device) run() {
 	defer close(d.done)
 	tick, stop := d.cfg.Clock.NewTicker(d.cfg.PollInterval)
-	defer stop()
+	defer func() { stop() }()
+	fast := false
 	for {
 		select {
 		case <-d.stop:
 			return
 		case <-tick:
-			d.poll()
+			changing := d.poll()
+			if changing == fast {
+				continue
+			}
+			fast = changing
+			every := d.cfg.PollInterval
+			if fast {
+				every /= 2
+			}
+			stop()
+			tick, stop = d.cfg.Clock.NewTicker(every)
 		}
 	}
 }
 
-// poll takes one sample and publishes a change.
-func (d *Device) poll() {
+// poll takes one sample and publishes a change. It reports whether the sample
+// differs from the accepted state, so that a change is on its way.
+func (d *Device) poll() (changing bool) {
 	in, err := d.hid.Inputs()
 	if err != nil {
-		return
+		return false
 	}
-	d.step(d.cfg.Clock.Now(), d.cfg.squelch().Carrier(in))
+	raw := d.cfg.squelch().Carrier(in)
+	d.step(d.cfg.Clock.Now(), raw)
+	return raw != d.COS()
 }
 
 // step feeds one raw carrier sample through the debouncer.

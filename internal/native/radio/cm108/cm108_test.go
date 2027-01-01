@@ -623,3 +623,66 @@ func TestCOSLEDWriteErrorKeepsState(t *testing.T) {
 		t.Errorf("a failed LED write was remembered: %v", got)
 	}
 }
+
+// tickClock is a Clock whose tickers the test fires, and which notes their
+// intervals. The test hands out the time of each sample.
+type tickClock struct {
+	now   chan time.Time
+	every chan time.Duration
+	c     chan time.Time
+}
+
+func (c *tickClock) Now() time.Time { return <-c.now }
+func (c *tickClock) NewTicker(d time.Duration) (<-chan time.Time, func()) {
+	c.every <- d
+	return c.c, func() {}
+}
+
+// The chip is asked every 20 ms, and every 10 ms while a change is debounced,
+// so a change is accepted 30 ms after it is first seen.
+func TestPollInterval(t *testing.T) {
+	h := &fakeHID{}
+	clk := &tickClock{now: make(chan time.Time), every: make(chan time.Duration, 4), c: make(chan time.Time)}
+	d, err := NewDevice(Info{}, h, Config{Clock: clk})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	every := <-clk.every
+	if every != 20*time.Millisecond {
+		t.Fatalf("the input is sampled every %v", every)
+	}
+	now := time.Unix(0, 0)
+	tick := func() { // one sample
+		now = now.Add(every)
+		clk.c <- now
+		clk.now <- now
+	}
+	tick()
+	tick()
+	for _, on := range []bool{true, false} {
+		if on {
+			h.set(InVolumeDown)
+		} else {
+			h.set(0)
+		}
+		tick()
+		if every = <-clk.every; every != 10*time.Millisecond {
+			t.Fatalf("a change is sampled every %v", every)
+		}
+		tick()
+		tick()
+		select {
+		case <-d.Changes():
+			t.Fatal("the change is accepted early")
+		default:
+		}
+		tick()
+		if got := <-d.Changes(); got != on {
+			t.Fatalf("the carrier is %v, want %v", got, on)
+		}
+		if every = <-clk.every; every != 20*time.Millisecond {
+			t.Fatalf("after the change the input is sampled every %v", every)
+		}
+	}
+}
