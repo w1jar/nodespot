@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, sa818PortError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, SA818_32BIT_NOTE, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP, pihatSteps, portName, hasK4H818, isK4H818Board, K4H818_RESETS } from './radio.ts';
+import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, sa818PortError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, SA818_32BIT_NOTE, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP, pihatSteps, portName, hasK4H818, isK4H818Board, K4H818_RESETS, NO_RADIO, noRadio, pickInterface, TX_AUDIO, setNarrow, setTxAudio, txAudio, lowPassNote } from './radio.ts';
 import type { RadioInterface, RadioPreset, Station } from './types.ts';
 
 const base = { audio: false, pttPin: 0, pttActiveLow: false, cos: 'none', cosActiveLow: false, ctcss: 'none', ctcssActiveLow: false, sa818: false };
@@ -248,4 +248,38 @@ test('sa818PortError mirrors the node rule', () => {
   for (const ok of ['', 'auto', 'USB', 'uart', '/dev/ttyUSB1', '/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0']) assert.equal(sa818PortError(ok), '', ok);
   assert.equal(sa818PortError(undefined), '');
   for (const bad of ['ttyUSB1', '/dev/../etc/passwd', '/dev/ttyUSB1/', '/dev//ttyUSB1', '/dev/./ttyUSB1', '/dev/' + 'a'.repeat(60)]) assert.notEqual(sa818PortError(bad), '', bad);
+});
+
+test('a USB sound device with no radio is an entry of its own', () => {
+  const st = { radio: { preset: 'shari-usb', sa818Port: 'uart', pttGpio: 2 }, advanced: { hangMs: 300 } } as unknown as Station;
+  const silent = () => noRadio(resolveInterface(st.radio, presets, false), st.advanced);
+  pickInterface(st, NO_RADIO);
+  assert.deepEqual([st.radio, st.advanced], [{ preset: 'uri' }, { hangMs: 300, wideAudio: true }]);
+  assert.ok(silent());
+  pickInterface(st, 'uri');
+  assert.deepEqual([st.radio, st.advanced], [{ preset: 'uri' }, { hangMs: 300 }]);
+  assert.ok(!silent());
+  // As on the node: the setting counts for the uri preset without an SA818 only.
+  const adv = { wideAudio: true };
+  assert.ok(!noRadio({ preset: 'uri', sa818: true }, adv) && !noRadio({ preset: 'shari-usb', sa818: true }, adv) && !noRadio({ preset: 'none' }, adv) && !noRadio(undefined, adv));
+});
+
+test('FM bandwidth and TX audio', () => {
+  const r: Station['radio'] = {};
+  for (const a of TX_AUDIO) {
+    setTxAudio(r, a.value);
+    assert.equal(txAudio(r), Number(a.value));
+  }
+  assert.deepEqual(r, { fmAudioHz: 6000 });
+  setNarrow(r, true);
+  assert.deepEqual(r, { narrow: true });
+  setNarrow(r, false);
+  assert.deepEqual(r, {});
+  setTxAudio(r, '5000'); setTxAudio(r, '');
+  assert.deepEqual(r, {});
+  // Left from an SA818 board, narrow means nothing on a K4H818.
+  const both = { narrow: true, fmAudioHz: 6000 };
+  assert.deepEqual([txAudio(both), txAudio(both, true)], [0, 6000]);
+  assert.equal(lowPassNote(both), '');
+  assert.match(lowPassNote({ fmAudioHz: 5500 }), /5\.5 kHz/);
 });

@@ -101,9 +101,9 @@ type Radio interface {
 // WideRadio is implemented by a [Radio] whose sound chip can also hand over
 // and take audio at the 48 kHz it runs at.
 type WideRadio interface {
-	// SetWide gives Capture's audio a 48 kHz side and makes Play use the one
-	// it gets. Until then there is only 8 kHz.
-	SetWide(on bool)
+	// SetWide gives Capture's audio a 48 kHz side (rx) and makes Play use the
+	// one it gets (tx). Until then there is only 8 kHz.
+	SetWide(rx, tx bool)
 }
 
 // Config tells Open what to use. The zero value detects everything: a SHARI

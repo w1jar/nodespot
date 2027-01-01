@@ -5,7 +5,8 @@
   import type { K4H818Config, K4H818Info, K4H818Result, Station } from '../../lib/types';
   import { api } from '../../lib/api';
   import { toastError } from '../../lib/toast.svelte';
-  import { portName } from '../../lib/radio';
+  import { lowPassNote, portName } from '../../lib/radio';
+  import FmBandwidth from '../FmBandwidth.svelte';
   import {
     K4H818_CTCSS, K4H818_DCS, K4H818_DEFAULTS, K4H818_FILTER_KEYS, K4H818_FILTER_LABELS, K4H818_MAX_GAIN, K4H818_MAX_SQUELCH, K4H818_MAX_VOLUME,
     k4h818FilterOn, lastText, settingsRows, type K4H818FilterKey,
@@ -51,6 +52,7 @@
       <label class="label" for="k4-tx">Transmit frequency (MHz)</label>
       <input id="k4-tx" class="input tabular-nums" type="number" inputmode="decimal" step="0.001" min="144" max="450" bind:value={k.txMHz} placeholder="Same as receive" />
     </div>
+    <FmBandwidth bind:st idPrefix="k4" k4h818 />
     <div class="set-row">
       <label class="label" for="k4-rxtone">Receive tone (CTCSS / DCS)</label>
       <input id="k4-rxtone" class="input font-mono" list="k4-tones" bind:value={k.rxTone} placeholder="none" autocomplete="off" />
@@ -85,7 +87,8 @@
     <legend class="text-sm font-medium">Filters</legend>
     <div class="set-rows">
       {#each K4H818_FILTER_KEYS as f (f)}
-        <label class="set-switch"><input type="checkbox" checked={k4h818FilterOn(k.filters, f)} onchange={(e) => setFilter(f, e.currentTarget.checked)} /><span>{K4H818_FILTER_LABELS[f]}</span></label>
+        {@const note = f === 'voiceLowPass' ? lowPassNote(st.radio, true) : ''}
+        <label class="set-switch"><input type="checkbox" checked={!note && k4h818FilterOn(k.filters, f)} disabled={!!note} onchange={(e) => setFilter(f, e.currentTarget.checked)} /><span>{K4H818_FILTER_LABELS[f]}{#if note}<span class="block text-xs text-muted">{note}</span>{/if}</span></label>
       {/each}
     </div>
     <p class="text-xs text-muted">All on by default, as the vendor ships them. With pre/de-emphasis off here, the node does it in software.</p>

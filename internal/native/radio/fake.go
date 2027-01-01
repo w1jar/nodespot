@@ -20,7 +20,8 @@ type Fake struct {
 	mu       sync.Mutex
 	ptt      bool
 	cos      bool
-	wide     bool
+	wideRx   bool
+	wideTx   bool
 	played   []Frame
 	playedW  []audio.Wide
 	pttLog   []bool
@@ -94,10 +95,10 @@ func (f *Fake) PTTLog() []bool {
 }
 
 // SetWide implements WideRadio.
-func (f *Fake) SetWide(on bool) { f.mu.Lock(); f.wide = on; f.mu.Unlock() }
+func (f *Fake) SetWide(rx, tx bool) { f.mu.Lock(); f.wideRx, f.wideTx = rx, tx; f.mu.Unlock() }
 
 // IsWide is the last SetWide.
-func (f *Fake) IsWide() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.wide }
+func (f *Fake) IsWide() (rx, tx bool) { f.mu.Lock(); defer f.mu.Unlock(); return f.wideRx, f.wideTx }
 
 // PlayedWide returns a copy of the 48 kHz sides played so far (each is also a
 // frame of Played).

@@ -5,8 +5,8 @@
   import { api } from '../../lib/api';
   import { app, refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
-  import { hasK4H818, hasSA818, autoPreset, resolveInterface } from '../../lib/radio';
-  import { AGC_DEFAULTS, AGC_FIELDS, AGC_TARGET_FIELDS, AUDIO_ADV_KEYS, GAIN_FIELDS, audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, k4h818Audio, sa818EmphasisOn, wideOffered, withKeys } from '../../lib/audio';
+  import { hasK4H818, hasSA818, autoPreset, noRadio, resolveInterface } from '../../lib/radio';
+  import { AGC_DEFAULTS, AGC_FIELDS, AGC_TARGET_FIELDS, AUDIO_ADV_KEYS, GAIN_FIELDS, audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, k4h818Audio, sa818EmphasisOn, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
   import { levelSnapshot, levelsAreDefault, levelsNow, overrideTarget, resetLevels, restoreLevels, signedText, targetText, tunedAtText } from '../../lib/audiolevels';
   import type { Direction, LevelSnapshot } from '../../lib/audiolevels';
@@ -45,12 +45,11 @@
   const sa818 = $derived(saved ? (info ? hasSA818(iface) : !!saved.radio.sa818Port) : false);
   // With a K4H818 the node sets both filters itself (null: any other radio).
   const k4 = $derived(saved && hasK4H818(iface) ? k4h818Audio(saved.radio.k4h818) : null);
-  const canWide = $derived(!!saved && wideOffered(iface));
-  const wideOn = $derived(canWide && adv.wideAudio === true); // no radio behind the device: the node leaves both filters out
-  const plOn = $derived(k4 ? k4.pl : !wideOn && effectivePL(adv, sa818));
+  const silent = $derived(noRadio(iface, saved?.advanced)); // a USB sound device with no radio: the node leaves both filters out
+  const plOn = $derived(k4 ? k4.pl : effectivePL(adv, sa818));
   const listenEmphOn = $derived(adv.listenEmphasis !== false); // unset is on
   // Unset is automatic: on for an SA818 whose own emphasis (as saved) is off, as the node decides it.
-  const flatOn = $derived(k4 ? k4.flat : !wideOn && effectiveFlat(adv, sa818, saved?.radio.sa818Filter?.emphasis === true));
+  const flatOn = $derived(k4 ? k4.flat : effectiveFlat(adv, sa818, saved?.radio.sa818Filter?.emphasis === true));
   // Software emphasis on top of the SA818's own (as last programmed) would apply it twice.
   const doubleEmphasis = $derived(sa818 && flatOn && sa818EmphasisOn(info));
 
@@ -59,7 +58,7 @@
     { dir: 'tx', label: 'Network on your radio', f: AGC_TARGET_FIELDS[1]! },
   ];
   const LABELS: [string, string][] = [
-    ['flatAudio', 'Software pre- and de-emphasis'], ['plFilter', 'PL filter'], ['listenEmphasis', 'Brighter Listen audio'], ['wideAudio', 'No radio behind this USB sound device'],
+    ['flatAudio', 'Software pre- and de-emphasis'], ['plFilter', 'PL filter'], ['listenEmphasis', 'Brighter Listen audio'],
     ['radioAgc', 'AGC, your radio on the network'], ['modeAgc', 'AGC, network on your radio'],
     ['rxAgcTargetDb', 'Fixed level, your radio on the network'], ['txAgcTargetDb', 'Fixed level, network on your radio'],
     ...[...GAIN_FIELDS, ...AGC_FIELDS].map((f): [string, string] => [f.key, f.label]),
@@ -145,16 +144,13 @@
     <summary class="cursor-pointer px-4 py-3 text-sm font-semibold">Advanced</summary>
     <div class="space-y-6 border-t border-line p-4">
       <form class="space-y-6" onsubmit={save}>
-        {#if present && !isHat}
+        {#if present && !isHat && !silent}
           <fieldset class="space-y-3" data-testid="au-filters">
             <legend class="text-sm font-semibold">Filters</legend>
             <p class="text-xs text-muted">How the radio's audio is wired. {k4 ? 'With a K4H818 the node sets these two itself.' : "The defaults suit an SA818 radio board or a radio's speaker and mic jacks."}</p>
             <div class="set-rows">
-              <label class="set-switch"><input type="checkbox" checked={flatOn} disabled={!!k4 || wideOn} onchange={(e) => (adv.flatAudio = e.currentTarget.checked)} /><span>Software pre- and de-emphasis<span class="block text-xs text-muted">Adds pre-emphasis to the audio sent to the radio and de-emphasis to the audio received from it, 6 dB per octave as on two-way radios. {#if k4}On only while the K4H818's own pre/de-emphasis is off, so the audio gets it once. Its switch is on the K4H818 card in Radio, Channel.{:else}Use it when the radio's own emphasis is off: a data port or discriminator, or a SHARI or other SA818 radio with the SA818's emphasis off (the SHARI manual's setup). {sa818 ? 'On by default for an SA818, unless its own emphasis is on.' : 'Off by default.'}{/if}</span></span></label>
-              <label class="set-switch"><input type="checkbox" checked={plOn} disabled={!!k4 || wideOn} onchange={(e) => (adv.plFilter = e.currentTarget.checked)} /><span>PL filter (receive)<span class="block text-xs text-muted">A 300 Hz high-pass that removes the PL tone from received audio. {k4 ? "Always on with a K4H818: some of the tone gets past the module's own filter." : sa818 ? 'Off by default for an SA818, which filters it itself.' : 'On by default.'}</span></span></label>
-              {#if canWide}
-                <label class="set-switch"><input type="checkbox" checked={wideOn} onchange={(e) => (adv.wideAudio = e.currentTarget.checked)} data-testid="au-wide" /><span>No radio behind this USB sound device<span class="block text-xs text-muted">For a headset, a speaker with a microphone or a similar device. AllStar calls with Opus then play and are sent at 48 kHz, their full bandwidth. The node never keys the device's PTT line, and the two filters above are off. Leave it off with a radio connected: it would not transmit.</span></span></label>
-              {/if}
+              <label class="set-switch"><input type="checkbox" checked={flatOn} disabled={!!k4} onchange={(e) => (adv.flatAudio = e.currentTarget.checked)} /><span>Software pre- and de-emphasis<span class="block text-xs text-muted">Adds pre-emphasis to the audio sent to the radio and de-emphasis to the audio received from it, 6 dB per octave as on two-way radios. {#if k4}On only while the K4H818's own pre/de-emphasis is off, so the audio gets it once. Its switch is on the K4H818 card in Radio, Channel.{:else}Use it when the radio's own emphasis is off: a data port or discriminator, or a SHARI or other SA818 radio with the SA818's emphasis off (the SHARI manual's setup). {sa818 ? 'On by default for an SA818, unless its own emphasis is on.' : 'Off by default.'}{/if}</span></span></label>
+              <label class="set-switch"><input type="checkbox" checked={plOn} disabled={!!k4} onchange={(e) => (adv.plFilter = e.currentTarget.checked)} /><span>PL filter (receive)<span class="block text-xs text-muted">A 300 Hz high-pass that removes the PL tone from received audio. {k4 ? "Always on with a K4H818: some of the tone gets past the module's own filter." : sa818 ? 'Off by default for an SA818, which filters it itself.' : 'On by default.'}</span></span></label>
             </div>
             {#if doubleEmphasis}<p class="text-sm text-warn" role="alert" data-testid="double-emphasis">The SA818's emphasis is on too: the audio gets emphasis twice. Turn one of them off.</p>{/if}
           </fieldset>

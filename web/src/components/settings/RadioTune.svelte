@@ -7,7 +7,7 @@
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { k4h818Body, k4h818Error } from '../../lib/k4h818';
-  import { BG_32BIT_NOTE, hasSA818, hasK4H818, autoPreset, pinError, sa818PortError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
+  import { BG_32BIT_NOTE, hasSA818, hasK4H818, autoPreset, lowPassNote, pinError, sa818PortError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
   import { CWID_LEVEL_DEFAULT, CWID_LEVEL_HELP, AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, hatModeChoices, hatModeOf, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
   import { changedNames, changedPaths, mergeDraft } from '../../lib/draft';
   import type { ModemInfo, RadioInfo, Station } from '../../lib/types';
@@ -52,10 +52,10 @@
   $effect(() => { load(); });
   function discard() { if (base) { st = structuredClone(base); mf = { ...baseMf }; err = ''; } }
 
-  const IFACE_LABELS: [string, string][] = [['radio.preset', 'Radio interface'], ['radio.sa818Port', 'SA818 serial port'], ['radio.k4h818.port', 'K4H818 serial port'], ['radio.k4h818.reset', 'K4H818 reset'],
+  const IFACE_LABELS: [string, string][] = [['radio.preset', 'Radio interface'], ['advanced.wideAudio', 'Radio interface'], ['radio.sa818Port', 'SA818 serial port'], ['radio.k4h818.port', 'K4H818 serial port'], ['radio.k4h818.reset', 'K4H818 reset'],
     ['radio.pttGpio', 'PTT pin'], ['radio.pttActiveLow', 'Invert PTT'], ['radio.cosSource', 'Squelch input'], ['radio.cosActiveLow', 'Carrier polarity'], ['radio.ctcssSource', 'CTCSS input'], ['radio.ctcssActiveLow', 'Invert CTCSS'],
     ['radio.sa818', 'Program an SA818'], ['singleMode', 'Background modes']];
-  const CHANNEL_LABELS: [string, string][] = [['radio.frequencyMHz', 'Frequency'], ['radio.tone', 'CTCSS / DCS'], ['radio.squelch', 'Squelch'], ['radio.narrow', 'Narrow channel'], ['radio.sa818Volume', 'Volume'], ['radio.sa818Tail', 'Tail tone'], ['radio.sa818Filter', 'Filters'],
+  const CHANNEL_LABELS: [string, string][] = [['radio.frequencyMHz', 'Frequency'], ['radio.tone', 'CTCSS / DCS'], ['radio.squelch', 'Squelch'], ['radio.narrow', 'FM bandwidth'], ['radio.fmAudioHz', 'TX audio'], ['radio.sa818Volume', 'Volume'], ['radio.sa818Tail', 'Tail tone'], ['radio.sa818Filter', 'Filters'],
     ['radio.k4h818.rxMHz', 'Receive frequency'], ['radio.k4h818.txMHz', 'Transmit frequency'], ['radio.k4h818.rxTone', 'Receive tone'], ['radio.k4h818.txTone', 'Transmit tone'], ['radio.k4h818.rxSte', 'Tail elimination'], ['radio.k4h818.txSte', 'Tail elimination'],
     ['radio.k4h818.squelch', 'Squelch'], ['radio.k4h818.volume', 'Volume'], ['radio.k4h818.txGain', 'TX gain'], ['radio.k4h818.filters', 'Filters'], ['fallbackId', 'Source ID']];
   const MM_IFACE_LABELS: [string, string][] = [['device', 'Serial port'], ['baud', 'Baud rate'], ['resetGpio', 'Reset GPIO'], ['duplex', 'Timeslots'], ['split', 'Timeslots']];
@@ -297,7 +297,8 @@
               <p class="text-xs text-muted">Open adds the module's squelch tail tone at the end of each transmission; Closed does not. Leave as is changes nothing.</p>
             </div>
             {#each SA818_FILTER_KEYS as k (k)}
-              <label class="set-switch"><input type="checkbox" checked={filterOn(st.radio.sa818Filter, k)} onchange={(e) => setFilter(k, e.currentTarget.checked)} /><span>{FLAG_LABELS[k]}<span class="block text-xs text-muted">{FLAG_HELP[k]}</span></span></label>
+              {@const note = k === 'lowPass' ? lowPassNote(st.radio) : ''}
+              <label class="set-switch"><input type="checkbox" checked={!note && filterOn(st.radio.sa818Filter, k)} disabled={!!note} onchange={(e) => setFilter(k, e.currentTarget.checked)} /><span>{FLAG_LABELS[k]}<span class="block text-xs text-muted">{note || FLAG_HELP[k]}</span></span></label>
             {/each}
           </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3">

@@ -1079,6 +1079,7 @@ func (e *Engine) resetRadioLocked() {
 	e.sx.netDropped = 0
 	e.sx.modeAGC.Reset()
 	e.sx.txEss.Reset()
+	e.sx.fm.reset()
 }
 
 // Connect connects the active mode to t (in Split the mode on TS2).

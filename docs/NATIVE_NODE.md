@@ -490,8 +490,10 @@ The tabs edit `station.advanced`, `station.id` and the `station.radio` module va
 | Software pre-emphasis (transmit) and de-emphasis (receive) | `advanced.flatAudio` | on/off; unset is automatic | on for an SA818 whose own emphasis is off, otherwise off. With a K4H818 the setting is not used: on only while the module's own emphasis is off |
 | Brighter Listen audio on an MMDVM hat or with no radio (pre-emphasis of the browser audio only) | `advanced.listenEmphasis` | on/off | on (ignored on an analog radio) |
 | PL filter (receive) | `advanced.plFilter` | on/off; unset is automatic | on, off for an SA818. With a K4H818 the setting is not used: always on |
-| No radio behind this USB sound device (`uri` preset without an SA818): 48 kHz audio, PTT line never keyed, the two filters off ([OPUS.md](OPUS.md)) | `advanced.wideAudio` | on/off | off |
+| USB sound device (no radio), an entry of the radio interface list (the `uri` preset without an SA818): 48 kHz audio, PTT line never keyed, the two filters off ([OPUS.md](OPUS.md)) | `advanced.wideAudio` | on/off | off |
 | SA818 filters | `radio.sa818Filter.{emphasis,highPass,lowPass}` | on/off each | emphasis off, high-pass and low-pass on |
+| TX audio, the highest sound of Opus calls on an SA818 or K4H818; the module's own low-pass is then off ([OPUS.md](OPUS.md)) | `radio.fmAudioHz` | 5000, 5500 or 6000 | unset: the usual audio |
+| FM bandwidth (SA818) | `radio.narrow` | Narrow (12.5 kHz) or Wide (25 kHz) | Wide |
 | SA818 volume | `radio.sa818Volume` | 1 to 8 | 8 |
 | SA818 tail tone | `radio.sa818Tail` | open, closed or leave as is | leave as is (nothing sent) |
 | Receive boost | `radio.rxBoost` | on/off, only if the chip has the control | chip default |

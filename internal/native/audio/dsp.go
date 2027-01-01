@@ -195,7 +195,12 @@ func NewPreemphasisNode() *Emphasis { return NewPreemphasis(SampleRate) }
 func (e *Emphasis) Reset() { e.z = 0 }
 
 // Process filters f in place.
-func (e *Emphasis) Process(f *Frame) {
+func (e *Emphasis) Process(f *Frame) { e.run(f[:]) }
+
+// ProcessWide is Process for audio at 48 kHz.
+func (e *Emphasis) ProcessWide(w *Wide) { e.run(w[:]) }
+
+func (e *Emphasis) run(f []int16) {
 	for i, s := range f {
 		f[i] = toInt16(softClip(e.step(float64(s) / 32768)))
 	}

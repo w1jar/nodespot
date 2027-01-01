@@ -2,6 +2,7 @@
   // The station form shared by the first-run setup and Settings: callsign (can be hidden), radio channel and tone, ID on or off.
   import type { Station } from '../lib/types';
   import { CTCSS } from '../lib/station';
+  import FmBandwidth from './FmBandwidth.svelte';
   let { st = $bindable(), radio = true, callsign = true, idToggle = true, idPrefix = 'st' }: { st: Station; radio?: boolean; callsign?: boolean; idToggle?: boolean; idPrefix?: string } = $props();
   const id = (k: string) => `${idPrefix}-${k}`;
   let idOn = $state(st.id.enabled !== false);
@@ -20,6 +21,7 @@
         <label class="label" for={id('freq')}>Frequency (MHz)</label>
         <input id={id('freq')} class="input tabular-nums" type="number" step="0.0005" min="100" max="500" bind:value={st.radio.frequencyMHz} placeholder="146.5200" />
       </div>
+      <FmBandwidth bind:st {idPrefix} />
       <div class="set-row">
         <label class="label" for={id('tone')}>CTCSS / DCS</label>
         <input id={id('tone')} class="input font-mono" list={id('tones')} bind:value={st.radio.tone} placeholder="none" autocomplete="off" />
@@ -30,7 +32,6 @@
         <label class="label" for={id('sq')}>Squelch (0 to 8)</label>
         <input id={id('sq')} class="input tabular-nums" type="number" min="0" max="8" bind:value={st.radio.squelch} placeholder="4" />
       </div>
-    <label class="set-switch"><input type="checkbox" bind:checked={st.radio.narrow} /><span>Narrow channel<span class="block text-xs text-muted">12.5 kHz in place of 25 kHz.</span></span></label>
   {/if}
   {#if idToggle}<label class="set-switch"><input type="checkbox" bind:checked={idOn} /><span>Identify the station<span class="block text-xs text-muted">The licensee is responsible for IDing.</span></span></label>{/if}
 </div>

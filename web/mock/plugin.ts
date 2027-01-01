@@ -129,7 +129,7 @@ let programmedSA818 = null as { squelch: number; volume: number; tail?: boolean;
 // off, high-pass and low-pass on), and remembers them.
 function programSA818() {
   const r = station.radio, f = r.sa818Filter ?? {};
-  const pf: ProgFilters = { emphasis: f.emphasis === true, highPass: f.highPass !== false, lowPass: f.lowPass !== false, at: iso(now()) };
+  const pf: ProgFilters = { emphasis: f.emphasis === true, highPass: f.highPass !== false, lowPass: f.lowPass !== false && !(r.fmAudioHz && !r.narrow), at: iso(now()) };
   programmedFilters = pf;
   programmedSA818 = { squelch: r.squelch ?? 4, volume: r.sa818Volume ?? 8, ...(typeof r.sa818Tail === 'boolean' ? { tail: r.sa818Tail } : {}), filters: pf, at: pf.at };
 }
@@ -148,9 +148,9 @@ const presets = [
   { name: 'sa818', title: 'Generic SA818 board', group: 'SA818 radio board', description: "Another CM108-family board with an SA818 module. It starts from the SHARI's settings; choose the SA818's serial port and the carrier polarity to match the board.", defaults: iface('sa818', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'auto' }) },
   { name: 'k4h818-usb', title: 'USB (SHARI RevK PiX)', group: 'K4H818 (Experimental)', description: "Experimental. The SHARI RevK PiX USB boards (RevK Pi4, RevK Pi3/5) with a Kits 4 Hams K4H818 radio module instead of the SA818. The module is programmed over the board's USB serial adapter and reset by its DTR line. PTT on GPIO3, carrier (COS) from GPIO2 (volume down), read the same way as on the SHARI boards. The module's tone detect is on GPIO1 (volume up) and is not read by default.", defaults: iface('k4h818-usb', true, { pttPin: 3, cos: 'gpio2', k4h818: true, k4h818Port: 'usb', k4h818Reset: 'dtr' }) },
   { name: 'k4h818-pihat', title: 'PiHat (SHARI RevK PiHat)', group: 'K4H818 (Experimental)', description: "Experimental, untested on hardware. The SHARI RevK PiHat with a Kits 4 Hams K4H818 radio module on the Raspberry Pi's own serial port, reset by GPIO 19. Pins and polarity as for the USB board (PTT GPIO3, COS GPIO2 read as on the SHARI, tone detect on GPIO1 not read by default). The Pi's serial port must be switched over once (Prepare serial port, then a restart).", defaults: iface('k4h818-pihat', true, { pttPin: 3, cos: 'gpio2', k4h818: true, k4h818Port: 'uart', k4h818Reset: 'gpio19' }) },
-  { name: 'uri', title: 'USB interface (URI-style)', description: 'A CM108 or CM119 USB interface wired to an external radio, such as a URI-style or RA-style board. PTT on GPIO3, carrier from GPIO2 (volume down) present when low, no CTCSS input. Set the frequency and tones on the radio.', defaults: iface('uri', true, { pttPin: 3, cos: 'gpio2', cosActiveLow: true }) },
+  { name: 'uri', title: 'USB radio interface (URI-style)', description: 'A CM108 or CM119 USB interface wired to an external radio, such as a URI-style or RA-style board. PTT on GPIO3, carrier from GPIO2 (volume down) present when low, no CTCSS input. Set the frequency and tones on the radio.', defaults: iface('uri', true, { pttPin: 3, cos: 'gpio2', cosActiveLow: true }) },
   { name: 'mmdvm', title: 'MMDVM hat', description: 'An MMDVM_HS hotspot hat on the Pi\'s serial port. It passes calls between a DMR, YSF, NXDN or P25 radio and the active mode, and transmits once the callsign, DMR ID and frequencies are set.', defaults: iface('mmdvm', false, {}) },
-  { name: 'none', title: 'None (radioless)', description: 'No radio. The node links modes with no audio to or from a radio.', defaults: iface('none', false, {}) },
+  { name: 'none', title: 'None', description: 'No radio. The node links modes with no audio to or from a radio.', defaults: iface('none', false, {}) },
 ];
 const usbChip = radioPresent ? { chip: 'CM108B', usbId: '0d8c:0012', product: 'USB Audio Device' } : {};
 // MOCK_PIHAT=1 is a SHARI PiHat: no USB serial bridge, the SA818 on the Pi's serial port, which starts unprepared
@@ -868,13 +868,13 @@ export function mockApi(): Plugin {
             if (body.display) station.display = body.display; else delete station.display;
             if (body.radio) {
               for (const k of ['preset', 'pttGpio', 'pttActiveLow', 'cosSource', 'cosActiveLow', 'ctcssSource', 'ctcssActiveLow', 'sa818']) delete (station.radio as Record<string, unknown>)[k];
-              const before = JSON.stringify([station.radio.frequencyMHz, station.radio.tone, station.radio.squelch, station.radio.narrow, station.radio.sa818Volume ?? 8, station.radio.sa818Tail, station.radio.sa818Filter]);
-              for (const k of ['sa818Volume', 'sa818Tail', 'sa818Filter']) delete (station.radio as Record<string, unknown>)[k];
+              const before = JSON.stringify([station.radio.frequencyMHz, station.radio.tone, station.radio.squelch, station.radio.narrow, station.radio.fmAudioHz, station.radio.sa818Volume ?? 8, station.radio.sa818Tail, station.radio.sa818Filter]);
+              for (const k of ['sa818Volume', 'sa818Tail', 'sa818Filter', 'narrow', 'fmAudioHz']) delete (station.radio as Record<string, unknown>)[k];
               const vol = body.radio.sa818Volume;
               if (vol !== undefined && (!Number.isInteger(vol) || vol < 1 || vol > 8)) return err(res, 400, 'radio: SA818 volume must be 1 to 8', 'bad_request');
               Object.assign(station.radio, body.radio);
               // Like the node: a changed channel or module value programs the SA818 when the interface has one.
-              const after = JSON.stringify([station.radio.frequencyMHz, station.radio.tone, station.radio.squelch, station.radio.narrow, station.radio.sa818Volume ?? 8, station.radio.sa818Tail, station.radio.sa818Filter]);
+              const after = JSON.stringify([station.radio.frequencyMHz, station.radio.tone, station.radio.squelch, station.radio.narrow, station.radio.fmAudioHz, station.radio.sa818Volume ?? 8, station.radio.sa818Tail, station.radio.sa818Filter]);
               if (before !== after && resolved().sa818 && station.radio.frequencyMHz) programSA818();
             }
             // Like the node: the sent id and advanced replace the saved ones, and the limits are the node's.

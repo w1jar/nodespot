@@ -83,6 +83,16 @@ func (k *K4H818Config) softwareAudio() (flat, pl bool) {
 // Configured reports whether k has a frequency to program.
 func (k *K4H818Config) Configured() bool { return k != nil && k.RxMHz != 0 }
 
+// k4h818Settings is K4H818.Settings with the voice low-pass off when the node
+// has one of its own (FMAudioHz).
+func (r RadioConfig) k4h818Settings() (k4h818.Settings, error) {
+	s, err := r.K4H818.Settings()
+	if r.FMAudioHz != 0 {
+		s.Filters.VoiceLowPass = false
+	}
+	return s, err
+}
+
 // Settings returns the module settings for k, checked against the vendor's
 // ranges.
 func (k *K4H818Config) Settings() (k4h818.Settings, error) {
@@ -162,8 +172,8 @@ func k4h818Changed(a, b RadioConfig) bool {
 	if a.K4H818.port() != b.K4H818.port() || a.K4H818.reset() != b.K4H818.reset() {
 		return true
 	}
-	sa, ea := a.K4H818.Settings()
-	sb, eb := b.K4H818.Settings()
+	sa, ea := a.k4h818Settings()
+	sb, eb := b.k4h818Settings()
 	if (ea == nil) != (eb == nil) {
 		return true
 	}
@@ -199,7 +209,7 @@ func (e *Engine) runK4H818(r RadioConfig, s *k4h818.Settings) (k4h818.Result, er
 
 // programK4H818 programs the K4H818 with r's settings.
 func (e *Engine) programK4H818(r RadioConfig) error {
-	s, err := r.K4H818.Settings()
+	s, err := r.k4h818Settings()
 	if err != nil {
 		return fmt.Errorf("K4H818: %w", err)
 	}

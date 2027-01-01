@@ -14,7 +14,7 @@ Since 1.9.10 (issue 200). An AllStar link between two nodes that support it carr
 
 The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). It is saved only while it is off: a node older than 1.9.10 does not start with a configuration that has it (`unknown setting "opus"`), so turn Opus on again before going back to an older version. The dashboard tile of a node linked with Opus shows HD, left of the gear. The log says which codec a link got (`allstar: codec`), for a call we placed, whether we offered Opus and the format the far node answered (0x4 is ulaw, 0x400000000 Opus), and so does `link.codec` in the mode's status.
 
-The codec is `github.com/pion/opus`, in pure Go, as the packages are built without cgo. On a server CPU 20 ms take about 0.12 ms to encode and 0.03 ms to decode, with no allocations. It has not been measured on a Raspberry Pi.
+The codec is `github.com/pion/opus`, in pure Go, as the packages are built without cgo. On a server CPU 20 ms take about 0.12 ms to encode and 0.03 ms to decode, with no allocations. TX audio above Standard adds about 0.06 ms to a call the radio transmits.
 
 ## In the node
 
@@ -30,13 +30,24 @@ The node works on 20 ms frames at 8 kHz, and still does: nearly every call start
 |---|---|
 | Listen in the browser | 48 kHz |
 | Push-to-talk from the browser | 48 kHz |
-| USB sound device with no radio behind it | 48 kHz both ways, with its switch on |
-| SHARI, SA818, K4H818 and any other analog radio | 8 kHz |
+| USB sound device with no radio behind it | 48 kHz both ways, when it is picked as the radio interface |
+| SHARI, SA818 and K4H818 radio boards | 8 kHz; to the radio up to 5, 5.5 or 6 kHz of audio, when picked |
+| Any other analog radio | 8 kHz |
 | MMDVM hats, digital modes, recordings | 8 kHz |
 
-**Radios.** The bandwidth on the air does not change. A transmitter gets the 8 kHz audio, with the filters, pre-emphasis and levels it always had; `TestOpusChangesNothingOnTheRadio` checks that it is the same sample for sample as from an 8 kHz call. It still gains from the cleaner source.
+**Radios.** Unless more TX audio is picked, the bandwidth on the air does not change. A transmitter gets the 8 kHz audio, with the filters, pre-emphasis and levels it always had; `TestOpusChangesNothingOnTheRadio` checks that it is the same sample for sample as from an 8 kHz call. It still gains from the cleaner source.
 
-**USB sound device with no radio.** Settings, Sound, Levels, Advanced has "No radio behind this USB sound device" (`advanced.wideAudio`, off by default). It is there for the `uri` interface without an SA818 only. With it on:
+**TX audio.** Since 1.9.12 the Channel page of an SA818 or K4H818 board has "TX audio" (`radio.fmAudioHz`: 5000, 5500 or 6000, unset by default) for the highest sound of an Opus call it transmits. It is for a 25 kHz channel, so not with `radio.narrow` on an SA818 or with no frequency set there (the node then does not program the module), and not for a radio on a USB interface, of which the node knows neither the channel width nor the filters. Only the way to the radio changes; what it receives is sent as before. With it set (`internal/native/node/fmwide.go`):
+
+- the module's own low-pass (the K4H818's voice low-pass) is programmed off, whatever its switch says, and back to its switch when the pick is undone;
+- the 48 kHz side of the call goes through a low-pass at the limit, the software pre-emphasis when that is on, and the AGC, as the 8 kHz side does;
+- then everything for the radio (the call, tones, the ID, and 8 kHz calls raised to 48 kHz, which sound as before) goes through a last low-pass at the limit, 60 dB down from there on. Nothing clips after it: audio over full scale is turned down instead, so a loud call cannot make the signal wider. The filters delay a call by 15 ms. They run at 16 kHz, as nothing above 6 kHz is left, which takes a third of the time it would at 48 kHz.
+
+The signal takes more spectrum. By Carson's rule at 5 kHz deviation it is about 18 kHz wide with the usual audio and 20, 21 and 22 kHz with 5, 5.5 and 6 kHz. These are estimates for the loudest audio. Measured on a board with an RTL-SDR, speech with TX audio at 6 kHz and 3.3 kHz peak deviation: the audio reaches 5.8 kHz, 99% of the power is within 8.9 kHz in the widest 85 ms, and the power outside the 25 kHz channel is 57 dB down. Full 5 kHz deviation has not been measured.
+
+A node older than 1.9.12 does not start with a configuration that has the pick, so set it back to Standard before going back.
+
+**USB sound device with no radio.** In the list of radio interfaces this is "USB sound device (no radio)" (until 1.9.11 a switch in Settings, Sound, Levels, Advanced). It is saved as the `uri` interface with `advanced.wideAudio`, as that switch was, so older versions load it. With it picked:
 
 - the device plays and records at 48 kHz (it always ran at that rate; the node converted);
 - the node never keys the device's PTT line, so a radio left connected does not transmit;
@@ -51,4 +62,4 @@ The node works on 20 ms frames at 8 kHz, and still does: nearly every call start
 
 - Against libopus 1.x (ffmpeg), both ways: voip, audio and low delay, 12 to 64 kbit/s, packets of 20 and 60 ms. Tones at 440, 3000 and 9000 Hz come through within 0.1 dB at 24 kbit/s and up.
 - Calls to real AllStar nodes (2027-01-01): 55553 (a parrot), 506310 and 506316 link with Opus. Nodes without it answer ulaw on the first call, or refuse and link with ulaw on the second, 0.16 s later. A real Asterisk 20.6 with ulaw first or Opus first in its list gives Opus.
-- Not tested yet: an incoming call from a real node, the CPU load on a Raspberry Pi and a USB sound device with no radio.
+- Not tested yet: an incoming call from a real node, the CPU load on a Raspberry Pi with the present filters, a USB sound device with no radio, and the width of the signal with more TX audio at full deviation.

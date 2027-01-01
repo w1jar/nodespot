@@ -62,7 +62,7 @@ export function bugReportUrl(f: { version?: string; hardware?: string; radio?: s
 
 const RADIO_NAMES: Record<string, string> = {
   'shari-usb': 'SHARI USB', shari: 'SHARI USB', 'shari-pihat': 'SHARI PiHat', sa818: 'SA818 board', 'k4h818-usb': 'SHARI RevK PiX (K4H818)',
-  'k4h818-pihat': 'SHARI RevK PiHat (K4H818)', uri: 'USB radio interface', none: 'None (radioless)',
+  'k4h818-pihat': 'SHARI RevK PiHat (K4H818)', uri: 'USB radio interface', none: 'None',
 };
 
 /** The bug report's Radio field from the node status: the hat or the radio preset, with the sound chip found. */
@@ -74,7 +74,7 @@ export function radioReportText(r: { present: boolean; kind?: string; hatMode?: 
   }
   const name = r.preset ? (RADIO_NAMES[r.preset] ?? r.preset) : '';
   const chip = [r.chip, r.usbId].filter(Boolean).join(' ');
-  if (!r.present) return name && r.preset !== 'none' ? `${name}, not found` : 'None (radioless)';
+  if (!r.present) return name && r.preset !== 'none' ? `${name}, not found` : 'None';
   return [name || 'USB radio interface', chip ? `(${chip})` : ''].filter(Boolean).join(' ');
 }
 

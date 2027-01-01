@@ -58,14 +58,21 @@ func wideTone(hz, amp float64, n int) audio.Wide {
 // wideRig is a rig on the given radio preset with AllStar linked over Opus.
 func wideRig(t *testing.T, p radio.Preset, over radio.Overrides, set func(*Advanced)) (*rig, *opusFake) {
 	t.Helper()
+	return wideStationRig(t, p, over, func(s *Station) {
+		if set != nil {
+			set(&s.Advanced)
+		}
+	})
+}
+
+func wideStationRig(t *testing.T, p radio.Preset, over radio.Overrides, set func(*Station)) (*rig, *opusFake) {
+	t.Helper()
 	in, err := radio.Resolve(p, over, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := quietConfig()
-	if set != nil {
-		set(&cfg.Station.Advanced)
-	}
+	set(&cfg.Station)
 	var as *opusFake
 	g := newRig(t, cfg, func(o *Options) {
 		o.RadioInfo = radio.Info{Present: true, Interface: in}
@@ -145,8 +152,8 @@ func TestOpusChangesNothingOnTheRadio(t *testing.T) {
 			ras.Unkey()
 			ref.step(60)
 
-			if n := len(g.r.PlayedWide()); n != 0 || g.r.IsWide() {
-				t.Fatalf("%d frames at 48 kHz went to the radio (wide %v)", n, g.r.IsWide())
+			if rx, tx := g.r.IsWide(); len(g.r.PlayedWide()) != 0 || rx || tx {
+				t.Fatalf("%d frames at 48 kHz went to the radio (wide %v, %v)", len(g.r.PlayedWide()), rx, tx)
 			}
 			if keyings(g.r.PTTLog()) != 1 {
 				t.Fatalf("PTT %v", g.r.PTTLog())
@@ -380,8 +387,8 @@ func TestWideAudioPlaysFullBandwidth(t *testing.T) {
 		t.Fatalf("params: flat %v, PL %v, wide %v", p.flatAudio, p.plFilter, p.wideAudio)
 	}
 	callTone(g, as, 7000)
-	if !g.r.IsWide() || keyings(g.r.PTTLog()) != 0 || g.r.PTT() {
-		t.Fatalf("wide %v, PTT %v", g.r.IsWide(), g.r.PTTLog())
+	if rx, tx := g.r.IsWide(); !rx || !tx || keyings(g.r.PTTLog()) != 0 || g.r.PTT() {
+		t.Fatalf("wide %v, %v, PTT %v", rx, tx, g.r.PTTLog())
 	}
 	ws := g.r.PlayedWide()
 	if len(ws) != len(g.r.Played()) || len(ws) < 60 {

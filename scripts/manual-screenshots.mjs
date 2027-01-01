@@ -133,7 +133,7 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.9.10', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.12', updateAvailable: false, updateVersion: '' } });
   };
   await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
   await go(page, main.url, '/settings/system/account');
@@ -150,13 +150,13 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.9.10', candidate: '1.9.10', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.9.12', candidate: '1.9.12', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.9.10', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.12', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -489,7 +489,7 @@ try {
     if (process.argv[2] === 'v180') throw ONLY_DONE;
   }
 
-  // ---- Opus on ASL: HD on the tile, the setting, and the switch for a USB sound device with no radio (the uri interface without an SA818).
+  // ---- Opus on ASL: HD on the tile, the setting, and the interface entry for a USB sound device with no radio.
   if (!process.argv[2] || process.argv[2] === 'opus') {
     const so = await mock({ MOCK_TUNED: '1', MOCK_TALKER: 'remote' }); servers.push(so);
     const p = await newPage(browser, so.url);
@@ -504,16 +504,9 @@ try {
     await sleep(500);
     await save(p.locator('dialog[data-testid=mode-settings-dialog] details', { has: p.locator('summary:text-is("Advanced")') }), 'asl-opus');
     await go(p, so.url, '/settings/radio/interface');
-    await p.selectOption('select[id$="preset"]', 'uri');
+    await p.selectOption('select[id$="preset"]', 'uri-no-radio');
     await sleep(500);
-    await p.locator('button:text-is("Save")').filter({ visible: true }).first().click();
-    await sleep(1200);
-    await go(p, so.url, '/settings/sound/levels');
-    await p.locator('[data-testid=audio-advanced] > summary').click();
-    await p.locator('[data-testid=au-wide]').check();
-    await sleep(500);
-    await p.locator('[data-testid=au-filters]').evaluate((e) => { e.style.padding = '12px'; }); // a margin around the crop
-    await save(p.locator('[data-testid=au-filters]'), 'usb-no-radio');
+    await save(p.locator('section[aria-label=Interface]'), 'usb-no-radio');
     await p.context().close();
     if (process.argv[2] === 'opus') throw ONLY_DONE;
   }
@@ -544,7 +537,7 @@ try {
 
   // ---- A new version is out (MOCK_UPDATE): the Dashboard's update banner. A narrow window, so the text stays readable in the manual.
   if (!process.argv[2] || process.argv[2] === 'update') {
-    const su = await mock({ MOCK_UPDATE: '1.9.10', MOCK_TUNED: '1' }); servers.push(su);
+    const su = await mock({ MOCK_UPDATE: '1.9.12', MOCK_TUNED: '1' }); servers.push(su);
     const p = await newPage(browser, su.url, 800);
     await sleep(1200); await login(p);
     await go(p, su.url, '/', 1500);

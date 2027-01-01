@@ -467,7 +467,7 @@ func TestCoreWide(t *testing.T) {
 		t.Fatal("Play wrote at 48 kHz")
 	}
 
-	r.(WideRadio).SetWide(true)
+	r.(WideRadio).SetWide(true, true)
 	src.ch <- frameOf(9) // ends the read in progress
 	<-r.Capture()
 	for i := 0; i < 5; i++ {
@@ -483,11 +483,22 @@ func TestCoreWide(t *testing.T) {
 	r.Play(got)
 	waitFor(t, "the 48 kHz frame", func() bool { return sink.n() == 1 })
 
+	// To the radio only: what comes from it is at 8 kHz.
+	r.(WideRadio).SetWide(false, true)
+	src.wide <- w // ends the read in progress
+	<-r.Capture()
+	src.ch <- frameOf(7)
+	if s := <-r.Capture(); s.Wide != nil || s.PCM != frameOf(7) {
+		t.Fatalf("capture is at 48 kHz with only the other way on: %v", s.PCM[:3])
+	}
+	r.Play(got)
+	waitFor(t, "the second 48 kHz frame", func() bool { return sink.n() == 2 })
+
 	// Off again: a 48 kHz side is not played.
-	r.(WideRadio).SetWide(false)
+	r.(WideRadio).SetWide(false, false)
 	r.Play(got)
 	waitFor(t, "the second 8 kHz frame", func() bool { f, _ := sink.got(); return len(f) == 2 })
-	if sink.n() != 1 {
+	if sink.n() != 2 {
 		t.Fatal("Play wrote at 48 kHz with SetWide off")
 	}
 }
