@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.10.0] - 2027-01-01
+## [1.9.10] - 2027-01-01
 
 ### Added
 - AllStar: Opus audio at 48 kHz with nodes that support it; other nodes get µ-law as before (can be turned off)
@@ -12,7 +12,10 @@ Release notes are taken from the section of the tag being released
 - The ASL tile shows HD on a link with Opus
 
 ### Changed
-- If you turn Opus off, turn it on again before going back to 1.9 or older: those versions cannot load a configuration with it off
+- If you turn Opus off, turn it on again before going back to 1.9.9 or older: those versions cannot load a configuration with it off
+
+### Fixed
+- The "connecting to" message now changes to "connected to" when the link is up, or says why it failed
 
 ## [1.9.9] - 2027-01-01
 

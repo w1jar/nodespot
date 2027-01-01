@@ -6,6 +6,7 @@ import { toast, toastError } from './toast.svelte';
 import { modeTitle, needsVocoder, slotFor, targetBody } from './modes';
 import { hostSlot, isSplit, slotChoice, tsName, type SlotNumber, type SlotOption } from './hatsplit';
 import { vocoder } from './vocoder.svelte';
+import { connectTo } from './connect.svelte';
 import { chipAction, chipBackground, chipTargets, firstBackground } from './dashboard';
 import { added } from './modeset.svelte';
 import type { Favorite, Target } from './types';
@@ -38,9 +39,8 @@ export async function doTap(f: Favorite, radioSlot?: SlotNumber): Promise<number
   slotUi.busy = String(f.id);
   const sl = radioSlot ?? slotFor(app.modes.find((m) => m.name === f.mode), f.slot);
   try {
-    await api.select(f.mode, targetBody(f.target, { ...(f.label && f.label !== f.target ? { name: f.label } : {}), ...(sl ? { slot: sl } : {}) }));
-    toast(`${modeTitle(f.mode, app.modes)}: connecting to ${f.label || f.target}${radioSlot ? ` on ${tsName(radioSlot)}` : ''}`);
-    if (needsVocoder(app.modes.find((m) => m.name === f.mode), vocoder.status, app.node?.radio.preset, app.node?.vocoder)) toast('Connected, but no voice without a vocoder: see Settings, Vocoders.', 'info', 7000);
+    await connectTo({ mode: f.mode, target: f.target, ...(radioSlot ? { radioSlot } : { slot: sl }) }, f.label || f.target,
+      () => api.select(f.mode, targetBody(f.target, { ...(f.label && f.label !== f.target ? { name: f.label } : {}), ...(sl ? { slot: sl } : {}) })));
     return sl;
   } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
 }
@@ -80,7 +80,8 @@ export async function unlinkMode() {
 export async function reconnectSlot(mode: string, t: Target, slot: number) {
   if (slotUi.busy || !mode) return;
   slotUi.busy = `re${slot}`;
-  try { await api.select(mode, targetBody(t.id, { ...(t.name && t.name !== t.id ? { name: t.name } : {}), slot })); toast(`${modeTitle(mode, app.modes)}: connecting to ${t.id} on ${tsName(slot)}`); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
+  const at = isSplit(app.node) ? { radioSlot: hostSlot(app.node, mode) || slot } : { slot };
+  try { await connectTo({ mode, target: t.id, ...at }, t.id, () => api.select(mode, targetBody(t.id, { ...(t.name && t.name !== t.id ? { name: t.name } : {}), slot }))); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
 }
 
 /** A mode chip of the Dashboard's mode row. One radio: make the mode active and reconnect its last target(s) (a duplex hat: each slot's own), or just start it

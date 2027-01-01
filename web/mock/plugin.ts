@@ -243,7 +243,7 @@ const mockModem = () => {
     lastRxCall: { slot: 2, src: 3100001, dst: 91, since: iso(now() - 300e3), end: iso(now() - 295.8e3), quality: { bursts: 71, ber: 0.008, loss: 0 } } };
 };
 const started = new Date(Date.now() - 5 * 3600e3).toISOString();
-let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
+let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle' | 'connecting' | 'connected' | 'error' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
 // MOCK_DSTAR=1: D-Star is the active mode, linked to the made-up REF001 C with read/write access (the status detail "REF001 C · read/write", as the node reports it).
 // MOCK_DSTAR=ro: the same link, but the reflector lets the node listen only ("REF001 C · receive only", receiveOnly).
 // MOCK_DSTAR=named: linked to XRF757 A, a reflector with a name in the lists.
@@ -549,7 +549,7 @@ function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
   return {
     mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state, ...(on && name === 'dstar' && target.startsWith('REF') ? { detail: target + (dstarRO ? ' · receive only' : ' · read/write'), ...(dstarRO && state === 'connected' ? { receiveOnly: true } : {}) } : {}),
-    ...(on && target ? { target: { id: target, ...(linkMock && name === 'dmr' ? { name: 'WorldWide' } : {}), ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(name === 'dstar' ? { name: HOSTS_ALL.dextra.find((h) => target.startsWith(h.value))?.name } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
+    ...(on && target ? { target: { id: target, ...(linkMock && name === 'dmr' ? { name: 'WorldWide' } : {}), ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(name === 'dstar' ? { name: HOSTS_ALL.dextra.find((h) => target.startsWith(h.value))?.name } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}), ...(on && state === 'error' ? { error: `link to ${target}: iax2: call rejected by node ${target}: No authority found (cause code 50)` } : {}),
     ...(on && hat && !split && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, ...(dup[h.slot] ? { target: { id: dup[h.slot], slot: h.slot } } : {}), state: state === 'idle' || !dup[h.slot] ? 'ready' : state, ...(process.env.MOCK_MAP === '1' ? mapTalker(h.slot) : talker && h.slot === 2 && dup[2] ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), target: dup[2], ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}) })) } : {}),
     ...(on && talker ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), ...(target ? { target } : {}), ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}),
     ...(on && linkDownMock && name === 'dmr' && target ? { linkDown: [{ slot: 0, tg: Number(target) }] } : {}),
@@ -709,7 +709,7 @@ export function mockApi(): Plugin {
     if (mode && t) tunes[mode] = { target: t, ...(bothSlots(mode) ? { slot: slot === 1 ? 1 : slot === 2 ? 2 : tunes[mode]?.slot ?? 2 } : {}) };
     else if (mode && !tunes[mode]?.unlinked && tunes[mode]?.target) t = tunes[mode].target;
     if (hat && !split && mode === 'bm' && t) dup[tunes[mode]?.slot ?? 2] = t;
-    if (!mode) { target = ''; state = 'idle'; } else if (t) { target = t; state = 'connecting'; setTimeout(() => { if (active === mode && target === t) { state = 'connected'; pushNode(); event('state', { state: 'connected' }); } }, 1200); } else if (mode === 'echotest') { target = ''; state = 'connected'; } else { target = ''; state = 'idle'; }
+    if (!mode) { target = ''; state = 'idle'; } else if (t) { target = t; state = 'connecting'; setTimeout(() => { if (active === mode && target === t) { state = mode === 'allstar' && t === '2002' ? 'error' : 'connected'; since = iso(now()); pushNode(); event('state', { state }); } }, 1200); } else if (mode === 'echotest') { target = ''; state = 'connected'; } else { target = ''; state = 'idle'; }
     pushNode();
   };
   const sched = createSchedules({

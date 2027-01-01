@@ -109,7 +109,7 @@ func Spec() mode.Spec {
 }
 
 // dropDefaultOpus leaves the Opus setting out of the saved settings while it
-// is on, its default: versions before 1.10.0 do not know it and refuse a
+// is on, its default: versions before 1.9.10 do not know it and refuse a
 // configuration that has it, so an owner could not go back to them.
 func dropDefaultOpus(s mode.Settings) mode.Settings {
 	if on, err := s.Bool(KeyOpus, true); err == nil && on {

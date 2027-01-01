@@ -125,7 +125,7 @@ func TestOpusFallsBack(t *testing.T) {
 	}
 }
 
-// Opus is saved only while it is off: versions before 1.10.0 do not start with
+// Opus is saved only while it is off: versions before 1.9.10 do not start with
 // a setting they do not know.
 func TestOpusSavedOnlyWhenOff(t *testing.T) {
 	sp := Spec()
