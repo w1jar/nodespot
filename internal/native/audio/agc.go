@@ -109,9 +109,6 @@ func (a *AGC) GainDb() float64 { return a.gainDb }
 // Process applies the AGC to f in place.
 func (a *AGC) Process(f *Frame, p AGCParams) { a.run(f[:], p) }
 
-// ProcessWide applies the AGC to w in place.
-func (a *AGC) ProcessWide(w *Wide, p AGCParams) { a.run(w[:], p) }
-
 // run applies the AGC to 20 ms of audio at any sample rate.
 func (a *AGC) run(f []int16, p AGCParams) {
 	var sum, peak float64

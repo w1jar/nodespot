@@ -162,8 +162,7 @@ type Call struct {
 
 	inbound  chan inbound
 	cmds     chan command
-	recv     chan Frame
-	recvWide chan audio.Wide
+	recv     chan audio.Sound
 	events   chan Event
 	answered chan struct{}
 	done     chan struct{}
@@ -172,11 +171,8 @@ type Call struct {
 	err     error
 
 	mu     sync.Mutex
-	wide   bool         // we send Opus: txw is used, else txq
-	txq    []Frame      // ulaw
-	txw    []audio.Wide // Opus
-	up     *audio.Up    // for Send on an Opus call
-	down   *audio.Down  // for SendWide on a ulaw call
+	wide   bool // we send Opus
+	txq    []audio.Sound
 	links  []LinkEntry
 	rxKey  bool
 	stats  Stats
@@ -248,10 +244,7 @@ func Dial(ctx context.Context, cfg Config) (*Call, error) {
 		localCall: uint16(1 + rand.IntN(callNoMask)),
 		inbound:   make(chan inbound, 256),
 		cmds:      make(chan command, 16),
-		recv:      make(chan Frame, recvQueue),
-		recvWide:  make(chan audio.Wide, recvQueue),
-		up:        audio.NewUp(),
-		down:      audio.NewDown(),
+		recv:      make(chan audio.Sound, recvQueue),
 		events:    make(chan Event, eventQueue),
 		answered:  make(chan struct{}),
 		done:      make(chan struct{}),
@@ -326,63 +319,31 @@ func (c *Call) do(cmd command) error {
 // Send queues one frame for transmission. Frames are sent only while the
 // call is keyed (Key(true)); while keyed and the queue is empty, silence is
 // sent so the far node stays keyed, as app_rpt does. An Opus call sends the
-// frame at 48 kHz.
-func (c *Call) Send(f Frame) {
+// 48 kHz side (raised from 8 kHz when there is none), a ulaw call the other.
+func (c *Call) Send(s audio.Sound) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	switch {
-	case c.closed:
-	case c.wide:
-		c.queueWide(c.up.Frame(&f))
-	default:
-		c.queue(f)
+	if c.closed {
+		return
 	}
-}
-
-// SendWide is Send for a 48 kHz frame. A ulaw call sends it at 8 kHz.
-func (c *Call) SendWide(w audio.Wide) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	switch {
-	case c.closed:
-	case c.wide:
-		c.queueWide(w)
-	default:
-		c.queue(c.down.Frame(&w))
-	}
-}
-
-// queue and queueWide add to the transmit queue. Called with mu.
-func (c *Call) queue(f Frame) {
 	if len(c.txq) >= TxQueueMax {
 		c.txq = c.txq[1:]
 		c.stats.TxDropped++
 	}
-	c.txq = append(c.txq, f)
+	c.txq = append(c.txq, s)
 }
 
-func (c *Call) queueWide(w audio.Wide) {
-	if len(c.txw) >= TxQueueMax {
-		c.txw = c.txw[1:]
-		c.stats.TxDropped++
-	}
-	c.txw = append(c.txw, w)
-}
-
-// Wide reports whether the call sends Opus, so SendWide keeps the full
-// bandwidth.
+// Wide reports whether the call sends Opus.
 func (c *Call) Wide() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.wide
 }
 
-// Recv returns voice received as ulaw, played out of the jitter buffer every
-// 20 ms while the far side sends. It is closed when the call ends.
-func (c *Call) Recv() <-chan Frame { return c.recv }
-
-// RecvWide is Recv for voice received as Opus.
-func (c *Call) RecvWide() <-chan audio.Wide { return c.recvWide }
+// Recv returns received voice, played out of the jitter buffer every 20 ms
+// while the far side sends; what came as Opus has a 48 kHz side. It is closed
+// when the call ends.
+func (c *Call) Recv() <-chan audio.Sound { return c.recv }
 
 // Events returns far-end events. It is closed when the call ends. If the
 // reader falls behind the oldest events are dropped.

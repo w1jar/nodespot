@@ -133,7 +133,8 @@ func TestCoreCapture(t *testing.T) {
 	src.ch <- frameOf(200)
 	for _, want := range []int16{100, 200} {
 		select {
-		case f := <-r.Capture():
+		case s := <-r.Capture():
+			f := s.PCM
 			if f[0] != want || f[159] != want {
 				t.Fatalf("frame = %d, want %d", f[0], want)
 			}
@@ -162,8 +163,8 @@ func TestCorePlayAndPTT(t *testing.T) {
 	if !r.PTT() {
 		t.Error("PTT not set")
 	}
-	r.Play(frameOf(7))
-	r.Play(frameOf(8))
+	r.Play(audio.Sound{PCM: frameOf(7)})
+	r.Play(audio.Sound{PCM: frameOf(8)})
 	waitFor(t, "frames played", func() bool { f, _ := sink.got(); return len(f) == 2 })
 	if f, _ := sink.got(); f[0][0] != 7 || f[1][0] != 8 {
 		t.Errorf("order wrong: %d %d", f[0][0], f[1][0])
@@ -184,7 +185,7 @@ func TestCorePlayAndPTT(t *testing.T) {
 func TestCorePlayIdleStops(t *testing.T) {
 	r, _, sink, _, _ := newCore()
 	defer r.Close()
-	r.Play(frameOf(1))
+	r.Play(audio.Sound{PCM: frameOf(1)})
 	waitFor(t, "idle stop", func() bool { _, s := sink.got(); return s >= 1 })
 }
 
@@ -195,7 +196,7 @@ func TestCorePlayNeverBlocks(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		for i := 0; i < playQueue*3; i++ {
-			r.Play(frameOf(1))
+			r.Play(audio.Sound{PCM: frameOf(1)})
 		}
 		close(done)
 	}()
@@ -297,7 +298,7 @@ func TestFake(t *testing.T) {
 		t.Fatal("fresh fake should be idle")
 	}
 	f.Inject(frameOf(5))
-	if got := <-f.Capture(); got[0] != 5 {
+	if got := (<-f.Capture()).PCM; got[0] != 5 {
 		t.Errorf("captured %d", got[0])
 	}
 	f.SetCarrier(true)
@@ -314,7 +315,7 @@ func TestFake(t *testing.T) {
 		t.Error("Carrier false")
 	}
 	f.SetPTT(true)
-	f.Play(frameOf(9))
+	f.Play(audio.Sound{PCM: frameOf(9)})
 	f.SetPTT(false)
 	if p := f.Played(); len(p) != 1 || p[0][3] != 9 {
 		t.Errorf("played = %v", len(p))
@@ -334,7 +335,7 @@ func TestFake(t *testing.T) {
 	}
 	f.Close()
 	f.Inject(frameOf(1)) // after close: ignored, no panic
-	f.Play(frameOf(1))
+	f.Play(audio.Sound{PCM: frameOf(1)})
 	f.SetCarrier(false)
 	f.Close()
 }
@@ -449,36 +450,44 @@ func (s *wideSink) n() int { s.wmu.Lock(); defer s.wmu.Unlock(); return len(s.wi
 
 func TestCoreWide(t *testing.T) {
 	src, sink := &wideSource{newFakeSource(), make(chan audio.Wide, 10)}, &wideSink{fakeSink: &fakeSink{}}
-	r := New(Parts{Capture: src, Playback: sink, PTT: &fakeKeyer{changes: make(chan bool, 4)}, Mixer: &fakeMixer{}}).(WideRadio)
-	defer r.(Radio).Close()
+	r := New(Parts{Capture: src, Playback: sink, PTT: &fakeKeyer{changes: make(chan bool, 4)}, Mixer: &fakeMixer{}})
+	defer r.Close()
 	var w audio.Wide
 	for i := range w {
 		w[i] = 1000
 	}
 	// Off: the capture is at 8 kHz, and Play goes out at 8 kHz.
 	src.ch <- frameOf(7)
-	if f := <-r.(Radio).Capture(); f != frameOf(7) {
-		t.Fatalf("8 kHz capture: %v", f[:3])
+	if s := <-r.Capture(); s != (audio.Sound{PCM: frameOf(7)}) {
+		t.Fatalf("8 kHz capture: %v", s.PCM[:3])
 	}
-	r.(Radio).Play(frameOf(8))
+	r.Play(audio.Sound{PCM: frameOf(8)})
 	waitFor(t, "the 8 kHz frame", func() bool { f, _ := sink.got(); return len(f) == 1 })
 	if sink.n() != 0 {
 		t.Fatal("Play wrote at 48 kHz")
 	}
 
-	r.SetWide(true)
+	r.(WideRadio).SetWide(true)
 	src.ch <- frameOf(9) // ends the read in progress
-	<-r.(Radio).Capture()
+	<-r.Capture()
 	for i := 0; i < 5; i++ {
 		src.wide <- w
 	}
-	var got WideFrame
+	var got audio.Sound
 	for i := 0; i < 5; i++ {
-		got = <-r.CaptureWide()
+		got = <-r.Capture()
 	}
-	if got.Wide != w || got.Frame[80] < 990 || got.Frame[80] > 1010 {
-		t.Fatalf("48 kHz capture: %d, at 8 kHz %d", got.Wide[0], got.Frame[80])
+	if got.Wide == nil || *got.Wide != w || got.PCM[80] < 990 || got.PCM[80] > 1010 {
+		t.Fatalf("48 kHz capture: %v, at 8 kHz %d", got.Wide, got.PCM[80])
 	}
-	r.PlayWide(got)
+	r.Play(got)
 	waitFor(t, "the 48 kHz frame", func() bool { return sink.n() == 1 })
+
+	// Off again: a 48 kHz side is not played.
+	r.(WideRadio).SetWide(false)
+	r.Play(got)
+	waitFor(t, "the second 8 kHz frame", func() bool { f, _ := sink.got(); return len(f) == 2 })
+	if sink.n() != 1 {
+		t.Fatal("Play wrote at 48 kHz with SetWide off")
+	}
 }

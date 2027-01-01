@@ -211,9 +211,9 @@ func TestListenEmphasisResetsBetweenCalls(t *testing.T) {
 	}
 	// Frames given as already emphasised are left alone.
 	g := sineFrame(emphHz, 1000, 0)
-	h.PublishWide(0, &g, nil, true)
+	h.PublishSound(0, &audio.Sound{PCM: g}, true)
 	if got := <-l.C; got.PCM != g {
-		t.Error("PublishWide changed the frame")
+		t.Error("PublishSound changed the frame")
 	}
 }
 

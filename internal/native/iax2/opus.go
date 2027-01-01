@@ -134,6 +134,7 @@ func opusSamples(b []byte) int {
 // opusTx encodes what we send. Owned by the call's loop.
 type opusTx struct {
 	enc *opus.Encoder
+	up  *audio.Up // for audio that came at 8 kHz
 	pcm []float32
 	buf []byte
 }
@@ -143,13 +144,13 @@ func newOpusTx() (*opusTx, error) {
 	if err != nil {
 		return nil, fmt.Errorf("iax2: opus encoder: %w", err)
 	}
-	return &opusTx{enc: enc, pcm: make([]float32, audio.WideSamples), buf: make([]byte, opusMaxPacket)}, nil
+	return &opusTx{enc: enc, up: audio.NewUp(), pcm: make([]float32, audio.WideSamples), buf: make([]byte, opusMaxPacket)}, nil
 }
 
-// encode returns the packet of w in a slice of its own (a full frame keeps it
+// encode returns the packet of snd in a slice of its own (a full frame keeps it
 // until it is acknowledged).
-func (o *opusTx) encode(w *audio.Wide) ([]byte, error) {
-	for i, s := range w {
+func (o *opusTx) encode(snd audio.Sound) ([]byte, error) {
+	for i, s := range o.up.Wide(snd) {
 		o.pcm[i] = float32(s) / 32768
 	}
 	n, err := o.enc.EncodeFloat32(o.pcm, o.buf)
@@ -165,7 +166,8 @@ func (o *opusTx) encode(w *audio.Wide) ([]byte, error) {
 // opusRx decodes what we play. Owned by the call's loop.
 type opusRx struct {
 	dec  opus.Decoder
-	last []byte // the packet decoded last
+	down *audio.Down // what was decoded to 8 kHz
+	last []byte      // the packet decoded last
 	pcm  [opusMaxSamples]int16
 	n    int // samples of last in pcm, 0 when it did not decode
 	loss int // lost samples in a row
@@ -177,7 +179,7 @@ func newOpusRx() (*opusRx, error) {
 	if err != nil {
 		return nil, fmt.Errorf("iax2: opus decoder: %w", err)
 	}
-	return &opusRx{dec: dec}, nil
+	return &opusRx{dec: dec, down: audio.NewDown()}, nil
 }
 
 // play returns the 20 ms p stands for, concealed where its packet is missing

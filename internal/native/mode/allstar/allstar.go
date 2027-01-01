@@ -20,20 +20,14 @@ import (
 
 // Link is the part of *iax2.Call the mode uses, so tests can fake it.
 type Link interface {
-	Recv() <-chan iax2.Frame
+	Recv() <-chan audio.Sound
 	Events() <-chan iax2.Event
 	Done() <-chan struct{}
 	Err() error
 	Key(on bool) error
-	Send(f iax2.Frame)
+	Send(s audio.Sound)
+	Wide() bool // it sends Opus
 	Hangup() error
-}
-
-// wideLink is the part of *iax2.Call for 48 kHz audio (Opus).
-type wideLink interface {
-	Wide() bool
-	RecvWide() <-chan audio.Wide
-	SendWide(w audio.Wide)
 }
 
 // Registrar is the part of *register.Registrar the mode uses.
@@ -77,7 +71,6 @@ type Options struct {
 // Mode is the AllStar mode.
 type Mode struct {
 	mode.Base
-	mode.WideRecv
 
 	env      mode.Env
 	node     string
@@ -126,7 +119,6 @@ var _ mode.WideMode = (*Mode)(nil)
 func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	m := &Mode{env: env, opt: opt, runKick: make(chan struct{}, 1)}
 	m.Init(mode.AllStar, "AllStar", env.Clock())
-	m.InitWide()
 	var err error
 	m.node = s.Get(KeyNode, "")
 	m.password = s.Get(KeyPassword, "")
@@ -653,31 +645,10 @@ func (m *Mode) Stop() error {
 // never blocks: keying is a round trip to the IAX2 session, so it is handed
 // to the link's keyer goroutine. Frames queued before the key takes effect
 // are kept by the call and sent once it is keyed.
-func (m *Mode) Send(f audio.Frame) {
-	if l := m.keyForSend(); l != nil {
-		l.Send(f)
-	}
-}
+func (m *Mode) Send(f audio.Frame) { m.SendSound(audio.Sound{PCM: f}) }
 
-// SendWide is Send at 48 kHz.
-func (m *Mode) SendWide(w audio.Wide) {
-	switch l := m.keyForSend().(type) {
-	case nil:
-	case wideLink:
-		l.SendWide(w)
-	}
-}
-
-// WideTx reports whether the link sends Opus.
-func (m *Mode) WideTx() bool {
-	m.mu.Lock()
-	l, ok := m.link.(wideLink)
-	m.mu.Unlock()
-	return ok && l.Wide()
-}
-
-// keyForSend is the link a frame goes to (nil: none), keyed if it is not.
-func (m *Mode) keyForSend() Link {
+// SendSound implements mode.WideMode.
+func (m *Mode) SendSound(s audio.Sound) {
 	m.mu.Lock()
 	l := m.link
 	keyNow := l != nil && !m.keyed
@@ -687,10 +658,21 @@ func (m *Mode) keyForSend() Link {
 		wantKey(m.keyc, true)
 	}
 	m.mu.Unlock()
+	if l == nil {
+		return
+	}
 	if keyNow && sp != nil {
 		sp.Keyed(true)
 	}
-	return l
+	l.Send(s)
+}
+
+// WideTx implements mode.WideMode: the link sends Opus.
+func (m *Mode) WideTx() bool {
+	m.mu.Lock()
+	l := m.link
+	m.mu.Unlock()
+	return l != nil && l.Wide()
 }
 
 // TxLinked reports whether audio sent now goes anywhere: a node is linked,
@@ -989,13 +971,9 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		m.TalkEnd()
 	}()
 	recv, events := l.Recv(), l.Events()
-	var recvWide <-chan audio.Wide
 	codec := "ulaw"
-	if w, ok := l.(wideLink); ok {
-		recvWide = w.RecvWide()
-		if w.Wide() {
-			codec = "opus"
-		}
+	if l.Wide() {
+		codec = "opus"
 	}
 	m.env.Logger().Info("allstar: codec", "to", t.ID, "codec", codec)
 	var statTick <-chan time.Time
@@ -1015,18 +993,12 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		case <-ctx.Done():
 			_ = l.Hangup()
 			return nil
-		case f, ok := <-recv:
+		case s, ok := <-recv:
 			if !ok {
 				recv = nil
 				continue
 			}
-			m.Deliver(f)
-		case w, ok := <-recvWide:
-			if !ok {
-				recvWide = nil
-				continue
-			}
-			m.DeliverWide(&m.Base, w)
+			m.DeliverSound(s)
 		case ev, ok := <-events:
 			if !ok {
 				events = nil

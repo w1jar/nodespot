@@ -23,7 +23,7 @@ type Base struct {
 	title string
 	now   func() time.Time
 
-	recv   chan audio.Frame
+	recv   chan audio.Sound
 	events chan Event
 	// overflow counts frames Deliver dropped because the queue was full.
 	overflow atomic.Uint64
@@ -57,7 +57,7 @@ func (b *Base) InitBuffer(name, title string, now func() time.Time, recv int) {
 		recv = RecvBuffer
 	}
 	b.name, b.title, b.now = name, title, now
-	b.recv = make(chan audio.Frame, recv)
+	b.recv = make(chan audio.Sound, recv)
 	b.events = make(chan Event, EventBuffer)
 	b.st = Status{Mode: name, Title: title, State: StateIdle, Since: now()}
 }
@@ -78,7 +78,7 @@ func (b *Base) SetTitle(title string) {
 }
 
 // Recv carries network audio for the radio.
-func (b *Base) Recv() <-chan audio.Frame { return b.recv }
+func (b *Base) Recv() <-chan audio.Sound { return b.recv }
 
 // Events carries the mode's events.
 func (b *Base) Events() <-chan Event { return b.events }
@@ -88,11 +88,28 @@ func (b *Base) Now() time.Time { return b.now() }
 
 // Deliver queues one frame for the radio, dropping the oldest frame when
 // the node is not keeping up. Dropped frames are counted (Overflow).
-func (b *Base) Deliver(f audio.Frame) {
+func (b *Base) Deliver(f audio.Frame) { b.DeliverSound(audio.Sound{PCM: f}) }
+
+// DeliverSound is Deliver for audio that may have a 48 kHz side.
+func (b *Base) DeliverSound(s audio.Sound) {
 	if b.muted.Load() {
 		return // in the background: nobody plays it
 	}
-	pushOldest(b.recv, f, &b.overflow)
+	select {
+	case b.recv <- s:
+		return
+	default:
+	}
+	select {
+	case <-b.recv:
+		b.overflow.Add(1)
+	default:
+	}
+	select {
+	case b.recv <- s:
+	default:
+		b.overflow.Add(1)
+	}
 }
 
 // Overflow is how many frames Deliver has dropped because the queue for

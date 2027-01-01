@@ -594,7 +594,7 @@ func (e *Engine) tuneBlockerLocked(start bool) *TuneBlocker {
 		}
 		return &TuneBlocker{Code: "linked", Message: fmt.Sprintf("The node is linked to %s. The test would be heard there, so switch to the Parrot first.", where)}
 	}
-	if start && (in.m.Talking() || netQueued(in.m) > 0) {
+	if start && (in.m.Talking() || len(in.m.Recv()) > 0) {
 		return &TuneBlocker{Code: "busy", Message: "The active mode is talking right now. Try again when it is quiet."}
 	}
 	return nil
@@ -804,7 +804,7 @@ func (e *Engine) tuneTick(now time.Time, m mode.Mode) {
 		e.tuneAbortLocked("The mode was switched off during the test.")
 	case m != nil && e.active.name != mode.EchoTest && e.tuneLinked(e.active):
 		e.tuneAbortLocked("The node linked to " + e.active.name + " during the test, so it was stopped. Your settings were not changed.")
-	case m != nil && (m.Talking() || netQueued(m) > 0):
+	case m != nil && (m.Talking() || len(m.Recv()) > 0):
 		e.tuneAbortLocked("A call came in from the network during the test, so it was stopped. Your settings were not changed.")
 	}
 }

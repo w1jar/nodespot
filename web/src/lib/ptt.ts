@@ -2,7 +2,7 @@
 // WebSocket: binary 0x02 TX [slot][160 samples of int16 LE, 8 kHz, 20 ms] (also the heartbeat), 0x03 KEY [slot][flags] and
 // 0x04 UNKEY [slot]. The node answers with TEXT JSON state messages (parseState). When the state says rate 48000 the audio goes as
 // 0x08 TX [slot][960 samples at 48 kHz].
-import { FRAME, RATE, WIDE_FRAME, WIDE_RATE } from './listen.ts';
+import { FRAME, RATE, wideCutoff, WIDE_FRAME, WIDE_RATE } from './listen.ts';
 
 export const TYPE_TX = 2;
 export const TYPE_KEY = 3;
@@ -30,7 +30,7 @@ export class Downsampler {
   constructor(inRate: number, outRate = RATE) {
     this.step = inRate / outRate;
     const wide = outRate === WIDE_RATE;
-    this.fc = (wide ? Math.min(20000, 0.45 * inRate) : CUTOFF) / inRate;
+    this.fc = (wide ? wideCutoff(inRate) : CUTOFF) / inRate;
     // Blackman transition width ~ 5.5 / taps; we want ~1.2 kHz (3.4 to 4.6 kHz), and 4 kHz at 48 kHz.
     this.half = Math.max(8, Math.ceil((5.5 * inRate) / (wide ? 4000 : 1200) / 2));
   }

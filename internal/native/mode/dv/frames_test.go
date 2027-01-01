@@ -246,7 +246,7 @@ func TestFramesOffDecodes(t *testing.T) {
 	sink := recvT(t, n.ran, "run")
 	sink.Header(network.CallHeader{Call: 5, SrcID: 1234567, TG: 91})
 	sink.Voice(network.VoiceFrame{Call: 5, Data: ambeFrame(42)})
-	f := recvT(t, m.Recv(), "audio")
+	f := recvT(t, m.Recv(), "audio").PCM
 	if f[0] != 42 {
 		t.Errorf("decoded %d", f[0])
 	}

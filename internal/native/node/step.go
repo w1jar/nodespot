@@ -100,7 +100,7 @@ type simplex struct {
 	// rfHold is a FIFO of the last rfHeld conditioned frames not yet sent,
 	// so the frames of a '*' still in it can be dropped when it is
 	// recognized.
-	rfHold    [dtmf.MinFrames]audio.Frame
+	rfHold    [dtmf.MinFrames]audio.Sound
 	rfHeld    int
 	rfCmdTail bool // a command ended with '#': mute what is left of its tone
 	// rfOn: a local transmission is being received and forwarded to the
@@ -150,11 +150,11 @@ type simplex struct {
 	tone      audio.Source
 	toneLimit time.Time
 
-	modeAGC, radioAGC *audio.AGC
+	modeAGC, radioAGC *audio.SoundAGC
 	// lout is the outgoing audio (network, tones, the ID), for Listen: one
 	// frame per tick goes out (listenFlush). The radio's own received audio
 	// is never played in Listen.
-	lout  audio.Frame
+	lout  audio.Sound
 	lhave bool
 	// lpre says lout carries network audio or recorded speech after the
 	// software pre-emphasis (flatAudio), so Listen must not emphasise it again.
@@ -180,10 +180,9 @@ type simplex struct {
 	// mode with RecvHeadroomDb only (D-Star, see tapSound).
 	txEss *audio.DeEsser
 
-	// wide is the 48 kHz side of the audio above (wide.go); lwide is lout's
-	// when the network's audio came at 48 kHz.
-	wide  wideAudio
-	lwide *audio.Wide
+	// airUp and listenUp raise what the node adds (tones, the ID, messages) to
+	// 48 kHz, for the radio and for Listen (wide.go).
+	airUp, listenUp *audio.Up
 
 	// dtmf is the DTMF command being entered (see dtmfcmd.go).
 	dtmf dtmfState
@@ -256,8 +255,7 @@ func (e *Engine) Step(now time.Time) {
 	s := &e.sx
 	p := e.stepParamsLocked()
 	m := e.analogModeLocked()
-	e.setNetWide(m)
-	wr := e.wideRadioLocked(p)
+	e.setRadioWide(p)
 	if s.pttStuck && !s.ptt {
 		e.retryUnkey(now)
 	}
@@ -292,7 +290,7 @@ func (e *Engine) Step(now time.Time) {
 	if e.tuneBlocksRF() || m != nil && playOnly(m) {
 		mRF = nil
 	}
-	e.stepRF(now, mRF, rfActive, wr)
+	e.stepRF(now, mRF, rfActive)
 	on := rfActive && !s.rfLocked && mRF != nil
 	nowhere := on && e.goesNowhere(mRF)
 	if nowhere {
@@ -308,13 +306,12 @@ func (e *Engine) Step(now time.Time) {
 	}
 
 	// Network side: the active mode's audio for the radio.
-	var nf audio.Frame
-	var nw *audio.Wide // nf at 48 kHz, when it came so
+	var nf audio.Sound
 	haveNet, netTalking := false, false
 	late := false // no frame in a call that goes on: the next one is late
 	if m != nil {
 		if rfActive {
-			s.netDropped += uint64(netDrain(m)) // the receiver has priority
+			s.netDropped += uint64(drain(m.Recv())) // the receiver has priority
 			s.netPlaying, s.prebufAt = false, time.Time{}
 		} else {
 			e.prebuffer(now, m)
@@ -322,13 +319,16 @@ func (e *Engine) Step(now time.Time) {
 			// the key-up delay, so the first word goes out on the air.
 			keyedUp := p.txOnDelay <= 0 || (s.ptt && now.Sub(s.pttAt) >= p.txOnDelay)
 			if s.netPlaying && (keyedUp || s.txLocked) {
-				if nf, nw, haveNet = e.netNext(m); !haveNet {
+				select {
+				case nf = <-m.Recv():
+					haveNet = true
+				default:
 					ambe, builtIn := e.codedSpeechLocked()
 					late = (ambe || builtIn) && m.Talking() && !s.txLocked
 				}
 			}
 		}
-		netTalking = haveNet || m.Talking() || netQueued(m) > 0
+		netTalking = haveNet || m.Talking() || len(m.Recv()) > 0
 	}
 	if !netTalking {
 		s.netStart, s.txLocked = time.Time{}, false
@@ -337,7 +337,7 @@ func (e *Engine) Step(now time.Time) {
 		s.modeAGC.Reset()
 		s.txPre.Reset()
 		s.txEss.Reset()
-		s.wide.netEnd()
+		s.listenUp.Reset()
 	}
 	wantNet := netTalking && !rfActive && !s.txLocked
 	if wantNet {
@@ -357,7 +357,8 @@ func (e *Engine) Step(now time.Time) {
 
 	// Mix what goes on the air: out is what the node adds (a tone, a
 	// message, the ID), net the network's audio, netAir the same for the radio.
-	var out, net, netAir audio.Frame
+	var out, netAir audio.Frame
+	var net audio.Sound
 	netPre := false // out carries the software pre-emphasis
 	if wantNet && haveNet {
 		net = nf
@@ -369,27 +370,19 @@ func (e *Engine) Step(now time.Time) {
 		if !p.modeAGC {
 			gain += room
 		}
-		audio.ApplyGain(&net, gain)
-		if p.flatAudio {
+		net.Gain(gain)
+		if p.flatAudio { // for a radio: not on the 48 kHz side, which none gets
 			if room > 0 {
-				s.txEss.Process(&net)
+				s.txEss.Process(&net.PCM)
 			}
-			s.txPre.Process(&net)
+			s.txPre.Process(&net.PCM)
 			netPre = true
 		}
 		if p.modeAGC {
 			s.modeAGC.Process(&net, agc)
 		}
-		netAir = net
+		netAir = net.PCM
 		s.fill.Good(&netAir)
-		if nw != nil {
-			// The same at 48 kHz, without the pre-emphasis: that is for a radio,
-			// which never gets this.
-			audio.ApplyGainWide(nw, gain)
-			if p.modeAGC {
-				s.wide.netAGC.ProcessWide(nw, agc)
-			}
-		}
 	} else if wantNet && late {
 		// Without this the radio sends a click, 20 ms of silence and another
 		// click. Only the radio gets the made-up sound: it cannot wait. The
@@ -510,13 +503,8 @@ func (e *Engine) Step(now time.Time) {
 	// (listenpace.go), which share tag 0 on the one tile.
 	if (wantNet && haveNet || idPlaying || toneOn || annOn || tpOn) && e.listen.Active() {
 		s.lpre = netPre
-		s.lout, s.lhave = out, true
-		mix(&s.lout, &net) // published at the end of the tick (listenFlush)
-		if wantNet && nw != nil {
-			lw := *nw
-			addWide(&lw, &out, s.wide.listenUp)
-			s.lwide = &lw
-		}
+		s.lout, s.lhave = net, true // published at the end of the tick (listenFlush)
+		s.lout.Mix(&out, s.listenUp)
 	}
 	want := !rfActive && (content || (s.ptt && now.Before(s.hangUntil)))
 	if e.radioSetup.Load() {
@@ -528,10 +516,7 @@ func (e *Engine) Step(now time.Time) {
 		e.setPTT(want, now)
 	}
 	if s.ptt {
-		if !wantNet {
-			nw = nil
-		}
-		e.playAir(wr, &out, &netAir, nw)
+		e.playAir(&netAir, net.Wide, &out, p)
 	}
 }
 
@@ -581,7 +566,7 @@ func (e *Engine) prebuffer(now time.Time, m mode.Mode) {
 	if s.netPlaying {
 		return
 	}
-	q := netQueued(m)
+	q := len(m.Recv())
 	if q == 0 {
 		return
 	}
@@ -598,18 +583,13 @@ func (e *Engine) prebuffer(now time.Time, m mode.Mode) {
 }
 
 // stepRF forwards the receiver's audio to the active mode while a local
-// station transmits, and ends the transmission when it unkeys. wr is the radio
-// when it runs at 48 kHz.
-func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool, wr radio.WideRadio) {
+// station transmits, and ends the transmission when it unkeys.
+func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 	s := &e.sx
 	p := e.stepParamsLocked()
 	capt := e.o.Radio.Capture()
-	var captWide <-chan radio.WideFrame
-	if wr != nil {
-		captWide = wr.CaptureWide()
-	}
 	if !rfActive || s.rfLocked {
-		e.drainRX(capt, captWide, now)
+		e.drainRX(capt, now)
 		if !rfActive && !s.rfStart.IsZero() {
 			e.overEnd(now, m) // before endRF, which ends the measurements
 			e.endRF(now, m)
@@ -623,7 +603,6 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool, wr radio.Wide
 		s.rxAcc.Reset()
 		s.rxPL.Reset()
 		s.rxDeemph.Reset()
-		s.wide.rfStart()
 		s.rfSound, s.rfHeld, s.rfCmdTail = false, 0, false
 		if s.dtmf.det != nil {
 			s.dtmf.det.Reset()
@@ -634,7 +613,7 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool, wr radio.Wide
 		e.logf(now, "receive timeout: the local station has transmitted for %s", p.txTimeout)
 		e.endRF(now, m)
 		s.rfStart = now // keep the carrier marked busy until it drops
-		e.drainRX(capt, captWide, now)
+		e.drainRX(capt, now)
 		return
 	}
 	if s.rfSentTo != nil && s.rfSentTo != m {
@@ -646,46 +625,38 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool, wr radio.Wide
 		s.rfHeld = 0 // no mode to send what is held to
 	}
 	for i := 0; i < maxCatchUp; i++ {
-		var f audio.Frame
-		var w *audio.Wide // f at 48 kHz
+		var snd audio.Sound
 		select {
-		case f = <-capt:
-		case wf := <-captWide:
-			f, w = wf.Frame, &wf.Wide
+		case snd = <-capt:
 		default:
 			return
 		}
-		s.rx.Add(&f)
+		f := &snd.PCM
+		s.rx.Add(f)
 		s.rxAt = now
-		e.autosetFrame(&f)
+		e.autosetFrame(f)
 		rawClip := 0
 		if s.tune != nil {
-			rawClip = clipCount(&f)
+			rawClip = clipCount(f)
 		}
 		// Keypad tones are read from the audio as it comes in, before the
 		// filters; a command in progress is not sent on.
-		muted := e.dtmfFrame(&f)
+		muted := e.dtmfFrame(f)
 		// The audio is conditioned the same way with no mode to send it
 		// to, so the tuning page can measure it.
 		if p.plFilter {
-			s.rxPL.Process(&f)
+			s.rxPL.Process(f)
 		}
 		if p.flatAudio {
-			s.rxDeemph.Process(&f)
+			s.rxDeemph.Process(f)
 		}
-		e.tuneFrame(&f, rawClip)
-		audio.ApplyGain(&f, p.rxGainDb)
-		pre := f
+		e.tuneFrame(f, rawClip)
+		snd.Gain(p.rxGainDb)
+		pre := *f
 		if p.radioAGC {
-			s.radioAGC.Process(&f, p.rxAGC)
+			s.radioAGC.Process(&snd, p.rxAGC)
 		}
-		if w != nil {
-			audio.ApplyGainWide(w, p.rxGainDb)
-			if p.radioAGC {
-				s.wide.rfAGC.ProcessWide(w, p.rxAGC)
-			}
-		}
-		s.rxAcc.Add(&pre, &f, s.radioAGC.GainDb(), p.rxAGC.MaxGainDb, p.radioAGC)
+		s.rxAcc.Add(&pre, f, s.radioAGC.GainDb(), p.rxAGC.MaxGainDb, p.radioAGC)
 		if m == nil {
 			s.dtmf.done = false
 			continue
@@ -712,13 +683,12 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool, wr radio.Wide
 		}
 		// Hold each frame for dtmf.MinFrames frames before it is sent.
 		if s.rfHeld == len(s.rfHold) {
-			sendRF(m, s.rfHold[0], s.wide.rfHold[0])
+			mode.SendSound(m, s.rfHold[0])
 			s.rfSentTo = m
 			copy(s.rfHold[:], s.rfHold[1:])
-			copy(s.wide.rfHold[:], s.wide.rfHold[1:])
 			s.rfHeld--
 		}
-		s.rfHold[s.rfHeld], s.wide.rfHold[s.rfHeld] = f, w
+		s.rfHold[s.rfHeld] = snd
 		s.rfHeld++
 	}
 }
@@ -738,14 +708,11 @@ func soundFrame(f *audio.Frame) bool {
 }
 
 // drainRX drops the receiver's queued audio after measuring it.
-func (e *Engine) drainRX(c <-chan audio.Frame, cw <-chan radio.WideFrame, now time.Time) {
+func (e *Engine) drainRX(c <-chan audio.Sound, now time.Time) {
 	for {
 		select {
-		case f := <-c:
-			e.sx.rx.Add(&f)
-			e.sx.rxAt = now
-		case f := <-cw:
-			e.sx.rx.Add(&f.Frame)
+		case s := <-c:
+			e.sx.rx.Add(&s.PCM)
 			e.sx.rxAt = now
 		default:
 			return
@@ -760,7 +727,7 @@ func (e *Engine) endRF(now time.Time, m mode.Mode) {
 	// What is held goes out before the end, unless a command is in progress.
 	if s.rfHeld > 0 && !s.dtmf.on && !s.rfCmdTail && m != nil {
 		for i := 0; i < s.rfHeld; i++ {
-			sendRF(m, s.rfHold[i], s.wide.rfHold[i])
+			mode.SendSound(m, s.rfHold[i])
 		}
 		s.rfSentTo = m
 	}
@@ -913,7 +880,7 @@ func (e *Engine) logf(now time.Time, format string, args ...any) {
 }
 
 // drain empties c and returns how many frames it held.
-func drain[T any](c <-chan T) int {
+func drain(c <-chan audio.Sound) int {
 	n := 0
 	for {
 		select {
@@ -926,19 +893,7 @@ func drain[T any](c <-chan T) int {
 }
 
 // mix adds b into a with saturation.
-func mix(a, b *audio.Frame) { mixSamples(a[:], b[:]) }
-
-func mixSamples(a, b []int16) {
-	for i := range a {
-		v := int32(a[i]) + int32(b[i])
-		if v > 32767 {
-			v = 32767
-		} else if v < -32768 {
-			v = -32768
-		}
-		a[i] = int16(v)
-	}
-}
+func mix(a, b *audio.Frame) { audio.Mix(a[:], b[:]) }
 
 // listenFlush gives the listeners this tick's outgoing audio: what goes to the
 // radio (network, tones, the ID). What the radio itself receives is not played.
@@ -946,9 +901,8 @@ func mixSamples(a, b []int16) {
 func (e *Engine) listenFlush() {
 	s := &e.sx
 	if s.lhave {
-		f := s.lout
 		// Already pre-emphasised by the transmit chain (lpre): not again.
-		e.listen.PublishWide(0, &f, s.lwide, s.lpre)
+		e.listen.PublishSound(0, &s.lout, s.lpre)
 	}
-	s.lhave, s.lpre, s.lwide = false, false, nil
+	s.lhave, s.lpre = false, false
 }

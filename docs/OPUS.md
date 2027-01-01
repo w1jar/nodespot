@@ -17,10 +17,13 @@ The codec is `github.com/pion/opus`, in pure Go, as the packages are built witho
 
 ## In the node
 
-The node works on 20 ms frames at 8 kHz (`audio.Frame`), and still does. An Opus call has a 48 kHz frame (`audio.Wide`) beside each of them:
+The node works on 20 ms frames at 8 kHz, and still does: nearly every call starts and ends there. An Opus call has the same 20 ms at 48 kHz beside each of them. Both travel as one value (`audio.Sound`), so there is one path: the same queues, timeouts, gain and AGC calls for every call, and a fix there is a fix for both rates.
 
 - The 8 kHz frame is made from the 48 kHz one with the filter the sound chip's audio always went through. Levels, squelch of silence, DTMF and the meters are taken from it.
-- The 48 kHz frame gets the same gain and its own AGC, and goes only to what can use it.
+- The 48 kHz frame gets the same gain and AGC (each side keeps its own AGC level, as the 8 kHz side may have been through the radio's filters), and goes only to what can use it.
+- An 8 kHz call has no 48 kHz frame, and nothing is converted for it unless a USB sound device runs at 48 kHz.
+
+`TestBothRatesOneBehaviour` plays the same calls with and without the 48 kHz frame (late audio, bursts, timeouts, a local station that cuts in, keypad commands) and expects the same 8 kHz audio, PTT and drops both times.
 
 | Where | Audio of an Opus call |
 |---|---|

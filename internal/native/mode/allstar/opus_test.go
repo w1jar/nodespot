@@ -10,20 +10,9 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
-// opusLink is a fakeLink that negotiated Opus.
-type opusLink struct {
-	*fakeLink
-	recvW chan audio.Wide
-	sentW int // under mu
-}
-
-func (l *opusLink) Wide() bool                  { return true }
-func (l *opusLink) RecvWide() <-chan audio.Wide { return l.recvW }
-func (l *opusLink) SendWide(audio.Wide)         { l.mu.Lock(); l.sentW++; l.mu.Unlock() }
-func (l *opusLink) Stats() iax2.Stats           { return iax2.Stats{} }
-
 func TestOpusLink(t *testing.T) {
-	l := &opusLink{fakeLink: newFakeLink(), recvW: make(chan audio.Wide, 10)}
+	l := newFakeLink()
+	l.opus = true
 	h := newHarnessWith(t, nil, func(o *Options) {
 		o.Dial = func(_ context.Context, cfg iax2.Config) (Link, error) {
 			if !cfg.Opus {
@@ -45,22 +34,19 @@ func TestOpusLink(t *testing.T) {
 	}
 	waitFor(t, "the link", func() bool { return h.m.WideTx() })
 
-	// Without a taker of 48 kHz audio it comes at 8 kHz.
-	l.recvW <- audio.Wide{}
-	waitFor(t, "an 8 kHz frame", func() bool { return len(h.m.Recv()) == 1 })
-	h.m.SetWide(true)
-	l.recvW <- audio.Wide{}
-	waitFor(t, "a 48 kHz frame", func() bool { return len(h.m.RecvWide()) == 1 })
-	if n := len(h.m.Recv()); n != 1 {
-		t.Errorf("%d frames at 8 kHz", n)
+	w := new(audio.Wide)
+	l.recv <- audio.Sound{Wide: w}
+	waitFor(t, "the frame", func() bool { return len(h.m.Recv()) == 1 })
+	if s := <-h.m.Recv(); s.Wide != w {
+		t.Error("its 48 kHz side is gone")
 	}
 
-	h.m.SendWide(audio.Wide{})
+	h.m.SendSound(audio.Sound{Wide: w})
 	h.m.Send(audio.Frame{})
 	waitFor(t, "the key", func() bool { l.mu.Lock(); defer l.mu.Unlock(); return len(l.keys) == 1 && l.keys[0] })
 	l.mu.Lock()
-	if l.sentW != 1 || l.sent != 1 {
-		t.Errorf("sent %d at 48 kHz, %d at 8 kHz", l.sentW, l.sent)
+	if l.sent != 2 {
+		t.Errorf("sent %d frames, want 2", l.sent)
 	}
 	l.mu.Unlock()
 }

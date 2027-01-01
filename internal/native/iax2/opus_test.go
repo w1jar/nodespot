@@ -10,8 +10,8 @@ import (
 )
 
 // wideTone is frame i of a tone at 48 kHz.
-func wideTone(hz float64, i int) audio.Wide {
-	var w audio.Wide
+func wideTone(hz float64, i int) *audio.Wide {
+	w := new(audio.Wide)
 	for k := range w {
 		w[k] = int16(8000 * math.Sin(2*math.Pi*hz*float64(i*len(w)+k)/audio.WideRate))
 	}
@@ -114,7 +114,7 @@ func TestOpusCallSends(t *testing.T) {
 	}
 	// 6 kHz: more than an 8 kHz link can carry.
 	for i := 0; i < 12; i++ {
-		c.SendWide(wideTone(6000, i))
+		c.Send(audio.Sound{Wide: wideTone(6000, i)})
 	}
 	if err := c.Key(true); err != nil {
 		t.Fatal(err)
@@ -147,8 +147,7 @@ func TestOpusCallReceives(t *testing.T) {
 		t.Fatal(err)
 	}
 	send := func(i int) {
-		w := wideTone(6000, i)
-		b, err := tx.encode(&w)
+		b, err := tx.encode(audio.Sound{Wide: wideTone(6000, i)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -164,24 +163,24 @@ func TestOpusCallReceives(t *testing.T) {
 		}
 	}
 	p.sync()
-	var got []audio.Wide
+	var got []audio.Sound
 	for i := 0; i < 20 && len(got) < 5; i++ {
 		clk.Advance(FrameDuration)
 		p.sync()
-		for len(c.RecvWide()) > 0 {
-			got = append(got, <-c.RecvWide())
+		for len(c.Recv()) > 0 {
+			got = append(got, <-c.Recv())
 		}
 	}
 	if len(got) != 5 {
 		t.Fatalf("%d frames, want 5", len(got))
 	}
 	for _, i := range []int{2, 3} {
-		if l := level(got[i][:], 6000, audio.WideRate); l < 2500 || l > 11000 {
+		if got[i].Wide == nil {
+			t.Fatalf("frame %d has no 48 kHz side", i)
+		}
+		if l := level(got[i].Wide[:], 6000, audio.WideRate); l < 2500 || l > 11000 {
 			t.Errorf("frame %d: 6 kHz at %.0f", i, l)
 		}
-	}
-	if len(c.Recv()) != 0 {
-		t.Error("the same audio also came at 8 kHz")
 	}
 	// The peer may send ulaw on this call too.
 	p.sendTS(TypeVoice, FormatULaw, 9000, ulawOf(1000, FrameSamples))
@@ -192,6 +191,8 @@ func TestOpusCallReceives(t *testing.T) {
 	}
 	if len(c.Recv()) != 1 {
 		t.Error("ulaw on an Opus call was not played")
+	} else if s := <-c.Recv(); s.Wide != nil || s.PCM[0] < 900 {
+		t.Errorf("ulaw on an Opus call: 48 kHz side %v, sample %d", s.Wide != nil, s.PCM[0])
 	}
 }
 
@@ -236,7 +237,7 @@ func TestOpusRxBadPackets(t *testing.T) {
 	// in silence.
 	tx, _ := newOpusTx()
 	w := wideTone(1000, 0)
-	good, err := tx.encode(&w)
+	good, err := tx.encode(audio.Sound{Wide: w})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,23 +285,19 @@ func TestOpusLink(t *testing.T) {
 					t.Fatal(err)
 				}
 				// Both kinds of frame may be sent on any call.
-				d.from.Send(Frame{})
+				down := audio.NewDown()
+				d.from.Send(audio.Sound{})
 				for i := 0; i < 15; i++ {
-					d.from.SendWide(wideTone(1000, i))
+					d.from.Send(down.Sound(wideTone(1000, i)))
 				}
 				best := 0.0
 				for end := time.After(waitLong); best < 4000; {
 					select {
-					case f := <-d.to.Recv():
-						if want {
-							t.Fatal("ulaw on an Opus link")
+					case s := <-d.to.Recv():
+						if (s.Wide != nil) != want {
+							t.Fatalf("48 kHz side %v, want %v", s.Wide != nil, want)
 						}
-						best = max(best, level(f[:], 1000, SampleRate))
-					case w := <-d.to.RecvWide():
-						if !want {
-							t.Fatal("Opus on a ulaw link")
-						}
-						best = max(best, level(w[:], 1000, audio.WideRate))
+						best = max(best, level(s.PCM[:], 1000, SampleRate))
 					case <-end:
 						t.Fatalf("the tone never arrived (%.0f)", best)
 					}
@@ -337,7 +334,7 @@ func TestOpusLongPacketLate(t *testing.T) {
 	}
 	enc := func(hz float64, i int) []byte {
 		w := wideTone(hz, i)
-		b, err := tx.encode(&w)
+		b, err := tx.encode(audio.Sound{Wide: w})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -427,7 +424,7 @@ func TestOpusGapFades(t *testing.T) {
 	}
 	for i := 0; i < 10; i++ {
 		w := wideTone(1000, i)
-		b, err := tx.encode(&w)
+		b, err := tx.encode(audio.Sound{Wide: w})
 		if err != nil {
 			t.Fatal(err)
 		}

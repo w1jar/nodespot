@@ -3,7 +3,8 @@
 //
 // Audio is signed 16-bit linear PCM, mono, 8000 Hz, in 20 ms frames of 160
 // samples ([Frame]). An AllStar link with Opus also carries it at 48000 Hz
-// ([Wide]), next to the 8 kHz frames, to whatever can use it (docs/OPUS.md).
+// ([Wide]), beside the 8 kHz frame in a [Sound], to whatever can use it
+// (docs/OPUS.md).
 package audio
 
 import "math"

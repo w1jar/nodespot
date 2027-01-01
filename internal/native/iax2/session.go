@@ -129,7 +129,7 @@ func (s *session) finish(err error) {
 		c.err = err
 		c.mu.Lock()
 		c.closed = true
-		c.txq, c.txw = nil, nil
+		c.txq = nil
 		c.rxKey = false
 		c.mu.Unlock()
 		// Release the line before announcing the end, so a caller that sees
@@ -137,7 +137,6 @@ func (s *session) finish(err error) {
 		_ = c.out.Close()
 		close(c.done)
 		close(c.recv)
-		close(c.recvWide)
 		close(c.events)
 	})
 }
@@ -787,10 +786,11 @@ func (s *session) setTx(on bool, now time.Time) {
 		return
 	}
 	s.c.mu.Lock()
-	s.c.txq, s.c.txw = nil, nil
-	s.c.up.Reset() // the next transmission starts afresh
-	s.c.down.Reset()
+	s.c.txq = nil
 	s.c.mu.Unlock()
+	if s.opusTx != nil {
+		s.opusTx.up.Reset() // the next transmission starts afresh
+	}
 	s.sendControl(CtlRadioUnkey)
 	if s.redundant {
 		s.nextKeyResend = now.Add(redundantTxTime)
@@ -815,28 +815,21 @@ func (s *session) pumpTx(now time.Time) {
 // nextVoice takes the next 20 ms off the transmit queue (silence when it is
 // empty), coded for the call, and its voice subclass.
 func (s *session) nextVoice() ([]byte, uint32) {
-	if s.opusTx != nil {
-		var w audio.Wide
-		s.c.mu.Lock()
-		if len(s.c.txw) > 0 {
-			w = s.c.txw[0]
-			s.c.txw = s.c.txw[1:]
-		}
-		s.c.mu.Unlock()
-		payload, err := s.opusTx.encode(&w)
-		if err != nil && s.c.dbg {
-			s.c.log.Debug("iax2: opus encode", "err", err)
-		}
-		return payload, SubclassOpus
-	}
-	var f Frame
+	var snd audio.Sound
 	s.c.mu.Lock()
 	if len(s.c.txq) > 0 {
-		f = s.c.txq[0]
+		snd = s.c.txq[0]
 		s.c.txq = s.c.txq[1:]
 	}
 	s.c.mu.Unlock()
-	return EncodeFrame(make([]byte, 0, FrameSamples), &f), FormatULaw
+	if s.opusTx == nil {
+		return EncodeFrame(make([]byte, 0, FrameSamples), &snd.PCM), FormatULaw
+	}
+	payload, err := s.opusTx.encode(snd)
+	if err != nil && s.c.dbg {
+		s.c.log.Debug("iax2: opus encode", "err", err)
+	}
+	return payload, SubclassOpus
 }
 
 // sendVoice sends the payload of the next 20 ms. Without one (it could not be
@@ -950,35 +943,36 @@ func (s *session) playout(now time.Time) {
 	js := s.jb.Stats()
 	s.c.count(func(x *Stats) { x.Jitter = js })
 	if st == PlayIdle {
+		if s.opusRx != nil {
+			s.opusRx.down.Reset() // the next transmission starts afresh
+		}
 		return
 	}
+	snd, ok := audio.Sound{PCM: p.pcm}, true
 	if p.wide {
-		s.playWide(p)
-		return
+		snd, ok = s.decodeOpus(p)
 	}
-	select {
-	case s.c.recv <- p.pcm:
-	default:
-		s.c.count(func(x *Stats) { x.RxDropped++ })
+	if ok {
+		select {
+		case s.c.recv <- snd:
+			return
+		default:
+		}
 	}
+	s.c.count(func(x *Stats) { x.RxDropped++ })
 }
 
-// playWide decodes one entry of the jitter buffer that came as Opus to
-// RecvWide.
-func (s *session) playWide(p packet) {
+// decodeOpus decodes one entry of the jitter buffer that came as Opus; ok is
+// false without a decoder.
+func (s *session) decodeOpus(p packet) (snd audio.Sound, ok bool) {
 	if s.opusRx == nil {
 		rx, err := newOpusRx()
 		if err != nil {
 			s.c.log.Warn("iax2: cannot decode Opus", "err", err)
-			s.c.count(func(x *Stats) { x.RxDropped++ })
-			return
+			return snd, false
 		}
 		s.opusRx = rx
 	}
 	w, _ := s.opusRx.play(p)
-	select {
-	case s.c.recvWide <- w:
-	default:
-		s.c.count(func(x *Stats) { x.RxDropped++ })
-	}
+	return s.opusRx.down.Sound(&w), true
 }

@@ -72,10 +72,10 @@ type COSLEDer interface {
 type Radio interface {
 	// Capture returns the received audio, one frame per 20 ms. The channel is
 	// closed by Close. A consumer that falls behind loses the newest frames.
-	Capture() <-chan Frame
+	Capture() <-chan audio.Sound
 	// Play queues a frame for transmit audio. It never blocks; frames are
 	// dropped (and counted) if the device cannot keep up.
-	Play(Frame)
+	Play(audio.Sound)
 	// SetPTT keys or unkeys the transmitter. Unkeying also discards queued
 	// audio.
 	SetPTT(on bool) error
@@ -94,21 +94,12 @@ type Radio interface {
 	Close() error
 }
 
-// WideFrame is 20 ms of audio at 8 kHz and, the same, at 48 kHz.
-type WideFrame struct {
-	Frame
-	Wide audio.Wide
-}
-
 // WideRadio is implemented by a [Radio] whose sound chip can also hand over
 // and take audio at the 48 kHz it runs at.
 type WideRadio interface {
-	// SetWide makes the received audio come from CaptureWide instead of
-	// Capture.
+	// SetWide gives Capture's audio a 48 kHz side and makes Play use the one
+	// it gets. Until then there is only 8 kHz.
 	SetWide(on bool)
-	CaptureWide() <-chan WideFrame
-	// PlayWide is Play at 48 kHz; the two keep their order.
-	PlayWide(WideFrame)
 }
 
 // Config tells Open what to use. The zero value detects everything: a SHARI

@@ -33,9 +33,6 @@ const (
 // towards full scale instead of wrapping or hard clipping.
 func ApplyGain(f *Frame, db float64) { applyGain(f[:], db) }
 
-// ApplyGainWide is ApplyGain for a Wide frame.
-func ApplyGainWide(w *Wide, db float64) { applyGain(w[:], db) }
-
 func applyGain(f []int16, db float64) {
 	if db == 0 {
 		return

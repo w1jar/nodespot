@@ -136,7 +136,7 @@ func TestAudioListenRelayWide(t *testing.T) {
 	// The node reads the request for 48 kHz on its own time.
 	var b []byte
 	for i := 0; i < 100; i++ {
-		hub.PublishWide(0, &f, &w, false)
+		hub.PublishSound(0, &audio.Sound{PCM: f, Wide: &w}, false)
 		if b = read(); b[0] == node.AudioRXWide {
 			break
 		}

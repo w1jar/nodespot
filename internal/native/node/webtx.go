@@ -86,19 +86,12 @@ type WebOwner struct {
 // NewWebOwner returns an owner for a new connection.
 func NewWebOwner() *WebOwner { return &WebOwner{C: make(chan WebState, webStateQueue)} }
 
-// webFrame is 20 ms of the browser's audio, and the same at 48 kHz when it
-// came that way.
-type webFrame struct {
-	audio.Frame
-	wide *audio.Wide
-}
-
 // webTx is the browser transmission in progress. Guarded by Engine.mu.
 type webTx struct {
 	owner *WebOwner // nil: none
 	slot  int       // the tile's slot (0, 1 or 2)
 	in    *instance // the mode it goes to
-	q     []webFrame
+	q     []audio.Sound
 	// playing: the prebuffer has filled; got: a frame arrived since the last
 	// step; sent: a frame went to the mode (so it hears the end).
 	playing, got, sent bool
@@ -113,13 +106,11 @@ type webTx struct {
 	bound   bool
 	// agc levels the browser's audio to the mode's network target, as the
 	// radio's audio is (radioAGC); fresh for every transmission.
-	agc audio.AGC
-	// noLevel: the operator sets the level by hand (KeyNoLevel), so agc and
-	// wideAGC are not used.
+	agc *audio.SoundAGC
+	// noLevel: the operator sets the level by hand (KeyNoLevel), so agc is
+	// not used.
 	noLevel bool
-	// The 48 kHz side of the browser's audio (WebFrameWide).
-	down    *audio.Down
-	wideAGC audio.AGC
+	down    *audio.Down // the browser's 48 kHz audio to 8 kHz
 	// dest is the target the transmission keyed up on, for a mode that
 	// sends only there (webDestSender); nil for another mode.
 	dest *mode.Target
@@ -199,11 +190,11 @@ type hangTargeter interface {
 	HangTarget(slot int) *mode.Target
 }
 
-// webSend sends frame f of transmission w to its mode, and reports false,
+// webSend sends frame snd of transmission w to its mode, and reports false,
 // sending nothing, when the mode's slot is no longer on the target w keyed up
 // on (webDestSender, linkSessioner).
-func (e *Engine) webSend(w *webTx, wf webFrame) bool {
-	in, slot, f := w.in, w.slot, wf.Frame
+func (e *Engine) webSend(w *webTx, snd audio.Sound) bool {
+	in, slot, f := w.in, w.slot, snd.PCM
 	if e.parrotAudio(in.name) {
 		// The Parrot on a hat: its playback is a call to the radio (rf.Parrot),
 		// and the mode's own audio path goes nowhere.
@@ -222,7 +213,7 @@ func (e *Engine) webSend(w *webTx, wf webFrame) bool {
 		s.SendSlot(slot, f)
 		return true
 	}
-	sendRF(in.m, f, wf.wide)
+	mode.SendSound(in.m, snd)
 	return true
 }
 
@@ -517,8 +508,8 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		return refuse(WebDenied, WebWhyMode, "")
 	}
 	left := int(e.params.txTimeout / time.Second)
-	*w = webTx{owner: o, slot: slot, in: in, q: make([]webFrame, 0, webQueueCap), left: left,
-		agc: *audio.NewAGC(), down: audio.NewDown(), wideAGC: *audio.NewAGC()}
+	*w = webTx{owner: o, slot: slot, in: in, q: make([]audio.Sound, 0, webQueueCap), left: left,
+		agc: audio.NewSoundAGC(), down: audio.NewDown()}
 	if ls, ok := in.m.(linkSessioner); ok {
 		w.session, w.bound = ls.LinkSession() // D-Star, NXDN, P25: the link it is keyed on
 	}
@@ -572,25 +563,26 @@ func (e *Engine) WebRelease(o *WebOwner) {
 // WebFrame queues 20 ms of o's audio for its transmission on slot. A frame of
 // a browser that is not transmitting, or for another slot, is dropped.
 func (e *Engine) WebFrame(o *WebOwner, slot int, f audio.Frame) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.web.owner == o && slot == e.web.slot {
-		e.web.queue(webFrame{Frame: f})
-	}
+	e.webQueue(o, slot, audio.Sound{PCM: f})
 }
 
 // WebFrameWide is WebFrame at 48 kHz.
 func (e *Engine) WebFrameWide(o *WebOwner, slot int, wide *audio.Wide) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if w := &e.web; w.owner == o && slot == w.slot {
-		w.queue(webFrame{Frame: w.down.Frame(wide), wide: wide})
-	}
+	e.webQueue(o, slot, audio.Sound{Wide: wide})
 }
 
-// queue adds f to the transmission's queue, dropping the oldest frame of a
-// full one.
-func (w *webTx) queue(f webFrame) {
+// webQueue adds f (of 48 kHz audio only that side is set) to o's transmission,
+// dropping the oldest frame of a full queue.
+func (e *Engine) webQueue(o *WebOwner, slot int, f audio.Sound) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	w := &e.web
+	if w.owner != o || slot != w.slot {
+		return
+	}
+	if f.Wide != nil {
+		f = w.down.Sound(f.Wide)
+	}
 	if len(w.q) == webQueueCap {
 		copy(w.q, w.q[1:])
 		w.q = w.q[:len(w.q)-1]
@@ -721,7 +713,7 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 	if !w.playing && len(w.q) >= webPrebuf {
 		w.playing = true
 	}
-	var f webFrame // silence while the queue fills again
+	var f audio.Sound // silence while the queue fills again
 	sound := false
 	switch {
 	case w.playing && len(w.q) > 0:
@@ -740,10 +732,7 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 		// The same leveling as the radio's audio before the network: the AGC
 		// to the target of the mode's path and codec.
 		rx, _ := p.agcFor(e.levelPathOf(w.in.name), e.levelCodecOf(w.in.name))
-		w.agc.Process(&f.Frame, rx)
-		if f.wide != nil {
-			w.wideAGC.ProcessWide(f.wide, rx)
-		}
+		w.agc.Process(&f, rx)
 	}
 	if !e.webSend(w, f) {
 		// Retuned or unlinked since the keyup: the rest of the audio is

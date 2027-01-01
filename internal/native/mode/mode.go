@@ -6,8 +6,8 @@
 // to the radio and the radio's audio goes out to the mode. Networks are never
 // bridged to each other.
 //
-// Audio is 8 kHz audio.Frame both ways (a WideMode also has 48 kHz). A Mode never generates local
-// telemetry: the ID belongs to the node and reaches the radio
+// Audio is 8 kHz both ways; a WideMode also has it at 48 kHz. A Mode never
+// generates local telemetry: the ID belongs to the node and reaches the radio
 // only.
 package mode
 
@@ -361,7 +361,7 @@ type Mode interface {
 	EndTx()
 	// Recv carries the network's audio for the radio. The channel stays
 	// the same for the life of the Mode.
-	Recv() <-chan audio.Frame
+	Recv() <-chan audio.Sound
 	// Talking reports whether the network is sending audio now (keyed),
 	// including short gaps between frames.
 	Talking() bool

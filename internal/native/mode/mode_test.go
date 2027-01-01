@@ -240,7 +240,7 @@ func TestBase(t *testing.T) {
 	if len(b.Recv()) != RecvBuffer {
 		t.Fatalf("recv len %d", len(b.Recv()))
 	}
-	if f := <-b.Recv(); f[0] != 5 {
+	if f := (<-b.Recv()).PCM; f[0] != 5 {
 		t.Fatalf("oldest frame %d, want 5 (dropped oldest)", f[0])
 	}
 	if b.Overflow() != 5 {

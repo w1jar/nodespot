@@ -39,7 +39,8 @@ export function wanted(frameSlot: number, want: number): boolean {
 // The resampler's low-pass: a windowed sinc (Kaiser) of TAPS input samples, tabled at PHASES positions between two samples.
 // It keeps speech up to about 3.4 kHz and removes the mirror images above 4 kHz, which make a digital voice warble and
 // sound harsh. It delays the audio by TAPS / 2 samples (3 ms).
-// From 48 kHz it keeps what the sound card's rate can carry, up to 20 kHz.
+/** The cut-off for 48 kHz audio played or recorded at `rate`, Hz: what that rate can carry, up to 20 kHz. */
+export const wideCutoff = (rate: number): number => Math.min(20000, 0.45 * rate);
 const TAPS = 48, PHASES = 256, CUTOFF_HZ = 3800, KAISER = 7;
 const tables = new Map<number, Float32Array>();
 /** fc: the cut-off as a part of the input rate. */
@@ -73,7 +74,7 @@ export class Resampler {
   constructor(rate: number, from = RATE) {
     this.rate = Math.round(rate);
     this.from = from;
-    this.fc = from === RATE ? CUTOFF_HZ / RATE : Math.min(20000, 0.45 * this.rate) / from;
+    this.fc = from === RATE ? CUTOFF_HZ / RATE : wideCutoff(this.rate) / from;
   }
   process(pcm: Float32Array): Float32Array {
     const rate = this.rate, from = this.from;

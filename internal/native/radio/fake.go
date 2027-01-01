@@ -14,9 +14,8 @@ import (
 // what the node transmitted with Played. A radioless node uses it with
 // nothing injected: it hears silence and never has a carrier.
 type Fake struct {
-	capCh  chan Frame
-	capWCh chan WideFrame
-	cosCh  chan bool
+	capCh chan audio.Sound
+	cosCh chan bool
 
 	mu       sync.Mutex
 	ptt      bool
@@ -40,23 +39,25 @@ type Fake struct {
 // NewFake returns a Fake with a default mixer position of 0.5.
 func NewFake() *Fake {
 	return &Fake{
-		capCh:  make(chan Frame, captureQueue),
-		capWCh: make(chan WideFrame, captureQueue),
-		cosCh:  make(chan bool, 16),
-		vols:   Volumes{Capture: 0.5, Playback: 0.5},
+		capCh: make(chan audio.Sound, captureQueue),
+		cosCh: make(chan bool, 16),
+		vols:  Volumes{Capture: 0.5, Playback: 0.5},
 	}
 }
 
 // Inject delivers a received frame. It reports false if the queue was full.
-func (f *Fake) Inject(fr Frame) bool {
+func (f *Fake) Inject(fr Frame) bool { return f.InjectSound(audio.Sound{PCM: fr}) }
+
+// InjectSound is Inject for a sound chip in 48 kHz mode (SetWide).
+func (f *Fake) InjectSound(s audio.Sound) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.closed {
 		return false
 	}
-	f.rx.Observe(time.Now(), &fr)
+	f.rx.Observe(time.Now(), &s.PCM)
 	select {
-	case f.capCh <- fr:
+	case f.capCh <- s:
 		return true
 	default:
 		f.dropped.Add(1)
@@ -92,36 +93,14 @@ func (f *Fake) PTTLog() []bool {
 	return append([]bool(nil), f.pttLog...)
 }
 
-// InjectWide is Inject for a sound chip in 48 kHz mode (SetWide).
-func (f *Fake) InjectWide(fr WideFrame) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	select {
-	case f.capWCh <- fr:
-		return true
-	default:
-		return false
-	}
-}
-
 // SetWide implements WideRadio.
 func (f *Fake) SetWide(on bool) { f.mu.Lock(); f.wide = on; f.mu.Unlock() }
 
 // IsWide is the last SetWide.
 func (f *Fake) IsWide() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.wide }
 
-// CaptureWide implements WideRadio.
-func (f *Fake) CaptureWide() <-chan WideFrame { return f.capWCh }
-
-// PlayWide implements WideRadio. The 8 kHz side is recorded as by Play.
-func (f *Fake) PlayWide(fr WideFrame) {
-	f.Play(fr.Frame)
-	f.mu.Lock()
-	f.playedW = append(f.playedW, fr.Wide)
-	f.mu.Unlock()
-}
-
-// PlayedWide returns a copy of the 48 kHz frames transmitted so far.
+// PlayedWide returns a copy of the 48 kHz sides played so far (each is also a
+// frame of Played).
 func (f *Fake) PlayedWide() []audio.Wide {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -129,21 +108,24 @@ func (f *Fake) PlayedWide() []audio.Wide {
 }
 
 // Capture implements Radio.
-func (f *Fake) Capture() <-chan Frame { return f.capCh }
+func (f *Fake) Capture() <-chan audio.Sound { return f.capCh }
 
 // COS implements Radio.
 func (f *Fake) COS() <-chan bool { return f.cosCh }
 
 // Play implements Radio. It records every frame, keyed or not, so tests can
 // check that audio is not sent before PTT; compare with PTTLog.
-func (f *Fake) Play(fr Frame) {
+func (f *Fake) Play(s audio.Sound) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.closed {
 		return
 	}
-	f.tx.Observe(time.Now(), &fr)
-	f.played = append(f.played, fr)
+	f.tx.Observe(time.Now(), &s.PCM)
+	f.played = append(f.played, s.PCM)
+	if s.Wide != nil {
+		f.playedW = append(f.playedW, *s.Wide)
+	}
 }
 
 // FailPTT makes every SetPTT fail with err, leaving the PTT as it was,

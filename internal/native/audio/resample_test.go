@@ -207,22 +207,26 @@ func TestWideFrames(t *testing.T) {
 }
 
 func TestWideProcessingMatchesFrame(t *testing.T) {
-	// The AGC and the gain do to a tone at 48 kHz what they do
-	// to it at 8 kHz.
+	// The AGC and the gain do to a tone at 48 kHz what they do to it at
+	// 8 kHz, and the 8 kHz side is what a plain Frame becomes.
 	p := DefaultAGCParams()
 	for _, hz := range []float64{100, 500, 1000, 2500} {
 		in8 := resSine(hz, SampleRate, 50*FrameSamples, 1500)
 		in48 := resSine(hz, WideRate, 50*WideSamples, 1500)
-		a8, a48 := NewAGC(), NewAGC()
+		a8, both := NewAGC(), NewSoundAGC()
 		var f Frame
-		var w Wide
+		s := Sound{Wide: new(Wide)}
 		for i := 0; i < 50; i++ {
 			copy(f[:], in8[i*FrameSamples:])
-			copy(w[:], in48[i*WideSamples:])
+			s.PCM = f
+			copy(s.Wide[:], in48[i*WideSamples:])
 			ApplyGain(&f, 3)
-			ApplyGainWide(&w, 3)
+			s.Gain(3)
 			a8.Process(&f, p)
-			a48.ProcessWide(&w, p)
+			both.Process(&s, p)
+			if s.PCM != f || both.GainDb() != a8.GainDb() {
+				t.Fatalf("%v Hz, frame %d: the 8 kHz side is not as without a 48 kHz one", hz, i)
+			}
 		}
 		level := func(x []int16) float64 {
 			var s float64
@@ -231,7 +235,7 @@ func TestWideProcessingMatchesFrame(t *testing.T) {
 			}
 			return 10 * math.Log10(s/float64(len(x))+1e-9)
 		}
-		if l8, l48 := level(f[:]), level(w[:]); math.Abs(l8-l48) > 0.5 {
+		if l8, l48 := level(f[:]), level(s.Wide[:]); math.Abs(l8-l48) > 0.5 {
 			t.Errorf("%v Hz: %.2f dB at 8 kHz, %.2f dB at 48 kHz", hz, l8, l48)
 		}
 	}

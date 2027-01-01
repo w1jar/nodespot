@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
 )
 
 type dialResult struct {
@@ -220,7 +222,8 @@ func TestCallFullSession(t *testing.T) {
 	for i := 0; i < 200 && len(got) < 3; i++ {
 		clk.Advance(FrameDuration)
 		select {
-		case f := <-c.Recv():
+		case snd := <-c.Recv():
+			f := snd.PCM
 			got = append(got, f[0])
 		case <-time.After(250 * time.Millisecond):
 		}
@@ -239,8 +242,8 @@ func TestCallFullSession(t *testing.T) {
 	for i := range tx {
 		tx[i] = 500
 	}
-	c.Send(tx)
-	c.Send(tx)
+	c.Send(audio.Sound{PCM: tx})
+	c.Send(audio.Sound{PCM: tx})
 	if err := c.Key(true); err != nil {
 		t.Fatal(err)
 	}
@@ -747,7 +750,8 @@ func TestStormUnusableFrameThenVoice(t *testing.T) {
 	for i := 0; i < 200 && len(got) < 1; i++ {
 		clk.Advance(FrameDuration)
 		select {
-		case f := <-c.Recv():
+		case snd := <-c.Recv():
+			f := snd.PCM
 			got = append(got, f[0])
 		case <-time.After(250 * time.Millisecond):
 		}

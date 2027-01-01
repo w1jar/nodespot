@@ -242,7 +242,8 @@ func TestDStarPlayOnly(t *testing.T) {
 	recv := func(m *Mode, want int16) {
 		t.Helper()
 		select {
-		case f := <-m.Recv():
+		case s := <-m.Recv():
+			f := s.PCM
 			if f[0] != want || f[159] != want {
 				t.Fatalf("the radio got %d..%d, want %d", f[0], f[159], want)
 			}
