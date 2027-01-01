@@ -5,18 +5,33 @@ Release notes are taken from the section of the tag being released
 
 ## [1.9.9] - 2027-01-01
 
+Everything new since 1.8:
+
 ### Added
-- The node's log has a line per network call with its lost and late packets, for analog radios
+- Listen bar at the bottom of every page while you listen: sound meter, mute, volume, talk button, microphone and speaker choice
+- **Radio levels** on the Dashboard: how the network sounds on your radio and how you sound on the network
+- AMBE server built in: other nodes can use this one's USB sticks and software vocoder
+- Vocoders page in Settings: software, a USB stick or an AMBE server, also one for each timeslot
+- Use a computer without a radio only as an AMBE server
+- D-Star: talk from the browser without an AMBE stick
+- D-Star radios on an MMDVM hat (experimental), with reflector linking and caller names on the radio
+- YSF: DG-ID
 
 ### Changed
-- The installer asks no questions: it sets up a normal node. `NODESPOT_HAT=1` and `NODESPOT_AMBE_ONLY=1` still do the rest
+- One Listen button in the header instead of Auto Listen, Enable PTT and the buttons on each tile
+- New layout for the Dashboard tiles, the Now Calling map and the phone header
+- The RX and TX levels moved from the station popup to Radio levels
+- D-Star is no longer marked Experimental, and sounds clearer without an AMBE stick
+- P25 and YSF wide voice: more natural voices
+- Encrypted backups have their own password
+- The installer asks no questions: it sets up a normal node
 
 ### Fixed
+- Listen: fewer clicks, also over plain http
+- Lost packets are smoothed over on D-Star, DMR, BrandMeister, TGIF and YSF
+- AMBE sticks and servers: fewer dropouts, and the end of a call is no longer cut off
 - Signing in on the `http://` address works again after you have signed in on the `https://` address
-- Listen over plain http: clicks while the page is busy
-- D-Star: a lost packet no longer cuts the voice out for a moment
-- DMR, BrandMeister, TGIF and YSF: lost packets are smoothed over, on an analog radio and in its Listen
-- With an AMBE stick or server, the end of a call is no longer cut off
+- Split: the OLED and Nextion displays show calls on TS1 too
 
 ## [1.9.8] - 2026-12-31
 
@@ -138,13 +153,6 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
 - Listen in the browser: fewer clicks, and the end of a call is no longer cut off
-
-## [1.8.17] - 2027-01-01
-
-### Fixed
-
-- Signing in on the `http://` address works again after you have signed in on the `https://` address
-- Listen over plain http: clicks while the page is busy
 
 ## [1.8.16] - 2026-12-30
 
