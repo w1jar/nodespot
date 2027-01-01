@@ -50,4 +50,5 @@ The node works on 20 ms frames at 8 kHz, and still does: nearly every call start
 ## Tested
 
 - Against libopus 1.x (ffmpeg), both ways: voip, audio and low delay, 12 to 64 kbit/s, packets of 20 and 60 ms. Tones at 440, 3000 and 9000 Hz come through within 0.1 dB at 24 kbit/s and up.
-- Not tested yet: a call with a real AllStar node, and any Raspberry Pi. The issue names 55553 (a parrot) and 506310 to 506317 as nodes with Opus.
+- Calls to real AllStar nodes (2027-01-01): 55553 (a parrot), 506310 and 506316 link with Opus. Nodes without it answer ulaw on the first call, or refuse and link with ulaw on the second, 0.16 s later. A real Asterisk 20.6 with ulaw first or Opus first in its list gives Opus.
+- Not tested yet: an incoming call from a real node, the CPU load on a Raspberry Pi and a USB sound device with no radio.

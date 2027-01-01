@@ -24,6 +24,7 @@
 //   node scripts/manual-screenshots.mjs vocoder  (only the missing vocoder: vocoder-missing, listen-vocoder-missing)
 //   node scripts/manual-screenshots.mjs rest     (all that the other names leave out: run it beside them to be done sooner)
 //   node scripts/manual-screenshots.mjs ambe     (only the Vocoders pages and the stick on the tile: vocoders, vocoders-timeslots, vocoders-server-only, tile-stick)
+//   node scripts/manual-screenshots.mjs opus     (only the pictures about Opus: asl-hd, asl-opus, usb-no-radio)
 //   node scripts/manual-screenshots.mjs notlinked (only the flashing tile, transmitting with nothing linked: not-linked)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
@@ -132,7 +133,7 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.9.7', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.10', updateAvailable: false, updateVersion: '' } });
   };
   await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
   await go(page, main.url, '/settings/system/account');
@@ -149,13 +150,13 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.9.7', candidate: '1.9.7', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.9.10', candidate: '1.9.10', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.9.7', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.10', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -488,6 +489,35 @@ try {
     if (process.argv[2] === 'v180') throw ONLY_DONE;
   }
 
+  // ---- Opus on ASL: HD on the tile, the setting, and the switch for a USB sound device with no radio (the uri interface without an SA818).
+  if (!process.argv[2] || process.argv[2] === 'opus') {
+    const so = await mock({ MOCK_TUNED: '1', MOCK_TALKER: 'remote' }); servers.push(so);
+    const p = await newPage(browser, so.url);
+    await sleep(1200); await login(p);
+    await go(p, so.url, '/', 2500);
+    await p.waitForSelector('[data-testid=slot-hd]', { timeout: 15000 });
+    await p.waitForSelector('[data-testid=slot-talker][data-live]', { timeout: 40000 });
+    await sleep(600);
+    await save(p.locator('[data-testid=slot-card]').first(), 'asl-hd');
+    await go(p, so.url, '/?mode=allstar');
+    await p.locator('dialog[data-testid=mode-settings-dialog] summary:text-is("Advanced")').click();
+    await sleep(500);
+    await save(p.locator('dialog[data-testid=mode-settings-dialog] details', { has: p.locator('summary:text-is("Advanced")') }), 'asl-opus');
+    await go(p, so.url, '/settings/radio/interface');
+    await p.selectOption('select[id$="preset"]', 'uri');
+    await sleep(500);
+    await p.locator('button:text-is("Save")').filter({ visible: true }).first().click();
+    await sleep(1200);
+    await go(p, so.url, '/settings/sound/levels');
+    await p.locator('[data-testid=audio-advanced] > summary').click();
+    await p.locator('[data-testid=au-wide]').check();
+    await sleep(500);
+    await p.locator('[data-testid=au-filters]').evaluate((e) => { e.style.padding = '12px'; }); // a margin around the crop
+    await save(p.locator('[data-testid=au-filters]'), 'usb-no-radio');
+    await p.context().close();
+    if (process.argv[2] === 'opus') throw ONLY_DONE;
+  }
+
   // ---- Beacon set up (MOCK_BEACON): its tuner, with the room list's names and places.
   if (!process.argv[2] || process.argv[2] === 'beacon') {
     const sb = await mock({ MOCK_BEACON: '1' }); servers.push(sb);
@@ -514,7 +544,7 @@ try {
 
   // ---- A new version is out (MOCK_UPDATE): the Dashboard's update banner. A narrow window, so the text stays readable in the manual.
   if (!process.argv[2] || process.argv[2] === 'update') {
-    const su = await mock({ MOCK_UPDATE: '1.9.8', MOCK_TUNED: '1' }); servers.push(su);
+    const su = await mock({ MOCK_UPDATE: '1.9.10', MOCK_TUNED: '1' }); servers.push(su);
     const p = await newPage(browser, su.url, 800);
     await sleep(1200); await login(p);
     await go(p, su.url, '/', 1500);
