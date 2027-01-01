@@ -109,7 +109,8 @@ func (p Policy) Check(c Caller) (ok bool, rule string) {
 			return false, c.who() + " is on the block list"
 		}
 	case PolicyAllowList:
-		if !listed(p.Allow, c) {
+		// The node we are linked to ourselves may test us (Caller.Linked).
+		if !c.Linked && !listed(p.Allow, c) {
 			return false, c.who() + " is not on the allow list"
 		}
 	}
@@ -174,6 +175,10 @@ type Caller struct {
 	// Callsign is the app caller's callsign, as AllStarLink confirmed it
 	// (empty until then).
 	Callsign string
+	// Linked: when it called, we had a link up to this node already, one we
+	// placed (ServerConfig.Linked). Such a call only tests whether we can
+	// be reached; it never becomes the link, even if ours ends meanwhile.
+	Linked bool
 }
 
 // String names the caller for logs and messages: the node number, or
@@ -209,6 +214,9 @@ type ServerConfig struct {
 	Resolve func(ctx context.Context, node string) (netip.AddrPort, error)
 	// Policy is the allow or block list.
 	Policy Policy
+	// Linked reports whether we have a link up to node that we placed; it
+	// sets Caller.Linked. Nil: never.
+	Linked func(node string) bool
 	// Admit is asked before and after the caller check; ErrBusy answers
 	// busy, another error refuses. Nil admits everyone (still one call
 	// at a time).
@@ -602,6 +610,7 @@ func (s *Server) handleNew(f *FullFrame, from netip.AddrPort, now time.Time) {
 		s.refuse(st, "caller does not offer ulaw", false, true)
 		return
 	}
+	st.caller.Linked = s.cfg.Linked != nil && s.cfg.Linked(st.caller.Node)
 	if ok, rule := s.cfg.Policy.Check(st.caller); !ok {
 		s.refuse(st, rule, false, true)
 		return

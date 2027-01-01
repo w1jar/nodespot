@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.11] - 2027-01-01
+
+### Fixed
+- AllStar: with incoming connections on, the parrot 55553 no longer says your node is unreachable while you are linked to it
+
 ## [1.9.10] - 2027-01-01
 
 ### Added
