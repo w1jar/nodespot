@@ -436,8 +436,18 @@ func (c *Call) Err() error {
 	}
 }
 
-// readLoop decodes datagrams from the peer and refuses incoming calls.
+// readLoop decodes datagrams from the peer and refuses incoming calls. It
+// answers a POKE from the peer's address, from any port: a node may test
+// the address our call came from.
 func (c *Call) readLoop() {
+	// Anyone can send the frames logged here: one line every noteEvery.
+	var last time.Time
+	note := func(msg string, from netip.AddrPort) {
+		if now := c.clock.Now(); last.IsZero() || now.Sub(last) >= noteEvery {
+			last = now
+			c.log.Info("iax2: "+msg, "from", from)
+		}
+	}
 	for {
 		buf := make([]byte, 1500)
 		n, from, err := c.conn.ReadFromUDPAddrPort(buf)
@@ -462,11 +472,20 @@ func (c *Call) readLoop() {
 			continue
 		}
 		if full != nil && full.Type == TypeIAX && full.Subclass == CmdNew {
+			note("refused a call to the port of our own call", from)
 			c.refuse(full, from)
+			continue
+		}
+		if full != nil && full.Type == TypeIAX && full.Subclass == CmdPoke && from.Addr() == c.peer.Addr() {
+			note("answered a POKE to the port of our own call", from)
+			c.pong(full, from)
 			continue
 		}
 		if from != c.peer {
 			c.count(func(s *Stats) { s.Foreign++ })
+			if from.Addr() == c.peer.Addr() {
+				note("ignored a frame from another port of the far node", from)
+			}
 			continue
 		}
 		select {
@@ -474,6 +493,14 @@ func (c *Call) readLoop() {
 		case <-c.done:
 			return
 		}
+	}
+}
+
+// pong answers a POKE that belongs to no call, as the Server does.
+func (c *Call) pong(f *FullFrame, to netip.AddrPort) {
+	r := FullFrame{SrcCall: 1, DstCall: f.SrcCall, TS: f.TS, ISeq: f.OSeq + 1, Type: TypeIAX, Subclass: CmdPong}
+	if b, err := r.Append(nil); err == nil {
+		_, _ = c.conn.WriteToUDPAddrPort(b, to)
 	}
 }
 
