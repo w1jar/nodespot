@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleBackup, downUntil } from './backup.ts';
 import { createSchedules } from './schedules.ts';
 import { handleSystem } from './system.ts';
+import { webPtt } from './system_svc.ts';
 import { handleWifi } from './wifi.ts';
 import { firstRunAction, firstRunNow } from './firstrun.ts';
 import { handleQso } from './qso.ts';
@@ -18,7 +19,7 @@ const byNode = new Map(NODES.map((n) => [n.node, n]));
 const allstarInfo = (n: string) => byNode.get(n) ?? null;
 
 // ---- Modes. Fields are what the settings forms draw; secrets are never returned, only whether they are set.
-type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other' | 'ipsc3-masters'; writeOnly?: boolean };
+type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; hatOnly?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other' | 'ipsc3-masters'; writeOnly?: boolean };
 interface ModeDef { name: string; title: string; targetLabel: string; targetHelp: string; needsHost?: boolean; experimental?: boolean; fields: Field[]; targets: string[] }
 const cs = (suffix?: string, required = true): Field => ({ key: 'callsign', label: suffix ? 'EchoLink callsign' : 'Callsign', kind: 'text', required, stationDefault: 'callsign', ...(suffix ? { stationSuffix: suffix, stationSuffixFrom: 'nodetype' } : {}), ...(required ? {} : { advanced: true }) });
 const pw = (key: string, label: string, required = true): Field => ({ key, label, kind: 'password', secret: true, required });
@@ -32,8 +33,8 @@ const MODES: ModeDef[] = [
   { name: 'tgif', title: 'TGIF', targetLabel: 'Talkgroup', targetHelp: 'A TGIF talkgroup number.', targets: ['31665', '9'],
     fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, pw('password', 'Hotspot password')] },
   { name: 'beacon', title: 'Beacon', targetLabel: 'Room', targetHelp: 'A Beacon (QSO One) room number, such as 38306 for Worldwide. Room numbers are listed at qso1.net/guides/beacon-rooms. 4000 stops Beacon sending.', targets: ['38306', '38305'],
-    fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, { ...pw('password', 'Hotspot key'), writeOnly: true, help: 'Your QSO One hotspot key (QB1-...), made under My hotspots on qso1.net. One key per node. It is never shown again; a backup holds it only when made with passwords included.' },
-      { key: 'address', label: 'Server address', kind: 'text', required: true, help: 'The server address shown under My hotspots on qso1.net after you make a hotspot key (the host name only; the port goes below).' },
+    fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, { ...pw('password', 'Password'), writeOnly: true, help: 'The password shown under My hotspots on qso1.net, next to the server address. Use one hotspot key per node. The password is never shown again here; a backup holds it only when made with passwords included.' },
+      { key: 'address', label: 'Server address', kind: 'text', required: true, help: 'The server address shown under My hotspots on qso1.net after you press No install (openSPOT) and save your DMR ID (the host name only; the port goes below).' },
       { key: 'port', label: 'Server port', kind: 'number', required: true, default: '62031', help: 'The server port shown under My hotspots on qso1.net. Usually 62031.' } ] },
   { name: 'dmr', title: 'DMR (other master)', targetLabel: 'Talkgroup', targetHelp: 'A talkgroup on the master you set up.', targets: ['9', '1'],
     fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, { key: 'address', label: 'Master server', kind: 'text', required: true, hostList: 'dmr-other', help: 'A Homebrew (MMDVM) master, host or host:port (port 62031 when none is given).' }, pw('password', 'Master password', false)] },
@@ -48,8 +49,8 @@ const MODES: ModeDef[] = [
       { key: 'playback_delay_ms', label: 'Playback delay (ms)', kind: 'number', advanced: true, default: '1000' }] },
   { name: 'm17', title: 'M17', targetLabel: 'Reflector and module', targetHelp: 'A reflector and module, for example M17-XXX C.', needsHost: true, targets: ['M17-XXX C'],
     fields: [cs(), { key: 'module', label: 'Module', kind: 'select', options: ['A', 'B', 'C', 'D'], default: 'C' }] },
-  { name: 'dstar', title: 'D-Star', targetLabel: 'Reflector', targetHelp: 'A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.', needsHost: true, experimental: true, targets: ['XRF757 A'],
-    fields: [cs(), { key: 'node_module', label: 'Node module', kind: 'select', options: ['A', 'B', 'C', 'D'], default: 'B', advanced: true }] },
+  { name: 'dstar', title: 'D-Star', targetLabel: 'Reflector', targetHelp: 'A reflector and module, such as "REF001 C", "XRF757 A" or "DCS001 C": REF (DPlus), XRF and XLX (DExtra) and DCS reflectors.', needsHost: true, targets: ['XRF757 A'],
+    fields: [cs(), { key: 'node_module', label: 'Node module', kind: 'select', options: ['A', 'B', 'C', 'D'], default: 'B', advanced: true }, { key: 'caller_text', label: 'Show caller names on the radio', kind: 'bool', default: 'true', hatOnly: true, help: "For a D-Star radio on a hat in D-Star mode. The radio shows the caller's first name with the state or province (US and Canada) or the country, as the call's message. It takes the place of the caller's own message; a caller who is not in the lists keeps theirs." }] },
 ];
 const ambeNeeded = (d: ModeDef) => AMBE_MODES.includes(d.name) || (d.name === 'echotest' && (values.echotest?.codec ?? 'plain').toLowerCase() === 'ambe');
 const defOf = (n: string) => MODES.find((m) => m.name === n);
@@ -202,7 +203,7 @@ const k4Session = (program: boolean) => {
 // The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
 let modemReopens = 0, piPrepared = false, i2cPrepared = false;
 // The receive tuner (POST /api/radio/modem/rxtune): active ~2 s after Start, listens, finds the handheld at the saved offset (0), then the rest of the hat mode's range in 21 steps, low to high (~17 s, a V-shaped BER curve; nothing decoded far from its middle), then suggests the middle: DMR ±500 Hz, +300 Hz; the other modes ±1000 Hz, +600 Hz.
-const RXT_KEYS: Record<string, string> = { dmr: 'dmrRxOffsetHz', ysf: 'ysfRxOffsetHz', nxdn: 'nxdnRxOffsetHz', p25: 'p25RxOffsetHz' };
+const RXT_KEYS: Record<string, string> = { dmr: 'dmrRxOffsetHz', ysf: 'ysfRxOffsetHz', nxdn: 'nxdnRxOffsetHz', p25: 'p25RxOffsetHz', dstar: 'dstarRxOffsetHz' };
 const rxtMode = () => { const h = String((station.radio.mmdvm as Record<string, any> | undefined)?.hatMode ?? 'dmr'); return h in RXT_KEYS ? h : 'dmr'; };
 let rxt: { t0: number; done?: boolean } | null = null;
 const rxtoff = () => rxt !== null && !rxt.done;
@@ -252,6 +253,8 @@ if (process.env.MOCK_DSTAR === '1' || dstarRO) { active = 'dstar'; target = 'REF
 if (process.env.MOCK_DSTAR === 'named') { active = 'dstar'; target = 'XRF757 A'; tunes.dstar = { target: 'XRF757 A' }; }
 // MOCK_AMBE=server: another AMBE server is set (192.0.2.10, ports 2460 and 2461). MOCK_AMBE=usb: see vocoder.ts.
 if (process.env.MOCK_AMBE === 'server') Object.assign(station.advanced, { vocoder: 'server', ambeServer: '192.0.2.10:2460', ambePort2: 2461 });
+// MOCK_AMBE=servers: an AMBE server for each timeslot.
+if (process.env.MOCK_AMBE === 'servers') Object.assign(station.advanced, { vocoder: 'server', ambeServer: '192.0.2.10:2460', ambeServer2: '192.0.2.11:2460' });
 // MOCK_LINKDOWN=1: the DMR mode stands in for an IPSC3 connection ("IPSC3 US") tuned to TG 517, whose link on the server has timed out (linkDown).
 // MOCK_LINKDOWN=1: an IPSC3 tile whose TG 91 link timed out; MOCK_LINKDOWN=up: the same link up, counting down to the drop.
 const linkMock = process.env.MOCK_LINKDOWN ?? '';
@@ -326,7 +329,8 @@ let modeOrder: string[] = [];
 // The mode row (an app setting): null is a node from before 1.5.0 (every mode that is not hidden shows). MOCK_EMPTY=1 is a new node with no modes added.
 let addedModes: string[] | null = process.env.MOCK_EMPTY === '1' ? [] : null;
 const talkKeys = { holdToTalk: false, spaceHolds: true };
-const settingsJSON = () => ({ hiddenModes, modeOrder, addedModes, ...talkKeys });
+let listenMoved = process.env.MOCK_LISTEN_MOVED === '1'; // an upgrade from 1.8: the Dashboard's note about Listen
+const settingsJSON = () => ({ hiddenModes, modeOrder, addedModes, webPtt: webPtt(), ...talkKeys, listenMoved });
 interface HeardRow { mode: string; callsign: string; name: string; place: string; id?: number; target: string; start: number; end?: number; via?: string; ber?: number; loss?: number }
 const heard: HeardRow[] = CALLERS.slice(0, 6).map((c, i) => ({ mode: c.mode, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target: c.target, start: Date.now() - (i + 1) * 420e3, end: Date.now() - (i + 1) * 420e3 + (4 + i) * 1000 }));
 // One finished RF call on the hat, with its received quality (made-up ID).
@@ -523,7 +527,7 @@ const nodeJSON = () => ({
   callsign: station.callsign || undefined, started,
   vocoder: nodeVocoder(station.advanced, hat),
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
-  radio: { ...(process.env.MOCK_NOVOC && (station.radio as Record<string, any>).preset === 'mmdvm' ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', duplex: true, kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true, ...(!hat && active !== 'echotest' && !(modeStatus(active) as any).target ? { rxNotLinked: true } : {}) } : {}), ...((talker && (mockRF() || !active)) || (hat && mockTalker === 'local' && active) ? { rfQuality: rfQualityNow() } : {}) },
+  radio: { ...(process.env.MOCK_NOVOC && (station.radio as Record<string, any>).preset === 'mmdvm' ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: rxtMode(), duplex: true, kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true, ...(!hat && active !== 'echotest' && !(modeStatus(active) as any).target ? { rxNotLinked: true } : {}) } : {}), ...((talker && (mockRF() || !active)) || (hat && mockTalker === 'local' && active) ? { rfQuality: rfQualityNow() } : {}) },
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
   ...(split ? { split: true, slots: [1, 2].map((n) => ({ slot: n, ...(sp[n].mode ? { active: sp[n].mode, since, mode: slotStatus(n) } : {}) })) } : {}),
@@ -558,7 +562,9 @@ const modeList = () => MODES.map((d) => ({
   name: d.name, title: d.title, targetLabel: d.targetLabel, targetHelp: d.targetHelp, needsHost: d.needsHost, ...(ambeNeeded(d) ? { needsAmbe: true } : {}), ...(d.experimental ? { experimental: true } : {}),
   fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {},
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
-  ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name], ...(HAT_RADIO[d.name].endsWith('repacked') ? {} : { hatVocoder: true, needsAmbe: true }) } : {}),
+  ...(hat && d.name === 'dstar' && rxtMode() !== 'dstar' ? { radioWarning: 'D-Star plays in the browser only. The hat in DMR mode does not transmit it.' } : {}),
+  ...(hat ? { hat: true } : {}),
+  ...(hat && HAT_RADIO[d.name] && !(d.name === 'dstar' && rxtMode() === 'dstar') ? { radio: HAT_RADIO[d.name], ...(HAT_RADIO[d.name].endsWith('repacked') ? {} : { hatVocoder: true, needsAmbe: true }) } : {}),
   ...(linkMock && d.name === 'dmr' ? { statics: [{ slot: 2, group: 3100 }] } : {}), // the IPSC3 server's call channel
   ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),
   ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.unlinked ? { unlinked: true } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, ...(d.name === bgMode() ? { background: true } : {}), status: d.name === bgMode() ? bgStatus(d.name) : split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),
@@ -649,9 +655,11 @@ let setupNeeded = process.env.MOCK_SETUP === '1' || !!process.env.MOCK_FIRSTRUN;
 let mockVersion = '2.0.0';
 let mockInstance = Math.random().toString(16).slice(2, 10);
 let mockChannel: 'stable' | 'beta' = 'stable';
-const candidate = () => (mockChannel === 'beta' ? '2.1.0~beta.1' : '2.0.1');
+// MOCK_UPDATE=<version>: that version is on offer from the start (the Dashboard's update banner).
+const candidate = () => process.env.MOCK_UPDATE || (mockChannel === 'beta' ? '2.1.0~beta.1' : '2.0.1');
 let updJob: 'idle' | 'running' | 'succeeded' = 'idle';
-let updChecked: string | null = null;
+let updChecked: string | null = process.env.MOCK_UPDATE ? new Date().toISOString() : null;
+let updLater = '';
 let restartClients: () => void = () => {};
 const upgradable = () => updChecked !== null && mockVersion !== candidate();
 const updInfo = () => ({
@@ -674,7 +682,7 @@ const osInfo = () => ({
   rebootRequired: osReboot, rebootPkgs: osReboot ? ['linux-image-rpi-v8'] : [], job: osJob,
   jobLog: osJob === 'running' ? 'Reading package lists...\nUnpacking libssl3 (3.0.13-1~deb12u2) over (3.0.11-1~deb12u1) ...' : osJob === 'succeeded' ? 'Setting up libssl3 (3.0.13-1~deb12u2) ...\nSetting up ffmpeg (7:5.1.6-1) ...' : '',
 });
-const osBadge = () => ({ nodespot: upgradable(), nodespotVersion: upgradable() ? candidate() : '', os: osPkgs().length, security: osPkgs().filter((p) => p.security).length, reboot: osReboot });
+const osBadge = () => ({ nodespot: upgradable(), nodespotVersion: upgradable() ? candidate() : '', os: osPkgs().length, security: osPkgs().filter((p) => p.security).length, reboot: osReboot, later: upgradable() && updLater === candidate() });
 const system = () => ({ updateAvailable: upgradable(), updateVersion: upgradable() ? candidate() : '', hostname: 'node-demo', cpuTemp: 44 + Math.random() * 6, load: [0.12, 0.1, 0.05].map((x) => x + Math.random() * 0.1), memTotal: 1024e6, memAvailable: 512e6, uptime: 120660 + Math.floor(process.uptime()), node: { running: nodeRunning, mode: active, uptime: nodeRunning ? 18000 : null, error: nodeRunning ? null : 'control socket unreachable' }, version: mockVersion });
 
 export function mockApi(): Plugin {
@@ -783,7 +791,7 @@ export function mockApi(): Plugin {
         if (handleAmbe({ m, p, user, body, mmdvm: (station.radio as Record<string, any>).preset === 'mmdvm', changed: pushNode, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
         if (handleQso({ m, p, url, body, raw: rawBody, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, mime, text, count) => { res.statusCode = 200; res.setHeader('Content-Type', mime); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.setHeader('X-QSO-Count', String(count)); res.end(text); } })) return;
         if (handleWifi({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
-        if (handleSystem({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, text) => { res.statusCode = 200; res.setHeader('Content-Type', 'application/gzip'); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.end(text); } })) return;
+        if (handleSystem({ m, p, url, body, user, json: (c, b) => { if (p === '/audio/ptt' && m === 'PUT') broadcast('settings', () => settingsJSON()); return json(res, c, b); }, err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, text) => { res.statusCode = 200; res.setHeader('Content-Type', 'application/gzip'); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.end(text); } })) return;
 
         if (p === '/session') return json(res, 200, user);
         if (p === '/password') {
@@ -1165,6 +1173,7 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           addedModes = list; broadcast('settings', () => settingsJSON());
           return json(res, 200, settingsJSON());
         }
+        if (p === '/settings/listen-moved/dismiss' && m === 'POST') { listenMoved = false; broadcast('settings', () => settingsJSON()); return json(res, 200, settingsJSON()); }
         if (p === '/settings/talk-keys' && m === 'PUT') {
           for (const k of ['holdToTalk', 'spaceHolds'] as const) if (typeof body[k] === 'boolean') talkKeys[k] = body[k];
           broadcast('settings', () => settingsJSON());
@@ -1206,12 +1215,20 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
         }
         if (p === '/updates' || p.startsWith('/updates/')) {
           if (p === '/updates' && m === 'GET') return json(res, 200, updInfo());
-          if (p === '/updates/check' && m === 'POST') { updChecked = new Date().toISOString(); return json(res, 200, updInfo()); }
+          if (p === '/updates/check' && m === 'POST') { updChecked = new Date().toISOString(); broadcast('updates', () => osBadge()); return json(res, 200, updInfo()); }
           if (p === '/updates/channel' && m === 'PUT') {
             if (body.channel !== 'stable' && body.channel !== 'beta') return err(res, 400, 'channel must be "stable" or "beta"', 'bad_request');
             if (updJob === 'running') return err(res, 409, 'an update is already running', 'update_running');
             mockChannel = body.channel; updChecked = new Date().toISOString();
+            broadcast('updates', () => osBadge());
             return json(res, 200, updInfo());
+          }
+          if (p === '/updates/later' && m === 'POST') {
+            const v = String(body.version ?? '');
+            if (!v || v.length > 100) return err(res, 400, 'version must be 1 to 100 characters', 'bad_request');
+            if (!upgradable() || v !== candidate()) return err(res, 409, 'that version is not the update on offer any more', 'not_pending');
+            updLater = v; broadcast('updates', () => osBadge());
+            return json(res, 200, osBadge());
           }
           if (p === '/updates/apply' && m === 'POST') {
             if (updJob === 'running') return err(res, 409, 'an update is already running', 'update_running');

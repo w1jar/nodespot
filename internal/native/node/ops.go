@@ -386,7 +386,7 @@ type ModeInfo struct {
 	TargetHelp  string `json:"targetHelp,omitempty"`
 	NeedsHost   bool   `json:"needsHost,omitempty"`
 	NeedsAmbe   bool   `json:"needsAmbe,omitempty"` // needs the software AMBE vocoder
-	// Experimental: the UI marks the mode as such (D-Star).
+	// Experimental: the UI marks the mode as such (none is now).
 	Experimental bool         `json:"experimental,omitempty"`
 	Fields       []mode.Field `json:"fields"`
 	// Base is the kind of mode: the name itself, except for a DMR+
@@ -434,7 +434,8 @@ type ModeInfo struct {
 	// recorded and replayed as they came.
 	Radio string `json:"radio,omitempty"`
 	// RadioWarning is the quality warning for the radio on a mode that codes
-	// the audio again ("transcoded").
+	// the audio again ("transcoded"). With Radio empty it says that the hat
+	// does not transmit the mode at all (D-Star): the tile shows it too.
 	RadioWarning string `json:"radioWarning,omitempty"`
 	// HatVocoder says the hat's radio needs the software AMBE vocoder to use
 	// the mode (NeedsAmbe is then set too).

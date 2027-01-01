@@ -57,9 +57,9 @@ const (
 	AirStepMs           = 50
 )
 
-// Hat modes: the mode the modem runs besides (instead of) DMR. HatDStar is off in this
-// version: it is not in HatModes, so it is refused on save, and a config that
-// has it is read as DMR (LoadConfig).
+// Hat modes: the mode the modem runs besides (instead of) DMR. HatDStar is
+// experimental: it needs ExperimentalModes, without which it is refused on
+// save, and a config that has it is read as DMR (LoadConfig).
 const (
 	HatDMR   = "dmr"
 	HatDStar = "dstar"
@@ -69,7 +69,7 @@ const (
 )
 
 // HatModes are the accepted hatMode values.
-var HatModes = []string{HatDMR, HatYSF, HatNXDN, HatP25}
+var HatModes = []string{HatDMR, HatYSF, HatNXDN, HatP25, HatDStar}
 
 // MMDVMBauds are the UART speeds MMDVM boards use.
 var MMDVMBauds = []int{38400, 57600, 115200, 230400, 460800}
@@ -162,10 +162,10 @@ type MMDVMConfig struct {
 	// ResetGPIO is the GPIO line that resets the modem, if it is wired.
 	ResetGPIO *int `json:"resetGpio,omitempty"`
 	// HatMode is the mode the modem runs: "dmr" (default), or "ysf",
-	// "nxdn" or "p25". A hat runs one of them in simplex.
+	// "nxdn", "p25" or "dstar". A hat runs one of them in simplex.
 	HatMode string `json:"hatMode,omitempty"`
-	// ExperimentalModes is the Experimental modes setting. No hat mode needs
-	// it now; it is kept for D-Star.
+	// ExperimentalModes is the Experimental modes setting. The D-Star hat
+	// mode needs it: it has been tried with one radio only.
 	ExperimentalModes bool `json:"experimentalModes,omitempty"`
 	// P25NAC is the P25 network access code, 0 to 4095 (default 659, hex
 	// 293). NXDNRAN is the NXDN radio access number, 0 to 63 (default 0).
@@ -175,10 +175,11 @@ type MMDVMConfig struct {
 	// (unset: 0). A radio can be off frequency by another amount in each
 	// mode, and NXDN tolerates the least. The receive tuner and calibrate
 	// measure the mode the hat runs (SetRXOffset).
-	DMRRXOffsetHz  *int `json:"dmrRxOffsetHz,omitempty"`
-	YSFRXOffsetHz  *int `json:"ysfRxOffsetHz,omitempty"`
-	NXDNRXOffsetHz *int `json:"nxdnRxOffsetHz,omitempty"`
-	P25RXOffsetHz  *int `json:"p25RxOffsetHz,omitempty"`
+	DMRRXOffsetHz   *int `json:"dmrRxOffsetHz,omitempty"`
+	YSFRXOffsetHz   *int `json:"ysfRxOffsetHz,omitempty"`
+	DStarRXOffsetHz *int `json:"dstarRxOffsetHz,omitempty"`
+	NXDNRXOffsetHz  *int `json:"nxdnRxOffsetHz,omitempty"`
+	P25RXOffsetHz   *int `json:"p25RxOffsetHz,omitempty"`
 	// LegacySlot1 and LegacySlot2 only let a config saved by a development
 	// build (which had per-slot destinations, since removed) load: the keys
 	// slot1 and slot2 are read, ignored and dropped by Normalize.
@@ -226,16 +227,17 @@ type MMDVMSettings struct {
 	// CWIDLevel is the CW ID's level in percent (see MMDVMConfig).
 	CWIDLevel int  `json:"cwIdLevel"`
 	ResetGPIO *int `json:"resetGpio,omitempty"`
-	// HatMode is "dmr", "ysf", "nxdn" or "p25".
+	// HatMode is "dmr", "ysf", "nxdn", "p25" or "dstar".
 	HatMode           string `json:"hatMode"`
 	ExperimentalModes bool   `json:"experimentalModes"`
 	P25NAC            int    `json:"p25Nac"`
 	NXDNRAN           int    `json:"nxdnRan"`
 	// The receive offset of each hat mode; RXOffset gives the one in use.
-	DMRRXOffsetHz  int `json:"dmrRxOffsetHz"`
-	YSFRXOffsetHz  int `json:"ysfRxOffsetHz"`
-	NXDNRXOffsetHz int `json:"nxdnRxOffsetHz"`
-	P25RXOffsetHz  int `json:"p25RxOffsetHz"`
+	DMRRXOffsetHz   int `json:"dmrRxOffsetHz"`
+	YSFRXOffsetHz   int `json:"ysfRxOffsetHz"`
+	DStarRXOffsetHz int `json:"dstarRxOffsetHz"`
+	NXDNRXOffsetHz  int `json:"nxdnRxOffsetHz"`
+	P25RXOffsetHz   int `json:"p25RxOffsetHz"`
 }
 
 // defaultMMDVMDevice is the serial port used when none is set: /dev/serial0,
@@ -272,7 +274,7 @@ func (m *MMDVMConfig) UnmarshalJSON(b []byte) error {
 	}
 	*m = MMDVMConfig(v.plain)
 	if v.RXOffsetHz != 0 {
-		for _, p := range []**int{&m.DMRRXOffsetHz, &m.YSFRXOffsetHz, &m.NXDNRXOffsetHz, &m.P25RXOffsetHz} {
+		for _, p := range []**int{&m.DMRRXOffsetHz, &m.YSFRXOffsetHz, &m.NXDNRXOffsetHz, &m.P25RXOffsetHz, &m.DStarRXOffsetHz} {
 			if *p == nil {
 				off := v.RXOffsetHz // a copy each: a mode's offset is changed on its own
 				*p = &off
@@ -350,6 +352,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	s.DMRRXOffsetHz, s.YSFRXOffsetHz = own(m.DMRRXOffsetHz), own(m.YSFRXOffsetHz)
 	s.NXDNRXOffsetHz, s.P25RXOffsetHz = own(m.NXDNRXOffsetHz), own(m.P25RXOffsetHz)
+	s.DStarRXOffsetHz = own(m.DStarRXOffsetHz)
 	if validHat(m.HatMode) && m.HatMode != "" {
 		s.HatMode = m.HatMode
 	}
@@ -456,6 +459,8 @@ func (s MMDVMSettings) RXOffset() int {
 		return s.NXDNRXOffsetHz
 	case HatP25:
 		return s.P25RXOffsetHz
+	case HatDStar:
+		return s.DStarRXOffsetHz
 	}
 	return s.DMRRXOffsetHz
 }
@@ -470,6 +475,8 @@ func (s MMDVMSettings) WithRXOffset(off int) MMDVMSettings {
 		s.NXDNRXOffsetHz = off
 	case HatP25:
 		s.P25RXOffsetHz = off
+	case HatDStar:
+		s.DStarRXOffsetHz = off
 	default:
 		s.DMRRXOffsetHz = off
 	}
@@ -489,6 +496,8 @@ func (m *MMDVMConfig) SetRXOffset(hat string, off int) (old int, err error) {
 		p = &m.NXDNRXOffsetHz
 	case HatP25:
 		p = &m.P25RXOffsetHz
+	case HatDStar:
+		p = &m.DStarRXOffsetHz
 	default:
 		return 0, fmt.Errorf("MMDVM: hat mode %q has no receive offset", hat)
 	}
@@ -571,7 +580,7 @@ func (m *MMDVMConfig) validate() []error {
 	for _, o := range []struct {
 		mode string
 		v    *int
-	}{{"DMR", m.DMRRXOffsetHz}, {"YSF", m.YSFRXOffsetHz}, {"NXDN", m.NXDNRXOffsetHz}, {"P25", m.P25RXOffsetHz}} {
+	}{{"DMR", m.DMRRXOffsetHz}, {"YSF", m.YSFRXOffsetHz}, {"NXDN", m.NXDNRXOffsetHz}, {"P25", m.P25RXOffsetHz}, {"D-Star", m.DStarRXOffsetHz}} {
 		if o.v != nil && (*o.v < -MaxMMDVMOffsetHz || *o.v > MaxMMDVMOffsetHz) {
 			errs = append(errs, fmt.Errorf("MMDVM: %s receive offset must be -%d to %d Hz", o.mode, MaxMMDVMOffsetHz, MaxMMDVMOffsetHz))
 		}
@@ -607,8 +616,8 @@ func (m *MMDVMConfig) validate() []error {
 	if v := m.RadioDelayMs; v != nil && (*v < 0 || *v > MaxRadioDelayMs || *v%AirStepMs != 0) {
 		errs = append(errs, fmt.Errorf("MMDVM: radio delay must be 0 to %d ms in steps of %d", MaxRadioDelayMs, AirStepMs))
 	}
-	if m.HatMode == HatDStar {
-		errs = append(errs, errors.New("MMDVM: the D-Star hat mode is not available in this version"))
+	if m.HatMode == HatDStar && !m.ExperimentalModes {
+		errs = append(errs, errors.New("MMDVM: the D-Star hat mode is experimental: turn on Experimental modes first"))
 	} else if !validHat(m.HatMode) {
 		errs = append(errs, fmt.Errorf("MMDVM: hat mode %q is not one of %v", m.HatMode, HatModes))
 	}

@@ -121,6 +121,7 @@ type simplex struct {
 	prebufAt   time.Time // when the spurt's first frame was seen waiting
 	// fill is what goes out in a digital call while its next frame is late.
 	fill audio.Concealer
+	call netCall // the network call being played, for its log line
 
 	// netDropped counts frames of the active mode's audio the node threw
 	// away rather than played: the receiver had priority (a local station
@@ -320,6 +321,7 @@ func (e *Engine) Step(now time.Time) {
 		}
 		netTalking = haveNet || m.Talking() || len(m.Recv()) > 0
 	}
+	e.netCallTick(now, m, netTalking, haveNet && !s.txLocked, late)
 	if !netTalking {
 		s.netStart, s.txLocked = time.Time{}, false
 		s.netPlaying, s.prebufAt = false, time.Time{}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/ysf/wiresx"
 )
@@ -44,6 +45,21 @@ type DigitalRadio interface {
 // carried the command; it may still be open.
 type WiresXSink interface {
 	WiresX(call uint64, r wiresx.Request)
+}
+
+// DStarSink is a sink that also takes the link and unlink commands a D-Star
+// radio sends to its node in the UR field of a call. from is the callsign the
+// radio sent. The call itself is not reported; it has ended.
+type DStarSink interface {
+	DStarCommand(from string, c dstar.Command)
+}
+
+// TextSender is a radio that can show a text beside a call it transmits: a
+// D-Star hat sends it as the call's message, in place of the caller's own.
+type TextSender interface {
+	// SetTXText sets the text of transmission call ("" for none). It
+	// reports whether that call is on the air and can carry one.
+	SetTXText(call uint64, text string) bool
 }
 
 // YSFSender is a radio that can transmit ready YSF frames (120 bytes each,

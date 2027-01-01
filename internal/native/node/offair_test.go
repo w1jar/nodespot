@@ -260,6 +260,27 @@ func TestWebTxChipPinnedAway(t *testing.T) {
 	e.WebUnkey(o)
 }
 
+// Push-to-talk on the timeslot that has no vocoder is refused at once, and
+// allowed on the other one.
+func TestWebTxSlotWithoutVocoder(t *testing.T) {
+	e, _ := chipPTTRig(t)
+	e.mu.Lock()
+	e.active.name = mode.BM
+	e.mu.Unlock()
+	setAdv(e, func(a *Advanced) { a.Vocoder2 = VocoderNone })
+	o := NewWebOwner()
+	wantWeb(t, e.WebKey(o, 2), WebDenied, WebWhyVocoder)
+	// TS1's client is a new one, and the leveler may have been looking for the
+	// vocoder that TS2 had.
+	for end := time.Now().Add(5 * time.Second); (chipDecode(e, 1) != nil || e.hatLvl.vocMissing.Load()) && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if st := e.WebKey(o, 1); st.PTT != WebTX {
+		t.Fatalf("TS1: %+v", st)
+	}
+	e.WebUnkey(o)
+}
+
 // chipCoder is a fake mode that codes the browser's audio on the chip the
 // way dv.Mode does: off the engine's lock (the encoder goroutine), through
 // the mode's own vocoder (modeAMBE, under the pin), and a refused frame

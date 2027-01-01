@@ -133,7 +133,14 @@ func (n *Net) handleDMRD(p []byte) {
 	res := rc.rx.Push(dmr.FrameType(d.FrameTyp), uint8(d.DType), &burst)
 	isVoice := res.HasVoice
 	seq := rc.seq
+	var pkt *network.PacketInfo
 	if isVoice {
+		idx := d.DType
+		if d.FrameTyp != ftVoice {
+			idx = 0 // the burst with the voice sync is the superframe's first
+		}
+		pkt = &network.PacketInfo{Step: rc.order.Next(int(d.Seq), 256, idx, 6), BitErrs: res.FECErrors}
+		pkt.LostFrames = 3 * pkt.Lost
 		rc.seq += 3
 		for i := range res.Voice {
 			rc.gain.Add(res.Voice[i])
@@ -159,7 +166,12 @@ func (n *Net) handleDMRD(p []byte) {
 		sink.Header(*hdr)
 	}
 	for i := 0; isVoice && i < 3; i++ {
-		sink.Voice(network.VoiceFrame{Call: rc.id, Seq: seq + uint32(i), Data: append([]byte(nil), res.Voice[i][:]...)})
+		f := network.VoiceFrame{Call: rc.id, Seq: seq + uint32(i), Data: append([]byte(nil), res.Voice[i][:]...)}
+		f.Stale = pkt.Stale
+		if i == 0 {
+			f.Pkt = pkt
+		}
+		sink.Voice(f)
 	}
 	if end {
 		sink.End(rc.id)

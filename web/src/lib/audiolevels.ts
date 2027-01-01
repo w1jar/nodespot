@@ -216,9 +216,42 @@ export const BRIDGE_GROUPS: { label: string; names: string[] }[] = [
   { label: 'P25', names: ['p25'] },
   { label: 'M17', names: ['m17'] },
 ];
-/** The two rows' groups on a hat, by hat mode. A P25 hat passes only P25 through, and the node transcodes every other mode. */
+/** The two rows' groups on a hat, by hat mode. A P25 hat passes only P25 through, and the node transcodes every other mode. A D-Star hat has neither: its frames pass as they are, with no level to set. */
 export const hatGroups = (hat?: string): { pass: typeof PASS_GROUPS; bridge: typeof PASS_GROUPS } =>
-  hat === 'p25' ? { pass: BRIDGE_GROUPS.filter((g) => g.label === 'P25'), bridge: [...BRIDGE_GROUPS.filter((g) => g.label !== 'P25'), ...PASS_GROUPS] } : { pass: PASS_GROUPS, bridge: BRIDGE_GROUPS };
+  hat === 'dstar' ? { pass: [], bridge: [] } : hat === 'p25' ? { pass: BRIDGE_GROUPS.filter((g) => g.label === 'P25'), bridge: [...BRIDGE_GROUPS.filter((g) => g.label !== 'P25'), ...PASS_GROUPS] } : { pass: PASS_GROUPS, bridge: BRIDGE_GROUPS };
+
+/**
+ * The rows the Dashboard's Radio levels sheet shows for the modes that are on (two in Split): the passed-through ones, the transcoded ones, or both. An analog radio has
+ * one row for every mode. The Parrot plays a hat's own frames back, so it counts as passed through. A mode the hat cannot reach (D-Star), or no mode, shows both.
+ */
+export function sheetRows(isHat: boolean, hatMode: string | undefined, active: string[]): { pass: boolean; bridge: boolean } {
+  if (!isHat) return { pass: false, bridge: true };
+  if (hatMode === 'dstar') return { pass: false, bridge: false };
+  const g = hatGroups(hatMode), names = active.map(baseMode);
+  const on = (groups: { names: string[] }[]) => names.some((n) => groups.some((x) => x.names.includes(n)));
+  const pass = on(g.pass) || names.includes('echotest'), bridge = on(g.bridge);
+  return pass || bridge ? { pass, bridge } : { pass: true, bridge: true };
+}
+
+/** Whether the AGC of a direction is on (it is by default): radioAgc is radio to network, modeAgc network to radio. */
+export const agcOnFor = (adv: StationAdvanced, dir: Direction): boolean => (dir === 'rx' ? adv.radioAgc : adv.modeAgc) !== false;
+
+/** The key of the fixed gain of a direction. It works before the AGC, and with the AGC off it is what sets the level. */
+export const gainKey = (dir: Direction): 'rxGainDb' | 'txGainDb' => (dir === 'rx' ? 'rxGainDb' : 'txGainDb');
+/** The range of the fixed gain, dB either way (MaxStaticGainDb in internal/native/node/config.go). */
+export const GAIN_MAX = 20;
+/** The saved fixed gain of a direction, dB; 0 when none is stored. */
+export function gainFor(adv: StationAdvanced, dir: Direction): number {
+  const n = Number(adv[gainKey(dir)] ?? 0);
+  return Number.isFinite(n) ? Math.min(GAIN_MAX, Math.max(-GAIN_MAX, n)) : 0;
+}
+/** "+6 dB", "-2.5 dB", "0 dB". */
+export const gainDbText = (n: number): string => `${n > 0 ? '+' : ''}${n} dB`;
+/** Under the gain slider, which takes the level slider's place while the AGC is off. */
+export const GAIN_HELP: Record<Direction, string> = {
+  rx: 'A fixed gain for your radio, not for your browser mic. Too much distorts.',
+  tx: 'A fixed gain: loud stations stay loud and quiet ones quiet. Too much distorts.',
+};
 
 /** The Radio volume slider shows on a DMR or P25 hat, once the node reports it; not on YSF or NXDN. */
 export const radioVolumeShown = (isHat: boolean, hasHatState: boolean, mode: string): boolean => isHat && hasHatState && (mode === 'dmr' || mode === 'p25');

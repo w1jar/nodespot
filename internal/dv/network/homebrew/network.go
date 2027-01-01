@@ -233,8 +233,9 @@ type rxState struct {
 	id      uint64
 	seq     uint32
 	rx      *dmr.RX
-	frames  int       // DMRD frames received (Beacon trace)
-	start   time.Time // first frame (Beacon trace)
+	order   network.Order // the call's voice packets, to see which were lost
+	frames  int           // DMRD frames received (Beacon trace)
+	start   time.Time     // first frame (Beacon trace)
 	// gain reads the gain index of the call's voice frames; speech counts
 	// those above dmr.SpeechFloorDb (a call with fewer than hangMinSpeech
 	// starts no call hang).
@@ -273,7 +274,7 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 			return nil, errors.New("Beacon: server address and port not set (copy them from My hotspots on qso1.net)")
 		}
 		if n.cfg.Password == "" {
-			return nil, errors.New("Beacon: hotspot key not set (make one under My hotspots on qso1.net)")
+			return nil, errors.New("Beacon: password not set (copy it from My hotspots on qso1.net)")
 		}
 	}
 	if n.mode == ctl.ModeDMR && n.cfg.Password == "" {

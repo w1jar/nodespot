@@ -6,12 +6,14 @@
 // names. Settings of the old stack are not imported.
 package legacy
 
-import "strings"
+import (
+	_ "embed"
+	"strings"
+)
 
 // External apt repository that ships the software AMBE vocoder.
 const (
 	AptRepoURL   = "http://dvswitch.org/DVSwitch_Repository"
-	KeyURL       = "https://dvswitch.org/DVSwitch_Repository/dvswitch-keyring.gpg"
 	KeyringPath  = "/usr/share/keyrings/dvswitch-keyring.gpg"
 	SourcesPath  = "/etc/apt/sources.list.d/dvswitch.list"
 	AptListsGlob = "/var/lib/apt/lists/dvswitch.org*"
@@ -19,6 +21,13 @@ const (
 	// PackagePrefix is the vendor prefix of the old stack's package names.
 	PackagePrefix = "dvswitch"
 )
+
+// Keyring is the public key that signs that repository, as the repository
+// publishes it (dvswitch-keyring.gpg). It ships in the binary, so that an
+// install does not depend on the web site's certificate.
+//
+//go:embed repo-keyring.gpg
+var Keyring []byte
 
 // IsLegacyPackage reports whether the package name belongs to the old stack's
 // vendor namespace.

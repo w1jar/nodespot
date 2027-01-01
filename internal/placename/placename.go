@@ -51,3 +51,27 @@ func StateName(state string) string {
 	}
 	return s
 }
+
+var caProvinces = map[string]string{
+	"AB": "Alberta", "BC": "British Columbia", "MB": "Manitoba", "NB": "New Brunswick", "NL": "Newfoundland and Labrador", "NS": "Nova Scotia",
+	"NT": "Northwest Territories", "NU": "Nunavut", "ON": "Ontario", "PE": "Prince Edward Island", "QC": "Quebec", "SK": "Saskatchewan", "YT": "Yukon",
+}
+
+// Region is the full name and the two-letter code of a US state or a Canadian
+// province, given as either one, for country code "USA" or "CAN" (Code3).
+// The code is "" when it is not known, the name then comes back trimmed as it is.
+func Region(code3, state string) (name, code string) {
+	name = strings.TrimSpace(state)
+	m := usStates
+	if code3 == "CAN" {
+		m = caProvinces
+	} else if code3 != "USA" {
+		return name, ""
+	}
+	for c, n := range m {
+		if strings.EqualFold(c, name) || strings.EqualFold(n, name) {
+			return n, c
+		}
+	}
+	return name, ""
+}

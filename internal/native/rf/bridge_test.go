@@ -508,6 +508,71 @@ func TestBridgeReceiveTalkgroup(t *testing.T) {
 	}
 }
 
+// A target linked by name is heard on the number the mode learned for it, and a
+// call to that number, or to TG 99 while a target with no number is heard on
+// it, talks on the link and does not replace it.
+func TestBridgeAnswersOnTheReceiveTalkgroup(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		link  mode.Target
+		maxTG uint32
+		tg    uint32
+	}{
+		{mode.EchoLink, mode.Target{ID: "*EXAMPLE*", Number: 9999}, 0, 9999},
+		{mode.EchoLink, mode.Target{ID: "N0CALL-R", Number: 1234567}, 0, 1234567}, // more digits than a radio dials
+		{mode.EchoLink, mode.Target{ID: "N0CALL-R"}, 0, mode.FallbackTG},
+		{mode.EchoLink, mode.Target{ID: "N0CALL-R", Number: 123456}, 65535, mode.FallbackTG}, // too large for the radio, talk-through off
+		{mode.AllStar, mode.Target{ID: "N0CALL", Incoming: true, App: true}, 0, mode.FallbackTG},
+	} {
+		r := newBridgeRig(t, c.name)
+		r.b.c.Air.MaxTG = c.maxTG
+		if err := r.m.Connect(context.Background(), c.link); err != nil {
+			t.Fatal(err)
+		}
+		r.m.KeyTalker(mode.Talker{Callsign: "N0CALL"})
+		r.m.Deliver(audio.Frame{})
+		select {
+		case ev := <-r.b.RecvFrames():
+			if ev.Kind != mode.FrameHeader || ev.Header.TG != c.tg {
+				t.Errorf("%s %+v: header %+v, want TG %d", c.name, c.link, ev.Header, c.tg)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("%s %+v: no call", c.name, c.link)
+		}
+		if err := r.b.SendHeader(network.CallHeader{TG: c.tg}); err != nil {
+			t.Errorf("%s %+v: a call to TG %d: %v", c.name, c.link, c.tg, err)
+		}
+		if got := r.m.Connects(); len(got) != 1 || r.b.Linked() != c.link.ID {
+			t.Errorf("%s %+v: a call to TG %d relinked: %v", c.name, c.link, c.tg, got)
+		}
+	}
+}
+
+// TG 99 is a number like any other when nothing is heard on it, and another
+// number still replaces a target linked by name.
+func TestBridgeStillDialsOtherNumbers(t *testing.T) {
+	for _, c := range []struct {
+		link *mode.Target
+		tg   uint32
+		id   string
+	}{
+		{nil, mode.FallbackTG, "99"},
+		{&mode.Target{ID: "*EXAMPLE*", Number: 9999}, mode.FallbackTG, "99"},
+		{&mode.Target{ID: "*EXAMPLE*", Number: 9999}, 9998, "9998"},
+		{&mode.Target{ID: "N0CALL-R"}, 9998, "9998"},
+	} {
+		r := newBridgeRig(t, mode.EchoLink)
+		if c.link != nil {
+			if err := r.m.Connect(context.Background(), *c.link); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := r.b.SendHeader(network.CallHeader{TG: c.tg}); err != nil || r.b.Linked() != c.id {
+			t.Errorf("%+v, TG %d: %v, linked %q, want %q", c.link, c.tg, err, r.b.Linked(), c.id)
+		}
+	}
+}
+
 // rms is the RMS level of f in dBFS.
 func rms(f audio.Frame) float64 {
 	var sum float64

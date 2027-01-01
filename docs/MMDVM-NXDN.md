@@ -16,8 +16,8 @@ firmware sets new NXDN channels to 9600.
 
 ## How to turn it on
 
-In the web app: **Settings, Radio, Channel**, Hat mode card, choose
-**NXDN** under **Mode of the hat** and press **Save**. The same in `node.json`:
+In the web app: **Settings, Radio, Channel**, MMDVM mode card, choose
+**NXDN** under **MMDVM mode** and press **Save**. The same in `node.json`:
 
 ```json
 "mmdvm": { "hatMode": "nxdn", "nxdnRan": 1, "rxFreqHz": 441000000 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CWID_LEVEL_HELP, CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, hatModeOf, savedHatMode, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, mmdvmModemFreq, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemLastRxText, rfQualityText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
+import { CWID_LEVEL_HELP, CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, hatModeOf, savedHatMode, MMDVM_HAT_MODES, hatModeChoices, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, mmdvmModemFreq, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemLastRxText, rfQualityText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -129,7 +129,7 @@ test('receive texts', () => {
 });
 
 test('hat modes: every one can be chosen and saved', () => {
-  assert.deepEqual(MMDVM_HAT_MODES.map((h) => h.label), ['DMR', 'YSF', 'NXDN', 'P25']);
+  assert.deepEqual(MMDVM_HAT_MODES.map((h) => h.label), ['DMR', 'YSF', 'NXDN', 'P25', 'D-Star']);
   const f = mmdvmForm(undefined);
   assert.equal(f.hatMode, 'dmr');
   assert.equal(mmdvmError(f), '');
@@ -138,9 +138,21 @@ test('hat modes: every one can be chosen and saved', () => {
     assert.deepEqual(mmdvmConfig({ ...f, hatMode: h }), { hatMode: h }, h);
   }
   assert.deepEqual([undefined, {}, { hatMode: 'ysf' }, { hatMode: 'nxdn' }, { hatMode: 'p25' }, { hatMode: 'dstar' }].map(savedHatMode), ['dmr', 'dmr', 'ysf', 'nxdn', 'p25', 'dmr']);
-  assert.match(mmdvmError({ ...f, hatMode: 'dstar' }), /hat mode/); // off in this version
-  // The Experimental modes checkbox is disabled for now: a saved setting is not sent again.
-  assert.deepEqual(mmdvmConfig(mmdvmForm({ hatMode: 'p25', experimentalModes: true })), { hatMode: 'p25' });
+  assert.match(mmdvmError({ ...f, hatMode: 'pocsag' }), /MMDVM mode must be/);
+});
+
+test('hat modes: D-Star needs Experimental modes', () => {
+  const f = mmdvmForm(undefined);
+  assert.equal(f.experimentalModes, false);
+  assert.deepEqual(hatModeChoices(false).map((h) => h.value), ['dmr', 'ysf', 'nxdn', 'p25']);
+  assert.deepEqual(hatModeChoices(true).map((h) => h.value), ['dmr', 'ysf', 'nxdn', 'p25', 'dstar']);
+  assert.match(mmdvmError({ ...f, hatMode: 'dstar' }), /D-Star MMDVM mode is experimental/);
+  const c = { hatMode: 'dstar', experimentalModes: true, dstarRxOffsetHz: 250, dmrRxOffsetHz: 100 };
+  assert.equal(mmdvmError(mmdvmForm(c)), '');
+  assert.deepEqual(mmdvmConfig(mmdvmForm(c)), c);
+  assert.deepEqual(mmdvmModemFreq({ ...mmdvmForm(c), rxMHz: 441 }), { rx: 441000250, tx: 441000000 });
+  assert.equal(savedHatMode(c), 'dstar');
+  assert.equal(savedHatMode({ hatMode: 'dstar' }), 'dmr'); // the node runs DMR then
 });
 
 test('hat modes: saved settings round-trip', () => {

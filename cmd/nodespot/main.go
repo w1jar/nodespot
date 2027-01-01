@@ -294,6 +294,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 		UI: webui.Handler(), AllowedOrigins: origins, Logger: logger,
 		Log: ring, Config: cfg, ConfigPath: cfgPath, Firewall: firewall,
 		Backup: bk, Restart: restart, HTTPS: httpsL, FavoritesFile: filepath.Join(cfg.DataDir, favfile.FileName),
+		ListenMovedFile: filepath.Join(cfg.DataDir, ".listen-moved"),
 	})
 	apiSrv.Store(srv)
 	bg(func() { srv.Run(ctx) })
