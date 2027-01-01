@@ -61,9 +61,6 @@ type Options struct {
 	RetryMin, RetryMax time.Duration
 	// ReadyPoll is how often a waiting link checks the registrar (1 s).
 	ReadyPoll time.Duration
-	// TestCallMax is how long a test call from the node we are linked to
-	// may last (10 s).
-	TestCallMax time.Duration
 	// ListenAddr overrides the incoming link listener's address (tests).
 	ListenAddr netip.AddrPort
 	// Server is the incoming link listener's template (tests: clock,
@@ -109,7 +106,6 @@ type Mode struct {
 	cancel  context.CancelFunc // the current link attempt
 	wg      sync.WaitGroup
 	link    Link
-	linkTo  string // the node of link if we called it, else empty
 	keyed   bool
 	keyc    chan bool // the wanted key state for the current link's keyer
 }
@@ -203,9 +199,6 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	}
 	if m.opt.ReadyPoll <= 0 {
 		m.opt.ReadyPoll = time.Second
-	}
-	if m.opt.TestCallMax <= 0 {
-		m.opt.TestCallMax = 10 * time.Second
 	}
 	return m, nil
 }
@@ -455,7 +448,6 @@ func (m *Mode) listen() {
 	cfg.Resolve = m.opt.Resolve
 	cfg.Policy = m.policy
 	cfg.Apps = m.apps
-	cfg.Linked = m.linkedTo
 	cfg.Admit = m.admit
 	cfg.OnCall = m.acceptIncoming
 	cfg.OnRefuse = m.refused
@@ -497,26 +489,14 @@ func (m *Mode) unlisten() {
 	m.UpdateInbound(func(in *mode.Inbound) { in.Listening, in.Port, in.Reason = false, m.listenPort(), reasonInactive })
 }
 
-// linkedTo reports whether a link that we placed to node is up.
-func (m *Mode) linkedTo(node string) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.link != nil && m.linkTo == node
-}
-
 // admit answers busy unless the mode is started and has no link and no
-// link attempt. A test call from the node we are linked to passes while
-// that link is up.
-func (m *Mode) admit(c iax2.Caller) error {
+// link attempt.
+func (m *Mode) admit(iax2.Caller) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	switch {
 	case !m.started:
 		return fmt.Errorf("%w: %s", iax2.ErrBusy, reasonInactive)
-	case c.Linked && m.link != nil && m.linkTo == c.Node:
-		return nil
-	case c.Linked:
-		return fmt.Errorf("%w: the link to %s ended", iax2.ErrBusy, c.Node)
 	case m.running || m.link != nil:
 		return fmt.Errorf("%w: already linked", iax2.ErrBusy)
 	}
@@ -534,12 +514,8 @@ func (m *Mode) refused(r iax2.Refusal) {
 
 // acceptIncoming takes an answered incoming call as the mode's link. It
 // behaves like an outgoing link until either side ends it, and is never
-// redialed. A test call from the node we are linked to is not a link.
+// redialed.
 func (m *Mode) acceptIncoming(c *iax2.Call) {
-	if c.Caller().Linked {
-		m.testCall(c)
-		return
-	}
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	m.mu.Lock()
@@ -575,45 +551,6 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 		m.SetLinks(nil)
 		m.SetState(mode.StateReady, "node "+m.node, "")
 	}()
-}
-
-// testCall holds a call from the node we are linked to already: a parrot
-// such as 55553 calls back to see whether we can be reached, and says we
-// cannot if it gets busy. The link stays as it is, and the call carries no
-// audio either way. It ends when the caller hangs up, after TestCallMax or
-// with the link.
-func (m *Mode) testCall(c *iax2.Call) {
-	defer func() { _ = c.Hangup() }()
-	node := c.RemoteNode()
-	m.mu.Lock()
-	l := m.link
-	ok := m.started && l != nil && m.linkTo == node
-	m.mu.Unlock()
-	if !ok {
-		return
-	}
-	m.env.Logger().Info("allstar: test call from the linked node", "node", m.node, "from", node)
-	limit := time.NewTimer(m.opt.TestCallMax)
-	defer limit.Stop()
-	recv, events := c.Recv(), c.Events()
-	for {
-		select {
-		case <-c.Done():
-			return
-		case <-l.Done():
-			return
-		case <-limit.C:
-			return
-		case _, ok := <-recv:
-			if !ok {
-				recv = nil
-			}
-		case _, ok := <-events:
-			if !ok {
-				events = nil
-			}
-		}
-	}
 }
 
 // release marks the mode free for an incoming link.
@@ -1004,10 +941,7 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 	kwg.Add(1)
 	go func() { defer kwg.Done(); m.keyer(l, keyc, stop) }()
 	m.mu.Lock()
-	m.link, m.linkTo = l, ""
-	if !t.Incoming {
-		m.linkTo = t.ID
-	}
+	m.link = l
 	m.keyed = false
 	m.keyc = keyc
 	m.mu.Unlock()
@@ -1036,7 +970,7 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 	m.SetState(mode.StateConnected, detail, "")
 	defer func() {
 		m.mu.Lock()
-		m.link, m.linkTo = nil, ""
+		m.link = nil
 		was := m.keyed
 		m.keyed = false
 		m.keyc = nil
