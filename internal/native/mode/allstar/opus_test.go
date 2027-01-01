@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/iax2"
@@ -49,6 +50,39 @@ func TestOpusLink(t *testing.T) {
 		t.Errorf("sent %d frames, want 2", l.sent)
 	}
 	l.mu.Unlock()
+}
+
+// The codec is in the status when the link is announced: the page reads the
+// status then, and not again before something else happens.
+func TestCodecIsThereWithTheLink(t *testing.T) {
+	for _, opus := range []bool{true, false} {
+		l := newFakeLink()
+		l.opus = opus
+		h := newHarnessWith(t, nil, func(o *Options) {
+			o.Dial = func(context.Context, iax2.Config) (Link, error) { return l, nil }
+		})
+		h.reg.set(true)
+		if err := h.m.Start(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.m.Connect(context.Background(), mode.Target{ID: "2001"}); err != nil {
+			t.Fatal(err)
+		}
+		want := map[bool]string{true: "opus", false: "ulaw"}[opus]
+		for linked, timeout := false, time.After(10*time.Second); !linked; {
+			select {
+			case ev := <-h.m.Events():
+				if linked = ev.Kind == mode.EventState && ev.State == mode.StateConnected; linked {
+					if st := h.m.Status().Link; st == nil || st.Codec != want {
+						t.Errorf("opus %v: the link's status is %+v when it is announced", opus, st)
+					}
+				}
+			case <-timeout:
+				t.Fatal("no link")
+			}
+		}
+		_ = h.m.Stop()
+	}
 }
 
 // A node that refuses the call for its codec is called again at once without

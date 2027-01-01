@@ -955,7 +955,18 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 	} else {
 		m.env.Logger().Info("allstar: linked", "node", m.node, "to", t.ID)
 	}
+	codec := "ulaw"
+	if l.Wide() {
+		codec = "opus"
+	}
+	m.env.Logger().Info("allstar: codec", "to", t.ID, "codec", codec)
 	m.SetRefusedOut(nil) // a working link: other nodes know our address
+	// The codec is in the status before the state change is told: the page
+	// reads the status then, and may not again until something else happens.
+	sl, hasStats := l.(statsLink)
+	if hasStats {
+		m.SetLinkStats(linkStats(sl.Stats(), codec))
+	}
 	m.SetState(mode.StateConnected, detail, "")
 	defer func() {
 		m.mu.Lock()
@@ -975,13 +986,7 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		m.TalkEnd()
 	}()
 	recv, events := l.Recv(), l.Events()
-	codec := "ulaw"
-	if l.Wide() {
-		codec = "opus"
-	}
-	m.env.Logger().Info("allstar: codec", "to", t.ID, "codec", codec)
 	var statTick <-chan time.Time
-	sl, hasStats := l.(statsLink)
 	if hasStats {
 		tk := time.NewTicker(2 * time.Second)
 		defer tk.Stop()

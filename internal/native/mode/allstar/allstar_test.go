@@ -45,8 +45,9 @@ func (l *fakeLink) Key(on bool) error {
 	l.mu.Unlock()
 	return nil
 }
-func (l *fakeLink) Wide() bool       { return l.opus }
-func (l *fakeLink) Send(audio.Sound) { l.mu.Lock(); l.sent++; l.mu.Unlock() }
+func (l *fakeLink) Wide() bool        { return l.opus }
+func (l *fakeLink) Stats() iax2.Stats { return iax2.Stats{} }
+func (l *fakeLink) Send(audio.Sound)  { l.mu.Lock(); l.sent++; l.mu.Unlock() }
 func (l *fakeLink) Hangup() error {
 	l.mu.Lock()
 	l.hungup = true
