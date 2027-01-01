@@ -1,6 +1,7 @@
 <script lang="ts">
   // The Now Calling strip: a full-width bar under the header. Talking (red) and idle with a last-heard call (normal colors) share one two-line layout: source line, main line, and the timer or the age on the right.
   // A call (or half) with a caller to look up is one button that opens the details sheet; nothing else in the bar is clickable.
+  // The text starts at the page's left edge, under the logo; the live dot sits by the timer, so the text does not move when a call starts.
   // On a per-slot mode each half has its own caller. Plain display props only.
   import { callerAria, hasCaller } from '../lib/nowcalling';
   import type { Caller } from '../lib/nowcalling';
@@ -27,11 +28,13 @@
   {#if hit}
     <button type="button" class="nc-hit flex min-w-0 flex-1 items-center gap-2 self-stretch rounded px-2 text-left {tx ? 'hover:bg-white/10' : 'hover:bg-fg/5'}" aria-label={callerAria(get!())} onclick={() => openCaller(get!)}>
       <span class="min-w-0 flex-1"><span class="block truncate {sc}">{source}</span><span class="block truncate {mc}">{main}</span>{#if note}<span class="block truncate text-[11px] font-semibold opacity-90" data-testid="nc-note">{note}</span>{/if}</span>
+      {#if tx}<span class="nc-dot shrink-0" aria-hidden="true"></span>{/if}
       <span class={tc} data-testid={tx ? undefined : 'nc-last'}>{secs}</span>
     </button>
   {:else}
     <span class="flex min-w-0 flex-1 items-center gap-2 px-2">
       <span class="min-w-0 flex-1"><span class="block truncate {sc}">{source}</span><span class="block truncate {mc}">{main}</span>{#if note}<span class="block truncate text-[11px] font-semibold opacity-90" data-testid="nc-note">{note}</span>{/if}</span>
+      {#if tx}<span class="nc-dot shrink-0" aria-hidden="true"></span>{/if}
       <span class={tc} data-testid={tx ? undefined : 'nc-last'}>{secs}</span>
     </span>
   {/if}
@@ -40,20 +43,18 @@
 <div role="status" aria-label={label} data-testid="nc-strip"
   class="nc-strip block w-full text-left border-t {halves.length === 2 ? 'border-line bg-surface' : mode === 'talking' ? 'nc-tx border-transparent' : 'border-line bg-surface text-muted'}">
   {#if halves.length === 2}
-  <span class="mx-auto grid h-[112px] max-w-[1100px] px-3 sm:px-4 grid-cols-[minmax(0,1fr)] grid-rows-2 sm:h-[64px] sm:grid-cols-[repeat(2,minmax(0,1fr))] sm:grid-rows-1" data-testid="nc-halves">
+  <span class="mx-auto grid h-[112px] max-w-[1100px] px-1 sm:px-2 grid-cols-[minmax(0,1fr)] grid-rows-2 sm:h-[64px] sm:grid-cols-[repeat(2,minmax(0,1fr))] sm:grid-rows-1" data-testid="nc-halves">
     {#each halves as h (h.slot)}
       {#if h.call}
-      <span class="nc-tx flex min-w-0 items-center gap-2 px-2" data-testid="nc-half" data-slot={h.slot} data-live="true">
-        <span class="nc-dot shrink-0" aria-hidden="true"></span>
+      <span class="nc-tx flex min-w-0 items-center gap-2" data-testid="nc-half" data-slot={h.slot} data-live="true">
         {@render cell(h.call.source, h.call.main, h.call.secs, h.call.caller, true)}
       </span>
       {:else if h.last}
-      <span class="flex min-w-0 items-center gap-2 px-2" data-testid="nc-half" data-slot={h.slot}>
-        <span class="w-2.5 shrink-0" aria-hidden="true"></span>
+      <span class="flex min-w-0 items-center gap-2" data-testid="nc-half" data-slot={h.slot}>
         {@render cell(h.last.source, h.last.main, h.last.secs, h.last.caller, false)}
       </span>
       {:else}
-      <span class="flex min-w-0 items-center gap-2 px-2" data-testid="nc-half" data-slot={h.slot}>
+      <span class="flex min-w-0 items-center gap-2" data-testid="nc-half" data-slot={h.slot}>
         <span class="min-w-0 flex-1 px-2 text-muted">
           <span class="block truncate text-[11px] font-semibold uppercase tracking-wide">TS{h.slot}</span>
           <span class="block truncate text-[15px] leading-tight">{h.none || 'Nobody is talking'}</span>
@@ -64,9 +65,8 @@
     {/each}
   </span>
   {:else}
-  <span class="mx-auto flex max-w-[1100px] px-3 sm:px-4 {calls.length > 1 ? 'min-h-[112px] sm:min-h-[64px]' : note ? 'min-h-[64px]' : 'h-[56px] sm:h-[64px]'}">
-    <span class="flex min-w-0 flex-1 items-center gap-2 px-2 {calls.length > 1 || note ? 'py-1.5' : ''}">
-    {#if mode === 'talking'}<span class="nc-dot shrink-0" aria-hidden="true"></span>{:else if main}<span class="w-2.5 shrink-0" aria-hidden="true"></span>{/if}
+  <span class="mx-auto flex max-w-[1100px] px-1 sm:px-2 {calls.length > 1 ? 'min-h-[112px] sm:min-h-[64px]' : note ? 'min-h-[64px]' : 'h-[56px] sm:h-[64px]'}">
+    <span class="flex min-w-0 flex-1 items-center gap-2 {calls.length > 1 || note ? 'py-1.5' : ''}">
     {#if mode === 'talking' && calls.length > 1}
       <span class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:gap-4" data-testid="nc-calls">
         {#each calls as c, i (i)}

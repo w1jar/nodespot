@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.12] - 2027-01-01
+
+### Fixed
+- The Now calling bar lines up with the left edge of the page again
+
 ## [1.9.11] - 2027-01-01
 
 ### Fixed
