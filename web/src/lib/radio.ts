@@ -154,6 +154,47 @@ export function pickPreset(r: RadioSettings, name: string): void {
   for (const k of OVERRIDE_KEYS) delete r[k];
 }
 
+/** The picker's entry for a USB sound device with no radio behind it. The node knows it as the uri preset with advanced.wideAudio, which older versions load too. */
+export const NO_RADIO = 'uri-no-radio';
+export const NO_RADIO_TITLE = 'USB sound device (no radio)';
+export const NO_RADIO_TEXT = "A headset, a speaker with a microphone or a similar device on a CM108 or CM119 sound chip. AllStar calls with Opus play and are sent at 48 kHz, their full bandwidth. The node never transmits with it: it does not key the device's PTT line.";
+
+/** Whether the settings are those of a USB sound device with no radio. As on the node, never with an SA818. */
+export function noRadio(iface: { preset?: string; sa818?: boolean } | undefined, adv: { wideAudio?: boolean } | undefined): boolean {
+  return iface?.preset === 'uri' && !iface.sa818 && adv?.wideAudio === true;
+}
+
+/** Picks an entry of the interface picker: a preset, or NO_RADIO. */
+export function pickInterface(st: Pick<Station, 'radio' | 'advanced'>, value: string): void {
+  pickPreset(st.radio, value === NO_RADIO ? 'uri' : value);
+  const { wideAudio: _, ...adv } = st.advanced ?? {};
+  st.advanced = value === NO_RADIO ? { ...adv, wideAudio: true } : adv;
+}
+
+/** The FM bandwidth choices of a radio module: the channel width and, in a 25 kHz channel, the highest sound of an Opus call. A K4H818 has 25 kHz channels only. */
+export const FM_BANDWIDTHS: { value: string; label: string }[] = [
+  { value: 'narrow', label: 'Narrow (12.5 kHz)' },
+  { value: 'standard', label: 'Standard (25 kHz)' },
+  { value: '5000', label: 'Wide audio, 5 kHz' },
+  { value: '5500', label: 'Wide audio, 5.5 kHz' },
+  { value: '6000', label: 'Wide audio, 6 kHz' },
+];
+export const FM_BANDWIDTH_HELP = 'Wide audio sends AllStar calls with Opus to your radio with more treble, on a 25 kHz channel. It takes more spectrum: check your local channel spacing first.';
+
+/** The choice the settings stand for, as the node reads them: narrow wins, but not on a K4H818. */
+export function fmBandwidth(r: RadioSettings, k4h818 = false): string {
+  return r.narrow && !k4h818 ? 'narrow' : r.fmAudioHz ? String(r.fmAudioHz) : 'standard';
+}
+export function setFmBandwidth(r: RadioSettings, v: string): void {
+  if (v === 'narrow') r.narrow = true; else delete r.narrow;
+  if (Number(v)) r.fmAudioHz = Number(v); else delete r.fmAudioHz;
+}
+/** Why the module's own low-pass switch is off and cannot be changed, or '' when it can. */
+export function lowPassNote(r: RadioSettings, k4h818 = false): string {
+  const hz = Number(fmBandwidth(r, k4h818));
+  return hz ? `Off with wide audio: the node filters at ${hz / 1000} kHz.` : '';
+}
+
 /** The radio settings to save: overrides equal to the preset's are dropped, and none of them are kept for the none preset. */
 export function radioBody(r: RadioSettings, presets: RadioPreset[], auto: boolean | string): RadioSettings {
   const out: RadioSettings = { ...r };
@@ -197,7 +238,7 @@ export const BG_32BIT_NOTE = 'On this 32-bit board it starts off: each backgroun
 
 export const SA818_32BIT_NOTE = "This Pi runs the 32-bit system. nodespot can program the radio but doesn't support radio audio on 32-bit boards. Use a Raspberry Pi Zero 2 W or newer with the 64-bit Raspberry Pi OS.";
 
-/** The warning to show for the picked preset on a 32-bit board, or ''. Only presets with audio (an analog radio interface) are affected; "None (radioless)" is fine. An SA818 board gets its own short note. */
+/** The warning to show for the picked preset on a 32-bit board, or ''. Only presets with audio (an analog radio interface) are affected; "None" is fine. An SA818 board gets its own short note. */
 export function audioWarning(info: Pick<RadioInfo, 'audioUnsupported' | 'audioUnsupportedReason'>, iface: RadioInterface | undefined): string {
   if (!info.audioUnsupported || !iface?.audio) return '';
   if (iface.sa818) return SA818_32BIT_NOTE;

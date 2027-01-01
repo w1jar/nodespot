@@ -15,8 +15,8 @@ test('radioReportText: hat, preset with chip, radioless, preset not found', () =
   assert.equal(radioReportText({ present: false, kind: 'mmdvm', hatMode: 'ysf' }), 'MMDVM hat, YSF');
   assert.equal(radioReportText({ present: true, preset: 'shari-usb', chip: 'CM108B', usbId: '0d8c:0012' }), 'SHARI USB (CM108B 0d8c:0012)');
   assert.equal(radioReportText({ present: true, preset: '' }), 'USB radio interface');
-  assert.equal(radioReportText({ present: false, preset: 'none' }), 'None (radioless)');
-  assert.equal(radioReportText({ present: false, preset: '' }), 'None (radioless)');
+  assert.equal(radioReportText({ present: false, preset: 'none' }), 'None');
+  assert.equal(radioReportText({ present: false, preset: '' }), 'None');
   assert.equal(radioReportText({ present: false, preset: 'sa818' }), 'SA818 board, not found');
 });
 

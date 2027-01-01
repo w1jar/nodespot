@@ -179,6 +179,12 @@ type RadioConfig struct {
 	Squelch *int `json:"squelch,omitempty"`
 	// Narrow selects 12.5 kHz channels.
 	Narrow bool `json:"narrow,omitempty"`
+	// FMAudioHz is the highest sound of an Opus call an SA818 or K4H818
+	// transmits: one of FMAudioLimits, or 0 for the usual telephone bandwidth
+	// (docs/OPUS.md). Setting it turns the module's own (voice) low-pass off.
+	// It is not used with Narrow on an SA818, nor with any other radio.
+	// Versions before 1.9.12 refuse it, so it is only there when it is set.
+	FMAudioHz int `json:"fmAudioHz,omitempty"`
 	// RxVolume and TxVolume are the sound chip mixer positions, 0 to 1.
 	RxVolume *float64 `json:"rxVolume,omitempty"`
 	TxVolume *float64 `json:"txVolume,omitempty"`
@@ -234,10 +240,28 @@ type SA818Filter struct {
 func (r RadioConfig) Filters() sa818.Filters {
 	f := r.SA818Filter
 	d := sa818.DefaultFilters()
-	if f == nil {
-		return d
+	if f != nil {
+		d = sa818.Filters{Emphasis: on(f.Emphasis, d.Emphasis), HighPass: on(f.HighPass, d.HighPass), LowPass: on(f.LowPass, d.LowPass)}
 	}
-	return sa818.Filters{Emphasis: on(f.Emphasis, d.Emphasis), HighPass: on(f.HighPass, d.HighPass), LowPass: on(f.LowPass, d.LowPass)}
+	if r.FMAudioHz != 0 && !r.Narrow {
+		d.LowPass = false // the node has one of its own, at FMAudioHz
+	}
+	return d
+}
+
+// FMAudioLimits are the choices of RadioConfig.FMAudioHz.
+var FMAudioLimits = []int{5000, 5500, 6000}
+
+// fmAudio is the FMAudioHz in effect on the interface in: 0 is the usual
+// audio. Only for a module the node sets to a 25 kHz channel itself (the
+// K4H818 has no other): of any other radio it knows neither the channel width
+// nor the filters. An SA818 with no frequency set is not programmed, so its
+// channel is not known either.
+func (r RadioConfig) fmAudio(in radio.Interface) int {
+	if in.K4H818 || in.SA818 && !r.Narrow && r.FrequencyMHz != 0 {
+		return r.FMAudioHz
+	}
+	return 0
 }
 
 // Overrides are the preset overrides of r.
@@ -743,6 +767,9 @@ func (c *Config) Validate() error {
 		}
 	} else if _, err := ParseTone(r.Tone); err != nil {
 		errs = append(errs, fmt.Errorf("radio: %w", err))
+	}
+	if r.FMAudioHz != 0 && !slices.Contains(FMAudioLimits, r.FMAudioHz) {
+		errs = append(errs, errors.New("radio: FM audio bandwidth must be 5000, 5500 or 6000 Hz"))
 	}
 	if r.Squelch != nil && (*r.Squelch < 0 || *r.Squelch > 8) {
 		errs = append(errs, errors.New("radio: squelch must be 0 to 8"))

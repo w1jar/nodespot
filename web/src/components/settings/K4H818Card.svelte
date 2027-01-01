@@ -5,7 +5,8 @@
   import type { K4H818Config, K4H818Info, K4H818Result, Station } from '../../lib/types';
   import { api } from '../../lib/api';
   import { toastError } from '../../lib/toast.svelte';
-  import { portName } from '../../lib/radio';
+  import { lowPassNote, portName } from '../../lib/radio';
+  import FmBandwidth from '../FmBandwidth.svelte';
   import {
     K4H818_CTCSS, K4H818_DCS, K4H818_DEFAULTS, K4H818_FILTER_KEYS, K4H818_FILTER_LABELS, K4H818_MAX_GAIN, K4H818_MAX_SQUELCH, K4H818_MAX_VOLUME,
     k4h818FilterOn, lastText, settingsRows, type K4H818FilterKey,
@@ -70,6 +71,7 @@
       <label class="label" for="k4-sq">Squelch (0 to {K4H818_MAX_SQUELCH})</label>
       <input id="k4-sq" class="input tabular-nums" type="number" inputmode="numeric" min="0" max={K4H818_MAX_SQUELCH} step="1" bind:value={k.squelch} placeholder={String(K4H818_DEFAULTS.squelch)} />
     </div>
+    <FmBandwidth bind:st id="k4-bw" k4h818 />
     <div class="set-row">
       <label class="label" for="k4-vol">Volume (0 to {K4H818_MAX_VOLUME})</label>
       <input id="k4-vol" class="input tabular-nums" type="number" inputmode="numeric" min="0" max={K4H818_MAX_VOLUME} step="1" bind:value={k.volume} placeholder={String(K4H818_DEFAULTS.volume)} />
@@ -85,7 +87,8 @@
     <legend class="text-sm font-medium">Filters</legend>
     <div class="set-rows">
       {#each K4H818_FILTER_KEYS as f (f)}
-        <label class="set-switch"><input type="checkbox" checked={k4h818FilterOn(k.filters, f)} onchange={(e) => setFilter(f, e.currentTarget.checked)} /><span>{K4H818_FILTER_LABELS[f]}</span></label>
+        {@const note = f === 'voiceLowPass' ? lowPassNote(st.radio, true) : ''}
+        <label class="set-switch"><input type="checkbox" checked={!note && k4h818FilterOn(k.filters, f)} disabled={!!note} onchange={(e) => setFilter(f, e.currentTarget.checked)} /><span>{K4H818_FILTER_LABELS[f]}{#if note}<span class="block text-xs text-muted">{note}</span>{/if}</span></label>
       {/each}
     </div>
     <p class="text-xs text-muted">All on by default, as the vendor ships them. With pre/de-emphasis off here, the node does it in software.</p>

@@ -32,6 +32,7 @@ type stepParams struct {
 	listenEmph         bool // brighter Listen (applied only on an MMDVM hat or with no radio, see syncListenEmph)
 	plFilter           bool
 	wideAudio          bool // a USB sound device with no radio, at 48 kHz (wide.go)
+	fmAudio            int  // highest sound of an Opus call on the radio, 0: as at 8 kHz (fmwide.go)
 	rxOnDelay          time.Duration
 	txOnDelay          time.Duration // key-up delay before network audio
 	hangTail           time.Duration // extra time added to hang
@@ -54,6 +55,7 @@ func paramsFor(c *Config, in radio.Interface) stepParams {
 		listenEmph: st.Advanced.ListenEmph(),
 		plFilter:   st.Advanced.PL(in.SA818),
 		wideAudio:  st.Advanced.WideAudio && in.Preset == radio.PresetURI && !in.SA818,
+		fmAudio:    st.Radio.fmAudio(in),
 		rxOnDelay:  st.Advanced.RxOnDelay(), hangTail: st.Advanced.TxOffDelay(),
 		txOnDelay: st.Advanced.TxOnDelay(),
 		id: idParams{
@@ -184,6 +186,8 @@ type simplex struct {
 	// airUp and listenUp raise what the node adds (tones, the ID, messages) to
 	// 48 kHz, for the radio and for Listen (wide.go).
 	airUp, listenUp *audio.Up
+	// fm makes the 48 kHz audio of a radio module with FMAudioHz set.
+	fm fmWide
 
 	// dtmf is the DTMF command being entered (see dtmfcmd.go).
 	dtmf dtmfState
@@ -339,6 +343,7 @@ func (e *Engine) Step(now time.Time) {
 		s.modeAGC.Reset()
 		s.txPre.Reset()
 		s.txEss.Reset()
+		s.fm.reset()
 		s.listenUp.Reset()
 	}
 	wantNet := netTalking && !rfActive && !s.txLocked
@@ -361,7 +366,8 @@ func (e *Engine) Step(now time.Time) {
 	// message, the ID), net the network's audio, netAir the same for the radio.
 	var out, netAir audio.Frame
 	var net audio.Sound
-	netPre := false // out carries the software pre-emphasis
+	var airWide *audio.Wide // netAir at 48 kHz, for a radio that gets it (fmAudio)
+	netPre := false         // out carries the software pre-emphasis
 	if wantNet && haveNet {
 		net = nf
 		// The AGC makes up for the mode's headroom, so that a loud call does
@@ -373,7 +379,10 @@ func (e *Engine) Step(now time.Time) {
 			gain += room
 		}
 		net.Gain(gain)
-		if p.flatAudio { // for a radio: not on the 48 kHz side, which none gets
+		if p.fmAudio != 0 && net.Wide != nil {
+			airWide = s.fm.net(*net.Wide, p, agc)
+		}
+		if p.flatAudio { // for a radio: not on the 48 kHz side, which is for Listen
 			if room > 0 {
 				s.txEss.Process(&net.PCM)
 			}
@@ -518,7 +527,10 @@ func (e *Engine) Step(now time.Time) {
 		e.setPTT(want, now)
 	}
 	if s.ptt {
-		e.playAir(&netAir, net.Wide, &out, p)
+		if p.wideAudio {
+			airWide = net.Wide
+		}
+		e.playAir(&netAir, airWide, &out, p)
 	}
 }
 

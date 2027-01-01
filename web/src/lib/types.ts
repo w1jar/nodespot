@@ -439,7 +439,10 @@ export interface Station {
   /** One mode at a time: a mode switched away from stops (no background modes). Unset is the board's default: true on a 32-bit board, false elsewhere; GET /api/station fills it in. */
   singleMode?: boolean;
   radio: {
-    frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean; rxVolume?: number; txVolume?: number;
+    frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean;
+    /** The highest sound of an Opus call an SA818 or K4H818 transmits: 5000, 5500 or 6000 Hz; unset is the usual audio. Not with narrow on an SA818. */
+    fmAudioHz?: number;
+    rxVolume?: number; txVolume?: number;
     /** "", "shari-usb", "shari-pihat", "sa818", "k4h818-usb", "k4h818-pihat", "uri", "mmdvm" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */
     preset?: string;
     /** The MMDVM modem, used with the mmdvm preset. */

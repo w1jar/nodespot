@@ -118,9 +118,6 @@ export function effectivePL(adv: StationAdvanced, sa818: boolean): boolean { ret
  * emphasis, as saved, is off; off for any other radio). */
 export function effectiveFlat(adv: StationAdvanced, sa818: boolean, sa818Emphasis: boolean): boolean { return adv.flatAudio ?? (sa818 && !sa818Emphasis); }
 
-/** Whether the "no radio behind it" switch (wideAudio) is offered, and the node follows it: only for a USB sound device that is not an SA818 board. */
-export function wideOffered(iface: { preset?: string; sa818?: boolean } | undefined): boolean { return iface?.preset === 'uri' && !iface.sa818; }
-
 /** Both as the node sets them with a K4H818, whatever is saved in adv: the software emphasis only while the module's own (as
  * saved) is off, the PL filter always. */
 export function k4h818Audio(k: K4H818Config | undefined): { flat: boolean; pl: boolean } { return { flat: !k4h818FilterOn(k?.filters, 'emphasis'), pl: true }; }
@@ -182,7 +179,7 @@ function sortKeys(o: Record<string, unknown>): Record<string, unknown> { return 
  * so a change made on the other tab (or a tuning slider) is kept. */
 export const RADIO_ADV_KEYS: readonly string[] = [...TIMER_FIELDS, ...DELAY_FIELDS].map((f) => f.key);
 export const VOCODER_ADV_KEYS: readonly string[] = ['vocoder', 'ambeServer', 'ambePort2', 'ambeServer2', 'ambeLocal', 'vocoder2', 'ambeLocal2', 'noVocoder'];
-export const AUDIO_ADV_KEYS: readonly string[] = [...GAIN_FIELDS, ...AGC_FIELDS].map((f) => f.key).concat(['modeAgc', 'radioAgc', 'flatAudio', 'plFilter', 'listenEmphasis', 'wideAudio']);
+export const AUDIO_ADV_KEYS: readonly string[] = [...GAIN_FIELDS, ...AGC_FIELDS].map((f) => f.key).concat(['modeAgc', 'radioAgc', 'flatAudio', 'plFilter', 'listenEmphasis']);
 
 /** A copy of base where each of keys takes the edited value (left out when edited has none). */
 export function withKeys(base: StationAdvanced, edited: StationAdvanced, keys: readonly string[]): StationAdvanced {

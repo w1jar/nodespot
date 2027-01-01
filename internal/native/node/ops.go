@@ -1042,7 +1042,7 @@ func (e *Engine) ProgramIfChanged() error {
 		if !r.K4H818.Configured() {
 			return nil
 		}
-		want, err := r.K4H818.Settings()
+		want, err := r.k4h818Settings()
 		if err != nil {
 			return fmt.Errorf("K4H818: %w", err)
 		}
@@ -1159,7 +1159,7 @@ var Is32Bit = runtime.GOARCH == "arm"
 // and EchoLink modes still connect to their networks, but there is no local
 // radio to hear or key.
 const AudioUnsupported32 = "Analog radio interfaces (USB sound cards, SA818 audio, AllStarLink or EchoLink voice through a local radio) are not supported on 32-bit boards. " +
-	"Use a 64-bit OS (Raspberry Pi Zero 2 W or newer) for them. On this board, pick None (radioless): AllStarLink and EchoLink still connect to their networks, but no audio reaches a local radio."
+	"Use a 64-bit OS (Raspberry Pi Zero 2 W or newer) for them. On this board, pick None as the radio interface: AllStarLink and EchoLink still connect to their networks, but no audio reaches a local radio."
 
 // ProgrammedSA818 is what the SA818 was last programmed with besides the
 // frequency and tone. Tail is absent when nodespot sent no tail command, so

@@ -98,7 +98,8 @@ type core struct {
 	capCh chan audio.Sound
 	cosCh chan bool
 	play  chan audio.Sound
-	wide  atomic.Bool // SetWide
+	// SetWide: 48 kHz audio from and to the sound chip.
+	wideRx, wideTx atomic.Bool
 
 	rx, tx    audio.Meter
 	droppedRx atomic.Uint64
@@ -129,7 +130,7 @@ func New(p Parts) Radio {
 func (c *core) Capture() <-chan audio.Sound { return c.capCh }
 
 // SetWide implements WideRadio.
-func (c *core) SetWide(on bool) { c.wide.Store(on) }
+func (c *core) SetWide(rx, tx bool) { c.wideRx.Store(rx); c.wideTx.Store(tx) }
 
 func (c *core) COS() <-chan bool { return c.cosCh }
 func (c *core) Carrier() bool    { return c.p.PTT.COS() }
@@ -142,7 +143,7 @@ func (c *core) captureLoop() {
 	for {
 		var s audio.Sound
 		var err error
-		wide := canWide && c.wide.Load()
+		wide := canWide && c.wideRx.Load()
 		if wide {
 			if !was {
 				down.Reset()
@@ -190,7 +191,7 @@ func (c *core) playLoop() {
 		case s := <-c.play:
 			c.tx.Observe(time.Now(), &s.PCM)
 			var err error
-			if ws, ok := c.p.Playback.(WideSink); ok && s.Wide != nil && c.wide.Load() {
+			if ws, ok := c.p.Playback.(WideSink); ok && s.Wide != nil && c.wideTx.Load() {
 				err = ws.WriteWide(*s.Wide)
 			} else {
 				err = c.p.Playback.WriteFrame(s.PCM)

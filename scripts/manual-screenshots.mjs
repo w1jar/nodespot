@@ -489,7 +489,7 @@ try {
     if (process.argv[2] === 'v180') throw ONLY_DONE;
   }
 
-  // ---- Opus on ASL: HD on the tile, the setting, and the switch for a USB sound device with no radio (the uri interface without an SA818).
+  // ---- Opus on ASL: HD on the tile, the setting, and the interface entry for a USB sound device with no radio.
   if (!process.argv[2] || process.argv[2] === 'opus') {
     const so = await mock({ MOCK_TUNED: '1', MOCK_TALKER: 'remote' }); servers.push(so);
     const p = await newPage(browser, so.url);
@@ -504,16 +504,9 @@ try {
     await sleep(500);
     await save(p.locator('dialog[data-testid=mode-settings-dialog] details', { has: p.locator('summary:text-is("Advanced")') }), 'asl-opus');
     await go(p, so.url, '/settings/radio/interface');
-    await p.selectOption('select[id$="preset"]', 'uri');
+    await p.selectOption('select[id$="preset"]', 'uri-no-radio');
     await sleep(500);
-    await p.locator('button:text-is("Save")').filter({ visible: true }).first().click();
-    await sleep(1200);
-    await go(p, so.url, '/settings/sound/levels');
-    await p.locator('[data-testid=audio-advanced] > summary').click();
-    await p.locator('[data-testid=au-wide]').check();
-    await sleep(500);
-    await p.locator('[data-testid=au-filters]').evaluate((e) => { e.style.padding = '12px'; }); // a margin around the crop
-    await save(p.locator('[data-testid=au-filters]'), 'usb-no-radio');
+    await save(p.locator('section[aria-label=Interface]'), 'usb-no-radio');
     await p.context().close();
     if (process.argv[2] === 'opus') throw ONLY_DONE;
   }

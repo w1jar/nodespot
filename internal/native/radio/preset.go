@@ -237,7 +237,7 @@ var presets = []PresetInfo{
 	},
 	{
 		Name:  PresetURI,
-		Title: "USB interface (URI-style)",
+		Title: "USB radio interface (URI-style)",
 		Description: "A CM108 or CM119 USB interface wired to an external radio, such as a URI-style or RA-style board. " +
 			"PTT on GPIO3, carrier from GPIO2 (volume down) present when low, no CTCSS input. " +
 			"Set the frequency and tones on the radio.",
@@ -252,7 +252,7 @@ var presets = []PresetInfo{
 	},
 	{
 		Name:        PresetNone,
-		Title:       "None (radioless)",
+		Title:       "None",
 		Description: "No radio. The node links modes with no audio to or from a radio.",
 		Defaults:    Interface{Preset: PresetNone, COS: cm108.SourceNone, CTCSS: cm108.SourceNone},
 	},

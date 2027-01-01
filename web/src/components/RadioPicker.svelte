@@ -3,8 +3,8 @@
   import type { RadioInfo, Station } from '../lib/types';
   import SerialSetup from './SerialSetup.svelte';
   import {
-    CARRIER_FROM, COS_SOURCES, audioWarning, CTCSS_SOURCES, PTT_PINS, SA818_PORTS, autoPreset, canonicalPreset, carrierFrom, cosActiveLowFrom,
-    detectedLabel, findPreset, groupPresets, pickPreset, pinError, sa818PortError, presetName, resolveInterface, usesUART, K4H818_RESETS, hasK4H818,
+    CARRIER_FROM, COS_SOURCES, NO_RADIO, NO_RADIO_TEXT, NO_RADIO_TITLE, noRadio, pickInterface, audioWarning, CTCSS_SOURCES, PTT_PINS, SA818_PORTS, autoPreset, canonicalPreset, carrierFrom, cosActiveLowFrom,
+    detectedLabel, findPreset, groupPresets, pinError, sa818PortError, presetName, resolveInterface, usesUART, K4H818_RESETS, hasK4H818,
   } from '../lib/radio';
   let { st = $bindable(), info, idPrefix = 'rp', onprogram, programming = false }: {
     st: Station; info: RadioInfo; idPrefix?: string;
@@ -23,7 +23,8 @@
   const warn32 = $derived(audioWarning(info, iface));
   // The picker shows "Automatic" for an empty preset, so a node saved before presets existed keeps its behavior.
   const auto = $derived(findPreset(info.presets, autoName)?.title ?? 'None');
-  function onPreset(v: string) { pickPreset(st.radio, v); }
+  // A USB sound device with no radio: the uri preset with a setting of its own, shown as an entry of its own.
+  const silent = $derived(noRadio(iface, st.advanced));
 
   // The SA818's serial port. The Pi's serial port needs setting up once (turned on, the login screen off, a restart);
   // the guided steps show when the SA818 is on it: the PiHat preset, or a port choice that can be the Pi's.
@@ -53,17 +54,17 @@
 <div class="set-rows">
   <div class="set-row">
     <label class="label" for={id('preset')}>Radio interface</label>
-    <select id={id('preset')} class="input" value={canonicalPreset(st.radio.preset)} onchange={(e) => onPreset(e.currentTarget.value)}>
+    <select id={id('preset')} class="input" value={silent ? NO_RADIO : canonicalPreset(st.radio.preset)} onchange={(e) => pickInterface(st, e.currentTarget.value)}>
       <option value="">Automatic ({auto})</option>
       {#each groups as g (g.group + g.presets[0]!.name)}
         {#if g.group}
           <optgroup label={g.group}>{#each g.presets as p (p.name)}<option value={p.name}>{p.title}</option>{/each}</optgroup>
         {:else}
-          {#each g.presets as p (p.name)}<option value={p.name}>{p.title}</option>{/each}
+          {#each g.presets as p (p.name)}<option value={p.name}>{p.title}</option>{#if p.name === 'uri'}<option value={NO_RADIO}>{NO_RADIO_TITLE}</option>{/if}{/each}
         {/if}
       {/each}
     </select>
-    {#if preset}<p class="mt-1 text-xs text-muted">{preset.description}</p>{/if}
+    {#if preset}<p class="mt-1 text-xs text-muted">{silent ? NO_RADIO_TEXT : preset.description}</p>{/if}
     {#if warn32 && !onUART}<p class="mt-2 text-sm text-warn" role="alert" data-testid="audio-unsupported">{warn32}</p>{/if}
     {#if name !== 'mmdvm'}<p class="mt-1 text-xs text-muted" data-testid="detected">{found ? `Detected: ${found}${info.product ? ', ' + info.product : ''}` : 'No USB radio interface detected.'}{#if guess}{found ? '. ' : ' '}Looks like: {guess.title}.{/if}</p>{/if}
   </div>
@@ -123,13 +124,13 @@
       <summary class="cursor-pointer text-sm font-medium">Advanced: pins and polarity</summary>
       <div class="mt-3 space-y-3">
         <div class="set-rows">
-          <div class="set-row">
+          {#if !silent}<div class="set-row">
             <label class="label" for={id('ptt')}>PTT pin</label>
             <select id={id('ptt')} class="input" value={iface.pttPin} onchange={(e) => (st.radio.pttGpio = +e.currentTarget.value)}>
               {#each PTT_PINS as n}<option value={n}>GPIO {n}</option>{/each}
             </select>
           </div>
-          <label class="set-switch"><input type="checkbox" checked={iface.pttActiveLow} onchange={(e) => (st.radio.pttActiveLow = e.currentTarget.checked)} /><span>Invert PTT (low transmits)</span></label>
+          <label class="set-switch"><input type="checkbox" checked={iface.pttActiveLow} onchange={(e) => (st.radio.pttActiveLow = e.currentTarget.checked)} /><span>Invert PTT (low transmits)</span></label>{/if}
           <div class="set-row">
             <label class="label" for={id('cos')}>Squelch (COS) input</label>
             <select id={id('cos')} class="input" value={iface.cos} onchange={(e) => (st.radio.cosSource = e.currentTarget.value)}>
@@ -145,7 +146,7 @@
           </div>
           <label class="set-switch"><input type="checkbox" checked={iface.ctcssActiveLow} disabled={iface.ctcss === 'none'} onchange={(e) => (st.radio.ctcssActiveLow = e.currentTarget.checked)} /><span>Invert CTCSS</span></label>
         </div>
-        {#if !k4h}<label class="set-switch"><input type="checkbox" checked={iface.sa818} onchange={(e) => (st.radio.sa818 = e.currentTarget.checked)} /><span>Program an SA818 radio module<span class="block text-xs text-muted">Off when the radio is set up by hand; the frequency and tone are then hidden.</span></span></label>{/if}
+        {#if !k4h && !silent}<label class="set-switch"><input type="checkbox" checked={iface.sa818} onchange={(e) => (st.radio.sa818 = e.currentTarget.checked)} /><span>Program an SA818 radio module<span class="block text-xs text-muted">Off when the radio is set up by hand; the frequency and tone are then hidden.</span></span></label>{/if}
         {#if bad}<p class="text-sm text-danger" role="alert">{bad}</p>{/if}
         <p class="text-xs text-muted">Pin changes take effect after the node restarts, which it does by itself when you save.</p>
       </div>
