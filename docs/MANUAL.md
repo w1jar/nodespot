@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.9.8
+For nodespot 1.9.9
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -152,7 +152,7 @@ You type one line on the Pi, from your computer. SSH must be on.
    curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh
    ```
 
-   It adds the signed **nodespot** software source and installs **nodespot**. This takes a few minutes. The first time, it asks what the computer is for: press Enter for a node, or type 2 for a computer that is [only an AMBE server](#a-computer-that-is-only-an-ambe-server). On a Raspberry Pi it asks whether a radio hat is on the Pi's pins; answer yes for an MMDVM hat or a SHARI PiHat, and restart the Pi when the installer has finished.
+   It adds the signed **nodespot** software source and installs **nodespot**. This takes a few minutes, and it asks nothing.
 
    If the installer says the system is still finishing its first start, wait a while and run it again. It will not change anything until the Pi is ready.
 
@@ -1077,7 +1077,7 @@ A vocoder works for one call at a time. In **Split** timeslots and on a duplex h
 
 A computer without a radio can offer its vocoders to your nodes and do nothing else. There are three ways to set it up:
 
-- **With the installer:** type 2 when it asks what the computer is for. To do it without the question, also on a computer that already has **nodespot**: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_AMBE_ONLY=1 sh`.
+- **With the installer**, also on a computer that already has **nodespot**: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_AMBE_ONLY=1 sh`.
 - **With the ready-made SD card:** sign in, and on **Set up your station** click **This computer is only an AMBE server**.
 - **On a node:** open **Settings, AMBE, Vocoders** and click **Use this computer only as an AMBE server** at the end of the page.
 

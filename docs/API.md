@@ -4,7 +4,7 @@ Contract between the Go server (`cmd/nodespot`) and the Svelte UI (`web/`). JSON
 
 ## Conventions
 
-- **Auth:** session cookie `nodespot_session` (HttpOnly, SameSite=Lax, Secure when served over HTTPS). Unauthenticated requests to protected endpoints get `401`.
+- **Auth:** session cookie `nodespot_session` over HTTPS (HttpOnly, SameSite=Lax, Secure) and `nodespot_session_http` over plain HTTP (HttpOnly, SameSite=Lax). Unauthenticated requests to protected endpoints get `401`.
 - **CSRF:** every non-GET request must send header `X-nodespot: 1`; the server also rejects a non-GET whose `Origin` header doesn't match the host. Missing header returns `403`.
 - **Errors:** non-2xx responses have body `{"error": "human readable message", "code": "machine_code"}`.
 - **No roles:** every signed-in session has full access (who can sign in: "Setup and session"); a protected endpoint needs only a valid session (`401` without one).
