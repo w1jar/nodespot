@@ -35,9 +35,9 @@ The node works on 20 ms frames at 8 kHz, and still does: nearly every call start
 | Any other analog radio | 8 kHz |
 | MMDVM hats, digital modes, recordings | 8 kHz |
 
-**Radios.** Unless a wide FM bandwidth is picked, the bandwidth on the air does not change. A transmitter gets the 8 kHz audio, with the filters, pre-emphasis and levels it always had; `TestOpusChangesNothingOnTheRadio` checks that it is the same sample for sample as from an 8 kHz call. It still gains from the cleaner source.
+**Radios.** Unless more TX audio is picked, the bandwidth on the air does not change. A transmitter gets the 8 kHz audio, with the filters, pre-emphasis and levels it always had; `TestOpusChangesNothingOnTheRadio` checks that it is the same sample for sample as from an 8 kHz call. It still gains from the cleaner source.
 
-**FM bandwidth.** Since 1.9.12 the Channel page of an SA818 or K4H818 board has a pick (`radio.fmAudioHz`: 5000, 5500 or 6000, unset by default) for the highest sound of an Opus call it transmits. It is for a 25 kHz channel, so not with `radio.narrow` on an SA818 or with no frequency set there (the node then does not program the module), and not for a radio on a USB interface, of which the node knows neither the channel width nor the filters. Only the way to the radio changes; what it receives is sent as before. With it set (`internal/native/node/fmwide.go`):
+**TX audio.** Since 1.9.12 the Channel page of an SA818 or K4H818 board has "TX audio" (`radio.fmAudioHz`: 5000, 5500 or 6000, unset by default) for the highest sound of an Opus call it transmits. It is for a 25 kHz channel, so not with `radio.narrow` on an SA818 or with no frequency set there (the node then does not program the module), and not for a radio on a USB interface, of which the node knows neither the channel width nor the filters. Only the way to the radio changes; what it receives is sent as before. With it set (`internal/native/node/fmwide.go`):
 
 - the module's own low-pass (the K4H818's voice low-pass) is programmed off, whatever its switch says, and back to its switch when the pick is undone;
 - the 48 kHz side of the call goes through a low-pass at the limit, the software pre-emphasis when that is on, and the AGC, as the 8 kHz side does;
@@ -62,4 +62,4 @@ A node older than 1.9.12 does not start with a configuration that has the pick, 
 
 - Against libopus 1.x (ffmpeg), both ways: voip, audio and low delay, 12 to 64 kbit/s, packets of 20 and 60 ms. Tones at 440, 3000 and 9000 Hz come through within 0.1 dB at 24 kbit/s and up.
 - Calls to real AllStar nodes (2027-01-01): 55553 (a parrot), 506310 and 506316 link with Opus. Nodes without it answer ulaw on the first call, or refuse and link with ulaw on the second, 0.16 s later. A real Asterisk 20.6 with ulaw first or Opus first in its list gives Opus.
-- Not tested yet: an incoming call from a real node, the CPU load on a Raspberry Pi, a USB sound device with no radio, and the width of the signal with a wide FM bandwidth.
+- Not tested yet: an incoming call from a real node, the CPU load on a Raspberry Pi, a USB sound device with no radio, and the width of the signal with more TX audio.

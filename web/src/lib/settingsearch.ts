@@ -18,7 +18,7 @@ export const settings: Entry[] = [
     ['Device', 'usb hid sound card'], ['SA818 serial port', 'uart tty'], ['Serial port', 'uart tty mmdvm modem'], ['Baud rate', 'speed serial'], ['Reset GPIO', 'pin'],
     ['Timeslots', 'simplex duplex split ts1 ts2'], ['Squelch (COS) input', 'carrier'], ['Invert PTT', 'polarity'], ['Keep modes running in the background', 'single mode switch']),
   ...on('radio/channel', ['Frequency (MHz)', 'channel simplex sa818'], ['Receive frequency (MHz)', 'rx channel'], ['Transmit frequency (MHz)', 'tx channel'], ['RF power (%)', 'watt'],
-    ['Color code', 'colour cc dmr'], ['CTCSS / DCS', 'pl tone subtone'], ['Squelch (0 to 8)', 'sql'], ['FM bandwidth', 'narrow channel 12.5 25 khz wide audio opus deviation'], ['Volume', 'sa818'], ['Tail tone', 'squelch tail'],
+    ['Color code', 'colour cc dmr'], ['CTCSS / DCS', 'pl tone subtone'], ['Squelch (0 to 8)', 'sql'], ['FM bandwidth', 'narrow wide channel 12.5 25 khz deviation'], ['TX audio', 'opus bandwidth wide treble 5 5.5 6 khz low-pass'], ['Volume', 'sa818'], ['Tail tone', 'squelch tail'],
     ['MMDVM mode', 'hat mode of the hat dmr ysf p25 nxdn'], ['P25 NAC (hex)', 'network access code'], ['NXDN RAN', 'random access number'], 'Source ID on the air for non-DMR callers',
     ['CW ID on the hat', 'morse identify'], 'CW ID level (%)', ['Radio delay (ms)', 'txdelay'], 'Gap between calls (ms)', ['Experimental modes', 'pocsag m17'],
     ['Receive tone (CTCSS / DCS)', 'pl k4h818'], ['Transmit tone (CTCSS / DCS)', 'pl k4h818'], ['TX gain', 'k4h818 power'], ['Pre/de-emphasis', 'sa818 filter'], ['High-pass', 'removes pl tone sa818 filter hum'], ['Low-pass', 'sa818 filter'],

@@ -6,12 +6,13 @@ Release notes are taken from the section of the tag being released
 ## [1.9.12] - 2027-01-01
 
 ### Added
-- FM bandwidth for SA818 and K4H818 radio boards: wide audio (5, 5.5 or 6 kHz) for AllStar calls with Opus (Settings, Radio, Channel)
+- TX audio for SA818 and K4H818 radio boards: up to 5, 5.5 or 6 kHz for AllStar calls with Opus (Settings, Radio, Channel)
 
 ### Changed
+- "Narrow channel" is now "FM bandwidth": Narrow (12.5 kHz) or Wide (25 kHz)
 - The radio interface list has its own entry for a USB sound device with no radio, in place of the switch under Levels
 - "USB interface (URI-style)" is now "USB radio interface (URI-style)", and "None (radioless)" is now "None"
-- If you pick wide audio, set FM bandwidth back to Standard before going back to 1.9.11 or older: those versions cannot load a configuration with it
+- If you change TX audio, set it back to Standard before going back to 1.9.11 or older: those versions cannot load a configuration with it
 
 ## [1.9.11] - 2027-01-01
 

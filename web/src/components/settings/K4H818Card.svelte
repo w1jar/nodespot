@@ -52,7 +52,7 @@
       <label class="label" for="k4-tx">Transmit frequency (MHz)</label>
       <input id="k4-tx" class="input tabular-nums" type="number" inputmode="decimal" step="0.001" min="144" max="450" bind:value={k.txMHz} placeholder="Same as receive" />
     </div>
-    <FmBandwidth bind:st id="k4-bw" k4h818 />
+    <FmBandwidth bind:st idPrefix="k4" k4h818 />
     <div class="set-row">
       <label class="label" for="k4-rxtone">Receive tone (CTCSS / DCS)</label>
       <input id="k4-rxtone" class="input font-mono" list="k4-tones" bind:value={k.rxTone} placeholder="none" autocomplete="off" />

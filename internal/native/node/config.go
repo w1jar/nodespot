@@ -769,7 +769,7 @@ func (c *Config) Validate() error {
 		errs = append(errs, fmt.Errorf("radio: %w", err))
 	}
 	if r.FMAudioHz != 0 && !slices.Contains(FMAudioLimits, r.FMAudioHz) {
-		errs = append(errs, errors.New("radio: FM audio bandwidth must be 5000, 5500 or 6000 Hz"))
+		errs = append(errs, errors.New("radio: TX audio must be 5000, 5500 or 6000 Hz"))
 	}
 	if r.Squelch != nil && (*r.Squelch < 0 || *r.Squelch > 8) {
 		errs = append(errs, errors.New("radio: squelch must be 0 to 8"))

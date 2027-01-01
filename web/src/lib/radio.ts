@@ -171,28 +171,35 @@ export function pickInterface(st: Pick<Station, 'radio' | 'advanced'>, value: st
   st.advanced = value === NO_RADIO ? { ...adv, wideAudio: true } : adv;
 }
 
-/** The FM bandwidth choices of a radio module: the channel width and, in a 25 kHz channel, the highest sound of an Opus call. A K4H818 has 25 kHz channels only. */
+/** The channel width of an SA818. A K4H818 has 25 kHz channels only, so it has no such choice. */
 export const FM_BANDWIDTHS: { value: string; label: string }[] = [
-  { value: 'narrow', label: 'Narrow channel (12.5 kHz)' },
-  { value: 'standard', label: 'Standard audio (3.4 kHz)' },
-  { value: '5000', label: 'Wide audio (5 kHz)' },
-  { value: '5500', label: 'Wide audio (5.5 kHz)' },
-  { value: '6000', label: 'Wide audio (6 kHz)' },
+  { value: 'narrow', label: 'Narrow (12.5 kHz)' },
+  { value: 'wide', label: 'Wide (25 kHz)' },
 ];
-export const FM_BANDWIDTH_HELP = 'Standard and wide audio use a 25 kHz channel. Wide audio sends AllStar calls with Opus to your radio with more treble. It takes more spectrum: check your local channel spacing first.';
+/** The highest sound of an Opus call the module transmits, on a 25 kHz channel. */
+export const TX_AUDIO: { value: string; label: string }[] = [
+  { value: '', label: 'Standard (3.4 kHz)' },
+  { value: '5000', label: '5 kHz' },
+  { value: '5500', label: '5.5 kHz' },
+  { value: '6000', label: '6 kHz' },
+];
+export const TX_AUDIO_HELP = 'How much treble of AllStar calls with Opus goes out to your radio. More than standard takes more spectrum: check your local channel spacing first.';
 
-/** The choice the settings stand for, as the node reads them: narrow wins, but not on a K4H818. */
-export function fmBandwidth(r: RadioSettings, k4h818 = false): string {
-  return r.narrow && !k4h818 ? 'narrow' : r.fmAudioHz ? String(r.fmAudioHz) : 'standard';
+/** Sets the channel width. TX audio above standard is for a 25 kHz channel, so narrow drops it. */
+export function setNarrow(r: RadioSettings, narrow: boolean): void {
+  if (narrow) { r.narrow = true; delete r.fmAudioHz; } else delete r.narrow;
 }
-export function setFmBandwidth(r: RadioSettings, v: string): void {
-  if (v === 'narrow') r.narrow = true; else delete r.narrow;
+/** The TX audio in effect, 0 for standard: as on the node, narrow wins, but means nothing on a K4H818. */
+export function txAudio(r: RadioSettings, k4h818 = false): number {
+  return r.narrow && !k4h818 ? 0 : (r.fmAudioHz ?? 0);
+}
+export function setTxAudio(r: RadioSettings, v: string): void {
   if (Number(v)) r.fmAudioHz = Number(v); else delete r.fmAudioHz;
 }
 /** Why the module's own low-pass switch is off and cannot be changed, or '' when it can. */
 export function lowPassNote(r: RadioSettings, k4h818 = false): string {
-  const hz = Number(fmBandwidth(r, k4h818));
-  return hz ? `Off with wide audio: the node filters at ${hz / 1000} kHz.` : '';
+  const hz = txAudio(r, k4h818);
+  return hz ? `Off with TX audio above standard: the node filters at ${hz / 1000} kHz.` : '';
 }
 
 /** The radio settings to save: overrides equal to the preset's are dropped, and none of them are kept for the none preset. */

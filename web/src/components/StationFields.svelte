@@ -21,7 +21,7 @@
         <label class="label" for={id('freq')}>Frequency (MHz)</label>
         <input id={id('freq')} class="input tabular-nums" type="number" step="0.0005" min="100" max="500" bind:value={st.radio.frequencyMHz} placeholder="146.5200" />
       </div>
-      <FmBandwidth bind:st id={id('bw')} />
+      <FmBandwidth bind:st {idPrefix} />
       <div class="set-row">
         <label class="label" for={id('tone')}>CTCSS / DCS</label>
         <input id={id('tone')} class="input font-mono" list={id('tones')} bind:value={st.radio.tone} placeholder="none" autocomplete="off" />
