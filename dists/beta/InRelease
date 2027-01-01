@@ -1,0 +1,59 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: arm64 amd64 armhf
+Codename: beta
+Components: main
+Date: Fri, 01 Jan 2027 19:54:02 +0000
+Description: nodespot packages for Debian 12 (bookworm), Debian 13 (trixie) and Raspberry Pi OS (beta)
+Label: nodespot
+Origin: nodespot
+Suite: beta
+MD5Sum:
+ c262b61a9892f670ea637ead8a971cf3             3377 Release
+ b37a86691ebbdd7298d4ec442ea7e5eb             7626 main/binary-amd64/Packages
+ 4a8a7271ef34f02a5b6853164ddf4321             2025 main/binary-amd64/Packages.gz
+ 1994f8e0ed08f35ad314485a4dae49e0             7626 main/binary-arm64/Packages
+ 499e53a9db446c1c3169250e9821dfc6             2023 main/binary-arm64/Packages.gz
+ 44eee5a50d4c961b1b3ae932f51eee0d             7626 main/binary-armhf/Packages
+ ea6352171127bc73c492f2f8bf64a37e             2025 main/binary-armhf/Packages.gz
+SHA1:
+ c80a410b0a07ea7efe1e76b56e5ff3449e7ba4d8             3377 Release
+ 718d7ee5859a1216bead1d2dfcc249f0be5969b2             7626 main/binary-amd64/Packages
+ b8bb9ed7199e96306abdf72d0473fc04054df767             2025 main/binary-amd64/Packages.gz
+ f5c65bdf7ec0efa9c3cc5587745649ff9c7806c4             7626 main/binary-arm64/Packages
+ 61461642322927753e4bc9f9513f6bbf0d7b0049             2023 main/binary-arm64/Packages.gz
+ cbecad87363eaaa45fde598753ae43c307c4e09a             7626 main/binary-armhf/Packages
+ 89744fcd394cf22927eeaec5a12ee64b8c617e42             2025 main/binary-armhf/Packages.gz
+SHA256:
+ 265d5e465c5ef1f80ef71c8d23b9593544b1b07039dae84df8429604ebe5be64             3377 Release
+ 715f0dcc5aca151d43e43671bb3691904ccf8579f7256fbac8036d735a817c05             7626 main/binary-amd64/Packages
+ 36843d62626b81ae8f21807bd7e78a8afdbfc456cda3fb9bd6b30e5293c04781             2025 main/binary-amd64/Packages.gz
+ f5d29d71a1e1250ded373e55344bbb4bcff895722b39c3f7fd3f199cbe34d459             7626 main/binary-arm64/Packages
+ b7a81c513e0f4c9dc4156344209a7e56255ce6804f751bdf88e8a4bf0f5cec81             2023 main/binary-arm64/Packages.gz
+ 58b5aca08a21a1fef6c49e618244745c5b43d7a65a5e68179ad65d54b4c7e9bd             7626 main/binary-armhf/Packages
+ 2c5cd39e8459f51095323c4038ff52ad06518e3281fdc530f35d2eb9a835383d             2025 main/binary-armhf/Packages.gz
+SHA512:
+ c14f4a9b6902bd8e1803de7dd6646c025f976f8f288d5df395285baefb28c1b6f2b8c027221bd1d0bb9d32b0def0b80800babbbc498a2ee6cdca2d18bffcbba2             3377 Release
+ d052fa3f0f9ab849316276d1ff692e9f77e400ae0050173c3691645af9b8d6d513812a7339713f43cd383401b49daabad4137bc726ed64bdaad415337b9abd87             7626 main/binary-amd64/Packages
+ 7ba5a356a7df78b5e2309e9ab93782ac0c0df40b175c82c606885bf81a86b846d5ce2a5a449cd624249f1c38c36876691af6b90010e16b6e626508d3ed3de3aa             2025 main/binary-amd64/Packages.gz
+ d14d03fbdb27e6e96f8d0e7f4868c78b27cfa24119c6ac465f5932a8de304cf86f0dbcbac49b71ce141e875ed30236c03bbdd0571d15e9927059e4c5d68fa42e             7626 main/binary-arm64/Packages
+ ba9c90723d9c2f3ef75043103a159e4e7c681cee0d674cfb7d80246ae416cdeed3c3c2a1cc18e7dfc4cd394125bd814e4fd164e98f148b7c801e7a572fd9c299             2023 main/binary-arm64/Packages.gz
+ a089c5e9954a235e4b3b5ee76dde89e51fe877774f36cab3f296c77b7b8058d286643d628e34b72cd4ebfa334293d2ce21f82b14745fec817378a727cf2de7b9             7626 main/binary-armhf/Packages
+ ec17cec7fce65200dff54d1bd9c10db318f4d384b8e8f7318e7a4843dad2ca4a7c56731365674b7ce62be893a46699dc5cd33834174035d00d3aefec5e2162dc             2025 main/binary-armhf/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEEyoHafOo3lhfNC43vMvfQfHNDMYIFAms4BFoACgkQMvfQfHND
+MYKjahAAlgsnruNcX5rGV8ch61OVjtyjQwMCGbr/8yzMkVY3pcN233lrMviGeReI
+O6V73AaE0lg9zvPM0uR+/oM5BV/hYWbZAXzyHiT6a+fFkhDmE333xANEQVNWrh7o
+0GDGUZmokoquhlt9PY3/RMmdXNlqnzxcoQzXPuvay4ASQ042uOhlewEGuoKWBD8f
+ya2h7cTFT+j/TVukhuVVKm/lKPSUqvNu9rKU1+MnWg0FJTQMs6Y6zFM0pFx8rgHF
+wGFlr7y/+roeREZNlMnVDGhxQVEzlE57XThdZbOuqQ8u4BvjWKwF4DRj7KwPdfrS
+mpgkpSC+vSRUcLuwwv8X+u3H8ZJmsf1PGkyRjXSo2hARj7g0NBzRfkruPPKgA5Yq
+W++kytcn4q+4VQRMyOKKB5161f0utRrHn8EyzsY/HPEBdjZLGnFccFTy8zxvuxHh
+EIdUlPHxjCC6yZtYnuTPfCgcTCYdigXgmNCaBIrYoVKsEx6DoxOLyn79KIKVoF0+
+JVww7AEI0zRFmmuLREXL1XWCzi6BM07Q42ae4W61ICjHf2YtnVrc9LI6P64Twlxf
+SCARMNo8uC3ZlZ8S7TVDkuqLO59xkQdEMgdj6GiibU+eytxeO7IqoAZoBbpscixW
+PjDv1xZwu6PeS6xD6taLhFhU88C2aRJuukxYMxIru9UkYkEcoaU=
+=tXug
+-----END PGP SIGNATURE-----
