@@ -147,6 +147,12 @@ type rxCall struct {
 	seq  uint32
 	last time.Time
 	fich air.FICH // last valid FICH
+	// order follows the call's frames, to see which were lost; pkt goes out
+	// with the next voice frame.
+	order network.Order
+	ft    uint8 // the frame total of the last valid FICH
+	pkt   *network.PacketInfo
+	stale bool // the frame in hand was overtaken or came twice
 }
 
 type txCall struct {
@@ -534,6 +540,8 @@ func (n *Net) endRX() {
 
 func (n *Net) voice(data []byte, c network.Codec) {
 	f := voiceFrame(n.rx.id, n.rx.seq, data, c)
+	f.Pkt, n.rx.pkt = n.rx.pkt, nil
+	f.Stale = n.rx.stale
 	n.rx.seq++
 	if s := n.sink; s != nil {
 		n.pend = append(n.pend, func() { s.Voice(f) })
@@ -544,6 +552,7 @@ func (n *Net) onData(p []byte, now time.Time) {
 	fr := p[hdrLen:]
 	end := p[34]&1 != 0
 	f, ok := air.DecodeFICH(fr)
+	fichOK := ok
 	if !ok {
 		if n.rx == nil || n.rx.fich.FI != air.FICommunications {
 			if end {
@@ -574,20 +583,33 @@ func (n *Net) onData(p []byte, now time.Time) {
 	}
 	n.rx.last = now
 	n.rx.fich = f
+	count := int(p[34] >> 1) // the packet's number, 7 bits
+	pkt := &network.PacketInfo{}
+	if fichOK {
+		n.rx.ft = f.FT
+		pkt.Step = n.rx.order.Next(count, 128, int(f.FN), int(f.FT)+1)
+		pkt.LostFrames = voicePer * pkt.Lost
+	} else {
+		n.rx.order.Skip(count, 128, int(n.rx.ft)+1)
+	}
+	n.rx.pkt, n.rx.stale = pkt, pkt.Stale
 	switch f.DT {
 	case air.DTVDMode1:
 		for j := 0; j < voicePer; j++ {
-			a, _ := air.ReadVD1VCH(fr, j)
+			a, errs := air.ReadVD1VCH(fr, j)
+			pkt.BitErrs += errs
 			n.voice(a[:], network.CodecAMBE)
 		}
 	case air.DTVDMode2:
 		for j := 0; j < voicePer; j++ {
-			a, _ := air.ReadVCH(fr, j)
+			a, errs := air.ReadVCH(fr, j)
+			pkt.BitErrs += errs
 			n.voice(a[:], network.CodecAMBE)
 		}
 	case air.DTVoiceFRMode:
 		for _, j := range air.VWBlocks(f) {
-			v, _ := air.ReadVW(fr, j)
+			v, errs := air.ReadVW(fr, j)
+			pkt.BitErrs += errs
 			n.voice(v[:], vwCodec)
 		}
 	}

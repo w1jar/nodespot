@@ -54,6 +54,29 @@ type VoiceFrame struct {
 	// at the end of a call that are still queued when the call ends; it never
 	// drops any other frame.
 	Silent bool
+	// Pkt is set on the first frame of a packet by the networks that follow
+	// their packets' numbers (DMR, YSF and D-Star), nil on every other frame.
+	Pkt *PacketInfo
+	// Stale marks every frame of a packet that was overtaken or came twice
+	// (Step.Stale). The node's own decoder leaves them out.
+	Stale bool
+	// Fill marks a silent frame the network put in the place of a lost one
+	// (D-Star), for a radio that must get every frame. The node's own decoder
+	// goes on with the last sound instead: silence would be heard as a click.
+	Fill bool
+}
+
+// PacketInfo is what a network knows of the packet a voice frame came in.
+type PacketInfo struct {
+	Step
+	// Guess: the network has no second number to check Lost by, so it may be
+	// too high.
+	Guess bool
+	// LostFrames is how many frames the lost packets (Step.Lost) held.
+	LostFrames int
+	// BitErrs is how many bit errors the codec's error correction found in
+	// the packet's frames, from the caller's radio link.
+	BitErrs int
 }
 
 // CallHeader starts a call.

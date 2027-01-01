@@ -52,6 +52,10 @@ type Levels struct {
 	Xruns uint64
 }
 
+// PlayXrunner is implemented by a [Radio] that counts how often its sound chip
+// ran out of audio to play (a part of Levels.Xruns, cheap to read).
+type PlayXrunner interface{ PlayXruns() uint64 }
+
 // ErrNoBoost is returned by SetBoost when the sound chip has no boost control.
 var ErrNoBoost = errors.New("radio: the sound chip has no microphone boost control")
 

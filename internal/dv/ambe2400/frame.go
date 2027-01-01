@@ -137,3 +137,24 @@ func unpack(f *[FrameBytes]byte) (b indexes, ok bool) {
 	b[8] <<= 1
 	return b, true
 }
+
+// BitErrors is how many bit errors the error correction finds in frame f. The
+// bits it does not cover (half of the frame) are not counted.
+func BitErrors(f [FrameBytes]byte) int {
+	var w [4]uint32
+	for at := range 72 {
+		if k := at % 6; k < 4 {
+			w[k] = w[k]<<1 | uint32(f[at/8]>>(7-at%8)&1)
+		}
+	}
+	c0, c1 := w[0]<<12|w[1], w[2]<<12|w[3]
+	u0, e0 := imbe.GolayDecode(c0 >> 1)
+	if golay24(u0)&1 != c0&1 {
+		e0++
+	}
+	if e0 > maxErrors {
+		return e0 // the mask of c1 is not known
+	}
+	_, e1 := imbe.GolayDecode((c1 ^ mask(u0)) >> 1)
+	return e0 + e1
+}

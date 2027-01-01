@@ -246,8 +246,29 @@ func TestDExtraLinkRXTX(t *testing.T) {
 		if v.Codec != network.CodecDStar || v.Seq != uint32(i) || !bytes.Equal(v.Data, w[:]) {
 			t.Fatalf("frame %d: % X (seq %d)", i, v.Data, v.Seq)
 		}
+		if i == 3 { // the silent frame in the place of the lost one
+			if !v.Fill || v.Pkt != nil {
+				t.Fatalf("frame %d: fill %v, info %+v", i, v.Fill, v.Pkt)
+			}
+			continue
+		}
+		lost := 0
+		if i == 4 {
+			lost = 1
+		}
+		if v.Fill || v.Pkt == nil || v.Pkt.Step != (network.Step{Lost: lost}) || v.Pkt.LostFrames != lost {
+			t.Fatalf("frame %d: fill %v, info %+v", i, v.Fill, v.Pkt)
+		}
 	}
-	f.send(proto.DSVTLast(7, 5))
+	// The lost one comes after all: too late, and counted with the next.
+	late, fifth := proto.NullFrame(3), proto.NullFrame(5)
+	fifth[0] ^= 0x80 // a bit error
+	f.send(proto.DSVTData(7, 3, late[:]))
+	f.send(proto.DSVTData(7, 5, fifth[:]))
+	if v := s.wait(t, "voice").f; v.Seq != 5 || v.Pkt == nil || v.Pkt.Step != (network.Step{Stale: true}) || v.Pkt.BitErrs != 1 {
+		t.Fatalf("after a late frame: seq %d, info %+v", v.Seq, v.Pkt)
+	}
+	f.send(proto.DSVTLast(7, 6))
 	s.wait(t, "end")
 
 	// TX

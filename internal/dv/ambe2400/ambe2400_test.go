@@ -502,3 +502,17 @@ func BenchmarkDecode(b *testing.B) {
 		d.Decode(&f)
 	}
 }
+
+func TestBitErrors(t *testing.T) {
+	f := Silence
+	if n := BitErrors(f); n != 0 {
+		t.Fatalf("a clean frame has %d", n)
+	}
+	// Bits 0 and 6 are c0's, bit 2 is c1's; bit 4 has no error correction.
+	for _, c := range []struct{ bit, want int }{{0, 1}, {6, 2}, {2, 3}, {4, 3}} {
+		f[c.bit/8] ^= 0x80 >> (c.bit % 8)
+		if n := BitErrors(f); n != c.want {
+			t.Errorf("with bit %d wrong: %d, want %d", c.bit, n, c.want)
+		}
+	}
+}
