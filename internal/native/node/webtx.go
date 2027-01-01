@@ -56,6 +56,9 @@ type WebState struct {
 	Talker string `json:"talker,omitempty"`
 	Why    string `json:"why,omitempty"`
 	Left   int    `json:"left,omitempty"` // seconds to the transmit timeout (tx)
+	// Rate is the sample rate the browser may send at (tx): 48000 on a link
+	// that carries it (AudioTXWide), else absent: 8000.
+	Rate int `json:"rate,omitempty"`
 }
 
 const (
@@ -88,7 +91,7 @@ type webTx struct {
 	owner *WebOwner // nil: none
 	slot  int       // the tile's slot (0, 1 or 2)
 	in    *instance // the mode it goes to
-	q     []audio.Frame
+	q     []audio.Sound
 	// playing: the prebuffer has filled; got: a frame arrived since the last
 	// step; sent: a frame went to the mode (so it hears the end).
 	playing, got, sent bool
@@ -103,10 +106,11 @@ type webTx struct {
 	bound   bool
 	// agc levels the browser's audio to the mode's network target, as the
 	// radio's audio is (radioAGC); fresh for every transmission.
-	agc audio.AGC
+	agc *audio.SoundAGC
 	// noLevel: the operator sets the level by hand (KeyNoLevel), so agc is
 	// not used.
 	noLevel bool
+	down    *audio.Down // the browser's 48 kHz audio to 8 kHz
 	// dest is the target the transmission keyed up on, for a mode that
 	// sends only there (webDestSender); nil for another mode.
 	dest *mode.Target
@@ -186,11 +190,11 @@ type hangTargeter interface {
 	HangTarget(slot int) *mode.Target
 }
 
-// webSend sends frame f of transmission w to its mode, and reports false,
+// webSend sends frame snd of transmission w to its mode, and reports false,
 // sending nothing, when the mode's slot is no longer on the target w keyed up
 // on (webDestSender, linkSessioner).
-func (e *Engine) webSend(w *webTx, f audio.Frame) bool {
-	in, slot := w.in, w.slot
+func (e *Engine) webSend(w *webTx, snd audio.Sound) bool {
+	in, slot, f := w.in, w.slot, snd.PCM
 	if e.parrotAudio(in.name) {
 		// The Parrot on a hat: its playback is a call to the radio (rf.Parrot),
 		// and the mode's own audio path goes nowhere.
@@ -209,7 +213,7 @@ func (e *Engine) webSend(w *webTx, f audio.Frame) bool {
 		s.SendSlot(slot, f)
 		return true
 	}
-	in.m.Send(f)
+	mode.SendSound(in.m, snd)
 	return true
 }
 
@@ -425,7 +429,7 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	case o.locked:
 		return refuse(WebTimeout, "", "")
 	case w.owner == o:
-		return WebState{PTT: WebTX, Slot: w.slot, Talker: e.webCallsignLocked(), Left: w.left}
+		return e.webTxStateLocked()
 	case w.owner != nil:
 		return refuse(WebBusy, WebWhyOther, "Web")
 	}
@@ -504,7 +508,8 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		return refuse(WebDenied, WebWhyMode, "")
 	}
 	left := int(e.params.txTimeout / time.Second)
-	*w = webTx{owner: o, slot: slot, in: in, q: make([]audio.Frame, 0, webQueueCap), left: left, agc: *audio.NewAGC()}
+	*w = webTx{owner: o, slot: slot, in: in, q: make([]audio.Sound, 0, webQueueCap), left: left,
+		agc: audio.NewSoundAGC(), down: audio.NewDown()}
 	if ls, ok := in.m.(linkSessioner); ok {
 		w.session, w.bound = ls.LinkSession() // D-Star, NXDN, P25: the link it is keyed on
 	}
@@ -518,7 +523,18 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 	}
 	e.webTalkerLocked(true, tgt, now)
 	e.logf(now, "web push-to-talk: transmitting on %s", in.name)
-	return WebState{PTT: WebTX, Slot: slot, Talker: e.webCallsignLocked(), Left: left}
+	return e.webTxStateLocked()
+}
+
+// webTxStateLocked is the state of the transmission in progress. Called with
+// mu.
+func (e *Engine) webTxStateLocked() WebState {
+	w := &e.web
+	st := WebState{PTT: WebTX, Slot: w.slot, Talker: e.webCallsignLocked(), Left: w.left}
+	if m, ok := w.in.m.(mode.WideMode); ok && m.WideTx() {
+		st.Rate = audio.WideRate
+	}
+	return st
 }
 
 // WebUnkey ends o's transmission (the browser let go), or clears its timeout
@@ -547,11 +563,25 @@ func (e *Engine) WebRelease(o *WebOwner) {
 // WebFrame queues 20 ms of o's audio for its transmission on slot. A frame of
 // a browser that is not transmitting, or for another slot, is dropped.
 func (e *Engine) WebFrame(o *WebOwner, slot int, f audio.Frame) {
+	e.webQueue(o, slot, audio.Sound{PCM: f})
+}
+
+// WebFrameWide is WebFrame at 48 kHz.
+func (e *Engine) WebFrameWide(o *WebOwner, slot int, wide *audio.Wide) {
+	e.webQueue(o, slot, audio.Sound{Wide: wide})
+}
+
+// webQueue adds f (of 48 kHz audio only that side is set) to o's transmission,
+// dropping the oldest frame of a full queue.
+func (e *Engine) webQueue(o *WebOwner, slot int, f audio.Sound) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	w := &e.web
 	if w.owner != o || slot != w.slot {
 		return
+	}
+	if f.Wide != nil {
+		f = w.down.Sound(f.Wide)
 	}
 	if len(w.q) == webQueueCap {
 		copy(w.q, w.q[1:])
@@ -678,12 +708,12 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 			e.webEndLocked(now, WebEnded, WebWhyMode)
 			return false
 		}
-		webNotify(w.owner, WebState{PTT: WebTX, Slot: w.slot, Talker: e.webCallsignLocked(), Left: left})
+		webNotify(w.owner, e.webTxStateLocked())
 	}
 	if !w.playing && len(w.q) >= webPrebuf {
 		w.playing = true
 	}
-	var f audio.Frame // silence while the queue fills again
+	var f audio.Sound // silence while the queue fills again
 	sound := false
 	switch {
 	case w.playing && len(w.q) > 0:

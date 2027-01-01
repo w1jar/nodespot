@@ -25,7 +25,7 @@ const cs = (suffix?: string, required = true): Field => ({ key: 'callsign', labe
 const pw = (key: string, label: string, required = true): Field => ({ key, label, kind: 'password', secret: true, required });
 const MODES: ModeDef[] = [
   { name: 'allstar', title: 'ASL', targetLabel: 'Node number', targetHelp: 'An ASL node number, for example 2000.', targets: ['2000', '1997', '1998'],
-    fields: [{ key: 'node', label: 'Node number', kind: 'text', required: true, default: '1999' }, pw('password', 'Node password'), { key: 'register_always', label: 'Keep ASL registration active even when the mode is turned off', kind: 'bool', default: 'true', help: 'Warning: several nodes registering the same node number conflict, and AllStarLink sends incoming links to whichever registered last. Always use different node numbers (or NNX) on different nodespot instances.' }, { key: 'server', label: 'Registration server', kind: 'text', advanced: true, default: 'register.example.net' }] },
+    fields: [{ key: 'node', label: 'Node number', kind: 'text', required: true, default: '1999' }, pw('password', 'Node password'), { key: 'register_always', label: 'Keep ASL registration active even when the mode is turned off', kind: 'bool', default: 'true', help: 'Warning: several nodes registering the same node number conflict, and AllStarLink sends incoming links to whichever registered last. Always use different node numbers (or NNX) on different nodespot instances.' }, { key: 'server', label: 'Registration server', kind: 'text', advanced: true, default: 'register.example.net' }, { key: 'opus', label: 'Opus audio (48 kHz)', kind: 'bool', advanced: true, default: 'true', help: 'Better sound with nodes that support it. Other nodes get the usual µ-law.' }] },
   { name: 'echolink', title: 'EchoLink', targetLabel: 'Callsign or node', targetHelp: 'An EchoLink node number or callsign with -L or -R.', targets: ['N1CALL-L', '123456'],
     fields: [{ key: 'nodetype', label: 'Node type', kind: 'select', default: 'Simplex link (-L)', options: ['Simplex link (-L)', 'Repeater (-R)'], help: 'A node with a radio logs in as CALLSIGN-L (simplex link) or CALLSIGN-R (repeater).' }, cs('-L'), pw('password', 'EchoLink password'), { key: 'location', label: 'Location text', kind: 'text', advanced: true }] },
   { name: 'bm', title: 'BrandMeister', targetLabel: 'Talkgroup', targetHelp: 'A talkgroup number, for example 91.', targets: ['91', '3100', '9'],
@@ -243,7 +243,7 @@ const mockModem = () => {
     lastRxCall: { slot: 2, src: 3100001, dst: 91, since: iso(now() - 300e3), end: iso(now() - 295.8e3), quality: { bursts: 71, ber: 0.008, loss: 0 } } };
 };
 const started = new Date(Date.now() - 5 * 3600e3).toISOString();
-let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
+let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle' | 'connecting' | 'connected' | 'error' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
 // MOCK_DSTAR=1: D-Star is the active mode, linked to the made-up REF001 C with read/write access (the status detail "REF001 C · read/write", as the node reports it).
 // MOCK_DSTAR=ro: the same link, but the reflector lets the node listen only ("REF001 C · receive only", receiveOnly).
 // MOCK_DSTAR=named: linked to XRF757 A, a reflector with a name in the lists.
@@ -549,12 +549,12 @@ function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
   return {
     mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state, ...(on && name === 'dstar' && target.startsWith('REF') ? { detail: target + (dstarRO ? ' · receive only' : ' · read/write'), ...(dstarRO && state === 'connected' ? { receiveOnly: true } : {}) } : {}),
-    ...(on && target ? { target: { id: target, ...(linkMock && name === 'dmr' ? { name: 'WorldWide' } : {}), ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(name === 'dstar' ? { name: HOSTS_ALL.dextra.find((h) => target.startsWith(h.value))?.name } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
+    ...(on && target ? { target: { id: target, ...(linkMock && name === 'dmr' ? { name: 'WorldWide' } : {}), ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(name === 'dstar' ? { name: HOSTS_ALL.dextra.find((h) => target.startsWith(h.value))?.name } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}), ...(on && state === 'error' ? { error: `link to ${target}: iax2: call rejected by node ${target}: No authority found (cause code 50)` } : {}),
     ...(on && hat && !split && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, ...(dup[h.slot] ? { target: { id: dup[h.slot], slot: h.slot } } : {}), state: state === 'idle' || !dup[h.slot] ? 'ready' : state, ...(process.env.MOCK_MAP === '1' ? mapTalker(h.slot) : talker && h.slot === 2 && dup[2] ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), target: dup[2], ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}) })) } : {}),
     ...(on && talker ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), ...(target ? { target } : {}), ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}),
     ...(on && linkDownMock && name === 'dmr' && target ? { linkDown: [{ slot: 0, tg: Number(target) }] } : {}),
     ...(on && linkUpMock && name === 'dmr' && target ? { linkUp: [{ slot: 2, tg: Number(target), until: iso(now() + 72e3), seconds: 88 }] } : {}),
-    ...(on && name === 'allstar' && target ? { link: { rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
+    ...(on && name === 'allstar' && target ? { link: { codec: 'opus', rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
     ...(name === 'allstar' || name === 'echolink' ? { registration: { registered: isConfigured(d), ready: isConfigured(d), dnsOk: true, publicIp: '203.0.113.7', lastSuccess: iso(now() - 600e3) } } : {}),
   };
 }
@@ -709,7 +709,7 @@ export function mockApi(): Plugin {
     if (mode && t) tunes[mode] = { target: t, ...(bothSlots(mode) ? { slot: slot === 1 ? 1 : slot === 2 ? 2 : tunes[mode]?.slot ?? 2 } : {}) };
     else if (mode && !tunes[mode]?.unlinked && tunes[mode]?.target) t = tunes[mode].target;
     if (hat && !split && mode === 'bm' && t) dup[tunes[mode]?.slot ?? 2] = t;
-    if (!mode) { target = ''; state = 'idle'; } else if (t) { target = t; state = 'connecting'; setTimeout(() => { if (active === mode && target === t) { state = 'connected'; pushNode(); event('state', { state: 'connected' }); } }, 1200); } else if (mode === 'echotest') { target = ''; state = 'connected'; } else { target = ''; state = 'idle'; }
+    if (!mode) { target = ''; state = 'idle'; } else if (t) { target = t; state = 'connecting'; setTimeout(() => { if (active === mode && target === t) { state = mode === 'allstar' && t === '2002' ? 'error' : 'connected'; since = iso(now()); pushNode(); event('state', { state }); } }, 1200); } else if (mode === 'echotest') { target = ''; state = 'connected'; } else { target = ''; state = 'idle'; }
     pushNode();
   };
   const sched = createSchedules({

@@ -329,10 +329,11 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		}
 		e.bmm.mem = m
 	}
-	e.sx.modeAGC, e.sx.radioAGC = audio.NewAGC(), audio.NewAGC()
+	e.sx.modeAGC, e.sx.radioAGC = audio.NewSoundAGC(), audio.NewSoundAGC()
 	e.sx.rxAcc = audio.NewRxAccum()
 	e.sx.rxPL, e.sx.rxDeemph, e.sx.txPre = audio.NewPLFilter(), audio.NewDeemphasisNode(), audio.NewPreemphasisNode()
 	e.sx.txEss = audio.NewDeEsser()
+	e.sx.airUp, e.sx.listenUp = audio.NewUp(), audio.NewUp()
 	e.noteSecrets(cfg)
 	e.log = slog.New(secretLog{next: o.Log.Handler(), secrets: &e.secrets})
 	e.o.Log = e.log

@@ -18,7 +18,7 @@ import (
 
 // fakeLink is a loopback stand-in for one IAX2 call.
 type fakeLink struct {
-	recv   chan iax2.Frame
+	recv   chan audio.Sound
 	events chan iax2.Event
 	done   chan struct{}
 	once   sync.Once
@@ -26,15 +26,16 @@ type fakeLink struct {
 	mu     sync.Mutex
 	keys   []bool
 	sent   int
+	opus   bool // the link negotiated Opus
 	err    error
 	hungup bool
 }
 
 func newFakeLink() *fakeLink {
-	return &fakeLink{recv: make(chan iax2.Frame, 10), events: make(chan iax2.Event, 10), done: make(chan struct{})}
+	return &fakeLink{recv: make(chan audio.Sound, 10), events: make(chan iax2.Event, 10), done: make(chan struct{})}
 }
 
-func (l *fakeLink) Recv() <-chan iax2.Frame   { return l.recv }
+func (l *fakeLink) Recv() <-chan audio.Sound  { return l.recv }
 func (l *fakeLink) Events() <-chan iax2.Event { return l.events }
 func (l *fakeLink) Done() <-chan struct{}     { return l.done }
 func (l *fakeLink) Err() error                { l.mu.Lock(); defer l.mu.Unlock(); return l.err }
@@ -44,7 +45,9 @@ func (l *fakeLink) Key(on bool) error {
 	l.mu.Unlock()
 	return nil
 }
-func (l *fakeLink) Send(iax2.Frame) { l.mu.Lock(); l.sent++; l.mu.Unlock() }
+func (l *fakeLink) Wide() bool        { return l.opus }
+func (l *fakeLink) Stats() iax2.Stats { return iax2.Stats{} }
+func (l *fakeLink) Send(audio.Sound)  { l.mu.Lock(); l.sent++; l.mu.Unlock() }
 func (l *fakeLink) Hangup() error {
 	l.mu.Lock()
 	l.hungup = true
@@ -263,10 +266,10 @@ func TestLinkAudioAndTalker(t *testing.T) {
 	l.events <- iax2.Event{Kind: iax2.EventRxKey, Keyed: true}
 	var f audio.Frame
 	f[0] = 42
-	l.recv <- f
+	l.recv <- audio.Sound{PCM: f}
 	select {
 	case got := <-m.Recv():
-		if got[0] != 42 {
+		if got.PCM[0] != 42 {
 			t.Fatal("wrong frame")
 		}
 	case <-time.After(10 * time.Second):

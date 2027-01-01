@@ -332,7 +332,7 @@ func (p *listenPacer) tick(now time.Time) {
 		// A frame the leveler marked silent (rf.NetSentEvent.Silent) plays as
 		// decoded: the radio plays it as it is too, and zeros in its place
 		// would cut quiet speech out mid-call with a click.
-		lf := ListenFrame{Slot: uint8(tag), PCM: q.f[0].pcm}
+		lf := ListenFrame{Slot: uint8(tag), Sound: audio.Sound{PCM: q.f[0].pcm}}
 		out = append(out, lf)
 		q.f = q.f[:copy(q.f, q.f[1:])]
 		q.ready--

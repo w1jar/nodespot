@@ -282,7 +282,7 @@ func (b *Bridge) SetFrames(on bool) {
 	go func() { wg.Wait(); close(done) }()
 }
 
-func drainAudio(ch <-chan audio.Frame) {
+func drainAudio(ch <-chan audio.Sound) {
 	for {
 		select {
 		case <-ch:
@@ -422,7 +422,8 @@ func (b *Bridge) rxPump(ctx context.Context) {
 		case <-ctx.Done():
 			end()
 			return
-		case f := <-ch:
+		case s := <-ch:
+			f := s.PCM // a hat codes 8 kHz audio
 			now := b.c.Now()
 			if active && now.Sub(last) >= MaxGap {
 				end()

@@ -13,6 +13,9 @@ func mark(v int16) Frame {
 	return f
 }
 
+// halfFrame conceals as a ulaw call does.
+func halfFrame(last Frame, run int) Frame { return halve(packet{pcm: last}, run).pcm }
+
 type jbStep struct {
 	put  []int64 // timestamps to put at this step (frame value = ts)
 	want PlayStatus
@@ -33,6 +36,18 @@ func TestJitterBuffer(t *testing.T) {
 				{want: PlayFrame, val: 0},
 				{want: PlayFrame, val: 20},
 				{want: PlayFrame, val: 40},
+				{want: PlayIdle},
+			},
+			stats: JitterStats{Played: 3},
+		},
+		{
+			name: "a codec change between two ticks",
+			steps: []jbStep{
+				{put: []int64{0, 10, 30}, want: PlayIdle},
+				{want: PlayIdle},
+				{want: PlayFrame, val: 0},
+				{want: PlayFrame, val: 10},
+				{want: PlayFrame, val: 30},
 				{want: PlayIdle},
 			},
 			stats: JitterStats{Played: 3},
@@ -102,7 +117,7 @@ func TestJitterBuffer(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			jb := NewJitterBuffer(JitterConfig{MinDelay: 40 * time.Millisecond, MaxDelay: 40 * time.Millisecond})
+			jb := NewJitterBuffer(JitterConfig{MinDelay: 40 * time.Millisecond, MaxDelay: 40 * time.Millisecond}, halfFrame)
 			now := time.Unix(1000, 0)
 			for i, st := range tc.steps {
 				for _, ts := range st.put {
@@ -126,7 +141,7 @@ func TestJitterBuffer(t *testing.T) {
 }
 
 func TestJitterBufferAdapts(t *testing.T) {
-	jb := NewJitterBuffer(JitterConfig{})
+	jb := NewJitterBuffer(JitterConfig{}, halfFrame)
 	if got := jb.Stats().Target; got != DefaultJitterMin {
 		t.Fatalf("initial target %v", got)
 	}
@@ -146,7 +161,7 @@ func TestJitterBufferAdapts(t *testing.T) {
 }
 
 func TestJitterBufferBoundsDelay(t *testing.T) {
-	jb := NewJitterBuffer(JitterConfig{MinDelay: 40 * time.Millisecond, MaxDelay: 40 * time.Millisecond, MaxFrames: 8})
+	jb := NewJitterBuffer(JitterConfig{MinDelay: 40 * time.Millisecond, MaxDelay: 40 * time.Millisecond, MaxFrames: 8}, halfFrame)
 	now := time.Unix(0, 0)
 	for ts := int64(0); ts < 200; ts += 20 {
 		jb.Put(ts, mark(int16(ts)), now)

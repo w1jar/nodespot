@@ -8,9 +8,10 @@
   import { app, refreshFavorites, refreshModes } from '../lib/store.svelte';
   import { settings } from '../lib/settings.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
+  import { connectTo } from '../lib/connect.svelte';
   import {
     CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, hasSlots, perSlotActive, slotViews, slotFor, favoritesInOrder, hasTarget, linkedTargets, reflectorPick, hasModule, modeTitle,
-    needsVocoder, pendingOutcome, pickerKind, recentTargets, M17_MODULES, DSTAR_MODULES, sortModes, targetBody, targetPlaceholder, targetValue,
+    pendingOutcome, pickerKind, recentTargets, M17_MODULES, DSTAR_MODULES, sortModes, targetBody, targetPlaceholder, targetValue,
     isAnalogRadio, targetLabel, targetTag,
   } from '../lib/modes';
   import { hostSlot, isSplit, slotChoice, stopSlot, tsName, type SlotNumber, type SlotOption } from '../lib/hatsplit';
@@ -93,7 +94,7 @@
     if (busy) return false;
     busy = true;
     if (expected !== undefined && expected !== active && !hatSplit) expect(expected);
-    try { await fn(); toast(ok); return true; } catch (e) { pending = null; toastError(e); return false; } finally { busy = false; }
+    try { await fn(); if (ok) toast(ok); return true; } catch (e) { pending = null; toastError(e); return false; } finally { busy = false; }
   }
 
   // ---- The input row.
@@ -127,8 +128,6 @@
   function pickTG(o: HostItem) { pickedName = o.name; }
   function pickNode(i: NodeInfo) { pickedName = i.callsign || ''; }
   function pickEcho(e: EchoStation) { pickedName = e.location || ''; }
-  /** A warning toast when an AMBE mode was just selected and the vocoder is missing or installing. */
-  function noVoiceWarning() { if (needsVocoder(info, voc, preset, app.node?.vocoder)) toast('Connected, but no voice without a vocoder: see Settings, Vocoders.', 'info', 7000); }
   // Split: a mode not running always asks which slot to run on; one already on a slot goes there.
   let pickOpen = $state(false), pickOptions = $state<SlotOption[]>([]), pickThen = $state<((n: SlotNumber) => unknown) | null>(null);
   function inSlot(then: (n: SlotNumber) => unknown) {
@@ -142,9 +141,9 @@
   const connect = (t = value, name = pickedName, sl: number | undefined = slot) => {
     if (!t) { toast(sel === 'm17' ? 'Enter a reflector such as M17-XXX' : sel === 'dstar' ? 'Enter a reflector such as REF001' : 'Enter a target', 'error'); return; }
     if (dgid !== null && t === value && !(Number.isInteger(dgid) && dgid >= 1 && dgid <= 99)) { toast('The DG-ID is a number from 1 to 99', 'error'); return; }
-    if (hatSplit) return inSlot((n) => run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), slot: n })); text = ''; dgid = null; noVoiceWarning(); }, `${title}: connecting to ${t} on ${tsName(n)}`, sel).then(done));
+    if (hatSplit) return inSlot((n) => run(async () => { await connectTo({ mode: sel, target: t, radioSlot: n }, t, () => api.select(sel, targetBody(t, { ...(name ? { name } : {}), slot: n }))); text = ''; dgid = null; }, '', sel).then(done));
     const s = slotFor(info, sl); // a single-slot connection sends none
-    return run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), ...(s ? { slot: s } : {}) })); text = ''; dgid = null; noVoiceWarning(); }, `${title}: connecting to ${t}${s ? ` on TS${s}` : ''}`, sel).then(done);
+    return run(async () => { await connectTo({ mode: sel, target: t, slot: s }, t, () => api.select(sel, targetBody(t, { ...(name ? { name } : {}), ...(s ? { slot: s } : {}) }))); text = ''; dgid = null; }, '', sel).then(done);
   };
   const stop = () => (canStop ? run(() => api.select('', hatSplit ? { slot: stopOn } : undefined), hatSplit ? `${tsName(stopOn)} stopped` : `${title} stopped`, '') : undefined);
   // A disconnect can come back with a notice (BrandMeister would not remove a static talkgroup); the disconnect itself went through.
@@ -412,7 +411,6 @@
   }
   $effect(() => { if (!app.modes.length) refreshModes().catch(() => {}); });
 
-  const voc = $derived(vocoder.status);
   const preset = $derived(app.node?.radio.preset);
   const analog = $derived(isAnalogRadio(app.node?.radio));
   const staticsWarn = $derived(staticsAnalogWarning(info, bmSt, analog));

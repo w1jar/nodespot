@@ -6,6 +6,7 @@
   import Check from '@lucide/svelte/icons/circle-check';
   import Alert from '@lucide/svelte/icons/circle-alert';
   import Info from '@lucide/svelte/icons/info';
+  import Busy from '@lucide/svelte/icons/loader-circle';
   let el: HTMLDivElement | undefined = $state();
   let home: Element | null = null;
   const stack: HTMLDialogElement[] = []; // open dialogs, the last opened last
@@ -42,7 +43,7 @@
   <div class="flex flex-col items-center gap-2">
   {#each toasts.list as t (t.id)}
     <button onclick={() => dismiss(t.id)} class="pointer-events-auto flex max-w-md items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-left text-sm shadow-lg">
-      {#if t.kind === 'ok'}<Check size={16} class="mt-0.5 shrink-0 text-ok" />{:else if t.kind === 'error'}<Alert size={16} class="mt-0.5 shrink-0 text-danger" />{:else}<Info size={16} class="mt-0.5 shrink-0 text-accent" />{/if}
+      {#if t.kind === 'ok'}<Check size={16} class="mt-0.5 shrink-0 text-ok" />{:else if t.kind === 'busy'}<Busy size={16} class="mt-0.5 shrink-0 animate-spin text-muted motion-reduce:animate-none" />{:else if t.kind === 'error'}<Alert size={16} class="mt-0.5 shrink-0 text-danger" />{:else}<Info size={16} class="mt-0.5 shrink-0 text-accent" />{/if}
       <span class="sr-only">{t.kind === 'error' ? 'Error:' : ''}</span>{t.text}
     </button>
   {/each}

@@ -45,6 +45,8 @@ export interface Registration {
  */
 export interface LinkStats {
   proto?: string;
+  /** What an AllStar link sends: "opus" (48 kHz) or "ulaw". */
+  codec?: string;
   rxVoiceFull: number; rxVoiceMini: number; txVoice: number; vnakSent: number; vnakRecv: number;
   retransmits: number; parseErrors: number; dropped: number; gaps: number; late?: number; txErrors?: number;
 }
@@ -416,6 +418,8 @@ export interface StationAdvanced {
    * emphasis is off (data port, discriminator, SA818 with its emphasis off). flatAudio unset is automatic: on for an SA818 whose
    * own emphasis is off, otherwise off. plFilter unset is automatic: on, unless the radio is an SA818. */
   flatAudio?: boolean; plFilter?: boolean;
+  /** wideAudio: the USB sound device (preset uri) has no radio behind it: it runs at 48 kHz, the node never keys its PTT line and leaves out flatAudio and plFilter. */
+  wideAudio?: boolean;
   /** listenEmphasis: brighter Listen (the two-way radio pre-emphasis) on an MMDVM hat or with no radio, Listen in the browser only; unset is on. */
   listenEmphasis?: boolean;
   /** Carrier debounce before a receive counts (0 to 1000 ms) and extra hang time (0 to 2000 ms). */

@@ -29,8 +29,8 @@ const (
 // ListenFrame is one 20 ms frame of what the node hears. Slot is 1 or 2 on a
 // two-slot radio when the audio belongs to one, else 0.
 type ListenFrame struct {
-	Slot uint8
-	PCM  audio.Frame
+	Slot        uint8
+	audio.Sound // the listeners share its Wide
 }
 
 // Listener receives the tap's frames on C. Done is closed when the hub drops
@@ -157,26 +157,27 @@ func (h *ListenHub) removeLocked(l *Listener) {
 // Publish hands a frame to every listener. It never blocks: a listener whose
 // queue is full loses the frame, and one that keeps losing them is dropped.
 func (h *ListenHub) Publish(slot int, f *audio.Frame) {
-	h.publish(slot, f, h.emph.Load())
+	h.publish(slot, &audio.Sound{PCM: *f}, h.emph.Load())
 }
 
-// PublishEmphasised is Publish for a frame that already carries the
-// pre-emphasis: it is never emphasised again.
-func (h *ListenHub) PublishEmphasised(slot int, f *audio.Frame) { h.publish(slot, f, false) }
+// PublishSound is Publish for audio that may have a 48 kHz side, which is not
+// emphasised: it has its treble. emphasised says that the 8 kHz side already
+// carries the pre-emphasis: it is never emphasised again.
+func (h *ListenHub) PublishSound(slot int, s *audio.Sound, emphasised bool) {
+	h.publish(slot, s, !emphasised && h.emph.Load())
+}
 
-func (h *ListenHub) publish(slot int, f *audio.Frame, emph bool) {
+func (h *ListenHub) publish(slot int, s *audio.Sound, emph bool) {
 	if h.n.Load() == 0 {
 		return
 	}
+	lf := ListenFrame{Slot: uint8(slot), Sound: *s} // the caller's stays as it is
 	if emph {
-		g := *f // the caller's frame stays as it is
-		h.emphasise(slot, &g)
-		f = &g
+		h.emphasise(slot, &lf.PCM)
 	}
 	if t := h.tap.Load(); t != nil {
-		(*t)(slot, f)
+		(*t)(slot, &lf.PCM)
 	}
-	lf := ListenFrame{Slot: uint8(slot), PCM: *f}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for l := range h.ls {

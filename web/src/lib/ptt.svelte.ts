@@ -4,7 +4,7 @@
 import { api } from './api';
 import { gainKind, type Kind } from './audioprefs';
 import { audio, loadDevices, setManual } from './audioprefs.svelte';
-import { meterStep } from './listen';
+import { meterStep, RATE, WIDE_RATE } from './listen';
 import { hooks, listen, sendBinary } from './listen.svelte';
 import { applyMicGain, checkBlocked, CHECK_SECONDS, clampGain, clipped, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
 import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, talkKeys, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
@@ -270,6 +270,13 @@ function mockCheckAudio(my: number): void {
   }, 20);
 }
 
+/** Sends at the rate the node takes on this link (its state message says it, after the key and about once a second). */
+function setRate(rate: number): void {
+  if (!ptt.keyed || framer.rate === rate) return;
+  framer = new Framer(framer.slot, rate);
+  if (actx) ds = new Downsampler(actx.sampleRate, rate);
+}
+
 function stopFrames(): void {
   ptt.keyed = false;
   ptt.level = 0;
@@ -361,7 +368,7 @@ hooks.closed = () => { // Listen stopped or the socket is gone (the node then re
 hooks.text = (t) => {
   const m = parseState(t);
   if (!m || ptt.slot < 0 || !forTile(m, ptt.slot)) return;
-  if (m.ptt === 'tx') { ptt.server = m; if (m.left !== undefined) ptt.left = m.left; return; }
+  if (m.ptt === 'tx') { setRate(m.rate === WIDE_RATE ? WIDE_RATE : RATE); ptt.server = m; if (m.left !== undefined) ptt.left = m.left; return; }
   if (m.ptt === 'idle') return;
   // busy, denied, timeout, ended: the node did not take the key or took it away. Stop sending; the key stays "held" until released.
   stopFrames();

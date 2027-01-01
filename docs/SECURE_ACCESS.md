@@ -74,10 +74,13 @@ Browser  <-- WebSocket -->  nodespot (web)  <-- audio.sock -->  nodespot-node
 | `0x03` KEY | server to node | none: ask to transmit on the slot |
 | `0x04` UNKEY | server to node | none: end the transmission |
 | `0x05` STATE | node to server | JSON push-to-talk state (section 10.2) |
+| `0x06` WIDE | server to node | none: this connection takes `0x07` |
+| `0x07` RX, 48 kHz | node to server | 1920 bytes: one 20 ms frame ([OPUS.md](OPUS.md)) |
+| `0x08` TX, 48 kHz | server to node | 1920 bytes: one 20 ms frame of browser audio |
 
 The node produces RX frames only while at least one audio connection is open, so an idle node pays nothing. At most 4 connections (`MaxListeners`). Each connection is one possible talker; a connection that closes ends its transmission.
 
-**Browser to server.** A WebSocket at `GET /api/audio/listen?ticket=...`, with the same ticket pattern as the terminal: `POST /api/audio/ticket` (cookie plus `X-nodespot` header, one-time, 30 seconds, tied to the user and login session). The upgrade requires the cookie and a matching `Origin`. The CSP already allows the host's `ws://` and `wss://` in `connect-src`. Messages from the server: binary RX frames (322 bytes: type `1`, slot, 320 bytes of PCM) and text JSON push-to-talk states. Messages from the browser: binary `0x02` TX (322 bytes), `0x03` KEY and `0x04` UNKEY (2 bytes, type and slot); anything longer than 512 bytes closes the socket. Exact formats are in [API.md](API.md), "Listen in the browser".
+**Browser to server.** A WebSocket at `GET /api/audio/listen?ticket=...`, with the same ticket pattern as the terminal: `POST /api/audio/ticket` (cookie plus `X-nodespot` header, one-time, 30 seconds, tied to the user and login session). The upgrade requires the cookie and a matching `Origin`. The CSP already allows the host's `ws://` and `wss://` in `connect-src`. Messages from the server: binary RX frames (322 bytes: type `1`, slot, 320 bytes of PCM) and text JSON push-to-talk states. Messages from the browser: binary `0x02` TX (322 bytes), `0x03` KEY and `0x04` UNKEY (2 bytes, type and slot); at 48 kHz the audio frames are types `7` and `8` with 1922 bytes; anything longer than that closes the socket. Exact formats are in [API.md](API.md), "Listen in the browser".
 
 **Format.** Raw 8 kHz PCM16 is 128 kbit/s plus framing, fine on a LAN or good Wi-Fi, less so over a mobile link. Opus (about 12 kbit/s at 8 kHz) is an option later. Not in the first version.
 

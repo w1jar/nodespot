@@ -254,3 +254,13 @@ test('who holds the tile for push-to-talk', () => {
   assert.equal(busyOf({ ...c, talker: { id: 1234567 } as never }, ''), 'ID 1234567');
   assert.equal(busyOf({ ...c, now: { call: 'N1CALL' } as never }, ''), 'N1CALL');
 });
+
+test('the AllStar tile says HD on a link with Opus, only while it is linked', () => {
+  const hd = (c?: string, state = 'connected') => tileModels(inp({
+    active: 'allstar', radio: {}, mode: { state, target: { id: '2000' }, link: { codec: c } },
+  }, [{ name: 'allstar', title: 'ASL' }]), acts)[0].hd;
+  assert.equal(hd('opus'), true);
+  assert.equal(hd('ulaw'), undefined);
+  assert.equal(hd('opus', 'connecting'), undefined);
+  assert.equal(hd(), undefined);
+});

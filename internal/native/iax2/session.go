@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"time"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
 )
 
 type callState int
@@ -47,7 +49,10 @@ type session struct {
 
 	// receive side
 	lastRxTS     uint32 // latest full or reconstructed voice timestamp
-	jb           *JitterBuffer
+	jb           *JitterBuffer[packet]
+	rxOpus       bool    // the voice format of mini frames
+	rxOther      bool    // mini frames are in a format we did not offer
+	opusRx       *opusRx // made with the first Opus frame
 	rxKeyed      bool
 	lastVoiceAt  time.Time
 	lastKeyCtlAt time.Time
@@ -58,7 +63,8 @@ type session struct {
 	quelched      bool
 	nextTxAt      time.Time
 	voiceTS       uint32
-	voiceFull     bool // next voice frame must be a full frame
+	voiceFull     bool    // next voice frame must be a full frame
+	opusTx        *opusTx // set on a call we send Opus on
 	nextKeyResend time.Time
 
 	links        []LinkEntry
@@ -81,7 +87,7 @@ func (s *session) init(c *Call) {
 	s.start = now
 	s.dialDeadline = now.Add(c.cfg.DialTimeout)
 	s.lastRx = now
-	s.jb = NewJitterBuffer(c.cfg.Jitter)
+	s.jb = NewJitterBuffer(c.cfg.Jitter, halve)
 }
 
 // loop runs the call until it ends.
@@ -270,6 +276,9 @@ func (s *session) sendNew() {
 	var ies IEs
 	ies.AddU16(IEVersion, ProtocolVersion)
 	ies.AddString(IECalledNumber, cfg.RemoteNode)
+	if cfg.Opus {
+		ies.AddString(IECodecPrefs, prefsOpus)
+	}
 	ies.AddString(IECallingNumber, cfg.LocalNode)
 	ies.AddU8(IECallingPres, 0)
 	ies.AddU8(IECallingTON, 0)
@@ -278,10 +287,19 @@ func (s *session) sendNew() {
 		ies.AddString(IECallingName, cfg.Callsign)
 	}
 	ies.AddString(IEUsername, cfg.Username)
-	ies.AddU32(IEFormat, FormatULaw)
-	ies.AddFormat2(IEFormat2, uint64(FormatULaw))
+	// Opus exists only in the 64-bit elements and is offered alone there: a
+	// node with codecpriority=host, as AllStar sets it, picks ulaw whenever
+	// it is offered and comes first in its own list. The 32-bit format is
+	// then 0, as Asterisk sends it; the 32-bit capability still says ulaw,
+	// for a peer that knows no other elements.
+	format, format32 := uint64(FormatULaw), uint32(FormatULaw)
+	if cfg.Opus {
+		format, format32 = FormatOpus, 0
+	}
+	ies.AddU32(IEFormat, format32)
+	ies.AddFormat2(IEFormat2, format)
 	ies.AddU32(IECapability, FormatULaw)
-	ies.AddFormat2(IECapability2, uint64(FormatULaw))
+	ies.AddFormat2(IECapability2, format)
 	ies.AddU16(IEADSICPE, 0)
 	ies.AddU32(IEDateTime, PackDateTime(now))
 	ies.AddBytes(IECallToken, s.token)
@@ -373,8 +391,15 @@ func (s *session) handleFull(f *FullFrame, now time.Time) {
 	case TypeVoice:
 		s.ack(f)
 		s.c.count(func(st *Stats) { st.RxVoiceFull++ })
-		if f.Subclass != FormatULaw {
-			s.drop(f, "voice format not ulaw")
+		s.rxOther = false
+		switch {
+		case f.Subclass == FormatULaw:
+			s.rxOpus = false
+		case f.Subclass == SubclassOpus && s.c.cfg.Opus:
+			s.rxOpus = true
+		default:
+			s.rxOther = true
+			s.drop(f, "voice format not offered")
 			return
 		}
 		s.lastRxTS = f.TS
@@ -459,10 +484,23 @@ func (s *session) handleIAX(f *FullFrame, now time.Time) {
 			return
 		}
 		ies, _ := ParseIEs(f.Data)
-		if fm, ok := ies.Format(); ok && fm&uint64(FormatULaw) == 0 {
-			s.hangup(now, "Format not supported")
-			s.finish(fmt.Errorf("%w: format 0x%x", ErrFormat, fm))
-			return
+		fm, ok := ies.Format()
+		answer := "no format"
+		if ok {
+			answer = fmt.Sprintf("format %#x", fm)
+		}
+		s.c.mu.Lock()
+		s.c.answer = answer
+		s.c.mu.Unlock()
+		if ok {
+			switch {
+			case s.c.cfg.Opus && fm&FormatOpus != 0 && s.useOpus():
+			case fm&uint64(FormatULaw) != 0:
+			default:
+				s.hangup(now, "Format not supported")
+				s.finish(fmt.Errorf("%w: format 0x%x", ErrFormat, fm))
+				return
+			}
 		}
 		s.state = stateAccepted
 	case CmdPing:
@@ -647,13 +685,44 @@ func (s *session) handleMini(m *MiniFrame, now time.Time) {
 	s.voice(ts, m.Data, now)
 }
 
-// voice feeds a ulaw payload to the jitter buffer and tracks keying.
-func (s *session) voice(ts uint32, data []byte, now time.Time) {
-	frames := DecodeULaw(data)
-	for i := range frames {
-		s.jb.Put(int64(ts)+int64(i*frameMS), frames[i], now)
+// useOpus makes the call send Opus, and expect it. It reports false when there
+// is no encoder; the call then stays on ulaw.
+func (s *session) useOpus() bool {
+	tx, err := newOpusTx()
+	if err != nil {
+		s.c.log.Warn("iax2: no Opus on this call", "err", err)
+		return false
 	}
-	s.c.count(func(st *Stats) { st.RxVoice += uint64(len(frames)) })
+	s.opusTx, s.rxOpus = tx, true
+	s.c.mu.Lock()
+	s.c.wide = true
+	s.c.mu.Unlock()
+	return true
+}
+
+// voice feeds a voice payload to the jitter buffer and tracks keying.
+func (s *session) voice(ts uint32, data []byte, now time.Time) {
+	n := 0
+	if s.rxOther {
+		s.c.count(func(st *Stats) { st.Dropped++ })
+		return
+	}
+	if s.rxOpus {
+		size := opusSamples(data)
+		if size == 0 || size%pieceSamples != 0 {
+			// Not Opus, or not a multiple of 10 ms.
+			s.c.count(func(st *Stats) { st.Dropped++ })
+			return
+		}
+		n = putOpus(s.jb, int64(ts), data, size, now)
+	} else {
+		frames := DecodeULaw(data)
+		n = len(frames)
+		for i := range frames {
+			s.jb.Put(int64(ts)+int64(i*frameMS), packet{pcm: frames[i]}, now)
+		}
+	}
+	s.c.count(func(st *Stats) { st.RxVoice += uint64(n) })
 	if !s.redundant {
 		s.lastVoiceAt = now
 		s.setRxKey(true)
@@ -733,6 +802,9 @@ func (s *session) setTx(on bool, now time.Time) {
 	s.c.mu.Lock()
 	s.c.txq = nil
 	s.c.mu.Unlock()
+	if s.opusTx != nil {
+		s.opusTx.up.Reset() // the next transmission starts afresh
+	}
 	s.sendControl(CtlRadioUnkey)
 	if s.redundant {
 		s.nextKeyResend = now.Add(redundantTxTime)
@@ -748,25 +820,44 @@ func (s *session) pumpTx(now time.Time) {
 		s.nextTxAt = now
 	}
 	for n := 0; n < 3 && !now.Before(s.nextTxAt); n++ {
-		var f Frame
-		s.c.mu.Lock()
-		if len(s.c.txq) > 0 {
-			f = s.c.txq[0]
-			s.c.txq = s.c.txq[1:]
-		}
-		s.c.mu.Unlock()
-		s.sendVoice(&f)
+		payload, sc := s.nextVoice()
+		s.sendVoice(payload, sc)
 		s.nextTxAt = s.nextTxAt.Add(FrameDuration)
 	}
 }
 
-func (s *session) sendVoice(f *Frame) {
+// nextVoice takes the next 20 ms off the transmit queue (silence when it is
+// empty), coded for the call, and its voice subclass.
+func (s *session) nextVoice() ([]byte, uint32) {
+	var snd audio.Sound
+	s.c.mu.Lock()
+	if len(s.c.txq) > 0 {
+		snd = s.c.txq[0]
+		s.c.txq = s.c.txq[1:]
+	}
+	s.c.mu.Unlock()
+	if s.opusTx == nil {
+		return EncodeFrame(make([]byte, 0, FrameSamples), &snd.PCM), FormatULaw
+	}
+	payload, err := s.opusTx.encode(snd)
+	if err != nil && s.c.dbg {
+		s.c.log.Debug("iax2: opus encode", "err", err)
+	}
+	return payload, SubclassOpus
+}
+
+// sendVoice sends the payload of the next 20 ms. Without one (it could not be
+// coded) only the time passes.
+func (s *session) sendVoice(payload []byte, sc uint32) {
 	prev := s.voiceTS
 	s.voiceTS += frameMS
-	payload := EncodeFrame(make([]byte, 0, FrameSamples), f)
+	if len(payload) == 0 {
+		s.voiceFull = true
+		return
+	}
 	if s.voiceFull || prev&0xffff0000 != s.voiceTS&0xffff0000 {
 		s.voiceFull = false
-		s.sendFull(TypeVoice, FormatULaw, s.voiceTS, payload)
+		s.sendFull(TypeVoice, sc, s.voiceTS, payload)
 	} else {
 		m := MiniFrame{SrcCall: s.c.localCall, TS: uint16(s.voiceTS), Data: payload}
 		s.write(m.Append(nil))
@@ -862,15 +953,40 @@ func (s *session) tick(now time.Time) {
 
 // playout moves one frame from the jitter buffer to Recv.
 func (s *session) playout(now time.Time) {
-	f, st := s.jb.Get(now)
+	p, st := s.jb.Get(now)
 	js := s.jb.Stats()
 	s.c.count(func(x *Stats) { x.Jitter = js })
 	if st == PlayIdle {
+		if s.opusRx != nil {
+			s.opusRx.down.Reset() // the next transmission starts afresh
+		}
 		return
 	}
-	select {
-	case s.c.recv <- f:
-	default:
-		s.c.count(func(x *Stats) { x.RxDropped++ })
+	snd, ok := audio.Sound{PCM: p.pcm}, true
+	if p.wide {
+		snd, ok = s.decodeOpus(p)
 	}
+	if ok {
+		select {
+		case s.c.recv <- snd:
+			return
+		default:
+		}
+	}
+	s.c.count(func(x *Stats) { x.RxDropped++ })
+}
+
+// decodeOpus decodes one entry of the jitter buffer that came as Opus; ok is
+// false without a decoder.
+func (s *session) decodeOpus(p packet) (snd audio.Sound, ok bool) {
+	if s.opusRx == nil {
+		rx, err := newOpusRx()
+		if err != nil {
+			s.c.log.Warn("iax2: cannot decode Opus", "err", err)
+			return snd, false
+		}
+		s.opusRx = rx
+	}
+	w, _ := s.opusRx.play(p)
+	return s.opusRx.down.Sound(&w), true
 }

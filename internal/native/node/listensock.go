@@ -10,6 +10,7 @@ import (
 	"net"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -39,6 +40,15 @@ const (
 	// transmission's state, after a key or unkey, about once a second while
 	// transmitting, and when the node ends it.
 	AudioState byte = 0x05
+	// AudioWide says this connection takes AudioRXWide (web server to node; no
+	// payload). Without it all audio comes as AudioRX.
+	AudioWide byte = 0x06
+	// AudioRXWide is AudioRX at 48 kHz: 960 samples. It is sent instead of
+	// AudioRX for audio that came that way (docs/OPUS.md).
+	AudioRXWide byte = 0x07
+	// AudioTXWide is AudioTX at 48 kHz, for a transmission whose AudioState
+	// says rate 48000.
+	AudioTXWide byte = 0x08
 
 	// KeyNoLevel is the flag of an AudioKey for audio whose level the operator
 	// set by hand: the node's AGC leaves this transmission alone. Unknown
@@ -49,8 +59,10 @@ const (
 	AudioHeaderLen = 4
 	// AudioFrameLen is the payload of an AudioRX or AudioTX message.
 	AudioFrameLen = audio.FrameSamples * 2
+	// AudioWideLen is the payload of an AudioRXWide or AudioTXWide message.
+	AudioWideLen = audio.WideSamples * 2
 	// maxAudioPayload bounds what a reader accepts.
-	maxAudioPayload = 1024
+	maxAudioPayload = 2048
 )
 
 // AudioSocketFor is the audio socket that goes with the control socket at
@@ -64,9 +76,18 @@ func AudioSocketFor(control string) string {
 
 // AppendAudioFrame appends the AudioRX message of f to b.
 func AppendAudioFrame(b []byte, slot uint8, f *audio.Frame) []byte {
-	b = append(b, AudioRX, slot, 0, 0)
-	binary.LittleEndian.PutUint16(b[len(b)-2:], AudioFrameLen)
-	for _, s := range f {
+	return appendSamples(b, AudioRX, slot, f[:])
+}
+
+// AppendAudioWide appends the AudioRXWide message of w to b.
+func AppendAudioWide(b []byte, slot uint8, w *audio.Wide) []byte {
+	return appendSamples(b, AudioRXWide, slot, w[:])
+}
+
+func appendSamples(b []byte, typ, slot byte, x []int16) []byte {
+	b = append(b, typ, slot, 0, 0)
+	binary.LittleEndian.PutUint16(b[len(b)-2:], uint16(2*len(x)))
+	for _, s := range x {
 		b = binary.LittleEndian.AppendUint16(b, uint16(s))
 	}
 	return b
@@ -103,13 +124,23 @@ func ReadAudioMessage(r io.Reader, buf []byte) (typ, slot byte, payload []byte, 
 // DecodeAudioFrame reads the samples of an AudioRX or AudioTX payload.
 func DecodeAudioFrame(p []byte) (audio.Frame, error) {
 	var f audio.Frame
-	if len(p) != AudioFrameLen {
-		return f, fmt.Errorf("audio frame of %d bytes", len(p))
+	return f, decodeSamples(f[:], p)
+}
+
+// DecodeAudioWide reads the samples of an AudioRXWide or AudioTXWide payload.
+func DecodeAudioWide(p []byte) (*audio.Wide, error) {
+	w := new(audio.Wide)
+	return w, decodeSamples(w[:], p)
+}
+
+func decodeSamples(x []int16, p []byte) error {
+	if len(p) != 2*len(x) {
+		return fmt.Errorf("audio frame of %d bytes", len(p))
 	}
-	for i := range f {
-		f[i] = int16(binary.LittleEndian.Uint16(p[2*i:]))
+	for i := range x {
+		x[i] = int16(binary.LittleEndian.Uint16(p[2*i:]))
 	}
-	return f, nil
+	return nil
 }
 
 // ServeAudio accepts audio connections on ln until ctx ends. Each connection
@@ -158,6 +189,7 @@ func (s *Server) audioConn(ctx context.Context, c net.Conn, l *Listener) {
 	defer s.e.WebRelease(o)
 	// The reader: the peer's push-to-talk. A read that ends means it went away.
 	gone := make(chan struct{})
+	var wide atomic.Bool // the peer takes AudioRXWide
 	go func() {
 		defer close(gone)
 		defer s.e.WebRelease(o) // at once, not when the writer notices
@@ -181,6 +213,12 @@ func (s *Server) audioConn(ctx context.Context, c net.Conn, l *Listener) {
 				if f, err := DecodeAudioFrame(p); err == nil {
 					s.e.WebFrame(o, int(slot), f)
 				}
+			case AudioTXWide:
+				if w, err := DecodeAudioWide(p); err == nil {
+					s.e.WebFrameWide(o, int(slot), w)
+				}
+			case AudioWide:
+				wide.Store(true)
 			}
 		}
 	}()
@@ -208,7 +246,11 @@ func (s *Server) audioConn(ctx context.Context, c net.Conn, l *Listener) {
 				return
 			}
 		case lf := <-l.C:
-			buf = AppendAudioFrame(buf[:0], lf.Slot, &lf.PCM)
+			if lf.Wide != nil && wide.Load() {
+				buf = AppendAudioWide(buf[:0], lf.Slot, lf.Wide)
+			} else {
+				buf = AppendAudioFrame(buf[:0], lf.Slot, &lf.PCM)
+			}
 			if !write() {
 				return
 			}
@@ -225,7 +267,7 @@ type AudioStream struct {
 }
 
 // Next returns the next message from the node: an AudioRX frame (what the node
-// hears) or an AudioState (JSON); other messages are skipped. The payload is
+// hears; AudioRXWide too once AudioWide was sent) or an AudioState (JSON); other messages are skipped. The payload is
 // valid until the next call.
 func (a *AudioStream) Next() (typ, slot byte, payload []byte, err error) {
 	for {
@@ -234,14 +276,15 @@ func (a *AudioStream) Next() (typ, slot byte, payload []byte, err error) {
 			return 0, 0, nil, err
 		}
 		switch {
-		case typ == AudioRX && len(a.buf) == AudioFrameLen, typ == AudioState:
+		case typ == AudioRX && len(a.buf) == AudioFrameLen, typ == AudioRXWide && len(a.buf) == AudioWideLen, typ == AudioState:
 			return typ, slot, a.buf, nil
 		}
 	}
 }
 
 // Send sends a message to the node: AudioKey (no payload or the flags),
-// AudioUnkey (no payload) or AudioTX (an AudioFrameLen payload). It may be called while Next waits.
+// AudioUnkey or AudioWide (no payload), AudioTX (an AudioFrameLen payload) or
+// AudioTXWide (AudioWideLen). It may be called while Next waits.
 func (a *AudioStream) Send(typ, slot byte, payload []byte) error {
 	if len(payload) > maxAudioPayload {
 		return fmt.Errorf("audio message of %d bytes", len(payload))

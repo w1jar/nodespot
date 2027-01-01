@@ -3,6 +3,14 @@ package alsa
 import (
 	"fmt"
 	"sync"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
+)
+
+// The sound chip runs at hwRate; resFactor is its samples per 8 kHz sample.
+const (
+	hwRate    = audio.WideRate
+	resFactor = hwRate / SampleRate
 )
 
 // duplicate writes each mono sample of src into ch interleaved channels of
@@ -25,10 +33,11 @@ func leftOf(dst, src []int16, ch int) []int16 {
 	return dst
 }
 
-// Capture reads 8 kHz Frames from a capture PCM running at 48 kHz.
+// Capture reads Frames (8 kHz) or Wide frames from a capture PCM running at
+// 48 kHz.
 type Capture struct {
 	pcm  *PCM
-	down *Down
+	down *audio.Down
 	raw  []int16 // interleaved device samples
 	mono []int16
 	out  []int16
@@ -50,23 +59,43 @@ func NewCapture(pcm *PCM) (*Capture, error) {
 		pcm.Close()
 		return nil, fmt.Errorf("alsa: capture needs 1 or 2 channels at %d Hz, have %d channels at %d Hz", hwRate, pcm.par.Channels, pcm.par.Rate)
 	}
-	return &Capture{pcm: pcm, down: NewDown(), raw: make([]int16, FrameSamples*resFactor*pcm.par.Channels)}, nil
+	return &Capture{pcm: pcm, down: audio.NewDown(), raw: make([]int16, FrameSamples*resFactor*pcm.par.Channels)}, nil
+}
+
+// ReadWide blocks for the next 20 ms frame, as the sound chip delivers it.
+func (c *Capture) ReadWide() (audio.Wide, error) {
+	var w audio.Wide
+	src, err := c.read()
+	if err != nil {
+		return w, err
+	}
+	copy(w[:], src)
+	return w, nil
 }
 
 // ReadFrame blocks for the next 20 ms frame.
 func (c *Capture) ReadFrame() (Frame, error) {
 	var f Frame
-	if err := c.pcm.Read(c.raw); err != nil {
+	src, err := c.read()
+	if err != nil {
 		return f, err
+	}
+	c.out = c.down.Process(src, c.out[:0])
+	copy(f[:], c.out)
+	return f, nil
+}
+
+// read returns 20 ms of the left channel, valid until the next read.
+func (c *Capture) read() ([]int16, error) {
+	if err := c.pcm.Read(c.raw); err != nil {
+		return nil, err
 	}
 	src := c.raw
 	if ch := c.pcm.par.Channels; ch > 1 {
 		c.mono = leftOf(c.mono[:0], c.raw, ch)
 		src = c.mono
 	}
-	c.out = c.down.Process(src, c.out[:0])
-	copy(f[:], c.out)
-	return f, nil
+	return src, nil
 }
 
 // PCM returns the underlying stream.
@@ -78,7 +107,7 @@ func (c *Capture) Close() error { return c.pcm.Close() }
 // Playback writes 8 kHz Frames to a playback PCM running at 48 kHz.
 type Playback struct {
 	pcm *PCM
-	up  *Up
+	up  *audio.Up
 	out []int16 // upsampled mono
 	buf []int16 // interleaved device samples
 
@@ -109,7 +138,7 @@ func NewPlayback(pcm *PCM) (*Playback, error) {
 		pcm.Close()
 		return nil, fmt.Errorf("alsa: playback needs 1 or 2 channels at %d Hz, have %d channels at %d Hz", hwRate, pcm.par.Channels, pcm.par.Rate)
 	}
-	return &Playback{pcm: pcm, up: NewUp()}, nil
+	return &Playback{pcm: pcm, up: audio.NewUp()}, nil
 }
 
 // WriteFrame converts and queues one frame, blocking while the device buffer
@@ -117,6 +146,20 @@ func NewPlayback(pcm *PCM) (*Playback, error) {
 func (p *Playback) WriteFrame(f Frame) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.out = p.up.Process(f[:], p.out[:0])
+	return p.write(p.out)
+}
+
+// WriteWide queues one 48 kHz frame as it is, blocking while the device buffer
+// is full.
+func (p *Playback) WriteWide(w audio.Wide) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.write(w[:])
+}
+
+// write queues 48 kHz mono samples. Called with mu.
+func (p *Playback) write(data []int16) error {
 	if !p.armed {
 		silence := make([]int16, prefillSamples(p.pcm.par.Channels))
 		if err := p.pcm.Write(silence); err != nil {
@@ -124,10 +167,8 @@ func (p *Playback) WriteFrame(f Frame) error {
 		}
 		p.armed = true
 	}
-	p.out = p.up.Process(f[:], p.out[:0])
-	data := p.out
 	if ch := p.pcm.par.Channels; ch > 1 {
-		p.buf = duplicate(p.buf[:0], p.out, ch)
+		p.buf = duplicate(p.buf[:0], data, ch)
 		data = p.buf
 	}
 	before := p.pcm.Xruns()

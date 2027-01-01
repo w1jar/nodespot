@@ -74,6 +74,12 @@ const (
 	FormatALaw uint32 = 1 << 3
 )
 
+// FormatOpus is 48 kHz Opus: bit 34, so it only fits in the 64-bit FORMAT2 and
+// CAPABILITY2 elements.
+const FormatOpus uint64 = 1 << opusBit
+
+const opusBit = 34
+
 const (
 	fullHeaderLen = 12
 	miniHeaderLen = 4
@@ -89,6 +95,8 @@ const (
 	// SubclassHigh stands for a power-of-two subclass of 2^32 or more
 	// (64-bit Asterisk formats), which does not fit in Subclass.
 	SubclassHigh uint32 = 0xfffffffe
+	// SubclassOpus stands for FormatOpus, byte 0xa2, for the same reason.
+	SubclassOpus uint32 = 0xfffffffd
 )
 
 // ErrShort means a datagram is too short for its header.
@@ -125,6 +133,9 @@ func encodeSubclass(v uint32) (byte, error) {
 	if v == SubclassNone {
 		return subclassNone, nil
 	}
+	if v == SubclassOpus {
+		return subclassLog | opusBit, nil
+	}
 	if v < subclassLog {
 		return byte(v), nil
 	}
@@ -145,6 +156,9 @@ func decodeSubclass(b byte) uint32 {
 		return SubclassNone
 	}
 	shift := b &^ subclassLog
+	if shift == opusBit {
+		return SubclassOpus
+	}
 	if shift > 31 {
 		return SubclassHigh
 	}

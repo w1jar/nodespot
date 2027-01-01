@@ -226,7 +226,8 @@ func TestPendingTargetAndAudio(t *testing.T) {
 	f[3] = 7
 	c.recv <- f
 	select {
-	case got := <-m.Recv():
+	case snd := <-m.Recv():
+		got := snd.PCM
 		if got[3] != 7 {
 			t.Fatal("frame")
 		}

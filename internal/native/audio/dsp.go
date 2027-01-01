@@ -31,7 +31,9 @@ const (
 // ApplyGain multiplies f by db decibels in place. 0 dB leaves the samples
 // untouched. Peaks that would pass the knee of the soft clipper bend smoothly
 // towards full scale instead of wrapping or hard clipping.
-func ApplyGain(f *Frame, db float64) {
+func ApplyGain(f *Frame, db float64) { applyGain(f[:], db) }
+
+func applyGain(f []int16, db float64) {
 	if db == 0 {
 		return
 	}

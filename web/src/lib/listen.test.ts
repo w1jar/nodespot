@@ -10,8 +10,8 @@ function msg(slot: number, first: number, type = 1): ArrayBuffer {
 }
 
 test('listenURL', () => {
-  assert.equal(listenURL({ protocol: 'http:', host: 'node.local:8080' }, 'a b'), 'ws://node.local:8080/api/audio/listen?ticket=a%20b');
-  assert.equal(listenURL({ protocol: 'https:', host: 'h' }, 't'), 'wss://h/api/audio/listen?ticket=t');
+  assert.equal(listenURL({ protocol: 'http:', host: 'node.local:8080' }, 'a b'), 'ws://node.local:8080/api/audio/listen?ticket=a%20b&rate=48000');
+  assert.equal(listenURL({ protocol: 'https:', host: 'h' }, 't'), 'wss://h/api/audio/listen?ticket=t&rate=48000');
 });
 
 test('parseFrame', () => {
@@ -22,6 +22,16 @@ test('parseFrame', () => {
   assert.equal(f.pcm[159], -1);
   assert.equal(parseFrame(msg(0, 0, 9)), null);
   assert.equal(parseFrame(new ArrayBuffer(10)), null);
+});
+
+test('parseFrame takes 48 kHz frames', () => {
+  const b = new ArrayBuffer(2 + 1920), v = new DataView(b);
+  v.setUint8(0, 7); v.setUint8(1, 1); v.setInt16(2, 16384, true); v.setInt16(2 + 2 * 959, -32768, true);
+  const f = parseFrame(b)!;
+  assert.deepEqual([f.slot, f.pcm.length, f.pcm[0], f.pcm[959]], [1, 960, 0.5, -1]);
+  v.setUint8(0, 1); // the size of the other kind
+  assert.equal(parseFrame(b), null);
+  assert.equal(parseFrame(msg(1, 0, 7)), null);
 });
 
 test('wanted', () => {
@@ -45,6 +55,30 @@ test('resampler is the same whatever the chunking', () => {
     assert.ok(Math.abs(whole.length - x.length * rate / 8000) <= 2);
   }
   assert.deepEqual([...new Resampler(8000).process(Float32Array.of(1, 2, 3))], [1, 2, 3]); // nothing to do
+});
+
+test('resampler from 48 kHz', () => {
+  const tone = (hz: number) => new Float32Array(48000).map((_, i) => 0.5 * Math.sin(2 * Math.PI * hz * i / 48000));
+  assert.deepEqual([...new Resampler(48000, 48000).process(Float32Array.of(1, 2, 3))], [1, 2, 3]);
+  for (const rate of [44100, 96000]) for (const hz of [300, 3000, 10000, 15000]) {
+    const y = new Resampler(rate, 48000).process(tone(hz));
+    assert.ok(Math.abs(y.length - rate) <= 2, `${rate}: ${y.length}`);
+    assert.ok(Math.abs(toneDb(y, hz, rate) - toneDb(tone(hz), hz, 48000)) < 0.5, `${rate}: ${hz} Hz`);
+    if (rate === 96000) assert.ok(toneDb(y, 48000 - hz, rate) < -60, `${hz} Hz has an image`);
+  }
+  // A slow sound card (a Bluetooth headset): what it cannot carry does not fold down.
+  const y = new Resampler(16000, 48000).process(tone(12000));
+  assert.ok(toneDb(y, 4000, 16000) < -60, `folded: ${toneDb(y, 4000, 16000)}`);
+});
+
+test('player takes 8 and 48 kHz frames in one stream', () => {
+  for (const rate of [44100, 48000]) {
+    const p = new Player(rate);
+    for (let i = 0; i < 10; i++) p.push(new Float32Array(160).fill(0.5));
+    for (let i = 0; i < 10; i++) p.push(new Float32Array(960).fill(0.5));
+    for (let i = 0; i < 5; i++) p.push(new Float32Array(160).fill(0.5));
+    assert.ok(Math.abs(p.buffered - 0.5 * rate) <= 4, `${rate}: ${p.buffered}`); // 25 frames of 20 ms
+  }
 });
 
 /** The level of hz in y (dB, 0 is a full-scale tone), away from its start. */

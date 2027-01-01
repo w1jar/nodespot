@@ -97,6 +97,7 @@ export function audioBody(base: Station, adv: StationAdvanced, id: StationId): S
   if (typeof a.plFilter !== 'boolean') delete a.plFilter; // unset is automatic
   if (typeof a.flatAudio !== 'boolean') delete a.flatAudio; // unset is automatic, so an explicit off is kept
   if (a.listenEmphasis !== false) delete a.listenEmphasis; // on is the default (a hat or no radio); only an explicit off is kept
+  if (a.wideAudio !== true) delete a.wideAudio; // off is the default
   for (const k of Object.keys(AGC_DEFAULTS) as (keyof typeof AGC_DEFAULTS)[]) cleanBool(a, k);
   const i = cleanNums({ ...id }, ID_FIELDS) as Record<string, unknown>;
   if (typeof i.voiceFile === 'string') { const v = i.voiceFile.trim(); if (v === '') delete i.voiceFile; else i.voiceFile = v; }
@@ -116,6 +117,9 @@ export function effectivePL(adv: StationAdvanced, sa818: boolean): boolean { ret
 /** The software pre- and de-emphasis as the node will run it: the saved choice, else automatic (on for an SA818 whose own
  * emphasis, as saved, is off; off for any other radio). */
 export function effectiveFlat(adv: StationAdvanced, sa818: boolean, sa818Emphasis: boolean): boolean { return adv.flatAudio ?? (sa818 && !sa818Emphasis); }
+
+/** Whether the "no radio behind it" switch (wideAudio) is offered, and the node follows it: only for a USB sound device that is not an SA818 board. */
+export function wideOffered(iface: { preset?: string; sa818?: boolean } | undefined): boolean { return iface?.preset === 'uri' && !iface.sa818; }
 
 /** Both as the node sets them with a K4H818, whatever is saved in adv: the software emphasis only while the module's own (as
  * saved) is off, the PL filter always. */
@@ -178,7 +182,7 @@ function sortKeys(o: Record<string, unknown>): Record<string, unknown> { return 
  * so a change made on the other tab (or a tuning slider) is kept. */
 export const RADIO_ADV_KEYS: readonly string[] = [...TIMER_FIELDS, ...DELAY_FIELDS].map((f) => f.key);
 export const VOCODER_ADV_KEYS: readonly string[] = ['vocoder', 'ambeServer', 'ambePort2', 'ambeServer2', 'ambeLocal', 'vocoder2', 'ambeLocal2', 'noVocoder'];
-export const AUDIO_ADV_KEYS: readonly string[] = [...GAIN_FIELDS, ...AGC_FIELDS].map((f) => f.key).concat(['modeAgc', 'radioAgc', 'flatAudio', 'plFilter', 'listenEmphasis']);
+export const AUDIO_ADV_KEYS: readonly string[] = [...GAIN_FIELDS, ...AGC_FIELDS].map((f) => f.key).concat(['modeAgc', 'radioAgc', 'flatAudio', 'plFilter', 'listenEmphasis', 'wideAudio']);
 
 /** A copy of base where each of keys takes the edited value (left out when edited has none). */
 export function withKeys(base: StationAdvanced, edited: StationAdvanced, keys: readonly string[]): StationAdvanced {

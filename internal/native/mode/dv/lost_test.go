@@ -10,7 +10,6 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
-	"github.com/w1jar/nodespot/internal/native/audio"
 )
 
 func rmsOf(f []int16) float64 {
@@ -61,7 +60,7 @@ func TestDStarLostFrameIsNotSilence(t *testing.T) {
 		for range frames {
 			select {
 			case f := <-m.Recv():
-				out = append(out, f[:]...)
+				out = append(out, f.PCM[:]...)
 			case <-time.After(2 * time.Second):
 				t.Fatalf("%d frames", len(out)/160)
 			}
@@ -121,7 +120,7 @@ func TestCallEndPlaysWhatWaits(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 		n := 0
 		for len(m.Recv()) > 0 {
-			var f audio.Frame = <-m.Recv()
+			f := (<-m.Recv()).PCM
 			if f[0] != 500 {
 				t.Errorf("a frame of %d", f[0])
 			}

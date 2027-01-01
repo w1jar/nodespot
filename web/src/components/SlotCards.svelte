@@ -188,11 +188,12 @@
         <span class="truncate {c.mode && !c.uses ? CHIP[tone] : ''}" data-testid="slot-mode">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span>
         {#if c.mode && !c.uses}<span class="shrink-0 {CHIP[tone]}">{toneText(tone, c.mode, app.node?.radio.present || app.node?.radio.hatMode === 'dstar')}</span>{/if}
       </span>
-        {#if timer}<span class="shrink-0 tabular-nums" data-testid="slot-utc" aria-label="UTC time {utcClock(clock.now)}"><span aria-hidden="true">·</span> <span class="@max-md/top:hidden">UTC&nbsp;</span><span class="font-mono text-fg/80">{utcClock(clock.now).slice(0, 5)}<span class="@max-md/top:hidden">{utcClock(clock.now).slice(5)}</span></span><span class="@md/top:hidden">Z</span></span>{/if}
+        {#if timer}<span class="inline-flex shrink-0 gap-1.5 tabular-nums" data-testid="slot-utc" aria-label="UTC time {utcClock(clock.now)}"><span aria-hidden="true">·</span><span><span class="@max-md/top:hidden">UTC&nbsp;</span><span class="font-mono text-fg/80">{utcClock(clock.now).slice(0, 5)}<span class="@max-md/top:hidden">{utcClock(clock.now).slice(5)}</span></span><span class="@md/top:hidden">Z</span></span></span>{/if}
       </span>
       <!-- The buttons touch, and the icons end where the timer does. -->
       <span class="-mr-2 ml-auto flex shrink-0 items-center">
         {#if c.mode && chipOn(node?.vocoder, c.slot)}<span class="grid size-8 shrink-0 place-items-center text-ok" role="img" aria-label="AMBE chip in use" title="An AMBE chip codes this call" data-testid="slot-chip"><UsbStick size={16} /></span>{/if}
+        {#if c.hd}<span class="mx-1 rounded border border-current px-1 text-xs font-semibold leading-4 text-ok" title="Audio codec of this link: Opus, 48 kHz" data-testid="slot-hd">HD</span>{/if}
         {#if c.mode}<button type="button" class="grid size-8 shrink-0 place-items-center rounded text-muted {tone === 'tx' ? 'hover:bg-danger/10 hover:text-danger' : tone === 'rx' ? 'hover:bg-accent/10 hover:text-accent' : 'hover:bg-fg/10 hover:text-fg'}" data-testid="slot-settings" aria-label="{title} settings" title="{title} settings" onclick={() => openModeSettings(c.mode)}><SettingsIcon size={16} aria-hidden="true" /></button>{/if}
         {#if c.mode}<button type="button" class="grid size-8 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
       </span>

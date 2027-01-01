@@ -84,7 +84,8 @@ func drain(t *testing.T, m *Mode, ck *clock) []audio.Frame {
 		m.Step(ck.now())
 		for {
 			select {
-			case f := <-m.Recv():
+			case s := <-m.Recv():
+				f := s.PCM
 				got = append(got, f)
 				continue
 			default:

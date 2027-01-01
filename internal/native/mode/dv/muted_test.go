@@ -39,7 +39,8 @@ func TestMutedDropsVoiceUndecoded(t *testing.T) {
 	}
 	time.Sleep(50 * time.Millisecond) // the frames were handled
 	select {
-	case f := <-m.Recv():
+	case s := <-m.Recv():
+		f := s.PCM
 		t.Errorf("audio %v from a muted mode", f[:4])
 	default:
 	}

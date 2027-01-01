@@ -25,6 +25,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
 )
 
 // Server defaults.
@@ -519,6 +521,8 @@ type setup struct {
 	// last is the caller's latest setup frame (the NEW, then an app's
 	// AUTHREP), without its data: replies answer it.
 	last *FullFrame
+	// opus: the caller offers Opus, and so do we.
+	opus bool
 
 	// App calls only.
 	token     string      // the calling name AllStarLink confirms; never logged
@@ -593,7 +597,8 @@ func (s *Server) handleNew(f *FullFrame, from netip.AddrPort, now time.Time) {
 		s.refuse(st, fmt.Sprintf("called number %q is not this node", cleanName(called)), false, true)
 		return
 	}
-	if !offersULaw(ies) {
+	st.opus = s.cfg.Call.Opus && offers(ies, FormatOpus)
+	if !st.opus && !offersULaw(ies) {
 		s.refuse(st, "caller does not offer ulaw", false, true)
 		return
 	}
@@ -641,7 +646,8 @@ func (s *Server) newApp(f *FullFrame, ies IEs, st *setup) {
 		s.refuse(st, fmt.Sprintf("app call for node %q, not this node", cleanName(num)), false, true)
 		return
 	}
-	if !offersULaw(ies) {
+	st.opus = s.cfg.Call.Opus && offers(ies, FormatOpus)
+	if !st.opus && !offersULaw(ies) {
 		s.refuse(st, "caller does not offer ulaw", false, true)
 		return
 	}
@@ -1092,7 +1098,8 @@ func (s *Server) accept(st *setup) *Call {
 		remoteName: name,
 		inbound:    make(chan inbound, 256),
 		cmds:       make(chan command, 16),
-		recv:       make(chan Frame, recvQueue),
+		recv:       make(chan audio.Sound, recvQueue),
+		acceptOpus: st.opus,
 		events:     make(chan Event, eventQueue),
 		answered:   make(chan struct{}),
 		done:       make(chan struct{}),
@@ -1305,7 +1312,7 @@ func (c *Call) deliver(in inbound) {
 	}
 }
 
-// answerIncoming starts an accepted incoming call: ACCEPT with ulaw, then
+// answerIncoming starts an accepted incoming call: ACCEPT with the codec, then
 // ANSWER and the !NEWKEY1! keying handshake, as app_rpt's answering side
 // does.
 func (s *session) answerIncoming() {
@@ -1317,8 +1324,13 @@ func (s *session) answerIncoming() {
 	s.iseq = f.OSeq + 1
 	s.lastRx = now
 	var ies IEs
-	ies.AddU32(IEFormat, FormatULaw)
-	ies.AddFormat2(IEFormat2, uint64(FormatULaw))
+	if c.acceptOpus && s.useOpus() {
+		ies.AddU32(IEFormat, 0) // it has no 32-bit value, as Asterisk says it
+		ies.AddFormat2(IEFormat2, FormatOpus)
+	} else {
+		ies.AddU32(IEFormat, FormatULaw)
+		ies.AddFormat2(IEFormat2, uint64(FormatULaw))
+	}
 	s.sendIAX(CmdAccept, ies)
 	s.sendControl(CtlAnswer)
 	s.state = stateUp
@@ -1330,29 +1342,25 @@ func (s *session) answerIncoming() {
 }
 
 // offersULaw reports whether a NEW offers ulaw. A NEW with no capability
-// or format element at all is taken as ulaw, the only codec app_rpt links
-// use.
+// or format element at all is taken as ulaw, what every app_rpt link has.
 func offersULaw(ies IEs) bool {
-	seen := false
-	if b, ok := ies.Get(IECapability2); ok && len(b) == 9 {
-		seen = true
-		if binary.BigEndian.Uint64(b[1:])&uint64(FormatULaw) != 0 {
-			return true
-		}
+	c2, _ := ies.Get(IECapability2)
+	_, c := ies.U32(IECapability)
+	_, f := ies.Format()
+	return offers(ies, uint64(FormatULaw)) || len(c2) != 9 && !c && !f
+}
+
+// offers reports whether a NEW offers format, as a capability or as the
+// format it asks for.
+func offers(ies IEs, format uint64) bool {
+	if b, ok := ies.Get(IECapability2); ok && len(b) == 9 && binary.BigEndian.Uint64(b[1:])&format != 0 {
+		return true
 	}
-	if v, ok := ies.U32(IECapability); ok {
-		seen = true
-		if v&FormatULaw != 0 {
-			return true
-		}
+	if v, ok := ies.U32(IECapability); ok && uint64(v)&format != 0 {
+		return true
 	}
-	if v, ok := ies.Format(); ok {
-		seen = true
-		if v&uint64(FormatULaw) != 0 {
-			return true
-		}
-	}
-	return !seen
+	v, ok := ies.Format()
+	return ok && v&format != 0
 }
 
 // validNode reports whether s is a node number (4 to 7 digits).

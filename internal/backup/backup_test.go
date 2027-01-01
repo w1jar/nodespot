@@ -302,7 +302,7 @@ func TestVersionNewer(t *testing.T) {
 	for _, c := range []struct {
 		a, b string
 		want bool
-	}{{"2.1.0", "2.0.9", true}, {"2.0.0", "2.0.0", false}, {"1.9.9", "2.0.0", false}, {"2.0.0~beta1", "2.0.0", false}, {"", "1.0", false}, {"dev", "1.0", false}, {"1.0", "dev", false}} {
+	}{{"2.1.0", "2.0.9", true}, {"2.0.0", "2.0.0", false}, {"1.10.0", "1.9.2", true}, {"1.10.0~dev.2.gabc1234", "1.9.3~dev.23.gaf31427", true}, {"1.9.9", "2.0.0", false}, {"2.0.0~beta1", "2.0.0", false}, {"", "1.0", false}, {"dev", "1.0", false}, {"1.0", "dev", false}} {
 		if got := VersionNewer(c.a, c.b); got != c.want {
 			t.Errorf("VersionNewer(%q,%q)=%v", c.a, c.b, got)
 		}

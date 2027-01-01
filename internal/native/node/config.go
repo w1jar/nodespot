@@ -341,6 +341,11 @@ type Advanced struct {
 	// SA818, whose own high-pass does the job. Not used with a K4H818, where it
 	// is always on.
 	PLFilter *bool `json:"plFilter,omitempty"`
+	// WideAudio says there is no radio behind the USB sound device (uri
+	// preset), so it runs at 48 kHz, both ways, on an AllStar link with Opus
+	// (docs/OPUS.md). The node then never keys the device's PTT line and leaves
+	// out FlatAudio and PLFilter. A radio always gets the 8 kHz audio.
+	WideAudio bool `json:"wideAudio,omitempty"`
 	// RxOnDelayMS is how long the carrier must stay present before a
 	// received transmission counts (debounce); TxOffDelayMS is added to the
 	// hang time.

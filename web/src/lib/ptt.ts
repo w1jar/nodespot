@@ -1,11 +1,13 @@
 // Pure helpers for push-to-talk from the browser (docs/API.md "Push-to-talk"). The browser sends over the Listen
 // WebSocket: binary 0x02 TX [slot][160 samples of int16 LE, 8 kHz, 20 ms] (also the heartbeat), 0x03 KEY [slot][flags] and
-// 0x04 UNKEY [slot]. The node answers with TEXT JSON state messages (parseState).
-import { FRAME, RATE } from './listen.ts';
+// 0x04 UNKEY [slot]. The node answers with TEXT JSON state messages (parseState). When the state says rate 48000 the audio goes as
+// 0x08 TX [slot][960 samples at 48 kHz].
+import { FRAME, RATE, wideCutoff, WIDE_FRAME, WIDE_RATE } from './listen.ts';
 
 export const TYPE_TX = 2;
 export const TYPE_KEY = 3;
 export const TYPE_UNKEY = 4;
+export const TYPE_TX_WIDE = 8;
 
 /** KEY flag: the level is set by hand, so the node's AGC leaves this transmission alone. */
 export const KEY_NO_LEVEL = 1;
@@ -17,7 +19,7 @@ export const unkeyMsg = (slot: number): Uint8Array => new Uint8Array([TYPE_UNKEY
 /** Cut-off of the low-pass in front of the decimation, Hz (telephone band, with room below 4 kHz). */
 export const CUTOFF = 3400;
 
-/** Mic samples at any rate to 8 kHz: a Blackman-windowed sinc low-pass at 3.4 kHz evaluated at the output instants (a fractional decimation). The kernel is normalised at each instant, so the gain is 1 at DC whatever the phase. It is streaming: any split of the input gives the same output. */
+/** Mic samples at any rate to 8 kHz: a Blackman-windowed sinc low-pass at 3.4 kHz evaluated at the output instants (a fractional decimation). With outRate 48000 it keeps up to 20 kHz. The kernel is normalised at each instant, so the gain is 1 at DC whatever the phase. It is streaming: any split of the input gives the same output. */
 export class Downsampler {
   private buf: number[] = [];
   private base = 0; // absolute index of buf[0]
@@ -25,13 +27,15 @@ export class Downsampler {
   private half: number;
   private fc: number;
   private step: number;
-  constructor(inRate: number) {
-    this.step = inRate / RATE;
-    this.fc = CUTOFF / inRate;
-    // Blackman transition width ~ 5.5 / taps; we want ~1.2 kHz (3.4 to 4.6 kHz).
-    this.half = Math.max(8, Math.ceil((5.5 * inRate) / 1200 / 2));
+  constructor(inRate: number, outRate = RATE) {
+    this.step = inRate / outRate;
+    const wide = outRate === WIDE_RATE;
+    this.fc = (wide ? wideCutoff(inRate) : CUTOFF) / inRate;
+    // Blackman transition width ~ 5.5 / taps; we want ~1.2 kHz (3.4 to 4.6 kHz), and 4 kHz at 48 kHz.
+    this.half = Math.max(8, Math.ceil((5.5 * inRate) / (wide ? 4000 : 1200) / 2));
   }
   process(x: Float32Array): Float32Array {
+    if (this.step === 1) return x.slice();
     for (let i = 0; i < x.length; i++) this.buf.push(x[i]);
     const out: number[] = [];
     const L = this.half, end = this.base + this.buf.length;
@@ -54,19 +58,20 @@ export class Downsampler {
   }
 }
 
-/** Collects 8 kHz samples (-1..1) into TX messages of 160 samples: [0x02, slot, int16 LE x 160]. */
+/** Collects samples (-1..1) into TX messages of 20 ms: [0x02, slot, int16 LE x 160] at 8 kHz, [0x08, slot, int16 LE x 960] at 48 kHz. */
 export class Framer {
   private pend: number[] = [];
   slot: number;
-  constructor(slot: number) { this.slot = slot; }
+  readonly rate: number;
+  constructor(slot: number, rate = RATE) { this.slot = slot; this.rate = rate; }
   push(pcm: Float32Array): Uint8Array[] {
     for (let i = 0; i < pcm.length; i++) this.pend.push(pcm[i]);
-    const out: Uint8Array[] = [];
-    while (this.pend.length >= FRAME) {
-      const m = new Uint8Array(2 + FRAME * 2), v = new DataView(m.buffer);
-      m[0] = TYPE_TX; m[1] = this.slot;
-      for (let i = 0; i < FRAME; i++) v.setInt16(2 + 2 * i, Math.round(Math.max(-1, Math.min(1, this.pend[i])) * 32767), true);
-      this.pend.splice(0, FRAME);
+    const out: Uint8Array[] = [], wide = this.rate === WIDE_RATE, n = wide ? WIDE_FRAME : FRAME;
+    while (this.pend.length >= n) {
+      const m = new Uint8Array(2 + n * 2), v = new DataView(m.buffer);
+      m[0] = wide ? TYPE_TX_WIDE : TYPE_TX; m[1] = this.slot;
+      for (let i = 0; i < n; i++) v.setInt16(2 + 2 * i, Math.round(Math.max(-1, Math.min(1, this.pend[i])) * 32767), true);
+      this.pend.splice(0, n);
       out.push(m);
     }
     return out;
@@ -75,7 +80,7 @@ export class Framer {
 }
 
 export type Why = 'disabled' | 'rf' | 'net' | 'vocoder' | 'pinned' | 'mode' | 'readonly' | 'target' | 'tone' | 'other';
-export interface PttMsg { ptt: 'idle' | 'tx' | 'busy' | 'denied' | 'timeout' | 'ended'; slot: number; talker?: string; why?: Why; left?: number }
+export interface PttMsg { ptt: 'idle' | 'tx' | 'busy' | 'denied' | 'timeout' | 'ended'; slot: number; talker?: string; why?: Why; left?: number; /** The sample rate the node takes (tx): 48000 on an AllStar link with Opus, else absent. */ rate?: number }
 
 const STATES = ['idle', 'tx', 'busy', 'denied', 'timeout', 'ended'];
 /** A text message of the Listen socket as a state, or null when it is not one (old servers send none). */
@@ -91,6 +96,7 @@ export function parseState(text: unknown): PttMsg | null {
     ...(typeof m.talker === 'string' ? { talker: m.talker } : {}),
     ...(typeof m.why === 'string' ? { why: m.why as Why } : {}),
     ...(typeof m.left === 'number' ? { left: m.left } : {}),
+    ...(typeof m.rate === 'number' ? { rate: m.rate } : {}),
   };
 }
 
