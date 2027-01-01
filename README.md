@@ -257,6 +257,10 @@ sudo apt purge nodespot      # also deletes them
 
 `apt purge` also deletes the config history left by earlier versions (`/var/lib/nodespot-config-history`), the AMBE server's settings and **nodespot**'s digital modes state (`/var/lib/nodespot-dvstate`, `/var/lib/nodespot-dvstate-history`). Your Asterisk config stays.
 
+## Questions and ideas
+
+Ask in the [nodespot forum](https://github.com/w1jar/nodespot/discussions) (GitHub Discussions): **Q&A** for help with installing, settings, radios, hats and networks, **Ideas** for features you would like to see. Posting needs a free GitHub account; reading does not.
+
 ## Reporting bugs
 
 Please [open a bug report](https://github.com/w1jar/nodespot/issues/new?template=bug_report.yml). The quickest way is **Report a bug** in **nodespot** (Settings, System, Account and about, or the station sheet on the Dashboard): it opens the form with your version, hardware, radio and OS already filled in.
@@ -266,7 +270,7 @@ Add logs if you can, either of:
 - the diagnostics file: **Settings, System, Diagnostics**. It lists versions, system and node state, configuration and the recent server log. IP addresses, passwords and secrets, email addresses and other stations' callsigns are removed automatically, but please read it before you attach it;
 - `journalctl -u nodespot -n 100 --no-pager`
 
-Never paste passwords or other private data into an issue. Feature ideas are welcome too: [request a feature](https://github.com/w1jar/nodespot/issues/new?template=feature_request.yml).
+Never paste passwords or other private data into an issue. To ask for a specific feature, [request a feature](https://github.com/w1jar/nodespot/issues/new?template=feature_request.yml).
 
 ![Settings, System, Account and about](docs/images/settings-about.png)
 
