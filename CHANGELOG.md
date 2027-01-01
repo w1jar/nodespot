@@ -14,6 +14,9 @@ Release notes are taken from the section of the tag being released
 - "USB interface (URI-style)" is now "USB radio interface (URI-style)", and "None (radioless)" is now "None"
 - If you change TX audio, set it back to Standard before going back to 1.9.11 or older: those versions cannot load a configuration with it
 
+### Fixed
+- The Now calling bar lines up with the left edge of the page again
+
 ## [1.9.11] - 2027-01-01
 
 ### Fixed
