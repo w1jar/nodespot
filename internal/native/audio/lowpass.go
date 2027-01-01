@@ -87,30 +87,13 @@ func (l *LowPass) run(w *Wide) (out [WideSamples]float64) {
 	var mid [2*lowPassHalf + lowSamples]float64
 	copy(mid[:], l.mid[:])
 	for i := range lowSamples {
-		x := in[i*lowPassDown : i*lowPassDown+rateTaps]
-		v := rateCoef[rateHalf] * x[rateHalf]
-		for j := 0; j < rateHalf; j++ {
-			v += rateCoef[j] * (x[j] + x[rateTaps-1-j])
-		}
-		mid[len(l.mid)+i] = v
+		mid[len(l.mid)+i] = mirrored(rateCoef[:rateHalf+1], in[i*lowPassDown:i*lowPassDown+rateTaps])
 	}
 	copy(l.mid[:], mid[lowSamples:])
 	var back [ratePhase - 1 + lowSamples]float64
 	copy(back[:], l.back[:])
 	for i := range lowSamples {
-		x := mid[i : i+2*lowPassHalf+1]
-		// Four sums at once: the multiplications need not wait for each other.
-		var a, b, c, d float64
-		for j := 0; j < lowPassHalf; j += 4 {
-			h := l.h[j : j+4 : j+4]
-			lo := x[j : j+4 : j+4]
-			hi := x[2*lowPassHalf-j-3 : 2*lowPassHalf-j+1]
-			a += h[0] * (lo[0] + hi[3])
-			b += h[1] * (lo[1] + hi[2])
-			c += h[2] * (lo[2] + hi[1])
-			d += h[3] * (lo[3] + hi[0])
-		}
-		back[len(l.back)+i] = lowPassDown * (a + b + c + d + l.h[lowPassHalf]*x[lowPassHalf])
+		back[len(l.back)+i] = lowPassDown * mirrored(l.h[:], mid[i:i+2*lowPassHalf+1])
 	}
 	copy(l.back[:], back[lowSamples:])
 	// Two of every three samples the way back would be zero; they are left out.

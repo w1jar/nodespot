@@ -54,6 +54,41 @@ func bessel0(x float64) float64 {
 	return sum
 }
 
+// The same filter in the shapes the converters use: its first half and middle
+// tap, which the rest mirrors, and the taps of each output sample of Up, the
+// one for the oldest input first.
+var (
+	resHalf   = resCoef[:resTaps/2+1]
+	resPhases = func() (h [resFactor][resPhaseLen]float64) {
+		for p := range h {
+			for j := range h[p] {
+				h[p][resPhaseLen-1-j] = resCoef[resFactor*j+p]
+			}
+		}
+		return h
+	}()
+)
+
+// mirrored is one output sample of a filter of 2n+1 taps with the same taps
+// both ways: h is the first n+1 of them, n a multiple of 4, and x the 2n+1
+// samples they are for.
+func mirrored(h, x []float64) float64 {
+	n := len(h) - 1
+	x = x[:2*n+1]
+	// Four sums at once: the multiplications need not wait for each other.
+	var a, b, c, d float64
+	for j := 0; j+4 <= n; j += 4 {
+		k := h[j : j+4 : j+4]
+		lo := x[j : j+4 : j+4]
+		hi := x[2*n-j-3 : 2*n-j+1 : 2*n-j+1]
+		a += k[0] * (lo[0] + hi[3])
+		b += k[1] * (lo[1] + hi[2])
+		c += k[2] * (lo[2] + hi[1])
+		d += k[3] * (lo[3] + hi[0])
+	}
+	return a + b + c + d + h[n]*x[n]
+}
+
 func clip16(v float64) int16 {
 	v = math.Round(v)
 	if v > math.MaxInt16 {
@@ -87,11 +122,7 @@ func (d *Down) Process(in []int16, out []int16) []int16 {
 	for ; j < len(in); j += resFactor {
 		// Output sample for input index j: sum h[k] * x[j-k].
 		base := t - 1 + j
-		var acc float64
-		for k := 0; k < t; k++ {
-			acc += resCoef[k] * buf[base-k]
-		}
-		out = append(out, clip16(acc))
+		out = append(out, clip16(mirrored(resHalf, buf[base-resTaps+1:base+1])))
 	}
 	d.next = j - len(in)
 	copy(d.hist, buf[len(buf)-len(d.hist):])
@@ -119,13 +150,17 @@ func (u *Up) Process(in []int16, out []int16) []int16 {
 		buf = append(buf, float64(s))
 	}
 	for i := range in {
-		base := hl + i
-		for p := 0; p < resFactor; p++ {
-			var acc float64
-			for j := 0; j < resPhaseLen; j++ {
-				acc += resCoef[resFactor*j+p] * buf[base-j]
+		x := (*[resPhaseLen]float64)(buf[hl+i-resPhaseLen+1:])
+		for p := range resPhases {
+			h := &resPhases[p]
+			a, b, c, d := h[resPhaseLen-1]*x[resPhaseLen-1], 0.0, 0.0, 0.0
+			for j := 0; j+4 <= resPhaseLen; j += 4 {
+				a += h[j] * x[j]
+				b += h[j+1] * x[j+1]
+				c += h[j+2] * x[j+2]
+				d += h[j+3] * x[j+3]
 			}
-			out = append(out, clip16(acc*resFactor))
+			out = append(out, clip16((a+b+c+d)*resFactor))
 		}
 	}
 	copy(u.hist[:], buf[len(buf)-hl:])

@@ -2,6 +2,7 @@ package audio
 
 import (
 	"math"
+	"math/rand/v2"
 	"slices"
 	"testing"
 )
@@ -271,5 +272,55 @@ func TestUpSilence(t *testing.T) {
 	}
 	if len(got) != 5*WideSamples || got[2*WideSamples] == 0 {
 		t.Errorf("%d samples, the first after the sound is %d", len(got), got[2*WideSamples])
+	}
+}
+
+// The converters work the filter out in another order than its formula, which
+// must not change a sample.
+func TestConvertersFollowTheFormula(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2))
+	in := make([]int16, 20*WideSamples)
+	for i := range in {
+		in[i] = int16(rng.IntN(65536) - 32768)
+	}
+	at := func(i int) float64 {
+		if i < 0 {
+			return 0
+		}
+		return float64(in[i])
+	}
+	for i, got := range NewDown().Process(in, nil) {
+		var v float64
+		for k, c := range resCoef {
+			v += c * at(resFactor*i-k)
+		}
+		if want := clip16(v); got != want {
+			t.Fatalf("down: sample %d is %d, want %d", i, got, want)
+		}
+	}
+	for i, got := range NewUp().Process(in[:20*FrameSamples], nil) {
+		var v float64
+		for j := range resPhaseLen {
+			v += resCoef[resFactor*j+i%resFactor] * at(i/resFactor-j)
+		}
+		if want := clip16(v * resFactor); got != want {
+			t.Fatalf("up: sample %d is %d, want %d", i, got, want)
+		}
+	}
+}
+
+func BenchmarkDown(b *testing.B) {
+	d := NewDown()
+	w := Wide{1, 2, 3}
+	for b.Loop() {
+		d.Frame(&w)
+	}
+}
+
+func BenchmarkUp(b *testing.B) {
+	u := NewUp()
+	f := Frame{1, 2, 3}
+	for b.Loop() {
+		u.Frame(&f)
 	}
 }
