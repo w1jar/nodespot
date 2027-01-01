@@ -6,7 +6,7 @@ Release notes are taken from the section of the tag being released
 ## [1.9.11] - 2027-01-01
 
 ### Fixed
-- AllStar: with incoming connections on, the parrot 55553 no longer says your node is unreachable while you are linked to it
+- AllStar: with incoming connections on, the node answers reachability tests: a ping, and a call back from the node you are linked to (such as the parrot 55553)
 
 ## [1.9.10] - 2027-01-01
 

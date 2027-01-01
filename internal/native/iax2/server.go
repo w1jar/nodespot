@@ -260,6 +260,7 @@ type ServerStats struct {
 	RateLimited uint64 // NEW frames over a rate limit (unanswered)
 	TokensSent  uint64 // CALLTOKEN challenges sent
 	BadTokens   uint64 // NEW frames without a call token element or with a forged one (unanswered)
+	Pokes       uint64 // POKEs answered
 	AuthReqs    uint64 // app password challenges sent
 	Refused     uint64 // plain REJECTs (rules, caller check)
 	Busy        uint64 // busy REJECTs
@@ -292,6 +293,7 @@ type Server struct {
 	global    bucket
 	stats     ServerStats
 	verifying int
+	noted     map[string]time.Time // when note last logged each message
 }
 
 // writer is the part of the socket that sends (a discard writer in the
@@ -467,6 +469,7 @@ func (s *Server) handle(b []byte, from netip.AddrPort) {
 	full, mini, err := Decode(b)
 	if err != nil {
 		s.count(func(st *ServerStats) { st.Malformed++ })
+		s.note("ignored a datagram that is not IAX2", "from", from, "bytes", len(b))
 		return
 	}
 	now := s.cfg.Clock.Now()
@@ -511,14 +514,56 @@ func (s *Server) handle(b []byte, from netip.AddrPort) {
 		s.mu.Unlock()
 		s.handleNew(full, from, now)
 		return
+	case full.Type == TypeIAX && full.Subclass == CmdPoke:
+		s.mu.Unlock()
+		s.handlePoke(full, from, now)
+		return
 	}
 	if c == nil {
 		s.stats.Unknown++
 		s.mu.Unlock()
+		if full != nil && full.DstCall == 0 {
+			s.note("ignored a frame for no call", "from", from, "type", full.Type, "subclass", full.Subclass)
+		}
 		return
 	}
 	s.mu.Unlock()
 	c.deliver(inbound{full: full, mini: mini, at: now})
+}
+
+// noteEvery is how often note logs the same message.
+const noteEvery = 5 * time.Second
+
+// note logs what reached the port and became no call, so that the log shows
+// whether a far node's test got here. Anyone can send such datagrams, so
+// each message is logged at most once every noteEvery.
+func (s *Server) note(msg string, args ...any) {
+	now := s.cfg.Clock.Now()
+	s.mu.Lock()
+	last, seen := s.noted[msg]
+	if seen && now.Sub(last) < noteEvery {
+		s.mu.Unlock()
+		return
+	}
+	if s.noted == nil {
+		s.noted = map[string]time.Time{}
+	}
+	s.noted[msg] = now
+	s.mu.Unlock()
+	s.log.Info("iax2: "+msg, args...)
+}
+
+// handlePoke answers a POKE ("are you there?") with a PONG, as Asterisk
+// does: no call, no state, and a reply no larger than the POKE. It counts
+// against the rate limits of NEW.
+func (s *Server) handlePoke(f *FullFrame, from netip.AddrPort, now time.Time) {
+	if !s.allow(from.Addr(), now) {
+		s.count(func(st *ServerStats) { st.RateLimited++ })
+		return
+	}
+	s.count(func(st *ServerStats) { st.Pokes++ })
+	s.apathetic(f, from, CmdPong, nil)
+	s.note("answered a POKE", "from", from)
 }
 
 // setup is an incoming call past the call token, until it is answered or
@@ -553,7 +598,7 @@ func (s *Server) handleNew(f *FullFrame, from netip.AddrPort, now time.Time) {
 	}
 	if !s.allow(from.Addr(), now) {
 		s.count(func(st *ServerStats) { st.RateLimited++ })
-		s.debug("rate limited", "from", from)
+		s.note("ignored a call over the rate limit", "from", from)
 		return
 	}
 	ies, err := ParseIEs(f.Data)
@@ -566,7 +611,7 @@ func (s *Server) handleNew(f *FullFrame, from netip.AddrPort, now time.Time) {
 		// A caller without call token support. Stock ASL3 always sends
 		// the element; answering would serve spoofed sources.
 		s.count(func(st *ServerStats) { st.BadTokens++ })
-		s.debug("NEW without a call token element", "from", from)
+		s.note("ignored a call without call token support", "from", from)
 		return
 	}
 	if len(tok) == 0 {
