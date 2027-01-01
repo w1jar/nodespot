@@ -115,7 +115,7 @@ HTTP keeps running alongside HTTPS and is never redirected, so a broken certific
 | HTTP | the existing port (default 8080) |
 | HTTPS | 8443; 443 when the web port is 80. `https_listen` in `nodespot.conf` overrides it. The switch is on by default; a listener that cannot start (port in use) is reported on the Secure page and does not affect HTTP. |
 
-Session cookies stay `HttpOnly`; `Secure` is set only on requests that arrived over TLS, and cookies are per origin, so an HTTP session and an HTTPS session are separate logins.
+Session cookies stay `HttpOnly`; `Secure` is set only on requests that arrived over TLS, and the cookie has its own name over plain HTTP (`nodespot_session_http`), so an HTTP session and an HTTPS session are separate logins. Browsers share cookies between the two on one host and do not let an HTTP page replace a `Secure` cookie, so with one name a login over HTTPS broke every later login over HTTP.
 
 ### 4.3 What users see
 
