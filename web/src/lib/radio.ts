@@ -173,13 +173,13 @@ export function pickInterface(st: Pick<Station, 'radio' | 'advanced'>, value: st
 
 /** The FM bandwidth choices of a radio module: the channel width and, in a 25 kHz channel, the highest sound of an Opus call. A K4H818 has 25 kHz channels only. */
 export const FM_BANDWIDTHS: { value: string; label: string }[] = [
-  { value: 'narrow', label: 'Narrow (12.5 kHz)' },
-  { value: 'standard', label: 'Standard (25 kHz)' },
-  { value: '5000', label: 'Wide audio, 5 kHz' },
-  { value: '5500', label: 'Wide audio, 5.5 kHz' },
-  { value: '6000', label: 'Wide audio, 6 kHz' },
+  { value: 'narrow', label: 'Narrow channel (12.5 kHz)' },
+  { value: 'standard', label: 'Standard audio (3.4 kHz)' },
+  { value: '5000', label: 'Wide audio (5 kHz)' },
+  { value: '5500', label: 'Wide audio (5.5 kHz)' },
+  { value: '6000', label: 'Wide audio (6 kHz)' },
 ];
-export const FM_BANDWIDTH_HELP = 'Wide audio sends AllStar calls with Opus to your radio with more treble, on a 25 kHz channel. It takes more spectrum: check your local channel spacing first.';
+export const FM_BANDWIDTH_HELP = 'Standard and wide audio use a 25 kHz channel. Wide audio sends AllStar calls with Opus to your radio with more treble. It takes more spectrum: check your local channel spacing first.';
 
 /** The choice the settings stand for, as the node reads them: narrow wins, but not on a K4H818. */
 export function fmBandwidth(r: RadioSettings, k4h818 = false): string {
