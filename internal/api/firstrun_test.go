@@ -137,7 +137,7 @@ func TestLinuxUserSession(t *testing.T) {
 		t.Fatalf("%d %s", st, raw)
 	}
 	for _, c := range (&http.Response{Header: hdr}).Cookies() {
-		if c.Name == auth.CookieName {
+		if c.Name == auth.CookieNameHTTP {
 			e.ck["op"] = c.Value
 		}
 	}

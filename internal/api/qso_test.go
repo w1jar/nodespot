@@ -469,7 +469,7 @@ func (e *env) importADIF(role string, adif string) (int, map[string]any) {
 	req.Header.Set("X-nodespot", "1")
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	if c := e.ck[role]; c != "" {
-		req.Header.Set("Cookie", auth.CookieName+"="+c)
+		req.Header.Set("Cookie", auth.CookieNameHTTP+"="+c)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
