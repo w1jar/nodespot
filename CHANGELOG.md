@@ -135,6 +135,12 @@ Release notes are taken from the section of the tag being released
 - AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
 - Listen in the browser: fewer clicks, and the end of a call is no longer cut off
 
+## [1.8.17] - 2026-12-31
+
+### Fixed
+
+- Listen over plain http: clicks while the page is busy
+
 ## [1.8.16] - 2026-12-30
 
 ### Fixed
