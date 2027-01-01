@@ -89,13 +89,13 @@ type Mode struct {
 	inbound  bool        // accept incoming links
 	apps     bool        // and phone apps and the Web Transceiver
 	policy   iax2.Policy // who may link in
-	opus     bool        // offer and accept Opus
 	opt      Options
 
 	// opMu orders Start, Stop, Connect, Disconnect and accepting an
 	// incoming link.
 	opMu    sync.Mutex
 	mu      sync.Mutex
+	opus    bool // offer and accept Opus; written with opMu too (SetLive)
 	started bool
 	runKick chan struct{} // Start and Stop: RunBackground checks started
 	srv     *iax2.Server  // the incoming link listener, while started
@@ -106,6 +106,7 @@ type Mode struct {
 	cancel  context.CancelFunc // the current link attempt
 	wg      sync.WaitGroup
 	link    Link
+	asked   bool // the link's call was made with Opus offered
 	keyed   bool
 	keyc    chan bool // the wanted key state for the current link's keyer
 }
@@ -114,6 +115,7 @@ var _ mode.Mode = (*Mode)(nil)
 var _ mode.Background = (*Mode)(nil)
 var _ mode.Muter = (*Mode)(nil)
 var _ mode.WideMode = (*Mode)(nil)
+var _ mode.LiveSetter = (*Mode)(nil)
 
 // New builds the mode from its settings.
 func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
@@ -576,6 +578,13 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		return errors.New("ASL: mode is not started")
 	}
 	m.mu.Unlock()
+	m.dial(t)
+	return nil
+}
+
+// dial drops the current link and keeps one to t from here on. Called with
+// opMu.
+func (m *Mode) dial(t mode.Target) {
 	m.drop()
 	lctx, cancel := context.WithCancel(context.Background())
 	m.mu.Lock()
@@ -594,6 +603,44 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.mu.Unlock()
 	m.wg.Add(1)
 	go m.run(lctx, tt)
+}
+
+// LiveKeys implements mode.LiveSetter.
+func (m *Mode) LiveKeys() []string { return []string{KeyOpus} }
+
+// SetLive implements mode.LiveSetter: Opus on or off. The codec of a call is
+// settled when it starts, so a link we made is called again when that can
+// change its codec. An incoming link is the far node's call, not ours to drop:
+// the setting counts from the next one.
+func (m *Mode) SetLive(s mode.Settings) error {
+	on, err := s.Bool(KeyOpus, true)
+	if err != nil {
+		return err
+	}
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
+	m.mu.Lock()
+	if m.opus == on {
+		m.mu.Unlock()
+		return nil
+	}
+	m.opus = on
+	srv, l, asked, running := m.srv, m.link, m.asked, m.running
+	m.mu.Unlock()
+	if srv != nil {
+		srv.SetOpus(on)
+	}
+	t := m.Status().Target
+	switch {
+	case !running || t == nil || t.Incoming:
+		return nil
+	case l != nil && l.Wide() == on:
+		return nil // it has the wanted codec
+	case l != nil && on && asked:
+		return nil // offered before, and the far node does not have it
+	}
+	m.env.Logger().Info("allstar: calling again for the codec", "to", t.ID, "opus", on)
+	m.dial(*t)
 	return nil
 }
 
@@ -903,8 +950,12 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	if err != nil {
 		return err
 	}
+	m.mu.Lock()
+	opus := m.opus
+	m.asked = opus
+	m.mu.Unlock()
 	cfg := iax2.Config{LocalNode: m.node, RemoteNode: t.ID, Addr: addr,
-		Secret: m.password, Callsign: m.callsign, Logger: m.env.Logger(), Opus: m.opus}
+		Secret: m.password, Callsign: m.callsign, Logger: m.env.Logger(), Opus: opus}
 	// The listener owns the local port while incoming links are on, so
 	// outgoing calls then leave from a free port (app_rpt checks only the
 	// IP).

@@ -12,6 +12,7 @@
   import { toastError } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
+  import HDDialog from './HDDialog.svelte';
   import { hasModule, notOnHatText, pinnedFavorites, modeTitle, stateText } from '../lib/modes';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import { tgName } from '../lib/hostlists';
@@ -117,6 +118,8 @@
   /** Split: the tile's slot only; a duplex hat's tiles share one mode, so Stop ends it on both timeslots. */
   const stopText = (c: Model, title: string, where: string): string => (c.slot && !split ? `Stop ${title} (both timeslots)` : `Stop ${title}${where}`);
 
+  let hdOpen = $state(false); // the HD badge's switches
+
   // ---- The tuner: the tile label and "Connect" open it on the tile's mode and slot.
   let tunerOpen = $state(false), tunerMode = $state(''), tunerSlot = $state<0 | 1 | 2>(0);
   function openTuner(mode: string, slot: 0 | 1 | 2) { tunerMode = mode; tunerSlot = slot; tunerOpen = true; }
@@ -193,7 +196,8 @@
       <!-- The buttons touch, and the icons end where the timer does. -->
       <span class="-mr-2 ml-auto flex shrink-0 items-center">
         {#if c.mode && chipOn(node?.vocoder, c.slot)}<span class="grid size-8 shrink-0 place-items-center text-ok" role="img" aria-label="AMBE chip in use" title="An AMBE chip codes this call" data-testid="slot-chip"><UsbStick size={16} /></span>{/if}
-        {#if c.hd}<span class="mx-1 rounded border border-current px-1 text-xs font-semibold leading-4 text-ok" title="Audio codec of this link: Opus, 48 kHz" data-testid="slot-hd">HD</span>{/if}
+        <!-- The touch area reaches past the small badge, up to the gear's edge. -->
+        {#if c.hd}{@const hdSays = c.hd === 'on' ? 'HD audio: this link is in HD' : 'HD audio: HD connections are off'}<button type="button" class="relative mx-1 rounded border border-current px-1 text-xs font-semibold leading-4 after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] {c.hd === 'on' ? 'text-ok' : 'text-muted'}" title={hdSays} aria-label={hdSays} aria-haspopup="dialog" data-testid="slot-hd" data-hd={c.hd} onclick={() => (hdOpen = true)}>HD</button>{/if}
         {#if c.mode}<button type="button" class="grid size-8 shrink-0 place-items-center rounded text-muted {tone === 'tx' ? 'hover:bg-danger/10 hover:text-danger' : tone === 'rx' ? 'hover:bg-accent/10 hover:text-accent' : 'hover:bg-fg/10 hover:text-fg'}" data-testid="slot-settings" aria-label="{title} settings" title="{title} settings" onclick={() => openModeSettings(c.mode)}><SettingsIcon size={16} aria-hidden="true" /></button>{/if}
         {#if c.mode}<button type="button" class="grid size-8 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
       </span>
@@ -296,4 +300,5 @@
 <SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => (slotUi.pickFav ? doTap(slotUi.pickFav, n) : slotUi.pickMode ? chipOnSlot(slotUi.pickMode, n) : undefined)} />
 <Tuner bind:open={tunerOpen} mode={tunerMode} slot={tunerSlot} />
 <PastQsos bind:open={pastOpen} call={pastCall} />
+<HDDialog bind:open={hdOpen} />
 {/if}

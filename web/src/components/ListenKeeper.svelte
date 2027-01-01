@@ -3,11 +3,12 @@
   // changes (from here, another tab or a schedule), and ends it when you sign out. A page reload starts with Listen off (the audio never starts by itself).
   import { onDestroy, untrack } from 'svelte';
   import { escStopsListen, keyIgnored, listenKeyTarget, SETTLE_MS, START_GUARD_MS } from '../lib/ptt';
-  import { pttUp, settleTalk } from '../lib/ptt.svelte';
+  import { ptt, pttUp, settleTalk } from '../lib/ptt.svelte';
   import { app } from '../lib/store.svelte';
+  import { audio } from '../lib/audioprefs.svelte';
   import { settings } from '../lib/settings.svelte';
   import { trackBM } from '../lib/bmstate.svelte';
-  import { bindTile, flushAudio, listen, pickSlot, savedSlot, startListen, stopListen } from '../lib/listen.svelte';
+  import { bindTile, flushAudio, listen, pickSlot, reopen, savedSlot, startListen, stopListen } from '../lib/listen.svelte';
   import { router } from '../lib/router.svelte';
   import { tiles } from '../lib/tiles.svelte';
   import { bmWatched, destStep, followSlot, heardKey, listenable, listenTiles, type Dest } from '../lib/tiles';
@@ -33,6 +34,10 @@
       if (flushed && (flushed.slot !== slot || flushed.key !== k)) flushAudio();
       flushed = { slot, key: k };
     });
+  });
+  // "HD in Listen" changed: the socket is opened again. It carries push-to-talk too, so not while the key is held: then once it is released.
+  $effect(() => {
+    if (listen.wide !== null && listen.wide !== audio.hd && ptt.slot < 0) untrack(reopen);
   });
   // Another destination: talking stops, and waits until you have seen the new one on the talk button.
   let dest: Dest | null = null;

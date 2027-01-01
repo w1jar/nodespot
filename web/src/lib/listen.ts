@@ -13,9 +13,9 @@ export const TYPE_RX_WIDE = 7;
 
 export interface Loc { protocol: string; host: string }
 
-/** The WebSocket URL for a one-time ticket. It says that this page plays 48 kHz audio too. */
-export function listenURL(loc: Loc, ticket: string): string {
-  return `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}/api/audio/listen?ticket=${encodeURIComponent(ticket)}&rate=${WIDE_RATE}`;
+/** The WebSocket URL for a one-time ticket. With `hd` it asks for 48 kHz audio too; without, everything comes at 8 kHz. */
+export function listenURL(loc: Loc, ticket: string, hd: boolean): string {
+  return `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}/api/audio/listen?ticket=${encodeURIComponent(ticket)}${hd ? `&rate=${WIDE_RATE}` : ''}`;
 }
 
 export interface Frame { slot: number; pcm: Float32Array }

@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -264,6 +265,7 @@ type ServerStats struct {
 // told apart by source address and call numbers.
 type Server struct {
 	cfg  ServerConfig
+	opus atomic.Bool // accept Opus (cfg.Call.Opus, SetOpus)
 	conn *net.UDPConn
 	w    writer
 	addr netip.AddrPort
@@ -365,11 +367,15 @@ func newServer(cfg ServerConfig, w writer) *Server {
 		calls: map[uint16]*Call{}, byPeer: map[peerKey]*Call{}, pending: map[peerKey]*setup{}, auths: map[uint16]*setup{},
 		buckets: map[netip.Addr]*bucket{},
 	}
+	s.opus.Store(cfg.Call.Opus)
 	if _, err := rand.Read(s.key[:]); err != nil {
 		panic(err) // crypto/rand never fails on supported systems
 	}
 	return s
 }
+
+// SetOpus turns accepting Opus on or off for the calls that come from now on.
+func (s *Server) SetOpus(on bool) { s.opus.Store(on) }
 
 // Addr returns the bound address.
 func (s *Server) Addr() netip.AddrPort { return s.addr }
@@ -642,7 +648,7 @@ func (s *Server) handleNew(f *FullFrame, from netip.AddrPort, now time.Time) {
 		s.refuse(st, fmt.Sprintf("called number %q is not this node", cleanName(called)), false, true)
 		return
 	}
-	st.opus = s.cfg.Call.Opus && offers(ies, FormatOpus)
+	st.opus = s.opus.Load() && offers(ies, FormatOpus)
 	if !st.opus && !offersULaw(ies) {
 		s.refuse(st, "caller does not offer ulaw", false, true)
 		return
@@ -691,7 +697,7 @@ func (s *Server) newApp(f *FullFrame, ies IEs, st *setup) {
 		s.refuse(st, fmt.Sprintf("app call for node %q, not this node", cleanName(num)), false, true)
 		return
 	}
-	st.opus = s.cfg.Call.Opus && offers(ies, FormatOpus)
+	st.opus = s.opus.Load() && offers(ies, FormatOpus)
 	if !st.opus && !offersULaw(ies) {
 		s.refuse(st, "caller does not offer ulaw", false, true)
 		return
@@ -1119,6 +1125,7 @@ func (s *Server) accept(st *setup) *Call {
 	}
 	caller := st.caller
 	cfg := s.cfg.Call
+	cfg.Opus = st.opus
 	cfg.LocalNode = s.cfg.LocalNode
 	cfg.RemoteNode = caller.Node
 	name := caller.Name

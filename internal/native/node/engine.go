@@ -485,7 +485,8 @@ func sameEnv(a, b mode.Env) bool {
 
 // applyModes makes the built modes match c: a mode whose settings or
 // environment changed is rebuilt (and, if it was active, restarted on the
-// same target); a mode no longer configured is closed. Called with opMu.
+// same target), unless it takes the change while it runs (mode.LiveSetter); a
+// mode no longer configured is closed. Called with opMu.
 func (e *Engine) applyModes(c *Config) {
 	e.mu.Lock()
 	var stale []*instance
@@ -496,10 +497,24 @@ func (e *Engine) applyModes(c *Config) {
 	}
 	var restart []restartOn
 	var restartBG []string
+	type setLive struct {
+		name string
+		m    mode.LiveSetter
+		s    mode.Settings
+	}
+	var live []setLive
 	for name, in := range e.modes {
 		s, ok := c.Modes[name]
 		env := e.envFor(c, name)
-		if ok && reflect.DeepEqual(norm(s), norm(in.settings)) && sameEnv(env, in.env) {
+		lm, isLive := in.m.(mode.LiveSetter)
+		var liveKeys []string
+		if isLive {
+			liveKeys = lm.LiveKeys() // in.settings keeps the values the mode was built with
+		}
+		if ok && reflect.DeepEqual(norm(s.Without(liveKeys...)), norm(in.settings.Without(liveKeys...))) && sameEnv(env, in.env) {
+			if isLive {
+				live = append(live, setLive{name, lm, s})
+			}
 			if r, can := in.m.(mode.Retitler); can && env.Title != "" {
 				r.SetTitle(env.Title) // a renamed connection keeps running
 			}
@@ -533,6 +548,11 @@ func (e *Engine) applyModes(c *Config) {
 	}
 	sort.Strings(names)
 	e.mu.Unlock()
+	for _, l := range live {
+		if err := l.m.SetLive(l.s); err != nil { // it may call a link again: not with mu
+			e.logf(e.now(), "%s: %v", l.name, err)
+		}
+	}
 	if len(stale) > 0 {
 		e.syncRF(e.activeInstance())
 	}

@@ -3,12 +3,13 @@
   // Listen bar's panel. Side by side where there is room, else stacked.
   import { onDestroy, onMount } from 'svelte';
   import { deviceChoices, devicesHidden, gainsText, handVerdict, silent, VOLUME_MAX } from '../lib/audioprefs';
-  import { audio, canPickSpeaker, devices, leveling, loadDevices, loadLeveling, setManualGains, setMicDevice, setMuted, setOutDevice, setVolume, watchDevices } from '../lib/audioprefs.svelte';
+  import { audio, canPickSpeaker, devices, leveling, loadDevices, loadLeveling, setListenHD, setManualGains, setMicDevice, setMuted, setOutDevice, setVolume, watchDevices } from '../lib/audioprefs.svelte';
   import { releasePointerFocus } from '../lib/focusmode';
   import { applyOutput, applyVolume } from '../lib/listen.svelte';
   import { gainText, takeVerdict } from '../lib/micCheck';
   import { applyCheck, askMic, check, gainNow, loadHttps, ptt, secureNow, startMicCheck, stopMicCheck, talkKind } from '../lib/ptt.svelte';
   import { settings } from '../lib/settings.svelte';
+  import HDListenSwitch from './HDListenSwitch.svelte';
   import LevelControls from './LevelControls.svelte';
   import LevelSlider from './settings/LevelSlider.svelte';
   import Volume2 from '@lucide/svelte/icons/volume-2';
@@ -106,6 +107,7 @@
       <button type="button" class="btn {audio.muted ? '!border-warn !text-warn' : ''}" aria-pressed={audio.muted} onclick={mute} data-testid="audio-mute">
         {#if audio.muted}<VolumeX size={16} aria-hidden="true" />{:else}<Volume2 size={16} aria-hidden="true" />{/if}Mute
       </button>
+      <HDListenSwitch />
     </section>
   </div>
   <p class="mt-3 border-t border-line pt-2"><a class="inline-block py-1 {LINK}" href="#/settings/sound/levels" data-testid="audio-all">All sound settings</a></p>

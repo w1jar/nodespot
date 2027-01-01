@@ -28,8 +28,10 @@ export interface AudioPrefs {
   /** The microphone and the speaker: '' is the system's default. The name is kept to say which one is missing. */
   micId: string; micName: string; outId: string; outName: string;
   volume: number; muted: boolean;
+  /** HD in Listen: ask the node for 48 kHz audio; off uses much less data. */
+  hd: boolean;
 }
-export const defaultAudioPrefs = (): AudioPrefs => ({ manual: false, gains: { digital: 0, analog: 0 }, micId: '', micName: '', outId: '', outName: '', volume: 100, muted: false });
+export const defaultAudioPrefs = (): AudioPrefs => ({ manual: false, gains: { digital: 0, analog: 0 }, micId: '', micName: '', outId: '', outName: '', volume: 100, muted: false, hd: true });
 
 const within = (v: unknown, lo: number, hi: number, def: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : def);
 export const clampManual = (db: number): number => within(db, MANUAL_MIN, MANUAL_MAX, 0);
@@ -48,6 +50,7 @@ export function parseAudioPrefs(raw: string | null | undefined): AudioPrefs {
   p.micId = text(v.micId); p.micName = text(v.micName); p.outId = text(v.outId); p.outName = text(v.outName);
   p.volume = within(v.volume, 0, VOLUME_MAX, 100);
   p.muted = v.muted === true;
+  p.hd = v.hd !== false; // on for settings saved before it existed
   return p;
 }
 export function loadAudioPrefs(): AudioPrefs {

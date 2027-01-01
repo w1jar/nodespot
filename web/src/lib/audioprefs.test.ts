@@ -8,6 +8,12 @@ test('prefs: automatic leveling and full volume unless saved otherwise', () => {
   assert.deepEqual(parseAudioPrefs('{"manual":"yes","gains":[1],"volume":"loud","muted":1,"micId":7}'), defaultAudioPrefs());
 });
 
+test('prefs: HD in Listen is on unless turned off, also for settings saved before it existed', () => {
+  assert.equal(parseAudioPrefs('{"volume":40}').hd, true);
+  assert.equal(parseAudioPrefs('{"hd":false}').hd, false);
+  assert.equal(parseAudioPrefs('{"hd":"no"}').hd, true);
+});
+
 test('prefs: values are kept in range, a gain that is unusable or unknown is dropped', () => {
   const p = parseAudioPrefs('{"manual":true,"gains":{"digital":99,"analog":-99,"ysf":4},"volume":900,"muted":true}');
   assert.deepEqual(p.gains, { digital: 30, analog: -12 });
@@ -20,7 +26,7 @@ test('prefs: saved in this browser', () => {
   const store: Record<string, string> = {};
   (globalThis as any).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
   try {
-    const p = { ...defaultAudioPrefs(), manual: true, gains: { digital: 2, analog: 10 }, micId: 'a1', micName: 'Headset', volume: 40 };
+    const p = { ...defaultAudioPrefs(), manual: true, gains: { digital: 2, analog: 10 }, micId: 'a1', micName: 'Headset', volume: 40, hd: false };
     saveAudioPrefs(p);
     assert.deepEqual(loadAudioPrefs(), p);
   } finally { delete (globalThis as any).localStorage; }

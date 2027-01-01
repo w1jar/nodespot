@@ -545,16 +545,18 @@ function slotStatus(n: number) {
     // MOCK_SPLIT_TS1=ysf: the TS1 talker of the Now calling bar (ts1Call) is on the slot's status too, so its card shows the caller.
     ...(n === 1 && mockTalker !== 'none' && ts1Call() ? { talker: { callsign: 'N1CALL', name: 'Sam Example', place: `Shelbyville, XX, ${COUNTRY['Shelbyville, XX'].country}`, ...COUNTRY['Shelbyville, XX'], since: iso(now() - 12e3) } } : {}) };
 }
+// MOCK_INCOMING=1: the linked ASL node called us (target.incoming): its link keeps its codec when "Opus audio" is turned off.
+const incomingMock = process.env.MOCK_INCOMING === '1';
 function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
   return {
     mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state, ...(on && name === 'dstar' && target.startsWith('REF') ? { detail: target + (dstarRO ? ' · receive only' : ' · read/write'), ...(dstarRO && state === 'connected' ? { receiveOnly: true } : {}) } : {}),
-    ...(on && target ? { target: { id: target, ...(linkMock && name === 'dmr' ? { name: 'WorldWide' } : {}), ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(name === 'dstar' ? { name: HOSTS_ALL.dextra.find((h) => target.startsWith(h.value))?.name } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}), ...(on && state === 'error' ? { error: `link to ${target}: iax2: call rejected by node ${target}: No authority found (cause code 50)` } : {}),
+    ...(on && target ? { target: { id: target, ...(linkMock && name === 'dmr' ? { name: 'WorldWide' } : {}), ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(name === 'dstar' ? { name: HOSTS_ALL.dextra.find((h) => target.startsWith(h.value))?.name } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}), ...(name === 'allstar' && incomingMock ? { incoming: true } : {}) } } : {}), ...(on ? { since } : {}), ...(on && state === 'error' ? { error: `link to ${target}: iax2: call rejected by node ${target}: No authority found (cause code 50)` } : {}),
     ...(on && hat && !split && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, ...(dup[h.slot] ? { target: { id: dup[h.slot], slot: h.slot } } : {}), state: state === 'idle' || !dup[h.slot] ? 'ready' : state, ...(process.env.MOCK_MAP === '1' ? mapTalker(h.slot) : talker && h.slot === 2 && dup[2] ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), target: dup[2], ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}) })) } : {}),
     ...(on && talker ? { talker: { ...enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name), ...(target ? { target } : {}), ...(mockRF() ? { via: 'rf', slot: 2 } : {}) } } : {}),
     ...(on && linkDownMock && name === 'dmr' && target ? { linkDown: [{ slot: 0, tg: Number(target) }] } : {}),
     ...(on && linkUpMock && name === 'dmr' && target ? { linkUp: [{ slot: 2, tg: Number(target), until: iso(now() + 72e3), seconds: 88 }] } : {}),
-    ...(on && name === 'allstar' && target ? { link: { codec: 'opus', rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
+    ...(on && name === 'allstar' && target ? { link: { codec: values.allstar?.opus === 'false' && !incomingMock ? 'ulaw' : 'opus', rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
     ...(name === 'allstar' || name === 'echolink' ? { registration: { registered: isConfigured(d), ready: isConfigured(d), dnsOk: true, publicIp: '203.0.113.7', lastSuccess: iso(now() - 600e3) } } : {}),
   };
 }
@@ -851,6 +853,7 @@ export function mockApi(): Plugin {
           }
           const miss = d.fields.find((f) => f.required && !f.secret && (values[d.name]?.[f.key] ?? '') === '' && !f.default && !stationVal(f));
           if (miss) return err(res, 400, `${miss.label} is required`, 'bad_request');
+          if (d.name === 'allstar') { if (values.allstar?.opus === 'true') delete values.allstar.opus; pushNode(); } // as the node: saved only while off, and the status follows
           return json(res, 200, modeList());
         }
         if (p === '/station') {

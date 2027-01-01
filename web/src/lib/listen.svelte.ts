@@ -21,6 +21,8 @@ export const listen = $state({
   status: 'off' as 'off' | 'connecting' | 'on',
   /** The level of what is being played out, 0..1, for the meter (it glides, see meterStep). */
   level: 0,
+  /** Whether the open socket asked for 48 kHz audio ("HD in Listen"); null with no socket. */
+  wide: null as boolean | null,
 });
 
 /** The timeslot picked last in this browser, on the map or in the Listen bar; 0 when none was. */
@@ -53,6 +55,9 @@ let stats = new ListenStats();
 /** Push-to-talk rides this socket: it gets the node's text messages and says when the socket is gone. */
 export const hooks: { text?: (t: string) => void; closed?: () => void } = {};
 
+/** The socket is open (in the demo: always): a key can be sent. While it is opened again for "HD in Listen", status stays 'on'. */
+export const socketOpen = (): boolean => isMock || ws?.readyState === WebSocket.OPEN;
+
 /** Sends a binary message on the Listen socket; false when it is not open (the message is dropped). */
 export function sendBinary(data: Uint8Array): boolean {
   if (isMock) return listen.status === 'on';
@@ -70,6 +75,18 @@ const announceListen = oneListener(openTabChannel(), crypto.randomUUID?.() ?? St
 export function startListen(slot: number): void {
   listen.only = slot;
   if (listen.status === 'off') void start();
+}
+
+/** Opens the socket again, for a changed "HD in Listen": the node takes it in the URL only. The audio path and the status stay. Not while a key is held (ListenKeeper). */
+export function reopen(): void {
+  const w = ws;
+  if (!w) return; // connecting: that try reads the setting itself, and is looked at again once it is open
+  ws = null;
+  listen.wide = null;
+  w.onopen = w.onclose = w.onmessage = null;
+  w.close();
+  tries = refused = 0;
+  connect(gen);
 }
 
 /** Drop what the browser still has buffered (up to ~0.6 s of the old audio) after a mode/target change. */
@@ -218,7 +235,8 @@ function connect(my: number): void {
     if (over || !drops.has(drop)) return;
     gotTicket = true;
     const ticketMs = since();
-    const s = sock = new WebSocket(listenURL(location, ticket));
+    const hd = audio.hd;
+    const s = sock = new WebSocket(listenURL(location, ticket, hd));
     s.binaryType = 'arraybuffer';
     s.onclose = (ev) => fail(null, `closed (${ev.code}${ev.reason ? ' ' + ev.reason : ''})`);
     s.onopen = () => {
@@ -226,16 +244,17 @@ function connect(my: number): void {
       drops.delete(drop); // this one stays
       end();
       console.info(`Listen: connected after ${since()} ms (ticket ${ticketMs} ms, try ${n})`);
-      use(my, s);
+      use(my, s, hd);
     };
   }
   void attempt();
 }
 
 /** Plays from an open socket until it closes. */
-function use(my: number, sock: WebSocket): void {
+function use(my: number, sock: WebSocket, hd: boolean): void {
   const openedAt = performance.now();
   ws = sock;
+  listen.wide = hd;
   if (pathUp) listen.status = 'on';
   sock.onmessage = (ev) => {
     if (my !== gen) return;
@@ -253,6 +272,7 @@ function use(my: number, sock: WebSocket): void {
 
 function retry(my: number, err: unknown, why = ''): void {
   ws = null;
+  listen.wide = null;
   listen.status = 'connecting';
   if (err && tries === 0) toastError(err);
   const ms = backoff(++tries);
@@ -320,4 +340,5 @@ export function stopListen(): void {
   listen.slot = -1;
   listen.status = 'off';
   listen.level = 0;
+  listen.wide = null;
 }

@@ -3,6 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.13] - 2027-01-01
+
+### Added
+- Click HD on the ASL tile to turn HD audio off or on, for connections or only for Listen in this browser
+
+### Changed
+- Turning Opus off or on no longer drops a node that called you
+
 ## [1.9.12] - 2027-01-01
 
 ### Added

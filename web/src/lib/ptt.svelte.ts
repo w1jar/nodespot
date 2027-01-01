@@ -5,7 +5,7 @@ import { api } from './api';
 import { gainKind, type Kind } from './audioprefs';
 import { audio, loadDevices, setManual } from './audioprefs.svelte';
 import { meterStep, RATE, WIDE_RATE } from './listen';
-import { hooks, listen, sendBinary } from './listen.svelte';
+import { hooks, listen, sendBinary, socketOpen } from './listen.svelte';
 import { applyMicGain, checkBlocked, CHECK_SECONDS, clampGain, clipped, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
 import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, talkKeys, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
 import { echoCodec } from './modes';
@@ -300,7 +300,7 @@ export function pttDown(slot: number): void {
   void (async () => {
     try {
       await ensureMic();
-      for (let i = 0; i < 100 && my === gen && listen.status !== 'on'; i++) await new Promise((r) => setTimeout(r, 50));
+      for (let i = 0; i < 100 && my === gen && (listen.status !== 'on' || !socketOpen()); i++) await new Promise((r) => setTimeout(r, 50));
       if (my !== gen) return;
       if (listen.status !== 'on' || !sendBinary(keyMsg(slot, audio.manual))) throw new Error('The audio connection is not up');
       sentKey = true;

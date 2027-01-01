@@ -725,3 +725,10 @@ export function needsModesRefresh(prev: NodeJSON | null | undefined, next: NodeJ
   }
   return false;
 }
+
+/** ASL's "Opus audio (48 kHz)" setting: on unless saved as false (the node leaves it out of the saved values while on). */
+export const hdLinks = (m: ModeInfo | undefined): boolean => m?.settings?.values?.opus !== 'false';
+/** The values that save it: a save replaces them all. */
+export function hdLinksValues(m: ModeInfo | undefined, on: boolean): Record<string, string> {
+  return { ...(m?.settings?.values ?? {}), opus: on ? 'true' : 'false' };
+}

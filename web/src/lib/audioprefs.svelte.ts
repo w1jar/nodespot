@@ -14,6 +14,7 @@ export function setMicDevice(id: string, name: string): void { audio.micId = id;
 export function setOutDevice(id: string, name: string): void { audio.outId = id; audio.outName = id ? name : ''; save(); }
 /** Moving the slider also ends a mute: whoever moves it wants to hear something. */
 export function setVolume(v: number): void { audio.volume = clampVolume(v); audio.muted = false; save(); }
+export function setListenHD(on: boolean): void { audio.hd = on; save(); }
 export function setMuted(on: boolean): void { if (on) audio.muted = true; else Object.assign(audio, unmuted(audio)); save(); }
 
 /** The node's side of it: the levels it aims for, and whether its AGC levels each transmission (Settings, Sound, Levels). */

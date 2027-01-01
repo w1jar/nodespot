@@ -10,8 +10,9 @@ function msg(slot: number, first: number, type = 1): ArrayBuffer {
 }
 
 test('listenURL', () => {
-  assert.equal(listenURL({ protocol: 'http:', host: 'node.local:8080' }, 'a b'), 'ws://node.local:8080/api/audio/listen?ticket=a%20b&rate=48000');
-  assert.equal(listenURL({ protocol: 'https:', host: 'h' }, 't'), 'wss://h/api/audio/listen?ticket=t&rate=48000');
+  assert.equal(listenURL({ protocol: 'http:', host: 'node.local:8080' }, 'a b', true), 'ws://node.local:8080/api/audio/listen?ticket=a%20b&rate=48000');
+  assert.equal(listenURL({ protocol: 'https:', host: 'h' }, 't', true), 'wss://h/api/audio/listen?ticket=t&rate=48000');
+  assert.equal(listenURL({ protocol: 'https:', host: 'h' }, 't', false), 'wss://h/api/audio/listen?ticket=t'); // HD in Listen off
 });
 
 test('parseFrame', () => {

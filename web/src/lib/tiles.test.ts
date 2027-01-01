@@ -256,11 +256,21 @@ test('who holds the tile for push-to-talk', () => {
 });
 
 test('the AllStar tile says HD on a link with Opus, only while it is linked', () => {
-  const hd = (c?: string, state = 'connected') => tileModels(inp({
+  const hd = (c?: string, state = 'connected', opus?: string) => tileModels(inp({
     active: 'allstar', radio: {}, mode: { state, target: { id: '2000' }, link: { codec: c } },
-  }, [{ name: 'allstar', title: 'ASL' }]), acts)[0].hd;
-  assert.equal(hd('opus'), true);
+  }, [{ name: 'allstar', title: 'ASL', settings: { values: opus ? { opus } : {} } }]), acts)[0].hd;
+  assert.equal(hd('opus'), 'on');
   assert.equal(hd('ulaw'), undefined);
   assert.equal(hd('opus', 'connecting'), undefined);
   assert.equal(hd(), undefined);
+  // HD connections off: the tile says so, linked or not; a link that is HD anyway (an incoming one) wins.
+  assert.equal(hd('ulaw', 'connected', 'false'), 'off');
+  assert.equal(hd(undefined, 'ready', 'false'), 'off');
+  assert.equal(hd('opus', 'connected', 'false'), 'on');
+  assert.equal(hd('ulaw', 'connected', 'true'), undefined);
+});
+
+test('HD off shows on the ASL tile only', () => {
+  const models = tileModels(inp({ active: 'echolink', radio: {}, mode: { state: 'ready' } }, [{ name: 'echolink', title: 'EchoLink', settings: { values: { opus: 'false' } } }]), acts);
+  assert.equal(models[0].hd, undefined);
 });

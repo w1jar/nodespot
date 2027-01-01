@@ -12,7 +12,9 @@ Since 1.9.10 (issue 200). An AllStar link between two nodes that support it carr
 - **What we play** goes by the subclass of the last full voice frame, so a far node may change the codec during a call.
 - **Lost packets** are concealed by the decoder, fading, for up to 100 ms, then silence.
 
-The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). It is saved only while it is off: a node older than 1.9.10 does not start with a configuration that has it (`unknown setting "opus"`), so turn Opus on again before going back to an older version. The dashboard tile of a node linked with Opus shows HD, left of the gear. The log says which codec a link got (`allstar: codec`), for a call we placed, whether we offered Opus and the format the far node answered (0x4 is ulaw, 0x400000000 Opus), and so does `link.codec` in the mode's status.
+The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). It is saved only while it is off: a node older than 1.9.10 does not start with a configuration that has it (`unknown setting "opus"`), so turn Opus on again before going back to an older version. The dashboard tile of a node linked with Opus shows HD, left of the gear; see "Turning HD off". The log says which codec a link got (`allstar: codec`), for a call we placed, whether we offered Opus and the format the far node answered (0x4 is ulaw, 0x400000000 Opus), and so does `link.codec` in the mode's status.
+
+**Turning HD off.** Click HD on the tile. "HD connections" is the same setting as `opus`, for all nodes. A change is taken while the mode runs (`mode.LiveSetter`): registration and the listener for incoming links stay up. The codec is settled when a call starts, so a link we made is called again, unless it has the codec it would get anyway (the far node has no Opus). An incoming link is the far node's call and stays as it is; the change counts from the next one. While the setting is off the tile shows a grey HD to turn it on again. "HD in Listen" is for Listen in that browser only, see below.
 
 The codec is `github.com/pion/opus`, in pure Go, as the packages are built without cgo. On a server CPU 20 ms take about 0.12 ms to encode and 0.03 ms to decode, with no allocations. TX audio above Standard adds about 0.06 ms to a call the radio transmits.
 
@@ -43,7 +45,7 @@ The node works on 20 ms frames at 8 kHz, and still does: nearly every call start
 - the 48 kHz side of the call goes through a low-pass at the limit, the software pre-emphasis when that is on, and the AGC, as the 8 kHz side does;
 - then everything for the radio (the call, tones, the ID, and 8 kHz calls raised to 48 kHz, which sound as before) goes through a last low-pass at the limit, 60 dB down from there on. Nothing clips after it: audio over full scale is turned down instead, so a loud call cannot make the signal wider. The filters delay a call by 15 ms. They run at 16 kHz, as nothing above 6 kHz is left, which takes a third of the time it would at 48 kHz.
 
-The signal takes more spectrum. By Carson's rule at 5 kHz deviation it is about 18 kHz wide with the usual audio and 20, 21 and 22 kHz with 5, 5.5 and 6 kHz. These are estimates for the loudest audio. Measured on a board with an RTL-SDR, speech with TX audio at 6 kHz and 3.3 kHz peak deviation: the audio reaches 5.8 kHz, 99% of the power is within 8.9 kHz in the widest 85 ms, and the power outside the 25 kHz channel is 57 dB down. Full 5 kHz deviation has not been measured.
+The signal takes more spectrum. By Carson's rule at 5 kHz deviation it is about 18 kHz wide with the usual audio and 20, 21 and 22 kHz with 5, 5.5 and 6 kHz. These are estimates for the loudest audio. Measured with an RTL-SDR, speech with TX audio at 6 kHz: on a K4H818 (3.3 kHz peak deviation) the audio reaches 5.8 kHz, 99% of the power is within 8.9 kHz in the widest 85 ms, and the power outside the 25 kHz channel is 57 dB down; on an SA818 (2.9 kHz) the audio reaches 5.8 kHz, the power is within 9.5 kHz, and outside the channel it is 58 dB down. Full 5 kHz deviation has not been measured.
 
 A node older than 1.9.12 does not start with a configuration that has the pick, so set it back to Standard before going back.
 
@@ -54,7 +56,7 @@ A node older than 1.9.12 does not start with a configuration that has the pick, 
 - the software emphasis and the PL filter, which are for a radio, are off;
 - as a last guard, no 48 kHz audio is played while the PTT line is keyed for any reason.
 
-**Listen.** The page asks for 48 kHz with `rate=48000`; the messages are in [API.md](API.md), "Listen in the browser". While an Opus call plays, Listen takes about 0.8 Mbit/s between the node and the browser instead of 0.13, as the audio is sent as PCM. It is not brightened (`advanced.listenEmphasis`): it has its treble already.
+**Listen.** The page asks for 48 kHz with `rate=48000`; the messages are in [API.md](API.md), "Listen in the browser". While an Opus call plays, Listen takes about 0.8 Mbit/s between the node and the browser instead of 0.13, as the audio is sent as PCM. It is not brightened (`advanced.listenEmphasis`): it has its treble already. With "HD in Listen" off (HD on the tile, or the Listen audio panel; saved in the browser) the page leaves `rate` out and gets 8 kHz audio; the radio, the link and push-to-talk do not change.
 
 **Push-to-talk.** The state message says `"rate":48000` when the link takes it. The page then sends 48 kHz audio, else 8 kHz.
 

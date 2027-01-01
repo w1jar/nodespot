@@ -3,6 +3,7 @@ package allstar
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -136,4 +137,123 @@ func TestOpusSavedOnlyWhenOff(t *testing.T) {
 			t.Errorf("%q is saved as %q (%v), want %q", v, s, has, want)
 		}
 	}
+}
+
+func setOpus(t *testing.T, m *Mode, on bool) {
+	t.Helper()
+	if err := m.SetLive(mode.Settings{Values: map[string]string{KeyOpus: fmt.Sprint(on)}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Turning Opus off or on while linked calls the same node again when that can
+// change the codec, and only then.
+func TestOpusLiveOutgoing(t *testing.T) {
+	var farOpus atomic.Bool
+	farOpus.Store(true)
+	h := newHarness(t, nil)
+	dial := h.m.opt.Dial
+	h.m.opt.Dial = func(ctx context.Context, cfg iax2.Config) (Link, error) {
+		if cfg.Opus && !farOpus.Load() {
+			cfg.Opus = false // it answers with ulaw
+		}
+		l, err := dial(ctx, cfg)
+		if err == nil {
+			l.(*fakeLink).opus = cfg.Opus
+		}
+		return l, err
+	}
+	h.reg.set(true)
+	if err := h.m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer h.m.Stop()
+	setOpus(t, h.m, false) // no link: nothing to call
+	setOpus(t, h.m, true)
+	if err := h.m.Connect(context.Background(), mode.Target{ID: "2001", Name: "Hub"}); err != nil {
+		t.Fatal(err)
+	}
+	dials := func() int { h.mu.Lock(); defer h.mu.Unlock(); return len(h.dials) }
+	codec := func(want string) {
+		t.Helper()
+		waitFor(t, want, func() bool {
+			st := h.m.Status()
+			return st.State == mode.StateConnected && st.Link != nil && st.Link.Codec == want
+		})
+		if tg := h.m.Status().Target; tg == nil || tg.ID != "2001" || tg.Name != "Hub" {
+			t.Fatalf("target %+v", tg)
+		}
+	}
+	codec("opus")
+	setOpus(t, h.m, true)
+	if n := dials(); n != 1 {
+		t.Fatalf("%d calls after a save that changes nothing", n)
+	}
+	setOpus(t, h.m, false)
+	codec("ulaw")
+	if n := dials(); n != 2 {
+		t.Fatalf("%d calls after off, want 2", n)
+	}
+	setOpus(t, h.m, true)
+	codec("opus")
+	if n := dials(); n != 3 {
+		t.Fatalf("%d calls after on, want 3", n)
+	}
+
+	// A node without Opus: off and on again changes nothing for its link.
+	farOpus.Store(false)
+	if err := h.m.Connect(context.Background(), mode.Target{ID: "2001", Name: "Hub"}); err != nil {
+		t.Fatal(err)
+	}
+	codec("ulaw")
+	setOpus(t, h.m, false)
+	setOpus(t, h.m, true)
+	if n := dials(); n != 4 {
+		t.Fatalf("%d calls, want 4: the link has the codec it can have", n)
+	}
+}
+
+// An incoming link stays up with its codec, and the setting counts from the
+// next call.
+func TestOpusLiveIncoming(t *testing.T) {
+	h := newInbound(t, map[string]string{KeyIAXPort: "4570"})
+	if err := h.m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer h.m.Stop()
+	addr := h.listenAddr(t)
+	call := func(wantOpus bool) *iax2.Call {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		c, err := iax2.Dial(ctx, iax2.Config{LocalNode: "2000", RemoteNode: "1999", Addr: addr,
+			Callsign: "N1CALL", DialTimeout: 5 * time.Second, Opus: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Wide() != wantOpus {
+			t.Fatalf("the call has Opus: %v, want %v", c.Wide(), wantOpus)
+		}
+		return c
+	}
+	c := call(true)
+	waitFor(t, "incoming link", func() bool { return h.m.WideTx() })
+	setOpus(t, h.m, false)
+	select {
+	case <-c.Done():
+		t.Fatal("the incoming link was dropped")
+	case <-time.After(200 * time.Millisecond):
+	}
+	if st := h.m.Status(); st.State != mode.StateConnected || !h.m.WideTx() || h.listenAddr(t) != addr {
+		t.Fatalf("after off: %+v", st)
+	}
+	if len(h.dials) != 0 {
+		t.Error("the node called the caller")
+	}
+	_ = c.Hangup()
+	waitFor(t, "ready", func() bool { return h.m.State() == mode.StateReady })
+	_ = call(false).Hangup()
+	waitFor(t, "ready", func() bool { return h.m.State() == mode.StateReady })
+	setOpus(t, h.m, true)
+	_ = call(true).Hangup()
 }
