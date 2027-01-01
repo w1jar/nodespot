@@ -1694,7 +1694,9 @@ Go to **Settings, System, Diagnostics**. Leave **Hide my callsign and public IP 
 
 ## Getting help
 
-Ask a question or report a problem on the **nodespot** issues page: <https://github.com/w1jar/nodespot/issues>. The quickest way is **Report a bug** in **nodespot** (**Settings, System, Account and about**, or the station sheet on the Dashboard): it opens the form with your version, hardware, radio and OS already filled in. Add the diagnostics file if you can. Never paste passwords into an issue.
+**Questions and ideas:** ask in the **nodespot** forum: <https://github.com/w1jar/nodespot/discussions>. Say which **nodespot** version, computer and radio board or hat you have. Posting needs a free GitHub account; reading does not.
+
+**Bugs:** report them on the issues page: <https://github.com/w1jar/nodespot/issues>. The quickest way is **Report a bug** in **nodespot** (**Settings, System, Account and about**, or the station sheet on the Dashboard): it opens the form with your version, hardware, radio and OS already filled in. Add the diagnostics file if you can. Never paste passwords into an issue or a forum post.
 
 ---
 
