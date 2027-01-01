@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.9.10
+For nodespot 1.9.12
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -184,7 +184,7 @@ The next page is **Set up your station**. For a new station only the callsign is
 
 1. **Station callsign:** your callsign.
 2. **Frequency (MHz)**, **CTCSS / DCS** and **Squelch (0 to 8):** the channel for the radio board. These show only for a board with a built-in radio module (SHARI). For a URI-type interface you set the frequency on the radio itself.
-3. **Narrow channel (12.5 kHz):** tick it for a narrow-band channel.
+3. **FM bandwidth:** **Narrow (12.5 kHz)** or **Wide (25 kHz)**, to match your channel. With **Wide**, leave [TX audio](#tx-audio) on **Standard (3.4 kHz)** to start with.
 4. **Identify the station:** keep it on if the node should send your callsign. You, the license holder, are responsible for station identification.
 5. **Digital IDs** (optional): your **DMR ID** (used by BrandMeister, TGIF and DMR) and your **NXDN ID**.
 6. **Radio interface:** leave it on **Automatic** unless the page picked the wrong board. See [Radio setup](#radio-setup).
@@ -452,10 +452,10 @@ The same page has the switch **Keep modes running in the background** (on by def
 | Another board with a CM108-type sound chip and an SA818 radio module | **Generic SA818 board** |
 | SHARI RevK PiX (USB, K4H818 radio module) | **USB (SHARI RevK PiX)**, under **K4H818 (Experimental)** |
 | SHARI RevK PiHat (K4H818 radio module) | **PiHat (SHARI RevK PiHat)**, under **K4H818 (Experimental)** (untested on hardware) |
-| A URI-type CM108 or CM119 USB interface on your own radio | **USB interface (URI-style)** |
-| A USB headset or sound device with a CM108-type chip and no radio | **USB interface (URI-style)**, then see [A USB sound device with no radio](#a-usb-sound-device-with-no-radio) |
+| A URI-type CM108 or CM119 USB interface on your own radio | **USB radio interface (URI-style)** |
+| A USB headset or sound device with a CM108-type chip and no radio | **USB sound device (no radio)**, see [A USB sound device with no radio](#a-usb-sound-device-with-no-radio) |
 | An MMDVM hat on the Pi's GPIO header | **MMDVM hat** |
-| No radio at all | **None (radioless)** |
+| No radio at all | **None** |
 
 ### Analog radio (SA818 / SHARI)
 
@@ -486,7 +486,7 @@ If something goes wrong, open **Details** in the card. It lists the port and wha
 
 #### URI-type interfaces
 
-1. Plug the interface into a USB port and choose **USB interface (URI-style)**.
+1. Plug the interface into a USB port and choose **USB radio interface (URI-style)**.
 2. Set the frequency, tones and squelch on the radio itself. **nodespot** only keys the radio (PTT) and listens for the carrier.
 3. If the node hears a carrier only when the channel is quiet, open **Advanced: pins and polarity** and turn on **Invert COS (low is carrier)**.
 
@@ -494,14 +494,14 @@ If something goes wrong, open **Details** in the card. It lists the port and wha
 
 A USB headset, or a speaker with a microphone, can play and send ASL calls with [Opus](#opus-audio-hd) at their full sound.
 
-1. Choose **USB interface (URI-style)** and press **Save**.
-2. Open **Settings, Sound, Levels, Advanced, Filters**, turn on **No radio behind this USB sound device** and press **Save**.
+1. Plug it into a USB port on the Pi.
+2. On **Settings, Radio, Interface**, choose **USB sound device (no radio)** and press **Save**.
 
-The two filters above the switch are for a radio, so they are then off. The node never keys the device's PTT line.
+The node never transmits with it: it does not key the device's PTT line.
 
-> **Leave it off with a radio connected.** The radio would not transmit.
+> **Do not pick it with a radio connected.** The radio would not transmit.
 
-![The Filters group with No radio behind this USB sound device turned on](images/manual/usb-no-radio.png)
+![The radio interface list with USB sound device (no radio) picked](images/manual/usb-no-radio.png)
 
 #### The channel (SHARI and other SA818 boards)
 
@@ -510,7 +510,8 @@ The two filters above the switch are for a radio, so they are then off. The node
 ![Settings, Radio, Channel](images/manual/radio-channel.png)
 
 - **Frequency (MHz)**, **CTCSS / DCS** (a tone such as `100.0`, or a DCS code such as `D023N`; empty for none) and **Squelch (0 to 8)**.
-- **Narrow channel (12.5 kHz)**, **Volume (1 to 8)**, **Tail tone** and the module's filters (**Pre/de-emphasis**, **High-pass**, **Low-pass**). The defaults are fine to start with.
+- **FM bandwidth**: **Narrow (12.5 kHz)** or **Wide (25 kHz)**. With **Wide**, [TX audio](#tx-audio) shows under it.
+- **Volume (1 to 8)**, **Tail tone** and the module's filters (**Pre/de-emphasis**, **High-pass**, **Low-pass**). The defaults are fine to start with.
 - Press **Save and program**. **nodespot** programs the module when a value has changed. **Program the SA818** programs it again by hand.
 
 #### SHARI RevK boards (K4H818, experimental)
@@ -529,6 +530,7 @@ The SHARI RevK boards carry a Kits 4 Hams K4H818 radio module instead of the SA8
 The **K4H818 radio module** card has:
 
 - **Receive frequency (MHz)** and **Transmit frequency (MHz)**: 144-148, 222-225 or 420-450 MHz, a whole number of kHz (146.5125 is refused, not rounded). An empty transmit frequency is the same as the receive one. With no receive frequency, **nodespot** leaves the module as it is.
+- **TX audio**, under the frequencies: see [TX audio](#tx-audio).
 - **Receive tone** and **Transmit tone**: one of the 38 CTCSS tones such as `100.0` (any other receive CTCSS is refused as not supported yet) or a DCS code such as `D023N` (`I` at the end for inverted); empty for none. **Squelch tail elimination (STE)** needs a tone.
 - **Squelch (0 to 15)**, default 5. **Volume (0 to 39)**, default 30. **TX gain (0 to 15)**, default 11.
 - **Filters**: emphasis, voice high-pass and low-pass, tone high-pass and low-pass, RSSI low-pass. All on by default.
@@ -547,6 +549,17 @@ Programming takes the radio off the air for a few seconds: the module is reset i
 The module's firmware must be 1.5.11 or later; with an older one **nodespot** stops and says to update it (ask Kits4Hams). If programming fails, the card says why in plain words, for example that the module did not announce itself after a reset (check the board, the serial port and the reset choice) or that it refused the transmit frequency (out of the band of the board's filter).
 
 On the PiHat the node needs the Pi's GPIO 19. The package adds the node's user to the `gpio` group; restart the Pi once after installing if the card says it has no permission to use the GPIO.
+
+#### TX audio
+
+On ASL calls with [Opus](#opus-audio-hd) (the tile shows **HD**), a SHARI or other SA818 board, or a K4H818 board, can transmit more of the treble. **TX audio** on **Settings, Radio, Channel** sets how high it goes: **Standard (3.4 kHz)**, **5 kHz**, **5.5 kHz** or **6 kHz**. On an SA818 board it shows only with **FM bandwidth** on **Wide (25 kHz)**. Pick one and press **Save and program**.
+
+- It changes only what the node transmits, not what it receives. Calls without Opus sound as before.
+- Above **Standard** the module's own low-pass filter is switched off for you, and its switch is greyed out. Back on **Standard** it returns to your setting.
+- The listener's radio has to pass the extra treble. Many handhelds cut off at about 3 kHz, so you may hear no difference.
+- The signal gets wider, more so with a high transmit level: keep **Transmit level (sound chip)** on [Levels](#tuning-the-audio-and-levels) moderate, and check your local channel spacing.
+
+> **Going back to 1.9.11 or older.** Set **TX audio** to **Standard (3.4 kHz)** and press **Save and program** first. Those versions cannot load a configuration with another choice.
 
 #### Tuning the audio and levels
 
@@ -1144,8 +1157,8 @@ ASL links normally carry telephone-quality sound (µ-law, 8 kHz). Some nodes can
 Where you hear the difference:
 
 - **Listen in the browser**, and **push-to-talk from the browser**: the full sound, both ways. Listen then uses about 0.8 Mbit/s between the node and your browser, something to know on a phone's data plan.
-- **A USB sound device with no radio**: the full sound, once you turn on [its switch](#a-usb-sound-device-with-no-radio).
-- **Your radio**: what it transmits keeps the bandwidth, filters and deviation it always had. An analog radio can still sound a little cleaner, because the sound reaches it in better shape.
+- **A USB sound device with no radio**: the full sound, when you pick [its entry](#a-usb-sound-device-with-no-radio) as the radio interface.
+- **Your radio**: with [TX audio](#tx-audio) on **Standard**, what it transmits keeps the bandwidth, filters and deviation it always had. An analog radio can still sound a little cleaner, because the sound reaches it in better shape. An SA818 or K4H818 board can also send more treble: see [TX audio](#tx-audio).
 
 To turn it off, open the ASL settings, **Advanced**, clear **Opus audio (48 kHz)** and press **Save**.
 

@@ -133,7 +133,7 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.9.10', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.12', updateAvailable: false, updateVersion: '' } });
   };
   await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
   await go(page, main.url, '/settings/system/account');
@@ -150,13 +150,13 @@ async function settingsPictures(page, main) {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.9.10', candidate: '1.9.10', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.9.12', candidate: '1.9.12', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.9.10', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.9.12', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -537,7 +537,7 @@ try {
 
   // ---- A new version is out (MOCK_UPDATE): the Dashboard's update banner. A narrow window, so the text stays readable in the manual.
   if (!process.argv[2] || process.argv[2] === 'update') {
-    const su = await mock({ MOCK_UPDATE: '1.9.10', MOCK_TUNED: '1' }); servers.push(su);
+    const su = await mock({ MOCK_UPDATE: '1.9.12', MOCK_TUNED: '1' }); servers.push(su);
     const p = await newPage(browser, su.url, 800);
     await sleep(1200); await login(p);
     await go(p, su.url, '/', 1500);
