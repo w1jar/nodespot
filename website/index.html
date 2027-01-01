@@ -186,15 +186,22 @@ footer a { color: var(--muted); }
 footer a:hover { color: var(--fg); }
 footer span { margin-right: auto; }
 
+@media (max-width: 920px) {
+  header .wrap { gap: 14px; }
+  nav { gap: 11px; }
+  nav a { font-size: .94rem; }
+}
 @media (max-width: 900px) {
   .top, .dial { grid-template-columns: minmax(0, 1fr); }
   .points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps { gap: 28px; }
 }
-@media (max-width: 680px) {
-  body { font-size: 16px; }
+@media (max-width: 750px) {
   nav { display: none; }
   #theme { margin-left: auto; }
+}
+@media (max-width: 680px) {
+  body { font-size: 16px; }
   .points, .steps, .either { grid-template-columns: minmax(0, 1fr); }
   .either { gap: 12px; margin-top: 32px; }
   .calib { grid-template-columns: minmax(0, 1fr); }
@@ -223,6 +230,7 @@ nav a { white-space: nowrap; }
       <a href="#dual-slot">Dual Slot</a>
       <a href="#hardware">Hardware</a>
       <a href="#install">Install</a>
+      <a href="https://github.com/w1jar/nodespot/discussions">Forum</a>
       <a href="https://github.com/w1jar/nodespot">GitHub</a>
     </nav>
     <button type="button" id="theme" aria-label="Switch to the light theme">
@@ -498,6 +506,7 @@ sudo apt update &amp;&amp; sudo apt install nodespot</code><button class="btn co
     <span>nodespot by <a href="/">W1JAR</a></span>
     <a href="https://github.com/w1jar/nodespot">GitHub</a>
     <a href="https://github.com/w1jar/nodespot/blob/main/docs/nodespot-manual.pdf">Manual (PDF)</a>
+    <a href="https://github.com/w1jar/nodespot/discussions">Forum</a>
     <a href="https://github.com/w1jar/nodespot/issues">Report a problem</a>
     <a href="/aslcp/">ASLCP (older project)</a>
   </div>

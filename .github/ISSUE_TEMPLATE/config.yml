@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Ask a question
+    url: https://github.com/w1jar/nodespot/discussions/categories/q-a
+    about: Help with installing, settings, radios, hats and networks is in the nodespot forum.
   - name: Report a security vulnerability
     url: https://github.com/w1jar/nodespot/blob/main/SECURITY.md
     about: Please report security problems privately, not in a public issue.

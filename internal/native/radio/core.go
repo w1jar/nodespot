@@ -283,6 +283,14 @@ func (c *core) SetVolumes(capture, playback float64) error {
 	return errors.Join(c.p.Mixer.SetCaptureVolume(capture), c.p.Mixer.SetPlaybackVolume(playback))
 }
 
+// PlayXruns implements PlayXrunner.
+func (c *core) PlayXruns() uint64 {
+	if x, ok := c.p.Playback.(xrunCounter); ok {
+		return x.Xruns()
+	}
+	return 0
+}
+
 // SetBoost implements Booster.
 func (c *core) SetBoost(on bool) error {
 	if b, ok := c.p.Mixer.(BoostMixer); ok && b.BoostAvailable() {

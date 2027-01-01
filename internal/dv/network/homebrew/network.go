@@ -233,8 +233,9 @@ type rxState struct {
 	id      uint64
 	seq     uint32
 	rx      *dmr.RX
-	frames  int       // DMRD frames received (Beacon trace)
-	start   time.Time // first frame (Beacon trace)
+	order   network.Order // the call's voice packets, to see which were lost
+	frames  int           // DMRD frames received (Beacon trace)
+	start   time.Time     // first frame (Beacon trace)
 	// gain reads the gain index of the call's voice frames; speech counts
 	// those above dmr.SpeechFloorDb (a call with fewer than hangMinSpeech
 	// starts no call hang).

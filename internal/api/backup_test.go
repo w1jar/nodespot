@@ -91,7 +91,7 @@ func (e *env) uploadRaw(role string, body io.Reader, ct string) (int, map[string
 	req.Header.Set("X-nodespot", "1")
 	req.Header.Set("Content-Type", ct)
 	if c := e.ck[role]; c != "" {
-		req.Header.Set("Cookie", auth.CookieName+"="+c)
+		req.Header.Set("Cookie", auth.CookieNameHTTP+"="+c)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

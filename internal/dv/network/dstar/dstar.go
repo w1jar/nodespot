@@ -102,6 +102,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/ambe2400"
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	proto "github.com/w1jar/nodespot/internal/dv/dstar"
 	"github.com/w1jar/nodespot/internal/dv/network"
@@ -179,6 +180,7 @@ type rxCall struct {
 	seq    uint32 // frames passed to the sink
 	next   byte   // the superframe place expected next
 	last   time.Time
+	stale  bool // a frame was dropped as late or repeated since the last one passed on
 }
 
 type txCall struct {
@@ -877,9 +879,16 @@ func (n *Net) endRX() {
 	}
 }
 
-func (n *Net) voiceOut(r *rxCall, f [proto.FrameLen]byte) {
+// voiceOut hands on a frame that came in after lost others, or with fill a
+// silent one in the place of a lost one.
+func (n *Net) voiceOut(r *rxCall, f [proto.FrameLen]byte, lost int, fill bool) {
 	if sk := n.sink; sk != nil {
-		vf := network.VoiceFrame{Call: r.id, Seq: r.seq, Codec: network.CodecDStar, Data: f[:]}
+		vf := network.VoiceFrame{Call: r.id, Seq: r.seq, Codec: network.CodecDStar, Data: f[:], Fill: fill}
+		if !fill {
+			vf.Pkt = &network.PacketInfo{Step: network.Step{Lost: lost, Stale: r.stale}, LostFrames: lost,
+				BitErrs: ambe2400.BitErrors([ambe2400.FrameBytes]byte(f[:]))}
+			r.stale = false
+		}
 		n.pend = append(n.pend, func() { sk.Voice(vf) })
 	}
 	r.seq++
@@ -911,6 +920,7 @@ func (n *Net) onVoice(v proto.Voice, now time.Time) {
 	}
 	gap := (int(v.Seq) - int(r.next) + proto.SuperFrame) % proto.SuperFrame
 	if gap > proto.SuperFrame/2 {
+		r.stale = true
 		return // late or repeated
 	}
 	if v.Last {
@@ -918,12 +928,12 @@ func (n *Net) onVoice(v proto.Voice, now time.Time) {
 		return
 	}
 	for i := 0; i < gap; i++ {
-		n.voiceOut(r, proto.NullFrame(int(r.next)))
+		n.voiceOut(r, proto.NullFrame(int(r.next)), 0, true)
 		r.next = (r.next + 1) % proto.SuperFrame
 	}
 	f := v.Frame
 	proto.SetSync(f[:], int(v.Seq))
-	n.voiceOut(r, f)
+	n.voiceOut(r, f, gap, false)
 	r.next = (v.Seq + 1) % proto.SuperFrame
 }
 

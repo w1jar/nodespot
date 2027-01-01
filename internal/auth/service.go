@@ -21,9 +21,14 @@ import (
 
 // Cookie and header names.
 const (
-	CookieName = "nodespot_session"
-	CSRFHeader = "X-nodespot"
-	SessionTTL = 30 * 24 * time.Hour
+	// The session cookie has its own name over plain HTTP. Browsers share
+	// cookies between http:// and https:// on one host (the port does not
+	// count) and refuse to let an HTTP page replace a Secure cookie, so with one
+	// name a login over HTTPS broke every later login over HTTP.
+	CookieName     = "nodespot_session" // over HTTPS
+	CookieNameHTTP = "nodespot_session_http"
+	CSRFHeader     = "X-nodespot"
+	SessionTTL     = 30 * 24 * time.Hour
 )
 
 // Errors.
@@ -312,7 +317,7 @@ func WithUser(ctx context.Context, u store.User) context.Context {
 
 // TokenFrom reads the session token cookie.
 func TokenFrom(r *http.Request) string {
-	c, err := r.Cookie(CookieName)
+	c, err := r.Cookie(cookieName(r))
 	if err != nil {
 		return ""
 	}
@@ -332,10 +337,18 @@ func isHTTPS(r *http.Request) bool {
 	return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
 
+// cookieName is the name of the session cookie for the scheme of r.
+func cookieName(r *http.Request) string {
+	if isHTTPS(r) {
+		return CookieName
+	}
+	return CookieNameHTTP
+}
+
 // SetCookie writes the session cookie.
 func (s *Service) SetCookie(w http.ResponseWriter, r *http.Request, tok string) {
 	http.SetCookie(w, &http.Cookie{
-		Name: CookieName, Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Name: cookieName(r), Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: !s.DevMode && isHTTPS(r), Expires: s.Now().Add(SessionTTL), MaxAge: int(SessionTTL / time.Second),
 	})
 }
@@ -343,7 +356,7 @@ func (s *Service) SetCookie(w http.ResponseWriter, r *http.Request, tok string) 
 // ClearCookie expires the session cookie.
 func (s *Service) ClearCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
-		Name: CookieName, Value: "", Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Name: cookieName(r), Value: "", Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: !s.DevMode && isHTTPS(r), MaxAge: -1, Expires: time.Unix(0, 0),
 	})
 }

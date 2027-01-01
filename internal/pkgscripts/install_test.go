@@ -505,111 +505,100 @@ printf 'rc=%s RESULT=%s\n' "$rc" "$VOCODER_RESULT"
 	}
 }
 
-// TestInstallPrepareHat runs prepare_hat with a fake helper: the question comes
-// only when the serial port is not set up, and a no changes nothing.
+// The installer asks nothing: it never reads a terminal.
+func TestInstallAsksNothing(t *testing.T) {
+	s := installScript(t)
+	for _, bad := range []string{"/dev/tty", "NODESPOT_TTY", "[y/N]", "WANT=ask", "read -r answer"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("install.sh contains %q", bad)
+		}
+	}
+}
+
+// TestInstallPrepareHat runs prepare_hat with a fake helper: only NODESPOT_HAT=1
+// prepares the Pi, and only when the serial port is not set up.
 func TestInstallPrepareHat(t *testing.T) {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh")
 	}
 	s := installScript(t)
-	i := strings.Index(s, "# ---8<--- prepare-hat")
-	j := strings.Index(s, "# --->8--- prepare-hat")
-	if i < 0 || j < i {
+	i := strings.Index(s, "# --- a hat on the Pi's pins (NODESPOT_HAT)")
+	j := strings.Index(s, "# --- architecture: 64-bit only")
+	k := strings.Index(s, "# ---8<--- prepare-hat")
+	l := strings.Index(s, "# --->8--- prepare-hat")
+	if i < 0 || j < i || k < j || l < k {
 		t.Fatal("prepare-hat markers not found")
 	}
 	for _, c := range []struct {
-		name, want, answer string // answer "-": no terminal
-		check, prepare     int
-		result             string
-		asked, prepared    bool
+		name, hat      string
+		check, prepare int
+		result         string
+		prepared       bool
 	}{
-		{"yes", "ask", "y\n", 3, 4, "the Pi is prepared. Restart it", true, true},
-		{"yes, no restart", "ask", "Yes\n", 3, 0, "the Pi is ready", true, true},
-		{"no", "ask", "n\n", 3, 4, "not prepared. If you add one", true, false},
-		{"enter", "ask", "\n", 3, 4, "not prepared. If you add one", true, false},
-		{"no terminal", "ask", "-", 3, 4, "", false, false},
-		{"set up already", "ask", "y\n", 0, 4, "", false, false},
-		{"set up, not restarted", "ask", "y\n", 4, 4, "the Pi is prepared already. Restart it", false, false},
-		{"check fails", "ask", "y\n", 1, 4, "", false, false},
-		{"upgrade or NODESPOT_HAT=0", "0", "y\n", 3, 4, "", false, false},
-		{"NODESPOT_HAT=1", "1", "-", 3, 4, "the Pi is prepared. Restart it", false, true},
-		{"NODESPOT_HAT=1, set up", "1", "-", 0, 4, "nothing to prepare", false, false},
-		{"NODESPOT_HAT=1, fails", "1", "-", 3, 1, "not prepared (warning", false, true},
+		{"default", "", 3, 4, "", false},
+		{"NODESPOT_HAT=0", "0", 3, 4, "", false},
+		{"NODESPOT_HAT=1", "1", 3, 4, "the Pi is prepared. Restart it", true},
+		{"yes, no restart", "yes", 3, 0, "the Pi is ready", true},
+		{"set up", "1", 0, 4, "nothing to prepare", false},
+		{"set up, not restarted", "1", 4, 4, "the Pi is prepared already. Restart it", false},
+		{"check fails", "1", 1, 4, "not prepared (warning", false},
+		{"it fails", "1", 3, 1, "not prepared (warning", true},
 	} {
 		dir := t.TempDir()
-		helper, tty, did := filepath.Join(dir, "helper"), filepath.Join(dir, "tty"), filepath.Join(dir, "did")
+		helper, did := filepath.Join(dir, "helper"), filepath.Join(dir, "did")
 		body := fmt.Sprintf("#!/bin/sh\n[ \"$*\" = \"prepare-pi --check\" ] && exit %d\n[ \"$*\" = prepare-pi ] || exit 9\n: >%s\nexit %d\n", c.check, did, c.prepare)
 		if err := os.WriteFile(helper, []byte(body), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if c.answer != "-" {
-			if err := os.WriteFile(tty, []byte(c.answer), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
-		script := "set -eu\nsay() { :; }\nHAT_WANT=" + c.want + "\n" + s[i:j] + "prepare_hat\nprintf '\\nRESULT=%s\\n' \"$HAT_RESULT\"\n"
+		script := "set -eu\nsay() { :; }\ndie() { echo \"$*\"; exit 1; }\nTAKEOVER_UNDO=0\n" + s[i:j] + s[k:l] + "prepare_hat\nprintf '\\nRESULT=%s\\n' \"$HAT_RESULT\"\n"
 		cmd := exec.Command("sh", "-c", script)
-		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "NODESPOT_HELPER=" + helper, "NODESPOT_TTY=" + tty}
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "NODESPOT_HELPER=" + helper, "NODESPOT_HAT=" + c.hat}
 		b, err := cmd.CombinedOutput()
 		out := string(b)
 		_, statErr := os.Stat(did)
-		if err != nil || !strings.Contains(out, "RESULT="+c.result) || c.result == "" && !strings.HasSuffix(out, "RESULT=\n") ||
-			strings.Contains(out, "[y/N]") != c.asked || (statErr == nil) != c.prepared {
+		if err != nil || !strings.Contains(out, "RESULT="+c.result) || c.result == "" && !strings.HasSuffix(out, "RESULT=\n") || (statErr == nil) != c.prepared {
 			t.Errorf("%s: %v, prepared %v\n%s", c.name, err, statErr == nil, out)
 		}
 	}
 }
 
-// TestInstallAmbeOnly runs ambe_only with a fake helper: only a 2 or
-// NODESPOT_AMBE_ONLY=1 turns the node off, and then there is no question about a
-// hat.
+// TestInstallAmbeOnly runs ambe_only with a fake helper: only
+// NODESPOT_AMBE_ONLY=1 turns the node off.
 func TestInstallAmbeOnly(t *testing.T) {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh")
 	}
 	s := installScript(t)
-	i := strings.Index(s, "# ---8<--- ambe-only")
-	j := strings.Index(s, "# --->8--- ambe-only")
-	if i < 0 || j < i {
+	i := strings.Index(s, "# --- a hat on the Pi's pins (NODESPOT_HAT)")
+	j := strings.Index(s, "# --- architecture: 64-bit only")
+	k := strings.Index(s, "# ---8<--- ambe-only")
+	l := strings.Index(s, "# --->8--- ambe-only")
+	if i < 0 || j < i || k < j || l < k {
 		t.Fatal("ambe-only markers not found")
 	}
 	for _, c := range []struct {
-		name, want, answer string // answer "-": no terminal
-		code               int
-		result             string
-		asked, did         bool
+		name, ambe string
+		code       int
+		result     string
+		did        bool
 	}{
-		{"a node", "ask", "1\n", 0, "", true, false},
-		{"enter", "ask", "\n", 0, "", true, false},
-		{"something else", "ask", "yes\n", 0, "", true, false},
-		{"an AMBE server", "ask", "2\n", 0, "this computer is only that", true, true},
-		{"it fails", "ask", "2\n", 1, "not set up", true, true},
-		{"no terminal", "ask", "-", 0, "", false, false},
-		{"upgrade or NODESPOT_AMBE_ONLY=0", "0", "2\n", 0, "", false, false},
-		{"NODESPOT_AMBE_ONLY=1", "1", "-", 0, "this computer is only that", false, true},
+		{"default", "", 0, "", false},
+		{"NODESPOT_AMBE_ONLY=0", "0", 0, "", false},
+		{"NODESPOT_AMBE_ONLY=1", "1", 0, "this computer is only that", true},
+		{"it fails", "1", 1, "not set up", true},
 	} {
 		dir := t.TempDir()
-		helper, tty, did := filepath.Join(dir, "helper"), filepath.Join(dir, "tty"), filepath.Join(dir, "did")
+		helper, did := filepath.Join(dir, "helper"), filepath.Join(dir, "did")
 		if err := os.WriteFile(helper, []byte(fmt.Sprintf("#!/bin/sh\n[ \"$*\" = \"ambe-only on\" ] || exit 9\n: >%s\nexit %d\n", did, c.code)), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if c.answer != "-" {
-			if err := os.WriteFile(tty, []byte(c.answer), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
-		script := "set -eu\nsay() { :; }\nHAT_WANT=ask\nAMBE_WANT=" + c.want + "\n" + s[i:j] + "ambe_only\nprintf '\\nRESULT=%s HAT=%s\\n' \"$AMBE_RESULT\" \"$HAT_WANT\"\n"
+		script := "set -eu\nsay() { :; }\ndie() { echo \"$*\"; exit 1; }\nTAKEOVER_UNDO=0\n" + s[i:j] + s[k:l] + "ambe_only\nprintf '\\nRESULT=%s\\n' \"$AMBE_RESULT\"\n"
 		cmd := exec.Command("sh", "-c", script)
-		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "NODESPOT_HELPER=" + helper, "NODESPOT_TTY=" + tty}
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "NODESPOT_HELPER=" + helper, "NODESPOT_AMBE_ONLY=" + c.ambe}
 		b, err := cmd.CombinedOutput()
 		out := string(b)
 		_, statErr := os.Stat(did)
-		hat := " HAT=ask\n"
-		if c.did && c.code == 0 {
-			hat = " HAT=0\n"
-		}
-		if err != nil || !strings.Contains(out, "RESULT="+c.result) || c.result == "" && !strings.Contains(out, "RESULT= HAT") ||
-			!strings.HasSuffix(out, hat) || strings.Contains(out, "What is this computer for?") != c.asked || (statErr == nil) != c.did {
+		if err != nil || !strings.Contains(out, "RESULT="+c.result) || c.result == "" && !strings.HasSuffix(out, "RESULT=\n") || (statErr == nil) != c.did {
 			t.Errorf("%s: %v, did %v\n%s", c.name, err, statErr == nil, out)
 		}
 	}

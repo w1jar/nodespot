@@ -249,7 +249,7 @@ func (e *env) ticket2(role, id string) string {
 func (e *env) dialWS(role, query, origin string) (*websocket.Conn, *http.Response, error) {
 	h := http.Header{}
 	if c := e.ck[role]; c != "" {
-		h.Set("Cookie", auth.CookieName+"="+c)
+		h.Set("Cookie", auth.CookieNameHTTP+"="+c)
 	}
 	if origin == "" {
 		origin = e.ts.URL

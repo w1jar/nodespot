@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.10.0] - 2026-12-31
+## [1.10.0] - 2027-01-01
 
 ### Added
 - AllStar: Opus audio at 48 kHz with nodes that support it; other nodes get µ-law as before (can be turned off)
@@ -13,6 +13,36 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 - If you turn Opus off, turn it on again before going back to 1.9 or older: those versions cannot load a configuration with it off
+
+## [1.9.9] - 2027-01-01
+
+Everything new since 1.8:
+
+### Added
+- Listen bar at the bottom of every page while you listen: sound meter, mute, volume, talk button, microphone and speaker choice
+- **Radio levels** on the Dashboard: how the network sounds on your radio and how you sound on the network
+- AMBE server built in: other nodes can use this one's USB sticks and software vocoder
+- Vocoders page in Settings: software, a USB stick or an AMBE server, also one for each timeslot
+- Use a computer without a radio only as an AMBE server
+- D-Star: talk from the browser without an AMBE stick
+- D-Star radios on an MMDVM hat (experimental), with reflector linking and caller names on the radio
+- YSF: DG-ID
+
+### Changed
+- One Listen button in the header instead of Auto Listen, Enable PTT and the buttons on each tile
+- New layout for the Dashboard tiles, the Now Calling map and the phone header
+- The RX and TX levels moved from the station popup to Radio levels
+- D-Star is no longer marked Experimental, and sounds clearer without an AMBE stick
+- P25 and YSF wide voice: more natural voices
+- Encrypted backups have their own password
+- The installer asks no questions: it sets up a normal node
+
+### Fixed
+- Listen: fewer clicks, also over plain http
+- Lost packets are smoothed over on D-Star, DMR, BrandMeister, TGIF and YSF
+- AMBE sticks and servers: fewer dropouts, and the end of a call is no longer cut off
+- Signing in on the `http://` address works again after you have signed in on the `https://` address
+- Split: the OLED and Nextion displays show calls on TS1 too
 
 ## [1.9.8] - 2026-12-31
 
