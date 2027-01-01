@@ -240,3 +240,36 @@ func TestWideProcessingMatchesFrame(t *testing.T) {
 		}
 	}
 }
+
+// Silence is not worked out, which must not cut the end of a sound off or
+// change its start.
+func TestUpSilence(t *testing.T) {
+	u := NewUp()
+	var f, zero Frame
+	for i := range f {
+		f[i] = int16(9000 * math.Sin(2*math.Pi*700*float64(i)/SampleRate))
+	}
+	var got []int16
+	for _, x := range []*Frame{&zero, &f, &zero, &zero, &f} {
+		got = u.Process(x[:], got)
+	}
+	// The same by hand: the filter over all of the input at once.
+	in := make([]float64, len(u.hist), len(u.hist)+5*len(f))
+	for _, x := range []*Frame{&zero, &f, &zero, &zero, &f} {
+		for _, s := range x {
+			in = append(in, float64(s))
+		}
+	}
+	for i := range got {
+		var v float64
+		for j := range resPhaseLen {
+			v += resCoef[resFactor*j+i%resFactor] * in[len(u.hist)+i/resFactor-j]
+		}
+		if want := clip16(v * resFactor); got[i] != want {
+			t.Fatalf("sample %d is %d, want %d", i, got[i], want)
+		}
+	}
+	if len(got) != 5*WideSamples || got[2*WideSamples] == 0 {
+		t.Errorf("%d samples, the first after the sound is %d", len(got), got[2*WideSamples])
+	}
+}

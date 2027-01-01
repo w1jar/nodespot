@@ -108,6 +108,10 @@ func NewUp() *Up { return &Up{} }
 
 // Process appends resFactor output samples per input sample to out.
 func (u *Up) Process(in []int16, out []int16) []int16 {
+	if u.hist == ([resPhaseLen - 1]float64{}) && silent(in) {
+		// Silence after silence, which is most of what the node adds to a call.
+		return append(out, make([]int16, len(in)*resFactor)...)
+	}
 	hl := len(u.hist)
 	buf := make([]float64, 0, hl+len(in))
 	buf = append(buf, u.hist[:]...)
@@ -126,6 +130,15 @@ func (u *Up) Process(in []int16, out []int16) []int16 {
 	}
 	copy(u.hist[:], buf[len(buf)-hl:])
 	return out
+}
+
+func silent(in []int16) bool {
+	for _, s := range in {
+		if s != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // Frame converts one 20 ms frame.

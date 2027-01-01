@@ -3,39 +3,67 @@ package audio
 import "math"
 
 // LowPass keeps the sounds below a limit, on 48 kHz audio: for a radio module
-// whose own low-pass is off (docs/OPUS.md). It is a linear-phase FIR (Kaiser
-// window, as the converters'), flat to lowPassEdge below the limit and about
-// 60 dB down from the limit on, so the limit is the highest sound that gets
-// through. It delays the audio by 4 ms. It is not safe for concurrent use.
+// whose own low-pass is off (docs/OPUS.md). It is flat to lowPassEdge below the
+// limit and about 60 dB down from the limit on, so the limit is the highest
+// sound that gets through. Nothing above 8 kHz is left then, so the long filter
+// runs at 16 kHz, between two short ones that change the rate: a quarter of the
+// work at 48 kHz, which a Raspberry Pi feels. All are linear-phase FIRs (Kaiser
+// window, as the converters'); they delay the audio by 5 ms. It is not safe for
+// concurrent use.
 type LowPass struct {
 	h    [lowPassHalf + 1]float64 // the first half and the middle tap; the rest mirrors it
-	hist [2 * lowPassHalf]float64
+	in   [rateTaps - 1]float64    // the last audio at 48 kHz
+	mid  [2 * lowPassHalf]float64 // and at 16 kHz, before the long filter
+	back [ratePhase - 1]float64   // and after it
 }
 
 const (
-	lowPassHalf = 192 // taps on each side of the middle one
+	lowPassHalf = 64 // taps on each side of the middle one, at 16 kHz
 	lowPassEdge = 540.0
+
+	lowPassDown = 3 // 48 kHz to 16
+	lowRate     = WideRate / lowPassDown
+	lowSamples  = WideSamples / lowPassDown
+
+	rateHalf  = 28 // of the filter that changes the rate, at 48 kHz
+	rateTaps  = 2*rateHalf + 1
+	ratePhase = rateTaps / lowPassDown // taps for each sample of the way back
 )
 
-// NewLowPass returns a filter that passes nothing from limitHz on.
-func NewLowPass(limitHz float64) *LowPass {
-	l := &LowPass{}
-	fc := (limitHz - lowPassEdge/2) / WideRate // the middle of the slope, cycles per sample
+// rateCoef passes 0-6 kHz and stops from 10 kHz on. What lies between folds to
+// 6-8 kHz, which the long filter takes off.
+var rateCoef = func() (h [rateTaps]float64) {
+	kaiserLowPass(h[:], 8000.0/WideRate)
+	return h
+}()
+
+// kaiserLowPass fills h, of an odd length, with a low-pass of gain 1 whose
+// slope has its middle at fc cycles per sample.
+func kaiserLowPass(h []float64, fc float64) {
+	half := len(h) / 2
 	var sum float64
-	for i := range l.h {
-		x := float64(i - lowPassHalf)
+	for i := range h {
+		x := float64(i - half)
 		sinc := 2 * fc
 		if x != 0 {
 			sinc = math.Sin(2*math.Pi*fc*x) / (math.Pi * x)
 		}
-		r := x / lowPassHalf
-		l.h[i] = sinc * bessel0(resBeta*math.Sqrt(1-r*r)) / bessel0(resBeta)
-		sum += 2 * l.h[i]
+		r := x / float64(half)
+		h[i] = sinc * bessel0(resBeta*math.Sqrt(1-r*r)) / bessel0(resBeta)
+		sum += h[i]
 	}
-	sum -= l.h[lowPassHalf] // there is one middle tap
-	for i := range l.h {
-		l.h[i] /= sum
+	for i := range h {
+		h[i] /= sum
 	}
+}
+
+// NewLowPass returns a filter that passes nothing from limitHz on, which is at
+// most 6000.
+func NewLowPass(limitHz float64) *LowPass {
+	var h [2*lowPassHalf + 1]float64
+	kaiserLowPass(h[:], (limitHz-lowPassEdge/2)/lowRate)
+	l := &LowPass{}
+	copy(l.h[:], h[:])
 	return l
 }
 
@@ -50,14 +78,27 @@ func (l *LowPass) Process(w *Wide) {
 // run is w filtered, which may be over full scale: a clipped sound is louder
 // without its harmonics.
 func (l *LowPass) run(w *Wide) (out [WideSamples]float64) {
-	var buf [2*lowPassHalf + len(w)]float64
-	copy(buf[:], l.hist[:])
+	var in [rateTaps - 1 + WideSamples]float64
+	copy(in[:], l.in[:])
 	for i, s := range w {
-		buf[len(l.hist)+i] = float64(s)
+		in[len(l.in)+i] = float64(s)
 	}
-	copy(l.hist[:], buf[len(w):])
-	for i := range w {
-		x := buf[i : i+2*lowPassHalf+1]
+	copy(l.in[:], in[WideSamples:])
+	var mid [2*lowPassHalf + lowSamples]float64
+	copy(mid[:], l.mid[:])
+	for i := range lowSamples {
+		x := in[i*lowPassDown : i*lowPassDown+rateTaps]
+		v := rateCoef[rateHalf] * x[rateHalf]
+		for j := 0; j < rateHalf; j++ {
+			v += rateCoef[j] * (x[j] + x[rateTaps-1-j])
+		}
+		mid[len(l.mid)+i] = v
+	}
+	copy(l.mid[:], mid[lowSamples:])
+	var back [ratePhase - 1 + lowSamples]float64
+	copy(back[:], l.back[:])
+	for i := range lowSamples {
+		x := mid[i : i+2*lowPassHalf+1]
 		// Four sums at once: the multiplications need not wait for each other.
 		var a, b, c, d float64
 		for j := 0; j < lowPassHalf; j += 4 {
@@ -69,18 +110,36 @@ func (l *LowPass) run(w *Wide) (out [WideSamples]float64) {
 			c += h[2] * (lo[2] + hi[1])
 			d += h[3] * (lo[3] + hi[0])
 		}
-		out[i] = a + b + c + d + l.h[lowPassHalf]*x[lowPassHalf]
+		back[len(l.back)+i] = lowPassDown * (a + b + c + d + l.h[lowPassHalf]*x[lowPassHalf])
+	}
+	copy(l.back[:], back[lowSamples:])
+	// Two of every three samples the way back would be zero; they are left out.
+	for i := range lowSamples {
+		x := back[i : i+ratePhase]
+		var a, b, c float64
+		for j, v := range x {
+			h := rateCoef[rateTaps-lowPassDown*(j+1) : rateTaps-lowPassDown*j]
+			a += h[0] * v
+			b += h[1] * v
+			c += h[2] * v
+		}
+		o := out[i*lowPassDown : i*lowPassDown+lowPassDown]
+		o[0], o[1], o[2] = a, b, c
 	}
 	return out
 }
 
 // Reset forgets the audio before the next frame: a new stream starts.
-func (l *LowPass) Reset() { clear(l.hist[:]) }
+func (l *LowPass) Reset() {
+	clear(l.in[:])
+	clear(l.mid[:])
+	clear(l.back[:])
+}
 
 // AirLimit is a LowPass for the very last step before a transmitter: nothing
 // after it may clip, as that would make sounds above the limit again. Where the
 // filtered audio is over full scale it turns it down instead, on a gain without
-// steps, for which it looks 5 ms ahead. It delays the audio by 9 ms in all. It
+// steps, for which it looks 5 ms ahead. It delays the audio by 10 ms in all. It
 // is not safe for concurrent use.
 type AirLimit struct {
 	lp   *LowPass

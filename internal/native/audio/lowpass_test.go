@@ -46,6 +46,38 @@ func TestLowPass(t *testing.T) {
 	}
 }
 
+// Changing the rate adds no other sounds to a tone that gets through: none of
+// 16 kHz minus the tone, for one.
+func TestLowPassAddsNothing(t *testing.T) {
+	for _, hz := range []float64{300, 1000, 2950, 5400} {
+		l := NewLowPass(6000)
+		var left, all float64
+		for n := 0; n < 10; n++ {
+			var w Wide
+			for i := range w {
+				w[i] = int16(math.Round(30000 * math.Sin(2*math.Pi*hz*float64(n*len(w)+i)/WideRate)))
+			}
+			out := l.run(&w)
+			if n < 3 {
+				continue
+			}
+			var c, s float64 // 20 ms hold a whole number of periods
+			for i, v := range out {
+				p := 2 * math.Pi * hz * float64(i) / WideRate
+				c, s = c+v*math.Cos(p)*2/WideSamples, s+v*math.Sin(p)*2/WideSamples
+			}
+			for i, v := range out {
+				p := 2 * math.Pi * hz * float64(i) / WideRate
+				d := v - c*math.Cos(p) - s*math.Sin(p)
+				left, all = left+d*d, all+v*v
+			}
+		}
+		if db := 10 * math.Log10(left/all); db > -65 {
+			t.Errorf("%.0f Hz: other sounds are only %.1f dB down", hz, db)
+		}
+	}
+}
+
 // Audio far over full scale comes out below the limit and without clipping;
 // audio that fits is only filtered.
 func TestAirLimit(t *testing.T) {

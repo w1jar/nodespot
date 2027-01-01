@@ -14,7 +14,7 @@ Since 1.9.10 (issue 200). An AllStar link between two nodes that support it carr
 
 The setting is "Opus audio (48 kHz)" under AllStar, Advanced (`opus`, on by default). It is saved only while it is off: a node older than 1.9.10 does not start with a configuration that has it (`unknown setting "opus"`), so turn Opus on again before going back to an older version. The dashboard tile of a node linked with Opus shows HD, left of the gear. The log says which codec a link got (`allstar: codec`), for a call we placed, whether we offered Opus and the format the far node answered (0x4 is ulaw, 0x400000000 Opus), and so does `link.codec` in the mode's status.
 
-The codec is `github.com/pion/opus`, in pure Go, as the packages are built without cgo. On a server CPU 20 ms take about 0.12 ms to encode and 0.03 ms to decode, with no allocations. It has not been measured on a Raspberry Pi.
+The codec is `github.com/pion/opus`, in pure Go, as the packages are built without cgo. On a server CPU 20 ms take about 0.12 ms to encode and 0.03 ms to decode, with no allocations. TX audio above Standard adds about 0.06 ms to a call the radio transmits.
 
 ## In the node
 
@@ -41,9 +41,9 @@ The node works on 20 ms frames at 8 kHz, and still does: nearly every call start
 
 - the module's own low-pass (the K4H818's voice low-pass) is programmed off, whatever its switch says, and back to its switch when the pick is undone;
 - the 48 kHz side of the call goes through a low-pass at the limit, the software pre-emphasis when that is on, and the AGC, as the 8 kHz side does;
-- then everything for the radio (the call, tones, the ID, and 8 kHz calls raised to 48 kHz, which sound as before) goes through a last low-pass at the limit, 60 dB down from there on. Nothing clips after it: audio over full scale is turned down instead, so a loud call cannot make the signal wider. The filters delay a call by 13 ms.
+- then everything for the radio (the call, tones, the ID, and 8 kHz calls raised to 48 kHz, which sound as before) goes through a last low-pass at the limit, 60 dB down from there on. Nothing clips after it: audio over full scale is turned down instead, so a loud call cannot make the signal wider. The filters delay a call by 15 ms. They run at 16 kHz, as nothing above 6 kHz is left, which takes a third of the time it would at 48 kHz.
 
-The signal takes more spectrum. By Carson's rule at 5 kHz deviation it is about 18 kHz wide with the usual audio and 20, 21 and 22 kHz with 5, 5.5 and 6 kHz. These are estimates: the width has not been measured on a radio yet.
+The signal takes more spectrum. By Carson's rule at 5 kHz deviation it is about 18 kHz wide with the usual audio and 20, 21 and 22 kHz with 5, 5.5 and 6 kHz. These are estimates for the loudest audio. Measured on a board with an RTL-SDR, speech with TX audio at 6 kHz and 3.3 kHz peak deviation: the audio reaches 5.8 kHz, 99% of the power is within 8.9 kHz in the widest 85 ms, and the power outside the 25 kHz channel is 57 dB down. Full 5 kHz deviation has not been measured.
 
 A node older than 1.9.12 does not start with a configuration that has the pick, so set it back to Standard before going back.
 
@@ -62,4 +62,4 @@ A node older than 1.9.12 does not start with a configuration that has the pick, 
 
 - Against libopus 1.x (ffmpeg), both ways: voip, audio and low delay, 12 to 64 kbit/s, packets of 20 and 60 ms. Tones at 440, 3000 and 9000 Hz come through within 0.1 dB at 24 kbit/s and up.
 - Calls to real AllStar nodes (2027-01-01): 55553 (a parrot), 506310 and 506316 link with Opus. Nodes without it answer ulaw on the first call, or refuse and link with ulaw on the second, 0.16 s later. A real Asterisk 20.6 with ulaw first or Opus first in its list gives Opus.
-- Not tested yet: an incoming call from a real node, the CPU load on a Raspberry Pi, a USB sound device with no radio, and the width of the signal with more TX audio.
+- Not tested yet: an incoming call from a real node, the CPU load on a Raspberry Pi with the present filters, a USB sound device with no radio, and the width of the signal with more TX audio at full deviation.
