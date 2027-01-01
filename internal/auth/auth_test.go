@@ -197,6 +197,34 @@ func TestCookieFlags(t *testing.T) {
 	}
 }
 
+// A login over HTTPS must not get in the way of one over plain HTTP: a browser
+// does not let an HTTP page replace a Secure cookie of the same name.
+func TestCookiePerScheme(t *testing.T) {
+	s := newSvc(t)
+	secure := httptest.NewRequest("GET", "https://x/", nil) // sets TLS
+	plain := httptest.NewRequest("GET", "http://x/", nil)
+	for _, c := range []struct {
+		r    *http.Request
+		name string
+	}{{secure, CookieName}, {plain, CookieNameHTTP}} {
+		w := httptest.NewRecorder()
+		s.SetCookie(w, c.r, "tok")
+		s.ClearCookie(w, c.r)
+		for _, ck := range w.Result().Cookies() {
+			if ck.Name != c.name {
+				t.Errorf("%s: cookie %s, want %s", c.r.URL, ck.Name, c.name)
+			}
+		}
+	}
+	for _, r := range []*http.Request{secure, plain} {
+		r.AddCookie(&http.Cookie{Name: CookieName, Value: "over-https"})
+		r.AddCookie(&http.Cookie{Name: CookieNameHTTP, Value: "over-http"})
+	}
+	if TokenFrom(secure) != "over-https" || TokenFrom(plain) != "over-http" {
+		t.Errorf("tokens: https %q, http %q", TokenFrom(secure), TokenFrom(plain))
+	}
+}
+
 // fakeLinux knows one user.
 type fakeLinux struct {
 	name, pw string

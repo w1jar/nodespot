@@ -119,7 +119,7 @@ Digital modes are built into the node; there is nothing to enable. `NODESPOT_DV=
 
 ### A radio hat at install (`NODESPOT_HAT`)
 
-On a Raspberry Pi the first install asks whether there is a radio hat on the Pi's pins (an MMDVM hat or a SHARI PiHat). If you answer yes, it prepares the Pi as **Prepare the Pi** in the settings does: the serial port is freed for the hat (the login on it and Bluetooth are turned off) and the I2C bus for small displays is turned on. This needs a restart, which the installer leaves to you. It does not ask when the serial port is set up already. To answer beforehand, use `NODESPOT_HAT=1` or `NODESPOT_HAT=0`:
+For a radio hat on the Raspberry Pi's pins (an MMDVM hat or a SHARI PiHat), `NODESPOT_HAT=1` (or `yes`, `true`) prepares the Pi as **Prepare the Pi** in the settings does: the serial port is freed for the hat (the login on it and Bluetooth are turned off) and the I2C bus for small displays is turned on. This needs a restart, which the installer leaves to you. Without it the installer changes nothing on the Pi, and you can prepare it later in the settings:
 
 ```sh
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_HAT=1 sh
@@ -137,7 +137,7 @@ It uses the same code as the web page's Install button (`nodespot-helper vocoder
 
 ### Only an AMBE server (`NODESPOT_AMBE_ONLY`)
 
-A computer without a radio can just offer its vocoders to the **nodespot** nodes on the network. The first install asks whether this computer is a node or only an AMBE server. `NODESPOT_AMBE_ONLY=1` (or `yes`, `true`) makes it only that without asking, also on a later run; `0` (or `no`, `false`) does not ask. It cannot be combined with `NODESPOT_HAT=1` or `NODESPOT_TAKEOVER=undo`.
+A computer without a radio can just offer its vocoders to the **nodespot** nodes on the network. `NODESPOT_AMBE_ONLY=1` (or `yes`, `true`) makes it only that, also on a later run; without it the computer becomes a node. It cannot be combined with `NODESPOT_HAT=1` or `NODESPOT_TAKEOVER=undo`.
 
 ```sh
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_AMBE_ONLY=1 sh

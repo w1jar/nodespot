@@ -3,12 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.9.9] - 2026-12-31
+## [1.9.9] - 2027-01-01
 
 ### Added
 - The node's log has a line per network call with its lost and late packets, for analog radios
 
+### Changed
+- The installer asks no questions: it sets up a normal node. `NODESPOT_HAT=1` and `NODESPOT_AMBE_ONLY=1` still do the rest
+
 ### Fixed
+- Signing in on the `http://` address works again after you have signed in on the `https://` address
 - Listen over plain http: clicks while the page is busy
 - D-Star: a lost packet no longer cuts the voice out for a moment
 - DMR, BrandMeister, TGIF and YSF: lost packets are smoothed over, on an analog radio and in its Listen
@@ -135,10 +139,11 @@ Release notes are taken from the section of the tag being released
 - AMBE sticks and servers: fewer dropouts, and faster recovery after a network problem
 - Listen in the browser: fewer clicks, and the end of a call is no longer cut off
 
-## [1.8.17] - 2026-12-31
+## [1.8.17] - 2027-01-01
 
 ### Fixed
 
+- Signing in on the `http://` address works again after you have signed in on the `https://` address
 - Listen over plain http: clicks while the page is busy
 
 ## [1.8.16] - 2026-12-30
