@@ -387,12 +387,18 @@ func (e *Engine) voiceRecSettings() any {
 	out := map[string]any{
 		"version":  e.o.Version,
 		"preset":   e.cfg.Station.Radio.Preset,
-		"filters":  e.cfg.Station.Radio.Filters(),
 		"vocoder":  e.vocoderStatusLocked(),
 		"advanced": a,
 		"inUse": map[string]any{"plFilter": p.plFilter, "softwareEmphasis": p.flatAudio, "rxGainDb": p.rxGainDb, "txGainDb": p.txGainDb,
 			"rxAGC": p.radioAGC, "txAGC": p.modeAGC},
 		"radio": e.o.Radio.Levels(),
+	}
+	switch in := e.info.Interface; { // the module's own filters
+	case in.K4H818:
+		k, _ := e.cfg.Station.Radio.k4h818Settings()
+		out["filters"] = k.Filters
+	case in.SA818:
+		out["filters"] = e.cfg.Station.Radio.Filters()
 	}
 	if e.active != nil {
 		path := e.levelPathOf(e.active.name)

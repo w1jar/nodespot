@@ -172,3 +172,17 @@ func TestVoiceRecorderSettings(t *testing.T) {
 		}
 	}
 }
+
+// A K4H818's filters are its own, not those saved for an SA818.
+func TestVoiceRecorderK4H818Filters(t *testing.T) {
+	t.Parallel()
+	e, _ := hatMeterEngine(t, &toneAMBE{}, nil)
+	e.mu.Lock()
+	e.info.Interface.K4H818 = true
+	e.cfg.Station.Radio.K4H818 = &K4H818Config{RxMHz: 446.5, TxMHz: 446.5, Filters: &K4H818Filters{VoiceHighPass: bp(false)}}
+	e.mu.Unlock()
+	b, err := json.Marshal(e.voiceRecSettings())
+	if err != nil || !strings.Contains(string(b), `"voiceHighPass":false`) {
+		t.Errorf("%v %s", err, b)
+	}
+}
