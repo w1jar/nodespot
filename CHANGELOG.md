@@ -9,6 +9,7 @@ Release notes are taken from the section of the tag being released
 - Record voice (Settings, Vocoders, Advanced): saves the sound before and after the vocoder, to find out why a transmission sounds bad
 
 ### Fixed
+- Less warble with an AMBE stick, also one on an AMBE server: its noise suppressor is turned on
 - A digital radio on an MMDVM hat sounds clear on AllStar, EchoLink and other modes that need its voice decoded: it was garbled
 
 ## [1.9.12] - 2027-01-01

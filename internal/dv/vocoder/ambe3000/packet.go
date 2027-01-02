@@ -38,6 +38,7 @@ const (
 
 	fieldChanD   = 0x01 // CHAND: bit count, then the bits MSB first
 	fieldSpchD   = 0x00 // SPCHD: sample count, then 16-bit big-endian samples
+	fieldECMode  = 0x05
 	fieldRateP   = 0x0A
 	fieldProdID  = 0x30
 	fieldVersion = 0x31
@@ -52,6 +53,14 @@ const (
 
 	bits72 = 72
 )
+
+// ecMode is ECMODE's payload: the encoder's noise suppressor (bit 6) and the
+// tone detector (bit 12, on after a reset) on; companding, DTX, the echo
+// canceller and the echo suppressor off (AMBE-3000R manual 1.4, table 13).
+// Without it the suppressor is as the board's pin says, and where that is off
+// the noise between the words is coded as voice of a random pitch: a warble.
+// The software vocoder always suppresses it.
+var ecMode = []byte{0x10, 0x40}
 
 // rateDMR is RATEP's payload for DMR: AMBE+2, 2450 bps voice, 1150 bps FEC.
 var rateDMR = []byte{0x04, 0x31, 0x07, 0x54, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6F, 0x48}
@@ -175,7 +184,7 @@ func fieldLen(typ byte, body []byte) int {
 		switch body[0] {
 		case fieldReady:
 			return 1
-		case fieldRateP:
+		case fieldRateP, fieldECMode:
 			return 2 // the status
 		case fieldProdID, fieldVersion:
 			if i := bytes.IndexByte(body[1:], 0); i >= 0 {

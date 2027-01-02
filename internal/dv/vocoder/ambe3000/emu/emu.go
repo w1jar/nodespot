@@ -60,10 +60,13 @@ type Chip struct {
 	mu    sync.Mutex
 	stall time.Time // answers wait until then (Stall)
 	rate  string    // "", "dmr" or "dstar"
+	mode  [2]byte   // ECMODE
 	// Resets, Encodes and Decodes count what the chip was asked; RateDMR
 	// and RateDStar the rates it was set to; Refused the rate changes it
 	// refused.
 	Resets, Encodes, Decodes, RateDMR, RateDStar, Refused atomic.Int64
+	// ECModes counts the ECMODE fields it was sent.
+	ECModes atomic.Int64
 }
 
 const (
@@ -90,6 +93,14 @@ func (c *Chip) Rate() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.rate
+}
+
+// ECMode is the chip's encoder modes (ECMODE): 1000 after a reset here, as
+// with a board whose pins turn the noise suppressor off.
+func (c *Chip) ECMode() [2]byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.mode
 }
 
 // DStarFrameFor is the 9-byte frame the emulator's encode gives for pcm at
@@ -146,9 +157,18 @@ func (c *Chip) Handle(p []byte) []byte {
 		case 0x33:
 			c.Resets.Add(1)
 			c.mu.Lock()
-			c.rate = ""
+			c.rate, c.mode = "", [2]byte{0x10, 0}
 			c.mu.Unlock()
 			return c.packet(0x00, 0x39)
+		case 0x05:
+			if len(body) < 3 {
+				return nil
+			}
+			c.ECModes.Add(1)
+			c.mu.Lock()
+			c.mode = [2]byte(body[1:3])
+			c.mu.Unlock()
+			return c.packet(0x00, 0x05, 0)
 		case 0x30:
 			return c.packet(0x00, append([]byte{0x30}, "AMBE3000R\x00"...)...)
 		case 0x31:

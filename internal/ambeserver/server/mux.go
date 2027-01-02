@@ -99,6 +99,10 @@ var restore = []byte{
 	dv3k.FieldSpeechFmt, 0, 0,
 	dv3k.FieldGain, 0, 0,
 	dv3k.FieldInit, 3, // coder and decoder; also sets the flags for both
+	// The noise suppressor and the tone detector on, all else off. FieldInit
+	// leaves the suppressor to the board's pin, and without it the noise
+	// between the words is coded as a warble.
+	dv3k.FieldECMode, 0x10, 0x40,
 }
 
 // forChannel is a packet for a channel of the chip.

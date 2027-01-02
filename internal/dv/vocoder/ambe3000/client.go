@@ -501,6 +501,7 @@ func (c *Client) sayRateAgain(s *session, r rate) {
 		s.rateDue.Store(0) // the frame's own write fails too, and is counted
 		return
 	}
+	_ = s.sendECMode() // with the rate: what forgot one forgot the other
 	c.debugf("AMBE vocoder rate set again", "rate", r.String(), "at", s.where)
 }
 
@@ -1088,7 +1089,16 @@ func (s *session) setup() (Info, error) {
 		info.Version = cstring(b)
 	}
 	s.rate.Store(-1) // none yet
-	return info, s.setRate(rateIsDMR)
+	if err := s.setRate(rateIsDMR); err != nil {
+		return info, err
+	}
+	return info, s.sendECMode()
+}
+
+// sendECMode sets the encoder's modes (ecMode). Nothing waits for the answer,
+// which read throws away: a server that does not know the field still codes.
+func (s *session) sendECMode() error {
+	return s.l.write(controlPacket(append([]byte{fieldECMode}, ecMode...)...))
 }
 
 // reset resets the chip and waits for it.
@@ -1180,6 +1190,9 @@ func (s *session) read() {
 			if p[3] != typeControl {
 				s.waiter(p[3]).put(p)
 				continue
+			}
+			if p[hdrLen] == fieldECMode {
+				continue // sendECMode's: nobody waits for it
 			}
 			if s.rateDue.Load() > sinceStart() {
 				if b, err := payload(p); err == nil && len(b) > 0 && b[0] == fieldRateP {
