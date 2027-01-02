@@ -29,9 +29,9 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
       <button type="button" class="btn btn-sm {rec.on ? 'btn-primary' : ''}" disabled={busy} data-testid="voice-rec-toggle"
         onclick={() => run(rec?.on ? api.voiceRecStop : api.voiceRecStart)}>{rec.on ? 'Stop recording' : 'Record'}</button>
-      <button type="button" class="btn btn-sm" disabled={busy || !rec.calls} data-testid="voice-rec-download" onclick={() => run(async () => { await api.voiceRecDownload(); })}>Download</button>
+      <button type="button" class="btn btn-sm" disabled={busy || !rec.calls || (!rec.on && !!rec.pending)} data-testid="voice-rec-download" onclick={() => run(async () => { await api.voiceRecDownload(); })}>Download</button>
       <button type="button" class="btn btn-sm" disabled={busy || !rec.calls} data-testid="voice-rec-delete" onclick={() => (asking = true)}>Delete</button>
-      <span class="text-muted" role="status" data-testid="voice-rec-status">{#if rec.note}{rec.note}{:else if rec.calls}{rec.calls} {rec.calls === 1 ? 'recording' : 'recordings'}, {(rec.bytes / 1048576).toFixed(1)} MB{:else if rec.on}Waiting for a transmission{:else}No recordings{/if}</span>
+      <span class="text-muted" role="status" data-testid="voice-rec-status">{#if rec.note}{rec.note}{:else if rec.calls}{rec.calls} {rec.calls === 1 ? 'recording' : 'recordings'}, {(rec.bytes / 1048576).toFixed(1)} MB{:else if rec.on}Waiting for a transmission{:else}No recordings{/if}{#if rec.pending && !rec.on}. Preparing the sound after the vocoder{/if}</span>
     </div>
   </div>
   <Confirm bind:open={asking} title="Delete the recordings?" message="All voice recordings are deleted from the node." confirmLabel="Delete" onconfirm={() => run(api.voiceRecDelete)} />

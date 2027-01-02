@@ -100,6 +100,7 @@ const chipOnHold = 2 * time.Second
 
 // coded notes that c coded a frame of slot.
 func (e *Engine) coded(slot int, c *ambe3000.Client) {
+	e.vocUsed.Store(time.Now().UnixNano())
 	if id := c.Info().ProdID; id == "" || id == ambe3000.SoftwareChip || slot < 0 || slot > 2 {
 		return
 	}
@@ -657,6 +658,7 @@ func (v slotAMBE) client() (c *ambe3000.Client, pinned bool) {
 
 // take is the encoder for a DMR frame, nil if the other timeslot has it.
 func (v slotAMBE) take() *ambe3000.Client {
+	v.e.vocUsed.Store(time.Now().UnixNano())
 	c, pinned := v.client()
 	if pinned && !v.e.pinTake(v.slot, true) {
 		return nil

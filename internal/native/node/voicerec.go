@@ -2,7 +2,6 @@ package node
 
 import (
 	"context"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,7 +35,7 @@ import (
 const (
 	voiceRecDir     = "voicerec"
 	voiceRecMaxTime = 30 * time.Minute
-	voiceRecMaxSize = 32 << 20        // of files: about 15 minutes of talk
+	voiceRecMaxSize = 32 << 20        // of files: about 10 minutes of talk
 	voiceRecMaxTalk = 3 * time.Minute // of audio; a longer one goes on in another pair of files
 	voiceRecIdle    = time.Second     // a transmission with no frame this long has ended
 	voiceRecQueue   = 1024            // events
@@ -47,6 +46,7 @@ const (
 const (
 	recMic    = "mic"     // an analog radio's audio from the sound chip, before the node's filters
 	recEncode = "encode"  // into the vocoder, and the frames it made
+	recAfter  = "after"   // what those frames sound like, decoded when the transmission is over (voicerec_after.go)
 	recDecode = "decode"  // the frames into the vocoder, and the audio it made
 	recRadio  = "radio"   // a hat radio's frames that go on as they are, decoded only to record them
 	recSent   = "to-mode" // a hat radio's audio as an analog mode gets it, after the gain and AGC
@@ -60,8 +60,10 @@ type VoiceRec struct {
 	Bytes    int64      `json:"bytes"`
 	MaxBytes int64      `json:"maxBytes"`
 	// Note says why it turned itself off.
-	Note  string   `json:"note,omitempty"`
-	Files []string `json:"files"`
+	Note string `json:"note,omitempty"`
+	// Pending is how many recordings wait for their sound after the vocoder.
+	Pending int      `json:"pending,omitempty"`
+	Files   []string `json:"files"`
 }
 
 // VoiceRecPart is a part of a file of the recorder.
@@ -87,8 +89,10 @@ type voiceRecTalk struct {
 	slot        int
 	start, last time.Time
 	frames      int
+	head        string // more lines for the top of the text file
 	txt         strings.Builder
 	pcm         []byte
+	ambe        [][vocoder.AMBEBytes]byte // recEncode: the frames, to decode later
 }
 
 type voiceRec struct {
@@ -103,6 +107,8 @@ type voiceRec struct {
 	note  string
 	size  int64 // of the files
 	talks map[string]*voiceRecTalk
+	todo  []*voiceRecJob // recordings to decode; the first is under way
+	offAt time.Time      // when it was last turned off
 }
 
 func newVoiceRec(stateDir string, log *slog.Logger) *voiceRec {
@@ -139,8 +145,9 @@ func (r *voiceRec) put(ev voiceRecEvent) {
 
 // startVoiceRec starts the recorder's writer. Called from Start.
 func (e *Engine) startVoiceRec() {
-	e.wg.Add(1)
+	e.wg.Add(2)
 	go func() { defer e.wg.Done(); e.voiceRec.run(e.ctx) }()
+	go func() { defer e.wg.Done(); e.decodeRecordings(e.ctx) }()
 }
 
 func (r *voiceRec) run(ctx context.Context) {
@@ -178,18 +185,9 @@ func (r *voiceRec) handle(ev voiceRecEvent) {
 		r.talks[key] = t
 	}
 	t.last = ev.at
-	t.frames++
-	ok := "ok"
-	if !ev.ok {
-		ok = "FAILED"
-	}
-	frame := "-"
-	if ev.ambe != nil {
-		frame = fmt.Sprintf("%x", *ev.ambe)
-	}
-	fmt.Fprintf(&t.txt, "%d %.1f %s %s %.1f\n", ev.at.Sub(t.start).Milliseconds(), float64(ev.took.Microseconds())/1000, ok, frame, recDb(&ev.pcm))
-	for _, s := range ev.pcm {
-		t.pcm = binary.LittleEndian.AppendUint16(t.pcm, uint16(s))
+	t.add(ev.at.Sub(t.start), ev.took, ev.ok, ev.ambe, &ev.pcm)
+	if ev.place == recEncode && ev.ambe != nil {
+		t.ambe = append(t.ambe, *ev.ambe)
 	}
 }
 
@@ -215,30 +213,41 @@ func (r *voiceRec) tick(now time.Time) {
 	}
 }
 
+// off turns the recorder off. Called with mu.
+func (r *voiceRec) off(note string) {
+	r.on.Store(false)
+	r.note, r.offAt = note, time.Now()
+}
+
 // end turns the recorder off and saves what is under way. Called with mu.
 func (r *voiceRec) end(note string) {
-	r.on.Store(false)
-	r.note = note
+	r.off(note)
 	for key := range r.talks {
 		r.finish(key)
 	}
 }
 
-// finish writes the files of a transmission and forgets it. At the size limit
-// it turns the recorder off. Called with mu.
+// finish writes the files of a transmission and forgets it. Called with mu.
 func (r *voiceRec) finish(key string) {
 	t := r.talks[key]
 	delete(r.talks, key)
 	if t == nil {
 		return
 	}
-	txt := fmt.Sprintf("# %s, %d frames, %d frames of all recordings lost so far\n# milliseconds, vocoder took (ms), answered, AMBE frame, level (dBFS)\n%s",
-		t.start.UTC().Format("2006-01-02T15:04:05.000Z"), t.frames, r.lost.Load(), t.txt.String())
+	if r.save(t) && len(t.ambe) > 0 {
+		r.todo = append(r.todo, &voiceRecJob{slot: t.slot, start: t.start, frames: t.ambe})
+	}
+}
+
+// save writes the files of t and reports whether it did. At the size limit it
+// turns the recorder off. Called with mu.
+func (r *voiceRec) save(t *voiceRecTalk) bool {
+	txt := fmt.Sprintf("# %s, %d frames, %d frames of all recordings lost so far\n%s# milliseconds, vocoder took (ms), answered, AMBE frame, level (dBFS)\n%s",
+		t.start.UTC().Format("2006-01-02T15:04:05.000Z"), t.frames, r.lost.Load(), t.head, t.txt.String())
 	wav := append(wavHeader(len(t.pcm)), t.pcm...)
 	if r.size+int64(len(txt)+len(wav)) > voiceRecMaxSize {
-		r.on.Store(false)
-		r.note = "Stopped: the recordings are full. Download and delete them to record more."
-		return
+		r.off("Stopped: the recordings are full. Download and delete them to record more.")
+		return false
 	}
 	name := t.start.UTC().Format(dstarRecTime)
 	if t.slot != 0 {
@@ -251,9 +260,9 @@ func (r *voiceRec) finish(key string) {
 	}
 	if err != nil {
 		r.log.Warn("voice recorder: not saved", "err", err)
-		r.on.Store(false)
-		r.note = "Stopped: a recording could not be saved."
+		r.off("Stopped: a recording could not be saved.")
 	}
+	return err == nil
 }
 
 // free is name, or name with a number when a file of it with ext is there.
@@ -329,7 +338,7 @@ func (r *voiceRec) stop(note string) {
 func (r *voiceRec) status() VoiceRec {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	st := VoiceRec{On: r.on.Load(), MaxBytes: voiceRecMaxSize, Note: r.note}
+	st := VoiceRec{On: r.on.Load(), MaxBytes: voiceRecMaxSize, Note: r.note, Pending: len(r.todo)}
 	if st.On {
 		u := r.until
 		st.Until = &u
@@ -353,7 +362,7 @@ func (r *voiceRec) remove() error {
 		err = errors.Join(err, os.Remove(filepath.Join(r.dir, n)))
 	}
 	_, r.size = r.list()
-	r.note = ""
+	r.note, r.todo = "", nil
 	return err
 }
 

@@ -184,7 +184,7 @@ export interface TuneStatus {
 export interface HatTuneSettings { levelerTargetDb: number; voiceLevelDb: number; outLevelDb: number }
 export interface TuneAction { action: 'play' | 'stop' | 'next' | 'redo' | 'reference' | 'answer' | 'undo'; codec?: string; verdict?: 'comfortable' | 'quiet' | 'loud' }
 /** /api/voice/record: the voice recorder. */
-export interface VoiceRec { on: boolean; until?: string; calls: number; bytes: number; maxBytes: number; note?: string; files: string[] }
+export interface VoiceRec { on: boolean; until?: string; calls: number; bytes: number; maxBytes: number; note?: string; pending?: number; files: string[] }
 /** /api/dstar/record: the D-Star test recorder (test only, to be removed before 1.8.0). */
 export interface DStarRec { on: boolean; until?: string; calls: number; bytes: number; maxBytes: number; note?: string; files: string[] }
 /** GET/POST/DELETE /api/radio/autoset: the receive auto-set. */
