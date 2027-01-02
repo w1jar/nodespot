@@ -95,6 +95,7 @@ const (
 	OpBMKey         = "bm_key"               // {key?, clear?} -> BMState (saves or removes the BrandMeister API key; never returned)
 	OpDialPlan      = "dialplan"             // -> DialPlanInfo
 	OpSaveDialPlan  = "save_dialplan"        // {plan} -> DialPlanInfo (checked; the active mode uses it at once)
+	OpVoiceRec      = "voice_rec"            // {action: status|start|stop|delete|read, name?, offset?} -> VoiceRec, or VoiceRecPart for read (voicerec.go)
 	OpDStarRec      = "dstar_rec"            // {action: status|start|stop|delete|read, name?, offset?} -> DStarRec, or DStarRecPart for read (test only, dstarrec.go)
 	OpSubscribe     = "subscribe"            // the connection then streams Event lines
 )
@@ -663,6 +664,8 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			a.Limit = MaxDirResults
 		}
 		return e.SearchDirectory(ctx, a.Mode, a.Q, a.Limit)
+	case OpVoiceRec:
+		return e.voiceRecOp(req.Args)
 	case OpDStarRec:
 		return e.dstarRecOp(req.Args)
 	case OpReload:

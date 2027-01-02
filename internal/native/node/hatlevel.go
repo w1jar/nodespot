@@ -116,6 +116,9 @@ import (
 //
 // A Bridge call (AllStar, EchoLink, P25, M17) is never leveled here: the
 // Bridge's AGC levels it before it is encoded.
+// The radio's own calls to such a mode are measured from the audio the Bridge
+// decoded (rf.TapEvent.Decoded). They are not decoded again here: both would
+// use one decoder, which builds each frame on the one before.
 //
 // The gain index readings of the radio's own calls feed the limiter's
 // reference before it has seen speech (the power gap, HatDefaultGapDb by
@@ -716,7 +719,18 @@ func (m *hatMeter) handle(ctx context.Context, ev rf.TapEvent, now time.Time) {
 	// The frames are 49-bit AMBE+2 (no FEC), the form the driver's gain
 	// adjuster takes, so they convert directly.
 	c.gm.Add(dmr.AMBE(ev.Frame))
+	if ev.Decoded { // by the bridge, on the vocoder that would be asked here
+		var pcm [vocoder.PCMSamples]int16
+		if ev.PCM != nil {
+			pcm = *ev.PCM
+			m.setVocoder("ok")
+		}
+		m.add(c, pcm, ev.PCM != nil, now)
+		return
+	}
+	start := time.Now()
 	pcm, ok := m.decode(ctx, c.slot, ev.Frame, now)
+	m.e.voiceRec.coded(recRadio, c.slot, (*audio.Frame)(&pcm), ev.Frame, ok, time.Since(start))
 	m.add(c, pcm, ok, now)
 }
 

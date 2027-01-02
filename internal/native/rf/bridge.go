@@ -89,6 +89,12 @@ type BridgeConfig struct {
 	// to the radio), for listening in the browser. It is called from the
 	// audio pumps and must not block.
 	Tap func(f *audio.Frame)
+	// Decoded, when set, receives every AMBE+2 frame of the radio's calls with
+	// the audio the Bridge decoded from it, before any gain, and the end of
+	// each call (see TapEvent.Decoded). Sent receives the same calls' audio as
+	// the mode gets it. Both are called from the audio pump and must not block.
+	Decoded func(TapEvent)
+	Sent    func(f *audio.Frame)
 	// Levels are the audio levels of the Bridge (see Levels); SetLevels
 	// changes them while it runs.
 	Levels Levels
@@ -134,6 +140,8 @@ type Bridge struct {
 	lost   uint64
 	voc    uint64       // vocoder failures
 	txCall bool         // an RF call is passing to the mode
+	rfSrc  uint32       // the ID of the radio whose call is passing
+	rfSlot int          // the slot it is on
 	talker *mode.Talker // the RF call shown as a talker, nil when none
 	lv     Levels
 }
@@ -193,6 +201,8 @@ func (l Levels) normal() Levels {
 type bridgeJob struct {
 	data []byte // a voice frame; nil ends the call
 	call uint64
+	src  uint32 // the radio's ID
+	slot int    // the slot it calls on
 }
 
 // NewBridge returns the Bridge of c.
@@ -321,6 +331,20 @@ func (b *Bridge) txPump(ctx context.Context) {
 	var offset float64       // the hat makeup gain of the call under way
 	newCall := true          // the next frame starts a call
 	var imbe *imbecodec.Decoder
+	var tapped TapEvent // the call Decoded is told of (Call 0: none)
+	decoded := func(j bridgeJob, pcm *audio.Frame) {
+		if b.c.Decoded == nil {
+			return
+		}
+		ev := TapEvent{Slot: j.slot, Call: j.call, SrcID: j.src, Decoded: true}
+		tapped = ev
+		copy(ev.Frame[:], j.data)
+		if pcm != nil {
+			f := *pcm
+			ev.PCM = &f
+		}
+		b.c.Decoded(ev)
+	}
 	for {
 		var j bridgeJob
 		select {
@@ -330,6 +354,11 @@ func (b *Bridge) txPump(ctx context.Context) {
 		}
 		if j.data == nil {
 			b.c.Mode.EndTx()
+			if tapped.Call != 0 {
+				tapped.End = true
+				b.c.Decoded(tapped)
+				tapped = TapEvent{}
+			}
 			next = time.Time{}
 			agc.Reset()
 			fill.Reset()
@@ -352,6 +381,7 @@ func (b *Bridge) txPump(ctx context.Context) {
 					return
 				}
 				b.vocoderFailed("decode", err)
+				decoded(j, nil)
 				if errors.Is(err, vocoder.ErrPinned) {
 					// The chip codes the other timeslot's call: this one is not
 					// sent, rather than keying the network with dead air.
@@ -359,6 +389,7 @@ func (b *Bridge) txPump(ctx context.Context) {
 				}
 				fill.Missing((*audio.Frame)(&pcm))
 			} else {
+				decoded(j, (*audio.Frame)(&pcm))
 				fill.Good((*audio.Frame)(&pcm))
 			}
 		}
@@ -387,6 +418,9 @@ func (b *Bridge) txPump(ctx context.Context) {
 		}
 		if b.c.Tap != nil {
 			b.c.Tap(&out)
+		}
+		if b.c.Sent != nil {
+			b.c.Sent(&out)
 		}
 		b.c.Mode.Send(out)
 	}
@@ -654,7 +688,7 @@ func (b *Bridge) SendHeader(h network.CallHeader) error {
 		}
 	}
 	b.mu.Lock()
-	b.txCall = true
+	b.txCall, b.rfSrc, b.rfSlot = true, h.SrcID, h.Slot
 	b.mu.Unlock()
 	b.talkStart(h)
 	return nil
@@ -710,8 +744,11 @@ func (b *Bridge) SendFrame(f network.VoiceFrame) error {
 	if len(f.Data) != frameLen(b.c.Air.Codec) {
 		return nil
 	}
+	b.mu.Lock()
+	src, slot := b.rfSrc, b.rfSlot
+	b.mu.Unlock()
 	select {
-	case b.jobs <- bridgeJob{data: append([]byte(nil), f.Data...), call: f.Call}:
+	case b.jobs <- bridgeJob{data: append([]byte(nil), f.Data...), call: f.Call, src: src, slot: slot}:
 	default:
 		b.mu.Lock()
 		b.lost++

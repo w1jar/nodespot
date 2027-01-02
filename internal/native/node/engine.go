@@ -252,6 +252,7 @@ type Engine struct {
 	sx          simplex
 	listen      ListenHub     // the tap of what the node hears (listen.go); its own lock, safe under mu
 	tap         modeTap       // a mode's own decode for the listeners (listentap.go)
+	voiceRec    *voiceRec     // the voice recorder (voicerec.go)
 	dstarRec    *dstarRec     // the D-Star test recorder (dstarrec.go)
 	hatID       hatCWID       // the hat's CW ID timer (hatcwid.go)
 	web         webTx         // the browser's push-to-talk (webtx.go)
@@ -312,6 +313,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	e := &Engine{
 		info: info, o: o, log: o.Log, cfg: cfg, params: paramsFor(cfg, info.Interface),
 		modes: map[string]*instance{}, buildErr: map[string]string{}, tunes: map[string]Tune{},
+		voiceRec: newVoiceRec(o.StateDir, o.Log),
 		dstarRec: newDStarRec(o.StateDir, o.Log),
 	}
 	if p := o.tunePath(); p != "" {
@@ -398,6 +400,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	e.startHatMeter()
 	e.startTap()
 	e.startListenCapture()
+	e.startVoiceRec()
 	e.startDStarRec()
 	e.startAir()
 	e.startHatCWID()

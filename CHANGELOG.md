@@ -3,6 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.9.13] - 2027-01-02
+
+### Added
+- Record voice (Settings, Vocoders, Advanced): saves the sound before and after the vocoder, to find out why a transmission sounds bad
+
+### Fixed
+- A digital radio on an MMDVM hat sounds clear on AllStar, EchoLink and other modes that need its voice decoded: it was garbled
+
 ## [1.9.12] - 2027-01-01
 
 ### Added

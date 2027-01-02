@@ -15,6 +15,7 @@ import (
 	"github.com/w1jar/nodespot/internal/ambeserver/devices"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/dv/vocoder/ambe3000"
+	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
@@ -668,7 +669,9 @@ func (v slotAMBE) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([
 	if c == nil {
 		return vocoder.SilenceAMBE, vocoder.ErrPinned
 	}
+	start := time.Now()
 	f, err := c.Encode(ctx, pcm)
+	v.e.voiceRec.coded(recEncode, v.slot, (*audio.Frame)(pcm), f, err == nil, time.Since(start))
 	if err == nil {
 		v.e.coded(v.slot, c)
 	}
@@ -682,7 +685,9 @@ func (v slotAMBE) EncodeChecked(ctx context.Context, pcm *[vocoder.PCMSamples]in
 	if c == nil {
 		return vocoder.SilenceAMBE, false, vocoder.ErrPinned
 	}
+	start := time.Now()
 	f, ok, err := c.EncodeChecked(ctx, pcm)
+	v.e.voiceRec.coded(recEncode, v.slot, (*audio.Frame)(pcm), f, ok && err == nil, time.Since(start))
 	if ok && err == nil {
 		v.e.coded(v.slot, c)
 	}
@@ -694,7 +699,9 @@ func (v slotAMBE) Decode(ctx context.Context, f [vocoder.AMBEBytes]byte) ([vocod
 	if c == nil {
 		return [vocoder.PCMSamples]int16{}, vocoder.ErrPinned
 	}
+	start := time.Now()
 	pcm, err := c.Decode(ctx, f)
+	v.e.voiceRec.coded(recDecode, v.slot, (*audio.Frame)(&pcm), f, err == nil, time.Since(start))
 	if err == nil {
 		v.e.coded(v.slot, c)
 	}

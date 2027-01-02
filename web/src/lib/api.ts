@@ -3,7 +3,7 @@ import type {
   AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, RXTune, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, UpdatesBadge, DevInfo, User, AmbeSettings, AmbeStatus,
   UserListStatus, IPSC3Server, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
-  DStarRec, SetupStatus,
+  DStarRec, VoiceRec, SetupStatus,
 } from './types';
 import type { HttpsStatus, WebPortStatus } from './svcweb';
 import { tuneLeaveRequest } from './tuning';
@@ -107,13 +107,13 @@ async function downloadDiagnostics(maskIdentity: boolean): Promise<string> {
   return saveDownload(res, 'nodespot-diagnostics.tar.gz');
 }
 
-/** GET /api/dstar/record/zip: the calls of the D-Star test recorder (test only, to be removed before 1.8.0). */
-async function downloadDStarRec(): Promise<string> {
+/** GET /api/voice/record/zip, /api/dstar/record/zip: a recorder's files, saved like a backup (the D-Star one is test only, to be removed before 1.8.0). */
+async function downloadRecordings(kind: 'voice' | 'dstar'): Promise<string> {
   let res: Response;
   try {
-    res = await fetch('/api/dstar/record/zip', { credentials: 'same-origin', headers: { Accept: 'application/zip' } });
+    res = await fetch(`/api/${kind}/record/zip`, { credentials: 'same-origin', headers: { Accept: 'application/zip' } });
   } catch { throw new ApiError(0, 'network', 'Cannot reach the server'); }
-  return saveDownload(res, 'nodespot-dstar.zip');
+  return saveDownload(res, `nodespot-${kind}.zip`);
 }
 
 /** POST /api/restore/upload with progress (fetch cannot report upload progress). `backupPassword` opens an encrypted backup (`400 backup_password_required` without it, `403 bad_backup_password` when wrong). */
@@ -184,7 +184,13 @@ export const api = {
   dstarRecStart: () => req<DStarRec>('POST', '/dstar/record'),
   dstarRecStop: () => req<DStarRec>('POST', '/dstar/record/stop'),
   dstarRecDelete: () => req<DStarRec>('DELETE', '/dstar/record'),
-  dstarRecDownload: () => downloadDStarRec(),
+  dstarRecDownload: () => downloadRecordings('dstar'),
+  /** The voice recorder: the sound before and after the vocoder. */
+  voiceRec: () => req<VoiceRec>('GET', '/voice/record'),
+  voiceRecStart: () => req<VoiceRec>('POST', '/voice/record'),
+  voiceRecStop: () => req<VoiceRec>('POST', '/voice/record/stop'),
+  voiceRecDelete: () => req<VoiceRec>('DELETE', '/voice/record'),
+  voiceRecDownload: () => downloadRecordings('voice'),
   /** The guided Audio Tune test. Admin. */
   tuneStatus: () => req<TuneStatus>('GET', '/radio/tune'),
   tuneStart: () => req<TuneStatus>('POST', '/radio/tune'),

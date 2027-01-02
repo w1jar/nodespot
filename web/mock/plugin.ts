@@ -248,6 +248,7 @@ let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle'
 // MOCK_DSTAR=ro: the same link, but the reflector lets the node listen only ("REF001 C · receive only", receiveOnly).
 // MOCK_DSTAR=named: linked to XRF757 A, a reflector with a name in the lists.
 const dstarRec = { on: false, calls: 0 };
+const voiceRec = { on: false, calls: 0 };
 const dstarRO = process.env.MOCK_DSTAR === 'ro';
 if (process.env.MOCK_DSTAR === '1' || dstarRO) { active = 'dstar'; target = 'REF001 C'; tunes.dstar = { target: 'REF001 C' }; }
 if (process.env.MOCK_DSTAR === 'named') { active = 'dstar'; target = 'XRF757 A'; tunes.dstar = { target: 'XRF757 A' }; }
@@ -1020,6 +1021,13 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           for (const k of Object.keys(adv)) if (adv[k] === undefined) delete adv[k];
           station.advanced = adv; tune.state = 'applied'; audioTuned = true; pushNode();
           return json(res, 200, tuneStatus());
+        }
+        if (p.startsWith('/voice/record')) {
+          if (p === '/voice/record/zip') { res.setHeader('Content-Type', 'application/zip'); return res.end('PK\x05\x06' + '\0'.repeat(18)); }
+          if (m === 'POST') voiceRec.on = p === '/voice/record';
+          if (m === 'DELETE') voiceRec.calls = 0;
+          else if (m === 'GET' && voiceRec.on) voiceRec.calls++;
+          return json(res, 200, { on: voiceRec.on, calls: voiceRec.calls, bytes: voiceRec.calls * 190000, maxBytes: 33554432, files: [] });
         }
         if (p.startsWith('/dstar/record')) { // the D-Star test recorder (test only, to be removed before 1.8.0)
           if (p === '/dstar/record/zip') { res.setHeader('Content-Type', 'application/zip'); return res.end('PK\x05\x06' + '\0'.repeat(18)); }

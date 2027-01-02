@@ -648,6 +648,7 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 		f := &snd.PCM
 		s.rx.Add(f)
 		s.rxAt = now
+		e.voiceRec.sound(recMic, 0, f)
 		e.autosetFrame(f)
 		rawClip := 0
 		if s.tune != nil {

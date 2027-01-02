@@ -559,6 +559,10 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 		CallOf: h.callOf, IDOf: h.idOf, StationID: h.id, ZeroFallback: h.zero,
 		OnTalk: e.rfOnlyEvent, UnlinkTG: e.unlinkTG(), TalkTG: e.talkTG(), Logger: e.log}
 	c.Tap = e.bridgeTap(slot)
+	if m := e.hatLvl; m != nil && !m.p25 {
+		c.Decoded = m.tap // the meter must not decode these calls again
+	}
+	c.Sent = func(f *audio.Frame) { e.voiceRec.sound(recSent, slot, f) }
 	b := rf.NewBridge(c)
 	if in.slot.Load() == 1 {
 		e.bridgeRF1.Store(b) // Split: the bridge on TS1

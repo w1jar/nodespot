@@ -911,7 +911,7 @@ func (e *Endpoint) rfVoice(s *slot, f network.VoiceFrame, now time.Time) {
 	if e.tap != nil && len(f.Data) == dmr.AMBELen {
 		ev := TapEvent{Slot: s.n, Call: s.rfCall, SrcID: s.rfHdr.SrcID}
 		copy(ev.Frame[:], f.Data)
-		e.tap(ev)
+		e.tapRF(s.m, ev)
 	}
 	if s.m == nil {
 		return
@@ -939,9 +939,7 @@ func (e *Endpoint) endRF(s *slot, now time.Time, hang bool) {
 		s.rfBare = false
 		e.bareTalk(s, false, now)
 	}
-	if e.tap != nil {
-		e.tap(TapEvent{Slot: s.n, Call: s.rfCall, SrcID: s.rfHdr.SrcID, End: true})
-	}
+	e.tapRF(s.m, TapEvent{Slot: s.n, Call: s.rfCall, SrcID: s.rfHdr.SrcID, End: true})
 	if s.over.On {
 		s.over.On, s.over.Talk = false, max(0, s.rfLast.Sub(s.rfStart))
 	}

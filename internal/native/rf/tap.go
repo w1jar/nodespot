@@ -11,6 +11,7 @@ import (
 	imbecodec "github.com/w1jar/nodespot/internal/dv/imbe"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/network/p25"
+	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
@@ -24,6 +25,12 @@ type TapEvent struct {
 	// End marks the end of the call (Frame is then unset).
 	End   bool
 	Frame [dmr.AMBELen]byte
+	// Decoded is set for a call the Bridge decodes for its mode: PCM is the
+	// frame's audio, nil when it did not decode. It must not be decoded again
+	// on the same vocoder: a decoder builds each frame on the one before, so
+	// a second copy of the frames in between spoils the audio of both.
+	Decoded bool
+	PCM     *audio.Frame
 }
 
 // SetTap sets f to see a copy of every RF voice frame and call end that is
@@ -31,11 +38,20 @@ type TapEvent struct {
 // It is not given the calls the radio makes to the node itself (mode
 // switches), nor frames after a TX timeout. f runs in the endpoint's loop
 // with its lock held: it must return at once, never block and never call
-// the endpoint. A nil f removes the tap.
+// the endpoint. A nil f removes the tap. The calls of a Bridge with a Decoded
+// hook do not come here: the Bridge gives them to its hook, decoded.
 func (e *Endpoint) SetTap(f func(TapEvent)) {
 	e.mu.Lock()
 	e.tap = f
 	e.mu.Unlock()
+}
+
+// tapRF gives ev, of an RF call to m, to the tap. Called with mu.
+func (e *Endpoint) tapRF(m mode.FrameMode, ev TapEvent) {
+	if b, ok := unshared(m).(*Bridge); e.tap == nil || ok && b.c.Decoded != nil {
+		return
+	}
+	e.tap(ev)
 }
 
 // NetTapEvent is a copy of what a network sent to the radio on one call: a

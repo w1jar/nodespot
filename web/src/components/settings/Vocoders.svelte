@@ -19,6 +19,7 @@
   import Confirm from '../Confirm.svelte';
   import SaveBar from './SaveBar.svelte';
   import VocoderAdvanced from './VocoderAdvanced.svelte';
+  import VoiceRecord from './VoiceRecord.svelte';
 
   const ambeOnly = $derived(!!app.node?.ambeOnly);
   // Both timeslots are in use (Split, a duplex hat). Otherwise nothing here speaks of timeslots.
@@ -313,10 +314,11 @@
       {:else}{@render options(0)}{/if}
       {#if forOthers}<p class="text-xs text-muted" data-testid="vocoder-address">Other nodes can use this one as their AMBE server: <span class="font-mono text-fg/80">{forOthers}</span></p>{/if}
     {/if}
-    {#if st?.running && saved}
+    {#if hasNode || (st?.running && saved)}
       <details>
         <summary class="cursor-pointer text-xs text-muted">Advanced</summary>
-        <div class="mt-3"><VocoderAdvanced {rows} bind:idle {devices} {uses} {status} onrows={(l) => (rows = l)} onremove={(r) => set(removeRow({ rows, choice }, r.key))} /></div>
+        {#if st?.running && saved}<div class="mt-3"><VocoderAdvanced {rows} bind:idle {devices} {uses} {status} onrows={(l) => (rows = l)} onremove={(r) => set(removeRow({ rows, choice }, r.key))} /></div>{/if}
+        {#if hasNode}<div class="mt-3"><VoiceRecord /></div>{/if}
       </details>
     {/if}
   </section>
